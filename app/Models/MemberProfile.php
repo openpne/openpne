@@ -101,7 +101,7 @@ class MemberProfile extends Model
         return $translationLang === 'ja_JP' ? 'ja' : 'en';
     }
 
-    /** Null for a `value` that is not a calendar Y-m-d (docs/internals/member-profile.md, "Storage model"). */
+    /** Null for a `value` the `date` rule would refuse, year 0 aside (docs/internals/member-profile.md, "Storage model"). */
     public function storedDate(): ?CarbonInterface
     {
         if ($this->value_datetime !== null) {
@@ -109,8 +109,15 @@ class MemberProfile extends Model
         }
 
         $value = (string) $this->value;
-        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+        if (strtotime($value) === false) {
+            return null;
+        }
 
-        return $date !== false && $date->format('Y-m-d') === $value ? Carbon::instance($date) : null;
+        ['year' => $y, 'month' => $m, 'day' => $d] = date_parse($value);
+
+        // Year 0 is checked as 2000, the same leap year.
+        return is_int($y) && is_int($m) && is_int($d) && checkdate($m, $d, $y === 0 ? 2000 : $y)
+            ? Carbon::create($y, $m, $d)
+            : null;
     }
 }

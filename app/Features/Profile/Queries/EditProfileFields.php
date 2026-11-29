@@ -54,7 +54,7 @@ class EditProfileFields
         };
     }
 
-    /** Empty unless the save rule would accept the date back, so a stored year 0 or an invalid date cannot block the save. */
+    /** Empty unless the `date` rule accepts the date back (year 1 or later), so a stored year 0 or an invalid date cannot block the save. */
     private function dateInputValue(MemberProfile $row): string
     {
         $date = $row->storedDate();

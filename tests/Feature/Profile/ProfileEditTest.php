@@ -431,18 +431,38 @@ class ProfileEditTest extends TestCase
             'year 0' => ['0000-05-03', ''],
             'overflowing day' => ['2020-02-31', ''],
             'calendar date' => ['1990-05-03', '1990-05-03'],
+            'other format the date rule accepts' => ['1990/5/3', '1990-05-03'],
         ];
     }
 
     #[DataProvider('storedDates')]
-    public function test_the_edit_form_offers_a_stored_date_only_when_the_save_accepts_it_back(string $stored, string $offered): void
+    public function test_the_edit_form_offers_a_stored_birthday_only_when_the_save_accepts_it_back(string $stored, string $offered): void
     {
         // A value-only birthday is what the upgrade leaves when OpenPNE 3's datetime was a zero date.
-        config(['openpne.surface_mode' => 'modern_default']);
         $member = Member::factory()->create();
         $birthday = Profile::factory()->preset('birthday')->create(['form_type' => 'date']);
+
+        $row = $this->resaveFromTheEditForm($member, $birthday, $stored, $offered);
+
+        $this->assertSame($offered === '' ? null : $offered, $row?->value_datetime?->format('Y-m-d'));
+    }
+
+    #[DataProvider('storedDates')]
+    public function test_the_edit_form_offers_a_stored_custom_date_only_when_the_save_accepts_it_back(string $stored, string $offered): void
+    {
+        $member = Member::factory()->create();
+        $anniversary = Profile::factory()->create(['name' => 'anniversary', 'form_type' => 'date']);
+
+        $row = $this->resaveFromTheEditForm($member, $anniversary, $stored, $offered);
+
+        $this->assertSame($offered === '' ? null : $offered, $row?->value);
+    }
+
+    private function resaveFromTheEditForm(Member $member, Profile $profile, string $stored, string $offered): ?MemberProfile
+    {
+        config(['openpne.surface_mode' => 'modern_default']);
         MemberProfile::factory()->create([
-            'member_id' => $member->getKey(), 'profile_id' => $birthday->getKey(),
+            'member_id' => $member->getKey(), 'profile_id' => $profile->getKey(),
             'value' => $stored, 'value_datetime' => null,
         ]);
 
@@ -451,14 +471,11 @@ class ProfileEditTest extends TestCase
 
         $this->actingAs($member)->post('/member/edit/profile', [
             'name' => $member->name,
-            'profile' => [$birthday->getKey() => $offered],
-            'visibility' => [$birthday->getKey() => (string) Visibility::Members->value],
+            'profile' => [$profile->getKey() => $offered],
+            'visibility' => [$profile->getKey() => (string) Visibility::Members->value],
         ])->assertSessionHasNoErrors();
 
-        $this->assertSame(
-            $offered === '' ? null : $offered,
-            MemberProfile::query()->where('profile_id', $birthday->getKey())->first()?->value_datetime?->format('Y-m-d'),
-        );
+        return MemberProfile::query()->where('profile_id', $profile->getKey())->first();
     }
 
     /**
