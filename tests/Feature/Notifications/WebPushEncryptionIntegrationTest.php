@@ -16,9 +16,8 @@ use OpenSSLAsymmetricKey;
 use Tests\TestCase;
 
 /**
- * FakeWebPush stands in for the transport everywhere else and never signs or encrypts, so this is the only
- * send through the transport the app's provider builds from config. A Guzzle MockHandler answers it, so
- * real signing and encryption run with no network.
+ * The only send through the transport the app's provider builds from config; a Guzzle MockHandler answers
+ * it, so real signing and encryption run with no network.
  */
 class WebPushEncryptionIntegrationTest extends TestCase
 {
