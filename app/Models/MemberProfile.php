@@ -73,12 +73,12 @@ class MemberProfile extends Model
             // Fail-closed: an unparseable birthday renders as nothing rather than echoing a raw
             // value that may carry the year.
             if ($profile->name === $presets->nameForKey('birthday')['name']) {
-                $birth = $this->value_datetime ?? $this->parseDate((string) $this->value);
+                $birth = $this->storedDate();
 
                 return $birth !== null ? LocalizedDate::monthDay($birth, $this->localeFor($lang)) : '';
             }
 
-            return $this->value_datetime?->format('Y-m-d') ?? (string) $this->value;
+            return $this->storedDate()?->format('Y-m-d') ?? '';
         }
 
         if ($profile->form_type === 'country_select') {
@@ -101,16 +101,16 @@ class MemberProfile extends Model
         return $translationLang === 'ja_JP' ? 'ja' : 'en';
     }
 
-    private function parseDate(string $value): ?CarbonInterface
+    /** Null for a `value` that is not a calendar Y-m-d (docs/internals/member-profile.md, "Storage model"). */
+    public function storedDate(): ?CarbonInterface
     {
-        if ($value === '') {
-            return null;
+        if ($this->value_datetime !== null) {
+            return $this->value_datetime;
         }
 
-        try {
-            return Carbon::parse($value);
-        } catch (\Throwable) {
-            return null;
-        }
+        $value = (string) $this->value;
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+
+        return $date !== false && $date->format('Y-m-d') === $value ? Carbon::instance($date) : null;
     }
 }

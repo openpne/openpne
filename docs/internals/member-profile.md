@@ -53,6 +53,13 @@ the member cleared in OpenPNE 3 arrives without its `value_datetime`: 3.8.14 and
 emptying `value` and keep the old datetime, so every reader of `value_datetime` sees only a
 birthday the member left in place.
 
+A date row without `value_datetime` is read from `value` only when that is a calendar `Y-m-d`
+([`MemberProfile::storedDate()`](../../app/Models/MemberProfile.php)): a zero month or day, or a day
+past the month's end, reads as no date rather than the date PHP would roll it into (`0000-00-00` is
+November 30). Year 0 is kept, so a birthday imported with its year withheld still shows its month and
+day, as in OpenPNE 3. The edit form offers only a date the save rule accepts back (year 1 or later),
+so such a row arrives empty and a save removes it, as when the member clears the field.
+
 ## Visibility
 
 Profile values use the shared monotonic [`Visibility`](../../app/Support/Visibility.php)
