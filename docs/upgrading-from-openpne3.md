@@ -431,6 +431,12 @@ change from a problem when you go through it.
   (`is_allow_config_public_flag_profile_page`) becomes *Settings → Member privacy settings*, and each
   member's own choice stays on their account, applying whenever the site setting lets members choose.
   A site that never had the setting starts members-only.
+- **Date profile items named like a preset** — a custom date item whose identification name is not a
+  preset but matches MySQL's `LIKE 'op_preset_%'` (case-insensitive, `_` standing for any character:
+  `op_presets_day`, `Op_Preset_day`, and before OpenPNE 3.7 also full-width names) keeps each answer's
+  stored value instead of having it composed from the year, month and day, so an answer last saved by
+  OpenPNE 3.0 arrives empty. To avoid this, rename the item in OpenPNE 3's admin to a name that does not
+  begin that way before you upgrade.
 - **Likes** — an `opLikePlugin` like becomes a 👍 reaction by the same member at the same time, on
   the post or group talk message an activity became, or on the diary, diary comment, topic comment
   or event comment it was on. A like on something that is gone is left behind; the dry run counts
