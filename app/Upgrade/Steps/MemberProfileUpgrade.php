@@ -171,9 +171,10 @@ class MemberProfileUpgrade extends UpgradeStep
     }
 
     /**
-     * A year of 0 or 1 is NULL, matched by YEAR because a zero-date literal throws under strict mode.
-     * A falsy `value` is NULL as OpenPNE 3's MemberProfile::getValue() shows no date for it (3.8.14+
-     * clears a birthday by emptying only `value`), compared as binary so PAD SPACE keeps ' ' truthy.
+     * Years 0 and 1 are NULL: OpenPNE 3's empty-datetime sentinels (opDoctrineRecord's 0001-01-01 up to
+     * 3.3, MySQL's zero date otherwise), matched by YEAR as a zero-date literal throws under strict mode.
+     * A falsy `value` is NULL as MemberProfile::getValue() shows no date for it, compared as binary so
+     * PAD SPACE keeps ' ' truthy (docs/internals/member-profile.md, "Storage model").
      */
     private function normalizedDatetime(): string
     {

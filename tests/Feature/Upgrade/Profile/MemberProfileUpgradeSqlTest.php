@@ -202,6 +202,17 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
         }
     }
 
+    public function test_year_one_sentinel_becomes_null(): void
+    {
+        $this->seedProfile(10, 'op_preset_birthday', 'date');
+        // OpenPNE 3.1.4–3.3 wrote this beside an empty `value`; a truthy one leaves the YEAR arm alone to NULL it.
+        $this->seedMemberProfile(1000, 10, ['value' => '1990-01-02', 'value_datetime' => '0001-01-01 00:00:00', 'public_flag' => 1, 'tree_key' => 1000, 'lft' => 1]);
+
+        $this->runUpgrade();
+
+        $this->assertNull(DB::table('member_profiles')->where('id', 1000)->value('value_datetime'));
+    }
+
     public function test_preset_date_is_single_value(): void
     {
         $this->seedProfile(6, 'op_preset_birthday', 'date');
