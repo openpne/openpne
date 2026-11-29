@@ -39,7 +39,7 @@ class MemberProfileUpgrade extends UpgradeStep
                 sprintf('CASE WHEN %s THEN %s ELSE `value` END', $this->isCustomDateRoot(), $this->customDateValue()),
                 uses: ['value', 'tree_key', 'lft', 'id', 'profile_id'],
             ),
-            'value_datetime' => Column::expr($this->normalizedDatetime(), uses: ['value_datetime']),
+            'value_datetime' => Column::expr($this->normalizedDatetime(), uses: ['value_datetime', 'value']),
             // A multi-select stores public_flag only on the root, so a child reads its root's flag
             // (rawPublicFlag); 0 or an invalid flag becomes NULL, the field default.
             'visibility' => Column::expr(
@@ -171,13 +171,16 @@ class MemberProfileUpgrade extends UpgradeStep
     }
 
     /**
-     * OpenPNE 3 stores empty datetimes as the 0001-01-01 / 0000-00-00 sentinels
-     * (opDoctrineRecord); map both to NULL. Matched by YEAR (0 or 1) rather than a datetime
-     * literal, because comparing against '0000-00-00 00:00:00' throws under strict mode.
+     * Years 0 and 1 are NULL: OpenPNE 3's empty-datetime sentinels (opDoctrineRecord's 0001-01-01 up to
+     * 3.3, MySQL's zero date otherwise), matched by YEAR as a zero-date literal throws under strict mode.
+     * A falsy `value` is NULL as MemberProfile::getValue() shows no date for it, compared as binary so
+     * PAD SPACE keeps ' ' truthy (docs/internals/member-profile.md, "Storage model").
      */
     private function normalizedDatetime(): string
     {
-        return 'CASE WHEN `value_datetime` IS NOT NULL AND YEAR(`value_datetime`) <= 1 THEN NULL ELSE `value_datetime` END';
+        return 'CASE WHEN `value_datetime` IS NOT NULL AND YEAR(`value_datetime`) <= 1 THEN NULL'
+            ." WHEN CAST(`value` AS BINARY) IN ('', '0') THEN NULL"
+            .' ELSE `value_datetime` END';
     }
 
     private function dateChild(int $offset): string

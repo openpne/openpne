@@ -161,7 +161,8 @@ class ZeroDatePreflightTest extends UpgradeSqlTestCase
         $member = $this->activeMember();
         DB::table('profile')->insert(['id' => 10, 'name' => 'op_preset_birthday', 'form_type' => 'date', 'value_type' => 'string', 'default_public_flag' => 1, 'created_at' => '2018-01-01 00:00:00', 'updated_at' => '2018-01-01 00:00:00']);
         $this->seedMemberProfile(1000, $member->id, 10);
-        $this->withoutStrictMode(fn () => DB::table('member_profile')->where('id', 1000)->update(['value_datetime' => self::ZERO]));
+        // OpenPNE 3 writes `value` beside the datetime; with `value` empty the step would carry NULL anyway.
+        $this->withoutStrictMode(fn () => DB::table('member_profile')->where('id', 1000)->update(['value' => '0000-00-00', 'value_datetime' => self::ZERO]));
 
         $this->assertSame([], $this->inspect([new MemberProfileUpgrade]));
         DB::statement((new InsertSelectCompiler)->compile(new ProfileUpgrade));
@@ -169,12 +170,26 @@ class ZeroDatePreflightTest extends UpgradeSqlTestCase
         $this->assertNull(DB::table('member_profiles')->where('id', 1000)->value('value_datetime'));
 
         DB::table('member_profiles')->delete();
-        $this->withoutStrictMode(fn () => DB::table('member_profile')->where('id', 1000)->update(['value_datetime' => '2010-00-00 00:00:00']));
+        $this->withoutStrictMode(fn () => DB::table('member_profile')->where('id', 1000)->update(['value' => '2010-00-00', 'value_datetime' => '2010-00-00 00:00:00']));
 
         $this->assertSame(
             [ZeroDatePreflight::zeroDateMessage('MemberProfileUpgrade', 'member_profiles', 'value_datetime', 'member_profile', ['value_datetime'], true, 1, [1000], true)],
             $this->inspect([new MemberProfileUpgrade]),
         );
+    }
+
+    public function test_a_zero_month_beside_a_cleared_birthday_is_not_an_error(): void
+    {
+        $member = $this->activeMember();
+        DB::table('profile')->insert(['id' => 10, 'name' => 'op_preset_birthday', 'form_type' => 'date', 'value_type' => 'string', 'default_public_flag' => 1, 'created_at' => '2018-01-01 00:00:00', 'updated_at' => '2018-01-01 00:00:00']);
+        $this->seedMemberProfile(1000, $member->id, 10);
+        // OpenID's import wrote the zero month, then a 3.8.14+ form emptied `value` and kept the datetime.
+        $this->withoutStrictMode(fn () => DB::table('member_profile')->where('id', 1000)->update(['value' => '', 'value_datetime' => '2010-00-00 00:00:00']));
+
+        $this->assertSame([], $this->inspect([new MemberProfileUpgrade]));
+        DB::statement((new InsertSelectCompiler)->compile(new ProfileUpgrade));
+        DB::statement((new InsertSelectCompiler)->compile(new MemberProfileUpgrade));
+        $this->assertDatabaseHas('member_profiles', ['id' => 1000, 'value_datetime' => null]);
     }
 
     public function test_a_valid_date_with_a_zero_year_is_not_an_error(): void
