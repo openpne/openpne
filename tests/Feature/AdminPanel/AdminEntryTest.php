@@ -241,6 +241,24 @@ class AdminEntryTest extends TestCase
             ->assertRedirect(url('/admin'));
     }
 
+    public function test_a_new_address_or_session_adds_no_code_to_the_budget(): void
+    {
+        $admin = $this->withTotp($this->createAdmin());
+
+        foreach (range(1, 5) as $i) {
+            $this->flushSession();
+            $this->signedIn($admin);
+            $this->withServerVariables(['REMOTE_ADDR' => "203.0.113.{$i}"]);
+            $this->post(route('member.admin_entry.store'), ['current_password' => 'password', 'code' => '000000'])->assertSessionHasErrors('code');
+        }
+
+        $this->flushSession();
+        $this->signedIn($admin);
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.6']);
+        $this->post(route('member.admin_entry.store'), ['current_password' => 'password', 'code' => $this->otp($admin)])->assertStatus(429);
+        $this->assertNull(session(AdminEntry::SESSION_KEY));
+    }
+
     public function test_a_passkey_proof_made_for_the_entry_opens_it(): void
     {
         $this->captureSecurityLog();
