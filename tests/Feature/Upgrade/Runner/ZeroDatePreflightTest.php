@@ -189,7 +189,7 @@ class ZeroDatePreflightTest extends UpgradeSqlTestCase
         $this->assertSame([], $this->inspect([new MemberProfileUpgrade]));
         DB::statement((new InsertSelectCompiler)->compile(new ProfileUpgrade));
         DB::statement((new InsertSelectCompiler)->compile(new MemberProfileUpgrade));
-        $this->assertNull(DB::table('member_profiles')->where('id', 1000)->value('value_datetime'));
+        $this->assertDatabaseHas('member_profiles', ['id' => 1000, 'value_datetime' => null]);
     }
 
     public function test_a_valid_date_with_a_zero_year_is_not_an_error(): void

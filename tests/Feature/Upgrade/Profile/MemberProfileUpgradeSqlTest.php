@@ -210,7 +210,7 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
 
         $this->runUpgrade();
 
-        $this->assertNull(DB::table('member_profiles')->where('id', 1000)->value('value_datetime'));
+        $this->assertDatabaseHas('member_profiles', ['id' => 1000, 'value_datetime' => null]);
     }
 
     public function test_preset_date_is_single_value(): void
@@ -244,7 +244,7 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
 
         $this->runUpgrade();
 
-        $this->assertSame($expected, DB::table('member_profiles')->where('id', 600)->value('value_datetime'));
+        $this->assertDatabaseHas('member_profiles', ['id' => 600, 'value_datetime' => $expected]);
     }
 
     public function test_web_public_flag_maps_to_open(): void
