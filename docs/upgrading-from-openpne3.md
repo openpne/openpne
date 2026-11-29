@@ -228,18 +228,18 @@ OpenPNE 4 editor answers that itself: it renders what you typed when you save an
 if it still fails — the dry run would not show it, since that reads your OpenPNE 3 source.
 
 **One kind of source data is not reported.** A custom date profile item whose identification name is
-not a preset's but matches `LIKE 'op_preset_%'` — `op_presets_day` or `Op_Preset_day`, say — is
-migrated as if it were one: each answer keeps its stored value instead of being composed from the
+not a preset's but matches `LIKE 'op_preset_%'` — `op_presets_day` or `Op_Preset_day`, say — has
+its answers copied the way a preset's are: each keeps its stored value instead of being composed from the
 year, month and day, so an answer last saved by OpenPNE 3.0 arrives empty. This query on the source
-lists such items:
+(with the prefix on the table name, under `--source-prefix`) lists such items:
 
 ```sql
 SELECT id, name FROM profile
-WHERE form_type = 'date' AND name LIKE 'op_preset_%' AND BINARY LEFT(name, 10) <> 'op_preset_';
+WHERE form_type = 'date' AND name LIKE 'op_preset_%' AND CAST(LEFT(name, 10) AS BINARY) <> 'op_preset_';
 ```
 
-Rename each one in OpenPNE 3's admin to a name that does not begin that way, then dry-run
-again.
+Rename each one in OpenPNE 3's admin to a name that does not begin that way; on the next dump,
+the query lists none.
 
 ## 4. Run the upgrade
 
