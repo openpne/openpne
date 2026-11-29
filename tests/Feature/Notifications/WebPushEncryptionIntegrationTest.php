@@ -6,22 +6,19 @@ namespace Tests\Feature\Notifications;
 
 use App\Models\Member;
 use App\Notifications\Push\WebPushNudge;
-use GuzzleHttp\Client;
+use App\Providers\WebPushServiceProvider;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
-use GuzzleHttp\Psr7\HttpFactory;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Minishlink\WebPush\VAPID;
-use Minishlink\WebPush\WebPush;
-use NotificationChannels\WebPush\WebPushChannel;
 use OpenSSLAsymmetricKey;
 use Tests\TestCase;
 
 /**
- * FakeWebPush stands in for the transport everywhere else and never encrypts, so nothing else proves a key
- * that passed StorePushSubscriptionRequest encrypts end to end. A Guzzle MockHandler answers the send, so
- * real encryption runs with no network.
+ * FakeWebPush stands in for the transport everywhere else and never signs or encrypts, so this is the only
+ * send through the transport the app's provider builds from config. A Guzzle MockHandler answers it, so
+ * real signing and encryption run with no network.
  */
 class WebPushEncryptionIntegrationTest extends TestCase
 {
@@ -34,29 +31,9 @@ class WebPushEncryptionIntegrationTest extends TestCase
     /** DER prefix of a P-256 SubjectPublicKeyInfo, followed by the 65-byte uncompressed point. */
     private const P256_SPKI_PREFIX = '3059301306072a8648ce3d020106082a8648ce3d030107034200';
 
-    public function test_a_validated_key_encrypts_through_the_real_transport(): void
-    {
-        $mock = $this->realTransport(VAPID::createVapidKeys());
-
-        $member = Member::factory()->create();
-        $member->updatePushSubscription(
-            self::ENDPOINT,
-            VAPID::createVapidKeys()['publicKey'],
-            self::base64Url(random_bytes(16)),
-            'aes128gcm',
-        );
-
-        $member->notify(new WebPushNudge(['kind' => 'direct_message_received'], null));
-
-        // A key that only threw inside Encryption would leave the scripted response untouched, so
-        // consuming it is the assertion.
-        $this->assertNotNull($mock->getLastRequest());
-        $this->assertSame(0, $mock->count());
-    }
-
     /**
-     * The checks are done here with openssl rather than with the package's own verify and decrypt,
-     * so a dependency that breaks both sides the same way still fails (RFC 8292, RFC 8291).
+     * Verified and decrypted with openssl rather than with the JWT library's verifier, so a dependency
+     * that breaks both sides the same way still fails (RFC 8292, RFC 8291).
      */
     public function test_the_sent_request_is_signed_by_the_site_key_and_decrypts_with_the_subscriber_key(): void
     {
@@ -89,6 +66,7 @@ class WebPushEncryptionIntegrationTest extends TestCase
         $this->assertSame('https://push.example.com', $claimSet['aud']);
         $this->assertSame(self::SUBJECT, $claimSet['sub']);
         $this->assertGreaterThan(time(), $claimSet['exp']);
+        $this->assertLessThanOrEqual(time() + 86400, $claimSet['exp']);
         $this->assertSame(1, openssl_verify(
             "{$header}.{$claims}",
             self::joseToDer(self::unBase64Url($signature)),
@@ -100,29 +78,22 @@ class WebPushEncryptionIntegrationTest extends TestCase
         $this->assertSame($expectedPayload, self::decryptAes128gcm((string) $request->getBody(), $subscriber, $subscriberPoint, $authSecret));
     }
 
-    /** @param array{publicKey: string, privateKey: string} $vapid */
+    /**
+     * Re-registered after the config is set because the package binding closes over the config it read
+     * at boot.
+     *
+     * @param  array{publicKey: string, privateKey: string}  $vapid
+     */
     private function realTransport(array $vapid): MockHandler
     {
+        $mock = new MockHandler([new Response(201)]);
         config([
             'webpush.vapid.subject' => self::SUBJECT,
             'webpush.vapid.public_key' => $vapid['publicKey'],
             'webpush.vapid.private_key' => $vapid['privateKey'],
+            'webpush.client_options' => ['handler' => HandlerStack::create($mock)],
         ]);
-
-        $mock = new MockHandler([new Response(201)]);
-        app()->when(WebPushChannel::class)
-            ->needs(WebPush::class)
-            ->give(fn (): WebPush => new WebPush(
-                ['VAPID' => [
-                    'subject' => self::SUBJECT,
-                    'publicKey' => $vapid['publicKey'],
-                    'privateKey' => $vapid['privateKey'],
-                ]],
-                [],
-                new Client(['handler' => HandlerStack::create($mock)]),
-                new HttpFactory,
-                new HttpFactory,
-            ));
+        $this->app->register(new WebPushServiceProvider($this->app), true);
 
         return $mock;
     }
@@ -131,11 +102,14 @@ class WebPushEncryptionIntegrationTest extends TestCase
     private static function decryptAes128gcm(string $body, OpenSSLAsymmetricKey $subscriber, string $subscriberPoint, string $authSecret): string
     {
         $salt = substr($body, 0, 16);
+        $recordSize = unpack('N', substr($body, 16, 4))[1];
         $keyIdLength = ord($body[20]);
+        self::assertSame(65, $keyIdLength);
         $senderPoint = substr($body, 21, $keyIdLength);
         $record = substr($body, 21 + $keyIdLength);
+        self::assertLessThanOrEqual($recordSize, strlen($record), 'the body is more than one record');
 
-        $sharedSecret = openssl_pkey_derive(self::p256PublicKey($senderPoint), $subscriber, 32);
+        $sharedSecret = openssl_pkey_derive(self::p256PublicKey($senderPoint), $subscriber);
         self::assertIsString($sharedSecret);
         $ikm = hash_hmac('sha256', "WebPush: info\0{$subscriberPoint}{$senderPoint}\x01", hash_hmac('sha256', $sharedSecret, $authSecret, true), true);
         $prk = hash_hmac('sha256', $ikm, $salt, true);
