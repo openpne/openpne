@@ -55,6 +55,19 @@ class ChromeContextCoverageTest extends TestCase
         $this->assertSame([], $missing);
     }
 
+    public function test_no_context_reader_skips_comments(): void
+    {
+        $fixture = "export const NO_CONTEXT_COMPONENTS: readonly string[] = [\n"
+            ."    // A guest's page isn't a member's [either].\n"
+            ."    'a/one', // it's shared\n"
+            ."    /* don't 'b/off' ] */\n"
+            ."    'c/two',\n"
+            ."];\n"
+            ."const LATER = ['d/after'];\n";
+
+        $this->assertSame(['a/one', 'c/two'], $this->noContextComponents($fixture));
+    }
+
     /** Every Inertia component name routed from app/**\/*.php (Inertia::render, plus the slash-form screen() helper). @return list<string> */
     private function routedComponents(): array
     {
