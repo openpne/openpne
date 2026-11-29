@@ -100,7 +100,7 @@ class SearchInputLimitsTest extends TestCase
     public function test_an_inertia_visit_is_redirected_rather_than_answered_with_json(): void
     {
         config(['openpne.surface_mode' => 'modern_default']);
-        // A version that differs from the built asset manifest's is answered with 409 before the redirect is seen.
+        // Without the asset version Inertia computes, the redirect is swapped for a 409 version mismatch.
         $this->withHeaders([
             'X-Inertia' => 'true',
             'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request()),
