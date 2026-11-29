@@ -166,6 +166,24 @@ class TwoFactorChallengeTest extends TestCase
         $this->get('/two-factor-challenge')->assertOk();
     }
 
+    public function test_a_new_address_and_a_fresh_password_login_add_no_code_to_the_budget(): void
+    {
+        $member = $this->memberWithTwoFactor();
+
+        foreach (range(1, 5) as $i) {
+            $this->flushSession();
+            $this->withServerVariables(['REMOTE_ADDR' => "203.0.113.{$i}"]);
+            $this->startChallenge($member);
+            $this->post('/two-factor-challenge', ['code' => '000000'])->assertRedirect('/two-factor-challenge');
+        }
+
+        $this->flushSession();
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.6']);
+        $this->startChallenge($member);
+        $this->post('/two-factor-challenge', ['code' => $this->currentOtp($member)])->assertStatus(429);
+        $this->assertGuest();
+    }
+
     public function test_direct_access_without_a_challenged_member_bounces(): void
     {
         $this->get('/two-factor-challenge')->assertRedirect('/login');
