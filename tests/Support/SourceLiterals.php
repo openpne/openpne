@@ -9,8 +9,8 @@ namespace Tests\Support;
 final class SourceLiterals
 {
     /**
-     * The literals from just after $opening's first match up to the first $closing outside a
-     * comment or string; null when $opening does not match.
+     * Reads from $opening's first match to the first $closing outside a comment or single-quoted
+     * string; a double-quoted or template string in the span is not recognized.
      *
      * @return list<string>|null
      */

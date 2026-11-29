@@ -100,7 +100,10 @@ class ChromeContextCoverageTest extends TestCase
     /** String literals inside the NO_CONTEXT_COMPONENTS export. @return list<string> */
     private function noContextComponents(string $chrome): array
     {
-        return SourceLiterals::after($chrome, '/NO_CONTEXT_COMPONENTS[^=]*=\s*\[/') ?? [];
+        $literals = SourceLiterals::after($chrome, '/NO_CONTEXT_COMPONENTS[^=]*=\s*\[/');
+        $this->assertNotNull($literals, 'NO_CONTEXT_COMPONENTS is not declared in resources/js/lib/member-chrome.ts.');
+
+        return $literals;
     }
 
     /** The component's registry entry (HUB_CHROME or STATIC_CHROME) builds a context or a place scope. */
