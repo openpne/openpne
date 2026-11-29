@@ -48,7 +48,10 @@ a preset stores the catalog key, a custom field stores the option id. Writes go 
 [`SaveMemberProfile`](../../app/Features/Profile/Actions/SaveMemberProfile.php), which
 replaces a field's rows wholesale (uniformly handling empties, single↔multi transitions,
 and a checkbox's variable row set); the OpenPNE 3 → 4 load follows the same shape in
-[`MemberProfileUpgrade`](../../app/Upgrade/Steps/MemberProfileUpgrade.php).
+[`MemberProfileUpgrade`](../../app/Upgrade/Steps/MemberProfileUpgrade.php). A birthday
+OpenPNE 3 did not show arrives without its `value_datetime`: 3.8.14 and later clear one by
+emptying `value` and keep the old datetime, so every reader of `value_datetime` sees only a
+birthday the member left in place.
 
 ## Visibility
 

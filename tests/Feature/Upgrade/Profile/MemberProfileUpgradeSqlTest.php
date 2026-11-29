@@ -8,6 +8,7 @@ use App\Upgrade\Steps\MemberProfileUpgrade;
 use App\Upgrade\Steps\ProfileOptionUpgrade;
 use App\Upgrade\Steps\ProfileUpgrade;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\SeedsSourceMembers;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
 
@@ -190,7 +191,8 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
 
         try {
             $this->seedProfile(10, 'op_preset_birthday', 'date');
-            $this->seedMemberProfile(1000, 10, ['value' => '', 'value_datetime' => '0000-00-00 00:00:00', 'public_flag' => 1, 'tree_key' => 1000, 'lft' => 1]);
+            // The shape OpenID's import writes from a withheld date; an empty `value` would be NULLed anyway.
+            $this->seedMemberProfile(1000, 10, ['value' => '0000-00-00', 'value_datetime' => '0000-00-00 00:00:00', 'public_flag' => 1, 'tree_key' => 1000, 'lft' => 1]);
 
             $this->runUpgrade();
 
@@ -207,7 +209,31 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
 
         $this->runUpgrade();
 
-        $this->assertDatabaseHas('member_profiles', ['id' => 600, 'value' => '1990-01-02', 'visibility' => 3]); // private → Private
+        $this->assertDatabaseHas('member_profiles', [
+            'id' => 600, 'value' => '1990-01-02', 'value_datetime' => '1990-01-02 00:00:00', 'visibility' => 3, // private → Private
+        ]);
+    }
+
+    /** @return array<string, array{string, ?string}> */
+    public static function birthdayValueCases(): array
+    {
+        return [
+            'cleared by OpenPNE 3.8.14+' => ['', null],
+            // Synthetic boundaries of getValue()'s PHP truthiness: '0' is falsy, ' ' truthy though PAD SPACE equals it to ''.
+            'zero' => ['0', null],
+            'space' => [' ', '1990-01-02 00:00:00'],
+        ];
+    }
+
+    #[DataProvider('birthdayValueCases')]
+    public function test_birthday_datetime_follows_whether_openpne3_showed_it(string $value, ?string $expected): void
+    {
+        $this->seedProfile(6, 'op_preset_birthday', 'date');
+        $this->seedMemberProfile(600, 6, ['value' => $value, 'value_datetime' => '1990-01-02 00:00:00', 'public_flag' => 1, 'tree_key' => 600, 'lft' => 1]);
+
+        $this->runUpgrade();
+
+        $this->assertSame($expected, DB::table('member_profiles')->where('id', 600)->value('value_datetime'));
     }
 
     public function test_web_public_flag_maps_to_open(): void
