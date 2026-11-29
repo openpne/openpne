@@ -277,7 +277,10 @@ any step this version expects that has no record; a site in that state cannot be
 needs `--force-restart` from a fresh restore. Only a site whose older run left a failed step
 behind, or never reached the end, resumes, and then a step this version added does run. That
 makes `--force-restart` a rehearsal tool. Once OpenPNE 4 is taking traffic, those tables are
-the live site.
+the live site. `--force-restart` also leaves `file_bin` as OpenPNE 4 left it: OpenPNE 4 keeps
+upload bytes in that same table, so once OpenPNE 4 has changed which files it holds (an upload, a
+replaced or deleted file), the run (the dry run too) stops before the reset on `file` and
+`file_bin` not pairing up. Rehearse again from a fresh database (stages 1 and 2).
 
 ### Where does a site stand?
 
