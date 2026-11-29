@@ -227,6 +227,20 @@ can reveal the next. After editing in OpenPNE 3, re-run the dry run to see what 
 OpenPNE 4 editor answers that itself: it renders what you typed when you save and refuses the change
 if it still fails — the dry run would not show it, since that reads your OpenPNE 3 source.
 
+**One kind of source data is not reported.** A custom date profile item whose identification name is
+not a preset's but matches `LIKE 'op_preset_%'` — `op_presets_day` or `Op_Preset_day`, say — is
+migrated as if it were one: each answer keeps its stored value instead of being composed from the
+year, month and day, so an answer last saved by OpenPNE 3.0 arrives empty. This query on the source
+lists such items:
+
+```sql
+SELECT id, name FROM profile
+WHERE form_type = 'date' AND name LIKE 'op_preset_%' AND BINARY LEFT(name, 10) <> 'op_preset_';
+```
+
+Rename each one in OpenPNE 3's admin to a name that does not begin that way, then dry-run
+again.
+
 ## 4. Run the upgrade
 
 ```console
@@ -431,12 +445,6 @@ change from a problem when you go through it.
   (`is_allow_config_public_flag_profile_page`) becomes *Settings → Member privacy settings*, and each
   member's own choice stays on their account, applying whenever the site setting lets members choose.
   A site that never had the setting starts members-only.
-- **Date profile items named like a preset** — a custom date item whose identification name is not a
-  preset but matches MySQL's `LIKE 'op_preset_%'` (case-insensitive, `_` standing for any character:
-  `op_presets_day`, `Op_Preset_day`, and before OpenPNE 3.7 also full-width names) keeps each answer's
-  stored value instead of having it composed from the year, month and day, so an answer last saved by
-  OpenPNE 3.0 arrives empty. To avoid this, rename the item in OpenPNE 3's admin to a name that does not
-  begin that way before you upgrade.
 - **Likes** — an `opLikePlugin` like becomes a 👍 reaction by the same member at the same time, on
   the post or group talk message an activity became, or on the diary, diary comment, topic comment
   or event comment it was on. A like on something that is gone is left behind; the dry run counts
