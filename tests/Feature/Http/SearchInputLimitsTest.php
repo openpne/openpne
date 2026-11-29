@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http;
 
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Diary;
 use App\Models\Member;
 use App\Models\Profile;
@@ -99,7 +100,13 @@ class SearchInputLimitsTest extends TestCase
     public function test_an_inertia_visit_is_redirected_rather_than_answered_with_json(): void
     {
         config(['openpne.surface_mode' => 'modern_default']);
-        $this->withHeaders(['X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'text/html, application/xhtml+xml']);
+        // A version that differs from the built asset manifest's is answered with 409 before the redirect is seen.
+        $this->withHeaders([
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request()),
+            'X-Requested-With' => 'XMLHttpRequest',
+            'Accept' => 'text/html, application/xhtml+xml',
+        ]);
 
         $this->actingAs(Member::factory()->create())
             ->get('/groups?keyword='.str_repeat('a', SearchInput::MAX_LENGTH + 1))
