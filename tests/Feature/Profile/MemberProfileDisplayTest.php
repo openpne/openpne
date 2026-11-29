@@ -7,6 +7,7 @@ use App\Models\MemberProfile;
 use App\Models\Profile;
 use App\Models\ProfileOption;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class MemberProfileDisplayTest extends TestCase
@@ -73,6 +74,64 @@ class MemberProfileDisplayTest extends TestCase
             ['name' => 'op_preset_birthday', 'form_type' => 'date'],
             ['value' => 'not-a-date', 'value_datetime' => null],
         );
+
+        $this->assertSame('', $value->displayValue('ja_JP'));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function nonCalendarDates(): array
+    {
+        return [
+            'zero date' => ['0000-00-00'],
+            'zero month and day' => ['1980-00-00'],
+            'zero day' => ['0000-05-00'],
+            'overflowing day' => ['2020-02-31'],
+            'blank' => [' '],
+            'zeros without padding' => ['0-0-0'],
+        ];
+    }
+
+    #[DataProvider('nonCalendarDates')]
+    public function test_a_birthday_that_is_not_a_calendar_date_is_blank(string $value): void
+    {
+        // PHP rolls these into another date (0000-00-00 is November 30), one the member never entered.
+        $value = $this->valueFor(
+            ['name' => 'op_preset_birthday', 'form_type' => 'date'],
+            ['value' => $value, 'value_datetime' => null],
+        );
+
+        $this->assertSame('', $value->displayValue('ja_JP'));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function yearZeroBirthdays(): array
+    {
+        return ['padded' => ['0000-05-03'], 'unpadded, as OpenID AX joins the parts' => ['0000-5-3']];
+    }
+
+    #[DataProvider('yearZeroBirthdays')]
+    public function test_a_birthday_with_year_0_still_renders_its_month_and_day(string $value): void
+    {
+        // OpenPNE 3 shows a year-0 birthday's month and day.
+        $value = $this->valueFor(
+            ['name' => 'op_preset_birthday', 'form_type' => 'date'],
+            ['value' => $value, 'value_datetime' => null],
+        );
+
+        $this->assertSame('05月03日', $value->displayValue('ja_JP'));
+    }
+
+    public function test_a_custom_date_saved_in_another_format_the_date_rule_accepts_still_renders(): void
+    {
+        $value = $this->valueFor(['name' => 'anniversary', 'form_type' => 'date'], ['value' => '2010/3/4']);
+
+        $this->assertSame('2010-03-04', $value->displayValue('ja_JP'));
+    }
+
+    #[DataProvider('nonCalendarDates')]
+    public function test_a_custom_date_that_is_not_a_calendar_date_is_blank(string $value): void
+    {
+        $value = $this->valueFor(['name' => 'anniversary', 'form_type' => 'date'], ['value' => $value]);
 
         $this->assertSame('', $value->displayValue('ja_JP'));
     }

@@ -73,12 +73,12 @@ class MemberProfile extends Model
             // Fail-closed: an unparseable birthday renders as nothing rather than echoing a raw
             // value that may carry the year.
             if ($profile->name === $presets->nameForKey('birthday')['name']) {
-                $birth = $this->value_datetime ?? $this->parseDate((string) $this->value);
+                $birth = $this->storedDate();
 
                 return $birth !== null ? LocalizedDate::monthDay($birth, $this->localeFor($lang)) : '';
             }
 
-            return $this->value_datetime?->format('Y-m-d') ?? (string) $this->value;
+            return $this->storedDate()?->format('Y-m-d') ?? '';
         }
 
         if ($profile->form_type === 'country_select') {
@@ -101,16 +101,23 @@ class MemberProfile extends Model
         return $translationLang === 'ja_JP' ? 'ja' : 'en';
     }
 
-    private function parseDate(string $value): ?CarbonInterface
+    /** Null for a `value` the `date` rule would refuse, year 0 aside (docs/internals/member-profile.md, "Storage model"). */
+    public function storedDate(): ?CarbonInterface
     {
-        if ($value === '') {
+        if ($this->value_datetime !== null) {
+            return $this->value_datetime;
+        }
+
+        $value = (string) $this->value;
+        if (strtotime($value) === false) {
             return null;
         }
 
-        try {
-            return Carbon::parse($value);
-        } catch (\Throwable) {
-            return null;
-        }
+        ['year' => $y, 'month' => $m, 'day' => $d] = date_parse($value);
+
+        // Year 0 is checked as 2000, the same leap year.
+        return is_int($y) && is_int($m) && is_int($d) && checkdate($m, $d, $y === 0 ? 2000 : $y)
+            ? Carbon::create($y, $m, $d)
+            : null;
     }
 }

@@ -48,10 +48,18 @@ class EditProfileFields
         $row = $rows->first();
 
         return match (true) {
-            $profile->form_type === 'date' => $row->value_datetime?->format('Y-m-d') ?? (string) $row->value,
+            $profile->form_type === 'date' => $this->dateInputValue($row),
             $this->usesOptionId($profile) => (string) ($row->profile_option_id ?? ''),
             default => (string) ($row->value ?? ''),
         };
+    }
+
+    /** Empty unless the `date` rule accepts the date back (year 1 or later), so a stored year 0 or an invalid date cannot block the save. */
+    private function dateInputValue(MemberProfile $row): string
+    {
+        $date = $row->storedDate();
+
+        return $date !== null && $date->year >= 1 ? $date->format('Y-m-d') : '';
     }
 
     /**
