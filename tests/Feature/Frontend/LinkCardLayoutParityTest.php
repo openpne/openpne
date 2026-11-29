@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Frontend;
 
 use App\LinkCard\CardLayout;
+use Tests\Support\SourceLiterals;
 use Tests\TestCase;
 
 /**
@@ -21,11 +22,8 @@ class LinkCardLayoutParityTest extends TestCase
 
         $source = (string) file_get_contents(resource_path('js/components/link-card.tsx'));
 
-        $this->assertMatchesRegularExpression("/\n    layout: (?<union>[^;]+);/", $source);
-        preg_match("/\n    layout: (?<union>[^;]+);/", $source, $m);
-        preg_match_all("/'([a-z]+)'/", $m['union'], $values);
-
-        $actual = $values[1];
+        $actual = SourceLiterals::after($source, "/\n    layout: /", ';');
+        $this->assertNotNull($actual, 'LinkCardData.layout is not declared in resources/js/components/link-card.tsx.');
         sort($actual);
 
         $this->assertSame(

@@ -5,6 +5,7 @@ namespace Tests\Feature\Frontend;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use Tests\Support\SourceLiterals;
 use Tests\TestCase;
 
 /**
@@ -61,11 +62,10 @@ class ConversationScrollRegistryTest extends TestCase
     {
         $source = (string) file_get_contents(resource_path('js/lib/chat/opening-scroll.ts'));
 
-        $this->assertMatchesRegularExpression('/const SELF_PLACING = new Set\(\[(?<body>[^\]]*)\]\)/', $source);
-        preg_match('/const SELF_PLACING = new Set\(\[(?<body>[^\]]*)\]\)/', $source, $m);
-        preg_match_all("/'([^']+)'/", $m['body'], $names);
+        $names = SourceLiterals::after($source, '/const SELF_PLACING = new Set\(\[/');
+        $this->assertNotNull($names, 'SELF_PLACING is not declared in resources/js/lib/chat/opening-scroll.ts.');
 
-        return $names[1];
+        return $names;
     }
 
     /** The page components that place their own opening scroll, by Inertia's component name. @return list<string> */

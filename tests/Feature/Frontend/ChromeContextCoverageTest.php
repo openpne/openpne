@@ -5,6 +5,7 @@ namespace Tests\Feature\Frontend;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use Tests\Support\SourceLiterals;
 use Tests\TestCase;
 
 /**
@@ -55,19 +56,6 @@ class ChromeContextCoverageTest extends TestCase
         $this->assertSame([], $missing);
     }
 
-    public function test_no_context_reader_skips_comments(): void
-    {
-        $fixture = "export const NO_CONTEXT_COMPONENTS: readonly string[] = [\n"
-            ."    // A guest's page isn't a member's [either].\n"
-            ."    'a/one', // it's shared\n"
-            ."    /* don't 'b/off' ] */\n"
-            ."    'c/two',\n"
-            ."];\n"
-            ."const LATER = ['d/after'];\n";
-
-        $this->assertSame(['a/one', 'c/two'], $this->noContextComponents($fixture));
-    }
-
     /** Every Inertia component name routed from app/**\/*.php (Inertia::render, plus the slash-form screen() helper). @return list<string> */
     private function routedComponents(): array
     {
@@ -109,24 +97,11 @@ class ChromeContextCoverageTest extends TestCase
         return $files;
     }
 
-    /** String literals inside the NO_CONTEXT_COMPONENTS export; a quote or bracket inside a comment is skipped. @return list<string> */
+    /** String literals inside the NO_CONTEXT_COMPONENTS export. @return list<string> */
     private function noContextComponents(string $chrome): array
     {
-        if (! preg_match('/NO_CONTEXT_COMPONENTS[^=]*=\s*\[/', $chrome, $m, PREG_OFFSET_CAPTURE)) {
-            return [];
-        }
-        $body = substr($chrome, $m[0][1] + strlen($m[0][0]));
-        preg_match_all("~//[^\n]*|/\*.*?\*/|'((?:[^'\\\\\n]|\\\\.)*)'|\]~s", $body, $tokens, PREG_SET_ORDER);
-
-        $literals = [];
-        foreach ($tokens as $token) {
-            if ($token[0] === ']') {
-                break;
-            }
-            if (isset($token[1])) {
-                $literals[] = $token[1];
-            }
-        }
+        $literals = SourceLiterals::after($chrome, '/NO_CONTEXT_COMPONENTS[^=]*=\s*\[/');
+        $this->assertNotNull($literals, 'NO_CONTEXT_COMPONENTS is not declared in resources/js/lib/member-chrome.ts.');
 
         return $literals;
     }

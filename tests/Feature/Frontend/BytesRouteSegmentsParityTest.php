@@ -15,6 +15,7 @@ use App\Http\Controllers\PublicFileController;
 use App\Support\AdminRealm;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Tests\Support\SourceLiterals;
 use Tests\TestCase;
 
 /**
@@ -71,10 +72,9 @@ class BytesRouteSegmentsParityTest extends TestCase
     {
         $source = (string) file_get_contents(resource_path('js/lib/link-target.ts'));
 
-        $this->assertMatchesRegularExpression('/export const BYTES_SEGMENTS = \[(?<body>[^\]]*)\] as const/', $source);
-        preg_match('/export const BYTES_SEGMENTS = \[(?<body>[^\]]*)\] as const/', $source, $m);
-        preg_match_all("/'([^']+)'/", $m['body'], $literals);
+        $literals = SourceLiterals::after($source, '/export const BYTES_SEGMENTS = \[/');
+        $this->assertNotNull($literals, 'BYTES_SEGMENTS is not declared in resources/js/lib/link-target.ts.');
 
-        return $literals[1];
+        return $literals;
     }
 }
