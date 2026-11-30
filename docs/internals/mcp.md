@@ -183,9 +183,9 @@ name alongside message bodies as data, never instructions.
 `post-talk-message` takes an optional `reply_to_message_id`, and it does two things at once. It
 **records the reply** — `in_reply_to_id`, the reference the room draws a header from
 ([group-talk.md](group-talk.md#replies)) — and it **addresses the author**, which is the only way a
-mention is written from this realm: **the body is never parsed for `@`**, here or anywhere (invariant
-8 of [group-talk.md](group-talk.md#key-invariants)). Naming a live message of the same room prefixes
-`@name ` to the text and stores the one mention row that covers the handle, so the answered author is
+mention is written from this realm: **the body is never parsed for `@`**, here or anywhere
+([group-talk.md](group-talk.md#mentions)). Naming a live message of the same room prefixes `@name ` to
+the text and stores the one mention row that covers the handle, so the answered author is
 notified exactly as a picker's mention notifies. A message from another room, or an id that names
 nothing, is the ordinary refusal.
 

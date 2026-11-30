@@ -52,7 +52,7 @@ interface TalkProps extends PageProps {
      * (docs/internals/group-talk.md, "The version is the second watermark").
      */
     reactionsVersion: number;
-    /** The one set the site offers (docs/internals/group-talk.md, "Reactions"). */
+    /** The one set the site offers (docs/internals/reactions.md, "The vocabulary"). */
     reactionVocabulary: string[];
 }
 

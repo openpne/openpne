@@ -17,7 +17,7 @@ return new class extends Migration
             $table->unsignedBigInteger('reactable_id');
             $table->foreignId('member_id')->constrained('members')->cascadeOnDelete();
             // utf8mb4_bin, because MySQL's default equates a code point with its VS16-qualified form
-            // and SQLite's binary TEXT does not (docs/internals/group-talk.md, "Reactions").
+            // and SQLite's binary TEXT does not.
             $emoji = $table->string('emoji', 32);
             if ($mysql) {
                 $emoji->collation('utf8mb4_bin');

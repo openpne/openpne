@@ -5,7 +5,7 @@ namespace App\Features\Reactions;
 /**
  * Every entry is Unicode 6.1 (2012) or older: the bytes are stored and the glyph is the reader's own
  * font, so anything newer arrives as tofu on a device that stopped receiving font updates. The only
- * place the set and its size are written down (docs/internals/group-talk.md, "Reactions").
+ * place the set and its size are written down (docs/internals/reactions.md, "The vocabulary").
  */
 final class ReactionVocabulary
 {
