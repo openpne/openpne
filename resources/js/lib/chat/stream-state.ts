@@ -128,7 +128,7 @@ function merge<M extends ChatStreamRow>(
 
 /**
  * The generation moves with the replacement, which retires the reads the old list had out, and the
- * tombstones are the one thing carried over (docs/internals/group-talk.md, "Two windows, never mixed").
+ * tombstones are carried over (docs/internals/group-talk.md, "Two windows, never mixed").
  */
 function replace<M extends ChatStreamRow>(state: ChatStreamState<M>, page: ChatPage<M>, window: ChatWindow): ChatStreamState<M> {
     const messages = page.messages.filter((message) => !state.deleted.has(message.id)).sort(byTuple);

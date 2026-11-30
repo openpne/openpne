@@ -25,8 +25,7 @@ it orders by `(number, id)`.
 
 A time column is second-precise, so it is not a total order on its own: two rows written in one
 second sit on a page edge in whichever order the engine's scan happens to return them, and an
-OFFSET page then repeats one row and loses another
-([group-talk.md](group-talk.md#ordering-is-the-created_at-id-tuple) records the measurement). The
+OFFSET page then repeats one row and loses another. The
 order is therefore always the time column **and a unique key**, in the same direction.
 
 The key only has to be unique; it need not be monotonic (a notification's id is a random UUID). On a
