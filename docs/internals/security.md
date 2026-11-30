@@ -3,823 +3,489 @@
 ## Administrators
 
 An administrator is a member holding the role ([administrators.md](administrators.md)) and signs
-in as any member does, so everything below about members holds for them: the password, the
-two-factor and passkey rules, login codes, the CAPTCHA and the ban. Logging out of the panel logs
-the member out.
+in as any member does, so everything below about members holds for them.
 
-- **The entry.** A member session opens the panel only within `SESSION_LIFETIME` idle (120 minutes)
-  of the last admin-realm request; after that the panel asks for a re-authentication proof, the
-  password with the TOTP factor (or a recovery code) or a passkey
-  ([administrators.md](administrators.md), "The panel's entry"). A login headed for the panel counts
-  as one. This bounds what a session left signed in on a shared device or taken from one opens, for
-  the 30 days a member's session lasts ([Session lifetime](#session-lifetime)); a stolen session
-  that is used within the period keeps it open.
-
-- **The gate.** Every admin-realm request passes `EnsureAdministrator`
-  ([administrators.md](administrators.md), "The admin panel"): a guest is sent to the member login
-  and back, and a member who cannot open the panel gets 403. It runs after the session's credential
-  check and before route-model binding, so a refused visitor learns nothing of whether a bound
-  record exists. The panel's screens skip the member policies: the gate is their authorization.
+- **The entry.** A member session opens the panel only within `SESSION_LIFETIME` idle of the last
+  admin-realm request; after that the panel asks for a re-authentication proof
+  ([administrators.md](administrators.md), "The panel's entry"). This bounds what a session left
+  signed in on a shared device or taken from one opens, for the 30 days a member's session lasts; a
+  stolen session that is used within the period keeps it open.
 - **Two-factor is not required.** The dashboard reminds an administrator without a confirmed TOTP
-  factor to add one in the member settings, and suggests a passkey. Without one, whoever reads the
-  administrator's mailbox can reset the password and open the panel. This deviates from NIST SP
-  800-63B-4's AAL2-for-administrators SHOULD: a blanket requirement is impractical for the
-  operator population.
+  factor to add one. Without one, whoever reads the administrator's mailbox can reset the password
+  and open the panel. This deviates from NIST SP 800-63B-4's AAL2-for-administrators SHOULD: a
+  blanket requirement is impractical for the operator population.
 - **The login page and the entry screen are member pages.** On a site with
   `OPENPNE_OPERATOR_RAW_HTML`, their Classic slots print an administrator's HTML, so one
-  administrator's script can read another's password as it is typed, and a script on any member page can drive the panel in an administrator's
-  session ([Administrator content](#administrator-content)). Every administrator has the same
-  powers, so neither gives one a power they lack.
-- **Recovery** is a member's: a password reset by mail, recovery codes or
-  `openpne:member:disable-mfa`, and `openpne:admin:grant` or `openpne:admin:invite` when no one
-  can open the panel ([administrators.md](administrators.md), "Command line").
+  administrator's script can read another's password as it is typed, and a script on any member
+  page can drive the panel in an administrator's session
+  ([Administrator content](#administrator-content)). Every administrator has the same powers, so
+  neither gives one a power they lack.
 
 ## Member two-factor authentication
 
-Members get **opt-in TOTP** two-factor auth through Fortify's two-factor feature
-(`config/fortify.php`), in confirm mode: a secret whose set-up was never
-confirmed with a valid code is inert at login, so a member cannot lock
-themselves out by starting set-up and walking away. The verification window is
-1 step (≈±30s); an accepted code
-cannot be replayed inside the window (Fortify caches it). The login challenge
-(`/two-factor-challenge`) renders on both surfaces through the same seam as the
-other Fortify screens ([`FortifyServiceProvider`](../../app/Providers/FortifyServiceProvider.php)),
-and its POST is throttled 5/min per challenged member — not per IP, since the
-adversary at this step already holds the password, so the guess budget must
-not scale with attacker IPs; the GET render is deliberately unthrottled so a
-refresh cannot burn the guess budget.
+Members get **opt-in TOTP** through Fortify's two-factor feature in confirm mode: a secret whose
+set-up was never confirmed is inert at login, so a member cannot lock themselves out by starting
+set-up and walking away. Fortify caches an accepted code, so it cannot be replayed inside the
+window. The challenge POST is throttled per challenged member (`two-factor`), not per IP: the
+adversary at this step already holds the password, so the guess budget must not scale with attacker
+IPs. The GET is unthrottled so a refresh cannot burn the budget.
 
-- **Set-up re-auth spans requests, so it uses a window.** Member set-up runs
-  across several requests (enable, scan, confirm), so it verifies the password
-  once and opens a short window (below) rather than re-asking per step.
-  Disabling and regenerating are inline every time: disabling takes the account
-  password **and** a second-factor proof, or a passkey; regenerating takes the
-  password or a passkey, plus a current TOTP code ("Member re-authentication").
-- **No "remember me."** A member stays signed in through the session
-  itself ("Session lifetime"), which exists only after the challenge succeeds;
-  the `member` guard issues and reads no recaller cookie.
-- **Recovery codes are encrypted but recoverable** (Fortify standard: a used
-  code is compared in plaintext), not bcrypt-hashed. They are
-  displayed only right after confirmation or regeneration and are never stored
-  in the session; that display is a server-side one-shot, but a browser may
-  re-show the page from its own history state — accepted, since the codes sit
-  behind an authenticated session and remain regenerable. A used code is
-  deleted rather than silently swapped for a fresh one (Fortify's default,
-  overridden in `Member::replaceRecoveryCode`): under show-once display the
-  member could never learn the replacement, so swapping would hold the unused
-  count at a phantom maximum while their saved codes dwindle.
+- **No "remember me."** The `member` guard issues and reads no recaller cookie; a member stays
+  signed in through the session ([Session lifetime](#session-lifetime)), which exists only after
+  the challenge succeeds.
+- **Recovery codes are encrypted, not hashed** (Fortify compares a used code in plaintext). They are
+  shown only right after confirmation or regeneration and never stored in the session; a browser may
+  re-show that page from its own history, accepted since the codes sit behind a signed-in session
+  and can be regenerated. A used code is deleted rather than swapped for a fresh one
+  (`Member::replaceRecoveryCode` overrides Fortify): under show-once display the member could never
+  learn the replacement, so the unused count would stay at a phantom maximum while their saved codes
+  dwindle.
 
-**Management endpoints are this app's own** (member settings), not Fortify's:
-[`FortifyServiceProvider`](../../app/Providers/FortifyServiceProvider.php) calls
-`Fortify::ignoreRoutes()` and `routes/web.php` re-declares only the routes the
-app uses (login, logout, password reset, the two-factor challenge — names,
-methods and middleware pinned by `FortifyRoutesTest`). Fortify's
-`/user/two-factor-*` endpoints never ship: they would allow enabling/disabling
-the factor without the app's re-auth and revocation contract:
+**Management endpoints are this app's own**, not Fortify's: `FortifyServiceProvider` calls
+`Fortify::ignoreRoutes()` and `routes/web.php` declares only the routes the app uses
+(`FortifyRoutesTest`). Fortify's `/user/two-factor-*` endpoints would enable or disable the factor
+without this app's re-authentication and revocation contract:
 
-- **Re-auth is per flow and demands a second factor**
-  ([Member re-authentication](#member-re-authentication)). Enabling opens a
-  short window ([`MfaSetupReauth`](../../app/Features/Member/MfaSetupReauth.php));
-  confirming inside the window needs only the pending factor's code, after it
-  the password again. Disabling a live factor and regenerating recovery codes
-  ask inline every time; regenerating takes a current TOTP code only, never a
-  recovery code. Cancelling an inert pending set-up demands nothing (it gates
-  nothing). A disable that spends a recovery code logs
-  `mfa.recovery_code_used`, deferred until the transaction commits so a rollback
-  records nothing.
-- **State is re-derived — and mutated — under a row lock.** Every state-dependent
-  action re-reads the member `FOR UPDATE` inside its transaction, re-checks the
-  state the FormRequest validated against (required-ness was decided on a
-  pre-controller snapshot), and hands that locked row to the Fortify mutation —
-  whose own internal state guard would otherwise silently no-op against a stale
-  instance. A concurrent change that invalidated the snapshot — a set-up
-  confirmed, a factor disabled — fails closed, rather than removing a now-live
-  factor with no proof or minting recovery codes for a factor a parallel disable
-  just removed.
-- **Live-factor changes revoke**: confirm and disabling a live factor revoke
-  the member's other sessions in the same transaction. Regenerating recovery codes revokes nothing (the factor is
-  unchanged), and neither does cancelling a pending set-up — being password- and
-  proof-free, it must also stay side-effect-free. "Free" means no credentials and
-  no mutation, not exempt from throttling: all four management POSTs share one
-  5/min-per-member budget (the `mfa-manage` limiter, keyed by member for the same
-  reason as the challenge), so a cancel still draws from it; the GET render does not.
+- **Re-authentication is per flow** ([Member re-authentication](#member-re-authentication)).
+  Set-up runs across several requests, so enabling opens a short window (`MfaSetupReauth`);
+  confirming inside it needs only the pending factor's code. Disabling a live factor and
+  regenerating recovery codes ask inline every time. Cancelling an inert pending set-up demands
+  nothing, since it gates nothing, and so must change nothing else either.
+- **State is re-derived, and mutated, under a row lock.** Each state-dependent action re-reads the
+  member `FOR UPDATE` inside its transaction, re-checks the state the FormRequest validated against
+  (decided on a snapshot taken before the controller), and hands that locked row to the Fortify
+  mutation, whose own state guard would otherwise silently do nothing against a stale instance. A
+  concurrent change that invalidated the snapshot fails closed, rather than removing a now-live
+  factor with no proof or minting recovery codes for a factor a parallel disable just removed.
+- **Live-factor changes revoke**: confirming and disabling a live factor end the member's other
+  sessions in the same transaction. Regenerating recovery codes and cancelling a pending set-up
+  revoke nothing (the factor is unchanged). All four management POSTs share one per-member budget
+  (`mfa-manage`), keyed by member for the same reason as the challenge.
 
-**Lockout recovery** has three layers, in order of escalation:
+**Lockout recovery** escalates in three layers: the recovery codes; a reset link an administrator
+mails to the member's registered address (`MfaResetLinkController`, `ConsumeMfaReset`), which the
+member consumes as a guest with their **account password**; and, when the registered address is
+also lost, `openpne:member:disable-mfa`, with server access as the trust boundary. The link is the
+delegable path: member support is the administrator's job, and the command line is not offered to
+administrators. The self-service password reset cannot remove a lost second factor.
 
-1. **Recovery codes** — shown once at set-up; a member who kept them signs in and
-   disables the factor themselves.
-2. **Admin-issued reset link** — a site admin mails the member's registered
-   address a time-limited link (the *Send 2FA reset link* member action). The
-   member opens it as a guest and clears the factor by entering their **account
-   password** (`App\Features\Member\MfaResetLinkController`, `ConsumeMfaReset`).
-   This is the delegable path: member support is the site admin's job, and the
-   admin CLI is not offered to admins.
-3. **Operator CLI** — `openpne:member:disable-mfa <email>`, server access as the
-   trust boundary (same as the admin command), for when the registered address is
-   also lost. The self-service password reset cannot remove a lost second factor.
+**Reset-link boundary invariant**: issuing a link gives the admin panel **no direct account-takeover
+ability**, which is why the path is safe against a malicious or hijacked administrator. The link
+goes only to the member's registered mailbox, and consuming it takes the member's own password, both
+outside the administrator's reach. So the action has no primary-member gate (there is nothing to
+seize) and no ban gate (a ban is enforced at login; recovery and moderation are orthogonal).
+Display-only delivery, admin editing of the address and one-time access codes were each rejected as
+a takeover primitive. When the registered address itself is dead, the answer is the operator command,
+or a fresh account and a withdrawal of the old one, never a seam that lets the administrator
+redirect the proof.
 
-A pending reset link dies on factor removal, re-enrollment, recovery-code
-regeneration, or a completed email change, and survives **only** a password change
-(the proof it demands *is* the current password) — see the invalidation contract
-below.
+**Reset-link invalidation**: a link proves the factor and the registered address that existed when
+it was issued, so it dies once either moves. Removing the factor (`ForceDisableMemberMfa`,
+`DisableMemberMfa`), re-enrolling (`EnableMemberMfa` / `ConfirmMemberMfa`) and regenerating
+recovery codes (`RegenerateMemberRecoveryCodes`, which proves the authenticator is held) delete the
+pending row inside their transaction, closing "send, disable, re-enable within the TTL, old link
+valid against the new factor". A completed email change (`ConfirmEmailChange`) voids it, since the
+address is the proof channel. A password change does not: the proof the link still demands is the
+current password. Opening the link renders only, so a mail scanner's prefetch consumes nothing; the
+reset is the password-gated POST, rate-limited per token (`mfa-reset`) so distributed guessing
+cannot pool onto one link. The lock order is Member, then `mfa_reset_requests`.
 
-**Reset-link boundary invariant** (the reason the admin path is safe against a
-malicious or hijacked admin): issuing a link gives the admin panel **no
-direct account-takeover ability**. The link is delivered only to the member's
-registered mailbox, and consuming it requires the member's own account password —
-both evidence outside the admin's reach. So the action has no primary-member gate
-(there is nothing to seize) and no ban gate (a ban is enforced at login; recovery
-and moderation are orthogonal). Display-only delivery, admin editing of the
-address, and one-time access codes were all considered and rejected — each would
-hand the admin a takeover primitive. When the registered address itself is dead,
-the answer is the operator CLI, or a fresh account plus an admin withdrawal of the
-old one — never a seam that lets the admin redirect the proof.
+Accepted residual: a pending set-up's QR is visible to whoever holds the member's session, and
+inside the enable window it could be confirmed without the password; until confirmed it gates
+nothing, and restarting set-up mints a fresh secret.
 
-**Reset-link invalidation contract**: a link proves the factor and the registered
-address that existed when it was issued, so it must die once that ground truth
-moves. (a) **A factor's lifecycle drops the pending row** — its removal
-(`ForceDisableMemberMfa` for the CLI + link flow, the step-up `DisableMemberMfa`),
-its re-enrollment (`EnableMemberMfa` / `ConfirmMemberMfa`, defense-in-depth), and a
-recovery-code regeneration (`RegenerateMemberRecoveryCodes` — regenerating proves
-current authenticator possession, so an outstanding lost-factor link is moot) each
-delete it inside their transaction, closing "send → disable → re-enable within the
-TTL → old link now valid against the new factor". (b) **A completed email change
-voids it** (`ConfirmEmailChange`) — the address is the proof channel, the same
-compensating-control shape as a password change voiding a pending email change. A
-password change alone does **not** void it: the proof it still demands is the
-current password. GET renders only (a mail scanner / prefetch must not consume the
-token or clear a factor); the reset is the password-gated POST, per-token
-rate-limited (`mfa-reset`) so distributed guessing cannot pool onto one link. The
-whole global lock order is Member → `mfa_reset_requests`.
-
-Accepted residual: a pending (unconfirmed) set-up QR is visible to whoever
-holds the member's session, and inside the enable re-auth window it could even
-be confirmed without the password — bounded by the window's length, and until
-confirmed the pending secret gates nothing. Outside the window every
-security-relevant action requires the account password or a passkey, and restarting set-up
-mints a fresh secret.
-
-There is no site-wide enforcement setting ("this site requires MFA"): enabling
-two-factor is always the member's own choice.
+There is no site-wide setting that requires two-factor or a passkey: either is the member's choice.
 
 ## Member passkeys
 
-Members can register WebAuthn passkeys as a sign-in method beside the
-password. The engine is `laravel/passkeys` (shipped with Fortify) on
-`web-auth/webauthn-lib`; this app adds no WebAuthn parsing of its own. The
-package defaults are kept: discoverable credentials (sign-in needs no
-username), **user verification required**, attestation `none`. Fortify's
-provider points the package at `App\Models\Member` and suppresses its routes;
-the app declares its own (`routes/web.php`), as with two-factor. The package
-names the owner column `passkeys.user_id` in its model, actions and requests,
-while its trait would infer `member_id` — `Member::passkeys()` pins `user_id`.
+The engine is `laravel/passkeys` (shipped with Fortify) on `web-auth/webauthn-lib`; this app parses
+no WebAuthn itself. The package defaults are kept: discoverable credentials, **user verification
+required**, attestation `none`. Fortify's provider suppresses the package's routes and the app
+declares its own, as with two-factor. The package reads the owner from `passkeys.user_id` while its
+trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
 
-- **A passkey is both factors.** The relying party requires user verification
-  and webauthn-lib rejects an assertion whose UV flag is unset, so a passkey
-  proves possession of the authenticator plus its local unlock (biometric or
-  PIN), a multi-factor cryptographic authenticator in NIST SP 800-63B's terms.
-  Signing in with one therefore skips the TOTP challenge; it is a sign-in
-  method, not a second factor, and lives as its own settings row above the
-  password.
-- **A passkey holder's password needs a second proof.** Once a member holds a
-  passkey, a correct password alone no longer signs them in
-  (`App\Auth\RequireSecondLoginProof`, bound over Fortify's two-factor pipeline
-  step, so it runs only while that feature is on): a confirmed TOTP factor
-  takes the TOTP challenge as before, and otherwise a six-digit code is mailed
-  to the registered address and asked for at `/login/code`
-  (`App\Features\Auth\LoginCode`). The branch is taken after the password
-  verified, so the login form does not reveal who holds a passkey. The pending
-  challenge lives in its own session slot (`login.code`, never Fortify's
-  `login.id`), holding HMACs of the code, of the password hash and of the
-  address, and a per-issue nonce. A code lasts 10 minutes and is replaced by a
-  resend; entering it and resending it are both refused once the password or
-  the address changed, the member was banned, or a TOTP factor was confirmed
-  since. The challenge's three routes are serialised per session (route
-  `block()`), since each request writes the whole session back. Wrong codes are counted in the cache per nonce, not in the
-  session — a counter there rewinds with a replayed cookie — and the fifth
-  ends the challenge.
-  A member is mailed at most five codes an hour; the POST is throttled 5/min
-  per challenged member (`login-code`) and the resend only by that hourly
-  budget. The mail is queued encrypted, so the code is not readable in `jobs`.
-  Accepted residuals: a code can be relayed in real time by a phishing proxy,
-  so the floor this raises the password path to is the mailbox, not the
-  passkey; whoever holds the password can spend the hourly budget and stall
-  the password path (the passkey still signs in, and each mail is an alarm);
-  a queued mail can arrive after the code that replaced it, or after its own
-  code expired; a same-session request outside those three routes can write a
-  replaced slot back, which stays inside that nonce's attempt cap and expiry.
-- **Sign-in is the package's own route pair** (`/passkeys/login/options`,
-  `/passkeys/login`, `guest:member`), which verifies the assertion and calls
-  the guard directly — it never enters Fortify's login pipeline, so the ban
-  (`is_login_rejected`) and AI-account refusals that `AuthenticateMember`
-  applies are re-applied in `Passkeys::authorizeLoginUsing()`
-  (`FortifyServiceProvider`). The package verifies before it asks, so a
-  refused member's attempt still records `passkey.verified` and advances the
-  passkey's `last_used_at`, and the refusal is logged (`passkey.refused`);
-  an assertion the ceremony itself refused logs `passkey.failed`, the
-  counterpart of the password path's `login.failed` (a body too malformed to
-  deserialise is a validation error, and logs nothing, as a malformed login
-  post does). Unlike that path, a row with no password is
-  not refused here — a passkey is a credential of its own, the shape a
-  credential-less member will need. There is no username step, hence no
-  enumeration surface; the login POST is throttled per IP (`passkey-login`,
-  10/min, successes included, so a shared egress address shares one bucket)
-  as abuse hygiene, and the options GET is not, since the login page's
-  autofill fetches it on every view. The challenge is one session slot pulled
-  on submit, so a second options fetch (another tab) invalidates the first
-  ceremony — the member retries. The client re-arms the browser's passkey
-  picker on page load only; after a dismissed button prompt the button remains
-  the way in until the page reloads.
-- **A posted credential is capped before it is read.** The package decodes
-  the credential, CBOR included, while validating the request, before any
-  challenge is checked — on sign-in, before the visitor is anyone. Each field
-  it decodes (`id`, `rawId`, and the response's `clientDataJSON`,
-  `authenticatorData`, `signature`, `userHandle`, `attestationObject`) is
-  refused past 16,384 characters by a validation rule
-  (`App\Http\Requests\Concerns\LimitsCredentialLength`, on the sign-in,
-  re-authentication and registration requests), with the unreadable-passkey
-  message and, like a malformed body, no log row.
-- **Adding one is a step-up**
-  ([Member re-authentication](#member-re-authentication)). Registration opens
-  a 15-minute window (`App\Features\Member\PasskeyReauth`, distinct from the
-  MFA window). A successful registration clears the window; two stores racing
-  inside it before either clears are bounded by the per-member throttle, not
-  prevented (the session's single challenge slot serialises sequential
-  retries, not concurrent ones). A cancelled browser prompt keeps the window.
-  Accepted residual: a walked-up session inside the window can complete one
-  registration without the password.
-- **Nothing asks the member to name one.** `RegisterMemberPasskey` titles the row after where the
-  passkey is kept, read from the credential's AAGUID, and drops a name the client posted; an
-  authenticator that withholds its AAGUID, or one the bundled table does not list, leaves the name
-  empty and the screen calls that one "passkey".
-- **Removing one revokes.** Deletion is a step-up asked inline and revokes
-  the member's other sessions (a lost device is the usual reason). Adding the first one, for a member with no confirmed TOTP
-  factor, revokes the same way as confirming TOTP does: it changes what a
-  password sign-in must prove, so a session opened on the password alone must
-  not outlive it. Any other addition revokes nothing — the proof
-  was just given in this session and the new credential does not invalidate
-  what other sessions were opened with.
-- **Every registration and removal is mailed** to the registered address
-  (`passkey-registered` / `passkey-removed`, always sent) and logged
-  (`passkey.registered` / `passkey.removed`).
-- **Throttling** keys the mutating routes (re-auth, store, delete) on the
-  member (`passkey-manage`, 5/min); the page render and the challenge GET are
-  exempt so a refresh or a cancelled prompt never spends the budget.
-- **The last passkey may be removed**: the password remains, so there is no
-  lockout and no new recovery path. The list marks synced passkeys (backup
-  state flag) so a member holding only device-bound ones is nudged to add a
-  second device.
-- **Relying party = `APP_URL`'s host**, the host `trustHosts` already pins.
-  Moving a site to another domain orphans its passkeys (authenticators stop
-  offering them; the rows stay and the password still works). The opaque user
-  handle is an HMAC under `fortify.passkeys.user_handle_secret`, which is
-  `PASSKEYS_USER_HANDLE_SECRET`, or `APP_KEY` when that is unset; rotating that secret
-  leaves existing passkeys valid and only changes the handle new ones carry.
-- `credential_id` is stored at 512 characters under a binary collation on
-  MySQL (base64url is case-sensitive). The WebAuthn maximum of 1023 bytes would
-  not fit, so `RegisterMemberPasskey` refuses a longer attested id (422) before
-  the insert; real authenticators emit far shorter ones. A refused WebAuthn
-  ceremony renders as 422 app-wide (`bootstrap/app.php`), the only WebAuthn
-  user being the member realm. Synced passkeys report a
-  zero signature counter, so clone detection is nominal for them, and their
-  security is that of the platform account they sync through — accepted;
-  sign-in does not tell a synced passkey from a device-bound one, only the
-  list does.
-
-There is no site-wide enforcement or password removal: registering a passkey
-is the member's choice, and the password stays usable with the second proof.
+- **A passkey is both factors.** User verification is required and webauthn-lib rejects an
+  assertion whose UV flag is unset, so a passkey proves the authenticator and its local unlock, a
+  multi-factor cryptographic authenticator in NIST SP 800-63B's terms. Signing in with one skips the
+  TOTP challenge.
+- **A passkey holder's password needs a second proof** (`App\Auth\RequireSecondLoginProof`, bound
+  over Fortify's two-factor pipeline step, so it runs only while that feature is on): a confirmed
+  TOTP factor takes the TOTP challenge, otherwise a code is mailed to the registered address
+  (`App\Features\Auth\LoginCode`). The branch is taken after the password verified, so the login
+  form does not reveal who holds a passkey. The pending challenge has its own session slot, never
+  Fortify's `login.id`, and is refused once the password or the address changed, the member was
+  banned, or a TOTP factor was confirmed since. Its routes are serialized per session (`block()`),
+  since each request writes the whole session back. Wrong codes are counted in the cache per issue,
+  not in the session, where a replayed cookie would rewind the count. The mail is queued encrypted,
+  so the code is not readable in `jobs`. Accepted residuals: a phishing proxy can relay a code in
+  real time, so this raises the password path to the mailbox, not to the passkey; whoever holds the
+  password can spend the hourly mail budget and stall the password path (the passkey still signs in,
+  and each mail is an alarm); a same-session request outside those routes can write a replaced slot
+  back, which stays inside that issue's attempt cap and expiry.
+- **Sign-in runs the package's own controller**, which verifies the assertion and calls the guard
+  directly, never entering Fortify's login pipeline; so the ban and AI-account refusals of
+  `AuthenticateMember` are re-applied in `Passkeys::authorizeLoginUsing()`
+  (`FortifyServiceProvider`). The package verifies before it asks, so a refused member's attempt
+  still advances the passkey's `last_used_at`. A row with no password is not refused here: a passkey
+  is a credential of its own. There is no username step, hence no enumeration surface; the login
+  POST is throttled per IP (`passkey-login`) as abuse hygiene, and the options GET is not, since
+  the login page's autofill fetches it on every view. The challenge is one session slot pulled on
+  submit, so a second options fetch (another tab) invalidates the first ceremony.
+- **A posted credential is capped before it is read.** The package decodes the credential, CBOR
+  included, while validating the request, before any challenge is checked; on sign-in, before the
+  visitor is anyone. `App\Http\Requests\Concerns\LimitsCredentialLength` refuses each decoded field
+  past a length no authenticator approaches (`PasskeyCredentialLengthSeamTest`).
+- **Adding one is a step-up** with a window of its own (`App\Features\Member\PasskeyReauth`). Two
+  stores racing inside the window before either clears it are bounded by the per-member throttle,
+  not prevented. Accepted residual: a walked-up session inside the window can register one passkey
+  without the password.
+- **Nothing asks the member to name one.** `RegisterMemberPasskey` names the row after where the
+  passkey is kept, read from the credential's AAGUID, and drops a name the client posted; when the
+  AAGUID is withheld or unknown the name stays empty and the screen calls that one "passkey".
+- **Removing one revokes** the member's other sessions (a lost device is the usual reason). Adding
+  the first one, for a member with no confirmed TOTP factor, revokes too: it changes what a password
+  sign-in must prove, so a session opened on the password alone must not outlive it. Any other
+  addition revokes nothing. Every registration and removal is mailed to the registered address.
+- **The last passkey may be removed**: the password remains, so there is no lockout and no new
+  recovery path.
+- **Relying party = `APP_URL`'s host.** Moving a site to another domain orphans its passkeys:
+  authenticators stop offering them, and while the rows stay a password sign-in still asks for the
+  mailed code. The opaque user handle is an HMAC under `fortify.passkeys.user_handle_secret`, which
+  is `PASSKEYS_USER_HANDLE_SECRET`, or `APP_KEY` when that is unset; rotating it leaves existing
+  passkeys valid.
+- `credential_id` is stored at 512 characters under a binary collation on MySQL (base64url is
+  case-sensitive). The WebAuthn maximum of 1023 bytes would not fit the index, so
+  `RegisterMemberPasskey` refuses a longer id before the insert; real authenticators emit far
+  shorter ones. Synced passkeys report a zero signature counter, so clone detection is nominal for
+  them, and their security is that of the platform account they sync through, which is accepted.
 
 ## Member re-authentication
 
-A signed-in member proves who they are again before a sensitive change. The
-proof is asked through one seam, `App\Auth\Reauth\RequiresReauth`, a trait on
-the operation's FormRequest:
+A signed-in member proves who they are again before a sensitive change, through one seam:
+`App\Auth\Reauth\RequiresReauth`, a trait on the operation's FormRequest. `MemberReauthSeamTest`
+keeps the member password rule and a raw password check out of every other file.
 
-- **The proof is the account password, plus the confirmed TOTP factor when the
-  member has one** — a current code or an unused recovery code. A member
-  without a confirmed factor gives the password alone.
-- **A passkey stands in for both.** A member who holds one may assert it
-  instead (user verification required), and is then asked for neither the
-  password nor the second factor. The one exception is new recovery codes,
-  whose own demand is a TOTP code whichever way the member proved themselves.
-  Changing the password this way needs no current password.
-- **A password that was sent is always the path taken**, so a passkey proof
-  never excuses a wrong one and is left unspent.
-- **A proof serves one purpose.** Each request names a `ReauthPurpose`; a
-  purpose either asks every time or opens its own 15-minute `ReauthWindow`, and
-  no window opens another operation. A window is stamped only by a verified
-  proof that was asked for: a `current_password` sent inside a fresh window is
-  still verified, but does not push the window's end back.
-- **Ordering is structural.** The validation rules check the password and only
-  the *presence* of the second factor. Its value is checked after every rule
-  has passed, so a wrong password never marks a TOTP code used in Fortify's
-  replay cache nor spends a recovery code.
-- **The verdict is taken on the locked row.** `VerifiesReauthProof` re-checks
-  the raw password against the member row read `FOR UPDATE` and compares the
-  factor state with what the rules saw, failing closed on a difference: the
-  rules read the member as loaded when the request began.
-- **A TOTP code is verified once per request**, since the replay cache refuses
-  a second check. An operation that changes the factor itself (disable,
-  regenerate recovery codes) verifies the proof inside the lock it mutates
-  under; every other operation is verified by the seam before its controller
-  runs.
-- Starting or confirming a TOTP set-up asks for the password only: both refuse
-  a member who already holds a confirmed factor.
-- **Every route that asks is throttled** per member (5/min, the feature's own
-  limiter or `member-reauth`), since the second factor is a six-digit code;
-  `MemberReauthSeamTest` refuses a route without one.
+- **The proof is the account password, plus the confirmed TOTP factor when the member has one**: a
+  current code or an unused recovery code.
+- **A passkey stands in for both**, except for new recovery codes, whose own demand is a TOTP code
+  whichever way the member proved themselves.
+- **A password that was sent is always the path taken**, so a passkey proof never excuses a wrong
+  one and is left unspent.
+- **A proof serves one purpose.** Each request names a `ReauthPurpose`, which either asks every time
+  or opens its own `ReauthWindow`; no window opens another operation (confirming a two-factor
+  set-up must not also mint a credential). Only a verified proof that was asked for stamps a window,
+  so a `current_password` sent inside a fresh window does not push its end back.
+- **Ordering is structural.** The validation rules check the password and only the *presence* of
+  the second factor, whose value is checked after every rule passed, so a wrong password never
+  marks a TOTP code used in Fortify's replay cache nor spends a recovery code.
+- **The verdict is taken on the locked row.** `VerifiesReauthProof` re-checks the raw password
+  against the member row read `FOR UPDATE` and compares the factor state with what the rules saw,
+  failing closed on a difference.
+- **A TOTP code is verified once per request**, since the replay cache refuses a second check. An
+  operation that changes the factor itself verifies the proof inside the lock it mutates under;
+  every other operation is verified by the seam before its controller runs.
+- Starting or confirming a TOTP set-up asks for the password only: both refuse a member who already
+  holds a confirmed factor.
+- **Every route that asks is throttled** per member, since the second factor is a six-digit code;
+  `MemberReauthSeamTest` refuses a route without a limiter.
 
 ### The passkey proof
 
-`ReauthPasskeyController` runs the ceremony on two routes of its own
-(`/member/reauth/passkey/options?purpose=…`, `/member/reauth/passkey`), not the
-package's confirmation route, which stamps the framework-wide
-`auth.password_confirmed_at` and would open every operation at once.
+`ReauthPasskeyController` runs the ceremony on routes of its own, not the package's confirmation
+route, which stamps the framework-wide `auth.password_confirmed_at` and would open every operation
+at once.
 
-- **The purpose is fixed when the challenge is issued.** It is stored beside
-  the challenge in the session (`reauth.passkey_options`, a key the login
-  screen's ceremony never writes) and read back from there; the verify request
-  cannot name another. The assertion must come from one of the member's own
-  passkeys.
-- **A verified assertion leaves a proof in the session** (`PasskeyProof`): the
-  member, the purpose, a nonce and the time. The seam accepts it for that
-  member and purpose for two minutes. A purpose may bind it to more
-  (`ReauthPurpose::binding()`): the admin panel's entry binds the role
-  generation and the password hash, as its mark does.
-- **A proof opens one request.** The session is not locked, so parallel
-  requests read the same proof; the one whose `Cache::add` of the nonce
-  succeeds is the one that passes. The challenge is spent the same way, since a
-  request that began before the verify can save its stale session back over
-  the pulled slot. Both therefore rely on a cache store shared by every
-  process that serves the site (`CACHE_STORE=database`, the default, is one;
-  `array` is not).
-- A proof is not tied to the passkey that made it: removing that passkey from
-  another session inside the two minutes revokes this session, and with it the
-  proof.
-- The ceremony's two routes are serialized per session (`->block()`), and the
-  verify POST is throttled per member (`reauth-passkey`, 10/min). The challenge
-  GET is not, as for the other ceremonies.
-- A step-up assertion logs `passkey.verified` with `via: reauth` and the
-  purpose; a refused one logs `passkey.failed` with `via: reauth`.
+- **The purpose is fixed when the challenge is issued**, stored beside it in a session key the login
+  ceremony never writes; the verify request cannot name another.
+- **A verified assertion leaves a proof in the session** (`PasskeyProof`), accepted for that member
+  and purpose for a short while. A purpose may bind it to more (`ReauthPurpose::binding()`): the
+  admin panel's entry binds the role generation and the password hash.
+- **A proof opens one request.** The session is not locked, so parallel requests read the same
+  proof; the one whose `Cache::add` of the nonce succeeds passes. The challenge is spent the same
+  way, since a request that began before the verify can save its stale session back over the pulled
+  slot. Both rely on a cache store shared by every process serving the site (`database`, the
+  default, is one; `array` is not).
+- A proof is not tied to the passkey that made it: removing that passkey from another session
+  revokes this session, and the proof with it.
 
-An accepted residual: someone who knows the device PIN of a member's unlocked
-device passes a passkey step-up. The notices mailed on a credential change are
-the compensation.
+Accepted residual: someone who knows the device PIN of a member's unlocked device passes a passkey
+step-up. The notices mailed on a credential change are the compensation.
 
 ### The code budget
 
-The route limiters bound each group of routes separately, so
-`ReauthCodeBudget` bounds what they add up to: how many TOTP codes one member's
-step-ups compare, whichever operation asks.
+The route limiters bound each group of routes separately, so `ReauthCodeBudget` bounds how many TOTP
+codes one member's step-ups compare in all, whichever operation asks.
 
-- **Five comparisons a minute** per member and session. A sixth is refused
-  without being compared.
-- **A hundred wrong codes without a right one between them pause the codes**
-  until a day after the first of them: a step-up then refuses every TOTP code
-  unseen, logs `mfa.codes_paused` and mails the member once. A right code
-  resets the count, once the transaction that verified it has committed. The figure borrows the
-  upper bound NIST SP 800-63B-4 (Sec. 3.2.2) sets for consecutive failures, but
-  this is not that control: the pause lifts by itself, and the sign-in
-  challenge, which checks the same secret, is outside it.
-- **Only a code about to be compared counts.** A wrong password is refused by the rules
-  before the budget is touched, so a session holder who does not know the
-  password cannot pause anything; a recovery code and a passkey proof are not
-  guessable and spend nothing, so both still work during a pause — except for
-  new recovery codes, which only a TOTP code obtains.
-- **The count is taken before the comparison and outside the transaction** the
-  verdict runs in: the database cache store shares the default connection, so
-  a count taken inside would roll back with every wrong code.
-- **The counts are the cache's own atomic increment**, not the framework's
-  rate limiter: its first-hit correction can write a counter back to 1 over
-  hits made in parallel (measured on MySQL), which would undo the pause.
-- Parallel requests that hold one passkey proof for new recovery codes each
-  count before the proof picks its winner, so the losers count a code that was
-  never compared. Only the member's own passkey gets that far.
+- **A run of wrong codes with no right one between them pauses the codes** for a day: a step-up then
+  refuses every TOTP code unseen and mails the member once. The figure borrows the upper bound NIST
+  SP 800-63B-4 (Sec. 3.2.2) sets for consecutive failures, but this is not that control: the pause
+  lifts by itself, and the sign-in challenge, which checks the same secret, is outside it. With a
+  window of one step either side (three valid codes), a hundred guesses succeed about three times in
+  ten thousand (RFC 4226, Sec. 6).
+- **Only a code about to be compared counts.** A wrong password is refused by the rules first, so a
+  session holder who does not know the password cannot pause anything; a recovery code and a passkey
+  proof are not guessable and still work during a pause, except for new recovery codes.
+- **The count is taken before the comparison and outside the transaction** the verdict runs in: the
+  database cache store shares the default connection, so a count taken inside would roll back with
+  every wrong code. A right code resets it once the verifying transaction has committed.
+- **The counts are the cache's own atomic increment**, not the framework's rate limiter, whose
+  first-hit correction can write a counter back to 1 over hits made in parallel (measured on MySQL)
+  and would undo the pause.
+- Parallel requests holding one passkey proof for new recovery codes each count before the proof
+  picks its winner, so the losers count a code never compared. Only the member's own passkey gets
+  that far.
 
-With a window of one step either side (three valid codes), a hundred guesses
-succeed about three times in ten thousand (RFC 4226, Sec. 6). The accepted
-cost: whoever holds a session and the password can keep the codes paused, and
-a member with neither a passkey nor a recovery code then waits it out.
-
-Every member step-up goes through the seam: the two-factor and passkey
-settings, password and email change, withdrawal, deleting an AI account,
-minting or revoking its tokens, OAuth consent and ending a connection.
-`MemberReauthSeamTest` keeps the member password rule and a raw password check
-out of every other file.
+Accepted cost: whoever holds a session and the password can keep the codes paused, and a member with
+neither a passkey nor a recovery code then waits it out.
 
 ## AI account access tokens
 
-An owner minting or revoking one of their AI account's MCP tokens
-([mcp.md](mcp.md)) re-authenticates ([Member re-authentication](#member-re-authentication)),
-verified once and then carried for 15 minutes by a window of its own
-([`AiTokenReauth`](../../app/Features/AiAccount/AiTokenReauth.php)). The window
-is per flow, never shared: confirming a two-factor set-up must not also open the
-door to minting a credential, which is why `ReauthWindow` is keyed per subclass.
-The raw token is flashed for exactly one render, with the same accepted residual
-as the recovery codes above — a browser may re-show that render from its own
-history state.
-
-The OAuth consent screen ([mcp.md](mcp.md), "Signing in from a client") asks
-for the same proof, whoever the connection will speak for, through a window
-of its own ([`ConsentReauth`](../../app/Mcp/OAuth/ConsentReauth.php)): a grant
-is a credential like a minted token, and a signed-in session alone does not
-make one. A password change or reset ends every OAuth grant of the member, with
-the other devices.
+Minting or revoking an AI account's MCP token ([mcp.md](mcp.md)) and the OAuth consent screen each
+re-authenticate through a window of their own (`AiTokenReauth`, `ConsentReauth`): a grant is a
+credential like a minted token, and a signed-in session alone does not make one. The raw token is
+flashed for one render, with the same residual as the recovery codes: a browser may re-show it from
+its own history. A password change or reset ends every OAuth grant of the member, with the other
+devices.
 
 ## Registration links
 
-A person joins a site by opening a registration link (`/register/{token}`); an AI account
-(`CreateAiAccount`) and a member an upgrade imports are created without one.
-[`IssueRegistrationToken`](../../app/Features/Auth/Actions/IssueRegistrationToken.php) is the one
-place that writes a link ([capacity.md](capacity.md), "Where a seat is taken"), and
-`registration_tokens` holds only a hash of it. A mailed link's raw token is also in the queued
-notification until the mail is sent (under the `database` queue, in `jobs`, then `failed_jobs`
-if delivery fails) and in whatever the mailer keeps, the application log under `MAIL_MAILER=log`.
+A person joins by opening a registration link (`/register/{token}`); an AI account and a member an
+upgrade imports are created without one. `IssueRegistrationToken` writes every link
+(`RegistrationTokenWritersTest`), and `registration_tokens` holds only a hash. A mailed link's raw
+token is also in the queued notification until the mail is sent (under the `database` queue, in
+`jobs`, then `failed_jobs` if delivery fails) and in whatever the mailer keeps (the application log
+under `MAIL_MAILER=log`). Which source a `registration_mode` admits is `RegistrationMode::allows()`.
 
-| Issued by | Stored `source` | Allowed while `registration_mode` is |
-|---|---|---|
-| the registrant, at `/register` | `self` | `open` |
-| a member, at `/invite` | `member_invite` | `open`, `invite` |
-| an administrator, in the admin panel | `admin_invite` | anything but `closed` |
-| an operator, with `php artisan openpne:member:invite` | `admin_invite` | anything but `closed` |
-| an operator, with `php artisan openpne:admin:invite` | `admin_role_invite` | any, `closed` included, while the address's administrator invite is live ([administrators.md](administrators.md#inviting-an-administrator)) |
-
-- **The mode is asked twice**, when the link is issued and again when it is opened
-  (`RegistrationMode::allows`), so a link outlives neither a tightened mode nor its lifetime
-  (`OPENPNE_REGISTRATION_TOKEN_TTL_MINUTES`, 24 hours by default). An `admin_role_invite` link asks
-  no mode; it asks, when opened and completed, whether the address's invite is live. Completion
-  reads the mode from its row under a shared lock, in the transaction that creates the member, so a
-  mode change commits wholly before or after the registration.
-- **One link per address, used once.** A newer link for an address replaces the older one,
-  whoever issued either, and completing the registration deletes it in the transaction that
-  creates the member.
-- **Why the address is believed.** The first three links are mailed, so opening one shows the
-  registrant reads that mailbox. The operator's links are printed instead: nothing shows the address
-  receives mail, and the operator who ran the command vouches for it, as they do for an
-  administrator they create. Only those two commands may print one (`RegistrationLinkPrintersTest`): an
-  administrator handed the link could register any address as a member. A member carries no mark of
-  which link it used (`email_verified_at` is unused on every path), and the security log says only
-  that a link was printed for an address (`registration.link_printed`, [logging.md](logging.md)),
-  not that the member registered through it. A link is issued only for an address `NewEmailAddress`
+- **The mode is asked again** when the link is opened and when it is completed, so a link outlives
+  neither a tightened mode nor its lifetime. Completion reads the mode under a shared lock in the
+  transaction that creates the member, so a mode change commits wholly before or after the
+  registration.
+- **One link per address, used once.** A newer link replaces the older one whoever issued either, and
+  completing the registration deletes it in the transaction that creates the member.
+- **Why the address is believed.** Mailed links show the registrant reads that mailbox. The links
+  `openpne:member:invite` and `openpne:admin:invite` print are vouched for by the operator who ran
+  the command, as for an administrator they create. Only those commands may print one
+  (`RegistrationLinkPrintersTest`): an administrator handed the link could register any address. A
+  member carries no mark of which link it used (`email_verified_at` is unused), and the security log
+  records only that a link was printed. A link is issued only for an address `NewEmailAddress`
   accepts ([identifiers](text-comparison.md#identifiers)), so the mailbox that opened it is the one
   sign-in and the password reset then reach.
-- **What a wrong address costs.** The password reset goes to the registered address, and so do
-  the two-factor reset link, and the sign-in code of a member with a passkey and no authenticator
-  app. A member registered under a mailbox they cannot read cannot recover the account by mail, and
-  whoever reads that mailbox can take it over unless an authenticator app guards it
-  ([Member two-factor authentication](#member-two-factor-authentication)). Changing the address
-  (`RequestEmailChange`) repairs it unless someone reading the wrong mailbox cancels first: the change waits for a
-  confirmation from the new address, and until then a link mailed to the current one cancels it.
+- **What a wrong address costs.** The password reset, the two-factor reset link and the sign-in code
+  of a passkey holder without an authenticator app all go to the registered address, so a member
+  registered under a mailbox they cannot read cannot recover by mail, and whoever reads it can take
+  the account over unless an authenticator app guards it. Changing the address (`RequestEmailChange`)
+  repairs it unless someone reading the wrong mailbox cancels first: the change waits for the new
+  address to confirm, and until then a link mailed to the current one cancels it.
 
 ## Password policy
 
-The policy has a single definition — `Password::defaults()` in
-[`AppServiceProvider`](../../app/Providers/AppServiceProvider.php) — and every
-password-accepting path (member registration, password reset and change) validates
-through `Password::default()`.
+The policy is `Password::defaults()` in `AppServiceProvider`, and every path that accepts a password
+validates through `Password::default()`.
 
-- **Minimum 8 characters.** This meets ASVS 5.0 V6.2.1 (level 1).
-  NIST SP 800-63B-4 §3.1.1.2 requires 15 characters for
-  single-factor password authentication; this application deviates knowingly —
-  for an SNS whose members are invited casual users, a 15-character floor
-  drives lockouts and support load out of proportion to its benefit.
-- **Maximum 72 bytes** — bytes, not characters; a multibyte character counts at
-  its encoded width. bcrypt reads nothing past its 72nd input byte, so two
-  longer secrets sharing a 72-byte prefix would verify as the same password.
-  The framework `max:` rule counts characters and cannot express this
-  (`App\Rules\MaxBytes`).
-- **No composition rules** (required symbol/case classes) — NIST SP 800-63B-4
-  says verifiers SHALL NOT impose them.
-- **Commonly-used-password blocklist** — NIST SP 800-63B-4 §3.1.1.2 SHALL,
-  ASVS 5.0 6.2.4 (L1). Rejected case-insensitively against a bundled offline
-  list (no external service): a SecLists-derived top 100,000 of entries ≥8
-  characters, provenance and regeneration in
-  [`resources/data/README.md`](../../resources/data/README.md)
-  (`App\Rules\NotCommonPassword`).
-- **Context words** — ASVS 5.0 6.2.4. Rejects a password that contains, case-
-  insensitively, a ≥4-character subtoken of the site name, the member's name or
-  email local part (`App\Rules\NotContextWord`). Context
-  is resolved best-effort — anything unresolvable (e.g. no schema mid-install)
-  is skipped rather than blocking. Accepted trade-off: a member whose name is a
-  common ≥4-character word cannot embed it in a password.
+- **Minimum 8 characters**, which meets ASVS 5.0 V6.2.1 (level 1). NIST SP 800-63B-4 §3.1.1.2
+  requires 15 for single-factor password authentication; this deviates knowingly, since for an SNS
+  of invited casual users a 15-character floor drives lockouts and support load out of proportion
+  to its benefit.
+- **Maximum 72 bytes**, not characters: bcrypt reads nothing past its 72nd input byte, so two longer
+  secrets sharing a 72-byte prefix would verify as the same password (`App\Rules\MaxBytes`; the
+  framework `max:` counts characters).
+- **No composition rules**: NIST SP 800-63B-4 says verifiers SHALL NOT impose them.
+- **A commonly-used-password blocklist** (NIST SP 800-63B-4 §3.1.1.2 SHALL, ASVS 5.0 6.2.4), checked
+  against a bundled offline list, never fetched at build or in CI
+  ([`resources/data/README.md`](../../resources/data/README.md), `App\Rules\NotCommonPassword`).
+- **Context words** (ASVS 5.0 6.2.4): `App\Rules\NotContextWord` refuses a password containing a
+  subtoken of the site name or the member's name or address, and skips what it cannot resolve (no
+  schema mid-install) rather than block. Accepted: a member whose name is a common word cannot embed
+  it.
 
-Both guessability checks are gated by `OPENPNE_PASSWORD_BLOCKLIST` (default on);
-disabling it drops only these two — the minimum length and the byte cap always
-apply. The blocklist is never fetched at build or in CI; its regeneration policy
-lives with the data (see the README above).
+`OPENPNE_PASSWORD_BLOCKLIST` turns off only the last two.
 
-Login response time does not reveal whether an account exists: every
-credential rejection that skips hash verification (unknown email/username,
-passwordless row, unrecognised stored hash) burns an equivalent bcrypt first
-(ASVS 5.0 V6.3.8). Hashing cost is `BCRYPT_ROUNDS` (`config/hashing.php`),
-default 12. Known residual: an account imported from OpenPNE 3 that has not
-logged in yet verifies at the import-time wrap cost
-([`PasswordWrap`](../../app/Upgrade/Runner/PasswordWrap.php), lower than the
-default), so a wrong-password probe that comes back fast is a one-sided oracle
-— it identifies a still-wrapped imported account, revealing both that it exists
-and that it has not logged in since the migration. A slow response stays
-ambiguous (unknown account, or one already on the default cost). The signal
-disappears on the account's first login and is accepted for the migration
-window.
+Login response time does not reveal whether an account exists: a credential rejection that skips
+hash verification burns an equivalent bcrypt first (ASVS 5.0 V6.3.8, `AuthenticateMember`). Known
+residual: an account imported from OpenPNE 3 that has not signed in yet verifies at the import-time
+wrap cost (`PasswordWrap`, lower than the default), so a fast wrong-password answer identifies a
+still-wrapped imported account, revealing that it exists and has not signed in since the upgrade.
+A slow answer stays ambiguous, and the signal disappears on the account's first sign-in.
 
 ## Rate limits on member requests
 
-Content-posting and mail-triggering member writes, the keystroke-driven endpoints a compose form
-calls, the reactor list, the one read a pointer or a keyboard fires without navigating, and the
-search screens, which scan a table per request, carry named per-minute limiters
-([`AppServiceProvider`](../../app/Providers/AppServiceProvider.php)), attached per route in
-`routes/web.php` and pinned by `WriteThrottleRoutesTest`, which also sweeps the route inventory so
-a route carrying one of these limiters cannot go unlisted. Each has two limbs: a per-member cap
-(primary) and a looser per-IP cap that bounds multi-account abuse from one address.
+Member writes that post content or trigger mail, the keystroke-driven endpoints a compose form calls,
+the reactor list and the search screens carry named per-minute limiters (`AppServiceProvider`),
+attached per route and pinned by `WriteThrottleRoutesTest`. Each has a per-member limb and a looser
+per-IP limb that bounds multi-account abuse from one address.
 
-| Limiter | Default (member / IP per min) | Key shape | Routes |
-|---|---|---|---|
-| `posting` | 30 / 60 | member id / client IP | diary, group topic and event create + update, their comment posts, timeline post + reply, group talk send |
-| `preview` | 60 / 120 | member id / client IP | compose body preview |
-| `mention-search` | 60 / 120 | member id / client IP | @mention candidates (timeline, group talk), chat recipient search |
-| `direct-message-send` | 10 / 30 | member id / client IP | direct message compose send, draft-edit send, chat send |
-| `friend-request` | 15 / 40 | member id / client IP | friend link request, accept (friend page and notification center) |
-| `group-join` | 15 / 40 | member id / client IP | group join, member approve, member decline, AI account group join |
-| `reaction` | 60 / 120 | member id / client IP | reaction add, remove (group talk, timeline, diary, group boards) |
-| `reaction-read` | 120 / 240 | member id / client IP | reactor list (who reacted) on the same four surfaces; read once a chip's tip has stayed open, and each answer lists members with avatars |
-| `search` | 30 / 60 | member id, a guest's client IP / client IP | diary, member and group search ([text comparison](text-comparison.md#search-limits)) |
+The defaults are deliberately loose; every throttled request logs `throttle.hit`
+([logging](logging.md), "429 observability") to tune them by. The `OPENPNE_THROTTLE_*` overrides
+(`0` disables a limb) exist for shared-NAT and proxy deployments where the per-IP limb should be
+relaxed. A guest has no member id, so a guest's search counts the client IP in both limbs: behind a
+shared address both are raised, and without trusted-proxy configuration every guest shares one
+address.
 
-The MCP `send-direct-message` tool is not a route, so it counts its sends itself: the
-`direct-message-send` per-member figure, in a bucket of its own and keyed by member
-([mcp.md](mcp.md#rate-limits)).
-
-The registration-paused screen's request mail has a limiter of its own, `capacity-request`
-([`FortifyServiceProvider`](../../app/Providers/FortifyServiceProvider.php)): 3 a minute per client
-IP and 20 an hour for the whole site, since a guest may send it
-([capacity](capacity.md), "Asking for a seat").
-
-The defaults are deliberately loose: tuning draws on the 429 observability the security event log
-now provides — every throttled request logs a `throttle.hit` event (route + member, never the
-limiter key). Env overrides (`OPENPNE_THROTTLE_*`, `0` disables that limb) exist for shared-NAT /
-proxy deployments where the per-IP limb should be relaxed or turned off; the read limb counts a
-tip each time it is held open without names still good for it, so behind a shared address it is
-the first to relax. A guest has no member id, so a guest's search counts the client IP in both
-limbs and stops at the lower of `OPENPNE_THROTTLE_SEARCH` and `OPENPNE_THROTTLE_SEARCH_IP`: behind
-a shared address both are raised, and without trusted-proxy configuration every guest shares one
-address. A throttled request renders the framework default 429 page.
-
-Authentication and credential-mutation events (login, MFA, password/email change, ban, withdrawal)
-are recorded on a dedicated `security` log channel — the event vocabulary, PII/injection contract,
-and retention are in [logging](logging.md).
+The MCP `send-direct-message` tool is not a route, so it counts its sends itself, in a bucket of its
+own with the `direct-message-send` per-member figure ([mcp.md](mcp.md#rate-limits)).
 
 ## Request body length
 
-A body that is not a form, such as JSON, is refused with 413 once it passes 1 MiB, before the
-framework reads it: [`public/index.php`](../../public/index.php) checks it after the maintenance and
-image fast-path answers and before the autoloader, so a longer body is never decoded. The limit,
-`OPENPNE_MAX_BODY_BYTES` in [`bootstrap/body-length-cap.php`](../../bootstrap/body-length-cap.php), is one
-value for every route, sized with room over the largest body ordinary input reaches, and equals
-Livewire's own `payload.max_size`, which a test pins. A few extreme inputs that pass validation, such
-as fields filled with characters JSON escapes, still go over it.
+A body that is not a form, such as JSON, is refused with 413 past `OPENPNE_MAX_BODY_BYTES`
+([`bootstrap/body-length-cap.php`](../../bootstrap/body-length-cap.php)) before the framework reads
+it: [`public/index.php`](../../public/index.php) checks it after the maintenance and image fast-path
+answers and before the autoloader, so a longer body is never decoded. The limit is one value for
+every route and equals Livewire's `payload.max_size` (pinned by a test). A few extreme inputs that
+pass validation, such as fields of characters JSON escapes, still go over it.
 
-- A form type (`application/x-www-form-urlencoded`, `multipart/form-data`), its media type cut at the
-  first `;`, `,` or space as PHP's form parser cuts it, is not held to this limit, whatever the method,
-  unless `Content-Type` contains `/json` or `+json`: Laravel decodes that as JSON.
+- A form type, its media type cut at the first `;`, `,` or space as PHP's form parser cuts it, is left
+  to PHP's own limits unless `Content-Type` contains `/json` or `+json`, which Laravel decodes as
+  JSON.
 - The declared `Content-Length` is checked first, then at most one byte past the limit is read, so a
-  chunked body or a short declared length is measured by what arrives. A body that cannot be opened
-  is refused.
-- `/mcp` decodes its body whatever the type, so
-  [`RefuseLongMcpBody`](../../app/Http/Middleware/RefuseLongMcpBody.php) holds the declared length and
-  the raw body PHP leaves readable to the same limit for every type there, right after the per-IP
-  throttle ([mcp.md](mcp.md#rate-limits)); a multipart body PHP has parsed leaves nothing to read.
-- Both refusals send the same short JSON body with `nosniff` and `Cache-Control: no-store, private`.
+  chunked body or a short declared length is measured by what arrives.
+- `/mcp` decodes its body whatever the type, so `RefuseLongMcpBody` holds every type there to the
+  same limit, right after the per-IP throttle ([mcp.md](mcp.md#rate-limits)).
 
 ## Response headers
 
-[`SecurityHeaders`](../../app/Http/Middleware/SecurityHeaders.php) sets the
-same baseline on every response that passes through the `web` group —
-`X-Content-Type-Options: nosniff`,
-`X-Frame-Options: DENY`, a `frame-ancestors 'none'; base-uri 'self'` CSP,
-`Permissions-Policy: camera=(), microphone=(), geolocation=()`,
-`Cross-Origin-Opener-Policy: same-origin`, `Referrer-Policy:
-strict-origin-when-cross-origin` unless the route set one, and (under
-`force_https`) HSTS. `SecurityHeaders` is registered in the `web` group
-**and** on the Filament panel's own stack:
-the panel does not inherit the `web` group, so the admin pages — the
-highest-value clickjacking target — would otherwise ship none of these.
+`SecurityHeaders` sets one baseline. It is registered in the `web` group **and** on the Filament
+panel's own stack: the panel does not inherit the `web` group, so the admin pages, the highest-value
+clickjacking target, would otherwise ship none of it.
 
-Where `SecurityHeaders` sits in the `web` group matters: a response that aborts inside the group
-unwinds only through the middleware it had already entered, so a slot at the end of the group would
-miss the 419, the guest redirect and the implicit-binding 404 — all pages a member sees. It is
-therefore prepended (only the public-file cookie scrub, which reads the finished response, sits
-outside it). `SetLocale` needs the session, so it is placed right after `ShareErrorsFromSession` and
-ahead of the first middleware that can abort, with `PreventRequestForgery` joined to the priority
-list as that anchor ([`bootstrap/app.php`](../../bootstrap/app.php)).
+It is prepended to the `web` group: a response that aborts inside the group unwinds only through
+the middleware it had already entered, so a slot at the end would miss the 419, the guest redirect
+and the implicit-binding 404. `SetLocale` needs the session, so it sits right after
+`ShareErrorsFromSession` and ahead of the first middleware that can abort, with
+`PreventRequestForgery` joined to the priority list as that anchor (`bootstrap/app.php`).
 
-A screen whose URL or form carries a secret — the login and registration
-flows, password reset, and the email-change and MFA-reset landings — carries
-[`NoReferrer`](../../app/Http/Middleware/NoReferrer.php) as route middleware:
-the baseline already withholds the path cross-origin, so what `no-referrer`
-closes is the same-origin channel — the landing's own subresources and
-follow-up requests, and `document.referrer`. It and `NoStore` are joined to the priority list ahead
-of `PreventRequestForgery`, so they wrap the CSRF check and every route middleware: the 419, the
-guest redirect and the throttle's 429 at such a URL carry them too.
-
-The registration completion screen (`/register/{token}`) also carries
-[`NoStore`](../../app/Http/Middleware/NoStore.php)`:recorded`: `Cache-Control: no-store,
-no-transform, private`, but its URL stays the session's previous URL
-([sessions.md](sessions.md#the-previous-url)), so a refused submission returns to the form, which `no-referrer` gives no other way back to;
-the token is then in the session store until the session ends.
+A screen whose URL or form carries a secret (the login and registration flows, password reset, the
+email-change and MFA-reset landings) carries `NoReferrer`: the baseline already withholds the path
+cross-origin, so what `no-referrer` closes is the same-origin channel, the landing's own subresources
+and follow-up requests, and `document.referrer`. It and `NoStore` are joined to the priority list
+ahead of `PreventRequestForgery`, so the 419, the guest redirect and the throttle's 429 at such a URL
+carry them too. The registration completion screen carries `NoStore:recorded`: its URL stays the
+session's previous URL ([sessions.md](sessions.md#the-previous-url)), so a refused submission returns
+to the form, which `no-referrer` leaves no other way back to; the token is then in the session store
+until the session ends.
 
 Deliberately not set:
 
-- **A content CSP (`script-src`)** — the Vite/Inertia bundle has no nonce/hash
-  wiring, and the absence is also what lets the panel's inline Livewire/Alpine
-  scripts run.
-- **`Cross-Origin-Resource-Policy`** — web-public bytes (avatars, banners, and
-  the images of a web-public diary or timeline post) are served for cross-origin
-  embedding, which `same-origin` would break.
+- **A content CSP (`script-src`)**: the Vite/Inertia bundle has no nonce or hash wiring, and the
+  absence is also what lets the panel's inline Livewire/Alpine scripts run.
+- **`Cross-Origin-Resource-Policy`** in the baseline: web-public bytes (avatars, banners, the images
+  of a web-public post) are served for cross-origin embedding, which `same-origin` would break.
 
 ## Inline delivery is re-encoded
 
-An uploaded picture's stored bytes are authoritative and are never what a viewer receives inline.
-Every raster route — `/file/{name}`, the `w_h` original under `/cache/img`, the banner, public
-asset, link-card image and app icon routes, and the MCP image tools — answers the **canonical**, or
-a variant drawn from it: the canonical is a full-size re-encode the image processor produced at
-upload, before the row was saved ([file-storage](file-storage.md), "Writing an
-upload"; [images](images.md), "files.width / files.height"). A re-encode carries no source metadata
-— EXIF with its GPS coordinates, XMP, IPTC, comments — and, since the processor applies EXIF
-Orientation as it draws, none is needed for the picture to stand upright. The inline
-`Content-Disposition` names the file id, never the uploader's file name.
+An uploaded picture's stored bytes are authoritative and are never what a viewer receives inline. A
+raster route serving a `files` row answers the **canonical**, or a variant drawn from it: a
+full-size re-encode the image processor produced at upload, before the row was saved
+([file-storage](file-storage.md), "Writing an upload"). A re-encode carries no source metadata (EXIF
+with its GPS coordinates, XMP, IPTC, comments), and since the processor applies EXIF Orientation as
+it draws, none is needed for the picture to stand upright. Rows imported from OpenPNE 3 get their
+canonical on first view or from `openpne:image-cache warm`, by the same processor.
 
-This holds for rows imported from OpenPNE 3 too: their canonical is produced on first view, or ahead
-of time by `openpne:image-cache warm`, from the same bytes and by the same processor, and the
-OpenPNE 3 upload-plugin link `/f/show/{id}.{ext}` answers by the same two rules. Only
-the admin monitoring route (`/admin/file/{name}/raw`) and a non-raster attachment — a file a member
-posted ([attachments](attachments.md)) or an OpenPNE 3 upload — stream the stored bytes as they
-are; the attachment is always `application/octet-stream` with `nosniff`, whatever the name or type
-says, so a stored HTML or SVG is downloaded, never interpreted as a same-origin document.
+Only the admin monitoring route (`/admin/file/{name}/raw`) and a non-raster attachment (a file a
+member posted, [attachments](attachments.md), or an OpenPNE 3 upload) stream the stored bytes; the
+attachment is always `application/octet-stream` with `nosniff`, whatever its name or type says, so a
+stored HTML or SVG is downloaded, never interpreted as a same-origin document.
 
-What a re-encode does not do is validate the container: a PNG with a wrong CRC or bytes trailing the
-end marker, which the metadata stripper this replaced used to refuse, is stored as uploaded if the
-decoder accepts it. Those bytes reach nobody but an administrator, and the GD processor's own
-residuals are listed under "Decoding an upload".
+A re-encode does not validate the container: a PNG with a wrong CRC or bytes past the end marker is
+stored as uploaded if the decoder accepts it. Those bytes reach nobody but an administrator.
 
 ## Decoding an upload
 
 Everything that decodes a stored image goes through the
-[`ImageProcessor`](../../app/Files/ImageProcessor.php) seam, selected by
-`OPENPNE_IMAGE_PROCESSOR`. The default, and the only one without a further
-dependency, is [`GdImageProcessor`](../../app/Files/GdImageProcessor.php): GD in
-the PHP process. Each decoded frame is held as a full-canvas buffer, so decoding
-an animation costs frames × width × height however small the encoded file is, and
-the bundled libgd takes those buffers from PHP's `memory_limit` and a system libgd from outside it; a 31 KB 1000×1000 GIF of
-150 frames would cost ~650 MB. GD is therefore built with intervention/image's
-`decodeAnimation` off, so **a decode allocates one frame, never the frame count**,
-and a variant is a still whatever its URL asks for, as in OpenPNE 3.
+[`ImageProcessor`](../../app/Files/ImageProcessor.php) seam (`OPENPNE_IMAGE_PROCESSOR`;
+[images](images.md), "Processing"). The default, `GdImageProcessor`, decodes in the PHP process,
+where each decoded frame is a full-canvas buffer: an animation costs frames × width × height however
+small the file, so a 31 KB 1000×1000 GIF of 150 frames would cost ~650 MB. The bundled libgd takes
+those buffers from PHP's `memory_limit`, a system libgd from outside it. GD is therefore built with
+intervention/image's `decodeAnimation` off, so **a decode allocates one frame, never the frame
+count**, and under GD a canonical or variant is a still, as in OpenPNE 3.
 
-The processor also refuses before it decodes. The upload rules bound a member's
-upload (`OPENPNE_IMAGE_MAX_UPLOAD_KB`, and where the decode is in-process the
-`dimensions` rule at `openpne.images.max_upload_dimension`, [images](images.md)), but a row imported from
-OpenPNE 3 never met them, so the GD processor reads the header first and rejects
-a source over [`ImageSourceLimit`](../../app/Files/ImageSourceLimit.php) —
-`OPENPNE_IMAGE_MAX_SOURCE_KB` bytes, a declared side over `max_upload_dimension`,
-or more declared pixels than `OPENPNE_IMAGE_MAX_SOURCE_PIXELS` — without
-allocating anything. Left blank, the byte cap is the larger of 20480 KB and the upload cap, and the
-pixel cap is 12,600,000, or the per-side limit squared where that counts as less.
-
-The GD processor counts a header the way the bundled libgd allocates: each row is taken from PHP's
+An out-of-memory kill is not catchable, so the processor refuses before it decodes. The upload rules
+bound a member's upload, but a row imported from OpenPNE 3 never met them, so the GD processor reads
+the header first and rejects a source over `ImageSourceLimit` without allocating anything. That
+header check is the whole defence in the GD process; nothing serializes concurrent misses of the
+same picture. It counts a header the way the bundled libgd allocates: each row is taken from PHP's
 allocator, which hands a request over 3 KB whole 4 KB pages, so a row costs its width rounded up to
-1024 pixels at 4 bytes each, and a JPEG whose EXIF orientation is a quarter turn counts as its
-turned shape too, the turn holding the source and the result at once. A canonical costs about 8
-bytes per counted pixel (the decode and one image more: the turn, a palette's expansion to
-truecolor, or libgd's PNG writer), the source twice over and a few MB, so, with OPcache on, the
-shipped cap is decoded within PHP's default 128M and 25,600,000, which takes every picture up to the
-5000 px side limit, within 256M. `openpne:check` states the cap a web `memory_limit` holds,
-`(memory_limit − 2 × upload cap − 21 MB) / 8`, which covers an upload and the canonical and variants
-of a source no larger than the upload cap; a stored source over the upload cap (an OpenPNE 3 row,
-read up to the byte cap) costs 2 MB more per MB. A web PHP without OPcache holds its compiled code
-in the request, and the check takes 48 MB more from its `memory_limit` before dividing; the command
-line is judged the same way, without OPcache unless `opcache.enable_cli` is on and for a source up to
-the byte cap rather than the upload cap, since `warm` reads OpenPNE 3 rows. A system libgd takes
-the same memory outside `memory_limit`, where nothing but this cap bounds it, so where PHP reports
-no `GD_BUNDLED` the web line states the size a process grows to instead and the command line is held
-only to PHP's default of 128M, as both are under `imgproxy`, where the cap counts plain pixels.
+1024 pixels at 4 bytes each, and a JPEG whose EXIF orientation is a quarter turn counts its turned
+shape too, the turn holding the source and the result at once. A canonical costs about 8 bytes per
+counted pixel plus the source twice over, so with OPcache on the shipped cap decodes within PHP's
+default 128M. `openpne:check` states the cap a configured `memory_limit` holds. Where PHP reports no
+`GD_BUNDLED`, the same memory is taken outside `memory_limit`, where nothing but this cap bounds it.
+The processor writes a JPEG, PNG or GIF canonical from the decoded image itself, and turns a JPEG
+upright with `imagerotate` alone, because intervention/image's encoder and turn each keep another
+full copy.
 
-The processor writes a JPEG, PNG or GIF canonical from the decoded image itself rather than through
-intervention/image's encoder, which copies every pixel first, and turns a JPEG upright with
-`imagerotate` alone rather than intervention/image's turn, which keeps a third copy; the bytes are
-the encoder's for a JPEG and an opaque PNG or GIF, and a transparent PNG or GIF keeps its visible
-pixels and alpha.
+Two GD facts are accepted rather than worked around. GD cannot read an embedded ICC profile, so every
+re-encode drops it and a wide-gamut photo shifts colour; imagick, which could convert the profile, is
+not offered because it could not skip frames before allocating them. And libjpeg recovers from a
+truncated JPEG, so cut-short bytes decode to a partial picture instead of being refused.
 
-A stored image over the cap yields no variant not already cached (a 404, or the generated icon), and
-`openpne:image-cache rebuild` discards what it had, while an upload over it is refused as an upload
-(a field error), since its canonical is produced before the row is saved. The cache disk remembers a refused canonical, and the icons refused with it,
-until the file is replaced or `openpne:image-cache warm --retry-failed` / `rebuild` asks again; an
-icon refused while its canonical stands is remembered until the file is replaced or `rebuild` runs.
-An out-of-memory kill is not catchable, so
-this header check is the whole defence in the GD process; nothing serialises
-concurrent misses of the same picture. Under `imgproxy` the same header check
-applies the sidecar's budget instead (50 MP, no per-side limit); HEIC and AVIF,
-which only the sidecar reads, are decoded nowhere but there, and a container only
-the sidecar reads whose header this PHP cannot read (a HEIC before 8.5) is the one
-unmeasured source the check lets through, to the sidecar's own budget.
-
-Two GD facts are accepted rather than worked around. GD cannot read an embedded
-ICC profile, so every re-encode drops it and a wide-gamut photo is then read as
-sRGB — colours shift; imagick, which could convert the profile, is no longer
-offered because it could not skip frames before allocating them, and colour
-management is what an out-of-process backend is for. And libjpeg recovers from a
-truncated JPEG, so cut-short bytes decode to a partial picture instead of being
-refused.
-
-Original-size delivery is the canonical, so under GD an uploaded animation is a
-still there too, as OpenPNE 3's own GD path left it; a processor that keeps the
-frames is pinned by its contract test. Remote images are held to a stricter rule,
-4 MP, because the bytes are not a member's upload ([link-cards](link-cards.md)).
-
-Under `imgproxy` the decode leaves the PHP process: the sidecar holds its own
-resolution and frame budgets and is what an out-of-memory kill would take down,
-and the app's header check still runs first, applying the sidecar's budget rather
-than GD's limits, so what each refuses differs only by those limits — and by the
-types only the sidecar reads ([images](images.md), "Processing"). The sidecar sees only bytes the app spooled
-for it, over a signed URL to one operator-configured address; no URL a member
-typed reaches it. The spool is world-readable so that the sidecar's user can read
-it, which on a host shared with other unix users leaves each upload readable to
-them for the length of one request — bytes whose header PHP could not read included, since those
-are the sidecar's to judge; a host that shares users puts the spool on a volume they do not see.
+Under `imgproxy` the decode leaves the PHP process: the sidecar holds its own resolution and frame
+budgets and is what an out-of-memory kill would take down, and the header check still runs first
+against the sidecar's budget. The sidecar sees only bytes the app spooled for it, over a signed URL
+to one operator-configured address; no URL a member typed reaches it. The spool is world-readable so
+the sidecar's user can read it, which on a host shared with other unix users leaves each upload
+readable to them for one request, bytes whose header PHP could not read included; such a host puts
+the spool on a volume they do not see.
 
 ## Session lifetime
 
-A signed-in member's session ends after 30 days idle or 400 days from sign-in,
-whichever comes first, and an administrator's is a member's; a guest's ends after
-`SESSION_LIFETIME` idle (120 minutes), as does an administrator's way into the
-panel ([Administrators](#administrators)). The mechanism and the three settings are
-in [sessions.md](sessions.md#lifetimes).
-
-The member values exceed the reauthentication intervals NIST SP 800-63B-4
-recommends (SHOULD: 30 days overall at AAL1, 24 hours at AAL2). What bounds a
-long-lived member session instead:
+A signed-in member's session, an administrator's included, lasts up to 30 days idle or 400 days from
+sign-in ([sessions.md](sessions.md#lifetimes)). That exceeds the reauthentication intervals NIST SP
+800-63B-4 recommends (SHOULD: 30 days overall at AAL1, 24 hours at AAL2). What bounds a long-lived
+session instead:
 
 - a sensitive change asks for the credential again, whatever the session's age
-  ("Member re-authentication");
-- a password change signs the member's other devices out, confirming or
-  removing a TOTP factor and removing a passkey end the member's other sessions,
-  as does a first passkey added without a TOTP factor, and a ban ends all of
-  them;
-- the long lifetime exists only on the `database` session driver, the one where
-  those sessions can be ended row by row.
+  ([Member re-authentication](#member-re-authentication));
+- a password change, confirming or removing a TOTP factor, removing a passkey or adding a first one
+  without a TOTP factor end the member's other sessions, and a ban ends all of them;
+- the long lifetime exists only on the `database` session driver, where sessions can be ended row
+  by row.
 
 ## Cookies
 
-The session cookie and the `XSRF-TOKEN` cookie
-carry a browser-enforced name prefix on an HTTPS site
-([sessions.md](sessions.md#cookie-name-prefix)). Under `__Host-` — a site whose
-cookies are host-only at `/` — another host under the same parent domain cannot
-plant any of them; a site that falls back to `__Secure-` has no such guarantee.
+On a site whose session cookie is secure, the session and `XSRF-TOKEN` cookies carry a
+browser-enforced name prefix ([sessions.md](sessions.md#cookie-name-prefix)). Under `__Host-`
+another host under the same parent domain cannot plant them; a site that falls back to `__Secure-`
+has no such guarantee.
 
 The image cookie binds a signed variant URL to the browser it was drawn for, so the URL alone fetches
-nothing. It is always host-only, and the one cookie exempt from encryption: the check that reads it
-runs before the framework and its value is itself the secret. That value comes from the member's
-session and never from the request, so a cookie planted under the unprefixed name signs nothing
+nothing. It is always host-only and is not encrypted: the check that reads it runs before the
+framework, and its value is itself the secret. That value comes from the member's session, never from
+the request, so a cookie planted under the unprefixed name signs nothing
 ([images.md](images.md), "The fast path").
 
 ## Administrator content
 
 An administrator writes four kinds of page content for Classic: the page inserts, the footer, a
 banner's custom content, and the body of an `informationBox` / `freeArea` gadget. These reach every
-member's page, the login page included, so by default they are **Markdown**, rendered by
-`MarkdownText::renderOperator()` ([body-text.md](body-text.md#operator-text)): no script, no form,
-no frame, no `style` / `id` / `class` / `data-*` attribute, links and images only over `http(s)`
-(links also `mailto:`) or relative to the site. An administrator therefore cannot run script in a
-member's session or draw a form over the login page through these fields, which keeps the admin
-panel from becoming a way to take over a member account (see "Reset-link boundary invariant").
+member's page, the login page included, so by default they are Markdown rendered by
+`MarkdownText::renderOperator()` ([body-text.md](body-text.md#operator-text)), which runs no script
+and draws no form. An administrator therefore cannot run script in a member's session or draw a form
+over the login page through these fields, which keeps the admin panel from becoming a way to take
+over a member account (see "Reset-link boundary invariant").
 
 `OPENPNE_OPERATOR_RAW_HTML=true` switches all four to raw HTML, printed as stored, and brings back
 the `<head>` insert (`pc_html_head`), which has no Markdown form. It is an environment setting
-because it is the host's decision: whoever sets it accepts that an administrator of that site can
-do anything a page script can. Nothing in the admin panel changes it.
+because it is the host's decision: whoever sets it accepts that an administrator of that site can do
+anything a page script can. Nothing in the admin panel changes it.
 
-[`OperatorContent`](../../app/Support/OperatorContent.php) is the only reader of the switch and the
-only place these four turn into output; the helpers and gadget views call `render()` with both
-stored forms and print what it returns. Each mode has its own storage (`pc_html_*` / `footer_*`
-against the `*_markdown` settings, `banners.html` against `banners.markdown`, the gadget's `value`
-row against `value_markdown`), and each admin form reads and writes only the storage of the mode
-in force, so switching modes loses nothing. In Markdown mode the forms show the stored HTML read
-only, as text.
+[`OperatorContent`](../../app/Support/OperatorContent.php) reads the switch, and the helpers and
+gadget views print what its `render()` returns (`OperatorContentSinkTest`). Each mode has its own
+storage, and each admin form reads and writes only the storage of the mode in force, so switching
+modes loses nothing.
 
-The Modern home notice (`home_notice`) is Markdown in both modes: it is rendered by
-`MarkdownText::renderOperator()` directly and never passes through `OperatorContent`, since Modern
-prints only sanitized HTML (`RichBody`).
+The Modern home notice is Markdown in both modes and never passes through `OperatorContent`, since
+Modern prints only sanitized HTML.
 
-What Markdown mode leaves open: custom CSS, which is not restricted here and can restyle the page
-or load from another host; an image from another host, which tells that host when a page was
-viewed; and a link whose text misdescribes its target.
+What Markdown mode leaves open: custom CSS, which can restyle the page or load from another host; an
+image from another host, which tells that host when a page was viewed; and a link whose text
+misdescribes its target.
 
 ## Vulnerability reporting
 
-[`SECURITY.md`](../../SECURITY.md) is the policy: where a report goes and what the project commits
-to. Each site also answers `/.well-known/security.txt` (RFC 9116), so someone looking at one site
-finds the same contact. `SecurityTxtController` builds it per request: `Contact` is the repository's
-advisory form and `Policy` is `SECURITY.md` in that repository, because a site does not serve the
-policy itself; `Expires` is six months after the request, in UTC; there is no `Canonical` field.
-
-The route is registered without the `web` group's middleware, so a fetch starts no session and sets
-no cookie, and the reply is publicly cacheable for a day. A file at
-`public/.well-known/security.txt` is answered by the web server ahead of the route under the
-shipped nginx and Apache rules, which is how an operator names a contact of their own.
+[`SECURITY.md`](../../SECURITY.md) is the policy. Each site also answers `/.well-known/security.txt`
+(RFC 9116, `SecurityTxtController`) pointing at the repository's advisory form and policy, because a
+site does not serve the policy itself. The route is registered without the `web` group's middleware,
+so a fetch starts no session and sets no cookie. A file at `public/.well-known/security.txt` is
+answered by the web server ahead of the route under the shipped nginx and Apache rules, which is how
+an operator names a contact of their own.
