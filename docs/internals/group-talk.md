@@ -54,7 +54,8 @@ single-site hosting contract does not have.
 
 [`stream-state.ts`](../../resources/js/lib/chat/stream-state.ts) holds one of two stretches: `latest`,
 which ends at the newest message and is polled, or `history`, a slice behind it that is not. The
-window is read off the page's `hasNewer`, because a `?m=` link lands inside history. A poll in history
+window is read off the page's `hasNewer`, because a `?m=` link to an older message lands inside
+history. A poll in history
 would append rows that do not follow the last one on screen, so history is stepped forward with "load
 newer" until nothing follows, which puts the list back in `latest`.
 
@@ -119,8 +120,8 @@ so the shared `unread` prop keeps one writer.
 
 ### The divider is a snapshot, and the banner is what it cannot draw
 
-`talkUnreadSnapshot` is the read position at render time, held on the client, and only the reload after
-a history restore rewrites it: mark-read moves the stored cursor to the foot seconds after the page
+`talkUnreadSnapshot` is the read position at render time, held on the client, and the reload after a
+history restore is what rewrites it: mark-read moves the stored cursor to the foot seconds after the page
 opens, so a divider or jump recomputed from it would vanish or land at the end. Its count is
 `UnreadTalkScope`, the same predicate as the badge. Its `readThrough.at` is serialized through
 `GroupMessageSerializer::instant()`, like each message's `createdAt`, because the client compares the
@@ -189,8 +190,8 @@ settings page ([notifications.md](notifications.md#the-per-member-catalog)).
 
 The viewer's own `/groups/mine` under Modern with talk on is
 [`JoinedTalkRooms`](../../app/Features/GroupTalk/Queries/JoinedTalkRooms.php), rooms in the order they
-were last spoken in. Other readings of the route keep the membership grid (`ListMemberGroups`), because
-the order and the pills are the viewer's own conversations and unread. What a row opens is
+were last spoken in; the order and the pills are the viewer's own conversations and unread. Another
+member's list, Classic and talk switched off keep the membership grid (`ListMemberGroups`). What a row opens is
 [`ModernGroupList`](../../app/Support/ModernGroupList.php); under `group` a row with an empty talk drops
 its "nothing said yet" line, which on a site whose groups live in their boards would read as the group
 being empty.
@@ -208,7 +209,7 @@ the same ordered query without previews, on a prop every Inertia page evaluates.
 
 ## Mentions
 
-Talk parses `@mentions` and no hashtags: a chat has no tag culture. The range storage, the resolver and
+Talk has `@mentions` and no hashtags: a chat has no tag culture. The range storage, the resolver and
 the composer state machine are the timeline's
 ([timeline.md](timeline.md#a-mention-is-a-range-not-text)).
 
@@ -271,8 +272,8 @@ posted on this install are broadcast. `MarkTalkRead`, and posting into the room,
 `group_messages.member_id` is `nullOnDelete`: a withdrawn author's message stays and reads as the
 `withdrawn_member` term. The split is by axis, not table — personal content (diaries, timeline posts)
 goes with its author, content that belongs to a place stays in the place, as group topics and events
-do. A `group_message_mentions` row is `cascadeOnDelete`, so the range renders as the plain text it
-already is.
+do. A `group_message_mentions` row is `cascadeOnDelete` on the mentioned member, so deleting that member
+takes the mention away and the range renders as the plain text it already is.
 
 ## Replies
 
@@ -299,8 +300,9 @@ Talk takes the shared `images[]` shape and cap
 the schema's slots go further because the upgrade may carry content with more.
 
 [`PostImages::attach()`](../../app/Files/PostImages.php) **owns the outermost transaction.** A byte
-write is not transactional: `compensating()` deletes the bytes it stored when the transaction throws,
-and an outer `DB::transaction` would let the inner one commit while the bytes stayed on disk. So
+write is not transactional: `compensating()` deletes the bytes it stored only when its own transaction
+throws, so under an outer `DB::transaction` a later rollback would remove the rows and leave the bytes
+on disk, with the compensation never run. So
 `CreateGroupMessage` puts the insert, mention resolution, the cursor advance and the posted event inside
 `attach`'s persist callback, not around it.
 
@@ -365,7 +367,7 @@ resolution a strict `>` drops everything sharing its second.
   the client's next starting point.
 - A capped page reports the last row it returned, not the snapshot, so it never steps over rows.
 
-A request without the parameter is answered without either extra key, because the direct-message
+A request without the parameter is answered without `touched` and `reactionsVersion`, because the direct-message
 conversation shares the poll and has no reactions. The history window does not poll, so it catches up
 on return. A withdrawing member's rows go by FK cascade, and a message delete or group teardown removes
 what a client would re-read; none of them bumps.
