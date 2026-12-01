@@ -6,7 +6,8 @@ use Illuminate\Support\HtmlString;
 
 /**
  * OpenPNE 3 opWidgetFormRichTextareaOpenPNE toHtml, PC mode: <op:*> tags become spans and only the
- * text between them goes through BodyText. Deltas from OpenPNE 3 are listed in docs/internals/body-text.md.
+ * text between them goes through BodyText. Deltas from OpenPNE 3 are listed
+ * (docs/internals/body-text.md, "`op3` — migration-only, frozen").
  */
 final class Op3Text
 {

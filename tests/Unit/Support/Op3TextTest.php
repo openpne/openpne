@@ -9,7 +9,7 @@ use Tests\TestCase;
  * Golden matrix for the OpenPNE 3 rich-text port. Cases marked "OP3 case N" are ported from the
  * OpenPNE 3 widget unit test (opWidgetFormRichTextareaOpenPNETest); where OpenPNE 4's text-token
  * escaping diverges from that test's semi-escaped inputs, the delta is called out
- * (docs/internals/body-text.md).
+ * (docs/internals/body-text.md, "`op3` — migration-only, frozen").
  */
 class Op3TextTest extends TestCase
 {

@@ -570,7 +570,7 @@ html.member-ground:not(.dark) {
 }
 
 /* The new-tab notice is generated content, which assistive technology reads into the link's name and
-   a copy of the text leaves out (docs/internals/body-text.md, "Where a link opens"). */
+   a copy of the text leaves out. */
 [data-new-tab-notice]::before {
     content: ' ' attr(data-new-tab-notice);
 }

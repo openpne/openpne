@@ -20,8 +20,7 @@ use Tests\TestCase;
 
 /**
  * The client leaves a link under BYTES_SEGMENTS to the browser instead of the router, so the list
- * must be exactly the first segments the byte-serving controllers answer under (docs/internals/body-text.md,
- * "Where a link opens").
+ * must be exactly the first segments the byte-serving controllers answer under.
  */
 class BytesRouteSegmentsParityTest extends TestCase
 {

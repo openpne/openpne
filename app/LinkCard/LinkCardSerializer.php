@@ -12,8 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * The one shape both surfaces read, so the gates (whether the setting is on, whether the card has
  * enough to draw, which URL its picture is served from) are decided once rather than per surface.
- * Nothing in the result is HTML: every field reaches a template as text to be escaped
- * (docs/internals/body-text.md).
+ * Nothing in the result is HTML: every field reaches a template as text to be escaped.
  */
 final class LinkCardSerializer
 {

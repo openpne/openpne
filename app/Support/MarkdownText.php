@@ -24,7 +24,8 @@ use Symfony\Component\HtmlSanitizer\HtmlSanitizerConfig;
 
 /**
  * CommonMark with html_input=escape, then a symfony/html-sanitizer allowlist: the two layers are
- * deliberately redundant, so a body stays inert if either one regresses (docs/internals/body-text.md).
+ * deliberately redundant, so a body stays inert if either one regresses
+ * (docs/internals/body-text.md, "`markdown` — two independent safety belts").
  */
 final class MarkdownText
 {
