@@ -128,7 +128,7 @@ class ShowDirectMessage
 
     /**
      * Every arm yields (id = message id, sort_at, role, row_id): the box list's order columns, so the
-     * show page walks the list's order (docs/internals/direct-messages.md, "Ordering and paging").
+     * show page walks the list's order.
      */
     private function boxRows(Member $viewer, DirectMessageBox $box): QueryBuilder
     {

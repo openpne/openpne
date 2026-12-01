@@ -11,8 +11,7 @@ use Illuminate\Database\Eloquent\Collection;
 
 /**
  * The first of the two gates a message passes: it restates `DirectMessageAccess::canSend` as a
- * filter, and the send asks the same question again because a block can arrive between the two
- * (`docs/internals/direct-messages.md`, "Who a new one may be with").
+ * filter, and the send asks the same question again because a block can arrive between the two.
  */
 class RecipientCandidates
 {

@@ -7,9 +7,8 @@ import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 /**
- * The confirmation states what is not deleted: deleting is per-side rather than a retraction
- * (docs/internals/direct-messages.md, "Deleting a conversation"), so an action that read as one would
- * promise something the store cannot do.
+ * The confirmation states what is not deleted: deleting is per-side rather than a retraction, so an
+ * action that read as one would promise something the store cannot do.
  */
 export function DeleteConversation({ path }: { path: string }) {
     const t = useT();

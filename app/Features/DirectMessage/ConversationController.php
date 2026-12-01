@@ -29,8 +29,7 @@ use Inertia\Response as InertiaResponse;
 
 /**
  * Renders Inertia directly rather than through SurfaceResolver: chat has no OpenPNE 3 counterpart,
- * so there is no Classic screen to be compatible with
- * (`docs/internals/direct-messages.md`, "Modern reads the store as chat").
+ * so there is no Classic screen to be compatible with.
  */
 class ConversationController extends Controller
 {
