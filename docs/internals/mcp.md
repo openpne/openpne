@@ -23,9 +23,6 @@ this realm too; only the consent screen (`/oauth/authorize`) is a member page, s
 be signed in to answer it. It is a dual-surface page like any other member page
 ([`ConsentPage`](../../app/Mcp/OAuth/ConsentPage.php)).
 
-`Mcp::web()` registers three routes (POST, GET, DELETE) but returns only the POST, so every gate is
-on the route group around it; on the POST alone, the other two would be left open.
-
 A request to `/mcp` whose `Origin` header names anything but `APP_URL` or the caller's own machine
 (`localhost`, `127.0.0.1`, `[::1]`, any port) is answered `403` even with a valid token — the
 DNS-rebinding check the MCP transport specification requires, done by `laravel/mcp`, with no
@@ -61,10 +58,10 @@ Two abilities ([`McpAbilities`](../../app/Mcp/McpAbilities.php)) in two layers:
   ability it is missing when it tries to write.
 
 A **wildcard (`['*']`) token passes the ability gate** — Sanctum answers every `can()` with true for
-one. No mint path can produce one (none takes the abilities as an argument), so the operating
-contract is simply *do not mint a wildcard token for this endpoint* by hand. There is no bespoke
-check against one: a check on the token's name or shape would be a second, weaker statement of a rule
-the mint already holds.
+one. Neither mint path can produce one (the abilities are not an argument to either), nor can a
+client's sign-in, whose screen grants a fixed pair, so the operating contract is simply *do not mint
+a wildcard token for this endpoint* by hand. There is no bespoke check against one: a check on the
+token's name or shape would be a second, weaker statement of a rule the mint already holds.
 
 Freezing a member deletes their tokens in the same transaction as the flag
 ([`RejectMemberLogin`](../../app/Features/Member/Actions/RejectMemberLogin.php)) — and with them the
@@ -145,7 +142,7 @@ keeps Sanctum's trait and none of Passport's: Passport's guard asks the user onl
 ## Tools
 
 The tools are the `$tools` of `OpenPneServer`, and each one's `#[Description]` is what a client reads
-about it. A tool that writes needs `mcp:write` on top of `mcp:read`.
+about it.
 
 `list-talk-rooms` reports, beside each room's unread count, `unreadMentions`: how many of those are
 addressed to the caller. That is the reason an agent can poll one call: a room with something
@@ -280,7 +277,8 @@ nothing could be drawn is an error, as is a processor outage.
 **One call has a byte cap, measured twice**: against the files' recorded `byte_size` before a byte
 is read, as a first cut, and again by the read itself, because metadata can disagree with the bytes
 it describes and a canonical, being a re-encode, can be larger than the stored file. What is left of
-the cap is passed down to `ImageCache`, which stops a read one byte past it and refuses the file
+the cap is passed down to `ImageCache`, which stops a read — of the stored bytes, or of the canonical
+a thumbnail is drawn from — one byte past it and refuses the file
 (`ImageBytesOverLimitException`) rather than reading it whole and measuring afterwards, so a row
 understating its file cannot put an unbounded object in memory. Either way the call is refused whole
 rather than trimmed, a partial answer being one the caller cannot tell from a complete one.

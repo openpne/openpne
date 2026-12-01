@@ -38,7 +38,7 @@ OpenPNE 3's own page boundaries for a diary, with one deliberate departure: Open
 ordered by `number` alone, so inside a run of duplicated migrated numbers
 ([Comment numbering](#comment-numbering)) its page edge fell wherever the engine's scan put it.
 OpenPNE 4 breaks the tie by `id`, so that edge falls at insertion order on every engine. The
-[`read-diary`](mcp.md) MCP tool orders the same thread the same way.
+`read-diary` MCP tool orders the same thread the same way.
 
 Modern reuses the same pager, as the boards do: both surfaces list a thread identically, and neither
 serializes an unbounded thread in one response. Modern's pager shows no size switch — the board

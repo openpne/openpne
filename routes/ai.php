@@ -14,7 +14,7 @@ use Laravel\Mcp\Facades\Mcp;
 use Laravel\Mcp\Server\Middleware\AddWwwAuthenticateHeader;
 
 // Mcp::web() registers three routes but returns only the POST, so the gate is on a group or the GET
-// and DELETE would be left open (docs/internals/mcp.md, "A third realm").
+// and DELETE would be left open.
 Route::middleware([
     // Outermost so the challenge header travels with every refusal; the package's own copy sits inside
     // the gate, where a 401 never reaches it.
