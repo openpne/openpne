@@ -113,10 +113,9 @@ of those is an error rather than a question with an answer.
 Each section has a cap (`HomeIssueSection::cap()`): 8 stories, 3 talk, 12 newcomers, 6 new groups,
 6 upcoming events. It is a cap, not a target — a slow day publishes fewer and the page never pads.
 
-Stories are four separate queries merged into one band. Each kind is asked for the **whole** cap, so
-the merged top-8 is exact; asking for a share each would cap a quiet kind's best story out to make
-room for a busier kind's eighth. The merged order is **score descending, then the newer one, then the
-higher id**, and rank 1 is the lead. Newcomers and new groups are newest-first and carry no score.
+Stories are four separate queries merged into one band, each asked for the **whole** cap. The merged
+order is **score descending, then the newer one, then the higher id**, and rank 1 is the lead.
+Newcomers and new groups are newest-first and carry no score.
 
 The calendar is soonest-first and runs from the **publish day's own midnight** to seven days out.
 `open_date` is a date, not an instant, so bounding it at the 06:00 publishing time would drop the
@@ -159,8 +158,7 @@ reads and one insert, seconds rather than minutes.
 Nothing guards a double run but the database. `home_issues.issue_date` is unique, and that uniqueness
 **is** the guarantee: a second run the same day finds the issue and writes nothing, and two runs that
 overlap resolve by one of them failing its write and reporting what the other wrote. There is no lock
-to hold, no job to deduplicate, and nothing to unwind. The issue and its whole ledger go in one
-transaction, because an issue with half a ledger is not an issue.
+to hold, no job to deduplicate, and nothing to unwind.
 
 The two engines lose that race differently. MySQL's loser reaches the insert and violates the unique;
 SQLite compiles `lockForUpdate` away, serializes the writers itself, and refuses the loser with
@@ -227,27 +225,13 @@ site, published every day there is something to say.
 Reading an issue is the ledger asked again. [`ShowHomeIssue`](../../app/Features/Home/Queries/ShowHomeIssue.php)
 loads the rows, resolves the sources one read per table, and puts every row through
 [`HomeItemGate`](../../app/Features/Home/HomeItemGate.php) — the source's own rule, for the member in
-front of it. A row that does not answer is **dropped in silence**: no placeholder, no gap, and no
+front of it, with the "every member may read it" half asked again: a board whose group is no longer
+`Everyone` drops for a member of that group too. A row that does not answer is **dropped in silence**: no placeholder, no gap, and no
 count of what was withheld, because any of those would report the existence of something the reader
 may not know exists.
 
-| Dropped when | Because |
-|---|---|
-| the section does not hold the row's alias | a bad row is a bug in whatever wrote it, and the front page is not where to raise it — [`unit()`](../../app/Features/Home/HomeIssueSection.php) would throw on the pair |
-| the source is gone | the row outlives it by design (above); a dangling reference renders as nothing |
-| the unit is off | the same map, read a second time |
-| a post is a reply, or is above `Members` | it is not what the section promised |
-| a diary is above `Members` | same |
-| the author blocks the reader | `TimelineAccess` / `DiaryAccess`, which is the half the publisher could not apply |
-| a board's group is no longer `Everyone` | "every member may read it" — so it drops for a member of that group too |
-| a newcomer blocks the reader | [`MemberPolicy::access`](../../app/Policies/MemberPolicy.php), 404-shaped everywhere else |
-| a burst's group is no longer `Everyone` | the one gate: an Everyone group's talk is readable by any member ([`GroupTalkAccess`](../../app/Features/GroupTalk/GroupTalkAccess.php)), so nothing follows it |
-| a burst has no surviving message | the stretch is what the row is about, and an empty one is nothing to report |
-
 **A withdrawn author is not a refusal.** The record stands and every shape here draws the byline as a
-withdrawn member, a message in a talk excerpt included. **A past event stays** on a back
-issue's calendar: an issue is a snapshot of the morning it went out, and one that quietly shed its
-calendar as the week went by would misreport that morning.
+withdrawn member, a message in a talk excerpt included.
 
 **A story is a headline, a dek and a picture — never a body.** A front page is where a reader
 chooses; the place to read a story is its own page. So nothing a body would need travels with a
@@ -273,10 +257,7 @@ short of, as on the month page; the month is one read of its issues' dates.
 
 **Each block is one link**, stretched over the whole block ([`stretchedLink`](../../resources/js/components/ui/surface.tsx))
 and named by its headline, so nothing inside it may be a link of its own: a byline names rather than
-navigates, and a talk card is named by its room and prints its mentions as text. A post has no
-title, so its opening line is the headline and the dek is what is left after it — and a post that
-opens on a blank line is headlined by its words instead, because a link named by nothing cannot be
-announced.
+navigates, and a talk card is named by its room and prints its mentions as text.
 
 **A burst is resolved live, and only its window is remembered.** The count is the stretch's current
 count and the way in is `?m=` on the first message still there. What is printed is the **last six
