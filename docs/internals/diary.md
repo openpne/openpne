@@ -28,10 +28,10 @@ not a position in a dense sequence.
 page by `id` instead, and for their own reason
 ([group-boards.md](group-boards.md#comment-threads-page-by-id)): the two pagers are ports of two
 different OpenPNE 3 configurations, not one shape that drifted. The `read-diary` MCP tool orders the
-same thread the same way.
+same thread by `(number, id)` too.
 
-Modern reuses the same pager, as the boards do, so neither surface serializes an unbounded thread in
-one response. Modern shows no size switch — the board pagers have none, and one control set serves
+Modern reuses the same pager, as the boards do, so it does not serialize an unbounded thread in one
+response either. Modern shows no size switch — the board pagers have none, and one control set serves
 every Modern thread — but the same route parses `size`, so a Classic link at 100 lands on the same
 page under Modern.
 
@@ -63,13 +63,12 @@ migrated entry is neighboured by its date.
 [`ArchivePeriod`](../../app/Features/Diary/ArchivePeriod.php)'s half-open range is the shape OpenPNE
 3's `addDateQuery` used (`created_at >= begin AND created_at < end`).
 
-A guest's eligibility is the author's, not the window's:
 [`HasWebPublicDiary`](../../app/Features/Diary/Queries/HasWebPublicDiary.php) (OpenPNE 3
 `hasOpenDiary`) is asked before the date is read, so an empty month on an author who does publish
 still renders instead of bouncing the visitor to login.
 
-The sidemenu calendar's ([`DiaryCalendar`](../../app/Features/Diary/DiaryCalendar.php))
-previous/next navigation is unbounded, as OpenPNE 3's was.
+The previous/next navigation of the sidemenu calendar
+([`DiaryCalendar`](../../app/Features/Diary/DiaryCalendar.php)) is unbounded, as OpenPNE 3's was.
 
 ## Search
 

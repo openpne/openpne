@@ -6,7 +6,7 @@ use Carbon\CarbonImmutable;
 
 /**
  * A Sunday-first month grid of seven-cell weeks, where a null cell is padding from an adjacent
- * month.
+ * month (docs/internals/diary.md, "The archive").
  */
 final class DiaryCalendar
 {
