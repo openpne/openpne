@@ -42,7 +42,8 @@ this lock too.
 [`JoinDefaultGroups`](../../app/Features/Group/Actions/JoinDefaultGroups.php) and
 [`JoinGroup`](../../app/Features/Group/Actions/JoinGroup.php) write to a live group outside the
 protocol on purpose: they only insert plain Member rows and touch neither a role nor
-`pending_admin_member_id`.
+`pending_admin_member_id`. [`RejectAdminTransfer`](../../app/Features/Group/Actions/RejectAdminTransfer.php)
+clears the nominee without the lock, as its own compare-and-set.
 
 These edges are accepted rather than closed:
 
@@ -63,8 +64,8 @@ allowed, and a new request silently replaces a different pending nominee.
 
 [`DeleteGroup::purge()`](../../app/Features/Group/Actions/DeleteGroup.php) reclaims what no cascade
 touches, File bytes and reactions (`reactable_id` is polymorphic and carries no foreign key), across
-the talk, the topics, the events and their comments, in one transaction; the bytes go after it
-commits. The group row is locked first, then every topic and event row under it
+the talk, the topics, the events and their comments: the reactions go in one transaction and the
+bytes after it commits. The group row is locked first, then every topic and event row under it
 ([`BoardSweep`](../../app/Features/Group/BoardSweep.php)); teardowns of one group are already
 serialised by its row, so no order among the board rows is needed. Only then does
 `DeleteGroup::__invoke` check that the actor is still the admin: that read takes the transaction's
@@ -74,11 +75,11 @@ The group row alone does not stabilise the boards: a new topic or event waits on
 foreign key, but a comment or reaction writer takes the topic or event row and never the group's.
 Without the board locks, a reaction arriving between the sweep and the cascade would take a free
 topic and outlive its comment, or the topic itself. A single topic or event goes the same way on its
-own (`DeleteTopic::purge`, `DeleteEvent::purge`): its row locked, its comments' reactions swept under
-it, its Files purged after the commit.
+own (`DeleteTopic::purge`, `DeleteEvent::purge`): its row locked, its own and its comments' reactions
+swept under it, its Files purged after the commit.
 
-The reactions are found and deleted a page at a time, so no statement grows with the group: PHP
-holds a page of rows and the group's topic and event ids.
+The reactions are found a page at a time, so no statement grows with the group, and deleted by
+primary key, so the sweep locks only the rows it deletes.
 
 ## Comment threads page by id
 
@@ -101,8 +102,9 @@ comment and every edit; its `topic_updated_at` / `event_updated_at` moved on the
 are not carried. The column has no default, so a write path that forgets it fails rather than
 storing the engine's clock.
 
-A Modern list row shows `bumped_at` and the detail shows `created_at`: the two screens name
-different instants on purpose, and the labels are what keep them from reading as one.
+A Modern list row shows `bumped_at` ([`BoardStamp`](../../resources/js/pages/community/board-stamp.tsx))
+and the detail shows `created_at`: the two screens name different instants on purpose, and their
+labels are what keep them from reading as one.
 
 The migration that introduced the column backfills it from the comments and must run with no old
 code writing: the old comment path bumped `updated_at` only, and the new one needs the column.
