@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 
 /**
  * What the caller named the member by, carried so the act can ask it again under its lock; a key
- * needs no re-asking, so only an address is carried (docs/internals/mcp.md, "Running a bot member").
+ * needs no re-asking, so only an address is carried.
  */
 final class MemberSelector
 {
