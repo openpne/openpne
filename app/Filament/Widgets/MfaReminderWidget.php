@@ -26,6 +26,13 @@ class MfaReminderWidget extends Widget
         return $admin instanceof Member && ! $admin->hasEnabledTwoFactorAuthentication();
     }
 
+    public function hasPasskey(): bool
+    {
+        $admin = Filament::auth()->user();
+
+        return $admin instanceof Member && $admin->passkeys()->exists();
+    }
+
     // The member settings page, not its two-factor page: Classic keeps the two-factor and passkey
     // forms inline there.
     public function getSettingsUrl(): string

@@ -35,7 +35,7 @@ redirects to `/admin`.
   ([i18n.md](i18n.md)): it never writes `members.locale`, and the member pages' toggle never
   writes it. The panel and its Livewire requests follow it.
 - **The dashboard** reminds an administrator without a confirmed TOTP factor to add one in the
-  member settings, and suggests a passkey. No panel widget polls, so a dashboard left open does not
+  member settings. No panel widget polls, so a dashboard left open does not
   keep [the panel's entry](#the-panels-entry) open.
 - **Registering through an administrator invite** lands on the panel, whatever URL the visitor
   asked for before.
