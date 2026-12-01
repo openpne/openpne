@@ -254,8 +254,8 @@ event, and the shared-browser window that reconciliation leaves open (below) car
 same one, only its content grew.
 
 A tap is answered by the worker ([`public/sw.js`](../../public/sw.js)) with messages to the open
-windows, which route themselves; only when none answers is the front window shown and `navigate()`d
-there, except on WebKit. A window is opened only at the scope root, because on an iOS home-screen web
+windows, which route themselves; only when none answers is the front window shown and, on all but
+WebKit, `navigate()`d there. A window is opened only at the scope root, because on an iOS home-screen web
 app `openWindow()` with a deeper URL opens an embedded browser sheet over a blank app window
 (reported since iOS 16.4).
 
@@ -283,9 +283,9 @@ a shared browser cannot keep delivering the previous member's pushes whichever s
 member signs in on, once a re-POST succeeds. They re-POST only on an ownership transition: a
 per-browser marker skips a binding already confirmed for the same member, since a POST on every load
 would trip the store route's `throttle:30,1`. A re-POST that fails sheds a subscription the marker
-shows is another member's on any non-2xx; our own or an ownership-unknown one is shed only on a
+shows is another member's on any non-2xx or a dropped request; our own or an ownership-unknown one is shed only on a
 definitive refusal, so a 408/425/429/5xx or a dropped request keeps it until the next navigation
-retries (not a timer) — that is the window the payload paragraph accepts.
+retries (not a timer), which extends the window the payload paragraph accepts.
 
 That endpoint is a URL the site later POSTs to, on a client that neither validates the destination nor
 pins the connection — see [outbound-http.md](outbound-http.md#the-push-endpoint-seam) for what holds
