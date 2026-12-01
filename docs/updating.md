@@ -4,8 +4,8 @@ Moves a site from one tagged release to a later one. (Coming from OpenPNE 3 is a
 operation: [upgrading-from-openpne3.md](upgrading-from-openpne3.md).)
 
 The site is down for the whole update. A release can carry a migration that neither version of the
-code can run across ([invariant 3](internals/runtime.md#key-invariants)), and these steps do not ask
-whether this one does: every update is done in maintenance mode.
+code can run across ([runtime.md](internals/runtime.md#migrations-and-maintenance-mode)), and these
+steps do not ask whether this one does: every update is done in maintenance mode.
 
 The steps are written for a site that is a git checkout. A site installed from a release archive
 follows [From a release archive](#from-a-release-archive), which says where it differs.
