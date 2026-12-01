@@ -6,7 +6,7 @@ use App\Models\Member;
 
 /**
  * Members see each other's last login by calendar day only, never the time (docs/internals/sessions.md,
- * "Key invariants"); an AI account never logs in, so it has no label rather than "not yet".
+ * "Last login"); an AI account never logs in, so it has no label rather than "not yet".
  */
 class LastLoginLabel
 {
