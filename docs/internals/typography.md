@@ -36,11 +36,11 @@ heading rank. A settings row's name is an `h3` — the page is worth navigating 
 the row's content line, because that is what it is. A bare `h3` outside the recipe is that case, not
 a missed migration.
 
-`bar` is not compared with the content ranks: the name is 16px at both widths, and the ranks from
+`bar`, the name in the phone header and in the place bar, is not compared with the content ranks: the name is 16px at both widths, and the ranks from
 `display` to `label` start below the bar's line, so a page title or a settings group drawn larger
 than the name above it is not an inverted rank.
 
-Six content ranks rather than three, because that is what the screens use: the notification settings
+More content ranks than three, because that is what the screens use: the notification settings
 page runs page title over section over nested heading, and collapsing the middle rank would leave two
 of them on the same size with only a rule between. Weight is 600 at every rank — it says "this names
 a region" — and the rank is the size.
@@ -56,14 +56,14 @@ a region" — and the rank is the size.
 
 ## The guard
 
-[`FontWeightGuardTest`](../../tests/Feature/Frontend/FontWeightGuardTest.php) fails a weight class
-anywhere outside the heading recipe, the unread helper and the identity marks. When it does, there
-are two honest answers — the text names a region or marks unread and belongs in the recipe that owns
-that role, or it does not and the weight comes out. A component that genuinely needs to keep weight
-earns it through the on-device comparison (label against value, current against not-current, primary
-against secondary, in light and dark, including hover, focus and disabled) and is recorded with the
-state it was judged in and the axis it failed.
+[`FontWeightGuardTest`](../../tests/Feature/Frontend/FontWeightGuardTest.php) fails a weight class in
+a `.ts`/`.tsx` file under `resources/js` that holds no budget, or a count off its budget. When it
+does, there are two honest answers — the text names a region or marks unread and belongs in the
+recipe that owns that role, or it does not and the weight comes out. A component that genuinely
+needs to keep weight earns an `EARNED_EXCEPTIONS` entry through the on-device check, judged in light
+and dark, including hover, focus and disabled.
 
 Plain CSS and semantic `<strong>` are outside it by construction, so they stay a review question. The
-budgets are counts, which cannot see a removal and an addition inside one owner file cancelling out.
+budgets are per-file counts, which cannot see a removal and an addition inside one budgeted file
+cancelling out.
 Occurrence fingerprints would; move to those if that ever actually happens.

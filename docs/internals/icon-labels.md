@@ -63,7 +63,8 @@ panels only on controls mounted from then on.
   behavior change is real and the reward is a control's own name, when what a disabled control needs
   said is *why it cannot be pressed* — a different feature.
 - **`title=` for truncation.** The native `title` on a truncated line gives the full text of a line
-  that had to be cut. That is a different job from naming a control, and it stays.
+  that had to be cut. That is a different job from naming a control, and it stays. The people grid's
+  face tile, which draws no name, carries its `aria-label` as a native `title` too.
 - **Machine enforcement.** "Icon-only" is not decidable from source: a glyph, a truncating label and
   a word are all children. A lint on new `title=` would be decidable but would fire on the truncation
   case above. So this is a review question, and the dev throw covers the one part of it that is
@@ -72,5 +73,5 @@ panels only on controls mounted from then on.
 ## The provider
 
 The `TooltipProvider` sits at the root (app.tsx) rather than around each tooltip: per-tooltip
-providers would each keep their own `skipDelayDuration`, the shared state that makes the second of two
+providers would each keep their own skip-delay timer, the shared state that makes the second of two
 neighbouring icons open instantly.
