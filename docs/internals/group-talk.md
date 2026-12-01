@@ -148,9 +148,9 @@ page's own scrolls happen and cannot be told from the reader's.
 
 Past [`TalkAbsenceDigest::THRESHOLD`](../../app/Features/GroupTalk/Queries/TalkAbsenceDigest.php) the
 page ships `unreadDigest`, whose count is the snapshot's and whose faces and pictures are a bounded
-sample from the boundary read through `UnreadTalkScope`. Mute does not hide the card: mute quiets the badge and the
-notifications, not what the room says when opened. One card is drawn, at the separator or in the
-banner's place ([`digestPlacement()`](../../resources/js/lib/chat/unread.ts)), and spending its
+sample from the boundary read through `UnreadTalkScope`. Mute does not hide the card: mute quiets the
+badge and the notifications, not what the room says when opened. One card is drawn, at the separator or
+in the banner's place ([`digestPlacement()`](../../resources/js/lib/chat/unread.ts)), and spending its
 catch-up withdraws it without re-reading the snapshot.
 
 ### Two different numbers
