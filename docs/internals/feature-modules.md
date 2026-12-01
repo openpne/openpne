@@ -180,10 +180,9 @@ hook is derived from the route parity, not held in the controller — see
 [classic-compatibility.md](classic-compatibility.md).
 
 **Modern** owns the new product experience, mobile UX, Inertia props, and React
-components. It does not have to cover every Classic feature at once. Every non-auth Modern page renders inside the default
-Inertia layout ([`MemberLayout`](../../resources/js/components/member-layout.tsx),
-wired via `createInertiaApp`'s `layout` option in
-[`app.tsx`](../../resources/js/app.tsx)): nav chrome plus the page frame
+components. It does not have to cover every Classic feature at once. Every non-auth Modern page
+renders inside the default Inertia layout
+([`MemberLayout`](../../resources/js/components/member-layout.tsx)): nav chrome plus the page frame
 ([`MemberFrame`](../../resources/js/components/member-frame.tsx)), which owns the
 single `<main>`, the hub header (h1 = nav label, tabs, primary action), and central
 flash. The shell and the frame, never a page, also own the positions a package may draw
@@ -192,17 +191,15 @@ into ([layout-hooks.md](layout-hooks.md)). Per-section defaults live in the chro
 source the nav reads, so nav labels and hub headings cannot drift. The layout
 resolves that chrome once and hands the result to both the shell and the frame. What the
 frame draws from it — the phone header, the bottom tabs, the drawer, the desk-width place bar —
-is [modern-frame.md](modern-frame.md). A hub's h1 is read and not drawn, the phone
-header and the place bar naming the hub instead. The action button is desktop-only: on
+is [modern-frame.md](modern-frame.md). The action button is desktop-only: on
 mobile the registry's `action` is the extended FAB
 ([`ActionFab`](../../resources/js/components/action-fab.tsx)) floating above the
 bottom bar, and an `embedded` page, having no heading row, has only the FAB. That mobile chrome recedes as a signed-in member reads: scrolling down
 slides both bars away and collapses the FAB (one shell-level listener,
 [`useScrollDirection`](../../resources/js/lib/use-scroll-direction.ts)), and one
 scroll up brings all of it back. Only the reader's own scrolling counts — a scroll
-the browser makes on its own (a history restore, iOS reporting a stale position
-after Inertia's scroll to the top) leaves both bars standing until the reader's
-first touch, wheel or key on the page. A page the registry marks `form` keeps its chrome
+the browser makes on its own leaves both bars standing until the reader's first touch, wheel or key
+on the page. A page the registry marks `form` keeps its chrome
 throughout, which makes that flag a behavior contract — a full-page edit / create /
 settings / confirmation screen is a form; an inline comment box, a search row or a
 hub's instant-save controls are not.
@@ -212,10 +209,7 @@ message, and posting to the timeline. Below lg those become a full-page sheet: t
 top bar carries a close control (in-app history, else the registry's context) plus the page's
 own action(s), portalled in by
 [`ComposeSheetAction`](../../resources/js/components/compose/compose-sheet-action.tsx).
-A form that submits natively wires them as external submitters
-(`form={COMPOSE_FORM_ID}`, so the browser runs its constraint validation); the
-message pair keeps its explicit send/draft click paths, which its forms never routed
-through native submit. The bottom bar is not rendered, and the sheet is one surface:
+The bottom bar is not rendered, and the sheet is one surface:
 the bar draws its bottom hairline only once content has scrolled under it
 ([`useScrolled`](../../resources/js/lib/use-scrolled.ts)), and the panel drops its
 card chrome — both back at lg, where the page is a page again. Desktop (lg+) is unchanged, and every other form keeps the
@@ -223,14 +217,12 @@ phone header, naming its context's last item in the middle as text, or showing t
 it has no context.
 The registry's `conversation` flag marks a room a member stays in, reading and
 writing in the same place — group talk and a direct message room. Below lg it holds its
-chrome still: the header and the bottom tabs stand while the room is read, and the tabs
-leave only while its composer is engaged ([modern-frame.md](modern-frame.md), "The bottom
-tabs"). Its composer takes `--modern-bottom-offset` as the last of its own padding instead
-of standing on it, so the composer reaches the foot of the screen at every scroll position.
-Anything left under it — the tabs sliding away, the home-indicator strip — is a band the
-conversation shows through; a room with no composer to stand there takes that strip back
-itself. Its header is the ordinary one — a conversation is somewhere you go into, not a
-sheet you close.
+chrome still ([modern-frame.md](modern-frame.md), "The bottom tabs"). Its composer takes
+`--modern-bottom-offset` as the last of its own padding instead of standing on it, so the composer
+reaches the foot of the screen at every scroll position. Anything left under it — the tabs sliding
+away, the home-indicator strip — is a band the conversation shows through; a room with no composer
+to stand there takes that strip back itself. Its header is the ordinary one — a conversation is
+somewhere you go into, not a sheet you close.
 **A page renders only its content** (no own `<main>`, heading only outside the
 registry's hub modes, no FlashMessage — `MemberFrameGuardTest` enforces this);
 deviations are registry entries, or
@@ -239,8 +231,7 @@ Modern pages build on the shared primitives in
 [`components/ui/`](../../resources/js/components/ui) (Button, Input, Field, …) and the
 semantic design tokens in [`app.css`](../../resources/css/app.css), not bare controls or
 raw Tailwind palette, so a page is dark-correct and re-themeable by construction. Two guards
-enforce it: `RawPaletteGuardTest`, a regex over every `.tsx` that also refuses bare white and black,
-and `shadcn/no-raw-colors`, which reads the class sites it can resolve and names the declared tokens.
+enforce it: `RawPaletteGuardTest` and `shadcn/no-raw-colors`.
 A styled ui component takes its look from its variants, and `className` on one carries layout, plus
 what its contract names (`shadcn/no-restyle`); the unstyled Radix slots — a trigger, a close — are
 dressed by their caller.
