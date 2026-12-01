@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 /**
  * A rate-limited request logs a single `throttle.hit` to the security channel and — thanks to the
- * report hook's ->stop() — nothing to the default channel (docs/internals/logging.md).
+ * report hook's ->stop() — nothing to the default channel.
  */
 class ThrottleObservabilityTest extends TestCase
 {
