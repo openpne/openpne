@@ -59,7 +59,7 @@ Two abilities ([`McpAbilities`](../../app/Mcp/McpAbilities.php)) in two layers:
 
 A **wildcard (`['*']`) token passes the ability gate** — Sanctum answers every `can()` with true for
 one. Neither mint path can produce one (the abilities are not an argument to either), nor can a
-client's sign-in, whose screen grants a fixed pair, so the operating contract is simply *do not mint
+client's sign-in, whose screen grants a fixed set, so the operating contract is simply *do not mint
 a wildcard token for this endpoint* by hand. There is no bespoke check against one: a check on the
 token's name or shape would be a second, weaker statement of a rule the mint already holds.
 
