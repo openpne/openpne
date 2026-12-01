@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Every write that touches a board's reactions takes this first, inside a transaction: the topic or
- * event row exclusively, then the comment re-read under it when the target is one (docs/internals/group-boards.md, "Reactions").
+ * event row exclusively, then the comment re-read under it when the target is one.
  * Both are locking reads, so under REPEATABLE READ they see the latest committed row rather than the snapshot.
  */
 final class BoardLock
