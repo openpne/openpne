@@ -115,8 +115,8 @@ const RECONCILE_TTL_MS = 12 * 60 * 60 * 1000;
 
 /**
  * Re-confirming an unchanged binding on every load would consume the store route's `throttle:30,1`
- * and, on the 429, unsubscribe the member's own device (docs/internals/notifications.md, "Web
- * push"). The Classic vanilla script mirrors this predicate inline.
+ * and, on the 429, unsubscribe the member's own device. The Classic vanilla script mirrors this
+ * predicate inline.
  */
 export function shouldReconcile(
     marker: PushBinding | null,
@@ -137,8 +137,8 @@ const DEFINITIVE_REFUSAL = new Set([400, 401, 403, 404, 419, 422]);
 
 /**
  * A known-foreign subscription — same endpoint, different member — is shed on any non-2xx, while our
- * own or an ownership-unknown one is shed only on a definitive refusal (docs/internals/notifications.md,
- * "Web push"). The Classic script mirrors it.
+ * own or an ownership-unknown one is shed only on a definitive refusal. The Classic script mirrors
+ * it.
  */
 export function reconcileOutcome(status: number, knownForeign: boolean): 'confirm' | 'keep' | 'unsubscribe' {
     if (status >= 200 && status < 300) {
