@@ -11,7 +11,7 @@ use App\Support\Feature;
 
 /**
  * The one answer to which of a group's boards a viewer may open, shared by the group page's boxes and
- * the place's sections (docs/internals/modern-frame.md, "Place sections").
+ * the place's sections.
  */
 final class GroupPlace
 {
