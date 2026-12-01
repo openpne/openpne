@@ -77,7 +77,7 @@ not which listed size a viewer asks for.
 ## Age (derived from the birthday)
 
 The age is derived from the `op_preset_birthday` value, never stored, and is gated separately from
-that field by the member's [`AgeVisibility`](member-preferences.md#the-typed-registry) preference.
+that field by the member's `AgeVisibility` preference.
 The birthday field displays and searches month/day only (like OpenPNE 3's `XShortDateJa`), so the
 birth year reaches a viewer as the age, which
 [`VisibleAge`](../../app/Features/Profile/Queries/VisibleAge.php) and the search's age criterion

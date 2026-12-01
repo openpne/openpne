@@ -5,7 +5,7 @@ namespace App\Support;
 use InvalidArgumentException;
 
 /**
- * The closed registry of per-member preferences in `member_preferences` (docs/internals/member-preferences.md);
+ * The closed registry of per-member preferences in `member_preferences` (docs/internals/member-preferences.md, "The typed registry");
  * a case with an op3SourceName() is the only thing that makes a preference upgrade.
  */
 enum PreferenceKey: string
