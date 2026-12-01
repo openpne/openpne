@@ -1,36 +1,25 @@
 # Layout hooks
 
 A layout hook is a fixed position in a shell where a composer package draws HTML. The package's
-service provider registers a closure for a position; the shell calls it on every render and writes
-what it returns, raw. OpenPNE itself registers nothing, stores nothing for a hook, and gives the
+service provider registers a closure for a position; the shell calls it on every render, except on
+the pages [`ShellInsertions`](../../app/Support/ShellInsertions.php) withholds, and writes what it
+returns, raw. OpenPNE itself registers nothing, stores nothing for a hook, and gives the
 administrator no screen for one: a hook is code, trusted like a view, and whatever it draws is as
 present as the shell around it. The operator-editable layer is a different thing — the Classic
 HTML insertion slots described in [classic-compatibility.md](classic-compatibility.md),
-"Design-customization compatibility".
-
-```php
-use App\Support\LayoutHook;
-use App\Support\LayoutHooks;
-
-public function boot(): void
-{
-    $this->app->make(LayoutHooks::class)->register(
-        LayoutHook::ClassicSideBannerEnd,
-        fn (): ?string => request()->routeIs('login') ? null : view('vendor-package::side-unit')->render(),
-    );
-}
-```
+"Design-customization compatibility". A package registers through
+[`LayoutHooks`](../../app/Support/LayoutHooks.php).
 
 Several registrations on one position render in registration order. A closure may return a string,
 an `Htmlable`, or null; it runs once per render with the request available, so anything that varies
-by route, viewer or the package's own tables is decided there. A closure that throws is reported and
-contributes nothing — the Classic 4xx page is drawn by the same layout, and a failing package must
-not turn a 404 into a 500.
+by route, viewer or the package's own tables is decided there.
 
 ## Positions
 
-Every case of [`LayoutHook`](../../app/Support/LayoutHook.php) is emitted by exactly one named
-position; a position whose registrations render nothing leaves no markup behind.
+Each case of [`LayoutHook`](../../app/Support/LayoutHook.php) names a position; a position whose
+registrations render nothing leaves no wrapper, column or attribute behind, so the default install's
+markup is unchanged. `LayoutHookCoverageTest` fails on a case no shell emits and on a React
+`<LayoutHook name>` that names no case.
 
 Classic ([`layouts/classic.blade.php`](../../resources/views/layouts/classic.blade.php)), every PC
 page including the login screen and the 4xx screen:
@@ -83,15 +72,3 @@ document event in its own script; the shell does not re-run it. The re-created s
 dynamically, so they run asynchronously and in no guaranteed order: a queue-based loader works, an
 inline script that needs a preceding `src` script finished does not, and `document.write` must not
 be used.
-
-## Key invariants
-
-1. A position whose registrations render nothing leaves no wrapper, column or attribute behind;
-   the default install's markup is unchanged.
-2. OpenPNE gives a hook no setting and no admin screen. What is drawn and when is the registering
-   package's code; the operator-editable layer stays the `pc_html_*` slots.
-3. Every `LayoutHook` case is emitted at its one named position, and every `<LayoutHook name>` in
-   the React shell names a case (`LayoutHookCoverageTest`).
-4. A throwing renderer is reported and renders nothing; it never fails the page.
-5. No hook runs on the registration screen of an address invited as administrator
-   ([administrators.md](administrators.md#the-registration-screen)).

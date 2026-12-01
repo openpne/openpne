@@ -1,25 +1,23 @@
 # Admin navigation
 
 The admin sidebar is five groups plus the Dashboard, registered in
-[`AdminPanelProvider`](../../app/Providers/Filament/AdminPanelProvider.php). Group labels are
-closures so they resolve in the request locale — a bare `__()` there evaluates at boot, and a
-locale mismatch would silently drop the group to the end of the sidebar.
+[`AdminPanelProvider`](../../app/Providers/Filament/AdminPanelProvider.php).
 
-| Group | Holds | Examples |
-|-------|-------|----------|
-| *(ungrouped)* | The panel landing page | Dashboard |
-| Members | The people on the site, and how they get in | Member list, Member invites |
-| Content | What members posted, for moderation | Groups, Diaries, Files |
-| Settings | What an operator configures | Base settings, Feature settings, Group settings, Profile item settings |
-| Appearance (Classic) | Classic-surface look and layout | Gadgets, Navigation, Custom CSS & HTML |
-| System | Running the install itself | Cache |
+| Group | Holds |
+|-------|-------|
+| *(ungrouped)* | The panel landing page |
+| Members | The people on the site, and how they get in |
+| Content | What members posted, for moderation |
+| Settings | What an operator configures |
+| Appearance (Classic) | Classic-surface look and layout |
+| System | Running the install itself |
 
 ## Naming
 
 - **Members / Content** entries are plain entity nouns — what the screen lists (`Diaries`,
   `Files`). Term-configurable nouns go through `%term%` placeholders (see [i18n](i18n.md)).
-- **Settings** entries read `<Subject> settings` (`Branding settings`, `%Diary% settings`), so an
-  entry says what it configures without needing its group for context.
+- **Settings** entries read `<Subject> settings` (`Branding settings`, `%Diary% settings`; ending in
+  `設定` in Japanese), so an entry says what it configures without needing its group for context.
 - **No two entries may render the same label**, in either locale. This follows from the two rules
   above rather than standing on its own: one subject named twice means two screens claim one job.
 - A Resource overrides `getNavigationLabel()` for this, never its `modelLabel` /
@@ -28,15 +26,16 @@ locale mismatch would silently drop the group to the end of the sidebar.
 
 ## Placement
 
-Every entry declares its group and an explicit `$navigationSort`. An omitted sort falls back to
-discovery order, which tracks the filesystem rather than any intent.
+Every `App\Filament` entry declares its group and an explicit `$navigationSort`, unique within its
+group, and each of the five groups holds at least one entry. An omitted sort falls back to discovery
+order, which tracks the filesystem rather than any intent.
 
 [`AdminNavigationConventionsTest`](../../tests/Feature/Filament/AdminNavigationConventionsTest.php)
 enforces the group, sort and label rules over the `App\Filament` screens. It builds its set from
 the pages and resources the panel registers — deliberately not from `getNavigation()`, which returns
 only what the current request may see: `InviteMembers` hides itself on a closed registration mode
-and the Appearance screens hide themselves on `modern_only` (the Modern-only screens on `classic_only`), so a request-derived set would let
-exactly those screens drift.
+and the Appearance screens hide themselves on `modern_only` (the Modern-only screens on
+`classic_only`), so a request-derived set would let exactly those screens drift.
 
 A composer package may add its own groups and screens to the panel through `Panel::configureUsing()`.
 Those are the package's to place and label; the five groups keep their relative order around them.
@@ -60,11 +59,3 @@ Those are the package's to place and label; the five groups keep their relative 
   keep Filament's default trail.
 
 [`AdminPageChromeTest`](../../tests/Feature/Filament/AdminPageChromeTest.php) enforces both.
-
-## Key invariants
-
-1. Every navigable `App\Filament` screen sits in one of the five registered groups and declares an
-   explicit `$navigationSort`, unique within its group, and each group holds at least one. A package's screens and groups are allowed
-   beside them.
-2. No two navigable `App\Filament` screens render the same navigation label in any locale.
-3. `App\Filament` Settings-group labels end in "settings" (`設定` in Japanese).

@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
 /**
- * Pins docs/internals/layout-hooks.md, "Key invariants" 3: a case nobody emits is a position a package
- * registers for and never sees.
+ * A case nobody emits is a position a package registers for and never sees
+ * (docs/internals/layout-hooks.md, "Positions").
  */
 class LayoutHookCoverageTest extends TestCase
 {
