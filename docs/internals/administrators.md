@@ -112,7 +112,8 @@ On MySQL under REPEATABLE READ, the administrator rows are read through the inde
 registration among them, waits for it. A grant's or revoke's own write to that index can deadlock
 with another grant or revoke on those gaps (two grants on a site with no administrator yet do not
 even wait for each other first); InnoDB rolls one back, and both actions run their transaction again
-(`attempts: 3`), so a caller sees the deadlock only if it repeats. SQLite has no row locks; its writes
+(`attempts: 3`), so a caller sees the deadlock only if it repeats. Laravel retries only the outermost
+transaction, so neither action may be called inside another one. SQLite has no row locks; its writes
 are serialized instead.
 
 ## Inviting an administrator
@@ -122,7 +123,8 @@ invite for the address, in the transaction that writes the link and under the ca
 ([capacity.md](capacity.md), "Reservation"). It refuses a site at capacity and an address a member already
 has (grant that member the role instead). The address is asked again at the end of the transaction,
 so a registration that commits first leaves the command failing with neither a link nor an invite
-written.
+written. Stdout carries only the URL, or one line of JSON
+`{"email","url","expires_at"}`; every failure and the note go to stderr.
 
 - **The invite belongs to the address, not to the link.** `admin_role_invites` holds one row per
   address with its expiry, the link's lifetime from the moment it was issued
