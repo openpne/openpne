@@ -16,6 +16,7 @@ use App\Support\Feature;
 use App\Support\LayoutHooks;
 use App\Support\SnsSettingKey;
 use Closure;
+use Filament\Facades\Filament;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Middleware;
@@ -53,6 +54,9 @@ class HandleInertiaRequests extends Middleware
                     // member reference, and one shape means one Avatar call everywhere.
                     'isAi' => $user->isAiAccount(),
                     'hasTwoFactor' => $user->hasEnabledTwoFactorAuthentication(),
+                    // Shown only to the member it describes, so no member page tells one member another
+                    // is an administrator (docs/internals/administrators.md, "Links between the realms").
+                    'canAccessAdmin' => $user->canAccessPanel(Filament::getPanel('admin')),
                     // Read only by the step-up screens, so no other page pays the query.
                     'hasPasskey' => $request->routeIs('member.config', 'member.config.*', 'passport.authorizations.authorize') && $user->passkeys()->exists(),
                 ] : null,

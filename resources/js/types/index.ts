@@ -10,6 +10,8 @@ export interface AuthUser {
     hasTwoFactor?: boolean;
     /** Whether a passkey is registered, which a step-up then offers in place of the password. */
     hasPasskey?: boolean;
+    /** `Member::canAccessPanel()`; never sent about a member other than the viewer. */
+    canAccessAdmin?: boolean;
 }
 
 export interface SnsLogo {

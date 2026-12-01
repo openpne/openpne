@@ -29,14 +29,14 @@ const allOn = Object.fromEntries(
 
 const user: AuthUser = { id: 1, name: 'Viewer', email: 'viewer@example.com', imageUrl: null, avatarColor: null, isAi: false };
 
-function arrive() {
+function arrive(account: AuthUser = user) {
     inertia.page = {
         component: 'dashboard',
         url: '/dashboard',
         props: {
             name: 'Test SNS',
             snsLogo: { color: '#336699', url: null },
-            auth: { user },
+            auth: { user: account },
             enabledFeatures: allOn,
             unread: { friendRequests: 0, unreadMessages: 0, notifications: 0, groupTalks: 0 },
         },
@@ -54,6 +54,17 @@ test('the drawer carries the account rows the bars have no menu for', () => {
 
     expect(screen.getByRole('link', { name: 'Profile' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+});
+
+test('an administrator finds the admin panel among the account rows, and no one else does', () => {
+    arrive({ ...user, canAccessAdmin: true });
+    openDrawer();
+    expect(screen.getByRole('link', { name: 'Admin panel' }).getAttribute('href')).toBe('/admin');
+    cleanup();
+
+    arrive();
+    openDrawer();
+    expect(screen.queryByRole('link', { name: 'Admin panel' })).toBeNull();
 });
 
 /**

@@ -151,7 +151,7 @@ class MemberRouteParity extends RouteParity
             ],
             // member/config → configSuccess.php (pageNav sidemenu + one category form) + configCompleteSuccess.php
             'config' => [
-                new ScreenElement('category pageNav sidemenu (id pageNav)', L::Two, S::Partial, "configSuccess.php op_include_parts('pageNav', 'pageNav', array('list' => …, 'current' => \$categoryName))", 'x-member.config-sidemenu keeps the id, kind and li.current; the current entry is plain text where OpenPNE 3 kept it a link'),
+                new ScreenElement('category pageNav sidemenu (id pageNav)', L::Two, S::Partial, "configSuccess.php op_include_parts('pageNav', 'pageNav', array('list' => …, 'current' => \$categoryName))", 'x-member.config-sidemenu keeps the id, kind and li.current; the current entry is plain text where OpenPNE 3 kept it a link, and an administrator gets a trailing li#pageNav_admin link to the panel'),
                 new ScreenElement('landing box when no category is selected', L::Two, S::Ported, "configSuccess.php op_include_box('configInformation', 'Please select the item that wants to be set from the menu.')", 'id and wording kept; an unrecognized ?category= lands here rather than 404-ing as OpenPNE 3 did'),
                 new ScreenElement('category form box id {category}Form', L::Two, S::Ported, "configSuccess.php op_include_form(\$categoryName.'Form', \$form)", 'diaryForm / publicFlagForm / languageForm / passwordForm keep the derived id; the categories OpenPNE 4 added carry their own'),
                 new ScreenElement('%diary% default public flag', L::Two, S::Ported, 'opDiaryPlugin member_config.yml diary category + MemberConfigDiaryForm::PUBLIC_FLAG', 'a select where OpenPNE 3 expanded it to radios'),
