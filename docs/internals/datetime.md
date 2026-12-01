@@ -36,10 +36,12 @@ Which shape a stamp takes follows from what its reader is doing:
 - **`listStamp`** — a row whose reader is placing it on a calendar.
 - **`relative`** — a row whose reader is asking what is new.
 - **`clockTime`** — a message in a conversation, whose day is named by the heading above it.
-- **A civil date** is a calendar day with no instant behind it. On an event's own page its dates
-  carry the weekday, because planning places the day in the reader's week. On the issue pages, a
-  heading line or an event row naming a day or a run of days takes the short month-day, its year
-  dropped by rule 3: an event row is a line in a week-ahead list rather than the event's own page.
+- **A civil date** is a calendar day with no instant behind it. An event's own dates carry the
+  weekday on its page, in the group's event list and cards and in the issue pages' event rows, so the
+  same datum does not show in two shapes; a group activity row names the date's kind instead
+  (`activity-row.tsx`). On the issue pages, a heading line or an event row naming a day or a run of
+  days takes the short month-day, its year dropped by rule 3: an event row is a line in a week-ahead
+  list rather than the event's own page.
 
 ### A conversation
 
@@ -47,7 +49,7 @@ A conversation is the one place a date is split across two elements: the rows of
 date heading — `今日`, `昨日`, then the day with its weekday — and each row carries `clockTime` alone.
 That is rule 4 taken as far as it goes: the day is said once for the stretch it covers. The heading
 carries the weekday by rule 6, which costs nothing per row, and its year follows rule 3; an event's
-civil date carries its year on the event's own page, because planning crosses years.
+civil date carries its year everywhere but the issue pages, because planning crosses years.
 
 `clockTime` rather than `listStamp`, whose today branch renders the same string: a list stamp's shape
 depends on the clock, so a conversation left open across the site's midnight would see every row turn
@@ -71,10 +73,10 @@ days becomes work to decode rather than a shortcut.
 The Classic timeline is the one exception, because it keeps what OpenPNE 3 showed: `jquery.timeago`'s
 ladder and words, with no cap ([`classic-timeago.js`](../../public/js/classic-timeago.js)).
 
-Neither an abbreviated nor a relative stamp withholds anything a reader needs, so the hover title,
-which reaches neither the keyboard nor assistive technology, carries no contract: in a time-ordered
-list the stamp's position already says what it leaves out, and `relative` only ever replaces a date
-less than a week old.
+The hover title carries no contract: anything a reader needs belongs in the visible text or in
+`dateTime` (`timestamp.tsx`). The shapes manage without it, as in a time-ordered list the stamp's
+position already says what it leaves out, and `relative` only ever replaces a date less than a week
+old.
 
 ## Re-reading the clock
 
