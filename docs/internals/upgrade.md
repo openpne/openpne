@@ -373,7 +373,7 @@ OpenPNE 3 printed the page inserts, the footers, a banner's HTML and the body of
 / `freeArea` gadget as stored, with no `nl2br()`. The walk copies them verbatim, and
 `OperatorMarkdownTransform` then writes a Markdown version of each beside it through
 [`OperatorContentConversion`](../../app/Support/OperatorContentConversion.php); the conversion and
-what it cannot carry are in [body-text.md](body-text.md#operator-text). `pc_html_head` has no
+the losses it does not report are in [body-text.md](body-text.md#operator-text). `pc_html_head` has no
 Markdown version.
 
 Whether a Markdown value exists is read from the stored row, never from the setting's default: a

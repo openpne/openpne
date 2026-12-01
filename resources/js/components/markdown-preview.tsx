@@ -5,9 +5,8 @@ import { xsrfHeader } from '@/lib/csrf';
 import { useT } from '@/lib/i18n';
 
 /**
- * Rendered through the same sanitized pipeline a stored body goes through
- * (docs/internals/body-text.md, "`markdown` — two independent safety belts"). An in-flight request
- * is aborted when the body changes or the component unmounts.
+ * Rendered through the same sanitized pipeline a stored body goes through. An in-flight request is
+ * aborted when the body changes or the component unmounts.
  */
 export function MarkdownPreview({ body, enabled }: { body: string; enabled: boolean }) {
     const t = useT();

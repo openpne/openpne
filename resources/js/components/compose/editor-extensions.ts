@@ -1,7 +1,8 @@
 /**
  * The editor schema equals the server Markdown sanitizer allowlist (app/Support/MarkdownText.php),
- * so nothing authored here is dropped on save (docs/internals/body-text.md, "Authoring: the input
- * method"). Kept free of `@/` alias imports so the headless tests can load it directly.
+ * so nothing authored here is dropped on save (docs/internals/body-text.md, "`markdown` — two
+ * independent safety belts"). Kept free of `@/` alias imports so the headless tests can load it
+ * directly.
  */
 import { Extension, Node } from '@tiptap/core';
 import type { Editor, EditorOptions, Extensions, MarkdownRendererHelpers, MarkdownToken } from '@tiptap/core';
