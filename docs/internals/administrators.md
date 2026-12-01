@@ -21,9 +21,7 @@ entry](#the-panels-entry). A guest is sent to the member login
 and, once signed in, back to the URL they asked for; a member the panel refuses gets 403. The only
 admin-realm route it leaves alone is `/admin/logout`, which Filament's own check guards; an
 architecture test lists every admin-realm route and requires the gate ahead of route-model binding
-on each. An Inertia visit to the admin realm, as the Modern login's redirect to `url.intended` makes,
-is answered with a full page load ahead of every check (`LoadAdminRealmInFull`), so a refusal too
-arrives as a page. The panel has no login page of its own; `/admin/login`
+on each. The panel has no login page of its own; `/admin/login`
 redirects to `/admin`.
 
 - **Logging out of the panel** logs the member out and lands on the member login. A member whose
@@ -32,13 +30,6 @@ redirects to `/admin`.
   `$shouldSkipAuthorization`, so Filament never asks the member policies, which would judge the
   administrator as the content's reader or author; no code names an `admin` guard. An architecture
   test holds both.
-- **Actions name their administrator.** Panel actions that write a member (ban, unban, withdrawal,
-  MFA reset, the role) take the acting administrator as an argument, for the log
-  (`admin_member_id`) and, for the role, for [the last-administrator rule](#the-last-administrator).
-- **The member list** has an Administrator column and filter, and the row actions to give and take
-  the role, each confirmed. Giving is hidden for an AI account and a member whose login is
-  rejected, taking on the administrator's own row, and a refusal the action still returns is
-  shown with its reason.
 - **The panel's language** is a session toggle (`/admin/locale/session`) under a key of its own,
   as OpenPNE 3 kept the admin culture apart from the member's in either direction
   ([i18n.md](i18n.md)): it never writes `members.locale`, and the member pages' toggle never
@@ -61,9 +52,7 @@ as for any URL.
 
 A member session alone does not open the panel: it must also hold the entry mark
 (`App\Auth\AdminEntry`), which lasts `SESSION_LIFETIME` minutes (120 by default) from the last
-admin-realm request. A mark dated more than 60 seconds ahead of the server's clock does not hold;
-the allowance is there because every panel request rewrites the mark, and app servers behind one
-load balancer may disagree by seconds. `EnsureAdministrator` checks it after the role on every
+admin-realm request. `EnsureAdministrator` checks it after the role on every
 route it gates, and each request it lets through starts the period again.
 
 - **A proof stamps it.** The entry screen (`/member/admin-entry`, Classic and Modern) asks for a
@@ -82,8 +71,6 @@ route it gates, and each request it lets through starts the period again.
   other request (an image, an upload, a background fetch) gets 403; a refused Livewire upload reports
   through an update, which then moves the window. What a form held is lost, as when the
   panel's own session used to expire.
-- `/admin/logout` is the one admin-realm route the check skips, as the gate does.
-- Each stamp logs `admin.entered` ([logging.md](logging.md)).
 
 ## The role
 
@@ -93,8 +80,6 @@ goes down. Granting an administrator again writes nothing, so the generation, un
 a grant made after a revoke from the one before it. There is one tier: every administrator has the
 same powers. `App\Features\Member\Actions\GrantAdministrator` and `RevokeAdministrator` write the
 role, and registration through an invite does ([Inviting an administrator](#inviting-an-administrator)).
-Each grant and revoke logs `admin.granted` / `admin.revoked` with the actor: `cli`, or the id of the
-administrator acting from the panel ([logging.md](logging.md)).
 
 ## Who can hold the role
 
@@ -113,9 +98,7 @@ way, so a half-purged member is never granted the role; it goes with the row.
 
 `openpne:admin:revoke` refuses to revoke the last administrator. A revoke from the panel also
 refuses the actor's own role, and a grant or revoke from the panel is refused when the actor is no
-longer an administrator by the time it takes its locks (the `actor` argument of both actions). The
-remaining administrators are counted from rows read under lock, so two revokes at once cannot both
-see another administrator left.
+longer an administrator by the time it takes its locks (the `actor` argument of both actions).
 
 ## Locks
 
@@ -129,8 +112,7 @@ On MySQL under REPEATABLE READ, the administrator rows are read through the inde
 registration among them, waits for it. A grant's or revoke's own write to that index can deadlock
 with another grant or revoke on those gaps (two grants on a site with no administrator yet do not
 even wait for each other first); InnoDB rolls one back, and both actions run their transaction again
-(`attempts: 3`), so a caller sees the deadlock only if it repeats. Laravel retries only the outermost
-transaction, so neither action may be called inside another one. SQLite has no row locks; its writes
+(`attempts: 3`), so a caller sees the deadlock only if it repeats. SQLite has no row locks; its writes
 are serialized instead.
 
 ## Inviting an administrator
@@ -140,8 +122,7 @@ invite for the address, in the transaction that writes the link and under the ca
 ([capacity.md](capacity.md), "Reservation"). It refuses a site at capacity and an address a member already
 has (grant that member the role instead). The address is asked again at the end of the transaction,
 so a registration that commits first leaves the command failing with neither a link nor an invite
-written. Stdout carries only the URL, or one line of JSON
-`{"email","url","expires_at"}`; every failure and the note go to stderr.
+written.
 
 - **The invite belongs to the address, not to the link.** `admin_role_invites` holds one row per
   address with its expiry, the link's lifetime from the moment it was issued
@@ -161,8 +142,6 @@ written. Stdout carries only the URL, or one line of JSON
   A link replaced meanwhile creates no one. An invite that lapsed meanwhile refuses the invite's own
   link in every mode, and any link in `closed`; another link elsewhere registers a member without the
   role. A live invite is deleted as the role is set.
-- **Expired invites** are kept seven days past their expiry, then swept with the other expired links
-  ([runtime.md](runtime.md), "Scheduled tasks").
 
 ## The registration screen
 
@@ -171,27 +150,18 @@ put in the shells: the Classic HTML slots, footer, banners, side-banner gadgets 
 every layout hook on both surfaces ([layout-hooks.md](layout-hooks.md)). That is the completion
 screen, the paused screen that stands in for it on a full site, and an error page at the same URL:
 `ShellInsertions` decides from the route and its token, so the 419 of a form left open past the
-session holds too, and once the controller has found the invite live it keeps that finding, so an
-invite spent while the page is drawn does not bring the insertions back. Every completion screen shows the address in a read-only field with
+session holds too. Every completion screen shows the address in a read-only field with
 `autocomplete="username"`, so a password manager files the new password under it, and the route
 carries `no-store` ([security.md](security.md), "Response headers").
 
 ## Command line
-
-| Command | Does |
-|---|---|
-| `openpne:admin:invite <email> [--json]` | [Inviting an administrator](#inviting-an-administrator) |
-| `openpne:admin:grant <email\|id>` | gives an existing member the role; exits 0 without a change for an administrator, non-zero for a member who cannot hold it or does not exist |
-| `openpne:admin:revoke <email\|id>` | takes the role, never from the last administrator |
-| `openpne:admin:list [--json]` | the member count, the administrators and the administrator invites |
 
 `openpne:admin:list --json` prints one line, a contract hosting automation reads:
 `{"members":N,"admins":[{"id","email","name","two_factor","passkeys","granted_at"}],"invites":[{"email","expires_at","expired"}]}`.
 `members` counts every row of `members`, AI accounts included. `two_factor` is a confirmed TOTP
 factor and `passkeys` the member's count of them. Times are ISO 8601 in UTC. `invites` holds the
 administrator invites with their expiry, an expired one with `expired: true` until it is swept
-seven days later, whether or not housekeeping has run. Stdout carries only the JSON, raw past the
-console formatter, so a name or an address arrives unchanged.
+seven days later, whether or not housekeeping has run.
 
 A locked-out administrator recovers as a member does, with a password reset by mail, a recovery
 code or `openpne:member:disable-mfa`. When no member who can open the panel is left,
