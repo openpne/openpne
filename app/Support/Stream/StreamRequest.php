@@ -10,7 +10,7 @@ final class StreamRequest
 {
     public const PARAM = 'before';
 
-    /** A malformed cursor reads as the head of the stream; only the MCP realm refuses one (docs/internals/ordering.md, "Keyset and offset"). */
+    /** A malformed cursor reads as the head of the stream; only the MCP realm refuses one. */
     public static function before(Request $request): ?StreamCursor
     {
         return StreamCursor::tryParse($request->query(self::PARAM));
