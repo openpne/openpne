@@ -241,7 +241,7 @@ enum NotificationKind: string
     /**
      * Must stay true on both channels for an imported kind: an absent source key meant enabled, and
      * the import writes no row for it. A kind whose default can be false is read in both polarities
-     * by every fan-out (docs/internals/notifications.md, "Key invariants").
+     * by every fan-out (docs/internals/notifications.md, "Broadcast fan-out").
      */
     public function defaultEnabled(NotificationChannel $channel): bool
     {
@@ -254,7 +254,7 @@ enum NotificationKind: string
 
     /**
      * Such a channel stores a row only as an override — a value equal to the current default is not
-     * written (Member::setNotificationSetting; docs/internals/notifications.md, "Key invariants").
+     * written (Member::setNotificationSetting; docs/internals/notifications.md, "The per-member catalog").
      */
     public function hasSiteDefault(NotificationChannel $channel): bool
     {

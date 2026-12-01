@@ -45,7 +45,7 @@ function prefetch(href: string): void {
 
 /**
  * Spread onto a `<Link>` whose target is a section top: the GET goes out on the press, so a page that
- * spends notification rows on GET must not carry it (docs/internals/notifications.md, "Key invariants").
+ * spends notification rows on GET must not carry it (docs/internals/notifications.md, "The three layers").
  */
 export function pressPrefetch(href: string) {
     return {
