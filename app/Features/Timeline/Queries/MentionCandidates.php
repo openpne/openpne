@@ -42,7 +42,8 @@ class MentionCandidates
     private function friends(Member $viewer, string $term): Collection
     {
         // Ranking friends first is a friend lens, so it goes with the unit; the all-member tier below
-        // answers the same question without it (docs/internals/feature-toggles.md).
+        // answers the same question without it
+        // (docs/internals/feature-toggles.md, "What a disabled unit does not change").
         if (! Feature::Friend->enabled()) {
             return Collection::empty();
         }

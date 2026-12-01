@@ -12,7 +12,8 @@ use Illuminate\Notifications\Notification;
 use Tests\TestCase;
 
 /**
- * Pins the notification side of the feature toggles (docs/internals/feature-toggles.md): a
+ * Pins the notification side of the feature toggles
+ * (docs/internals/feature-toggles.md, "Notifications"): a
  * notification added under a feature's namespace later must declare its unit and carry the send
  * gate, or it would keep arriving after an administrator switched the unit off — and its rows would
  * keep showing in the feed, since FeatureNotificationMap is what the display filter reads.
