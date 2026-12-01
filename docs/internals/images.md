@@ -185,7 +185,7 @@ is passed over without counting, so the next run goes on from where this one sto
 whose canonicals would take as much disk again as its originals is warmed by the slice still being
 looked at, or run by run in the background. It is idempotent and an interrupted run resumes by
 being re-run. A picture
-the processor refuses is remembered as refused ([security](security.md), "Decoding an upload"):
+the processor refuses is remembered as refused:
 `status` lists those with the reason, and `warm --retry-failed` asks the processor again (after a
 limit was raised, say). `rebuild` discards every derived file of every picture — older encoder
 directories included, which nothing else reclaims — and makes the canonicals afresh, recording the

@@ -4,8 +4,7 @@ An administrator is a member holding the administrator role: they sign in as a m
 role opens the admin panel at `/admin` in that same session ([sessions.md](sessions.md)). Nothing
 else reads the role, so on the member pages an administrator is a member like any other, except that
 they can be neither withdrawn nor have login rejected ([Who can hold the role](#who-can-hold-the-role)).
-How an administrator signs in and what guards the panel is in [security.md](security.md),
-"Administrators".
+The threats the panel's entry answers are in [security.md](security.md), "Administrators".
 
 ## The admin panel
 
