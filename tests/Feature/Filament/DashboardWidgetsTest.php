@@ -57,6 +57,8 @@ class DashboardWidgetsTest extends TestCase
 
     public function test_the_mfa_reminder_names_the_mailbox_path_to_an_administrator_with_a_passkey(): void
     {
+        Member::factory()->create()->passkeys()->create(['name' => 'other', 'credential_id' => 'XyZ', 'credential' => []]);
+
         Livewire::test(MfaReminderWidget::class)
             ->assertSee(__('Your account is not protected by two-factor authentication'))
             ->assertDontSee(__('Your mailbox alone can still open the admin panel'));
