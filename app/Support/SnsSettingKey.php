@@ -119,7 +119,7 @@ enum SnsSettingKey: string
 
     /**
      * A kill switch, not the boundary: the bearer token and its abilities keep callers out, so this is
-     * fail-open like every other unit (docs/internals/mcp.md).
+     * fail-open like every other unit (docs/internals/mcp.md, "The flag is a kill switch").
      */
     case FeatureMcpEnabled = 'feature_mcp_enabled';
 

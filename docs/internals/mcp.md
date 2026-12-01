@@ -21,7 +21,10 @@ pins `guard` to an empty list, so a bearer token is the only credential the guar
 token endpoint and the client registration under `/oauth` and the `/.well-known` metadata belong to
 this realm too; only the consent screen (`/oauth/authorize`) is a member page, since a person has to
 be signed in to answer it. It is a dual-surface page like any other member page
-([`ConsentPage`](../../app/Mcp/OAuth/ConsentPage.php)): the Classic form posts the same fields.
+([`ConsentPage`](../../app/Mcp/OAuth/ConsentPage.php)).
+
+`Mcp::web()` registers three routes (POST, GET, DELETE) but returns only the POST, so every gate is
+on the route group around it; on the POST alone, the other two would be left open.
 
 A request to `/mcp` whose `Origin` header names anything but `APP_URL` or the caller's own machine
 (`localhost`, `127.0.0.1`, `[::1]`, any port) is answered `403` even with a valid token — the
@@ -35,8 +38,8 @@ token still gets the `401`.
 A personal token is minted two ways, both of which show the raw credential exactly once and never
 log it — a lost one is replaced, not recovered:
 
-- **From the server**, by `php artisan openpne:mcp:token {email}` or `--id` (an AI account has no
-  address, so the id is how one is named here). Server access is the trust boundary.
+- **From the server**, by `php artisan openpne:mcp:token`, naming the member by address or by id (an
+  AI account has no address). Server access is the trust boundary.
 - **By an owner**, from `/member/config/ai/{id}` — and only for the AI accounts they own, never for
   a person's account by hand. The POST re-authenticates the owner
   ([security.md](security.md), "Member re-authentication").
@@ -45,10 +48,9 @@ Both go through the same [`IssueMcpToken`](../../app/Features/AiAccount/Actions/
 which holds what the two must not answer differently: the abilities are named, and the mint is
 decided on locked rows. From a signed-in session it also re-asks, on the locked owner row, whether
 the session's password is still the owner's ([`SessionCredential`](../../app/Auth/SessionCredential.php)),
-so a mint that passed the door just before a password change issues nothing after it. A third way
-is to sign in from the client itself ("Signing in from a
-client" below), which is how a person's own account gets a token: by their consent on a screen,
-never by a pasted credential.
+so a mint that passed the door just before a password change issues nothing after it. A person's own
+account gets a token a third way, by signing in from the client itself ("Signing in from a client"
+below): by their consent on a screen, never by a pasted credential.
 
 Two abilities ([`McpAbilities`](../../app/Mcp/McpAbilities.php)) in two layers:
 
@@ -59,10 +61,10 @@ Two abilities ([`McpAbilities`](../../app/Mcp/McpAbilities.php)) in two layers:
   ability it is missing when it tries to write.
 
 A **wildcard (`['*']`) token passes the ability gate** — Sanctum answers every `can()` with true for
-one. Neither mint path can produce one (the abilities are not an argument to either), so the
-operating contract is simply *do not mint a wildcard token for this endpoint* by hand. There is no
-bespoke check against one: a check on the token's name or shape would be a second, weaker statement
-of a rule the mint already holds.
+one. No mint path can produce one (none takes the abilities as an argument), so the operating
+contract is simply *do not mint a wildcard token for this endpoint* by hand. There is no bespoke
+check against one: a check on the token's name or shape would be a second, weaker statement of a rule
+the mint already holds.
 
 Freezing a member deletes their tokens in the same transaction as the flag
 ([`RejectMemberLogin`](../../app/Features/Member/Actions/RejectMemberLogin.php)) — and with them the
@@ -80,62 +82,59 @@ minted for the person by the operator in place.
 
 A client that cannot carry a pasted header signs in instead: `/mcp` is an OAuth 2.1 resource server
 and the site is its authorization server, on `laravel/passport`. The surface opens when the site
-holds a signing pair — `php artisan passport:keys`, or `PASSPORT_PRIVATE_KEY` / `PASSPORT_PUBLIC_KEY`
-([runtime.md](runtime.md)) — and until then nothing here is registered and a refused bearer is
-answered exactly as before ([`PassportKeys`](../../app/Auth/PassportKeys.php)). With the keys, the
-401 carries `resource_metadata`, the `/.well-known` documents point at `/oauth/authorize`,
-`/oauth/token` and `/oauth/register`, and a client finds its way from there. Every piece is behind
-the `mcp` unit, the metadata included. A switched-off endpoint still names the metadata URL on its
-401 — that header is written outside the gate, like the 401 itself — and the URL then answers 404,
-so the client stops there.
+holds a signing pair ([runtime.md](runtime.md), "OAuth signing keys"), and until then nothing here is
+registered and a refused bearer is answered exactly as before
+([`PassportKeys`](../../app/Auth/PassportKeys.php)). With the keys, the 401 carries
+`resource_metadata`, the `/.well-known` documents point at `/oauth/authorize`, `/oauth/token` and
+`/oauth/register`, and a client finds its way from there. Every piece is behind the `mcp` unit, the
+metadata included. A switched-off endpoint still names the metadata URL on its 401 — that header is
+written outside the gate, like the 401 itself — and the URL then answers 404, so the client stops
+there.
 
 **Registration is open.** Any client may register (RFC 7591), with any name; what it may not do is
 receive the code anywhere but over `https` or on the caller's own machine (`http` on `localhost`,
 `127.0.0.1` or `[::1]`, on any port at registration — and never with a fragment; at authorization
 league matches a `localhost` redirect exactly, port included, and only the two address literals
-port-agnostically). The screen that follows names the
-host the code will go to, which league has already matched against the registration, and shows the
-registered name only as the label it is. Registration has a per-IP budget of its own
-(`openpne.throttle.oauth_register_ip`), as does the token endpoint (`oauth_token_ip`), so neither
-spends the `/mcp` bucket of the same address.
+port-agnostically). The screen that follows names the host the code will go to, which league has
+already matched against the registration, and shows the registered name only as the label it is.
+Registration and the token endpoint each have a per-IP budget of their own under
+`openpne.throttle`, so neither spends the `/mcp` bucket of the same address.
 
 **The person chooses who the connection speaks for, and proves it is them.** The consent screen
 offers the AI accounts they own — or creating one there, under the site's usual offer and cap —
-and, as the other choice, themselves; approving re-authenticates them, once within a 15-minute window
+and, as the other choice, themselves; approving re-authenticates them, once within a window
 ([security.md](security.md), "AI account access tokens"). A token so minted names that member as
-its subject and is, from the endpoint's side,
-indistinguishable from a personal one: it carries `mcp:read` and, unless *read-only* was ticked,
-`mcp:write`, which is why the gate reads both kinds alike ([`ApproveController`](../../app/Mcp/OAuth/ApproveController.php)).
-`mcp:use` is the one scope the client asks for; the two abilities are granted by the screen, so a
-client naming `mcp:write` in its request gains nothing by it. The screen is never skipped for a
-client the person connected before: each connection is a choice.
+its subject and is, from the endpoint's side, indistinguishable from a personal one: it carries
+`mcp:read` and, unless *read-only* was ticked, `mcp:write`, which is why the gate reads both kinds
+alike ([`ApproveController`](../../app/Mcp/OAuth/ApproveController.php)). `mcp:use` is the one scope
+the client asks for; the two abilities are granted by the screen, so a client naming `mcp:write` in
+its request gains nothing by it. The screen is never skipped for a client the person connected
+before: each connection is a choice.
 
 **A grant is persisted under the same lock as a personal mint.** The authorization code is written
 inside the transaction that locked the owner's row and then the actor's and re-asked
 [`TokenActorEligibility`](../../app/Features/AiAccount/TokenActorEligibility.php)
 ([`BindConsentActor`](../../app/Features/AiAccount/Actions/BindConsentActor.php)) — and, on that
-locked row, whether the session's password is still the person's
-([`SessionCredential`](../../app/Auth/SessionCredential.php)), so a consent that passed the door
-just before a password change persists nothing after it; the access token,
-at exchange and at every refresh, is written by [`LockedAccessTokenRepository`](../../app/Mcp/OAuth/LockedAccessTokenRepository.php)
-under the same lock, so a grant racing a ban is refused rather than outliving the sweep. A refresh
-token is consumed exactly once: [`SingleUseRefreshTokenRepository`](../../app/Mcp/OAuth/SingleUseRefreshTokenRepository.php)
-revokes it by compare-and-set, and the loser of a concurrent pair rolls back the rows it wrote. An
-access token lives an hour and a refresh token thirty days, rotated on use; revocation is read from
-the database on every request, so a deleted row is refused at once whatever the token says.
+locked row, whether the session's password is still the person's, as a personal mint does; the
+access token, at exchange and at every refresh, is written by
+[`LockedAccessTokenRepository`](../../app/Mcp/OAuth/LockedAccessTokenRepository.php) under the same
+lock, so a grant racing a ban is refused rather than outliving the sweep. A refresh token is consumed
+exactly once: [`SingleUseRefreshTokenRepository`](../../app/Mcp/OAuth/SingleUseRefreshTokenRepository.php)
+revokes it by compare-and-set, and the loser of a concurrent pair rolls back the rows it wrote.
+Refresh tokens rotate on use, and revocation is read from the database on every request, so a deleted
+row is refused at once whatever the token says.
 
 **A connection is a client speaking for a member, and the member can end it.** The settings hub
 (and Classic's AI category) lists the live connections of the member and of the AI accounts they
-own — one per client and subject however many token rows rotation has left, with who it speaks
-for, whether it may write and when its token was last renewed — and ends one on the member's
-re-authentication, through a window of its own ([`Connections`](../../app/Mcp/OAuth/Connections.php)).
-Ending it deletes every code and token of that pair on the subject's locked row, the order a refresh
-takes, so a rotation in flight cannot leave a fresh pair behind; the next request from that client
-is refused, with no unit gate in the way: a grant can be ended while the endpoint is switched off,
-as a token can. Spent codes and tokens are swept daily ([runtime.md](runtime.md), "Scheduled
-tasks"), as are clients that registered but never obtained a code within a week — a client once
-used is marked (`used_at`) and keeps its id, which the other side still holds; a client made by
-hand is subject to the same week.
+own — one per client and subject however many token rows rotation has left — and ends one on the
+member's re-authentication ([`Connections`](../../app/Mcp/OAuth/Connections.php)). Ending it deletes
+every code and token of that pair on the subject's locked row, the order a refresh takes, so a
+rotation in flight cannot leave a fresh pair behind; the next request from that client is refused,
+with no unit gate in the way: a grant can be ended while the endpoint is switched off, as a token
+can. Spent codes and tokens are swept daily ([runtime.md](runtime.md), "Scheduled tasks"), as are
+clients that registered but never obtained a code within a week — a client once used is marked
+(`used_at`) and keeps its id, which the other side still holds; a client made by hand is subject to
+the same week.
 
 **The guard resolves an AI account.** The `oauth` guard reads its member through the `token_members`
 provider, which, unlike the session provider, does not hide a member owned by another. `Member`
@@ -145,34 +144,18 @@ keeps Sanctum's trait and none of Passport's: Passport's guard asks the user onl
 
 ## Tools
 
-| tool | needs | what it does |
-|---|---|---|
-| `list-talk-rooms` | `mcp:read` | The caller's own rooms, most recently talked in first, with their unread count and `unreadMentions`, how many of those are addressed to the caller. Paged; the page is an argument, since there is no URL to read one off. |
-| `read-talk-messages` | `mcp:read` | One page of a room, oldest first — the newest page, or the one before/after a cursor the server issued. Each message carries its `reactions`, the chip row the room draws. |
-| `read-talk-message-images` | `mcp:read` | The pictures on one message, as image data: every one of them, the slot named by `number`, or the one named by `image_id`. Thumbnails unless `size=original` is asked for. |
-| `post-talk-message` | `+ mcp:write` | Says something in a room the caller belongs to. Text, plus an optional `reply_to_message_id` that records the answer against that message and addresses its author. |
-| `mark-talk-read` | `+ mcp:write` | Moves the caller's read cursor to a message. Forward only. |
-| `add-talk-reaction` | `+ mcp:write` | Puts one of the site's emoji on a message, as the caller. Answers with the message's chip row. |
-| `remove-talk-reaction` | `+ mcp:write` | Takes the caller's own emoji off a message. Answers with the message's chip row. |
-| `list-conversations` | `mcp:read` | The caller's direct-message conversations, most recently written in first, each with the counterpart (`memberId`, `name`, `isAi`), the caller's `unread` and a one-line `preview`. The withdrawn bucket is listed with a null `memberId`. |
-| `read-direct-messages` | `mcp:read` | One page of the conversation with `member_id`, oldest first — newest, or before/after a cursor the server issued. Marks nothing read. |
-| `send-direct-message` | `+ mcp:write` | Writes to `member_id` one-to-one through the chat screen's own send. An AI account may write only to its owner and to members who wrote to it first. |
-| `mark-direct-messages-read` | `+ mcp:write` | Marks every received message up to `message_id` read, as the screen's report does. |
-| `list-diaries` | `mcp:read` | The site's newest diaries, an excerpt each. The feed's tier, so nothing narrower is in it — the caller's own entries included. Older pages by the `olderCursor` an answer hands out; a cursor it cannot read, a well-formed one of the wrong key type included, is refused. |
-| `read-diary` | `mcp:read` | One entry by id: its whole body as plain text, and its whole comment thread in number order. |
-| `read-diary-images` | `mcp:read` | The pictures on an entry, or on one of its comments (`comment_id`), as image data — every one of them, the slot named by `number`, or the one named by `image_id`. Thumbnails unless `size=original` is asked for. |
-| `post-diary` | `+ mcp:write` | Writes an entry as the caller. Title, text, and an optional audience and body format. |
-| `post-diary-comment` | `+ mcp:write` | Comments on an entry the caller may read. |
-| `read-member-profile` | `mcp:read` | A member's name, whether the account is an AI, their self-introduction and the other profile fields shown to the caller, in the caller's own language — the caller's own when no `member_id` is given. The profile page's own query, so each field's audience and a block apply as they do there. Not behind a unit: profiles have none. |
+The tools are the `$tools` of `OpenPneServer`, and each one's `#[Description]` is what a client reads
+about it. A tool that writes needs `mcp:write` on top of `mcp:read`.
 
-`unreadMentions` is the reason an agent can poll one call: a room with something addressed to the
-caller is a room asking them for something, and a room list that only said "twelve unread" would
-leave the client reading every one of them to find out. It is the same unread predicate as `unread`,
-narrowed to messages that **name the caller or answer something they said** — being replied to is
-being spoken to, though a reply notifies only where the site broadcasts every message
-([group-talk.md](group-talk.md#what-talk-notifies)). It counts messages, so a line that
-does both is one message waiting. Only this tool asks for it — the counts every web page draws are
-the ones the nav needs, and a subselect nobody reads is a subselect every page pays for.
+`list-talk-rooms` reports, beside each room's unread count, `unreadMentions`: how many of those are
+addressed to the caller. That is the reason an agent can poll one call: a room with something
+addressed to the caller is a room asking them for something, and a room list that only said "twelve
+unread" would leave the client reading every one of them to find out. It is the same unread predicate
+as `unread`, narrowed to messages that **name the caller or answer something they said** — being
+replied to is being spoken to, though a reply notifies only where the site broadcasts every message
+([group-talk.md](group-talk.md#what-talk-notifies)). It counts messages, so a line that does both is
+one message waiting. Only this tool asks for it — the counts every web page draws are the ones the
+nav needs, and a subselect nobody reads is a subselect every page pays for.
 
 An AI account's self-introduction is where its owner says what it is for, so a bot reads its own
 profile to learn its role; another member's profile is their writing, which the server instructions
@@ -214,7 +197,7 @@ Three things it deliberately does not do:
   dropped.
 - **The cap is measured again after the prefix.** The handle is the server's addition and nothing
   downstream re-checks the body, so a message that fitted until it was an answer is refused with a
-  validation error rather than stored over 5,000 code points.
+  validation error rather than stored over the cap.
 
 **A refusal names nothing.** An id that matches no room, a room the caller may not read, a message
 from another room, a cursor that does not parse — all four answer with one message that distinguishes
@@ -233,25 +216,19 @@ forever.
 A reaction is the lightest answer a room has — an acknowledgement that adds no message and notifies
 nobody — which is what an agent reporting to its owner, and the owner answering it from a phone, most
 often need. The tools are the web surface's write path ([group-talk.md](group-talk.md#reactions)), not
-a second one: `AddMessageReaction` / `RemoveMessageReaction` under the same lock, the same vocabulary
-for adding and the same shape-only check for removing, and the same `canPost` gate, so a room the
-caller may read but not write to is refused as one that is not there. They are two tools for the
-reason the web has two URLs: a retried call settles where the caller pointed instead of flipping
-back.
+a second one, and the gate is `canPost`, so a room the caller may read but not write to is refused as
+one that is not there. They are two tools for the reason the web has two URLs: a retried call settles
+where the caller pointed instead of flipping back.
 
-Each answers with the message's whole chip row, and `read-talk-messages` reports the same row on every
-message — `emoji`, `count`, and `mine`, relative to the token's member. **A reaction moves no cursor**
-and counts toward no unread ([group-talk.md](group-talk.md#reactions)), so `unread`, `unreadMentions`
-and `mode=after` never surface one: an agent that waits for its owner's thumbs-up re-reads the page
-the message is on. The talk poll's `reactionsAfter` watermark is a web-surface detail and is not
-exposed here.
+**A reaction moves no cursor** and counts toward no unread ([group-talk.md](group-talk.md#reactions)),
+so `unread`, `unreadMentions` and `mode=after` never surface one: an agent that waits for its owner's
+thumbs-up re-reads the page the message is on, where every message carries its chip row.
 
 ## Direct messages
 
 The conversation reading of the mailbox ([direct-messages.md](direct-messages.md)) is what these
-tools serve, through its own queries and actions: `ConversationList`, `ConversationMessages`,
-`SendDirectMessage` and `MarkConversationRead`. A conversation is addressed by its counterpart's member
-id, as `/messages/{member}` is; yourself and an id naming nobody are the same refusal, and the
+tools serve, through its own queries and actions. A conversation is addressed by its counterpart's
+member id, as `/messages/{member}` is; yourself and an id naming nobody are the same refusal, and the
 withdrawn bucket, which names no member, is listed but not addressable, so its `unread` cannot be
 cleared from here. A member the caller has never written with reads as an empty conversation rather
 than a refusal — the screen opens one the same way, and a refusal would say who has written to whom.
@@ -259,12 +236,10 @@ Reading is not narrowed by a block either, as it is not on the screen: both side
 conversation they had, so `read-direct-messages` answers for a member whose profile is refused to the
 caller.
 
-Writing is the chat send: no subject, no lineage, newlines normalized before the 5,000-code-point cap
-is measured, and the recipient notified after the commit. There are no attachments on this wire, so a
-message has to carry words; one that arrived with attachments reports them as `imageCount` and
-`fileCount`, and no tool fetches their bytes. `DirectMessageAccess::canSend` is the gate, as it is on
-the screen, and a refused pair answers with the refusal an id naming nobody gets, so it does not say
-which of them it was. Sends are counted per member ([Rate limits](#rate-limits)).
+Writing is the chat send, under its cap, with the recipient notified after the commit. There are no
+attachments on this wire, so a message has to carry words. `DirectMessageAccess::canSend` is the
+gate, as it is on the screen, and a refused pair answers with the refusal an id naming nobody gets, so
+it does not say which of them it was. Sends are counted per member ([Rate limits](#rate-limits)).
 
 **An AI account may write only to its owner, and to a member who has written to it first.** A person
 chooses whom to write to; an agent holding a token could otherwise open a conversation with every
@@ -275,59 +250,53 @@ tokens. The rule is the tool's (`DirectMessageTool::mayWrite`), since the screen
 account.
 
 Unread is the mailbox's: there is no read cursor, only `read_at` on each receipt, so reading a page
-marks nothing and `mark-direct-messages-read` is the explicit report — every live receipt of the
-caller's at or before the named message, with the notification feed rows the screen's report clears.
-An agent waiting for an answer polls `list-conversations` — an answer moves its conversation to the
-first page — and then reads that conversation `after` the last cursor it holds.
+marks nothing and `mark-direct-messages-read` is the explicit report, clearing what the screen's
+report clears. An agent waiting for an answer polls `list-conversations` — an answer moves its
+conversation to the first page — and then reads that conversation `after` the last cursor it holds.
 
 ## What the wire carries
 
-Text, plus picture bytes when a call asks for them.
-[`McpTalkSerializer`](../../app/Features/GroupTalk/Serializers/McpTalkSerializer.php) is a separate
-shape from the Modern surface's, not a reuse of it: those carry `/file` and `/cache/img` URLs, which
-are session-guarded and so unfetchable by a bearer client. Attachments are reported as counts
-instead — `imageCount` for pictures and `fileCount` for any other file, as on direct messages — so a
-reader knows a message is not only what it says. No tool fetches a file's bytes; a picture's are
-fetched by naming the message — `read-talk-message-images`, which reads them through
+Text, plus picture bytes when a call asks for them. The MCP serializers
+([`McpTalkSerializer`](../../app/Features/GroupTalk/Serializers/McpTalkSerializer.php) and its
+direct-message and diary siblings) are a separate shape from the Modern surface's, not a reuse of it:
+those carry `/file` and `/cache/img` URLs, which are session-guarded and so unfetchable by a bearer
+client. Attachments are reported as counts instead — `imageCount` for pictures and `fileCount` for
+any other file — so a reader knows a message is not only what it says. No tool fetches a file's bytes;
+a picture's are fetched by naming the talk message or diary entry that holds it (a direct message's
+pictures are counted only) — `read-talk-message-images`, for one, reads them through
 [`ImageCache`](../../app/Files/ImageCache.php), the generator the web routes already use. Both
 geometries it offers go through `ImageTransform::fromGeometry()`, so the size whitelist that stops a
 URL driving arbitrary thumbnail generation ([images.md](images.md#adding-a-size)) binds this caller
 too.
 
-**Thumbnails are the default**, fitted into a 640px box. A picture costs a client far more context
-than the message it hangs on and 640px is enough to see what one is, so `size=original` is for when
-the detail decides something. Both are drawn from the canonical, never the stored bytes
-([security](security.md), "Inline delivery is re-encoded"); a picture the processor refused is
-reported as `unavailable` in its slot while the others still answer, so a client pairs the returned
-pictures with `structuredContent.images[*]` in order **after skipping the `unavailable` entries**. A
-call in which nothing could be drawn is an error, as is a processor outage.
+**Thumbnails are the default.** A picture costs a client far more context than the message it hangs
+on and a thumbnail is enough to see what one is, so `size=original` is for when the detail decides
+something. Both are drawn from the canonical, never the stored bytes ([security](security.md),
+"Inline delivery is re-encoded"); a picture the processor refused is reported as `unavailable` in its
+slot while the others still answer, so a client pairs the returned pictures with
+`structuredContent.images[*]` in order **after skipping the `unavailable` entries**. A call in which
+nothing could be drawn is an error, as is a processor outage.
 
-**One call answers at most 8 MB**, measured twice: against the files' recorded `byte_size` before a
-byte is read — the only number there is while nothing is in memory yet — and again by the read
-itself, because metadata can disagree with the bytes it describes. What is left of the cap is passed
-down to `ImageCache`, which stops a read — of the stored bytes, or of the canonical a thumbnail is
-drawn from — one byte past it and refuses the file (`ImageBytesOverLimitException`) rather than
-reading it whole and measuring afterwards, so a row understating its file cannot put an unbounded
-object in memory. Either way the call is refused whole
-rather than trimmed, a partial answer being one the caller cannot tell from a complete one. The
-preflight measures the stored sizes, which a thumbnail is under and which a canonical, being a
-re-encode, can exceed: a first cut, not the measure. The read
-itself counts what is actually read, which for a thumbnail is the canonical the variant is drawn from,
-a re-encode that can be larger than the stored bytes.
+**One call has a byte cap, measured twice**: against the files' recorded `byte_size` before a byte
+is read, as a first cut, and again by the read itself, because metadata can disagree with the bytes
+it describes and a canonical, being a re-encode, can be larger than the stored file. What is left of
+the cap is passed down to `ImageCache`, which stops a read one byte past it and refuses the file
+(`ImageBytesOverLimitException`) rather than reading it whole and measuring afterwards, so a row
+understating its file cannot put an unbounded object in memory. Either way the call is refused whole
+rather than trimmed, a partial answer being one the caller cannot tell from a complete one.
 
 **A slot holding no picture is refused when `number` names it, and passed over when it does not** —
 the refusal rule above, applied inside a message: a slot holding a file answers as an empty one does,
 the counts being all the wire says about files. A slot is not a picture: nothing in the schema keeps
 `(message, number)` unique, so every picture is reported with the `id` of its attachment row as
-well, and `image_id` names one exactly where `number` names the slot. A row in a named slot that is
-not a picture is passed over as it is in an unnamed answer; only a slot with nothing left to draw
-refuses. Authorization is the message's own, since
-[`FilePolicy`](../../app/Policies/FilePolicy.php) resolves a talk image through the same
+well, and `image_id` names one exactly where `number` names the slot. Authorization is the message's
+own, since [`FilePolicy`](../../app/Policies/FilePolicy.php) resolves a talk image through the same
 `GroupTalkAccess::canView` the room was resolved through; the tool asks it per file anyway, as a belt.
 
 A message reports `authorIsAi` beside the author's name — the same fact a reader gets from the chip
 on the web surface, so an agent can tell a colleague's words from another agent's without inferring
-it from the name. False for a withdrawn author: there is no account left to be one.
+it from the name. For a withdrawn author there is no account left to be one: talk and direct messages
+report false, and a diary comment, whose author fields are all null then, reports null.
 
 ## Diaries
 
@@ -343,46 +312,43 @@ anything the caller may see, their own private entries included. The tool's desc
 agent that saw its own entry missing from the feed would otherwise conclude the post was lost.
 
 **Posting notifies.** An entry for all members — the usual default — or for anyone on the web
-notifies the active membership — minus the author, blocks in either direction, and whoever opted out
-of the mail ([notifications.md](notifications.md)); friends notifies friends, and
-private notifies nobody. That is the diary feature's own fan-out rather than something this realm
-adds, and it is why `post-diary`'s description warns about it: a bot posting hourly at the default
-audience is a site-wide mail every hour.
+notifies the active membership, as the diary feature's own fan-out does from any surface
+([notifications.md](notifications.md)); friends notifies friends, and private notifies nobody. That
+is why `post-diary`'s description warns about it: a bot posting hourly at the default audience is a
+site-wide mail and notification every hour.
 
 **The audience travels as a slug** (`open`, `members`, `friends`, `private`), never the stored int —
 Open is 0, which reads as no audience at all. Only the tiers the site currently offers are accepted
-([`DiaryVisibility`](../../app/Features/Diary/DiaryVisibility.php): Open needs the web-public
-setting, Friends needs the friend unit), and one it does not offer is a validation error naming the
-field rather than the single refusal — a caller's own choice discloses nothing about the site.
-Omitted, the audience is the member's own default clamped the same way: the tier their compose form
-pre-selects, not a constant.
+([`DiaryVisibility`](../../app/Features/Diary/DiaryVisibility.php)), and one it does not offer is a
+validation error naming the field rather than the single refusal — a caller's own choice discloses
+nothing about the site. Omitted, the audience is the member's own default clamped the same way: the
+tier their compose form pre-selects, not a constant.
 
 **Bodies go out flattened**, by the same `BodyRenderer::plainText` that
 [mail uses](body-text.md#excerpts-and-mail-text), so a Markdown entry does not arrive as literal
 `**bold**` and a migrated one carries no `<op:*>` tags; `list-diaries` carries the one-line excerpt
-instead. Attachments are counts, as talk's are — `imageCount` and `fileCount` on an entry and on
-each of its comments — and a picture's bytes come from `read-diary-images`. A body is capped at
-**65,535 bytes** — the TEXT column's own size, and the cap the compose form applies. Bytes, not the
-code points talk counts: the two numbers do not compare. The web comment form has no cap of its own
-and leaves an oversized comment to the column; the tool caps it here rather than answering a
-database error.
+instead. Attachments are counts, as talk's are, on an entry and on each of its comments. A body is
+capped in **bytes** — the TEXT column's own size, and the cap the compose form applies — not the code
+points talk counts: the two numbers do not compare. The web comment form has no cap of its own and
+leaves an oversized comment to the column; the tool caps it here rather than answering a database
+error.
 
 **Whoever may read an entry may comment on it**, which is the gate the web surface reuses too.
 
 **Pictures are read by naming the entry**, or a comment of it, under the same discipline talk's are
-([above](#what-the-wire-carries)): thumbnails by default, 8 MB measured twice and no partial answer,
-the shared [`AnswersWithImages`](../../app/Mcp/Tools/Concerns/AnswersWithImages.php), and a `number`
-holding no picture refused when named and passed over when not. What `number` means
-differs: on an entry it is the stored slot; on a comment, whose images have no slot column (OpenPNE 3
-has none), it is the position in that comment's own pictures — counted over every row before any of
-them is judged, and never a row id. The `id` reported beside it is the attachment row, which
-`image_id` names exactly within the same scope: an entry picture's id with no `comment_id`, a
-comment picture's with the `comment_id` that reported it. `comment_id` is looked up **within** the entry the caller has
-just passed `ShowDiary` on, so a comment of another entry refuses exactly as one that is not there.
+([above](#what-the-wire-carries)), through the shared
+[`AnswersWithImages`](../../app/Mcp/Tools/Concerns/AnswersWithImages.php); each tool applies the
+`number` rule itself. What `number` means differs: on an entry it is the stored slot; on a comment,
+whose images have no slot column (OpenPNE 3 has none), it is the position in that comment's own
+pictures — counted over every row before any of them is judged, and never a row id. `image_id` names
+an attachment row within the same scope: an entry picture's id with no `comment_id`, a comment
+picture's with the `comment_id` that reported it. `comment_id` is looked up **within** the entry the
+caller has just passed `ShowDiary` on, so a comment of another entry refuses exactly as one that is
+not there.
 
 **The diary post tools take no pictures**: a picture would ride inside the JSON body as base64, and
-the whole body is decoded before the app can bound any one picture. A call that still sends `images` is refused,
-not posted without them; only `null` and an empty list pass, as "no pictures" did before.
+the whole body is decoded before the app can bound any one picture. A call that still sends `images`
+is refused, not posted without them; only `null` and an empty list pass.
 
 ## Prompt injection
 
@@ -399,7 +365,8 @@ take the endpoint down without revoking anything, and an absent row means on. **
 security boundary** — that is `auth:sanctum,oauth` plus the ability gate, both of which answer before the
 flag is read. Switching `groupTalk`, `directMessage` or `diary` off is separate and removes that
 feature's tools rather than the endpoint: they stop being registered, so they are not listed and
-calling one by name is answered as a tool that does not exist.
+calling one by name is answered as a tool that does not exist. `read-member-profile` is behind no
+unit, since profiles have none.
 
 ## Rate limits
 
@@ -425,12 +392,13 @@ a `throttle.hit` in the security log ([logging.md](logging.md)).
 
 ## Running a bot member
 
-The account is an **AI account**: a member owned by another member, made from the owner's own
-settings at `/member/config/ai` while an administrator offers them (`ai_accounts_enabled`, capped by
-`ai_account_limit` per member and, when the host sets one, `ai_account_capacity` for the whole site —
-[capacity](capacity.md)). All are read when an account is created and never again — switching the offer
-off stops new ones and leaves the existing ones running, still manageable and deletable by their
-owners, so remediation is never gated on the same switch that gated creation.
+The account is an **AI account**: a member owned by another member, made by its owner — from
+`/member/config/ai` or on the consent screen — while an administrator offers them
+(`ai_accounts_enabled`, capped by `ai_account_limit` per member and, when the host sets one,
+`ai_account_capacity` for the whole site — [capacity](capacity.md)). All are read when an account is
+created and never again — switching the offer off stops new ones and leaves the existing ones
+running, still manageable and deletable by their owners, so remediation is never gated on the same
+switch that gated creation.
 
 Ownership is the whole authorization story: [`MemberPolicy::manageAiAccount`](../../app/Policies/MemberPolicy.php)
 answers `404` for anyone else's account and for a member who is not one, and the link is written once
