@@ -51,8 +51,8 @@ mentionability is enforced — a member who may not be mentioned has no name to 
 
 Two properties, and everything downstream leans on them:
 
-- **A post is never edited.** There is no update path for a timeline body, so a range recorded at
-  post time describes the body forever. Nothing has to re-anchor or re-validate at render time.
+- **A post is not edited.** No route updates a timeline body, so a range recorded at post time
+  describes the body for as long as the post exists. Nothing has to re-anchor or re-validate at render time.
 - **Deleting a member cascades their mention rows away.** The range is then simply not passed to the
   renderer, and it renders as the plain text it always was. No renderer needs a case for a dangling
   mention, and there is nothing to clean up.
@@ -72,8 +72,7 @@ Classic renders it through `<x-timeline-body>`; Modern receives the ranges as
 ([`entity-split.ts`](../../resources/js/lib/entity-split.ts) +
 [`entity-text.tsx`](../../resources/js/components/entity-text.tsx)), handing each text segment to the
 existing `UserText` so the URL and line-break behavior has one implementation per surface. The
-timeline deliberately introduces **no `bodyHtml`**: `RichBody` stays the app's sole
-`dangerouslySetInnerHTML` sink.
+timeline deliberately introduces **no `bodyHtml`** and no `dangerouslySetInnerHTML` of its own.
 
 The ranges are eager-loaded by every feed query and by the thread load, because the Classic row
 partial is shared by the feeds, the profile and three gadgets — a read per row would multiply across
@@ -87,7 +86,7 @@ interactive content. The mention reads as text in the preview and links in the t
 ## OpenPNE 3 mentions are not migrated
 
 The upgrade carries a hand-written timeline body over verbatim (a template line is re-rendered, see
-above) and writes no mention rows. The feature was
+[below](#openpne-3-activity-rows)) and writes no mention rows. The feature was
 removed from OpenPNE 3 itself: the structured storage lost its callers in 2012, the
 screen-name settings UI and the mentions gadget went in 2013, and what remains renders `@text` as
 plain text — the list templates never linkify it, and the one index that would have fed a mentions
@@ -129,8 +128,6 @@ not the author, not banned, able to view the **thread root**, and no block in ei
 the author. It is evaluated twice — when the listener or fan-out enqueues, and again in each
 notification's `shouldSend()` immediately before a channel delivers — because these notifications
 queue, and a mail carries the post body to whoever is eligible at *delivery* time, not at post time.
-
-`timelineNewPostCommunity` stays dormant (`isWired: false`) — see the replacement note below.
 
 ## Posting switch
 
@@ -212,28 +209,6 @@ Two things are the timeline's own:
   still taken after the root, by the insert's foreign key: a member replying to their own root on
   one device while withdrawing on another can lose that reply the same way, which is accepted.
 
-Nothing polls a feed, so no watermark moves; a page carries each row's chips from one grouped read,
-and a write answers with the row's whole chip row. The dashboard digest carries them too, though its
-row draws none.
-
-## Key invariants
-
-- Offsets and lengths are Unicode code points, half-open, ascending, non-overlapping. The write path
-  is the only place that establishes this; renderers assume it.
-- The stored body is what was typed. A mention adds a row, never a token, a placeholder or markup.
-- A mention row exists only where the picker produced one — no body is ever parsed for `@`.
-- A structural payload violation fails the whole post; a row that no longer matches is dropped alone.
-- A range with no row renders as plain text, which is what makes the member cascade safe.
-- An entity's own range is escaped but never autolinked.
-- `EntityText` and `entity-split.ts` are a lockstep pair, like `BodyText` and `linkify.ts`.
-- A reply inherits its parent's visibility; the thread is one audience — which is also what a
-  notification's viewability and its feed row's link are judged against.
-- The events' mention snapshot is the only input to notification precedence; no path re-derives it.
-- A reaction is gated at the thread root and locked at the thread root; a reply's own author and
-  the posting switch are not consulted.
-- A post's delete and a member's withdrawal sweep the thread's reactions under the root lock, in the
-  transaction that removes the rows — the cascade reaches none of them.
-
 ## Classic inline replies
 
 A Classic feed row carries the **last ten replies by id** and a box to add one, as OpenPNE 3's
@@ -244,7 +219,7 @@ eager-loaded `HasMany` compiles to a window-function partition), attached by the
 and the three gadget components: Modern's feed carries a reply count, not the replies. A reply row's
 avatar is the 48px thumbnail drawn at 36, as OpenPNE 3 did — 36 is not an [allowed size](images.md).
 
-Two contracts, because they fail differently:
+Three contracts, because they fail differently:
 
 | what | how | why |
 |---|---|---|
@@ -253,35 +228,18 @@ Two contracts, because they fail differently:
 | the next page of rows | `GET timeline.{index,member,tag}.rows?before=`, HTML fragment, `private, no-store`, next page in `Link: <…>; rel="next"`; a `?page=` from the OFFSET days is 400 | the もっと読む button appends what the pager's next page would have drawn; the script follows a `Link` only on its own origin |
 
 Without the script the Classic pager stands in for もっと読む, and it comes back when a fetch fails.
-The gadgets read one row past their limit to know whether to offer the button (timelineAll → the
-home feed's rows at the gadget's own `per_page`, timelineProfile → the member's at the default 20;
-timelineFriend has no page of its own to fetch from). The feeds are streams: every page, screen,
-fragment or Modern "load more", is keyed on `(created_at, id)` as OpenPNE 3 keyed on `max_id`, so a
-post made meanwhile shifts nothing, the Classic pager offers "previous" only as the head and reads
-out no count, and a bookmarked `?page=N` is redirected to the head
-([ordering.md](ordering.md), "Keyset and offset"). Classic posts from the home gadget's box (its
-standalone page without the script); a site whose home draws no timeline gadget links to no Classic
-way to post, as OpenPNE 3 linked none — the standalone page stays routable.
 
-Three more things the row does in place, each a working link without the script:
+Classic posts from the home gadget's box (its standalone page without the script); a site whose
+home draws no timeline gadget links to no Classic way to post, as OpenPNE 3 linked none — the standalone page stays routable.
 
-- **Delete.** An own row carries OpenPNE 3's confirm block in a `<dialog>`; confirmed, it posts as
-  JSON (`POST timeline.delete`, `wantsJson()` → `{ok: true}`) and every element drawn with that
-  `data-timeline-id` leaves the page — two home gadgets can both hold it. The thread root on its own
-  page posts as the page, since the page is what goes. A fetch that got no answer at all falls back
-  to the plain submit; a refusal stays in the dialog, in words.
-- **Timeago.** The stamp is `span.timestamp.timeago` with the absolute datetime as text and title
-  and `data-datetime` (ISO 8601) for [`classic-timeago.js`](../../public/js/classic-timeago.js) —
-  see [datetime](datetime.md#how-long-ago) for why this surface keeps OpenPNE 3's ladder.
-- **Lightbox.** An attached thumbnail sits in OpenPNE 3's `rel="lightbox"` link to the full-size
-  file (FilePolicy-gated); the page's one `dialog[data-timeline-lightbox]` shows it.
+Deleting an own row happens in place, and its control is a working link without the script: the row
+carries OpenPNE 3's confirm block in a `<dialog>`; confirmed, it posts as JSON (`POST timeline.delete`, `wantsJson()` → `{ok: true}`) and every element drawn with that
+`data-timeline-id` leaves the page — two home gadgets can both hold it. The thread root on its own
+page posts as the page, since the page is what goes.
 
 Every script is resident from `timeline/_scripts.blade.php` on the screens and the gadget wrappers;
 a fragment never carries one, and what a fragment inserts announces itself with the
 `classic-timeline:inserted` event the resident handlers listen for.
-
-Both are gated exactly as the thread page is (`ShowTimelinePost`), and the fragment answers for a
-**root id only** — a reply's id would re-center, and answering there would say which thread it is on.
 
 The layer is an enhancement over markup that already works: every control ships as a real link and
 the form as a real POST, so a browser that never runs
@@ -310,10 +268,7 @@ new one read alike; a row whose template, parameters or `uri` cannot be read kee
 
 ## The community timeline was replaced by group talk
 
-The timeline was once two audiences: SNS-wide posts, and posts scoped to one community by
-`timeline_posts.community_id` (OpenPNE 3's `activity_data.foreign_table='community'` + `foreign_id`).
-That scope is gone — [group talk](group-talk.md) took its place, and the cutover deleted the
-community-scoped rows and dropped the column. **The table holds one audience again**, which is why
+**The table holds one audience again**, which is why
 no feed here carries an exclusion any more.
 
 What survives is the URL lineage, because members and OpenPNE 3 mail hold these links:
@@ -352,9 +307,7 @@ member chose someone from the picker, so the client sends the range. Nothing pic
 is no entity to pick — so [`HashtagParser`](../../app/Features/Timeline/HashtagParser.php) reads the
 body at save time, and that is the only place a row comes from.
 
-What it takes: a `#` or `＃` at the start of the body or after whitespace, then 1–30 code points of
-letters, marks, numbers or `_`. A longer run yields **no** tag rather than its first 30 characters, a
-tag of digits only is a number and not a topic (`#2026`), and a body contributes at most ten. Where a
+Where a
 candidate would overlap a stored mention **the mention wins**: a marker inside a display name is part
 of that name.
 
@@ -366,8 +319,7 @@ reader sees the text that was typed and the tag page finds it anyway.
 
 That normalization is a stored format, not a display choice: every row was written by the rule in
 force when it was written, so changing the rule means re-normalizing all of them rather than parsing
-differently from then on. NFKC is also why the length cap is checked twice — one code point can
-expand into several (`ﬁ` into `fi`), so a run that fit before normalization can overrun after it.
+differently from then on.
 
 ### Bodies the parser never saw
 
@@ -402,14 +354,3 @@ The anchor's text is the raw range, so a body written with `＃ＴＡＧ` shows 
 
 Where mentions link, tags link — with the same exception, and for the same reason: the Modern
 dashboard's activity digest stays a plain clamped preview whose row is itself one link.
-
-### Hashtag invariants
-
-- A tag row is derived from the body and nothing else; having one leaves the body unchanged.
-- `tag` is NFKC-lowercased and at most 30 code points. `offset`/`length` are code points over the raw
-  body, as a mention's are.
-- A candidate overlapping a mention is dropped, so the two range sets never intersect.
-- Re-running the backfill over an unchanged body and mention set changes nothing.
-- Every tag lookup normalizes its term with `HashtagParser::normalize`; the stored form is the only
-  form the column compares.
-- The tag page applies the home feed's audience scope; a tag is a lens on the feed, never a way past it.
