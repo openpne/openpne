@@ -95,7 +95,7 @@ function AccountRows({ onNavigate }: { onNavigate: () => void }) {
             {user.canAccessAdmin && (
                 <li>
                     {/* A plain anchor: the panel is not an Inertia page. */}
-                    <a href="/admin" className={row}>
+                    <a href="/admin" onClick={onNavigate} className={row}>
                         <ShieldCheck className="size-5 shrink-0" strokeWidth={2} />
                         <span className="flex-1 truncate">{t('Admin panel')}</span>
                     </a>
