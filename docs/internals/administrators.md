@@ -1,9 +1,11 @@
 # Administrators as members
 
 An administrator is a member holding the administrator role: they sign in as a member, and the
-role opens the admin panel at `/admin` in that same session ([sessions.md](sessions.md)). Nothing
-else reads the role, so on the member pages an administrator is a member like any other, except that
-they can be neither withdrawn nor have login rejected ([Who can hold the role](#who-can-hold-the-role)).
+role opens the admin panel at `/admin` in that same session ([sessions.md](sessions.md)). On the
+member pages the role shows to the administrator themselves, as [a link to the
+panel](#links-between-the-realms); to other members an administrator is a member like any other,
+except that they can be neither withdrawn nor have login rejected ([Who can hold the
+role](#who-can-hold-the-role)).
 The threats the panel's entry answers are in [security.md](security.md), "Administrators".
 
 ## The admin panel
@@ -47,6 +49,13 @@ redirects to `/admin`.
   keep [the panel's entry](#the-panels-entry) open.
 - **Registering through an administrator invite** lands on the panel, whatever URL the visitor
   asked for before.
+
+## Links between the realms
+
+The member pages link an administrator to the panel from their own account menu (Modern) and
+settings (Classic), read from `auth.user.canAccessAdmin`, a prop that describes the viewer and never
+another member. The link is display only: the panel's gate and entry decide on arrival as for any
+URL.
 
 ## The panel's entry
 

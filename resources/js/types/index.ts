@@ -10,6 +10,8 @@ export interface AuthUser {
     hasTwoFactor?: boolean;
     /** Whether a passkey is registered, which a step-up then offers in place of the password. */
     hasPasskey?: boolean;
+    /** Whether the admin panel would open for this member; only ever sent about the viewer themselves. */
+    canAccessAdmin?: boolean;
 }
 
 export interface SnsLogo {

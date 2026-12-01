@@ -21,5 +21,9 @@
                 @endif
             </li>
         @endforeach
+        @php($adminPanel = \Filament\Facades\Filament::getPanel('admin'))
+        @if (auth()->user()->canAccessPanel($adminPanel))
+            <li id="pageNav_admin"><a href="{{ $adminPanel->getUrl() }}">{{ __('Admin panel') }}</a></li>
+        @endif
     </ul>
 </x-classic.parts>

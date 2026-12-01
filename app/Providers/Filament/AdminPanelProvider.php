@@ -9,6 +9,7 @@ use App\Http\Middleware\EnsureAdministrator;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
+use Filament\Actions\Action;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse as LogoutResponseContract;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -19,6 +20,7 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Schemas\Schema;
 use Filament\Support\Colors\Color;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Contracts\View\View;
@@ -52,6 +54,12 @@ class AdminPanelProvider extends PanelProvider
             // administrator role opens the panel (docs/internals/administrators.md).
             ->authGuard('member')
             ->defaultAvatarProvider(InitialsAvatarProvider::class)
+            ->userMenuItems([
+                Action::make('member-site')
+                    ->label(fn (): string => __('Back to the site'))
+                    ->icon(Heroicon::OutlinedGlobeAlt)
+                    ->url(fn (): string => url('/')),
+            ])
             // Deliberately not brand_color(): the member realm follows the per-site brand
             // color, while the admin panel keeps a fixed accent of its own — one more cue,
             // besides the brand-name suffix, that separates the two realms at a glance.

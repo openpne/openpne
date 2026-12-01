@@ -1,6 +1,6 @@
 import { type CSSProperties, useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
-import { LogOut, Menu, UserRound } from 'lucide-react';
+import { LogOut, Menu, ShieldCheck, UserRound } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { Dialog, DialogTitle, DialogTrigger, SheetContent } from '@/components/ui/dialog';
 import { BrandMark } from '@/components/brand-mark';
@@ -72,7 +72,7 @@ export function NavDrawer() {
     );
 }
 
-/** Profile and sign-out at the drawer's foot: the phone bars carry no account menu, so what one would hold lives here. */
+/** The account rows at the drawer's foot: the phone bars carry no account menu, so what one would hold lives here. */
 function AccountRows({ onNavigate }: { onNavigate: () => void }) {
     const t = useT();
     const { props } = usePage<PageProps>();
@@ -92,6 +92,15 @@ function AccountRows({ onNavigate }: { onNavigate: () => void }) {
                     <span className="flex-1 truncate">{t('Profile')}</span>
                 </Link>
             </li>
+            {user.canAccessAdmin && (
+                <li>
+                    {/* A plain anchor: the panel is not an Inertia page. */}
+                    <a href="/admin" className={row}>
+                        <ShieldCheck className="size-5 shrink-0" strokeWidth={2} />
+                        <span className="flex-1 truncate">{t('Admin panel')}</span>
+                    </a>
+                </li>
+            )}
             <li>
                 <button type="button" onClick={() => router.post('/logout')} className={row}>
                     <LogOut className="size-5 shrink-0" strokeWidth={2} />
