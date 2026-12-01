@@ -5,7 +5,7 @@ namespace App\Upgrade;
 /**
  * One OpenPNE 3 table's mapping onto one OpenPNE 4 table, compiled by InsertSelectCompiler into a
  * single INSERT...SELECT. The mapping is typed PHP so an expression can read the runtime enum it
- * must agree with (docs/internals/upgrade.md).
+ * must agree with.
  */
 abstract class UpgradeStep
 {
@@ -29,7 +29,7 @@ abstract class UpgradeStep
     /**
      * The step's identity for the run manifest: a hash over the target table and the SQL compiled at
      * an empty prefix / no database, so the source options do not change it and any textual change
-     * to the SQL does (docs/internals/upgrade.md, "Checkpoints and resume"). Throws for a pending step.
+     * to the SQL does. Throws for a pending step.
      */
     public function definition(): string
     {
@@ -86,7 +86,7 @@ abstract class UpgradeStep
 
     /**
      * Target columns that hold an audience; verify compares each one's distribution with the source's
-     * under this step's filter and mapping (docs/internals/upgrade.md, "Audience distribution").
+     * under this step's filter and mapping.
      *
      * @return list<Audience>
      */

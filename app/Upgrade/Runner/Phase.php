@@ -6,8 +6,7 @@ namespace App\Upgrade\Runner;
 
 /**
  * A checkpointed PHP phase of the run (a post-walk pass or the file_bin migration), listed in the
- * run manifest under its class name and VERSION. VERSION is bumped when the phase's behaviour changes
- * (docs/internals/upgrade.md, "Checkpoints and resume").
+ * run manifest under its class name and VERSION. VERSION is bumped when the phase's behaviour changes.
  */
 interface Phase
 {

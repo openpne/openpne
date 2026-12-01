@@ -12,9 +12,9 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * Post-walk pass writing `classic_theme` from the skin OpenPNE 3 showed (docs/internals/upgrade.md,
- * "Post-walk passes"): OpenPNE 3 chose the skin by plugin activation, which `Theme_used` alone does
- * not record, and a site with no `Theme_used` row still wore the first theme package.
+ * Post-walk pass writing `classic_theme` from the skin OpenPNE 3 showed: OpenPNE 3 chose the skin
+ * by plugin activation, which `Theme_used` alone does not record, and a site with no `Theme_used`
+ * row still wore the first theme package.
  */
 final class ClassicThemeSelection implements Phase
 {

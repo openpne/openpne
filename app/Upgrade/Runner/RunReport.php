@@ -14,7 +14,7 @@ use Throwable;
 /**
  * The run's output and its record in one object: every typed call prints the human line through the
  * sink and records the event the JSON report serialises, so a line that bypasses it is invisible to
- * --json (docs/internals/upgrade.md, "Run report"). A null sink records without printing.
+ * --json. A null sink records without printing.
  */
 final class RunReport implements JsonSerializable
 {

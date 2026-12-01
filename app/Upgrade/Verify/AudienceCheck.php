@@ -12,8 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Each declared audience column's target distribution against the one the step's own filter and
- * mapping give the live source, and every source value against the step's expected values
- * (docs/internals/upgrade.md, "Audience distribution").
+ * mapping give the live source, and every source value against the step's expected values.
  */
 final class AudienceCheck
 {

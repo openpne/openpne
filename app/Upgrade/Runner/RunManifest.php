@@ -10,7 +10,7 @@ use JsonSerializable;
 /**
  * The ordered set of phases a run consists of, each with its version: the steps by definition hash,
  * the PHP phases by class VERSION. Its hash is what a resume is compared against and what the
- * completion marker vouches for (docs/internals/upgrade.md, "Checkpoints and resume").
+ * completion marker vouches for.
  */
 final class RunManifest implements JsonSerializable
 {

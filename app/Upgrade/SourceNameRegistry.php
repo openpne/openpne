@@ -8,7 +8,7 @@ use InvalidArgumentException;
 /**
  * Names in the KV source tables that a package outside this repository handles itself, registered from
  * its service provider so the preflight's unknown-name scan stops reporting them and
- * `openpne:upgrade-matrix` lists their disposition (docs/internals/upgrade.md, "KV config tables").
+ * `openpne:upgrade-matrix` lists their disposition.
  * Shared by attribute, not by a provider binding, so a package registering in register() keeps its instance.
  */
 #[Singleton]

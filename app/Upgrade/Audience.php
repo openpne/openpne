@@ -6,7 +6,7 @@ use App\Support\Visibility;
 
 /**
  * A target column that holds an audience, with the source values its mapping reads and, for each, the
- * values that mapping was written for (docs/internals/upgrade.md, "Audience distribution").
+ * values that mapping was written for.
  */
 final class Audience
 {

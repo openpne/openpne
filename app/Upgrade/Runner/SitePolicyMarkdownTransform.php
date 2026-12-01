@@ -11,10 +11,10 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Post-walk pass rewriting the imported site-policy bodies as Markdown (Op3PolicyMarkdown), since an
- * INSERT...SELECT cannot reformat text (docs/internals/upgrade.md, "Post-walk passes"). Not
- * idempotent — escaping an escaped body doubles its backslashes — so the completed checkpoint is
- * what makes a resume safe, and both rows are rewritten under one checkpoint in one transaction.
+ * Post-walk pass rewriting the imported site-policy bodies as Markdown (Op3PolicyMarkdown), since
+ * an INSERT...SELECT cannot reformat text. Not idempotent — escaping an escaped body doubles its
+ * backslashes — so the completed checkpoint is what makes a resume safe, and both rows are
+ * rewritten under one checkpoint in one transaction.
  */
 final class SitePolicyMarkdownTransform implements Phase
 {

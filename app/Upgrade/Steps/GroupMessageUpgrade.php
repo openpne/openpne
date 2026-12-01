@@ -9,7 +9,7 @@ use App\Upgrade\UpgradeStep;
  * OpenPNE 3 `activity_data` threads rooted in a community → OpenPNE 4 `group_messages`, starters and
  * replies in one statement: `in_reply_to_id` has carried no FK since the `2026_08_18_000001`
  * migration dropped it, so no order between a root and its replies is needed. A reply attaches to
- * the root, and the root's community is the group (docs/internals/upgrade.md, "Activity threads").
+ * the root, and the root's community is the group.
  */
 class GroupMessageUpgrade extends UpgradeStep
 {
