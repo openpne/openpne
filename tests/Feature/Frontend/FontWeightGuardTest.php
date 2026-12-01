@@ -9,7 +9,7 @@ use RecursiveIteratorIterator;
 use Tests\TestCase;
 
 /**
- * Weight occurrences under resources/js are counted per file against a budget (docs/internals/typography.md):
+ * Weight occurrences under resources/js are counted per file against a budget (docs/internals/typography.md, "The guard"):
  * a weight in a file with no budget, a count above its budget, or a count below it fails. A budgeted
  * file is not a skipped file; owners get an exact count because they also hold ordinary text.
  */
