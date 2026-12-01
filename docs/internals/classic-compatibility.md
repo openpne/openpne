@@ -33,7 +33,7 @@ change when the surface does.
   access-block URL `/member/config?category=accessBlock` 302s to the canonical `block.list`.
 - Persisted and outbound URLs — saved links, mail, notifications — use the canonical URL.
 - `/m/*` — the transition-era Modern URL space — is retired. The whole prefix
-  permanently redirects (308) to the canonical URL, and no route or code emits one
+  permanently redirects (308) to the canonical URL, and no route or code emits a `/m/` URL
   (`RouteSpaceGuardTest`, `MPrefixLiteralGuardTest`).
 - A Modern page links and POSTs to the canonical URL, never to a `/community*` compat URL: those
   are GET-only redirects (`ModernCanonicalUrlGuardTest`).
@@ -60,7 +60,7 @@ The Classic adapter reproduces the OpenPNE 3 output hooks that existing themes a
 depend on: the `<body id="page_{module}_{action}">`, the `secure_page` / `insecure_page` body
 classes, `LayoutA`–`LayoutE`, `localNav`, gadget slots, and the `opSkinBasicPlugin` /
 `opSkinThemePlugin` CSS hooks. Where OpenPNE 3 drew a part through a shared partial, one Blade
-component reproduces it:
+component reproduces it; the id and the layout letter come from the route parity:
 
 - The body id is derived from the route parity
   ([`RouteParity::bodyId()`](../../app/Compat/RouteParity.php)) and passed to the view as `pageId`,
@@ -115,6 +115,9 @@ the custom CSS. Global linking is not equivalent — each file also restyles sha
 images a template names directly are vendored the same way, and the byte lock in
 [`PluginStylesheetsTest`](../../tests/Unit/Compat/PluginStylesheetsTest.php) covers both kinds.
 
+Classic forms use the OpenPNE 3 `.form` two-column `<table>`; single-action confirmations and the
+avatar upload stay free-form (no field table).
+
 `#globalNav` and `#localNav` are OpenPNE 3's primary and secondary nav bars, both driven from the
 admin-editable `navigations` table (`App\Services\NavigationService`); navigation settings are
 Classic-only, since Modern's nav is component-driven. Two things keep a site's custom CSS matching
@@ -127,8 +130,9 @@ community winning as its module's `default_nav` does. The renderer hides an item
 no route or an OpenPNE 3 compatibility shim, and draws a logout-style item (GET-unreachable in
 OpenPNE 4) as a POST form button.
 
-`#notificationCenter` sits between the logo and `#globalNav`, for a signed-in member only. The
-sprite is **one** control. OpenPNE 3 bound a single click to `.ncbutton` and opened
+`#notificationCenter` sits between the logo and `#globalNav`, for a signed-in member only: the
+vendored `NOTIFY_CENTER.png` sprite with three badges over its glyphs. The sprite is **one**
+control. OpenPNE 3 bound a single click to `.ncbutton` and opened
 `#notificationCenterDetail` in place; the icons never navigated and the badges were never targets,
 so splitting them into three links reads right and behaves wrong — which, for a surface whose only
 audience already knows the original, costs more than an unfamiliar control would. `.ncbutton` is
@@ -143,7 +147,8 @@ follow the request's own state, so marking the panel read never retracts a decis
 The badges count the rows that panel lists
 ([`NotificationCenterCounts`](../../app/Features/Notifications/NotificationCenterCounts.php)).
 Deliberately not the layer-1 counts behind the home cautions: a badge heading a panel has to count
-what is in it, or opting a kind out of the web channel leaves a badge standing over an empty list.
+what is in it, or opting a kind out of the web channel leaves a badge standing over an empty list and the third
+badge re-counts the first two.
 The cautions keep asking layer 1 and the two are not reconciled — OpenPNE 3's diverged the same way.
 The home cautions are OpenPNE 3's `information` parts customizations on `member/homeSuccess`,
 [one box holding the set](../../resources/views/home/partials/cautions.blade.php) in the order
@@ -250,17 +255,23 @@ A link target an administrator typed outside those content fields — a banner i
 accepts it, and the two admin forms accept nothing else; any other value, which the upgrade still
 carries over, shows the image or the text without a link.
 
-Modern does not apply the same CSS/HTML. It offers its own settings (logo, brand color, header
-image, the login-screen message, the home notice); the site icon is the one setting that applies to
-both surfaces (and to the admin panel) ([site-icon.md](site-icon.md)). The admin UI MUST label which
+Modern does not apply the same CSS/HTML. It offers its own settings: the logo, the header image,
+the login-screen message, which Classic instead carries in its login gadgets, and the home notice,
+which Classic carries in the home's `informationBox` gadgets; the Gadgets list names where the Modern
+two are edited. The login message is Markdown through the member-body sanitizer
+([`MarkdownText`](../../app/Support/MarkdownText.php)), not an operator-HTML seam. Some settings
+reach both surfaces — the SNS name, terms, navigation labels and policy URLs, and on the
+[`BrandingSettings`](../../app/Filament/Pages/BrandingSettings.php) page the site icon and the brand
+color, which the generated icon and the web manifest read ([site-icon.md](site-icon.md)). The admin
+UI MUST label which
 surface a setting affects, so an operator is never misled that a Classic-only custom CSS applies to
 Modern — except on a single-surface install (`modern_only`, `classic_only`), where helper copy must
 not mention surfaces at all (the *Appearance (Classic)* group name is the one fixed anchor, since the
-upgrade guide and the upgrade runner's messages point at it). There the other surface's screens and
-settings are hidden
+upgrade guide and the upgrade runner's messages point at it). There the other surface's screens are hidden
 ([`HiddenWhenModernOnly`](../../app/Filament/Concerns/HiddenWhenModernOnly.php),
-[`HiddenWhenClassicOnly`](../../app/Filament/Concerns/HiddenWhenClassicOnly.php)), and a hidden
-stored value is neither shown nor rewritten.
+[`HiddenWhenClassicOnly`](../../app/Filament/Concerns/HiddenWhenClassicOnly.php)), each page hides
+its own sections and switches for the other surface, and a hidden stored value is neither shown nor
+rewritten.
 
 The Classic-only settings never reach a phone client, which is served Modern whatever the member
 chose ([feature-modules.md](feature-modules.md#surface-selection)), as in OpenPNE 3, whose
@@ -281,8 +292,8 @@ Classic compatibility is judged per item, not as uniform "exact reproduction"
   for any moved canonical URL; primary flows (login, registration, password reset,
   withdrawal); existing-content view URLs; the layout/id/class a theme's CSS
   depends on; configured custom CSS / HTML insertion / banner / gadget; URLs in
-  mail and notifications. Level 1 is kept detectable by an invariant test, the route
-  parity, or a customization smoke check.
+  mail and notifications. A Level 1 item MUST be detectable by an invariant test, the
+  route parity, or a customization smoke check.
 - **Level 2 — Should preserve.** Existing customizations may break: fine-grained
   `parts` structure, pager/list/form class names, plugin CSS loading,
   page-specific body ids. Not preserving one is recorded as a gap with its reason
