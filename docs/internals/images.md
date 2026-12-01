@@ -83,8 +83,8 @@ another encoder: `openpne:image-cache warm` makes canonicals only.
 `ImageLadder` is the one producer of an `_a` URL, and the hero is its one reader
 (`AnimatedSourcesProducersTest`).
 
-Only the **hero** takes `animatedSources` — the lone picture of a post, comment or chat row, which `ImageGrid` paints
-by itself. Grid cells are crops, which have no animated form. Several single-picture posts in one
+Only the **hero** takes `animatedSources` — the lone picture of a post, comment or chat row, which
+`ImageGrid` paints by itself. Grid cells are crops, which have no animated form. Several single-picture posts in one
 feed therefore play at once, and there is no page-wide gate. What stops it, for WCAG 2.2.2 (a moving
 thing that starts on its own and runs past five seconds needs a way to stop it):
 
