@@ -25,15 +25,16 @@ extracted metadata carries markup.
 
 Every body that carries text (`CardContext`) except direct messages: fetching a URL out of a private
 message tells its destination that the link was shared, a different bargain from a body written into
-a room. The difference between the two chat surfaces is deliberate rather than pending.
+a room. That talk carries cards and direct messages do not is deliberate rather than pending.
 
 The card is the body's first URL, extracted per format by `BodyRenderer::urls` alongside rendering, so
 what gets a card is what the reader sees linked: a Markdown code span yields none.
 
 ## When a card is fetched
 
-Records written before the feature was switched on have never been examined, and a card fetched a
-week ago has expired; neither is reachable from a write, so there are two triggers.
+Records from before link cards existed, or imported from OpenPNE 3, have never been examined, a
+pending card held while the setting was off has never been fetched, and a card fetched a week ago has
+expired; none is reachable from a write, so there are two triggers.
 
 **On write**, the action that saved the body queues `SyncLinkCard` after the transaction commits,
 because the job re-reads the record by id and would otherwise find it missing or find the text before
@@ -214,7 +215,7 @@ That is the price of the marker that keeps a body with no link from being re-par
 
 Two spellings of one page should share a card; two different pages must never collide (`LinkUrl`).
 
-- **Normalized**, because none of it changes which resource is addressed: scheme and host case,
+- **Normalised**, because none of it changes which resource is addressed: scheme and host case,
   default port, trailing dot, IDN to Punycode, and the fragment, which never reaches the server.
 - **Kept in full: the query, including an empty one.** Plenty of sites put the article id there, so
   stripping or reordering it would merge unrelated pages; and a server can tell `/a` from `/a?`.
@@ -255,7 +256,7 @@ referrers, and the existing thumbnail pipeline serves it.
 
 **They carry no explicit visibility**, so the generic file route refuses them. Marking them public
 would serve them to anyone holding the token, and a card attaches to friends-only diaries as readily
-as to open ones. The source URL is no evidence otherwise: normalization keeps the query, so the image
+as to open ones. The source URL is no evidence otherwise: normalisation keeps the query, so the image
 behind a signed or expiring link is copied too, and a public copy would outlive that expiry and the
 body's own visibility. They are served through the route below, which asks the referencing body.
 
@@ -364,7 +365,9 @@ what the container declared, recorded before decoding as part of the size guard 
 `files` holds what the bytes render at, EXIF Orientation applied ([images.md](images.md)). For a
 sideways-shot JPEG the two disagree by a quarter turn.
 
-In the component (`link-card.tsx`, `image-grid.tsx`):
+In the components (`link-card.tsx` and `image-grid.tsx` for Modern; Classic's
+`link-card.blade.php` copies the banner ratio and the `boxedPictureMaxWidth` formula in CSS, and the
+two must agree):
 
 - **The wide picture is cut to the banner shape** (1.91:1, what pages publish), never enlarged past its
   own width. A card's picture is the linked page's furniture, not a member's framing of their own
@@ -373,10 +376,11 @@ In the component (`link-card.tsx`, `image-grid.tsx`):
 - **It is held to the box a member's own picture gets in a comment or a chat row** (the image grid's
   `boxedPictureMaxWidth`), so the page's furniture never outsizes the member's own photo beside it.
 - **A card is as wide as the words it belongs to**: it restates something in the body, so the body's
-  column is its width. An attached photo keeps the narrower column a surface hands a picture, so a
-  message carrying both draws the card's frame to the words' edge and the photo short of it; the
+  column is its width. An attached photo keeps its own column, which in a conversation is narrower
+  than the words, so a message carrying both draws the card's frame to the words' edge and the photo short of it; the
   asymmetry is the distinction between this app restating a page and the author framing a picture.
-- **The compact picture is fixed in width and stretched in height**, as tall as the words beside it.
+- **Modern's compact picture is fixed in width and stretched in height**, as tall as the words beside
+  it (Classic's is a fixed square).
   That stays a shrink rather than a blurry enlargement because the text block (host, a two-line title,
   one line of description) cannot outgrow the stored 120px square.
 
@@ -406,7 +410,9 @@ never turns it on still holds a pending row per distinct external URL its bodies
 
 `openpne:prune-link-cards` deletes cards no body points at, with every picture stored for them (the
 current one and any generation a refetch left, tied to the card only by relation), because while a
-card exists nothing else collects those bytes. A refetch that completes deletes the picture it
+card exists nothing else collects those bytes. Only cards untouched for the grace period (`--days`)
+are candidates, so a card created a moment ago, whose owning record has not been written yet, is never
+one. A refetch that completes deletes the picture it
 replaced, found by the same relation and never by the id alone. The sweep's second step takes the
 pictures whose card is gone, under the same grace period, so a picture a fetch in flight just stored is
 left to that fetch's own fence.
