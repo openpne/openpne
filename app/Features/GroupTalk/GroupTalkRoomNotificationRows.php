@@ -31,8 +31,8 @@ class GroupTalkRoomNotificationRows
 
     /**
      * Run after the new row is written, so a lost listener or a vetoed send can never leave the member
-     * with nothing. The rank is read off the rows alone, so racing deliveries all spare the same
-     * one.
+     * with nothing. The rank is read off the rows alone, so racing deliveries all spare the same one
+     * (docs/internals/group-talk.md, "What talk notifies").
      */
     public function keepNewest(int $memberId, int $groupId): void
     {
