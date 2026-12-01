@@ -72,8 +72,8 @@ a crawl:
   (a URL of ours still carrying a fetch is offered past it, and converges in one conversion);
 - a URL is one card, so what a room costs is its number of *distinct* links.
 
-Relax any one of them and the trigger becomes a crawl, including when OpenPNE 3 history is one day
-imported into a talk, which would arrive entirely unexamined. Rows read only to decorate the page (a
+Relax any one of them and the trigger becomes a crawl, above all on talk history imported from
+OpenPNE 3, which arrives entirely unexamined. Rows read only to decorate the page (a
 reply's parent) are excluded: they arrive without their card loaded.
 
 **A card that lands after a page was rendered does not reach a reader who already holds that row.**
