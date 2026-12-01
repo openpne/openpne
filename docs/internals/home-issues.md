@@ -267,7 +267,7 @@ the head: the first issue ever reaches back a week, and a week-old opening descr
 since moved on. There is no separate row of faces and no picture grid — an excerpt carries both.
 
 Every optional section key is absent rather than empty, so nothing on the page has to decide what
-`[]` means, and an issue of eight stories that lost seven is simply an issue of one.
+`[]` means, and an issue whose stories all dropped but one is simply an issue of one.
 
 ## The month page
 
