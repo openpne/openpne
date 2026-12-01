@@ -29,7 +29,7 @@ member profiles, and the `/m/*` compat redirects (their canonical target answers
 
 A 404 is the answer of last resort; the Classic screens stop offering the unit in the first place.
 The navigation ([`NavigationService`](../../app/Services/NavigationService.php)) and the gadgets
-([`GadgetKind::feature()`](../../app/Gadgets/GadgetKind.php)) drop what a switched-off unit owns.
+([`GadgetKind::feature()`](../../app/Gadgets/GadgetKind.php)) drop what a switched-off unit gates.
 
 ## Modern surface
 
@@ -85,7 +85,7 @@ What the tier loses is its place in the **pickers** — every audience a *member
 friendship can form, so a form composing new content — a diary, a timeline post, a profile value,
 the age gate — stops offering Friends and the matching rule stops accepting it
 ([`VisibilityChoices`](../../app/Support/VisibilityChoices.php)). An edit form keeps a stored
-Friends, the same sticky current
+Friends — the same sticky current
 [`EditProfileFields`](../../app/Features/Profile/Queries/EditProfileFields.php) and
 `AgeVisibility::defaultFor()` hold for a stored value, since the profile form re-posts every audience
 on every save. Where nothing is stored yet the pre-selection clamps to Members **visibly** — the
