@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Gate;
 
 /**
  * `MemberPolicy` gates only the one-way block and so lets every signed-out reader through; the
- * web-public half here is what stops them (docs/internals/link-cards.md, "Who may see one").
+ * web-public half here is what stops them.
  */
 final class ProfileAccess
 {
