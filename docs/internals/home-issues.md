@@ -123,8 +123,8 @@ The calendar is soonest-first and runs from the **publish day's own midnight** t
 day's own events — and an event today is still ahead of the reader, whose join window runs to the day
 after it ([`GroupEvent::isClosed`](../../app/Models/GroupEvent.php)).
 
-[`PublishHomeIssue`](../../app/Features/Home/Actions/PublishHomeIssue.php) takes one story to **pin** to the lead; no screen or command passes one yet. A pin ignores the window and the ledger — that is what
-pinning is for — but not eligibility: it must exist, its unit must be on, and every member must be
+[`PublishHomeIssue`](../../app/Features/Home/Actions/PublishHomeIssue.php) takes one story to **pin** to the lead.
+A pin ignores the window and the ledger — that is what pinning is for — but not eligibility: it must exist, its unit must be on, and every member must be
 able to read it, or it is dropped and the plan reports it. The algorithmic stories shift down under
 it, the cap still holds, and a pin the algorithm also chose is not featured twice.
 
