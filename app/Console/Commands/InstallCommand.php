@@ -48,7 +48,7 @@ class InstallCommand extends Command
     }
 
     /**
-     * Asked through a session naming no database, as migrate creates a database that is missing (docs/internals/runtime.md, "Database server").
+     * Asked through a session naming no database, as migrate creates a database that is missing.
      * Null for a connection other than MySQL or MariaDB, or where the probe fails, leaving the failure to migrate to report.
      *
      * @param  array<string, mixed>  $config
