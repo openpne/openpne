@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Message volume and any 1:1 communication metric are deliberately omitted (OpenPNE's privacy stance).
- * Members and AI accounts are counted apart, as the host's two caps are (docs/internals/capacity.md, "Dashboard").
+ * Members and AI accounts are counted apart, as the host's two caps are.
  */
 class OverviewStatsWidget extends StatsOverviewWidget
 {

@@ -317,7 +317,7 @@ attached per route and pinned by `WriteThrottleRoutesTest`. Each has a per-membe
 per-IP limb that bounds multi-account abuse from one address.
 
 The defaults are deliberately loose; every throttled request logs `throttle.hit`
-([logging](logging.md), "429 observability") to tune them by. The `OPENPNE_THROTTLE_*` overrides
+([logging](logging.md)) to tune them by. The `OPENPNE_THROTTLE_*` overrides
 (`0` disables a limb) exist for shared-NAT and proxy deployments where the per-IP limb should be
 relaxed. A guest has no member id, so a guest's search counts the client IP in both limbs: behind a
 shared address both are raised, and without trusted-proxy configuration every guest shares one
