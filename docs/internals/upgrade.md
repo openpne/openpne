@@ -43,8 +43,8 @@ was created. Every SQL that routes a row lives in
 - `activity_data.member_id` is `REFUSE`d over the union of what both landings copy (its ledger
   `scope`), since several steps select FROM the table under different filters.
 
-What the routing drops, re-parents or refuses is counted by `ActivityPreflight`, so no disposition is
-silent.
+What the routing drops, re-parents or refuses is counted by `ActivityPreflight`, and the likes left
+behind with an activity by `NicePreflight`, so no disposition is silent.
 
 ## Members who never activated
 
@@ -57,14 +57,14 @@ credentials, and OpenPNE 4 gates login on the password and `is_login_rejected` a
 carries only rows matching `ActiveMember::predicate()` (the listener's condition verbatim, NULL
 included for a pre-3.6 schema), and no target row may point at a skipped member.
 
-Every OpenPNE 3 FK onto `member` has one of three treatments (`ActiveMember::references()`):
+Every OpenPNE 3 FK onto `member` has one of three treatments:
 
 - **drop**: the step lists the column in `memberRefs()` and the guard filters the row out. Only for
   registration artifacts, where stock OpenPNE 3 produces such a row.
-- **refuse**: `SourcePreflight` counts the rows before the first write and aborts on a non-zero
+- **refuse** (`ActiveMember::references()`): `SourcePreflight` counts the rows before the first write and aborts on a non-zero
   count. For content tables: an inactive account cannot post in stock OpenPNE 3, and dropping a post
   would silently drop its comments and attachments.
-- **unused**: no member id reaches a target column through it.
+- **unused** (`ActiveMember::references()`): no member id reaches a target column through it.
 
 A `REFUSE` entry's `scope` replaces (not extends) the FROM step's filter and must describe the whole
 set of rows whose member id reaches a target column; where a step's subquery picks one row out of
@@ -92,8 +92,8 @@ so the row is the site's term; an operator who wants the new defaults clears the
 `post_activity` is the posting button's label (a verb on a fresh OpenPNE 3 install), so OpenPNE 4
 must not spend it in a noun slot (`I18nTermLiteralTest` pins `lang/ja.json` to that).
 
-A value is carried as `/admin/term-settings` would save it (`TermValue`, by regular expression so
-the source collation has no say), and one with nothing left, or NULL, is not carried: OpenPNE 3
+A value is carried as `/admin/term-settings` would save it but for a NUL at either end, which it keeps
+(`TermValue`, by regular expression so the source collation has no say), and one with nothing left, or NULL, is not carried: OpenPNE 3
 rendered it as nothing, but the admin page cannot hold it (a blank field means the default).
 `WithdrawnMemberTermUpgrade` copies the name OpenPNE 3 printed for a member who no longer exists into
 the `withdrawn_member` term for every locale, since OpenPNE 3 showed one value to every reader; the
@@ -122,8 +122,8 @@ Runs before any write, on the dry run too, so a run that would fail mid-walk fai
   that would be wrong once carried (a file two owning rows point at: OpenPNE 3 never made the file
   columns unique, and the file would be read under one owner's audience from the other's page), and
   a refused member reference ("Members who never activated") aborts the same way. **A
-  WARN is a row carried differently or left behind**, counted with the first ids so no disposition is
-  silent.
+  WARN is a row carried differently, left behind or carried as it is but worth review** (a mail
+  template that will not render), counted with the first ids so no disposition is silent.
 
 `ZeroDatePreflight` evaluates each step's own SELECT (`InsertSelectCompiler::compileSelect()`)
 rather than modelling it, which makes the scope exact: the step's filter, its CASE arms and its
@@ -143,7 +143,9 @@ the step copies bodies without parsing them: a lenient render reports what produ
 then a strict one a referenced but absent variable. Names and locales are resolved through the steps'
 own SQL, since the source collation is case-insensitive and PAD SPACE and a PHP comparison would
 cover a different row set than the INSERT. An empty template is not carried: OpenPNE 3 never sends
-such a body, and falls back to the sample an absent OpenPNE 4 row sends.
+such a body, and falls back to the sample an absent OpenPNE 4 row sends. A blanked signature is the
+visible case: OpenPNE 3 appended its sample signature regardless, so after the cutover the stock one is
+appended; the wording changes, not whether there is one.
 
 `LoginPreflight` warns of OpenPNE 3's `admin_user` rows: none is copied, since an administrator here
 is a member holding the role ([administrators.md](administrators.md)).
@@ -185,8 +187,8 @@ on the `naming_epoch` row.
 are gone still answers, and it is acted on once, before any write; `--force-restart` is never gated.
 A completed site walks nothing, so a step added by a later build never runs against it. A manifest
 that differs blocks, naming the first phase added, removed, changed or reordered. State written
-before manifests existed has an unknown set of steps: it is adopted as complete when nothing failed
-and the `surface_mode` row is present (only a full success writes it), otherwise resumed as it is,
+before manifests existed has an unknown set of steps: it is adopted as complete when nothing failed or
+is running and the `surface_mode` row is present (only a full success writes it), otherwise resumed as it is,
 the one blind spot, since a step this build added has no checkpoint and runs.
 
 **The completion marker** (`upgrade_completed`, no step bears the name) is written after the walk and
@@ -203,10 +205,10 @@ its checkpoints completed; otherwise a finished site is `completed_unverified` w
 
 ## Run report
 
-Every line the runner, the passes and `FileBinMigration` print goes through one `RunReport`, whose
+Every line the runner, the passes and `FileBinMigration` print goes through one `RunReport`. Its typed
 recording methods add the event the `--json` report serializes as they print the human line; a line
-printed any other way is invisible to `--json`, and `line()` / `abort()` print without recording one. The line vocabulary is the
-operator guide's ([upgrading-from-openpne3.md](../upgrading-from-openpne3.md#3-dry-run-and-read-the-report)).
+printed any other way, or through a print-only call such as `line()`, adds none. The line vocabulary
+is the operator guide's ([upgrading-from-openpne3.md](../upgrading-from-openpne3.md#3-dry-run-and-read-the-report)).
 
 - `failed()` is one line, and the message is `RunReport::failureMessage()`: a `QueryException`'s PDO
   message, never the SQL and bindings the wrapper appends (bindings are member text). The whole
@@ -215,8 +217,8 @@ operator guide's ([upgrading-from-openpne3.md](../upgrading-from-openpne3.md#3-d
 - `UpgradeRunner::run()` turns whatever its body throws into the report, so a failure no step owns is
   `FAIL run:`. The command prints the JSON on every exit, the option and driver guards included, and
   the exit code is 1 for every outcome but `ok`.
-- `next_steps` carries a line only when it applied to this run: each is recorded by the run that
-  inserted the setting it is about, so a re-run has an empty list.
+- `next_steps` carries a line only when it applied to this run: each is recorded by the run whose
+  stamp first wrote the setting it rides on, so a re-run has an empty list.
 - Every warning is a `Warning`: its code is a `W_*` constant on the origin that emits it, and
   `Warning::CATEGORY_OF` is the one place a category is decided (an architecture-style test holds
   every constant registered, unique and listed in the guide's table). `count` is in that code's own
@@ -226,8 +228,8 @@ operator guide's ([upgrading-from-openpne3.md](../upgrading-from-openpne3.md#3-d
 
 ## Post-walk passes
 
-Work an `INSERT ... SELECT` cannot express runs after the walk, each under its own checkpoint except
-the settings stamps:
+Work an `INSERT ... SELECT` cannot express runs after the walk, in this order, each under its own
+checkpoint except the settings stamps:
 
 - `PasswordWrap`: bcrypt is not computable in SQL. It writes `bcrypt(md5hex)` with `password_scheme =
   md5_bcrypt`, so no bare MD5 rests in the target; login verifies the MD5 of the attempt and rehashes
@@ -244,7 +246,7 @@ the settings stamps:
 - `TalkReadCursorBackfill` and `BoardBumpBackfill`: the walk writes memberships before the messages
   and threads before their comments, so it leaves the read cursor at the schema default (a
   wall-clock stamp) and `bumped_at` at the placeholder; each pass settles them from the migrated rows
-  in one UPDATE ([group-boards.md](group-boards.md#the-board-key-is-bumped_at)).
+  with one UPDATE per table ([group-boards.md](group-boards.md#the-board-key-is-bumped_at)).
 - `ClassicThemeSelection`: the skin OpenPNE 3 showed is a function of two source tables at once (the
   `opSkin*` rows of `plugin` and `sns_config.Theme_used`), which no `INSERT ... SELECT` over one of
   them expresses ([classic-compatibility.md](classic-compatibility.md#themes)).
@@ -255,10 +257,12 @@ the settings stamps:
   after full success, so a post-walk failure never leaves a mode stamped without the data behind
   it, and a row an operator saved in between stands (for `home_notice`, a non-blank one).
 
-The chunked passes (password, template, emoji) are safe to rescan: a wrapped or converted row no
-longer matches, or its body is re-derived from the source row. The others commit their writes with
-their COMPLETED checkpoint, which `SitePolicyMarkdownTransform` must, since it is not idempotent
-(escapes double).
+The chunked passes are safe to rescan: a wrapped password no longer matches the bare-MD5 predicate, a
+template body is re-derived from its source row, and the emoji mapping is idempotent and resumed from
+its id cursor. The single-write passes commit their writes with their COMPLETED checkpoint, which
+`SitePolicyMarkdownTransform` must, since it is not idempotent (escapes double). The `file_bin` move
+and rewire are DDL, which MySQL commits on its own, so they resume from `information_schema` state
+instead.
 
 ## OpenPNE 3 upload files
 
@@ -270,7 +274,8 @@ name after every referencing-table arm has had its turn; anything it cannot plac
 where the download required a login and nothing else: an upload is readable by any signed-in member
 the owner does not block, as is an OpenPNE 3 `member_image` row that was not the primary. Deleting
 the member deletes such files, where OpenPNE 3 kept serving an upload after its owner withdrew. The
-ownerless ones are what `openpne:prune-ownerless-files` collects
+ownerless ones, and the remains of deleted diaries, activities and banners that arrive the same way,
+are what `openpne:prune-ownerless-files` collects
 ([file-storage.md](file-storage.md#ownerless-files)), admin images aside.
 
 ## OpenPNE 3 admin images
@@ -287,6 +292,7 @@ OpenPNE 3 stores upload bytes in `file_bin`, one row per `file` row; a count mis
 `FileBinMigration::preflight()`. The bytes are never copied: `FileUpgrade` keeps `file.id`, so the
 migration re-points the `file_bin.file_id` FK from `file` onto `files`. A `--source-prefix` /
 `--source-database` run first RENAMEs the source `file_bin` onto the app's (an `.ibd` move).
+`snapshot()` records `MAX(file.id)` as the bound for a post-switchover rollback.
 
 The FK is added with `foreign_key_checks` off and `ALGORITHM=INPLACE`: MySQL then changes metadata
 only, where with checks on it rebuilds the whole table (COPY: every BLOB rewritten once, and a zero
@@ -316,11 +322,14 @@ runner's report. It is the pre-cutover gate on the build being deployed.
   without its `files` row (the rewire validates none), the FK is rewired, and every `admin_*` file is
   public.
 - **Check C**: no bare MD5 remains and no unknown password scheme exists.
-- The pass checks re-derive what a post-walk pass wrote from the rows rather than trust its
-  checkpoint (`ActivityTemplateCheck`, `TalkReadCursorCheck`, `BoardBumpCheck`, `ClassicThemeCheck`),
-  so a read cursor left at the schema default fails whatever its stamp.
-  The template and read-cursor checks also require the pass's completed checkpoint; the other two
-  consult none, so a site migrated before those passes existed verifies on its rows alone.
+- `ActivityTemplateCheck`, `TalkReadCursorCheck` and `BoardBumpCheck` re-derive what a post-walk
+  pass wrote from the rows rather than trust its checkpoint, so a read cursor left at the schema
+  default fails whatever its stamp. "Migrated" is the routing's own predicate, not an id match, since
+  a native message can reuse the id of an activity that landed elsewhere. The template and
+  read-cursor checks also require the pass's completed checkpoint; the board check consults none, so
+  a site migrated before that pass existed verifies on its rows alone.
+- `ClassicThemeCheck` only requires the stored `classic_theme` to be empty or to name a package on
+  disk; it consults no checkpoint.
 - **`AudienceCheck`** ("Audience distribution" below).
 
 ## Audience distribution
