@@ -7,7 +7,7 @@ the fetched page: **Open Graph** first, then **Twitter Cards** as its fallback, 
 `OembedClient`). Open Graph is read before oEmbed is called because it costs nothing beyond the
 response already in hand, so the common case is one request per link instead of two.
 
-The outbound safety rules every fetch here obeys are in [outbound-http.md](outbound-http.md).
+Every fetch here goes through the outbound seam ([outbound-http.md](outbound-http.md)), whose rules are in `SafeHttpFetcher`.
 
 ## The card is never HTML
 

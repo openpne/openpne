@@ -28,8 +28,7 @@ final class WebPushNudge extends Notification implements ShouldQueue
 
     /**
      * Must stay under the queue's retry_after, past which the job is handed out again mid-send and
-     * every device that answered is pushed twice (docs/internals/outbound-http.md, "The push
-     * endpoint seam").
+     * every device that answered is pushed twice.
      */
     public int $timeout = 60;
 
