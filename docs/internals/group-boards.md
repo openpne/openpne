@@ -78,7 +78,7 @@ topic and outlive its comment, or the topic itself. A single topic or event goes
 own (`DeleteTopic::purge`, `DeleteEvent::purge`): its row locked, its own and its comments' reactions
 swept under it, its Files purged after the commit.
 
-The reactions are found a page at a time, so no statement grows with the group, and deleted by
+The teardown's reactions are found a page at a time, so no statement grows with the group, and deleted by
 primary key, so the sweep locks only the rows it deletes.
 
 ## Comment threads page by id
