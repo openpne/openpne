@@ -17,7 +17,7 @@ use Psr\Http\Message\RequestInterface;
 
 /**
  * Fetches an address the operator gave this site, APP_URL or openpne:check's --parent-url, never one
- * a member typed, which is why it bypasses App\Outbound (docs/internals/outbound-http.md).
+ * a member typed, which is why it bypasses App\Outbound.
  */
 final class SiteFetcher
 {

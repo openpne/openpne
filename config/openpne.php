@@ -313,7 +313,7 @@ return [
     | Tuning for App\Outbound\SafeHttpFetcher, the single seam through which this
     | app fetches a member-supplied URL. These are limits, not a feature switch:
     | whether anything fetches at all is an admin setting, and nothing here can
-    | relax the SSRF guard. See docs/internals/outbound-http.md.
+    | relax the SSRF guard.
     |
     | The three deadlines nest. A single request may take 'request_timeout'; one
     | fetch (a request plus its redirects) may take 'fetch_timeout'; a whole job

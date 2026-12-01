@@ -16,7 +16,8 @@ use Psr\Http\Message\RequestInterface;
 
 /**
  * Builds the HTTP client web push is delivered on; it validates no address and pins no connection,
- * which is the documented weakness of this seam (docs/internals/outbound-http.md).
+ * which is the documented weakness of this seam (docs/internals/outbound-http.md, "The push endpoint
+ * seam").
  * `CurlClientFactory` is deliberately not reused: its libcurl 7.49 refusal guards a pin this path
  * does not make and would newly break push on builds that work today.
  */

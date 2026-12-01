@@ -13,7 +13,7 @@ use App\Outbound\SafeHttpFetcher;
 use Illuminate\Support\ServiceProvider;
 
 /**
- * Wires the outbound HTTP seam. See App\Outbound\SafeHttpFetcher and docs/internals/outbound-http.md.
+ * Wires the outbound HTTP seam. See App\Outbound\SafeHttpFetcher.
  */
 class OutboundServiceProvider extends ServiceProvider
 {

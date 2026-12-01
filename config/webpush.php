@@ -75,7 +75,7 @@ return [
     | the send runs in the request of whoever caused the notification, and this
     | product is the whole of what bounds it. Keep it small enough to be an
     | acceptable answer on its own, not merely under the ceiling.
-    | See docs/internals/outbound-http.md.
+    | See docs/internals/outbound-http.md, "The push endpoint seam".
     |
     */
 
