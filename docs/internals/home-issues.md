@@ -114,7 +114,8 @@ Each section has a cap (`HomeIssueSection::cap()`). It is a cap, not a target â€
 fewer and the page never pads.
 
 Stories are four separate queries merged into one band. The merged order is **score descending, then
-the newer one, then the higher id**, and rank 1 is the lead. Newcomers and new groups are newest-first and carry no score.
+the newer one, then the higher id**, and rank 1 is the lead. Newcomers and new groups are newest-first
+and carry no score.
 
 The calendar is soonest-first and runs from the **publish day's own midnight** to seven days out.
 `open_date` is a date, not an instant, so bounding it at the 06:00 publishing time would drop the
