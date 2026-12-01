@@ -52,9 +52,11 @@ still goes to the new address, since the queued notification reads the member ag
 
 ## Search and name order
 
-A search a member types and a list ordered by a name go through
+A search a member types and a list a reader scans by name go through
 [`SearchCollation`](../../app/Support/Database/SearchCollation.php), not through the column's own
-collation. The collation is the connection's `comparison_collation`. On MySQL a search treats uppercase and
+collation; ordering through an expression is a filesort, even on an indexed column, so other lists keep
+the column's order. On MySQL and MariaDB the collation is the connection's `comparison_collation`.
+On MySQL a search treats uppercase and
 lowercase, hiragana and katakana, and full- and half-width letters, digits and kana as one, and tells
 apart the voiced and semi-voiced marks, small kana, accents (`José` is not `jose`), emoji and
 compatibility forms (`①` is not `1`). Some half-width forms do not match their full-width ones, for
@@ -69,12 +71,12 @@ SQLite's `LIKE` folds the case of ASCII letters and nothing else, and `NOCASE` o
 
 A search finds the term as typed: `whereContains` escapes the wildcards and names `!` as the escape
 character, which also stops MySQL and MariaDB from reading a backslash in the term as their default
-one. Ordering through an expression is a filesort, even on an indexed column.
+one.
 
 ### Search limits
 
-A search field longer than 100 characters and a diary keyword of more than 10 terms are refused
-([`SearchInput`](../../app/Support/SearchInput.php)). Each diary term is two `LIKE`s with two bound
+[`SearchInput`](../../app/Support/SearchInput.php) refuses a field longer than 100 characters and a
+diary keyword of more than 10 terms. Each diary term is two `LIKE`s with two bound
 values each, so the term cap keeps a statement far below the 999 bound values that SQLite before 3.32
 accepts. The term is never shortened, so the results always answer what was typed.
 
@@ -82,13 +84,15 @@ accepts. The term is never shortened, so the results always answer what was type
 
 Filament's own search SQL compares through the column's collation, and told to fold case it lowers
 the column in SQL and the term in PHP, which disagree for some letters (`İstanbul`, `ΟΣ`) so that a
-name would not find itself. The panel does not use it: each searchable table column passes
+name would not find itself. Filament also requires every word of the term, each in any column. The
+panel does not use its SQL: each searchable table column passes
 `searchable(query: CollatedSearch::on(...))`, and each globally searchable resource uses
 `CollatedGlobalSearch`.
 
 ### Guards
 
-`SearchCollationSeamTest` fails on a `LIKE` or a `searchable()` without `query:` outside the helper.
+`SearchCollationSeamTest` fails on a `LIKE` outside the helper or a `searchable()` without `query:`,
+unless listed with a reason.
 A name order that skips the helper is not caught; it falls back to the column's own order.
 
 ## MariaDB
