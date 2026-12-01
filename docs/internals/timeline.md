@@ -11,8 +11,6 @@ its parent's `visibility` so a thread is gated as one audience. The feeds
 A member chosen in the compose form's mention picker becomes a `timeline_post_mentions` row: the
 half-open range `[offset, offset + length)` over the body, plus the member's id. The body itself is
 stored exactly as it was typed — the handle in it is text, and nothing in it identifies anyone.
-[`ResolveMentions`](../../app/Features/Timeline/Actions/ResolveMentions.php) stores the ranges
-ascending and non-overlapping, and the renderers assume it.
 
 Offsets are counted in **Unicode code points**, the unit PHP's `mb_substr` and JavaScript's
 `Array.from` agree on. UTF-16 code units would be the natural JavaScript count and the wrong one:
@@ -230,13 +228,12 @@ Three contracts, because they fail differently:
 | the next page of rows | `GET timeline.{index,member,tag}.rows?before=`, HTML fragment, `private, no-store`, next page in `Link: <…>; rel="next"`; a `?page=` from the OFFSET days is 400 | the もっと読む button appends what the pager's next page would have drawn; the script follows a `Link` only on its own origin |
 
 Without the script the Classic pager stands in for もっと読む, and it comes back when a fetch fails.
-Classic posts from the home gadget's box (its
-standalone page without the script); a site whose home draws no timeline gadget links to no Classic
-way to post, as OpenPNE 3 linked none — the standalone page stays routable.
 
-An own row deletes in place, and is a working link without the script: it carries OpenPNE 3's
-confirm block in a `<dialog>`; confirmed, it posts as
-JSON (`POST timeline.delete`, `wantsJson()` → `{ok: true}`) and every element drawn with that
+Classic posts from the home gadget's box (its standalone page without the script); a site whose
+home draws no timeline gadget links to no Classic way to post, as OpenPNE 3 linked none — the standalone page stays routable.
+
+Deleting an own row happens in place, and its control is a working link without the script: the row
+carries OpenPNE 3's confirm block in a `<dialog>`; confirmed, it posts as JSON (`POST timeline.delete`, `wantsJson()` → `{ok: true}`) and every element drawn with that
 `data-timeline-id` leaves the page — two home gadgets can both hold it. The thread root on its own
 page posts as the page, since the page is what goes.
 
@@ -322,8 +319,7 @@ reader sees the text that was typed and the tag page finds it anyway.
 
 That normalization is a stored format, not a display choice: every row was written by the rule in
 force when it was written, so changing the rule means re-normalizing all of them rather than parsing
-differently from then on. NFKC is also why the length cap is checked twice — one code point can
-expand into several (`ﬁ` into `fi`), so a run that fit before normalization can overrun after it.
+differently from then on.
 
 ### Bodies the parser never saw
 
