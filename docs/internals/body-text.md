@@ -8,7 +8,7 @@ column on `diaries`, `group_topics`, and `group_events` (other bodies are plain-
 column). [`BodyFormat`](../../app/Support/BodyFormat.php) is the enum;
 [`BodyRenderer`](../../app/Support/BodyRenderer.php) maps a format to a renderer (`render`, `excerpt`,
 and `plainText` for text/plain mail). Modern styles a body with the `.rich-body` block in
-[`app.css`](../../resources/css/app.css) and Classic with
+[`app.css`](../../resources/css/app.css) and Classic a Markdown body (`.markdownBody`) with
 [`markdown-body-style`](../../resources/views/partials/markdown-body-style.blade.php); the OpenPNE 3
 skin CSS itself is not edited.
 
