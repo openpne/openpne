@@ -10,8 +10,7 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
- * The Member row is already gone, so the address, name and locale travel as scalars
- * (docs/internals/notifications.md, "Gating flow").
+ * The Member row is already gone, so the address, name and locale travel as scalars.
  */
 class WithdrawalCompletedNotification extends Notification implements ShouldQueue
 {

@@ -15,8 +15,7 @@ use Throwable;
 
 /**
  * Everything past the two pure filters is wrapped: an escaping exception would skip the event's later
- * listeners and fail the delivery after its row is written, on `sync` along with whatever sent it
- * (docs/internals/notifications.md, "Web push").
+ * listeners and fail the delivery after its row is written, on `sync` along with whatever sent it.
  */
 final class SendWebPushNudge
 {
