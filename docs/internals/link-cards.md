@@ -144,9 +144,8 @@ nobody remembered. `InternalLinkCardQueryCostTest` holds surfaces to a count tha
 the number of rows.
 
 What each rule asks about the *reader* (does this author block me, are we friends, what am I to this
-group) is batched the same way: for a card, only the pairs of the records just read go into the memo
-([`ViewerRelations`](../../app/Support/ViewerRelations.php)), so what a card warms is bounded by the
-page rather than by the reader's social graph. A write to a block, a friendship or a membership that forgets
+group) is batched the same way, for the records just read, into a memo of pairs
+([`ViewerRelations`](../../app/Support/ViewerRelations.php)). A write to a block, a friendship or a membership that forgets
 `ViewerRelations::flush()` fails **open** and shows nothing at the call site, so
 `ViewerRelationsFlushTest` checks the wiring.
 
