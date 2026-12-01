@@ -36,62 +36,34 @@ heading rank. A settings row's name is an `h3` — the page is worth navigating 
 the row's content line, because that is what it is. A bare `h3` outside the recipe is that case, not
 a missed migration.
 
-| variant | size | used by |
-|---|---|---|
-| `display` | 24px | the one headline a screen leads with, one rank above `page` |
-| `page` | 20px | page titles |
-| `pageCompose` | 18px, 20px from `lg` | compose screens, where the sheet header sits right above the title |
-| `group` | 18px | a heading that stands outside the cards it groups — the settings page's groups |
-| `section` | 16px | a block within the content flow: a form section, a settings sub-section, a dialog title |
-| `minor` | 14px | a card's title band, a heading nested inside a section |
-| `label` | 12px, muted | a group label inside a compact widget — a menu's, a grid's |
-| `bar` | 16px | the name in the middle of the phone header, and the same name in the place bar on every screen (chrome, outside the content ranks) |
-
 `bar` is not compared with the content ranks: the name is 16px at both widths, and the ranks from
 `display` to `label` start below the bar's line, so a page title or a settings group drawn larger
 than the name above it is not an inverted rank.
-
-Two axes cross the ranks: `tone="destructive"` colors a danger page's title and group, and
-`divided` underlines a heading that opens a block — a settings section.
 
 Six content ranks rather than three, because that is what the screens use: the notification settings
 page runs page title over section over nested heading, and collapsing the middle rank would leave two
 of them on the same size with only a rule between. Weight is 600 at every rank — it says "this names
 a region" — and the rank is the size.
 
-`display` and `page` carry `break-words` so a long member or community name cannot clip. Color is a
-compound of rank and tone rather than part of either, so `label` can be muted and a tone can turn a
-title red without leaving two color utilities on one element for the stylesheet's order to resolve.
-
 ## What the rule does not cover
 
 - **Authored content** — `<strong>` in anything rendered through `RichBody`, and the `.rich-body`
   rules in `app.css`. That covers member bodies as well as the admin-written login message, home
   notice and policy pages: the writer's emphasis, not the interface's.
-- **Identity marks** — [`BrandMark`](../../resources/js/components/brand-mark.tsx),
-  [`BrandName`](../../resources/js/components/brand-name.tsx),
-  [`InitialBadge`](../../resources/js/components/initial-badge.tsx). Site identity rather than text
-  hierarchy.
+- **Identity marks** — the files in `FontWeightGuardTest`'s `OUT_OF_SCOPE`. Site identity rather than
+  text hierarchy.
 - **The Classic surface and the admin panel.** Separate stacks.
 
-## Key invariants
+## The guard
 
-- **The migration is finished, so the guard is a complete gate**: a weight class anywhere outside the
-  heading recipe, the unread helper and the three identity marks fails. When it does, there are two
-  honest answers — the text names a region or marks unread and belongs in the recipe that owns that
-  role, or it does not and the weight comes out. A component that genuinely needs to keep weight
-  earns it through the on-device comparison (label against value, current against not-current,
-  primary against secondary, in light and dark, including hover, focus and disabled) and is recorded
-  with the state it was judged in and the axis it failed. Nothing has earned that yet.
-- `FontWeightGuardTest` budgets every source file under `resources/js` by weight-class count and
-  fails three ways: a weight in a file with no budget, a count above its budget, and a count below it
-  (a budget lowered late stops being the source of truth).
-- **A budgeted file is not a skipped file.** Owners get an exact count, not a pass, because the files
-  that hold a role also hold ordinary text — `top-nav.tsx` carries the bar label beside a guest
-  sign-in link. Waving the file through would let any later weight in it stay green.
-- The guard reads Tailwind classes in `.ts` and `.tsx` — `.ts` because `compose/editor-extensions.ts`
-  holds the class string the editable is rendered with — and covers every weight utility except
-  `font-normal`, plus both arbitrary forms (`font-[550]`, `[font-weight:700]`). Plain CSS and semantic
-  `<strong>` are outside it by construction, so they stay a review question.
-- The budgets are counts, which cannot see a removal and an addition inside one owner file cancelling
-  out. Occurrence fingerprints would; move to those if that ever actually happens.
+[`FontWeightGuardTest`](../../tests/Feature/Frontend/FontWeightGuardTest.php) fails a weight class
+anywhere outside the heading recipe, the unread helper and the identity marks. When it does, there
+are two honest answers — the text names a region or marks unread and belongs in the recipe that owns
+that role, or it does not and the weight comes out. A component that genuinely needs to keep weight
+earns it through the on-device comparison (label against value, current against not-current, primary
+against secondary, in light and dark, including hover, focus and disabled) and is recorded with the
+state it was judged in and the axis it failed.
+
+Plain CSS and semantic `<strong>` are outside it by construction, so they stay a review question. The
+budgets are counts, which cannot see a removal and an addition inside one owner file cancelling out.
+Occurrence fingerprints would; move to those if that ever actually happens.
