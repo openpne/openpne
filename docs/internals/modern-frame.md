@@ -1,8 +1,7 @@
 # The Modern frame
 
 The chrome around every Modern page: the phone header, the bottom tabs, the menu drawer, and at
-desk width the sidebar, the site-color line and the place bar. There is one frame. A site does
-not choose among layouts and neither does a member, and nothing is stored about it.
+desk width the sidebar, the site-color line and the place bar. There is one frame.
 
 Which surface a request gets (Classic or Modern) is a separate, earlier question — see
 [feature-modules.md](feature-modules.md). What a screen *is* (a hub, a form, a compose sheet, a
@@ -25,15 +24,17 @@ out. A compose sheet keeps its own header and draws no bottom tabs
 
 ## Place sections
 
-A group's and a member's sections are listed in [`lib/place-sections.ts`](../../resources/js/lib/place-sections.ts),
-and the registry entry of every screen inside a place, its forms aside, names the place and the
-section it stands in; the page itself declares nothing. Pressing the place's name opens its sections
-as tiles. The phone header's name and the desk place bar's are both mounted at every width, each
-holding its own panel and open state; what differs by width is the trigger and where the panel
-hangs, never what it lists or how it closes.
+A group's and a member's sections are listed in
+[`lib/place-sections.ts`](../../resources/js/lib/place-sections.ts), and the registry entry of every
+screen inside a place, its forms aside, names the place and the section it stands in; the page
+itself declares nothing. Pressing the place's name opens its sections as tiles. The phone header's
+name and the desk place bar's are both mounted at every width, each holding its own panel and open
+state; what differs by width is the trigger and where the panel hangs, never what it lists or how it
+closes.
 
-A screen with no section of its own marks the nearest. The participants page leads to its event
-from the head of its body, the one level above it that the tiles do not offer.
+A screen inside a place with no section of its own marks the nearest. A conversation stands in its
+counterpart's place but in none of its sections, so no tile is marked. The participants page leads
+to its event from the head of its body, the one level above it that the tiles do not offer.
 
 ## The bottom tabs
 
@@ -61,10 +62,10 @@ the frame and the shared components answer to the width.
 
 Wherever `headerOf` names something other than the site, a compose sheet included, that name stands
 again at the head of the content column as a sticky place bar
-([`PlaceBar`](../../resources/js/components/place-bar.tsx)). Content starts 32px below the bar on
-every screen that has one; a screen with none keeps the frame's own 32px above its content. A hub's
-action stands at the end of the bar, as its h1 is not drawn; a screen whose h1 is drawn keeps its
-action beside the h1.
+([`PlaceBar`](../../resources/js/components/place-bar.tsx)); a place a member can open adds its
+face. Content starts 32px below the bar on every screen that has one; a screen with none keeps the
+frame's own 32px above its content. A hub's action stands at the end of the bar, as its h1 is not
+drawn; a screen whose h1 is drawn keeps its action beside the h1.
 
 The bar is one height on every screen that has one, and the shell publishes it there as
 `--modern-place-bar`. Whatever sticks below the bar adds it to its own offset (`top-below-place-*`),
@@ -74,9 +75,11 @@ leaves the variable unset.
 
 ## Content kinds
 
-A kind's glyph comes from [`CONTENT_KINDS`](../../resources/js/lib/content-kinds.ts) wherever a kind
-is named; the mark also takes the kind's word from there, while every other place keeps its own
-word. A new kind, or a new list that mixes kinds, takes both from there. The mark
+These take a kind's glyph from [`CONTENT_KINDS`](../../resources/js/lib/content-kinds.ts): the nav
+sections, a group page's section headings, a member page's group and people headings and its diary
+cards, the mark over a story in a day's issue, the rows of its month page, the notifications, and a
+place's section tiles. The mark takes the kind's word from there as well, and a new kind, or a new
+list that mixes kinds, takes both from there too. The mark
 ([`KindMark`](../../resources/js/components/kind-mark.tsx)), in a dense row as on a card, always
 prints the kind's word beside the glyph, which is decorative. A glyph that does not name a kind,
 such as a member count or a button's camera, is not read from the table.
