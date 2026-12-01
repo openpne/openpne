@@ -11,11 +11,11 @@ The outbound safety rules every fetch here obeys are in [outbound-http.md](outbo
 
 ## The card is never HTML
 
-Everything a card is drawn from is text plus a locally stored image, rendered as structured data next
-to the body rather than inside it. `bodyHtml` is never assembled from anything a client supplied
-([body-text.md](body-text.md#render-authority-is-the-server)) and the sanitizer allowlist has no `img`
-or `iframe` ([`MarkdownText`](../../app/Support/MarkdownText.php)); putting a card into the body would
-break both.
+Everything a card is drawn from is text plus a locally stored image, rendered as structured data next to
+the body rather than inside it. `bodyHtml` is never assembled from anything a client supplied
+([body-text.md](body-text.md#render-authority-is-the-server)) and the member-body sanitizer allowlist
+has no `img` or `iframe` ([`MarkdownText`](../../app/Support/MarkdownText.php)); putting a card into the
+body would break both.
 
 So **oEmbed's `html` field is never read**: it is provider-authored markup, usually an iframe, and
 text and an image already give everything it could. `OembedClientTest` pins that no field of the

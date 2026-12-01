@@ -1,13 +1,16 @@
 # Body text & formats
 
-Every user-entered body (diary, community topic/event, message, timeline, comments, profile
-free text) renders through shared body components rather than by escaping at the call site. On
-the server that is the `BodyRenderer` dispatch; on the Modern client a plain body renders
-through the `UserText`/`linkify` pair (kept in lockstep with the server's plain renderer).
-The format is carried per record in a `format` column on `diaries`, `group_topics`, and
-`group_events` (other bodies are plain-only and carry no column). [`BodyFormat`](../../app/Support/BodyFormat.php)
-is the enum; [`BodyRenderer`](../../app/Support/BodyRenderer.php) maps a format to a renderer
-(`render`, `excerpt`, and `plainText` for text/plain mail).
+The shared body components render user-entered text (diary, group topic/event, message, timeline,
+comments, profile free text) instead of each call site escaping it. On the server that is the
+`BodyRenderer` dispatch; on the Modern client a plain body renders through the `UserText`/`linkify` pair
+(kept in lockstep with the server's plain renderer). The format is carried per record in a `format`
+column on `diaries`, `group_topics`, and `group_events` (other bodies are plain-only and carry no
+column). [`BodyFormat`](../../app/Support/BodyFormat.php) is the enum;
+[`BodyRenderer`](../../app/Support/BodyRenderer.php) maps a format to a renderer (`render`, `excerpt`,
+and `plainText` for text/plain mail). Modern styles a body with the `.rich-body` block in
+[`app.css`](../../resources/css/app.css) and Classic with
+[`markdown-body-style`](../../resources/views/partials/markdown-body-style.blade.php); the OpenPNE 3
+skin CSS itself is not edited.
 
 ## Render authority is the server
 
@@ -28,11 +31,6 @@ the same arrangement: [`EntityText`](../../app/Support/EntityText.php) on the se
 shared case table, pinned on both sides). Entities add no `bodyHtml`: the ranges travel to Modern as
 data and the client links them. See [timeline.md](timeline.md).
 
-Styling: Modern uses the `.rich-body` block in [`app.css`](../../resources/css/app.css);
-Classic wraps markdown output in `.markdownBody` (emitted `@once` from `<x-user-text>`)
-because the OpenPNE 3 skin's reset flattens headings, list markers, and emphasis. The skin
-CSS itself is not edited.
-
 ## Where a link opens
 
 A link to another site opens a new tab — `target="_blank"`, `rel="noopener noreferrer nofollow"`
@@ -41,7 +39,7 @@ drawn by CSS from `data-new-tab-notice` so that copying the text does not carry 
 A link to this site navigates in place: a bare anchor in server-rendered HTML, the Inertia router on
 Modern. [`LinkTarget`](../../app/Support/LinkTarget.php) decides on the server by host and port
 against `app.url`, reading the URL as a browser does, so a link is only ever un-hardened when the
-browser will really stay here. Any port counts and the path does not decide: the same host is this
+browser will really stay here. The path does not decide: the same host is this
 site's server. [`link-target.ts`](../../resources/js/lib/link-target.ts) decides on the client.
 [`BodyLink`](../../resources/js/components/body-link.tsx) is the Modern component, and `RichBody`
 applies the same rule on click to the bare anchors the server left in `bodyHtml`; a page of ours that
@@ -52,6 +50,7 @@ so a click there cannot take the draft with it. The rule covers every body
 format, link cards and operator banners;
 [`LinkTargetProducersTest`](../../tests/Feature/Architecture/LinkTargetProducersTest.php) names the
 other files that may open a new tab.
+Classic carries its own `.sr-only` and notice rules in the layout, since the OpenPNE 3 skin has none.
 
 ## `op3` — migration-only, frozen
 
@@ -92,6 +91,9 @@ The compose forms post `format=plain|markdown`. The Classic form drives it from 
 with a hidden `format=plain` field, because an unchecked checkbox posts nothing and an absent field
 means "keep the stored format" on update. The Modern forms show a live preview through
 `POST /compose/preview` ([`PreviewController`](../../app/Features/Compose/PreviewController.php)).
+The rich editor's schema
+([`editor-extensions.ts`](../../resources/js/components/compose/editor-extensions.ts)) equals the
+sanitizer allowlist, so nothing authored there is dropped on save.
 
 ### Authoring: the input method
 
@@ -112,8 +114,7 @@ body but fires no change signal, and switching input methods never rewrites the 
 and after an edit the serializer's canonical Markdown normalization is accepted. A fileless save
 posts JSON, so it is byte-stable end to end; only a save with an image attached uses
 `multipart/form-data`, whose browser encoding normalizes bare LF to CRLF (one byte per line break,
-once; the renderer treats both identically). The rich editor's schema is
-[`editor-extensions.ts`](../../resources/js/components/compose/editor-extensions.ts).
+once; the renderer treats both identically).
 
 ## Operator text
 
