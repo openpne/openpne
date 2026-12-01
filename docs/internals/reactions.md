@@ -46,8 +46,9 @@ then the content re-read under it. Each surface's lock class names its container
 [`DiaryThreadLock`](../../app/Features/Diary/DiaryThreadLock.php),
 [`BoardLock`](../../app/Features/Group/BoardLock.php)). A surface's own delete and teardown keep to
 the same order before they sweep (a withdrawal takes its author's member row first, a delete only
-the container), which is what keeps the paths from deadlocking as well as from racing. The member cascade (which locks the rows it deletes and sweeps
-nothing) and the OpenPNE 3 transfer write outside that order. The transfer may carry a row by a
+the container), which is what keeps the paths from deadlocking as well as from racing. The member
+cascade (which locks the rows it deletes and sweeps nothing) and the OpenPNE 3 transfer write outside
+that order. The transfer may carry a row by a
 member who no longer holds the surface's write permission; where that permission is narrower than
 reading (talk, the boards), they can then see the row but not remove it.
 
@@ -82,7 +83,7 @@ The sheet rises over the lower part of the screen, where the pressed row may wel
 the row it acts on and the pressed row is tinted while it is open; the page above it is dimmed
 lightly and not blurred, unlike the header's menu sheet, so a row left in view is also found by
 where it sits. Select text caps the body at 40vh so the copy item under it stays on the screen; a
-unit test cannot see that height.
+unit test cannot see that height, so no test pins it.
 
 Where a cursor can point, the bar is revealed by `:hover` and `:focus-visible` (and held out while
 a control of its own is expanded or acknowledging), never `:focus-within`, since a click leaves
