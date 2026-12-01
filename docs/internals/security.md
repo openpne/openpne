@@ -25,8 +25,8 @@ in as any member does, so everything below about members holds for them.
 
 Members get **opt-in TOTP** through Fortify's two-factor feature in confirm mode: a secret whose
 set-up was never confirmed is inert at login, so a member cannot lock themselves out by starting
-set-up and walking away. Fortify caches an accepted code, so it cannot be replayed inside the
-window. The challenge POST is throttled per challenged member (`two-factor`), not per IP: the
+set-up and walking away. The verification window is one step either side, and Fortify caches an accepted code, so it
+cannot be replayed inside it. The challenge POST is throttled per challenged member (`two-factor`), not per IP: the
 adversary at this step already holds the password, so the guess budget must not scale with attacker
 IPs. The GET is unthrottled so a refresh cannot burn the budget.
 
@@ -59,7 +59,7 @@ without this app's re-authentication and revocation contract:
   factor with no proof or minting recovery codes for a factor a parallel disable just removed.
 - **Live-factor changes revoke**: confirming and disabling a live factor end the member's other
   sessions in the same transaction. Regenerating recovery codes and cancelling a pending set-up
-  revoke nothing (the factor is unchanged). All four management POSTs share one per-member budget
+  revoke nothing (the factor is unchanged). The management POSTs share one per-member budget
   (`mfa-manage`), keyed by member for the same reason as the challenge.
 
 **Lockout recovery** escalates in three layers: the recovery codes; a reset link an administrator
@@ -120,9 +120,10 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
   so the code is not readable in `jobs`. Accepted residuals: a phishing proxy can relay a code in
   real time, so this raises the password path to the mailbox, not to the passkey; whoever holds the
   password can spend the hourly mail budget and stall the password path (the passkey still signs in,
-  and each mail is an alarm); a same-session request outside those routes can write a replaced slot
+  and each mail is an alarm); a queued mail can arrive after the code that replaced it or after its
+  own code expired; a same-session request outside those routes can write a replaced slot
   back, which stays inside that issue's attempt cap and expiry.
-- **Sign-in runs the package's own controller**, which verifies the assertion and calls the guard
+- **Sign-in runs the package's own controller** (`PasskeyLoginController` extends it), which verifies the assertion and calls the guard
   directly, never entering Fortify's login pipeline; so the ban and AI-account refusals of
   `AuthenticateMember` are re-applied in `Passkeys::authorizeLoginUsing()`
   (`FortifyServiceProvider`). The package verifies before it asks, so a refused member's attempt
@@ -157,7 +158,8 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
   case-sensitive). The WebAuthn maximum of 1023 bytes would not fit the index, so
   `RegisterMemberPasskey` refuses a longer id before the insert; real authenticators emit far
   shorter ones. Synced passkeys report a zero signature counter, so clone detection is nominal for
-  them, and their security is that of the platform account they sync through, which is accepted.
+  them, and their security is that of the platform account they sync through, which is accepted;
+  sign-in does not tell a synced passkey from a device-bound one.
 
 ## Member re-authentication
 
@@ -216,8 +218,8 @@ step-up. The notices mailed on a credential change are the compensation.
 The route limiters bound each group of routes separately, so `ReauthCodeBudget` bounds how many TOTP
 codes one member's step-ups compare in all, whichever operation asks.
 
-- **A run of wrong codes with no right one between them pauses the codes** for a day: a step-up then
-  refuses every TOTP code unseen and mails the member once. The figure borrows the upper bound NIST
+- **A hundred wrong codes with no right one between them pause the codes** until a day after the
+  first of them: a step-up then refuses every TOTP code unseen and mails the member once. The figure borrows the upper bound NIST
   SP 800-63B-4 (Sec. 3.2.2) sets for consecutive failures, but this is not that control: the pause
   lifts by itself, and the sign-in challenge, which checks the same secret, is outside it. With a
   window of one step either side (three valid codes), a hundred guesses succeed about three times in
@@ -294,7 +296,7 @@ validates through `Password::default()`.
   against a bundled offline list, never fetched at build or in CI
   ([`resources/data/README.md`](../../resources/data/README.md), `App\Rules\NotCommonPassword`).
 - **Context words** (ASVS 5.0 6.2.4): `App\Rules\NotContextWord` refuses a password containing a
-  subtoken of the site name or the member's name or address, and skips what it cannot resolve (no
+  subtoken of the site name, the member's name or their address's local part, and skips what it cannot resolve (no
   schema mid-install) rather than block. Accepted: a member whose name is a common word cannot embed
   it.
 
@@ -339,7 +341,8 @@ pass validation, such as fields of characters JSON escapes, still go over it.
 - The declared `Content-Length` is checked first, then at most one byte past the limit is read, so a
   chunked body or a short declared length is measured by what arrives.
 - `/mcp` decodes its body whatever the type, so `RefuseLongMcpBody` holds every type there to the
-  same limit, right after the per-IP throttle ([mcp.md](mcp.md#rate-limits)).
+  same limit, right after the per-IP throttle ([mcp.md](mcp.md#rate-limits)); a multipart body PHP
+  has parsed leaves nothing to read.
 
 ## Response headers
 
@@ -470,9 +473,10 @@ because it is the host's decision: whoever sets it accepts that an administrator
 anything a page script can. Nothing in the admin panel changes it.
 
 [`OperatorContent`](../../app/Support/OperatorContent.php) reads the switch, and the helpers and
-gadget views print what its `render()` returns (`OperatorContentSinkTest`). Each mode has its own
-storage, and each admin form reads and writes only the storage of the mode in force, so switching
-modes loses nothing.
+gadget views print what its `render()` returns (`OperatorContentSinkTest`); the `<head>` insert,
+having no Markdown form, is printed by `classic_html_slot()` only while `OperatorContent::rawHtml()`
+is on. Each mode has its own storage, and each admin form reads and writes only the storage of the
+mode in force, so switching modes loses nothing.
 
 The Modern home notice is Markdown in both modes and never passes through `OperatorContent`, since
 Modern prints only sanitized HTML.
