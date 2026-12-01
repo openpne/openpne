@@ -18,7 +18,7 @@ class CreateReply
     /**
      * The caller gates viewability and re-centers to the root, so `$parent` is always top-level. A
      * reply carries no image (OpenPNE 3 parity) and inherits the parent's visibility, so a thread is
-     * one audience (docs/internals/timeline.md, "Key invariants").
+     * one audience (docs/internals/timeline.md, "Timeline").
      *
      * @param  list<array{member_id: int, offset: int, length: int}>  $mentions  the picker's selection, not yet resolved against $body
      */
