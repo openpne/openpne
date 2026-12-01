@@ -182,7 +182,7 @@ and fails the same way, out of the app's sight.
 ### Shrinking in the browser
 
 The Modern pickers (`images-field.tsx`) re-encode a picture on the member's device before it is
-sent, through a canvas, when it is over the thresholds
+sent, through a canvas, when it is over either of the thresholds
 [`ImageUploadPolicy`](../../app/Files/ImageUploadPolicy.php) derives from
 `openpne.images.browser_shrink.max_edge` (a side) and `passthrough_kb`. What survives the canvas is
 pixels alone: the EXIF block, GPS included, does not, and a wide-gamut profile lands on sRGB. Sent
