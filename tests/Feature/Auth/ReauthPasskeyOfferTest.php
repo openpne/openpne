@@ -12,7 +12,7 @@ use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Mcp\OAuth\OAuthTestCase;
 
-/** Keyed on the pages that import ReauthFields, so a new step-up page cannot arrive without its passkey offer. */
+/** Keyed on the files that draw ReauthFields, so a new step-up page cannot arrive without its passkey offer. */
 class ReauthPasskeyOfferTest extends OAuthTestCase
 {
     protected function setUp(): void
@@ -67,19 +67,22 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
             ->where('auth.user.hasPasskey', true));
     }
 
-    public function test_every_page_that_draws_the_reauth_fields_is_listed(): void
+    public function test_every_file_that_draws_the_reauth_fields_is_a_listed_page(): void
     {
-        $root = resource_path('js/pages');
+        $root = resource_path('js');
         $drawing = [];
 
         foreach (File::allFiles($root) as $file) {
-            if (str_ends_with($file->getFilename(), '.tsx') && str_contains($file->getContents(), "from '@/components/reauth-fields'")) {
-                $drawing[] = Str::beforeLast($file->getRelativePathname(), '.tsx');
+            $path = str_replace('\\', '/', $file->getRelativePathname());
+            $source = $file->getContents();
+
+            if (preg_match('/\.tsx?$/', $path) && ! preg_match('/\.test\.tsx?$/', $path) && $path !== 'components/reauth-fields.tsx'
+                && preg_match('/from\s+[\'"][^\'"]*\/reauth-fields[\'"]/', $source) && str_contains($source, '<ReauthFields')) {
+                $drawing[] = $path;
             }
         }
 
         sort($drawing);
-        $this->assertNotSame([], $drawing);
-        $this->assertSame(array_keys(self::stepUpPages()), $drawing);
+        $this->assertSame(array_map(fn (string $page): string => "pages/{$page}.tsx", array_keys(self::stepUpPages())), $drawing);
     }
 }
