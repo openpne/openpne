@@ -36,20 +36,16 @@ Which shape a stamp takes follows from what its reader is doing:
 - **`listStamp`** — a row whose reader is placing it on a calendar.
 - **`relative`** — a row whose reader is asking what is new.
 - **`clockTime`** — a message in a conversation, whose day is named by the heading above it.
-- **A civil date** is a calendar day with no instant behind it. An event's own dates carry the
-  weekday on its page, in the group's event list and cards and in the issue pages' event rows, so the
-  same datum does not show in two shapes; a group activity row leaves the weekday out for width
-  (`activity-row.tsx`). On the issue pages, a heading line or an event row naming a day or a run of
-  days takes the short month-day, its year dropped by rule 3: an event row is a line in a week-ahead
-  list rather than the event's own page.
+- **A civil date** is a calendar day with no instant behind it. On the issue pages, a heading line or
+  an event row naming a day or a run of days takes the short month-day, its year dropped by rule 3: an
+  event row is a line in a week-ahead list rather than the event's own page.
 
 ### A conversation
 
 A conversation is the one place a date is split across two elements: the rows of a day sit under a
 date heading — `今日`, `昨日`, then the day with its weekday — and each row carries `clockTime` alone.
 That is rule 4 taken as far as it goes: the day is said once for the stretch it covers. The heading
-carries the weekday by rule 6, which costs nothing per row, and its year follows rule 3; an event's
-civil date carries its year everywhere but the issue pages, because planning crosses years.
+carries the weekday by rule 6, which costs nothing per row, and its year follows rule 3.
 
 `clockTime` rather than `listStamp`, whose today branch renders the same string: a list stamp's shape
 depends on the clock, so a conversation left open across the site's midnight would see every row turn
