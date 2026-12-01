@@ -55,7 +55,7 @@ A **Filament Resource** is an admin presentation adapter, not a shared contract.
   per surface.
 
 [`FeatureModuleBoundaryTest`](../../tests/Feature/Architecture/FeatureModuleBoundaryTest.php) pins three
-rules in CI: HTTP stays at the adapter boundary, transactions live in Actions, and no controller
+rules in CI: HTTP stays at the adapter boundary, transactions live in Actions, and no feature file
 imports another feature's controller.
 
 The intended call flow:
@@ -69,7 +69,7 @@ Controller / FormRequest -> Data -> Action / Query -> model changes or payload
 A feature that serves both Classic and Modern registers one **canonical** route
 group (e.g. `/friend/list`); URLs carry no surface, and the retired `/m/*` Modern
 URL space permanently redirects to the canonical URLs
-([`routes/web.php`](../../routes/web.php)). A route MUST NOT live under `/m/`, carry a `surface`
+([`routes/web.php`](../../routes/web.php)). Apart from those redirects, a route MUST NOT live under `/m/`, carry a `surface`
 route default, or use a `.modern.` route name
 ([`RouteSpaceGuardTest`](../../tests/Feature/Compat/RouteSpaceGuardTest.php)). The
 controller is a single class per feature; it picks the surface via
@@ -91,8 +91,8 @@ load. Where both surfaces are served, a **phone client**
 choice ([`PreferenceKey::PreferredSurface`](../../app/Support/PreferenceKey.php), see
 [member-preferences.md](member-preferences.md)): the fixed-width Classic skin is not a phone UI, and
 OpenPNE 3 likewise never showed phones its PC layout by default (it served a separate smartphone
-layout). A feature whose `modern_status` is anything other than `native` renders Classic ahead of
-every other gate, `modern_only` included; there is no `config/features.php`, so every feature is
+layout). `SurfaceResolver` checks a feature's `modern_status` first: anything other than `native`
+renders Classic, `modern_only` included. There is no `config/features.php`, so every feature is
 `native`.
 
 A phone client is decided server-side — there is no client-side surface switch, so the first
@@ -110,7 +110,7 @@ messaging or social app's WebView) offers no such mode, so there a Classic-prefe
 on Modern for good — accepted, since Modern is the phone surface. The `modern_status` seam
 still outranks it: a non-native feature renders Classic on a phone. The surface picker reads and
 compares against [`SurfaceResolver::desktopSurface()`](../../app/Support/SurfaceResolver.php) —
-the chain without the phone gate — so a choice made from a phone edits what the member gets on a
+the member's choice or the mode's default, without the Inertia and phone gates — so a choice made from a phone edits what the member gets on a
 desktop. No `Vary` header accompanies the gate: HTML responses carry Symfony's default
 `Cache-Control: no-cache, private`, and the `public, max-age` responses a page references
 (app icon, banner image, public files, customizing CSS) are surface-independent; a public page
