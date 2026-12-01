@@ -6,19 +6,13 @@ variables, read with `getenv()` before the app boots
 ([`bootstrap/app.php`](../../bootstrap/app.php)), let a deployer relocate them: `OPENPNE_ENV_PATH`,
 the directory the `.env` file is loaded from (`useEnvironmentPath()`), and `LARAVEL_STORAGE_PATH`,
 the `storage/` directory (`useStoragePath()`). Set them in the process manager, web server, or
-container environment. With neither set the hook is a no-op: it only relocates paths, never changes
-behavior. `OPENPNE_ENV_PATH` must not be set inside `.env` — it is resolved before the `.env` file
-is loaded and is what tells the framework where that file lives.
+container environment. `OPENPNE_ENV_PATH` must not be set inside `.env` — it is resolved before the
+`.env` file is loaded and is what tells the framework where that file lives.
 
 Stored bytes are never served from a bare disk URL: every file, thumbnail and the custom stylesheet
 streams through the app, so an install never needs `storage:link` and the storage path can live
-anywhere `LARAVEL_STORAGE_PATH` points. `public/index.php` answers three things before the
-autoloader, in this order, each needing nothing from the framework: maintenance mode, the image fast
-path ([images.md](images.md), "The fast path"), then the body length refusal
-([security.md](security.md#request-body-length)). The fast path keeps the storage contract: it reads
-the cache disk by its filesystem path and finds its own file under the same `LARAVEL_STORAGE_PATH`.
-A deploy that wants that file in place before the first request, or gone the moment the fast path is
-switched off, runs `php artisan openpne:image-fast-path`.
+anywhere `LARAVEL_STORAGE_PATH` points, and the image fast path, which `public/index.php` answers
+before the autoloader, finds its files under the same `LARAVEL_STORAGE_PATH`.
 
 ## Migrations and maintenance mode
 
@@ -33,10 +27,9 @@ An AI client that signs in rather than pasting a token ([mcp.md](mcp.md), "Signi
 client") needs the site to hold an RSA pair. `php artisan passport:keys` writes
 `storage/oauth-private.key` and `storage/oauth-public.key` (so `LARAVEL_STORAGE_PATH` relocates
 them with the rest); `PASSPORT_PRIVATE_KEY` and `PASSPORT_PUBLIC_KEY` carry the same pair in the
-environment instead. Without either the OAuth routes are not registered (`PassportKeys::present()`)
-and the endpoint behaves as a bearer-only one; the choice is made when the routes load, so a cached
-route table is rebuilt after the keys change. Replacing the pair ends every access token at once;
-clients recover by refreshing.
+environment instead. Whether the OAuth routes exist (`PassportKeys::present()`) is decided when the
+routes load, so a cached route table is rebuilt after the keys change. Replacing the pair ends every
+access token at once; clients recover by refreshing.
 
 ## Site timezone
 
@@ -94,12 +87,9 @@ database that already mixed them needs a re-import, not a conversion.
 ## Reverse proxy & HTTPS
 
 The app almost always runs behind a reverse proxy. `TRUSTED_PROXIES` (a proxy IP/CIDR list or `*`,
-empty = trust none) makes `$request->ip()` and the HTTPS check read `X-Forwarded-For`/`-Proto`. It
-is read as configuration ([`config/trustedproxy.php`](../../config/trustedproxy.php)): from `.env`,
-unless the process environment has the variable, even an empty one, and a cached configuration holds
-the value it was built with. A non-empty value in the web server's process environment is read on
-every request as well ([`bootstrap/app.php`](../../bootstrap/app.php)) and comes before a cached
-one. `OPENPNE_FORCE_HTTPS` forces `https://` URL generation and a `Secure` session cookie.
+empty = trust none) makes `$request->ip()` and the HTTPS check read `X-Forwarded-For`/`-Proto`
+([`bootstrap/app.php`](../../bootstrap/app.php),
+[`config/trustedproxy.php`](../../config/trustedproxy.php)).
 
 Why this matters, not just hardening:
 
@@ -109,12 +99,7 @@ Why this matters, not just hardening:
 2. **Generated links stay HTTPS and on the right host.** `OPENPNE_FORCE_HTTPS` keeps
    password-reset/registration links `https://` even when TLS terminates upstream; `trustHosts()`
    (pinned to `APP_URL`; Laravel enforces it outside `local` and testing) rejects a forged `Host` so
-   it cannot poison those links. `X-Forwarded-Host` is intentionally **not** trusted — the validated
-   `Host` is authoritative.
-
-The deployment side (nginx `real_ip` / passing `X-Forwarded-*`) is the operator's/hosting layer's
-responsibility; this app only consumes the headers once `TRUSTED_PROXIES` says the proxy may set
-them.
+   it cannot poison those links.
 
 ## Static asset delivery
 
@@ -192,37 +177,26 @@ timer). Without it the weekly prune of unreferenced link cards and the image eac
 prune of expired pending tokens and the sweep of spent OAuth codes, tokens and never-used clients
 are registered there too but do not depend on it: the first signed-in request of each site day runs
 the same work after its response (`TickHousekeeping`, one cache lock per day). Nor does the daily
-home issue: the Modern front page publishes the issue that is due when it is first read after 06:00
-([home-issues.md](home-issues.md#publish-on-read)), so the scheduled run only moves publication from
-that first visit to the scheduled time. `php artisan schedule:list` shows what is registered.
+home issue ([home-issues.md](home-issues.md#publish-on-read)).
 
 Every task is due at a minute that is a multiple of five (`ScheduleTimesTest`), so cron every five
 minutes, the line `openpne:setup` prints, reaches each one.
 
 Each runs at a fixed time read in the site's own clock (`APP_TIMEZONE`), moved later by
 `OPENPNE_SCHEDULE_OFFSET_MINUTES` ([`ScheduleOffset`](../../app/Console/ScheduleOffset.php)), the
-same for every task, so a host running many sites on one machine can give each site its own. The
-home issue's day still turns over at 06:00; only the run moves, and a run at any time before the
-next 06:00 publishes the same issue ([home-issues.md](home-issues.md#a-day-runs-0600--0600)). An
-invalid value stops the `schedule:*` commands with a message naming the variable, and
-`openpne:check` reports it; every other command, the queue worker included, runs as before. In a
+same for every task, so a host running many sites on one machine can give each site its own. In a
 zone with daylight saving time, a task the offset lands in the hour the clocks skip runs an hour
 late that day, and one in the hour they repeat runs twice.
 
 A host may run the tasks itself rather than through `schedule:run`, each command at a time of its
-own choosing: `schedule:list` is the list to run, and none of them depends on running at its
-scheduled minute.
+own choosing: `php artisan schedule:list` is the list to run, and none of them depends on running
+at its scheduled minute.
 
 ## Initial data
 
 `php artisan openpne:install` runs the migrations and then `Database\Seeders\InstallSeeder`, which
-writes the rows a new site starts with. The seeder runs once: when `navigations`, `gadgets` or
-`profiles` already has a row it writes nothing, because rows there are an administrator's work (or
-an upgrade's) and reseeding would restore what they removed. `banners` does not count — opening the
-admin Banner page creates its rows. A deployment runs `openpne:install` and `openpne:admin:invite`,
-not the seeders by name. A site being upgraded from OpenPNE 3 is not installed this way: the upgrade
-brings those rows from the source and refuses a schema that already holds them
-([upgrade.md](upgrade.md#source-preflight)).
+writes the rows a new site starts with. `banners` is not one of `InstallSeeder::GUARD_TABLES`:
+opening the admin Banner page creates its rows.
 
 ## Row ids
 
@@ -254,91 +228,49 @@ restore, which is one reason an update runs in maintenance mode ([updating.md](.
 
 A deployment may place a `RELEASE` file at the app root, `key=value` lines; a release archive
 ([updating.md](../updating.md), "From a release archive") carries one with `version` and `sha`. The
-app reads only `sha` (`App\Support\ReleaseMarker`): the upgrade stores it as the build that started
-the run, and its run report, `openpne:upgrade-status` and `openpne:verify-upgrade` report it, so a
-fleet operator can tell which build migrated a site. No file, or no `sha` line, reports `null`;
-nothing else in the app depends on it.
+upgrade stores `sha` as the build that started the run (`App\Support\ReleaseMarker`), so a fleet
+operator can tell which build migrated a site.
 
 ## Failure replies
 
 A reply that is not an Inertia page — the maintenance page, an uncaught 500, an expired session's
 419 — would otherwise appear in Inertia's raw overlay, which is not gated by environment. The Modern
 app cancels that overlay and shows its own dialog instead, in development too
-(`resources/js/lib/http-exception.ts`; the trace is in the log). A full navigation that meets a 5xx
-gets `errors/plain.blade.php` in every realm, the admin panel included: it reads no settings and
-carries no `%term%` placeholder, because the database is what tends to be broken when one is shown.
-403, 404 and 419 on a full Classic navigation keep their OpenPNE 3 rendering
-([classic-compatibility.md](classic-compatibility.md)).
+(`resources/js/lib/http-exception.ts`; the trace is in the log).
 
 ## Queue
 
-Notifications, mail, web push, the link-card fetch and the drawing of a posted picture's
-variants ([images.md](images.md), "Drawn when posted") are queued, on the `database`
-connection by default, which needs a worker (`php artisan queue:work`; job timeouts
-need `ext-pcntl`, and a worker is restarted by `queue:restart` after a deploy). A
-host that cannot keep one running sets `QUEUE_CONNECTION=deferred`: each job then
-runs in the same process **after the response has been sent**, so a post answers
-once its rows are written and pays for its notifications, its push sends and its
-link-card fetch afterwards, out of the member's wait (a posted picture's variants are
-not drawn there at all). Each deferred job runs on its
-own and a failure is logged, not retried and not kept in `failed_jobs`; the jobs of a
-request that failed (a 4xx or 5xx, even after its writes committed) are dropped
-with it, and a job queued by a console command runs only when the command exits
-with 0. The client sees the end of the response only because a response with a
-string body declares its `Content-Length` (`DeclareContentLength`; a streamed or file
-reply is not covered): under mod_php a response without one is held open until the
-script ends. A proxy that strips the header, or a compressing module that recomputes
-it, puts that wait back. A web request that runs an artisan command in-process drops
-the jobs queued before it, and `max_execution_time` counts the deferred work with the
-request: a timeout there is fatal and takes the remaining jobs with it.
+Notifications, mail, web push and the link-card fetch are queued, on the `database` connection by
+default, which needs a worker (`php artisan queue:work`; job timeouts need `ext-pcntl`, and a worker
+is restarted by `queue:restart` after a deploy). A host that cannot keep one running sets
+`QUEUE_CONNECTION=deferred`: each job then runs in the same process **after the response has been
+sent**, out of the member's wait. Each deferred job runs on its own and a failure is logged, not
+retried and not kept in `failed_jobs`; the jobs of a request that failed (a 4xx or 5xx, even after
+its writes committed) are dropped with it, and a job queued by a console command runs only when the
+command exits with 0. Under mod_php the client waits for that work unless the response declares its
+length, which `DeclareContentLength` adds to a response with a string body (a streamed or file reply
+is not covered); a proxy that strips the header, or a compressing module that recomputes it, puts
+that wait back. A web request that
+runs an artisan command in-process drops the jobs queued before it, and `max_execution_time` counts
+the deferred work with the request: a timeout there is fatal and takes the remaining jobs with it.
 
-A delayed job runs at once on `deferred` as on `sync`: the grace a talk message
-waits before notifying, so that a member reading the room is not notified of what
-they have just read ([group-talk.md](group-talk.md)), is waited only by a worker.
-`sync` itself — every job inside the request, a failing job failing the request —
-is kept for tests. A host with cron but no worker keeps the grace by running
-`php artisan queue:work --stop-when-empty` from cron instead.
+A delayed job runs at once on `deferred` as on `sync`, so only a worker waits a delay. `sync` itself
+— every job inside the request, a failing job failing the request — is kept for tests. A host with
+cron but no worker keeps the delays by running `php artisan queue:work --stop-when-empty` from cron
+instead.
 
 ## Site check
 
 `php artisan openpne:check` names what a site lacks, a line each with the fix, and exits 1 when
-anything does; a warning or a line it could not check does not count. It has three parts. What can
-be known before installing runs without `.env` (`--only=before`, which the release archive's check
-runs). The installed site reads `.env`, the database and the files beside the release. The web part
-([`WebCheck`](../../app/SiteCheck/WebCheck.php)) fetches the site from `APP_URL`, through
-[`SiteFetcher`](../../app/SiteCheck/SiteFetcher.php), the outbound seam's second exception
-([outbound-http.md](outbound-http.md)): no redirect is followed, and only a bounded prefix of a
-response is read.
-
-The web part writes files into the site's own directories for the length of the check, named
-`openpne-check-` and a random suffix, and removes them in a `finally` and on SIGINT, SIGTERM or
-SIGHUP where pcntl's signal functions can be called:
-
-- a text file of one name, each holding its own token, in `public/`, in the release's top directory
-  and in `storage/` when that is the release's own. Fetched at `APP_URL/<name>`, the right document
-  root answers with the `public/` file's token; any other token is a file of the release being
-  served. With `--parent-url`, the address that shows the directory holding the release, a file in
-  that directory proves the address, and the release's and `openpne-data/`'s files must not answer
-  through it.
-- a PHP file in `public/` that does not boot the app, so that it answers when `.env` cannot be read,
-  and that parses on old PHP, since naming an old web PHP is what it is for. It answers only a
-  request carrying its token, with the web PHP's version, extensions and settings, the proxy headers
-  present and the peer address, and writes an empty file into `storage/framework/` whose owner the
-  command compares with its own: a web PHP running as another user, or unable to write there, fails.
-  Proxy headers with `TRUSTED_PROXIES` empty, or a peer outside a set `TRUSTED_PROXIES`, are
-  warnings; nothing seen becomes configuration, and the request is the server's own, whose path can
-  differ from a member's.
-
-One web check runs at a time (a lock in `storage/framework/`, not waited for). Under that lock the
-files of a killed run, or the owner file of a probe that outlived its fetch's timeout, are removed
-only once older than `WebCheck::LEFTOVER_SECONDS`: the web PHP's probe can outlive the check that
-started it.
+anything does; a warning or a line it could not check does not count. `--only=before` needs no
+`.env`, and the release archive's build runs it. The web part
+([`WebCheck`](../../app/SiteCheck/WebCheck.php)) fetches the site from `APP_URL` through
+[`SiteFetcher`](../../app/SiteCheck/SiteFetcher.php) ([outbound-http.md](outbound-http.md)).
 
 Where `openpne-data/` exists beside the release
 ([`SiteLayout`](../../app/SiteCheck/SiteLayout.php)), the check takes it for a directory that must
-stay unserved even where a host serves the release's parent, and requires in it an `.htaccess` that
-is the release's top one byte for byte, mode 0700, and for MySQL the option file its dump reads,
-`mysql-backup.cnf`, at 0600, with a schema-only dump through it that still succeeds.
+stay unserved even where a host serves the release's parent, and requires it closed to other users
+with the release's top `.htaccess` in it.
 
 ## Site setup
 
@@ -347,51 +279,18 @@ site's `.env`, then runs `openpne:install` and, once `openpne:check`'s web part 
 address and runs `openpne:admin:invite` with it unchanged. It runs only on a terminal. Run again, it
 goes on from the first step not yet done. A database **holds a site** when `members`, or
 `admin_users` while that table remains, has a row; the link is asked for only where none does.
-`openpne:install` runs every time, being a no-op on an installed site, except where the database
-holds a site and a migration has not run, which is a new version unpacked over a live site and stops
-the command.
 
-1. **One run at a time for a site** ([`SetupLock`](../../app/Setup/SetupLock.php)), taken before
-   anything is read, and handed by the run that wrote `.env` to the run it starts. Once it is held,
-   what a killed run left beside `.env` and in `openpne-data/` is removed.
-2. **`.env` is written only where none exists**, from `.env.example` with the answers and a new
-   `APP_KEY`, through a 0600 file beside it that is renamed into place once `Dotenv::parse` reads
-   every answer back. An answer `Env` or Dotenv would read otherwise is refused before it is written
-   ([`EnvValue`](../../app/Setup/EnvValue.php)), and so is an `APP_URL` other than `https://` and a
-   host with nothing after it, as the Modern pages link from the root of the host. The later writes
-   are `APP_KEY` and `TRUSTED_PROXIES`, each only while `.env` holds it empty, the first never over
-   a database that holds a site and the second typed by the operator, never taken from what the web
-   check saw; every other key must read back unchanged. A database that holds a site already, a
-   `database-<n>.sqlite` in `openpne-data/` included, is not given a new `.env`.
-3. **The process that wrote `.env` does not go on with it**: it runs the command again through
-   `proc_open`, its environment stripped of the keys `.env` holds, and where `proc_open` is disabled
-   asks to be run again. Where the environment gives `APP_KEY`, `DB_URL` or a `DB_` connection key
-   otherwise than `.env`, which the web reads alone, it stops before the database is touched.
-4. **`openpne-data/`** is made beside the release, and on every run set to 0700 and given the
-   release's top `.htaccess` as the code holds it, before anything goes in, whether or not the top
-   one is still in the release; the SQLite database, the MySQL option file (`mysql-backup.cnf`,
-   0600) and the backups go there. The backup line it prints writes `backup.sqlite` through
-   `openpne:backup-sqlite` ([SQLite backup](#sqlite-backup)) or `backup.sql` beside a `.new` copy
-   moved over the last, and refuses a path holding a character a shell or cron reads as its own. The
-   MySQL line runs in a subshell under umask 077, so `backup.sql` is 0600 as `backup.sqlite` is
-   while the shell keeps its umask. The same copy is written once into a 0600 file there, judged by
-   a table read back from it, and removed; for MySQL only where `proc_open` allows. The SQLite line
-   and the cron line name PHP by `PHP_BINARY`, except where that path holds the patch release, which
-   a host's update can take away: there by the `php<major>.<minor>` or `php` on PATH that is the
-   same file ([`PhpCommand`](../../app/SiteCheck/PhpCommand.php)). A `mysqldump` that is MariaDB's
-   is named by the `mariadb-dump` on PATH that is the same file, as MariaDB's tool called
-   `mysqldump` warns at every run ([`BackupTools`](../../app/SiteCheck/BackupTools.php)).
-   `openpne:check` names both the same way.
-5. **A failed `openpne:install` ends the run**, a migration killed midway included, as what it made
-   is in the way of the next. Only where the database holds no site does it say how to start over:
-   in a new, empty database, the one given left as it is. It never says to remove one, as one given
-   may hold another application's tables, and empties none itself.
-6. **`storage/` and `bootstrap/cache` are closed to other users only after** the web check has shown
-   the web's PHP running as this account.
-7. **SQLite is offered only where the check passes it**: `pdo_sqlite` at
-   `SqliteSupport::LIBRARY_MINIMUM` and the `sqlite3` extension, which takes the backup, both judged
-   by [`SqliteSupport`](../../app/SiteCheck/SqliteSupport.php); a version that cannot be read is not
-   taken for too old.
+1. **A new `.env` is written only where none exists**, and not for a database that holds a site. An
+   `APP_URL` other than `https://` and a host with nothing after it is refused, as the Modern pages
+   link from the root of the host. The later writes are `APP_KEY` and `TRUSTED_PROXIES`, each only
+   while `.env` holds it empty, the second as the operator types it, never taken from what the web
+   check saw.
+2. **The cron line and the SQLite backup line it prints name PHP by `PHP_BINARY`**, except where
+   that path holds the patch release, which a host's update can take away
+   ([`PhpCommand`](../../app/SiteCheck/PhpCommand.php)). A `mysqldump` that is MariaDB's is named by
+   the `mariadb-dump` on PATH that is the same file, as MariaDB's tool called `mysqldump` warns at
+   every run ([`BackupTools`](../../app/SiteCheck/BackupTools.php)). `openpne:check` names both the
+   same way.
 
 ## SQLite backup
 
@@ -399,51 +298,15 @@ the command.
 and writes it, through SQLite's online backup in PHP's `sqlite3` extension
 ([`SqliteBackup`](../../app/Database/SqliteBackup.php)). Every page is copied in one step, inside
 one read transaction: under WAL no writer waits for it, and in a rollback journal a commit waits for
-the copy to end, failing where that passes the site connection's busy timeout (PDO's 60-second
-default for SQLite). The command itself waits up to `SqliteBackup::WAIT_MS` for a lock the site
-holds. The installed check fails an SQLite site without the extension or below
-`SqliteSupport::LIBRARY_MINIMUM`, and does not try the copy, which takes as long and as much disk as
-the database.
-
-1. **Nothing is written where it would reach the database or another run's files**: `<path>`,
-   `<path>.new`, `<path>.lock` and the `-journal`, `-wal` and `-shm` beside the first two are
-   compared with the database and the files beside it, by name, with links followed, and by device
-   and inode, before anything is opened. A `<path>` ending as those files do is refused, and so is a
-   `<path>.lock` that is a link or not a file.
-2. **One run at a time for a path**: an exclusive lock on `<path>.lock`, not waited for and never
-   removed, held until the copy is renamed into place and what was beside it removed. A second run
-   fails without touching anything.
-3. **The copy is written whole beside the last**: into `<path>.new` (0600) and renamed over `<path>`
-   only once the backup finished, the copy's journal mode is `delete` and the file is flushed to
-   disk. A run that fails, or a power cut, leaves `<path>` holding the last copy or this one, never
-   part of one. That this one is still there after a power cut right after the run needs the
-   directory flushed too, which is done where the file system can.
-4. **No flush inside the read transaction**: SQLite would flush the copy before it ends the backup's
-   read transaction, holding commits up for as long as the disk takes, so the copy is written with
-   `synchronous` off and flushed after.
-5. **The copy is out of WAL**: the backup takes the database's header, WAL mark included, and a
-   `-wal` file found beside a copy is read into it.
-6. **A last copy with a `-journal`, `-wal` or `-shm` beside it is not replaced**: something has it
-   open, or stopped while writing to it.
+the copy to end, failing where that passes the site connection's busy timeout.
 
 ## Database server
 
-`openpne:setup`, `openpne:check`, `openpne:install` and `openpne:copy-database` read the server
-behind a MySQL or MariaDB connection from its `VERSION()`, through
-[`DatabaseServerProbe`](../../app/Database/DatabaseServerProbe.php), and
-[`DatabaseServer`](../../app/Database/DatabaseServer.php) decides which servers they take
-(`supported()`, MariaDB from `MARIADB_MINIMUM`) and which driver each takes (`driver()`: `mariadb`
-for MariaDB, `mysql` for MySQL). A server without `utf8mb4_0900_bin`, MariaDB 10 among them, refuses
-the `mysql` connection's session with error 1273, so on that error the probe asks again through a
-session that names no collation.
-
-Setup and check refuse a server below the floor or a driver other than the server's; install does
-too before it migrates, and also refuses a `DB_URL` whose scheme sets a driver other than the
-server's, which overrides `DB_CONNECTION`'s and which setup and check do not weigh. Install reads
-the server through a session that names no database, as `migrate` creates a database that is
-missing; where it cannot read the server, it leaves the failure to `migrate` to report.
-Copy-database refuses the `mariadb` driver and a MariaDB server on either side before writing
-anything.
+[`DatabaseServerProbe`](../../app/Database/DatabaseServerProbe.php) reads the server behind a MySQL
+or MariaDB connection, and [`DatabaseServer`](../../app/Database/DatabaseServer.php) decides which
+servers are supported and which driver each takes. A server without `utf8mb4_0900_bin`, MariaDB 10
+among them, refuses the `mysql` connection's session with error 1273, so on that error the probe asks
+again through a session that names no collation.
 
 Elsewhere in these internals, MySQL also means MariaDB 10.11 or later unless a passage says
 otherwise.

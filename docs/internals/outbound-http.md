@@ -6,7 +6,7 @@ request forwarder for anyone who can post, so every such fetch goes through one 
 the two exceptions dial addresses an operator configured, never one a member typed:
 [`ImgproxyImageProcessor`](../../app/Files/Imgproxy/ImgproxyImageProcessor.php) a single sidecar
 ([images](images.md), "Processing"), and [`SiteFetcher`](../../app/SiteCheck/SiteFetcher.php) the
-site's own `APP_URL`, or the address given to `openpne:check` ([runtime](runtime.md), "Site check"), for
+site's own `APP_URL`, or the address given to `openpne:check`, for
 that command and `openpne:setup` — and
 [`OutboundEgressBoundaryTest`](../../tests/Feature/Architecture/OutboundEgressBoundaryTest.php)
 fails the build if something else does.

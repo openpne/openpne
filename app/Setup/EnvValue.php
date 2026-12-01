@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Setup;
 
-/** The answers openpne:setup refuses before writing them into `.env` (docs/internals/runtime.md, "Site setup"). */
+/** The answers openpne:setup refuses before writing them into `.env`. */
 final class EnvValue
 {
     /** A key under console.setup saying why the value would not reach the app as typed, or null when it would. */

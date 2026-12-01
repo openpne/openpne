@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\File;
 use Symfony\Component\HttpFoundation\IpUtils;
 use Throwable;
 
-/** The site as the web serves it, judged from files it writes into the site for a few seconds (docs/internals/runtime.md, "Site check"). */
+/** The site as the web serves it, judged from files it writes into the site for a few seconds. */
 final class WebCheck
 {
     public const HEADER = 'X-OpenPNE-Check';

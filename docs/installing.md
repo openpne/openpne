@@ -531,7 +531,8 @@ QUEUE_CONNECTION=deferred
 ```
 
 Each job then runs at the end of the request that queued it.
-[runtime.md](internals/runtime.md#queue) says what this way and the one before it give up.
+[runtime.md](internals/runtime.md#queue) and [images.md](internals/images.md#drawn-when-posted) say
+what this way and the one before it give up.
 
 ### The scheduler
 

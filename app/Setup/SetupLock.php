@@ -6,7 +6,7 @@ namespace App\Setup;
 
 use RuntimeException;
 
-/** One openpne:setup at a time for a site, the run it starts again included (docs/internals/runtime.md, "Site setup"). */
+/** One openpne:setup at a time for a site, the run it starts again included. */
 final class SetupLock
 {
     public const FILE = 'openpne-setup.lock';
