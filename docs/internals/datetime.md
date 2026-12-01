@@ -30,22 +30,15 @@ every reader wherever they are.
 
 Which shape a stamp takes follows from what its reader is doing:
 
-- **`absolute`** — the one thing a page is about (a diary entry, a topic, an event, a timeline post).
-  It gets linked to and read out of context, so the year stays.
-- **`listStamp`** — a row whose reader is placing it on a calendar: diary and topic lists, the message
-  inbox, group activity.
-- **`relative`** — a row whose reader is asking what is new: notifications, timeline posts and replies,
-  comments.
+- **`absolute`** — the one thing a page is about. It gets linked to and read out of context, so the
+  year stays, and it carries no hover title: it already names the day and the minute, and a title
+  differing only in seconds is noise.
+- **`listStamp`** — a row whose reader is placing it on a calendar.
+- **`relative`** — a row whose reader is asking what is new.
 - **`clockTime`** — a message in a conversation, whose day is named by the heading above it.
-- **A civil date** is a calendar day with no instant behind it. Wherever an event's own dates appear
-  they carry the weekday, so the same datum never shows in two shapes; the issue pages' event rows are
-  the one exception, being lines in a week-ahead list rather than the event's own page, and take the
-  month-day with its year by rule 3.
-
-Instants and civil dates are different types with different components (`<Timestamp>`, `<CivilDate>`):
-rendering a civil date as an instant shifts it a day for viewers west of the site. Every shape of an
-instant but `absolute` carries the full value as a `title`; `absolute` already names the day and the
-minute, and a title differing only in seconds is noise.
+- **A civil date** is a calendar day with no instant behind it. On an event's own page its dates
+  carry the weekday, because planning places the day in the reader's week. A heading line naming a
+  day or a run of days takes the short month-day, its year dropped by rule 3.
 
 ### A conversation
 
@@ -66,7 +59,9 @@ shape. Two things about that are deliberate:
 
 - **Days are calendar days on the site's clock, not elapsed time divided by 24.** Saturday 11:00 read on
   Monday 10:00 is 47 hours; floor division calls that one day ago, but Saturday is two days before
-  Monday. Hours below a day stay on elapsed time, so yesterday 23:00 read at 01:00 is still `2時間前`.
+  Monday. Hours below a day stay on elapsed time, so yesterday 23:00 read at 01:00 is still `2時間前`;
+  on a 25-hour day, still the same date after 24 hours elapsed, hours win and read `24時間前`, because
+  `0日前` is not a reading of anything.
 - **One unit, no "about".** `3日4時間前` and `約3時間前` both say less than `3日前` does.
 
 A week is where it stops. Past that the reader is no longer placing the row against now, and a count of
@@ -84,8 +79,7 @@ less than a week old.
 
 A shape that depends on the clock re-reads it, on two timers with different shapes.
 
-- **The site's day boundary is shared** (`use-site-day.ts`), since every stamp crosses it at the same
-  instant. The next boundary is found by bisection rather than arithmetic, because neither shortcut
+- **The site's day boundary is shared** (`use-site-day.ts`). The next boundary is found by bisection rather than arithmetic, because neither shortcut
   survives a DST transition: counting the remaining wall-clock seconds out of 86400 lands an hour late
   on a 23-hour day, and converting the next local `00:00` to an instant fails where that wall time does
   not exist at all (in America/Santiago on 2026-09-06 the clock goes 23:59 → 01:00). What is always
@@ -96,8 +90,9 @@ A shape that depends on the clock re-reads it, on two timers with different shap
   fires each timer once rather than everything waking on a common tick; nothing past a day is armed,
   as the day clock has it.
 
-What the component hands the hook is a deadline, not a delay: a delay measured after commit can
-straddle a boundary the text has already crossed, and the timer then waits for the next one.
+What the component hands the hook is a deadline, not a delay: the clock can cross a boundary between
+the render and the commit, and a delay measured after commit would then leave the text stale until the
+next boundary.
 
 ## Admin
 
