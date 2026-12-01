@@ -11,6 +11,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import '@/lib/color-mode';
 import { installBackNav } from '@/lib/back-nav';
 import { currentXsrfCookieName } from '@/lib/csrf';
+import { installDragSelect } from '@/lib/drag-select';
 import { conversationVisitOptions } from '@/lib/chat/opening-scroll';
 import { installHistoryRestore } from '@/lib/history-restore';
 import { installHttpExceptionHandling } from '@/lib/http-exception';
@@ -57,6 +58,7 @@ void createInertiaApp({
         // session's floor rather than as a step the detail bar could offer to go back from.
         installBackNav(router);
         installHttpExceptionHandling();
+        installDragSelect();
         // Before the app mounts likewise: a page that revalidates on a restore has to find the
         // record already there when it arrives.
         installHistoryRestore();
