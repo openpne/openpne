@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Per-month counts of an author's viewer-visible diaries: one row per month that has an entry,
  * newest first. The year-month is extracted from the stored `created_at`, so a month's count and
- * that month's {@see ArchivePeriod} list cannot diverge (docs/internals/diary.md, "The archive").
+ * that month's {@see ArchivePeriod} list cannot diverge.
  */
 class MemberDiaryMonthlyCounts
 {
