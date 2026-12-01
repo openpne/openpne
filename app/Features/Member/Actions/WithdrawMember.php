@@ -223,7 +223,7 @@ class WithdrawMember
 
     /**
      * The diaries too: a comment the member left on another's diary stays with a null author, so its
-     * reactions stay with it (docs/internals/diary.md, "Reactions").
+     * reactions stay with it.
      */
     private function sweepDiaryReactions(int $memberId): void
     {
