@@ -14,7 +14,7 @@ use App\Upgrade\UpgradeStep;
  * OpenPNE 3 `community` → OpenPNE 4 `groups`. register_policy, description, the topic gates,
  * is_default and the join-notification flag live in the `community_config` KV table and
  * pending_admin_member_id in community_member_position, so they are pulled in by correlated
- * subquery, latest row per name (docs/internals/upgrade.md, "KV config tables").
+ * subquery, latest row per name.
  */
 class GroupUpgrade extends UpgradeStep
 {

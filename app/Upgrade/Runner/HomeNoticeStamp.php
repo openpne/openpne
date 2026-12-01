@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Writes only over an absent or blank row: saving the Landing page settings page writes '' for an
- * untouched notice, and a completed site never reaches this (docs/internals/upgrade.md, "Home notice").
+ * untouched notice, and a completed site never reaches this.
  */
 final class HomeNoticeStamp
 {

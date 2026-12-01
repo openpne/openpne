@@ -12,7 +12,7 @@ use App\Upgrade\UpgradeStep;
 /**
  * OpenPNE 3 `member` → OpenPNE 4 `members`, activated members only (ActiveMember). The login email,
  * password hash, profile-page visibility and locale live in the `member_config` KV table, so they
- * are pulled in by correlated subquery, latest row per name (docs/internals/upgrade.md); the password
+ * are pulled in by correlated subquery, latest row per name; the password
  * lands as the bare MD5 for PasswordWrap, since INSERT...SELECT bypasses the `hashed` cast.
  */
 class MemberUpgrade extends UpgradeStep

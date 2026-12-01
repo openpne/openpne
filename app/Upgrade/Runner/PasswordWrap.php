@@ -10,9 +10,8 @@ use Throwable;
 
 /**
  * Post-walk pass wrapping every imported bare OpenPNE 3 MD5 as bcrypt(md5hex) with password_scheme =
- * md5_bcrypt, so no bare MD5 rests in the target (docs/internals/upgrade.md, "Post-walk passes"). The
- * bare-MD5 predicate never matches a wrapped row, so the pass is idempotent and a failed run resumes
- * by rescanning.
+ * md5_bcrypt, so no bare MD5 rests in the target. The bare-MD5 predicate never matches a wrapped
+ * row, so the pass is idempotent and a failed run resumes by rescanning.
  */
 final class PasswordWrap implements Phase
 {

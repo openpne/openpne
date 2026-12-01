@@ -11,8 +11,7 @@ use Throwable;
 /**
  * Post-walk pass writing each migrated membership's talk read cursor as the tuple a join writes,
  * TalkReadCursor::snapshot()'s `(created_at DESC, id DESC)` pick, in one statement once the messages
- * have landed (docs/internals/upgrade.md, "Post-walk passes"). A bulk initialization before any
- * native write, not a forward-only advance(): the tuple is a function of the migrated rows.
+ * have landed. A bulk initialization before any native write, not a forward-only advance(): the tuple is a function of the migrated rows.
  */
 final class TalkReadCursorBackfill implements Phase
 {

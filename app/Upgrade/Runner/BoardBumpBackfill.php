@@ -13,8 +13,7 @@ use Throwable;
 
 /**
  * Post-walk pass settling every migrated topic's and event's `bumped_at` from its comments, once
- * they have landed (docs/internals/upgrade.md, "Post-walk passes"). The step writes created_at as a
- * placeholder because the comment rows do not exist yet when the thread rows are inserted.
+ * they have landed. The step writes created_at as a placeholder because the comment rows do not exist yet when the thread rows are inserted.
  */
 final class BoardBumpBackfill implements Phase
 {

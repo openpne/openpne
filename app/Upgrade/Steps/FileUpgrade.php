@@ -49,7 +49,7 @@ class FileUpgrade extends UpgradeStep
 
     /**
      * SQL boolean: the name is one OpenPNE 3's admin image manager wrote (`admin_{imageName}_{time}`), an
-     * asset custom HTML and CSS reference by URL without a login (docs/internals/upgrade.md, "OpenPNE 3 admin images").
+     * asset custom HTML and CSS reference by URL without a login.
      */
     public static function adminImage(string $nameColumn): string
     {
