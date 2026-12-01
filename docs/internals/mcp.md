@@ -233,7 +233,8 @@ Reading is not narrowed by a block either, as it is not on the screen: both side
 conversation they had, so `read-direct-messages` answers for a member whose profile is refused to the
 caller.
 
-Writing is the chat send, under its cap, with the recipient notified after the commit. There are no
+Writing is the chat send, under `StoreChatMessageRequest::MAX_BODY`, with the recipient notified
+after the commit. There are no
 attachments on this wire, so a message has to carry words. `DirectMessageAccess::canSend` is the
 gate, as it is on the screen, and a refused pair answers with the refusal an id naming nobody gets, so
 it does not say which of them it was. Sends are counted per member ([Rate limits](#rate-limits)).

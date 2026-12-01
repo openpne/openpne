@@ -70,9 +70,8 @@ MCP tools give the sender varies with it.
 
 `POST /messages/{member}` writes through
 [`SendDirectMessage`](../../app/Features/DirectMessage/Actions/SendDirectMessage.php) — the mailbox's
-own send, not a second write path. A new message — from either screen or the MCP tool — is sent
-through `SendDirectMessage`, a saved draft through `UpdateDraft`, with the same check and
-notification and the same rate-limit figure.
+own send, not a second write path. A saved draft is sent through `UpdateDraft`, with the same check
+and notification and the same rate-limit figure.
 
 Where a message with no words is listed — the conversation list, and the received-message mail, whose
 stock wording quotes the body — a stand-in ([`ChatPreview`](../../app/Support/ChatPreview.php)) says a
@@ -80,8 +79,8 @@ picture arrived.
 
 ### Who a new one may be with
 
-[`RecipientCandidates`](../../app/Features/DirectMessage/Queries/RecipientCandidates.php): friends lead and a term reaches the rest of the site, the two tiers the timeline's mention picker
-takes. A blank term stops at the friends: it is what the screen opens on, and the site's roster in
+[`RecipientCandidates`](../../app/Features/DirectMessage/Queries/RecipientCandidates.php): friends lead
+and a term reaches the rest of the site, the two tiers the timeline's mention picker takes. A blank term stops at the friends: it is what the screen opens on, and the site's roster in
 name order is no answer to "who do I write to". Nothing bounds the name, unlike the mention picker —
 a recipient is an id, and carries no text into the message.
 
@@ -102,14 +101,14 @@ answers the count and that first message. It is **fixed for the visit**, for the
 [group-talk.md](group-talk.md#the-divider-is-a-snapshot-and-the-banner-is-what-it-cannot-draw)
 sets out.
 
-`firstUnread.at` goes out through `ConversationMessageSerializer::instant()`, the same conversion a
+The snapshot's `firstUnread.at` goes out through `ConversationMessageSerializer::instant()`, the same conversion a
 message's `createdAt` takes, because the client compares them directly.
 
 ### Mark-read
 
 `POST /messages/{member}/read` (and `/messages/withdrawn/read`) takes the id of the last message the
 client **rendered**, and the client reports only while it is visible and at the foot of the live
-window.
+window. On the server:
 
 - what moves is a set: every **live** receipt of the viewer's, on a received row of this
   conversation, at or before that position. One statement, so a page's worth of backlog is one write.
@@ -134,7 +133,7 @@ the screen as separate props rather than one number two screens disagree about.
 ## Deleting a conversation
 
 [`DeleteConversation`](../../app/Features/DirectMessage/Actions/DeleteConversation.php) sets
-`*_deleted_at` and `*_purged_at` together on the viewer's own side.
+`*_deleted_at` and `*_purged_at` together on the viewer's side of the rows the conversation shows.
 
 - **Trash and purge move together.** The trash is somewhere to change your mind about one message;
   answering "delete this conversation" by moving all of it there would be answering something else.
@@ -158,6 +157,5 @@ the window state machine, the merge rules, the poll, the divider and mark-read r
 over them, and the rule that folds a run). Tables, queries and serializers
 are each feature's own, and that separation is a contract rather than an accident: a private message
 between two people and a message in a room are the same shape on screen and different things in the
-system. Concretely, a direct message parses no `@mentions` and no `#hashtags` — so it creates no rows
-in any other feature's tables — and the moderation panel does not read one: it covers the site's
-published content, and a private message is not that.
+system. Concretely, a direct message parses no `@mentions` and no `#hashtags`, so it creates no rows
+in any other feature's tables.
