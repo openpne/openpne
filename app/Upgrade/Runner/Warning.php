@@ -8,8 +8,8 @@ use InvalidArgumentException;
 
 /**
  * A warning the run reports: the code is declared on the origin that emits it and registered here,
- * the only place its category is decided (docs/internals/upgrade.md, "Run report"). Count is the
- * number the message prints, in that code's own unit, never summed across codes.
+ * the only place its category is decided. Count is the number the message prints, in that code's
+ * own unit, never summed across codes (docs/internals/upgrade.md, "Run report").
  */
 final class Warning
 {

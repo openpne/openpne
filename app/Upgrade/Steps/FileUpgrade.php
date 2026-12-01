@@ -96,7 +96,7 @@ class FileUpgrade extends UpgradeStep
     /**
      * opUploadFilePlugin recorded a file's owner only in its name, `/m{member_id}/…` or `/c{community_id}/…`
      * (OpenPNE3/plugins/opUploadFilePlugin, api f/upload), so these arms read the id out of the name and come
-     * after every referencing-table arm (docs/internals/upgrade.md, "OpenPNE 3 upload files").
+     * after every referencing-table arm.
      *
      * @return array<string, array{prefix: string, table: string, guard: ?string}> morph alias => name prefix letter, owner table, extra SQL boolean on `named_owner`
      */

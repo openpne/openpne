@@ -13,7 +13,7 @@ use Throwable;
 
 /**
  * Post-walk pass rewriting every migrated OpenPNE 3 template activity into the line and link
- * ActivityTemplateRenderer derives from the source row (docs/internals/upgrade.md, "Post-walk passes").
+ * ActivityTemplateRenderer derives from the source row.
  * A chunk's rewrites commit with its checkpoint (cursor and reason counts), so a crash re-renders a
  * chunk without counting it twice.
  */

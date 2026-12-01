@@ -29,8 +29,8 @@ use Throwable;
 
 /**
  * Walks the steps in registry order, each in its own transaction with its checkpoint, and runs the
- * post-walk passes (docs/internals/upgrade.md, "Checkpoints and resume"); console-free (an output
- * closure) and registry-injectable (tests pass a step subset).
+ * post-walk passes; console-free (an output closure) and registry-injectable (tests pass a step
+ * subset).
  */
 final class UpgradeRunner
 {

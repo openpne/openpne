@@ -4,9 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * See docs/internals/upgrade.md, "Checkpoints and resume".
- */
 class UpgradeState extends Model
 {
     public const STATUS_RUNNING = 'running';

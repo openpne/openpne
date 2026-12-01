@@ -8,10 +8,10 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * Post-walk pass rewriting OpenPNE 3 carrier-emoji codes to Unicode in member-authored text
- * (docs/internals/upgrade.md, "Post-walk passes"); MySQL only (REGEXP, utf8mb4 preflight). Progress
- * is an id cursor, not a draining predicate: unmapped codes stay literal, so the cursor advances past
- * every fetched chunk whether or not a row changed, and restarting from 0 is still idempotent.
+ * Post-walk pass rewriting OpenPNE 3 carrier-emoji codes to Unicode in member-authored text; MySQL
+ * only (REGEXP, utf8mb4 preflight). Progress is an id cursor, not a draining predicate: unmapped
+ * codes stay literal, so the cursor advances past every fetched chunk whether or not a row changed,
+ * and restarting from 0 is still idempotent.
  */
 final class EmojiTransform implements Phase
 {

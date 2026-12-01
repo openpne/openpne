@@ -15,9 +15,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Verifies the live OpenPNE 3 source before the runner writes: a missing core table or column, or a
  * partial optional plugin group, aborts, and a fully absent optional group is created empty so its
- * steps no-op. Introspection goes through
- * information_schema qualified by the source database and prefix, because Schema::hasTable() sees
- * only the connection's own database.
+ * steps no-op. Introspection goes through information_schema qualified by the source database and
+ * prefix, because Schema::hasTable() sees only the connection's own database.
  */
 final class SourcePreflight
 {

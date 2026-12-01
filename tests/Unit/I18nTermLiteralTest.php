@@ -72,7 +72,7 @@ class I18nTermLiteralTest extends TestCase
 
     /**
      * `post_activity` is the posting button's label (a verb on a fresh OpenPNE 3 install), so it can
-     * only ever be the whole string; a noun slot says "%activity% post" (docs/internals/upgrade.md, "Terms").
+     * only ever be the whole string; a noun slot says "%activity% post".
      */
     public function test_post_activity_is_only_ever_the_whole_string(): void
     {

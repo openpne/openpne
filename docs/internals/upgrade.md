@@ -90,7 +90,7 @@ post-release sweep over live sites reads it rather than verify.
 
 The line vocabulary is the operator guide's
 ([upgrading-from-openpne3.md](../upgrading-from-openpne3.md#3-dry-run-and-read-the-report)), and
-`WarningTest` holds every `W_*` constant registered, unique and listed in its table.
+`WarningTest` holds every `W_*` constant registered, unique and listed in the guide's table.
 
 - `RunReport::failureMessage()` drops the SQL and bindings a `QueryException` appends, since
   bindings are member text.
@@ -107,13 +107,13 @@ the parameters carry carrier codes `Announcement` converts.
 ## OpenPNE 3 upload files
 
 opUploadFilePlugin let a member upload any file and paste its `/f/show/{id}.{ext}` link into a body,
-and wrote no owning row; an upload `FileUpgrade` cannot place stays ownerless. The visibility follows OpenPNE 3, where the download required a login and
-nothing else: an upload is readable by any signed-in member the owner does not block, as is an
-OpenPNE 3 `member_image` row that was not the primary. Deleting the member deletes such files, where
-OpenPNE 3 kept serving an upload after its owner withdrew. The ownerless uploads, and the remains
-of deleted diaries, activities and banners that arrive the same way, are what
-`openpne:prune-ownerless-files` collects ([file-storage.md](file-storage.md#ownerless-files)), admin
-images aside.
+and wrote no owning row; an upload `FileUpgrade` cannot place stays ownerless. The visibility
+follows OpenPNE 3, where the download required a login and nothing else: an upload is readable by
+any signed-in member the owner does not block, as is an OpenPNE 3 `member_image` row that was not
+the primary. Deleting the member deletes such files, where OpenPNE 3 kept serving an upload after
+its owner withdrew. The ownerless uploads, and the remains of deleted diaries, activities and
+banners that arrive the same way, are what `openpne:prune-ownerless-files` collects
+([file-storage.md](file-storage.md#ownerless-files)), admin images aside.
 
 ## file_bin
 
@@ -121,7 +121,9 @@ OpenPNE 3 stores upload bytes in `file_bin`, one row per `file` row; a count mis
 `FileBinMigration::preflight()`. The bytes are never copied: `FileUpgrade` keeps `file.id`, so the
 migration re-points the `file_bin.file_id` FK from `file` onto `files`. A `--source-prefix` /
 `--source-database` run first RENAMEs the source `file_bin` onto the app's (an `.ibd` move).
-`snapshot()` records `MAX(file.id)` as the bound for a post-switchover rollback.
+`snapshot()` records `MAX(file.id)` as the bound for a post-switchover rollback. The move and the
+rewire are DDL, which MySQL commits on its own, so they resume from `information_schema` state rather
+than from a checkpoint committed with them.
 
 The FK is added with `foreign_key_checks` off and `ALGORITHM=INPLACE`: MySQL then changes metadata
 only, where with checks on it rebuilds the whole table (COPY: every BLOB rewritten once, and a zero

@@ -8,8 +8,8 @@ use App\Models\GroupTopic;
 use Closure;
 
 /**
- * Every thread's `bumped_at` must equal its definition. The definition is the whole truth, so no checkpoint is consulted: a site migrated before the pass
- * existed verifies on its rows alone.
+ * Every thread's `bumped_at` must equal its definition. The definition is the whole truth, so no
+ * checkpoint is consulted: a site migrated before the pass existed verifies on its rows alone.
  */
 final class BoardBumpCheck
 {

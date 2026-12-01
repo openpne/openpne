@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Counts the opUploadFilePlugin files (`/m…/` or `/c…/` names) no owner arm claims, so the operator
- * learns before the walk which old body links will answer 404. A WARN, not an abort: the rows migrate ownerless like any other unclaimed file.
+ * learns before the walk which old body links will answer 404. A WARN, not an abort: the rows
+ * migrate ownerless like any other unclaimed file.
  */
 final class UploadFileOwnerPreflight
 {

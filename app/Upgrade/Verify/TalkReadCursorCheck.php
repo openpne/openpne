@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  * Re-checks the backfill without trusting its checkpoint: in a group with migrated messages, each
  * membership must sit at or past the latest migrated `(created_at, id)` tuple and name a message
  * (`talk_read_message_id <> 0`). Only a join's snapshot or an advance() writes a message id, so the
- * schema default `(now, 0)` fails whatever its stamp (docs/internals/upgrade.md, "Verify").
+ * schema default `(now, 0)` fails whatever its stamp.
  */
 final class TalkReadCursorCheck
 {
