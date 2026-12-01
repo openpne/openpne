@@ -1,7 +1,7 @@
 # Ordering and paging
 
-Every list a member scrolls is ordered by one **axis** — posting time, last activity, a place
-inside its parent, an event's date, or a score — and cut into pages one way. This page is the
+Every list a member scrolls is ordered by one **axis** — posting time, last activity, a place inside its
+parent, an event's date, or a score followed by `id` — and cut into pages one way. This page is the
 rule; the feature documents record how each list applies it.
 
 ## Axes
@@ -41,8 +41,7 @@ mailbox on the box's own time column and row id. A link that walked `id` while t
 
 A **stream** — newest first, growing while it is read, consumed by scrolling — pages by keyset: the
 client names the row it has and asks for what lies beyond it, so a row posted meanwhile shifts nothing.
-An **archive** — a list a reader jumps into by page number — pages by OFFSET. Which lists are streams is
-decided list by list in the feature documents.
+An **archive** — a list a reader jumps into by page number — pages by OFFSET.
 
 The keyset comparison is written out, SQLite having no row-value comparison, and a stream writes it
 as `t <= ? AND (t < ? OR id < ?)`: SQLite cannot see that the two bound times are equal, so the
@@ -53,15 +52,15 @@ position rather than a permission; the id is the row's primary key, an integer o
 is the ATOM form the server emitted, to the second as the time columns are, normalized to the site
 timezone on parse, and a URL carries the whole cursor percent-encoded as a query value.
 
-Feeds share one implementation, `App\Support\Stream`. The query handed in carries the list's own scope,
-visibility and ownership included. The Modern component keeps the URL at the head (`preserveUrl`), so a
-reload or a shared link starts there; a stream that wrote its cursor into the URL would also collide
-with a second one on the page, so a page holds one stream. The Classic pager of a stream offers "next"
-as the older page and "previous" as the head, never the page before: a stream is read from its head, and
-a position in it is the cursor, not a page number. Every cursor page, rows or none, offers the way back
-to the head on both surfaces, and one whose rows are gone since says there is nothing older rather than
-calling the stream empty. Group talk and direct-message conversations keep their own cursors: they page
-in both directions and around an anchor, which a feed never does.
+Feeds share one implementation, `App\Support\Stream`. The query handed to `StreamQuery::older` carries
+the list's own scope, visibility and ownership included. The Modern component keeps the URL at the head
+(`preserveUrl`), so a reload or a shared link starts there; a stream that wrote its cursor into the URL
+would also collide with a second one on the page, so a page holds one stream. The Classic pager of a
+stream offers "next" as the older page and "previous" as the head, never the page before: a stream is
+read from its head, and a position in it is the cursor, not a page number. Every cursor page, rows or
+none, offers the way back to the head on both surfaces, and one whose rows are gone since says there is
+nothing older rather than calling the stream empty. Group talk and direct-message conversations keep
+their own cursors: they page in both directions and around an anchor, which a feed never does.
 
 Three client contracts follow from Inertia's data manager keeping the next cursor in its own state,
 which it drops only for a prop the request named in `reset`, a header only the client can send. The
@@ -96,6 +95,11 @@ over every visible row to a few index reads (its OFFSET count still scans the ta
 search whose hits are sparse or absent walks the whole axis index looking for them and runs slower than
 the table scan it replaced (measured on MySQL 8.4 at 200k diaries: the feed 134 ms → 1.5 ms, a six-hit
 search 0.23 s → 0.35 s). The feed is every member's page; the sparse search is the price.
+
+The boards also carry a per-group posting-time axis, `(group_id, created_at, id)`, which no list pages
+along: a group's latest photos read it, and it keeps MySQL off the site-wide index for that LIMIT
+(measured: 2.6 ms → 45 ms without it at 50k topics). `group_events` carries `(open_date, id)` for the
+upcoming calendar, a window over the event date.
 
 A window query that groups its rows joins any other count per room rather than correlating it per
 row: when MySQL sorts the range scan's rows for GROUP BY it evaluates a correlated projection once
@@ -162,7 +166,7 @@ per query. Such a list also pins its `order by` clause through the query log
 engines.
 
 [`TimeOrderTiebreakTest`](../../tests/Feature/Architecture/TimeOrderTiebreakTest.php) requires a
-unique-key tiebreak after every literal time-column order in `app/`. The guard sees the width of the
-code base and no deeper than one chain: an order built from a variable, spread across statements, or
-written inside a raw select's window clause, is invisible to it, and every stream and paged list also
-pins its SQL as above.
+unique-key tiebreak after every literal time-column order in `app/`, except one on a column unique in
+its own query, which it lists per line with its reason. The guard sees the width of the code base and no
+deeper than one chain: an order built from a variable, spread across statements, or written inside a raw
+select's window clause, is invisible to it, and every stream and paged list also pins its SQL as above.
