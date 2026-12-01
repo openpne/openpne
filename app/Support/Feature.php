@@ -7,10 +7,8 @@ namespace App\Support;
 use App\Services\SnsSettingService;
 
 /**
- * The closed registry of admin-togglable feature units
- * (docs/internals/feature-toggles.md, "Feature toggles"). Switching a unit off is a gate, never a
- * data operation: its rows stay and switching it back on restores it intact (OpenPNE 3
- * `plugin.is_enabled`).
+ * The closed registry of admin-togglable feature units. Switching a unit off is a gate, never a data
+ * operation: its rows stay and switching it back on restores it intact (OpenPNE 3 `plugin.is_enabled`).
  */
 enum Feature: string
 {

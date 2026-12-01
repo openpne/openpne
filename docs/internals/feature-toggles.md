@@ -7,19 +7,10 @@ the same semantics in one registry, the cases of [`App\Support\Feature`](../../a
 ## Storage
 
 Each unit's flag is an `sns_settings` row, declared as a
-[`SnsSettingKey`](../../app/Support/SnsSettingKey.php) in the `Features` group and switched on
+[`SnsSettingKey`](../../app/Support/SnsSettingKey.php) in the `Features` group and toggled on
 [`FeatureSettings`](../../app/Filament/Pages/FeatureSettings.php).
 
-**An absent row means enabled**, mirroring OpenPNE 3's lazy `plugin` rows: an install that never
-opened the settings page runs every feature. Decoding is deliberately **fail-open** — only an explicit `'0'` disables — because
-this is an availability switch: a malformed value must not black out a module and strand its
-content. The security keys in the same enum fail *closed*, for the opposite reason.
-
-## Dependencies
-
-`groupTopic`, `groupEvent` and `groupTalk` live inside `group` (`Feature::parent()`).
-`Feature::enabled()` is the unit's own flag **and** every ancestor's, so a call site asks for the
-unit alone and does not restate the dependency.
+**An absent row means enabled**, mirroring OpenPNE 3's lazy `plugin` rows.
 
 ## Enforcement
 
@@ -37,14 +28,12 @@ member profiles, and the `/m/*` compat redirects (their canonical target answers
 ## Classic surface
 
 A 404 is the answer of last resort; the Classic screens stop offering the unit in the first place.
-The navigation ([`NavigationService`](../../app/Services/NavigationService.php)) resolves each row's
-target route and drops the row when that route carries the gate of a switched-off unit. The gadgets
-do the same through [`GadgetKind::feature()`](../../app/Gadgets/GadgetKind.php).
+The navigation ([`NavigationService`](../../app/Services/NavigationService.php)) and the gadgets
+([`GadgetKind::feature()`](../../app/Gadgets/GadgetKind.php)) drop what a switched-off unit owns.
 
 ## Modern surface
 
-The Inertia shell shares `enabledFeatures` (`Feature::enabledMap()`), and the screens stop offering a
-switched-off unit.
+The Inertia shell shares `enabledFeatures`, and the screens stop offering a switched-off unit.
 
 **Those checks are presentation only.** A disabled unit's data never enters the Inertia payload:
 the controllers and the cross-feature aggregate queries skip the work and hand the serializers
@@ -94,10 +83,9 @@ neither widened nor rewritten.
 
 What the tier loses is its place in the **pickers** — every audience a *member selects*. No new
 friendship can form, so a form composing new content — a diary, a timeline post, a profile value,
-the age gate — stops offering Friends and the matching rule stops accepting it, both built from one
-option list ([`VisibilityChoices`](../../app/Support/VisibilityChoices.php)). An edit form is the
-exception: it keeps offering the audience its own row already carries, so saving an untouched form
-re-posts Friends instead of clamping the row to Members — the same sticky current
+the age gate — stops offering Friends and the matching rule stops accepting it
+([`VisibilityChoices`](../../app/Support/VisibilityChoices.php)). An edit form keeps a stored
+Friends, the same sticky current
 [`EditProfileFields`](../../app/Features/Profile/Queries/EditProfileFields.php) and
 `AgeVisibility::defaultFor()` hold for a stored value, since the profile form re-posts every audience
 on every save. Where nothing is stored yet the pre-selection clamps to Members **visibly** — the
@@ -111,7 +99,7 @@ the unit is off; reinterpreting it as Members would itself widen an audience nob
 doctrine governs member-selectable audiences only.
 
 What does go is the **friend lenses other features own**, because a lens's purpose *is* the unit.
-Three seams state the dependency where the owning unit is a different one:
+These seams state the dependency declaratively where the owning unit is a different one:
 `FeatureRouteMiddlewarePinTest`'s dependency map (a route needing a second gate),
 [`GadgetKind::dependsOn()`](../../app/Gadgets/GadgetKind.php) (a second unit per context) and
 `NotificationKindDefinition::$dependsOn` (read by `NotificationKind::isAvailable()`, which the
