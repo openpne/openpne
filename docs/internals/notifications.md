@@ -36,8 +36,8 @@ document covers the delivery model around it.
    **a GET writes `read_at`** here — unlike the row-open and the auth screens, which are POSTs so
    that no prefetch can spend them. What a prefetch spends here is a bell number: the domain state
    the row is about is untouched. The Modern chrome sends a link's request on the press
-   ([`press-prefetch.ts`](../../resources/js/lib/press-prefetch.ts)); a page that spends rows on GET
-   must not carry it — a press that turns into a scroll would otherwise mark a landing page read that
+   ([`press-prefetch.ts`](../../resources/js/lib/press-prefetch.ts)) for section tops; a link to a
+   page that spends rows on GET must not carry it — a press that turns into a scroll would otherwise mark a landing page read that
    was never opened. A row that is no longer there — the talk broadcast keeps only the
    row of a room's newest message — returns to the feed rather than erroring; only a row that exists
    but belongs to a switched-off unit is refused. **Returning to the feed re-reads it**: a restore
@@ -200,6 +200,10 @@ nobody), so it does not gate through `via()`. A queued [`BroadcastDiaryPosted`](
 job walks the audience ([`DiaryPostedRecipients`](../../app/Features/Diary/Queries/DiaryPostedRecipients.php))
 in id-ordered chunks; each chunk resolves every recipient's channels from **one** opt-out query over
 the `member_notification_settings` fan-out index (absent-means-on), never a per-recipient cold read.
+[`BroadcastTimelinePosted`](../../app/Jobs/BroadcastTimelinePosted.php),
+[`BroadcastDiaryPosted`](../../app/Jobs/BroadcastDiaryPosted.php) and
+[`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php) load only the opted-out set
+(`optedOut`), which is correct **because their kinds default to true on both channels**.
 The two kinds compose as a union (which realises `dependOnNot`): mailed/fed if `diaryNewPost` is on,
 **or** the recipient is a friend and `diaryNewPostOnlyFriends` is on. Each recipient gets exactly one
 notification carrying its decided channels, so the `database` feed row is never duplicated per channel.
@@ -224,11 +228,7 @@ muted the room. Because the kind's default can be false, the queued
 [`BroadcastGroupMessagePosted`](../../app/Jobs/BroadcastGroupMessagePosted.php) reads each chunk's
 rows in both polarities (`explicit ?? default`) rather than an opted-out set; with both defaults off
 and nobody opted in it exits on two indexed probes without walking the membership, and with someone
-opted in the audience is narrowed to the opt-ins. [`BroadcastTimelinePosted`](../../app/Jobs/BroadcastTimelinePosted.php),
-[`BroadcastDiaryPosted`](../../app/Jobs/BroadcastDiaryPosted.php) and
-[`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php) load only the opted-out set
-(`optedOut`), which is correct **because their kinds default to true on both channels**; a kind whose
-default can be false is read in both polarities. That bound depends on
+opted in the audience is narrowed to the opt-ins. That bound depends on
 `Member::setNotificationSetting` deleting, for a kind and channel whose default is a site setting, a
 row equal to that default rather than storing it, so the rows are genuine opt-ins and not every
 member who ever saved the settings form. It is dispatched with a short delay so a member
@@ -336,7 +336,8 @@ Three switches, at three scopes:
   to enabled.
 - **The device**: a row in `push_subscriptions`, written by `POST /push/subscriptions`. The endpoint
   is the subscription's identity and is unique globally, so re-registering it under another member
-  moves the row. The store is capped per member (`PushSubscriptionController::MAX_DEVICES`), oldest pruned. An endpoint the push
+  moves the row. The store is capped per member
+  (`PushSubscriptionController::MAX_DEVICES`), oldest pruned. An endpoint the push
   service reports as 404/410 is deleted by the package's report handler, so expiry needs no wiring.
   Any other failed send — a 4xx or 5xx status, or a transport failure such as a timeout — is not
   retried; [`LogWebPushFailure`](../../app/Listeners/Notifications/LogWebPushFailure.php) logs it as
