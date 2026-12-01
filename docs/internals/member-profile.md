@@ -71,8 +71,8 @@ The page gate and the field gate are separate: a guest let onto a web-public pag
 
 The guest's Modern page carries only the 180px picture
 ([`MemberPageSerializer::guestPage()`](../../app/Features/Profile/Serializers/MemberPageSerializer.php)).
-That is what the page shows, not a limit on what a guest may fetch: image delivery checks the file,
-not the size.
+That is what the page shows, not a limit on what a guest may fetch: image delivery gates the file,
+not which listed size a viewer asks for.
 
 ## Age (derived from the birthday)
 
