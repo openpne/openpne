@@ -52,7 +52,7 @@ wherever the processor writes it ([`ImageIntake::writesWebp`](../../app/Files/Im
 always under `imgproxy`, under `gd` when the host's libgd was built with it); every other variant
 URL — the 120px square, the canonical (`w_h`, re-encoded but never transcoded), the link-card
 ladders, the avatar squares, everything Classic paints — is in the file's own format. A host whose
-GD cannot write WebP answers a WebP URL with a 404 rather than a refusal it would remember.
+GD cannot write WebP answers a WebP transcode URL with a 404 rather than a refusal it would remember.
 
 For a photograph or a screenshot the WebP rung is lighter by a quarter to most of its size; for a
 one-pixel regular pattern — a screentone, a QR code, dense one-bit text — it is several times
@@ -65,9 +65,9 @@ default build target, Safari 16.4); Classic keeps every picture in its own forma
 ## Drawn when posted
 
 A variant is otherwise drawn by the first request for it, inside that request
-([Drawing once](#drawing-once)). A picture attached through
-[`PostImages`](../../app/Files/PostImages.php) has the still rungs of its ladder drawn by a queued
-job ([`DrawImageVariants`](../../app/Jobs/DrawImageVariants.php)) once the post has committed, so
+([Drawing once](#drawing-once)). A picture attached to a post — the related types
+[`PostImages::LADDER_TYPES`](../../app/Files/PostImages.php) names — has the still rungs of its
+ladder drawn by a queued job ([`DrawImageVariants`](../../app/Jobs/DrawImageVariants.php)) once the post has committed, so
 the members who open it later find them made. The job is not queued under `QUEUE_CONNECTION=sync`,
 `deferred`, `background` or `failover`: the first two would draw in the posting request's own
 process, inside its `max_execution_time` ([runtime.md](runtime.md), "Queue"), the third in a process
@@ -75,8 +75,10 @@ spawned per picture, and the last may fall back to either, so there the first vi
 queued a few seconds ahead, so that a lone worker with nothing waiting takes the post's
 notifications first. It asks `ImageCache` for each rung as a view does and decides nothing about who
 may see the picture; a rung it does not reach is drawn by its first view. The `_a` rungs are left
-to the hero that asks for them, each costing about a canonical. An avatar, a group's picture, a
-banner and a link card's picture are not drawn ahead.
+to the hero that asks for them, each costing about a canonical. The stills are on the cache disk for
+every such picture whether or not anyone asks for them. An avatar, a group's picture, a banner and a
+link card's picture are not drawn ahead, and neither is a picture stored before this ran or under
+another encoder: `openpne:image-cache warm` makes canonicals only.
 
 ## Which placements animate
 
@@ -139,21 +141,24 @@ whose `animated` is true, and 404 otherwise, unknown included — a still served
 keep its ETag after the fact was recorded and stay a still in every browser that saw it.
 
 `openpne:image-cache warm` makes the canonical of every picture that has none — a row imported from
-OpenPNE 3, or one evicted from the cache disk — and records the facts of every row missing them,
-whether a GIF or WebP animates only under a processor that keeps frames; a first view does the same. A picture the processor refuses stays refused until `warm --retry-failed`
+OpenPNE 3, or one evicted from the cache disk — and records the facts of every row missing them; a
+first view does the same. Whether a GIF or WebP animates is recorded only under a processor that
+keeps frames. A picture the processor refuses stays refused until `warm --retry-failed`
 or `rebuild` asks again. `rebuild` discards every derived file of every picture — older encoder
 directories included, which nothing else reclaims — and makes the canonicals afresh; it is for bytes
 that changed under an unchanged key (a GD or libvips update, a damaged cache disk), a quality or
 processor change already being a new key. It discards a picture's files only once the new canonical
 is in hand, and a short streak of refused writes or processor outages ends the run, since a full
-disk would otherwise empty the cache.
+disk would otherwise empty the cache. A row stored under an image type this version does not show
+as a picture (`image/bmp`, which OpenPNE 3's unvalidated API upload could write) is counted as
+unshown and listed.
 
 ## Upload size
 
 Every image upload is held to one per-file cap, [`UploadLimit`](../../app/Files/UploadLimit.php)
 (`OPENPNE_IMAGE_MAX_UPLOAD_KB`). The admin forms upload through Livewire's temporary endpoint before
 Filament validates, so `FilesServiceProvider` sets that endpoint's rule to the same cap; unset,
-Livewire's own limit would silently be the admin cap. That rule is global to Livewire uploads, which
+Livewire's own limit would silently be the admin cap above that size. That rule is global to Livewire uploads, which
 is fine while every one of them is an image.
 
 A stored image has a second pair of caps, [`ImageSourceLimit`](../../app/Files/ImageSourceLimit.php),
@@ -289,10 +294,14 @@ facts, the check for a delete that committed meanwhile) before letting go. A loc
 process ends, a kill included, so no lock has an expiry. No caller of `ImageCache::bytes()` or
 `canonical()` holds a write transaction, the holder's own writes otherwise waiting on it.
 
-A request that finds the lock taken waits, and never takes it. Once the lock is let go, or the holder
-leaves a note that it stored nothing, or its own key appears in the cache, the waiter reads the cache
-and, finding nothing, draws for itself without the lock. The wait is bounded per `ImageCache::bytes()`
-or `canonical()` call — a variant's wait and its canonical's share it — and ends in
+A request that finds the lock taken waits, and never takes it. Lock files are shared across keys, so
+what a waiter acts on is its own key: once the lock is let go, or a holder that stored nothing leaves
+a note naming the waiter's key, the waiter reads the cache and, finding nothing, draws for itself
+without the lock. It also re-reads its own key from the cache while it waits, so a holder of another
+key is not waited out once this one is placed; while its key is still missing, holders of other keys
+taking turns on the file can keep it waiting until the deadline. The wait is bounded from the first
+miss of an `ImageCache::bytes()` or `canonical()` call — a variant's wait and its canonical's share
+it — and ends in
 `ImageDrawBusyException`, an `ImageProcessorUnavailableException`: a 503 with `Retry-After: 30` to a
 viewer, a stop to `DrawImageVariants`, a tool error to MCP, the default icon from `AppIcon`. It bounds
 the wait, not the answer: a holder draws for as long as it takes.
@@ -353,8 +362,9 @@ are unchanged.
 member signed in on the member realm with a session and `FilePolicy` lets that member view the file
 now — so not for a guest, the admin realm or a token request. This check matters: pages draw URLs for
 files their viewer may not see (the avatar of someone who blocks them) and rely on the route to refuse
-them. A serializer hands the policy the owner rows it already holds (`FileOwners`), so signing adds a
-fixed number of queries to a page. Code that runs with that member still set, a queued job run inline
+them. A serializer hands the policy the owner rows it already holds (`FileOwners::note()`), so signing
+adds a fixed number of queries to its page; a surface that draws a file whose owner it has not noted
+gains at least one read an owner. Code that runs with that member still set, a queued job run inline
 included, signs as the page would. The admin panel draws a member's file only through its raw route
 (`AdminFileController`), which the administrator gate guards instead of `FilePolicy`.
 
