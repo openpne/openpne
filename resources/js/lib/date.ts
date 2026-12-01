@@ -1,6 +1,6 @@
 // An instant (offset-bearing ISO) and a civil date (`Y-m-d`) are different types here: reading a
-// civil date as an instant shifts it a day west of UTC (docs/internals/datetime.md, "Key
-// invariants").
+// civil date as an instant shifts it a day west of UTC (docs/internals/datetime.md,
+// "Shapes").
 
 const UTC = 'UTC';
 const CIVIL_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -206,7 +206,7 @@ export function relativeParts(
 
 /**
  * The instant this stamp's text stops being true, or null when the next change is a site-day boundary
- * the shared clock already waits on (docs/internals/datetime.md, "Key invariants").
+ * the shared clock already waits on (docs/internals/datetime.md, "Re-reading the clock").
  */
 export function relativeDeadline(iso: string, timeZone: string, now: Date = new Date()): number | null {
     const bucket = relativeBucket(iso, timeZone, now);
@@ -282,7 +282,7 @@ function siteDayNumber(date: Date, timeZone: string): number {
 
 /**
  * Searched for rather than calculated, because neither shortcut survives a DST transition
- * (docs/internals/datetime.md, "Key invariants").
+ * (docs/internals/datetime.md, "Re-reading the clock").
  */
 export function msUntilNextSiteDay(now: Date, timeZone: string): number {
     const today = siteDayKey(now, timeZone);

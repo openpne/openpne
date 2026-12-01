@@ -23,82 +23,81 @@ screens do not move under them.
    or finding their way back through a conversation. Not on a list row, whose reader is only telling it
    from the rows around it.
 
+Every boundary — "today", "this year" — is the site's, not the viewer's, so one row reads the same for
+every reader wherever they are.
+
 ## Shapes
 
-| Shape | Japanese | Used for |
-|-------|----------|----------|
-| `absolute` | `2026年8月10日 00:05` | The one thing a page is about — a diary entry, a topic, an event, a timeline post. It gets linked to and read out of context, so the year stays. |
-| `listStamp` | today `00:05` · this year `8月10日` · older `2025年12月31日` | A row whose reader is placing it on a calendar: diary and topic lists, the message inbox, community activity. |
-| `relative` | `たったいま` · `3分前` · `5時間前` · `2日前`, then `listStamp` | A row whose reader is asking what is new: notifications, timeline posts and replies, comments. |
-| `clockTime` | `00:05` | A message in a conversation, whose day is named by the heading above it rather than by the row. |
-| civil date | `2026年8月10日`, with weekday `2026年8月10日(月)` | A calendar day with no instant behind it. Wherever an event's own dates appear they appear with the weekday, so the same datum never shows in two shapes; the issue pages' event rows are the one exception and take the month-day below. |
-| civil month-day, day span | `11月17日(火)` · `11月12日〜18日` | A heading line naming a day or a run of days — the issue pages' band, event rows, day steps and day blocks. The month is the short one (`Tue, Nov 17`), the year follows rule 3, and the second end of a run inside one month of this year is its day alone. An event row is a line in a week-ahead list rather than the event's own page, so its year follows rule 3 too. |
+Which shape a stamp takes follows from what its reader is doing:
 
-Every shape of an instant but `absolute` carries the full value as a `title`; `absolute` does not,
-since it already names the day and the minute and a title differing only in seconds is noise. A
-civil date or month-day carries none.
+- **`absolute`** — the one thing a page is about (a diary entry, a topic, an event, a timeline post).
+  It gets linked to and read out of context, so the year stays.
+- **`listStamp`** — a row whose reader is placing it on a calendar: diary and topic lists, the message
+  inbox, group activity.
+- **`relative`** — a row whose reader is asking what is new: notifications, timeline posts and replies,
+  comments.
+- **`clockTime`** — a message in a conversation, whose day is named by the heading above it.
+- **A civil date** is a calendar day with no instant behind it. Wherever an event's own dates appear
+  they carry the weekday, so the same datum never shows in two shapes; the issue pages' event rows are
+  the one exception, being lines in a week-ahead list rather than the event's own page, and take the
+  month-day with its year by rule 3.
+
+Instants and civil dates are different types with different components (`<Timestamp>`, `<CivilDate>`):
+rendering a civil date as an instant shifts it a day for viewers west of the site. Every shape of an
+instant but `absolute` carries the full value as a `title`; `absolute` already names the day and the
+minute, and a title differing only in seconds is noise.
 
 ### A conversation
 
-A conversation is the one place a date is split across two elements. The rows of a day sit under a
-**date heading** — `今日`, `昨日`, then the day written out with its weekday (`8月12日(水)`,
-`2025年12月31日(水)`) — and each row carries `clockTime` alone. That is rule 4 taken as far as it goes:
-the day is one unit of meaning and it is said once for the stretch it covers, so a row is left with
-only the part that tells it from the row above.
-
-**The heading carries the weekday**, which no shape of an instant in the table above does. Rule 6 is why: a reader
-scrolling back through a conversation is placing the day in their own week. It costs nothing per row,
-because the day is said once for the whole run under the heading. Today and yesterday stay words —
-`今日` is a more precise answer than a weekday, not a less precise one.
-
-**The year follows rule 3**, so a heading in the current year reads `8月12日(水)` and an older one
-`2025年12月31日(水)`. An event's civil date carries its year wherever the event itself is shown, because
-planning crosses years; the two are different questions about the same-looking value.
-
+A conversation is the one place a date is split across two elements: the rows of a day sit under a
+date heading — `今日`, `昨日`, then the day with its weekday — and each row carries `clockTime` alone.
+That is rule 4 taken as far as it goes: the day is said once for the stretch it covers. The heading
+carries the weekday by rule 6, which costs nothing per row, and its year follows rule 3; an event's
+civil date carries its year wherever the event itself is shown, because planning crosses years.
 
 `clockTime` rather than `listStamp`, whose today branch renders the same string: a list stamp's shape
 depends on the clock, so a conversation left open across the site's midnight would see every row turn
-from `00:05` into `8月12日` — the shared day clock in invariant 3 exists to do exactly that. A
-conversation's rows are placed by their heading and never change shape.
+from `00:05` into `8月12日`. A conversation's rows are placed by their heading and never change shape.
 
 ### How long ago
 
-```
-under a minute   たったいま
-under an hour    N分前
-under a day      N時間前
-under a week     N日前
-beyond that      the listStamp shape
-```
-
-Two things about that are deliberate:
+`relative` reads "just now", then minutes, hours and days, and past a week falls back to the `listStamp`
+shape. Two things about that are deliberate:
 
 - **Days are calendar days on the site's clock, not elapsed time divided by 24.** Saturday 11:00 read on
   Monday 10:00 is 47 hours; floor division calls that one day ago, but Saturday is two days before
   Monday. Hours below a day stay on elapsed time, so yesterday 23:00 read at 01:00 is still `2時間前`.
-  Where the two disagree — a day longer than 24 hours, so still the same date after 24 hours elapsed —
-  hours win and read `24時間前`, because `0日前` is not a reading of anything.
 - **One unit, no "about".** `3日4時間前` and `約3時間前` both say less than `3日前` does.
 
 A week is where it stops. Past that the reader is no longer placing the row against now, and a count of
 days becomes work to decode rather than a shortcut.
 
 The Classic timeline is the one exception, because it keeps what OpenPNE 3 showed: `jquery.timeago`'s
-ladder and words (1分前 … N年前, no cap), counted in the browser by
-[`classic-timeago.js`](../../public/js/classic-timeago.js) from a `data-datetime` and counted again
-each minute. Without the script the absolute datetime stands — it is the span's text and its title.
+ladder and words, with no cap ([`classic-timeago.js`](../../public/js/classic-timeago.js)).
 
-**That title is a convenience with no contract on it.** `title` on a non-interactive element reaches
-neither the keyboard nor assistive technology, so nothing may depend on it.
+Neither an abbreviated nor a relative stamp withholds anything a reader needs, so the hover title,
+which reaches neither the keyboard nor assistive technology, carries no contract: in a time-ordered
+list the stamp's position already says what it leaves out, and `relative` only ever replaces a date
+less than a week old.
 
-Which is fine here, because neither shape withholds anything: **in a time-ordered list the abbreviated
-stamp is the whole content.** The reader's task is to place a row relative to the others, and what the
-stamp leaves out is what their position in the list already tells them. `dateTime` carries the exact
-instant for machines. Nobody — hovering or not — needs the second a row was written.
+## Re-reading the clock
 
-`relative` is the same call taken one step further, and the window is what makes it safe: it only ever
-replaces a date that is less than a week old, and past a week the date comes back. Reaching for the
-exact day of something from three days ago is not a task the design owes a keyboard path.
+A shape that depends on the clock re-reads it, on two timers with different shapes.
+
+- **The site's day boundary is shared** (`use-site-day.ts`), since every stamp crosses it at the same
+  instant. The next boundary is found by bisection rather than arithmetic, because neither shortcut
+  survives a DST transition: counting the remaining wall-clock seconds out of 86400 lands an hour late
+  on a 23-hour day, and converting the next local `00:00` to an instant fails where that wall time does
+  not exist at all (in America/Santiago on 2026-09-06 the clock goes 23:59 → 01:00). What is always
+  well defined is the first instant whose site date differs from now's, so that is what is bracketed
+  and bisected.
+- **A relative stamp's own boundary is per stamp** (`use-relative-refresh.ts`), because each one
+  reaches its next minute or hour at its own moment. Only the one boundary ahead is armed, so a list
+  fires each timer once rather than everything waking on a common tick; nothing past a day is armed,
+  as the day clock has it.
+
+What the component hands the hook is a deadline, not a delay: a delay measured after commit can
+straddle a boundary the text has already crossed, and the timer then waits for the next one.
 
 ## Admin
 
@@ -112,43 +111,9 @@ scans and compares rows, and `2026-08-10 09:05` lines up in a column where `2026
 The two rules the member surface sets still hold — no seconds, and a civil date never grows a time.
 
 **No relative time anywhere in admin.** "3 days ago" cannot be filtered by period or compared between
-two rows, which is most of what an operator does with a timestamp. Cloudscape names the same reason.
+two rows, which is most of what an operator does with a timestamp.
 
 The format is Filament's panel-wide default (`AdminPanelProvider::boot`), not an argument per column, so
 a screen added later inherits it; a column passing its own is a test failure. Timezone needs no wiring —
 Filament resolves it through `FilamentTimezone`, which falls back to `config('app.timezone')`, the same
 site clock the member surfaces render in.
-
-## Key invariants
-
-1. **Instants and civil dates are different types with different components.** `<Timestamp>` takes an
-   offset-bearing ISO; `<CivilDate>` takes `Y-m-d`. Rendering a civil date as an instant shifts it a
-   day for viewers west of the site, so the two are separate rather than one component with a flag,
-   and a value handed to the wrong one renders verbatim rather than shifted. A conversation's date
-   heading is the third element that emits a civil date, and has to be its own: it derives the day
-   from an instant, and its visible text is `今日` where the machine value stays that day.
-2. **Every boundary is the site's, not the viewer's.** "Today" and "this year" are computed on the
-   site's calendar, so one row reads the same for every reader wherever they are.
-3. **A shape that depends on the clock re-reads it**, on two timers with different shapes.
-   - **The site's day boundary is shared.** One timer per page (`use-site-day.ts`) wakes at the site's
-     next midnight and on return to a backgrounded tab, whose timers are throttled or suspended. It is
-     what turns today's `00:05` into `8月10日`, last year's rows into dated ones, and `6日前` into a
-     date. Shared because every stamp crosses that boundary at the same instant. That next boundary is
-     found by bisection rather than arithmetic, because neither shortcut survives a DST transition:
-     counting the remaining wall-clock seconds out of 86400 lands an hour late on a 23-hour day, and
-     converting the next local `00:00` to an instant fails where that wall time does not exist at all
-     (in America/Santiago on 2026-09-06 the clock goes 23:59 → 01:00). What is always well defined is
-     the first instant whose site date differs from now's, so that is what is bracketed and bisected.
-   - **A relative stamp's own boundary is per stamp** (`use-relative-refresh.ts`), because each one
-     reaches its next minute or hour at its own moment. Only the one boundary ahead is armed, so a
-     twenty-row list holds twenty pending timers and fires each once, rather than everything waking on a
-     common tick. Nothing is armed for the other presets, and nothing past a day — the day clock has it.
-
-   Two details keep those two honest. The component reads the clock **once** per render and uses that
-   one reading for the text and for the boundary: two readings can straddle a boundary, and then the
-   timer waits for the one *after* the text has already changed. And what it hands the hook is a
-   **deadline, not a delay** — a delay measured after commit has the same problem, so the hook arms
-   `deadline - now` and refreshes immediately when that has already gone by.
-4. **Formatting lives in one module.** eslint keeps `Intl` and `toLocale*` inside
-   `resources/js/lib/date.ts` and the raw formatters importable only by `useDateFormat`, so a new call
-   site cannot reintroduce per-viewer drift.
