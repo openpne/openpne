@@ -11,8 +11,8 @@ container environment. `OPENPNE_ENV_PATH` must not be set inside `.env` — it i
 
 Stored bytes are never served from a bare disk URL: every file, thumbnail and the custom stylesheet
 streams through the app, so an install never needs `storage:link` and the storage path can live
-anywhere `LARAVEL_STORAGE_PATH` points. What `public/index.php` answers before the autoloader
-(maintenance mode, the image fast path) finds its files under the same `LARAVEL_STORAGE_PATH`.
+anywhere `LARAVEL_STORAGE_PATH` points, and the image fast path, which `public/index.php` answers
+before the autoloader, finds its files under the same `LARAVEL_STORAGE_PATH`.
 
 ## Migrations and maintenance mode
 
@@ -27,9 +27,9 @@ An AI client that signs in rather than pasting a token ([mcp.md](mcp.md), "Signi
 client") needs the site to hold an RSA pair. `php artisan passport:keys` writes
 `storage/oauth-private.key` and `storage/oauth-public.key` (so `LARAVEL_STORAGE_PATH` relocates
 them with the rest); `PASSPORT_PRIVATE_KEY` and `PASSPORT_PUBLIC_KEY` carry the same pair in the
-environment instead. Whether the OAuth routes exist is decided when the routes load, so a cached
-route table is rebuilt after the keys change. Replacing the pair ends every access token at once;
-clients recover by refreshing.
+environment instead. Whether the OAuth routes exist (`PassportKeys::present()`) is decided when the
+routes load, so a cached route table is rebuilt after the keys change. Replacing the pair ends every
+access token at once; clients recover by refreshing.
 
 ## Site timezone
 
@@ -88,7 +88,8 @@ database that already mixed them needs a re-import, not a conversion.
 
 The app almost always runs behind a reverse proxy. `TRUSTED_PROXIES` (a proxy IP/CIDR list or `*`,
 empty = trust none) makes `$request->ip()` and the HTTPS check read `X-Forwarded-For`/`-Proto`
-([`bootstrap/app.php`](../../bootstrap/app.php), [`config/trustedproxy.php`](../../config/trustedproxy.php)).
+([`bootstrap/app.php`](../../bootstrap/app.php),
+[`config/trustedproxy.php`](../../config/trustedproxy.php)).
 
 Why this matters, not just hardening:
 
@@ -246,8 +247,10 @@ is restarted by `queue:restart` after a deploy). A host that cannot keep one run
 sent**, out of the member's wait. Each deferred job runs on its own and a failure is logged, not
 retried and not kept in `failed_jobs`; the jobs of a request that failed (a 4xx or 5xx, even after
 its writes committed) are dropped with it, and a job queued by a console command runs only when the
-command exits with 0. A proxy that strips the `Content-Length` that `DeclareContentLength` adds, or
-a compressing module that recomputes it, keeps the client waiting for that work. A web request that
+command exits with 0. Under mod_php the client waits for that work unless the response declares its
+length, which `DeclareContentLength` adds to a response with a string body (a streamed or file reply
+is not covered); a proxy that strips the header, or a compressing module that recomputes it, puts
+that wait back. A web request that
 runs an artisan command in-process drops the jobs queued before it, and `max_execution_time` counts
 the deferred work with the request: a timeout there is fatal and takes the remaining jobs with it.
 
@@ -279,10 +282,11 @@ goes on from the first step not yet done. A database **holds a site** when `memb
 
 1. **A new `.env` is written only where none exists**, and not for a database that holds a site. An
    `APP_URL` other than `https://` and a host with nothing after it is refused, as the Modern pages
-   link from the root of the host. `TRUSTED_PROXIES` is written only as the operator types it, never
-   taken from what the web check saw.
-2. **The cron line and the SQLite backup line it prints name PHP by `PHP_BINARY`**, except where that path
-   holds the patch release, which a host's update can take away
+   link from the root of the host. The later writes are `APP_KEY` and `TRUSTED_PROXIES`, each only
+   while `.env` holds it empty, the second as the operator types it, never taken from what the web
+   check saw.
+2. **The cron line and the SQLite backup line it prints name PHP by `PHP_BINARY`**, except where
+   that path holds the patch release, which a host's update can take away
    ([`PhpCommand`](../../app/SiteCheck/PhpCommand.php)). A `mysqldump` that is MariaDB's is named by
    the `mariadb-dump` on PATH that is the same file, as MariaDB's tool called `mysqldump` warns at
    every run ([`BackupTools`](../../app/SiteCheck/BackupTools.php)). `openpne:check` names both the

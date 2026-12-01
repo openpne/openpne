@@ -6,7 +6,6 @@ namespace App\Database;
 
 use Illuminate\Support\Str;
 
-/** See docs/internals/runtime.md, "Database server". */
 final readonly class DatabaseServer
 {
     public const MARIADB_MINIMUM = '10.11';
