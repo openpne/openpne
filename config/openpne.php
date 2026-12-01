@@ -116,7 +116,7 @@ return [
     | has no row and resolves to this — modern_only, since a new OpenPNE 4 site has no
     | Classic heritage. The OpenPNE 3 -> 4 upgrade instead writes a classic_default row
     | so a migrated site keeps its Classic look. Change a live site with
-    | `php artisan openpne:surface-mode`. See docs/internals/classic-compatibility.md.
+    | `php artisan openpne:surface-mode`. See docs/internals/feature-modules.md, "Surface selection".
     |
     */
 
