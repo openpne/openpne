@@ -23,19 +23,9 @@ to remember — sweeping it would let a deleted-and-reposted item lead the page 
 An issue has no viewer. It is one page, the same for everybody, so the only content it may carry is
 content **every signed-in member may read**. Each source answers that with the rule its own feature
 already uses, minus the per-viewer half (a block is a relation between two members, and the publisher
-is neither of them — the page applies the reader's blocks when it resolves the row).
-
-| Source | Eligible when | Score |
-|---|---|---|
-| [`TimelinePost`](../../app/Models/TimelinePost.php) | top-level (`in_reply_to_id` null) and `visibility <= Members` — [`TimelineFeedScope::applyMembersOnly`](../../app/Features/Timeline/TimelineFeedScope.php) | replies |
-| [`Diary`](../../app/Models/Diary.php) | `visibility <= Members` — [`DiaryVisibilityScope::applyFeed`](../../app/Features/Diary/DiaryVisibilityScope.php) | comments |
-| [`GroupTopic`](../../app/Models/GroupTopic.php) | its group's `topic_read_access` is `Everyone` | comments |
-| [`GroupEvent`](../../app/Models/GroupEvent.php) | same | comments + RSVPs |
-| talk burst | the group's `topic_read_access` is `Everyone`, and a message in the window — one is enough, the score ranks rooms rather than admitting them | messages + authors + reactions |
-| [`Member`](../../app/Models/Member.php) | joined in the window | — |
-| [`Group`](../../app/Models/Group.php) | founded in the window | — |
-
-Two of those rows are worth stating plainly.
+is neither of them — the page applies the reader's blocks when it resolves the row). Each source's
+rule and score are its `*Candidates` query in
+[`app/Features/Home/Queries`](../../app/Features/Home/Queries).
 
 **An event scores its RSVPs as well as its comments**, because a gathering draws interest in two ways
 and one of them is silent: fifty people signing up without saying a word is the bigger news.
@@ -75,9 +65,6 @@ second short of a day; so the scheduled window closes on the last 06:00 at or be
 `published_at` is always a boundary. A run by hand at 18:00 therefore publishes the same issue the
 schedule would have — the day that closed at 06:00 — and finds it already published if the schedule
 ran; what has happened since waits for the next issue.
-
-Idempotency is unchanged and still reads "one issue per `issue_date`": the publisher looks for that
-day before planning, and the unique settles a race.
 
 The page reads the same rule twice more. Its band names the days **what this reader is shown was
 born on** — one day usually, a range when the stories, talk, newcomers and groups it shows span
@@ -136,18 +123,16 @@ The calendar is soonest-first and runs from the **publish day's own midnight** t
 day's own events — and an event today is still ahead of the reader, whose join window runs to the day
 after it ([`GroupEvent::isClosed`](../../app/Models/GroupEvent.php)).
 
-An operator may **pin** one story to the lead. A pin ignores the window and the ledger — that is what
-pinning is for — but not eligibility: it must exist, its unit must be on, and every member must be
-able to read it, or it is dropped and the plan reports it. The algorithmic stories shift down under
+[`PublishHomeIssue`](../../app/Features/Home/Actions/PublishHomeIssue.php) takes one story to **pin** to the lead.
+A pin ignores the window and the ledger — that is what pinning is for — but
+not eligibility: it must exist, its unit must be on, and every member must be able to read it, or it is dropped and the plan reports it. The algorithmic stories shift down under
 it, the cap still holds, and a pin the algorithm also chose is not featured twice.
 
 ## Frozen stats are provenance
 
 `score` and `stats` record why a row outranked another on the night it was chosen. They are **never
 displayed and never re-read as current truth** — the page reads live counts from the source, like
-every other screen. The shape follows the source: `{replies}`, `{comments, images}`, `{comments}`,
-`{comments, participants}`, `{messages, authors, reactions, since, until}` for a burst, `{}` for a
-member, `{members}` for a group.
+every other screen.
 
 A talk burst stores no message id at all, only the window it describes. The page re-resolves the
 stretch live through [`TalkSampleDigest`](../../app/Features/GroupTalk/Queries/TalkSampleDigest.php),
@@ -184,9 +169,7 @@ first. Whichever arrives, the loser answers with the issue the winner published,
 with no issue for the day stays loud.
 
 `--date=YYYY-MM-DD` publishes a past day from **its own** window — `(D 06:00, D+1 06:00]`, with
-`published_at` at the end of it — rather than chaining from the last issue. It refuses a day that is
-not over (today included: today's 06:00 boundary lies ahead), a day that already has an issue, and a
-date that is not one, each with a non-zero exit so a script can read the answer. It also refuses a day
+`published_at` at the end of it — rather than chaining from the last issue. It refuses a day
 already inside a published issue's window: a backfill names every day it wants, so it cannot re-report
 a stretch an issue already covers — and a chained window is as long as the gap it closed, the first
 one a week. `--dry-run` reports what an issue would hold without writing it, with or without a date.
@@ -286,9 +269,7 @@ day: before 06:00 the latest issue is two calendar days back. A past day's page 
 section, as its month is: the section's name is the `h1`, and the band names the days alone under it.
 That name opens the month below the band, each day with an issue a link to it, the day being read
 marked and the month page at its foot. The mark is on the issue's date, which the band's days can stop
-short of, as on the month page; the month is one read of its issues' dates. Below the stories come
-the talk rooms, a card each, then upcoming events, newcomers and new groups, each a panel named by its title. The foot repeats the steps either side, links the month in the
-calendar, and ends in the colophon; there is no line calling an issue stale.
+short of, as on the month page; the month is one read of its issues' dates.
 
 **Each block is one link**, stretched over the whole block ([`stretchedLink`](../../resources/js/components/ui/surface.tsx))
 and named by its headline, so nothing inside it may be a link of its own: a byline names rather than
@@ -401,13 +382,3 @@ rather than as a query.
 
 A month's pager moves to the nearest month that has an issue. A month with none still renders when it
 lies between two that do; before the first issue's month and after the last there is no page.
-
-## Later
-
-- **The pin as an admin setting.** The publisher already takes one; nothing writes it yet.
-- **A per-viewer catch-up cursor**, so a member returning after a week sees which issues are new to
-  them. A copied-value column with no foreign key, the shape `group_members.talk_read_*` already
-  uses ([group-talk.md](group-talk.md)) — not a [`PreferenceKey`](member-preferences.md), which is
-  for choices a member makes rather than a position they leave behind.
-- **Birthdays**, which are a calendar band with a privacy question of their own.
-- **A photo of the day**, once picture eligibility can be answered per file rather than per post.
