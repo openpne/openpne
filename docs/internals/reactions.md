@@ -40,11 +40,13 @@ and a content found gone (`ReactionRefused`) becomes the surface's usual 404.
 
 The order is **member → container → content**: the reactor's own member row, shared
 ([`ReactorLock`](../../app/Features/Reactions/ReactorLock.php)), then the surface's container row,
-then the content re-read under it. The container is the group row for talk, the thread root for
-the timeline, the diary row for a diary and the topic or event row for a board (a root, a diary, a
-topic or an event is its own container). A surface's own
-delete and teardown take the same order before they sweep, which is what keeps the paths from
-deadlocking as well as from racing. The member cascade (which locks the rows it deletes and sweeps
+then the content re-read under it. Each surface's lock class names its container
+([`TalkWriteLock`](../../app/Features/GroupTalk/TalkWriteLock.php),
+[`TimelineThreadLock`](../../app/Features/Timeline/TimelineThreadLock.php),
+[`DiaryThreadLock`](../../app/Features/Diary/DiaryThreadLock.php),
+[`BoardLock`](../../app/Features/Group/BoardLock.php)). A surface's own delete and teardown keep to
+the same order before they sweep (a withdrawal takes its author's member row first, a delete only
+the container), which is what keeps the paths from deadlocking as well as from racing. The member cascade (which locks the rows it deletes and sweeps
 nothing) and the OpenPNE 3 transfer write outside that order. The transfer may carry a row by a
 member who no longer holds the surface's write permission; where that permission is narrower than
 reading (talk, the boards), they can then see the row but not remove it.
@@ -59,9 +61,11 @@ The chip row is counted in SQL and never hydrated
 read serves a whole page, and a write answers from the same query. Chips are **passed** into a
 serializer, never read off the model, so a page cannot cost a query per row by accident.
 
-The names come from `GET .../reactions` when a dialog is opened or a chip's tip has stayed open a
-moment, and nowhere else; that read ([`Reactors`](../../app/Features/Reactions/Queries/Reactors.php))
-carries an exact count and a capped list of names. The names are offered only to a reader the
+Who reacted is the part that grows with the audience, so the names come from `GET .../reactions`
+when a dialog is opened or a chip's tip has stayed open a moment, and nowhere else. That read
+([`Reactors`](../../app/Features/Reactions/Queries/Reactors.php)) carries an exact count and a capped
+list of names; past the cap the dialog has the number and no more, since the list is read by a
+person. The names are offered only to a reader the
 reactor route admits.
 
 ## The row
@@ -78,9 +82,10 @@ The sheet rises over the lower part of the screen, where the pressed row may wel
 the row it acts on and the pressed row is tinted while it is open; the page above it is dimmed
 lightly and not blurred, unlike the header's menu sheet, so a row left in view is also found by
 where it sits. Select text caps the body at 40vh so the copy item under it stays on the screen; a
-unit test cannot see that height, so the UX drive measures it.
+unit test cannot see that height.
 
-The bar is revealed by `:hover` and `:focus-visible`, never `:focus-within`, since a click leaves
+Where a cursor can point, the bar is revealed by `:hover` and `:focus-visible` (and held out while
+a control of its own is expanded or acknowledging), never `:focus-within`, since a click leaves
 focus on what was clicked and would keep the bar out over a row nobody is on. Where there is no
 cursor its controls are `sr-only` rather than hidden: a screen reader on a touch screen cannot hold
 a press, and these buttons are that reader's only way to what the sheet offers. `pointer-events` is
