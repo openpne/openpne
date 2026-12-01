@@ -3,7 +3,7 @@ export const DRAG_SELECTING = 'data-drag-selecting';
 
 /**
  * Marks only a sweep that has selected something, so a plain click on a row never flickers what keys on the mark.
- * A release the page never hears (a native context menu, a link dragged away) is caught by the next move with the button up.
+ * A release the page never hears, such as one a native context menu swallows, is caught by the next move with the button up.
  */
 export function installDragSelect(doc: Document = document): () => void {
     const root = doc.documentElement;
