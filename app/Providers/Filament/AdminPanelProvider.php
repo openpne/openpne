@@ -51,7 +51,7 @@ class AdminPanelProvider extends PanelProvider
             // Closure for the same reason as brandName.
             ->favicon(fn (): ?string => app(SiteIcon::class)->faviconUrl())
             // No login page of its own: a guest is sent to the member login, and the member's
-            // administrator role opens the panel (docs/internals/administrators.md).
+            // administrator role opens the panel (docs/internals/administrators.md, "The admin panel").
             ->authGuard('member')
             ->defaultAvatarProvider(InitialsAvatarProvider::class)
             ->userMenuItems([
