@@ -26,8 +26,9 @@ The admin sidebar is five groups plus the Dashboard, registered in
 
 ## Placement
 
-Every entry declares its group and an explicit `$navigationSort`, unique within its group. An omitted
-sort falls back to discovery order, which tracks the filesystem rather than any intent.
+Every `App\Filament` entry declares its group and an explicit `$navigationSort`, unique within its
+group, and each of the five groups holds at least one entry. An omitted sort falls back to discovery
+order, which tracks the filesystem rather than any intent.
 
 [`AdminNavigationConventionsTest`](../../tests/Feature/Filament/AdminNavigationConventionsTest.php)
 enforces the group, sort and label rules over the `App\Filament` screens. It builds its set from

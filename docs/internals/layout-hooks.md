@@ -1,8 +1,9 @@
 # Layout hooks
 
 A layout hook is a fixed position in a shell where a composer package draws HTML. The package's
-service provider registers a closure for a position; the shell calls it on every render and writes
-what it returns, raw. OpenPNE itself registers nothing, stores nothing for a hook, and gives the
+service provider registers a closure for a position; the shell calls it on every render, except on
+the pages [`ShellInsertions`](../../app/Support/ShellInsertions.php) withholds, and writes what it
+returns, raw. OpenPNE itself registers nothing, stores nothing for a hook, and gives the
 administrator no screen for one: a hook is code, trusted like a view, and whatever it draws is as
 present as the shell around it. The operator-editable layer is a different thing — the Classic
 HTML insertion slots described in [classic-compatibility.md](classic-compatibility.md),

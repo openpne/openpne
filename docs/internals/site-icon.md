@@ -31,7 +31,7 @@ forms — the ICO and the home-screen PNGs — are drawn by an administrator's b
 every admin page (`resources/views/filament/site-icon-raster.blade.php`) draws the SVG onto a canvas
 in each size with the fonts of that administrator's machine and posts the PNGs to
 `/admin/site-icon/raster`, which [`GeneratedIconRaster`](../../app/Files/GeneratedIconRaster.php)
-keeps on the image cache disk under the icon's version. The 32 px one keeps the rounded corners and
+keeps on the image cache disk. The 32 px one keeps the rounded corners and
 the larger ones are square, since iOS rounds the apple-touch-icon itself. Until a raster for the
 current color and name exists — a fresh install before its first admin visit, a renamed site until
 the next — the routes answer with a square of the brand color and no letter, cached for minutes
