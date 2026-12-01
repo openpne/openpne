@@ -37,8 +37,9 @@ Which shape a stamp takes follows from what its reader is doing:
 - **`relative`** — a row whose reader is asking what is new.
 - **`clockTime`** — a message in a conversation, whose day is named by the heading above it.
 - **A civil date** is a calendar day with no instant behind it. On an event's own page its dates
-  carry the weekday, because planning places the day in the reader's week. A heading line naming a
-  day or a run of days takes the short month-day, its year dropped by rule 3.
+  carry the weekday, because planning places the day in the reader's week. On the issue pages, a
+  heading line or an event row naming a day or a run of days takes the short month-day, its year
+  dropped by rule 3: an event row is a line in a week-ahead list rather than the event's own page.
 
 ### A conversation
 
@@ -46,7 +47,7 @@ A conversation is the one place a date is split across two elements: the rows of
 date heading — `今日`, `昨日`, then the day with its weekday — and each row carries `clockTime` alone.
 That is rule 4 taken as far as it goes: the day is said once for the stretch it covers. The heading
 carries the weekday by rule 6, which costs nothing per row, and its year follows rule 3; an event's
-civil date carries its year wherever the event itself is shown, because planning crosses years.
+civil date carries its year on the event's own page, because planning crosses years.
 
 `clockTime` rather than `listStamp`, whose today branch renders the same string: a list stamp's shape
 depends on the clock, so a conversation left open across the site's midnight would see every row turn
@@ -79,12 +80,12 @@ less than a week old.
 
 A shape that depends on the clock re-reads it, on two timers with different shapes.
 
-- **The site's day boundary is shared** (`use-site-day.ts`). The next boundary is found by bisection rather than arithmetic, because neither shortcut
-  survives a DST transition: counting the remaining wall-clock seconds out of 86400 lands an hour late
-  on a 23-hour day, and converting the next local `00:00` to an instant fails where that wall time does
-  not exist at all (in America/Santiago on 2026-09-06 the clock goes 23:59 → 01:00). What is always
-  well defined is the first instant whose site date differs from now's, so that is what is bracketed
-  and bisected.
+- **The site's day boundary is shared** (`use-site-day.ts`). The next boundary is found by bisection
+  rather than arithmetic, because neither shortcut survives a DST transition: counting the remaining
+  wall-clock seconds out of 86400 lands an hour late on a 23-hour day, and converting the next local
+  `00:00` to an instant fails where that wall time does not exist at all (in America/Santiago on
+  2026-09-06 the clock goes 23:59 → 01:00). What is always well defined is the first instant whose
+  site date differs from now's, so that is what is bracketed and bisected.
 - **A relative stamp's own boundary is per stamp** (`use-relative-refresh.ts`), because each one
   reaches its next minute or hour at its own moment. Only the one boundary ahead is armed, so a list
   fires each timer once rather than everything waking on a common tick; nothing past a day is armed,
