@@ -34,9 +34,10 @@ OpenPNE 3.8.14 and later clear a birthday by emptying `value` and keeping the ol
 upgrade drops that datetime, so every reader of `value_datetime` sees only a birthday the member left
 in place.
 
-[`MemberProfile::storedDate()`](../../app/Models/MemberProfile.php) reads no date where PHP would roll
-a zero or overflowing month or day into another one (`0000-00-00` is November 30), but keeps year 0,
-so a birthday imported with its year withheld shows its month and day, as in OpenPNE 3.
+For a row without `value_datetime`, [`MemberProfile::storedDate()`](../../app/Models/MemberProfile.php)
+reads no date where PHP would roll a zero or overflowing month or day into another one (`0000-00-00`
+is November 30), but keeps year 0, so a birthday imported with its year withheld shows its month and
+day, as in OpenPNE 3.
 
 ## Visibility
 
@@ -47,10 +48,12 @@ valid one.
 
 The effective visibility is the row's own only on an `is_edit_public_flag` field, and the field's
 default otherwise. [`ShowProfile`](../../app/Features/Profile/Queries/ShowProfile.php) (through
-`ProfileFieldValue::visibility()`), [`VisibleBirthday`](../../app/Features/Profile/Queries/VisibleBirthday.php)
-and member search compute it separately and must agree; each also drops an owner who blocks the
-viewer. In the first two a guest reads at Open clearance and sees only `is_public_web` fields. Open is offered for a value only on an
-`is_public_web` field, as in OpenPNE 3's editor
+`ProfileFieldValue::visibility()`), [`VisibleBirthday`](../../app/Features/Profile/Queries/VisibleBirthday.php),
+member search and the self-introductions in its results
+([`VisibleSelfIntroductions`](../../app/Features/Member/Queries/VisibleSelfIntroductions.php)) compute
+it separately and must agree; each also drops an owner who blocks the viewer. In the first two a
+guest reads at Open clearance and sees only `is_public_web` fields. Open is offered for a value only
+on an `is_public_web` field, as in OpenPNE 3's editor
 ([`Profile::visibilityOptions()`](../../app/Models/Profile.php)).
 
 ## Profile page audience
@@ -65,6 +68,11 @@ the page's guest gate and the member link card ask it rather than reading the co
 
 The page gate and the field gate are separate: a guest let onto a web-public page still sees only
 `is_public_web` fields, and each value keeps its own visibility.
+
+The guest's Modern page carries only the 180px picture
+([`MemberPageSerializer::guestPage()`](../../app/Features/Profile/Serializers/MemberPageSerializer.php)).
+That is what the page shows, not a limit on what a guest may fetch: image delivery checks the file,
+not the size.
 
 ## Age (derived from the birthday)
 
