@@ -71,7 +71,7 @@ class FeatureModuleBoundaryTest extends TestCase
         }
 
         $this->assertNotEmpty($scanned, 'Found no Actions/Queries/Data/Serializers files to scan — the walk is broken.');
-        $this->assertSame([], $offenders, 'Actions/Queries/Data/Serializers must not receive an Illuminate\Http\Request or FormRequest; HTTP input crosses the adapter boundary as a Data object or typed arguments (docs/internals/feature-modules.md, Key invariant 1).');
+        $this->assertSame([], $offenders, 'Actions/Queries/Data/Serializers must not receive an Illuminate\Http\Request or FormRequest; HTTP input crosses the adapter boundary as a Data object or typed arguments (docs/internals/feature-modules.md, "Boundary rules").');
     }
 
     public function test_transactions_live_in_actions_not_controllers(): void
@@ -95,7 +95,7 @@ class FeatureModuleBoundaryTest extends TestCase
         }
 
         $this->assertNotEmpty($controllers, 'Found no feature controllers to scan — the walk is broken.');
-        $this->assertSame([], $overBaseline, 'A feature controller must not own a DB::transaction — transactional side effects live in an Action (docs/internals/feature-modules.md, Key invariant 3). New occurrences over the pinned baseline are a regression.');
+        $this->assertSame([], $overBaseline, 'A feature controller must not own a DB::transaction — transactional side effects live in an Action (docs/internals/feature-modules.md, "Boundary rules"). New occurrences over the pinned baseline are a regression.');
         $this->assertSame([], $belowBaseline, 'A baselined controller dropped below its pinned DB::transaction count — the burn-down landed; lower or remove its TRANSACTION_BASELINE entry to keep the baseline honest.');
     }
 
@@ -122,6 +122,6 @@ class FeatureModuleBoundaryTest extends TestCase
         }
 
         $this->assertNotEmpty($files, 'Found no feature files to scan — the walk is broken.');
-        $this->assertSame([], $offenders, 'A feature must not import another feature\'s controller; surfaces stay thin and features do not reach across the controller boundary (docs/internals/feature-modules.md, Boundary rules).');
+        $this->assertSame([], $offenders, 'A feature must not import another feature\'s controller; surfaces stay thin and features do not reach across the controller boundary (docs/internals/feature-modules.md, "Boundary rules").');
     }
 }

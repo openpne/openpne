@@ -102,7 +102,7 @@ empty collections, so an emptied section and a genuinely empty one are indisting
 JSON — hiding a section in React would otherwise ship the rows it hides. A feature's own queries
 carry no check (their routes already answer 404); the constraint sits in the aggregate that reaches
 across units — [`JoinedGroupActivity`](../../app/Features/Home/Queries/JoinedGroupActivity.php)
-holds its own ([feature-modules.md](feature-modules.md#key-invariants) invariant 2), the dashboard and profile
+holds its own ([feature-modules.md](feature-modules.md#authorization-and-visibility)), the dashboard and profile
 adapters hold the rest. `UnreadCounts` reports a switched-off unit's badge as zero, unqueried.
 
 ## Notifications
@@ -137,7 +137,7 @@ apply again when it returns.
 A file is fetched by URL and no page mediates it, so
 [`FilePolicy`](../../app/Policies/FilePolicy.php) refuses a switched-off unit's bytes where it
 resolves the owning entity — otherwise a diary's images would still render while the diary itself
-answers 404 ([feature-modules.md](feature-modules.md#key-invariants) invariant 2). A topic or event
+answers 404 ([feature-modules.md](feature-modules.md#authorization-and-visibility)). A topic or event
 names its own unit and the parent chain does the rest. Avatars and banner images belong to no unit
 and are never gated; a member-owned file that is not the avatar (an OpenPNE 3 upload) is gated by
 login in the policy itself, not by a unit.

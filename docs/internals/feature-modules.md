@@ -54,8 +54,9 @@ A **Filament Resource** is an admin presentation adapter, not a shared contract.
   must **not** fork a feature's rules, side effects, or compatibility behavior
   per surface.
 
-Three of these boundary rules are pinned in CI by
-[`FeatureModuleBoundaryTest`](../../tests/Feature/Architecture/FeatureModuleBoundaryTest.php).
+[`FeatureModuleBoundaryTest`](../../tests/Feature/Architecture/FeatureModuleBoundaryTest.php) pins three
+rules in CI: HTTP stays at the adapter boundary, transactions live in Actions, and no controller
+imports another feature's controller.
 
 The intended call flow:
 
@@ -68,8 +69,9 @@ Controller / FormRequest -> Data -> Action / Query -> model changes or payload
 A feature that serves both Classic and Modern registers one **canonical** route
 group (e.g. `/friend/list`); URLs carry no surface, and the retired `/m/*` Modern
 URL space permanently redirects to the canonical URLs
-([`routes/web.php`](../../routes/web.php), guarded by
-[`RouteSpaceGuardTest`](../../tests/Feature/Compat/RouteSpaceGuardTest.php)). The
+([`routes/web.php`](../../routes/web.php)). A route MUST NOT live under `/m/`, carry a `surface`
+route default, or use a `.modern.` route name
+([`RouteSpaceGuardTest`](../../tests/Feature/Compat/RouteSpaceGuardTest.php)). The
 controller is a single class per feature; it picks the surface via
 [`SurfaceResolver`](../../app/Support/SurfaceResolver.php):
 
@@ -80,26 +82,18 @@ return $this->respondWith($request, [
 ]);
 ```
 
-`SurfaceResolver::resolve()` decides Classic vs Modern in priority order:
-
-1. the feature's `modern_status` (anything other than `native` forces Classic —
-   note this is the one documented exception to "`modern_only` never serves
-   Classic"; today it is a dormant seam with no `config/features.php`, revisit the
-   interaction if that config materializes);
-2. the install's [`surface_mode`](../../app/Support/SurfaceMode.php) when it is `classic_only`
-   (Modern is not served, see "Classic only" below);
-3. an Inertia navigation (the `X-Inertia` header): it can only originate from the
-   Modern SPA, which cannot consume Classic Blade, so it is always served Modern —
-   a Modern session sticks across links; a deliberate Modern→Classic handoff (the
-   surface picker) goes through `Inertia::location`, a full page load;
-4. the `surface_mode` when it is `modern_only` (Classic is not served);
-5. a **phone client** ([`PhoneClient`](../../app/Support/PhoneClient.php)): Modern. The
-   fixed-width Classic skin is not a phone UI, and OpenPNE 3 likewise never showed phones its PC
-   layout by default (it served a separate smartphone layout);
-6. a member's **durable** surface choice
-   ([`PreferenceKey::PreferredSurface`](../../app/Support/PreferenceKey.php), see
-   [member-preferences.md](member-preferences.md));
-7. the `surface_mode`'s default surface (`classic_default` → Classic, `modern_default` → Modern).
+[`SurfaceResolver`](../../app/Support/SurfaceResolver.php) holds the order. An Inertia navigation
+(the `X-Inertia` header) can only originate from the Modern SPA, which cannot consume Classic Blade,
+so it is always served Modern while Modern is served — a Modern session sticks across links; a
+deliberate Modern→Classic handoff (the surface picker) goes through `Inertia::location`, a full page
+load. Where both surfaces are served, a **phone client**
+([`PhoneClient`](../../app/Support/PhoneClient.php)) gets Modern ahead of the member's durable
+choice ([`PreferenceKey::PreferredSurface`](../../app/Support/PreferenceKey.php), see
+[member-preferences.md](member-preferences.md)): the fixed-width Classic skin is not a phone UI, and
+OpenPNE 3 likewise never showed phones its PC layout by default (it served a separate smartphone
+layout). A feature whose `modern_status` is anything other than `native` renders Classic ahead of
+every other gate, `modern_only` included; there is no `config/features.php`, so every feature is
+`native`.
 
 A phone client is decided server-side — there is no client-side surface switch, so the first
 response must already be right — from `Sec-CH-UA-Mobile` when the browser sends it (Chromium
@@ -113,7 +107,7 @@ password reset, policy pages), and the operator's phone-facing branding is the M
 ([classic-compatibility.md](classic-compatibility.md)). The way back to Classic on a phone is the
 browser's desktop-site mode, which sends a desktop user agent and `?0`; an in-app browser (a
 messaging or social app's WebView) offers no such mode, so there a Classic-preferring member is
-on Modern for good — accepted, since Modern is the phone surface. The `modern_status` seam (1)
+on Modern for good — accepted, since Modern is the phone surface. The `modern_status` seam
 still outranks it: a non-native feature renders Classic on a phone. The surface picker reads and
 compares against [`SurfaceResolver::desktopSurface()`](../../app/Support/SurfaceResolver.php) —
 the chain without the phone gate — so a choice made from a phone edits what the member gets on a
@@ -167,23 +161,16 @@ parameterless member GET as Classic-rendered or Modern-only (404), the way
 [`ModernOnlyCoverageTest`](../../tests/Feature/Modern/ModernOnlyCoverageTest.php) does for
 `modern_only`.
 
-The selection logic is wired into every dual-surface controller. There is no
-`config/features.php`, so `modern_status` defaults to `native`. Whether a feature is served
+Whether a feature is served
 **at all** is a separate, DB-authoritative mechanism — the `sns_settings` feature toggles
 ([feature-toggles.md](feature-toggles.md)) — which does not use this config. The durable member
-choice (6) is writable — the member config page sets it — so a member can opt into
+choice is writable — the member config page sets it — so a member can opt into
 either surface persistently. A post-submit redirect targets the canonical route
 name; the follow-up GET resolves the surface the same way as any other request.
 
 Within Modern there is one frame around every page, the same for every site and member, a
 signed-out visitor getting it without the member-only parts. See
 [modern-frame.md](modern-frame.md).
-
-A feature's **Modern status** is described with four values — `native`,
-`fallback`, `island`, `none`. These are a product vocabulary for how far Modern
-covers a feature; only `native` vs not-`native` is a code-level branch in the
-resolver. The finer distinctions live in the route parity and product notes, not
-as a type.
 
 ## Surface responsibilities
 
@@ -193,8 +180,7 @@ hook is derived from the route parity, not held in the controller — see
 [classic-compatibility.md](classic-compatibility.md).
 
 **Modern** owns the new product experience, mobile UX, Inertia props, and React
-components. It does not have to cover every Classic feature at once; each carries
-a Modern status (above). Every non-auth Modern page renders inside the default
+components. It does not have to cover every Classic feature at once. Every non-auth Modern page renders inside the default
 Inertia layout ([`MemberLayout`](../../resources/js/components/member-layout.tsx),
 wired via `createInertiaApp`'s `layout` option in
 [`app.tsx`](../../resources/js/app.tsx)): nav chrome plus the page frame
@@ -220,7 +206,7 @@ first touch, wheel or key on the page. A page the registry marks `form` keeps it
 throughout, which makes that flag a behavior contract — a full-page edit / create /
 settings / confirmation screen is a form; an inline comment box, a search row or a
 hub's instant-save controls are not.
-The registry's `compose` flag (which implies `form`) marks the seven screens whose
+The registry's `compose` flag (which implies `form`) marks the screens whose
 job is writing one thing — creating and editing a diary, a topic, an event, a
 message, and posting to the timeline. Below lg those become a full-page sheet: the
 top bar carries a close control (in-app history, else the registry's context) plus the page's
@@ -232,12 +218,7 @@ message pair keeps its explicit send/draft click paths, which its forms never ro
 through native submit. The bottom bar is not rendered, and the sheet is one surface:
 the bar draws its bottom hairline only once content has scrolled under it
 ([`useScrolled`](../../resources/js/lib/use-scrolled.ts)), and the panel drops its
-card chrome — both back at lg, where the page is a page again. Its fields keep the standard boxed controls and visible
-labels; the sheet only tightens their inset (box edge 16px below sm). The surface
-enters bottom-to-top and slides back down when the
-close control is used, which is the one exit that animates: a system back and the
-navigation after a submit are immediate. No animation runs under
-`prefers-reduced-motion`. Desktop (lg+) is unchanged, and every other form keeps the
+card chrome — both back at lg, where the page is a page again. Desktop (lg+) is unchanged, and every other form keeps the
 phone header, naming its context's last item in the middle as text, or showing the mark alone when
 it has no context.
 The registry's `conversation` flag marks a room a member stays in, reading and
@@ -320,6 +301,10 @@ Authorization is part of the feature contract, not a view concern.
   may read and drop the per-viewer half of each feature's scope — the block filter has no viewer to
   apply for, and the page reapplies it when it resolves each row
   ([home-issues.md](home-issues.md)).
+- A guest-reachable route MUST still carry `auth.session`: without it a session
+  whose password hash is stale keeps a non-null viewer, and every gate on the page
+  reads that viewer's clearance (`PublicRouteBoundaryTest`). Every other
+  member-realm route MUST send a guest to `/login` (`GuestBounceSweepTest`).
 
 **A block hides the blocker's own space from the member they blocked, not what the blocker writes in
 someone else's.** Every page about the blocker answers that member with 404
@@ -374,29 +359,3 @@ invariant.
 | Feature primitives | ordering / direction invariants | [`tests/Unit/Support/VisibilityTest.php`](../../tests/Unit/Support/VisibilityTest.php) |
 | Listeners | notification dispatched on the event | [`tests/Feature/Friend/Listeners/`](../../tests/Feature/Friend/Listeners) |
 | Classic adapter | route compatibility, redirects, key HTML hooks | [`tests/Feature/Diary/Classic/DiaryRoutesTest.php`](../../tests/Feature/Diary/Classic/DiaryRoutesTest.php) |
-
-## Key invariants
-
-1. An Action / Query MUST NOT receive an `Illuminate\Http\Request` or a
-   `FormRequest`. Input crosses the adapter boundary as a Data object or typed
-   arguments.
-2. A read Query MUST embed its own visibility constraints; an adapter MUST NOT
-   fetch a broad set and hide forbidden rows in the view. A guest-reachable read
-   MUST apply the feature's web-public switch inside the Query and the row-level
-   check, never only in the controller.
-3. A guest-reachable route MUST still carry `auth.session`: without it a session
-   whose password hash is stale keeps a non-null viewer, and every gate on the page
-   reads that viewer's clearance (`PublicRouteBoundaryTest`). Every other
-   member-realm route MUST send a guest to `/login` (`GuestBounceSweepTest`).
-4. A feature's side effects (mail, unread, file deletion, counter repair) MUST
-   originate in an Action — directly, or via an event the Action emits — never in
-   a controller, view, or Filament Resource.
-5. A model MUST reach the Modern surface through a Serializer, not Eloquent
-   `toArray()`, so the exposed columns stay explicit.
-6. A route MUST NOT live under `/m/`, carry a `surface` route default, or use a
-   `.modern.` route name — the URL space is canonical-only and the surface is
-   resolved per request (`RouteSpaceGuardTest`).
-7. A `Delete*` Action that checks the acting member MUST keep the deletion +
-   cleanup in an author-less `purge(…)` the admin panel calls; `__invoke` only
-   adds the member-actor check, inside the cleanup's transaction when it must run
-   under its lock. The cleanup is not duplicated in the Resource.
