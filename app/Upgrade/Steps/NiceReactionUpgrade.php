@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Shared shape for the OpenPNE 3 opLikePlugin `nice` rows: one 👍 per row, on the content its
- * `foreign_table` letter names, where that content lands (docs/internals/upgrade.md, "Source preflight").
+ * `foreign_table` letter names, where that content lands (docs/internals/upgrade.md, "Activity threads").
  * The alias is read off the model rather than written down, as every reaction's is.
  */
 abstract class NiceReactionUpgrade extends UpgradeStep
