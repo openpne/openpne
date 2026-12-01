@@ -16,14 +16,15 @@ document covers the delivery model around it.
    makes the count drop. [`App\Features\Home\UnreadCounts`](../../app/Features/Home/UnreadCounts.php).
 2. **Display surfaces over layer 1** — Modern's nav badges, its dashboard notice panel, and the
    Classic home cautions. The notice panel reads layer 1 alone: "needs action" items only, so the
-   layer-3 unread-row count stays with the bell. The Classic header's notification center reads
+   layer-3 unread-row count stays with the bell — a panel row would restate that badge without
+   adding anything. The Classic header's notification center reads
    layer 3 alone (below).
 3. **Per-event records** — one row per event in the standard Laravel `notifications` table (the
    `database` channel of each notification class), carrying a `kind` discriminator plus entity ids.
    Read state is the row's own `read_at`. Read by the feed
    ([`app/Features/Notifications/`](../../app/Features/Notifications), `/notifications`): opening a
-   row marks it read and redirects to its target — a row no longer there returns to the feed instead,
-   and one belonging to a switched-off unit is refused — and viewing the feed marks nothing. Reading what a
+   row marks it read and redirects to its target — a row no longer there (the talk broadcast keeps only
+   a room's newest) returns to the feed instead, and one belonging to a switched-off unit is refused — and viewing the feed marks nothing. Reading what a
    row points at marks it read too: the feed is an inbox, so a row is spent by the thing it
    announces ([`NotificationTarget`](../../app/Features/Notifications/NotificationTarget.php) names
    that per kind, [`ConsumeNotificationRows`](../../app/Features/Notifications/ConsumeNotificationRows.php)
@@ -87,7 +88,7 @@ where present), so a default flip later applies only to members with no stored r
 One kind's default is not fixed: `group_talk_new_message`'s **web** default is the administrator's
 `group_talk_notify_default` setting ([group-talk.md](group-talk.md#what-talk-notifies)) and its mail
 default is off whatever the site says. On such a channel (`NotificationKind::hasSiteDefault()`, the
-web channel only) a stored row is an **override**, which
+broadcast's web channel only) a stored row is an **override**, which
 `Member::setNotificationSetting` deletes rather than writes when it equals the current default —
 the exception to the rule above. Without it, a settings save (the Classic form posts every kind on
 every save) would freeze the site default into a row per member and the next administrator flip
@@ -109,8 +110,8 @@ keeps it. When the two addresses are the same (the setting's default), or the ad
 address is itself a placeholder, no Reply-To is added.
 
 While `MAIL_FROM_ADDRESS` is **not configured** — empty, or under one of the RFC 2606 documentation
-domains `example.com`, `example.net` and `example.org`
-([`MailFromAddress`](../../app/Support/MailFromAddress.php)) — the same listener sends From the
+domains the shipped placeholder lives in (`MailFromAddress::PLACEHOLDER_DOMAINS`,
+[`MailFromAddress`](../../app/Support/MailFromAddress.php)) — the same listener sends From the
 administrator's address instead, as OpenPNE 3 did, and adds no Reply-To.
 
 ## Gating flow
@@ -155,7 +156,9 @@ the `member_notification_settings` fan-out index (absent-means-on), never a per-
 [`BroadcastDiaryPosted`](../../app/Jobs/BroadcastDiaryPosted.php) and
 [`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php) load only the opted-out set
 (`optedOut`), which is correct **because their kinds default to true on both channels**.
-The two kinds compose as a union (which realises `dependOnNot`): mailed/fed if `diaryNewPost` is on,
+The two kinds compose as a union (which realises
+[`NotificationKindDefinition`](../../app/Notifications/Settings/NotificationKindDefinition.php)'s
+`dependOnNot`): mailed/fed if `diaryNewPost` is on,
 **or** the recipient is a friend and `diaryNewPostOnlyFriends` is on — that second step only while
 the friend unit is on ([feature-toggles.md](feature-toggles.md#what-a-disabled-unit-does-not-change)). Each recipient gets exactly one
 notification carrying its decided channels, so the `database` feed row is never duplicated per channel.
@@ -230,7 +233,8 @@ event filtered to `channel === 'database'`
 written is the eligibility, which means every catalog opt-in, fan-out rule and feature gate above has
 already decided, and a notification added later is pushed without being told about push.
 [`NotificationChannel`](../../app/Notifications/Settings/NotificationChannel.php) stays closed at
-web + mail, and the **web** opt-in gates both the row and the push. The listener's guards are ordered
+web + mail, and the **web** opt-in gates both the row and the push. The nudge sends on
+`WebPushChannel`, so it cannot re-enter the filter. The listener's guards are ordered
 config → subscription probe → member toggle, since most members have no device and the probe is what
 keeps a member-wide fan-out at one query per recipient.
 
@@ -245,15 +249,15 @@ built from scalars, not models: an actor who withdraws between the row and the s
 withdrawn-member label instead of failing to restore. Whether
 the body shows on a locked screen is the device's preview setting (iOS "Show Previews", Android's
 lock-screen notification content); there is no member switch beside it, and no kind withholds
-content it has. The subscription consent below was given for a payload that named the event; it now
-quotes the event, and the shared-browser window that reconciliation leaves open (below) carries that
-quote until the next authenticated navigation closes it. That is accepted as is: the window is the
+content it has. Subscribing a device was consent to a payload that named the event; it now quotes the
+event, and the shared-browser window that reconciliation leaves open (below) carries that quote until the next authenticated navigation closes it. That is accepted as is: the window is the
 same one, only its content grew.
 
-A tap is routed by the page, not the worker: [`public/sw.js`](../../public/sw.js) offers it to the
-open windows and opens a window only at the scope root, because on an iOS home-screen web app
-`openWindow()` with a deeper URL opens an embedded browser sheet over a blank app window (reported
-since iOS 16.4).
+A tap is answered by the worker ([`public/sw.js`](../../public/sw.js)) with messages to the open
+windows, which route themselves; only when none answers is the front window shown and `navigate()`d
+there, except on WebKit. A window is opened only at the scope root, because on an iOS home-screen web
+app `openWindow()` with a deeper URL opens an embedded browser sheet over a blank app window
+(reported since iOS 16.4).
 
 Three switches, at three scopes:
 
@@ -276,9 +280,12 @@ The subscribe UI is Modern-only (so under `surface_mode=classic_only` no one sub
 ([`push-reconcile.js`](../../public/js/push-reconcile.js)) both re-POST the browser's existing
 subscription to reclaim the row for whoever is signed in now (this also heals a cap-pruned row), so
 a shared browser cannot keep delivering the previous member's pushes whichever surface the next
-member signs in on. They re-POST only on an ownership transition: a per-browser marker skips a
-binding already confirmed for the same member, since a POST on every load would trip the store
-route's `throttle:30,1`.
+member signs in on, once a re-POST succeeds. They re-POST only on an ownership transition: a
+per-browser marker skips a binding already confirmed for the same member, since a POST on every load
+would trip the store route's `throttle:30,1`. A re-POST that fails sheds a subscription the marker
+shows is another member's on any non-2xx; our own or an ownership-unknown one is shed only on a
+definitive refusal, so a 408/425/429/5xx or a dropped request keeps it until the next navigation
+retries (not a timer) — that is the window the payload paragraph accepts.
 
 That endpoint is a URL the site later POSTs to, on a client that neither validates the destination nor
 pins the connection — see [outbound-http.md](outbound-http.md#the-push-endpoint-seam) for what holds
