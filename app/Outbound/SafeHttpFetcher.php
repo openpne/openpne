@@ -19,8 +19,8 @@ use ReflectionClass;
  * The one place this app fetches a member-supplied URL: every hop is validated, every resolved
  * address proven global, and the connection pinned to one of them with `CURLOPT_CONNECT_TO`, so
  * redirects re-enter validation instead of being followed by libcurl. No proxy, cookies,
- * credentials or Referer, and TLS verification is not configurable off; see
- * docs/internals/outbound-http.md.
+ * credentials or Referer, and TLS verification is not configurable off
+ * (docs/internals/outbound-http.md, "What the guard does").
  */
 final class SafeHttpFetcher
 {

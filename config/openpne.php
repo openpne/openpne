@@ -313,12 +313,13 @@ return [
     | Tuning for App\Outbound\SafeHttpFetcher, the single seam through which this
     | app fetches a member-supplied URL. These are limits, not a feature switch:
     | whether anything fetches at all is an admin setting, and nothing here can
-    | relax the SSRF guard. See docs/internals/outbound-http.md.
+    | relax the SSRF guard.
     |
     | The three deadlines nest. A single request may take 'request_timeout'; one
     | fetch (a request plus its redirects) may take 'fetch_timeout'; a whole job
     | (page + oEmbed + image) budgets 'job_timeout'. Without the outer two, a
-    | chain of individually-legal slow hops adds up to an unbounded job.
+    | chain of individually-legal slow hops adds up to an unbounded job
+    | (docs/internals/outbound-http.md, "Size and time limits").
     |
     | 'denied_cidrs' only ever adds to the built-in non-global list — an operator
     | can exclude, say, an internal range that resolves publicly, but cannot

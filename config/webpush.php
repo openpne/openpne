@@ -50,8 +50,10 @@ return [
     | Options for the requests Minishlink\WebPush makes, on a client built by
     | App\Outbound\PushClientFactory. This is a second egress seam, over a
     | member-supplied endpoint URL, so the shape App\Rules\PushEndpoint accepts
-    | on store has to hold at send time too. `allow_redirects` and `proxy` are
-    | therefore fixed in the factory and are not loosened by anything set here,
+    | on store has to hold at send time too
+    | (docs/internals/outbound-http.md, "The push endpoint seam").
+    | `allow_redirects` and `proxy` are therefore fixed in the factory and are
+    | not loosened by anything set here,
     | their raw CURLOPT_ forms included (Guzzle refuses those from a `curl`
     | sub-array): a 30x is the one move that turns a validated https endpoint
     | into a request somewhere else, and the proxy environment variables Guzzle
@@ -75,7 +77,6 @@ return [
     | the send runs in the request of whoever caused the notification, and this
     | product is the whole of what bounds it. Keep it small enough to be an
     | acceptable answer on its own, not merely under the ceiling.
-    | See docs/internals/outbound-http.md.
     |
     */
 

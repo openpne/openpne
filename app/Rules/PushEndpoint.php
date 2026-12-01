@@ -11,7 +11,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
  * The queued send validates no address, so the destination shape is fixed here: an address literal or
  * a single-label host is refused because every real push service is a dotted name and both are shapes
  * an internal target hides behind. Shape only; a name that resolves inward is the transport's problem
- * (docs/internals/outbound-http.md).
+ * (docs/internals/outbound-http.md, "The push endpoint seam").
  */
 final class PushEndpoint implements ValidationRule
 {
