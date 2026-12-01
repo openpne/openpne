@@ -38,7 +38,8 @@ fields the card depends on): until the job runs the page still renders, and the 
 appear under the previous body's card.
 
 **On read**, [`LinkCardSync`](../../app/LinkCard/LinkCardSync.php) starts the work from the controller
-of a page that renders the body. Nothing runs inline; a page view never waits on the network.
+of a detail page (talk's conversation page included), never from a feed, where one view would queue a
+page's worth of jobs. Nothing runs inline; a page view never waits on the network.
 
 `SyncLinkCard` is keyed by the record (it reads the body, attaches the card, queues a fetch if
 needed) and `FetchLinkCard` by the URL (the job that touches the network). That split is what makes a
@@ -143,9 +144,9 @@ nobody remembered. `InternalLinkCardQueryCostTest` holds surfaces to a count tha
 the number of rows.
 
 What each rule asks about the *reader* (does this author block me, are we friends, what am I to this
-group) is batched the same way, for the records just read, into a memo of **pairs**
-([`ViewerRelations`](../../app/Support/ViewerRelations.php)), so the memo is bounded by the page rather
-than by the reader's social graph. A write to a block, a friendship or a membership that forgets
+group) is batched the same way: for a card, only the pairs of the records just read go into the memo
+([`ViewerRelations`](../../app/Support/ViewerRelations.php)), so what a card warms is bounded by the
+page rather than by the reader's social graph. A write to a block, a friendship or a membership that forgets
 `ViewerRelations::flush()` fails **open** and shows nothing at the call site, so
 `ViewerRelationsFlushTest` checks the wiring.
 
@@ -159,8 +160,8 @@ That is the price of the marker that keeps a body with no link from being re-par
 
 Two spellings of one page should share a card; two different pages must never collide (`LinkUrl`).
 
-- **Normalised** is only what does not change which resource is addressed, the fragment included,
-  which never reaches the server.
+- **Normalised**: what does not change which resource is addressed, the fragment included, which never
+  reaches the server.
 - **Kept in full: the query, including an empty one.** Plenty of sites put the article id there, so
   stripping or reordering it would merge unrelated pages; and a server can tell `/a` from `/a?`.
   Tracking parameters therefore split the cache, the safe direction to be wrong in.
@@ -173,8 +174,8 @@ wrong does not fail loudly; it stores a title of mojibake. The order in
 [`Encoding`](../../app/LinkCard/Encoding.php) is the design, and each step is there because the obvious
 alternative is wrong in a specific way:
 
-1. **ISO-2022-JP first, when declared**, since it *passes* a UTF-8 validity check; returning early
-   there leaves a title of raw `ESC $ B`.
+1. **ISO-2022-JP first, when declared and carrying a designation sequence**, since it *passes* a
+   UTF-8 validity check; returning early there leaves a title of raw `ESC $ B`.
 2. **Then strict UTF-8.** Asking whether the *declared* charset fits does not work: almost any UTF-8
    Japanese text is also a valid CP932 sequence, so a page mislabelled Shift_JIS by a CMS template
    would be converted into mojibake. Shift_JIS lead bytes are invalid in UTF-8, so a genuine legacy
@@ -213,7 +214,8 @@ Bytes the sidecar cannot load answer as a processor outage (`FetchLinkCard`), so
 where the decode refuses them once, a broken `og:image` never settles: the card is refetched at the
 backoff's ceiling.
 
-The bytes go through `FileUploader` as an upload, so a card image is served like any other picture,
+SVG is refused: it is a scriptable document, and this one would be served from our own origin. The
+bytes go through `FileUploader` as an upload, so a card image is served like any other picture,
 from its canonical ([security](security.md), "Inline delivery is re-encoded").
 
 ## Serving the picture: the URL names the post
