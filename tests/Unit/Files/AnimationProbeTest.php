@@ -39,7 +39,7 @@ class AnimationProbeTest extends TestCase
 
     public function test_the_shipped_walk_bound_is_the_documented_eight_megabytes(): void
     {
-        // Pinned against .env.example and docs/internals/images.md, which quote the number.
+        // Pinned against .env.example, which quotes the number.
         $this->assertSame(8192, AnimationProbe::DEFAULT_GIF_WALK_KILOBYTES);
         config(['openpne.images.max_gif_walk_kilobytes' => 0]);
         $this->assertSame(8192 * 1024, AnimationProbe::maxGifWalkBytes());
