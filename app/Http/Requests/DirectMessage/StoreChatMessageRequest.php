@@ -9,7 +9,8 @@ use Illuminate\Http\UploadedFile;
 
 /**
  * A message written on the chat screen: a body, some images, and nothing else — no subject, no reply
- * links, and no mentions (a direct message parses none; docs/internals/direct-messages.md).
+ * links, and no mentions, since a direct message parses none
+ * (docs/internals/direct-messages.md, "Separate from group talk").
  *
  * The mailbox forms are untouched by this: they require a subject and cap nothing, because those are
  * OpenPNE 3's screens and their rules are OpenPNE 3's.
