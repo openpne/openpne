@@ -10,8 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * OpenPNE 4's own default set, not a replica of an OpenPNE 3 fixture: an upgraded site keeps its
- * own fields, which ProfileUpgrade brings. The rest of the catalog is the operator's to add
- * (docs/internals/member-profile.md, "Field definitions vs values").
+ * own fields, which ProfileUpgrade brings. The rest of the catalog is the operator's to add.
  */
 class PresetProfileSeeder extends Seeder
 {
