@@ -12,9 +12,8 @@ const STRIP_PX = 44;
 
 /**
  * Whether the indicator is drawn is written to the DOM in the frame it is decided, because a decision
- * routed through React state arrives a render later (docs/internals/group-talk.md, "Date headings,
- * and what stands above a row"). The index returned indexes the caller's own list, which holds only
- * because the list renders one row per message in order.
+ * routed through React state arrives a render later. The index returned indexes the caller's own
+ * list, which holds only because the list renders one row per message in order.
  */
 export function useScrollDay(
     rowSelector: string,
@@ -60,8 +59,7 @@ export function useScrollDay(
             const headings = [...document.querySelectorAll('[data-chat-day]')].map((h) => h.getBoundingClientRect());
 
             // The band is the distance the page moved since the last frame plus the strip, so the lag
-            // is measured rather than guessed at (docs/internals/group-talk.md, "Date headings, and
-            // what stands above a row").
+            // is measured rather than guessed at.
             const y = window.scrollY;
             const reach = Math.abs(y - seen.current) + STRIP_PX;
             seen.current = y;

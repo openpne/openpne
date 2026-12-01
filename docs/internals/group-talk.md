@@ -37,11 +37,8 @@ Never `id` alone: upgraded rows are inserted in transfer order, so their ids are
 time. Never `created_at` alone either: the column is second-precise, so a page boundary inside one
 second would drop or repeat a message ([ordering.md](ordering.md)).
 
-[`GroupTalkMessages`](../../app/Features/GroupTalk/Queries/GroupTalkMessages.php) pages by keyset, not
-offset, because a conversation is written to while it is read. The comparison is spelled out as
-`created_at > ? OR (created_at = ? AND id > ?)` because SQLite has no row constructor.
-
-A page hands out each row's cursor as an opaque string, and the client hands one back for the page
+[`GroupTalkMessages`](../../app/Features/GroupTalk/Queries/GroupTalkMessages.php) pages by keyset. A
+page hands out each row's cursor as an opaque string, and the client hands one back for the page
 before or after it, so the tuple encoding never leaves the server and a boundary outlives the message
 it was taken from. A cursor is a **position, not a permission**: the group's read gate has already
 decided the audience, so an unparseable cursor is read as none, and one taken from another group names
@@ -64,16 +61,14 @@ and land in any order; appending as they land would leave the list out of order 
 watermark read off a row that is not the newest. A locally deleted id is a session-lifetime tombstone,
 because a poll already in flight answers from a snapshot that still holds the row.
 
-A page is merged only when it is contiguous with what is held. Jumping into or out of history replaces the list,
-because a list assembled from both stretches would draw the hole between them as conversation; sending
-from history therefore re-reads the newest page. The tombstones and the reactions version are carried
+A page is merged only when it is contiguous with what is held. Jumping into or out of history replaces the
+list, and sending from history therefore re-reads the newest page. The tombstones and the reactions version are carried
 across a replacement.
 
-Reads are in flight while the window changes, so the state carries a **generation**: each read is
-issued against the one the list stood at, a window change moves it on, and `applied()` drops a response
-whose generation has passed — otherwise a live row could be spliced across the gap. A deletion and a
-reaction write's answer are facts about the conversation and bypass it; the composer's own message is
-held to the live window instead, since it belongs at the foot of any list that ends at the newest.
+Reads are in flight while the window changes, so the state carries a **generation**, moved on by a
+window change, and `applied()` drops a response whose generation has passed — otherwise a live row could
+be spliced across the gap. A deletion and a reaction write's answer bypass it, and the composer's own
+message is held to the live window instead.
 
 The generation moves only when a read is applied, so it cannot order the reads that *ask* for a move.
 A second count does: the last intent wins, and a send retires an outstanding jump, because writing puts
@@ -120,9 +115,10 @@ so the shared `unread` prop keeps one writer.
 
 ### The divider is a snapshot, and the banner is what it cannot draw
 
-`talkUnreadSnapshot` is the read position at render time, held on the client, and the reload after a
-history restore is what rewrites it: mark-read moves the stored cursor to the foot seconds after the page
-opens, so a divider or jump recomputed from it would vanish or land at the end. Its count is
+`talkUnreadSnapshot` is the read position at render time
+([`TalkUnreadSnapshot`](../../app/Features/GroupTalk/Queries/TalkUnreadSnapshot.php)), held on the
+client while mark-read moves the stored cursor under it, and the reload after a history restore is
+what rewrites it. Its count is
 `UnreadTalkScope`, the same predicate as the badge. Its `readThrough.at` is serialized through
 `GroupMessageSerializer::instant()`, like each message's `createdAt`, because the client compares the
 two directly; the jump is handed back as the opaque cursor.
@@ -137,30 +133,22 @@ A date heading is drawn above the first loaded row too, unlike the unread line: 
 that the rows below were said that day, which stays true however far back history reaches, while the
 unread line claims where *this* reader stopped and `dividerBeforeId` withdraws it where that cannot be
 shown honestly. Where the two meet, `separatorsAbove` (`lib/chat/separators.ts`) puts the heading
-outside the line, because the day is true for every reader.
+outside the line.
 
 The heading and the unread line share one shape and are told apart by their **labels**; colour only
 reinforces it. A change that drops either label breaks the distinction, a theme that brings the colours
 together does not. Rows are separated by space rather than rules, since space also says how far apart
 two turns are.
 
-The floating day indicator ([`use-scroll-day.ts`](../../resources/js/lib/chat/use-scroll-day.ts))
-writes whether it is drawn straight to the DOM in the frame it decides, because the indicator is sticky
-and a decision routed through React state arrives a render late — one frame is enough to paint a date
-over a heading. It stands aside inside a band of the distance moved since the last frame plus its own
-strip, so a fling widens the band as fast as it closes the gap. The row under the line is found by
-binary search ([`scroll-day.ts`](../../resources/js/lib/chat/scroll-day.ts)) because the list is never
-trimmed. It is withheld while the unread banner holds the same slot, and at the foot of the live window,
-where the page's own scrolls happen and cannot be told from the reader's.
+The floating day indicator ([`use-scroll-day.ts`](../../resources/js/lib/chat/use-scroll-day.ts)) is
+withheld while the unread banner holds the same slot, and at the foot of the live window, where the
+page's own scrolls happen and cannot be told from the reader's.
 
 ### The absence digest
 
 Past [`TalkAbsenceDigest::THRESHOLD`](../../app/Features/GroupTalk/Queries/TalkAbsenceDigest.php) the
-page ships `unreadDigest`; below it the key is absent and no digest query runs. The count is the
-snapshot's own, so the card and the divider name one backlog. The rest comes from a bounded sample from
-the boundary read through `UnreadTalkScope`, so the faces are who was talking **at the boundary**, not a
-ranking of the whole backlog. A sampled picture passes the parent-ownership check and `FilePolicy`, as
-the group page's picture strip does. Mute does not hide the card: mute quiets the badge and the
+page ships `unreadDigest`, a bounded sample from the boundary read through `UnreadTalkScope`. Mute does
+not hide the card: mute quiets the badge and the
 notifications, not what the room says when opened. One card is drawn, at the separator or in the
 banner's place ([`digestPlacement()`](../../resources/js/lib/chat/unread.ts)), and spending its
 catch-up withdraws it without re-reading the snapshot.
@@ -196,14 +184,13 @@ member's list, Classic and talk switched off keep the membership grid (`ListMemb
 its "nothing said yet" line, which on a site whose groups live in their boards would read as the group
 being empty.
 
-The order is **decided in SQL before the page is cut**: paging the memberships first and then looking up
-their newest messages sorts the page, not the membership. The newest `(created_at, id)` rides along as
-two correlated subselects because SQLite has neither a row constructor nor a lateral join, and a window
-function would rank every message of every joined room. Whether a room has any message is a `CASE`,
-since where an engine collates NULL in a descending sort is not portable.
+The order is **decided in SQL before the page is cut**, with the newest `(created_at, id)` as
+correlated subselects; a window function in their place would rank every message of every joined room.
+Whether a room has any message is a `CASE`, since where an engine collates NULL in a descending sort is
+not portable.
 
 The sidebar ([`NavTalkRooms`](../../app/Features/GroupTalk/Queries/NavTalkRooms.php)) reads the head of
-the same ordered query without previews, on a prop every Inertia page evaluates. It rides
+the same ordered query. It rides
 `GET /unread-counts` beside the badge counts, so every path that refreshes the shell
 ([notifications.md](notifications.md#liveness)) moves the badge and the rooms it counts from one answer.
 
@@ -222,8 +209,7 @@ back rather than leaving a handle nobody can edit out.
 [`GroupTalkMentionCandidates`](../../app/Features/GroupTalk/Queries/GroupTalkMentionCandidates.php)
 offers the group's members, since a name from outside could not read the message, and has no friend
 tier: the set is already the room, and ranking a friend above the person you are talking to orders by
-the wrong relationship. [`ResolveMentions`](../../app/Features/Timeline/Actions/ResolveMentions.php)
-narrows to the same members, and a test resolves every offered name. As on the timeline, a payload the
+the wrong relationship. As on the timeline, a payload the
 picker could not have produced refuses the whole message, while a row that stopped describing reality
 (a rename, a block, a member who left) is dropped alone.
 
@@ -261,10 +247,8 @@ a queued job can outlive the facts it was enqueued under
 **One feed row per room.** After a broadcast row is written,
 [`KeepOneGroupTalkRoomRow`](../../app/Listeners/GroupTalk/KeepOneGroupTalkRoomRow.php) keeps the row of
 the room's newest message and deletes that member's other rows of the kind, read ones included; push is
-still sent per message. Deleting after the insert makes a lost listener or a vetoed send harmless, and a
-failed cleanup leaves an extra row for the next delivery to settle. The rank is read off the rows alone
-(the message id, then the row id), never off which delivery is running, so two workers delivering to
-one member at once spare the same row. The message id stands in for posting time because only messages
+still sent per message. A failed cleanup leaves an extra row for the next delivery to settle. The rank is
+the message id, then the row id; the message id stands in for posting time because only messages
 posted on this install are broadcast. `MarkTalkRead`, and posting into the room, mark that row read, so the bell and the rooms badge clear together.
 
 ## Withdrawn authors
@@ -299,11 +283,9 @@ Talk takes the shared `images[]` shape and cap
 ([`PostImageRules`](../../app/Http/Requests/Concerns/PostImageRules.php), [attachments](attachments.md));
 the schema's slots go further because the upgrade may carry content with more.
 
-[`PostImages::attach()`](../../app/Files/PostImages.php) **owns the outermost transaction.** A byte
-write is not transactional: `compensating()` deletes the bytes it stored only when its own transaction
-throws, so under an outer `DB::transaction` a later rollback would remove the rows and leave the bytes
-on disk, with the compensation never run. So
-`CreateGroupMessage` puts the insert, mention resolution, the cursor advance and the posted event inside
+[`PostImages::attach()`](../../app/Files/PostImages.php) **owns the outermost transaction**: its
+compensation deletes stored bytes only when its own transaction throws, so an outer rollback would leave
+them on disk. So `CreateGroupMessage` puts the insert, mention resolution, the cursor advance and the posted event inside
 `attach`'s persist callback, not around it.
 
 A refused file is a 422 that takes the whole message down, and the composer keeps the whole draft (body,
@@ -338,10 +320,10 @@ the messages answering it.
 
 ## Link cards
 
-The first URL is previewed as on every other body ([link-cards.md](link-cards.md)). A message cannot be
-edited, so nothing invalidates its card, and the conversation page is the read trigger because talk has
-no detail page ([link-cards.md](link-cards.md#the-conversation-page-is-talks-detail-page)). Direct
-messages carry no card: a private message's URL is not one this site announces to the far end.
+The first URL is previewed as on every other body, and a message cannot be edited, so nothing
+invalidates its card. The conversation page is the read trigger
+([link-cards.md](link-cards.md#the-conversation-page-is-talks-detail-page)); direct messages carry none
+([link-cards.md](link-cards.md#which-bodies-carry-one)).
 
 ## Reactions
 
@@ -355,19 +337,11 @@ a version.
 The poll reads forward from a `(created_at, id)` position, which a reaction does not move. So
 `groups.talk_reaction_seq` issues a number per change and the touched
 `group_messages.reactions_version` records it
-([`TalkReactionVersion`](../../app/Features/GroupTalk/TalkReactionVersion.php)); the `UPDATE` on the
-group row makes it unique and monotonic within the group. A timestamp would not do: at one-second
-resolution a strict `>` drops everything sharing its second.
+([`TalkReactionVersion`](../../app/Features/GroupTalk/TalkReactionVersion.php)), not a timestamp; the
+`UPDATE` on the group row makes it unique and monotonic within the group.
 
-`GET .../talk/messages` takes an optional `reactionsAfter`:
-
-- A no-op (re-adding what is held, removing what is not) does not bump, since a bump wakes every open
-  tab to re-read the row.
-- The watermark is read **before** the page query, so a reaction landing between them is not left below
-  the client's next starting point.
-- A capped page reports the last row it returned, not the snapshot, so it never steps over rows.
-
-A request without the parameter is answered without `touched` and `reactionsVersion`, because the direct-message
+`GET .../talk/messages` takes an optional `reactionsAfter`. A capped page reports the last row it
+returned, not the snapshot, so it never steps over rows. A request without the parameter is answered without `touched` and `reactionsVersion`, because the direct-message
 conversation shares the poll and has no reactions. The history window does not poll, so it catches up
 on return. A withdrawing member's rows go by FK cascade, and a message delete or group teardown removes
 what a client would re-read; none of them bumps.
