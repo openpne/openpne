@@ -149,7 +149,7 @@ A guest gets the same frame with the member-only parts left out:
 - No link points at a member's page. An entry's byline leads to the author's entries, and a
   commenter's name is text.
 - A web-public profile is the member page with the heading and the profile fields alone
-  ([member-profile.md](member-profile.md), "Key invariants").
+  (`MemberPageSerializer::guestPage()`).
 
 ## What the member and group pages may not do
 

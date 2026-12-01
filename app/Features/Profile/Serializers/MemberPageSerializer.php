@@ -67,7 +67,7 @@ final class MemberPageSerializer
 
     /**
      * A guest gets the heading and the fields alone: every list is empty whatever its rows' own
-     * visibility, and the page carries the 180px picture only (docs/internals/member-profile.md, "Key invariants").
+     * visibility, and the page carries the 180px picture only (docs/internals/member-profile.md, "Profile page audience").
      *
      * @param  Collection<int, ProfileFieldValue>  $fields  already resolved at a guest's clearance
      * @return array{profile: array<string, mixed>, fields: list<array{name: string, caption: string, value: string}>, groups: array{}, friends: array{}, recentPhotos: array{}, recentDiaries: array{}}
