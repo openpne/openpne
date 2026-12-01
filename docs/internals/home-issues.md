@@ -110,12 +110,11 @@ of those is an error rather than a question with an answer.
 
 ## Ranking, caps and the tiebreak
 
-Each section has a cap (`HomeIssueSection::cap()`): 8 stories, 3 talk, 12 newcomers, 6 new groups,
-6 upcoming events. It is a cap, not a target — a slow day publishes fewer and the page never pads.
+Each section has a cap (`HomeIssueSection::cap()`). It is a cap, not a target — a slow day publishes
+fewer and the page never pads.
 
-Stories are four separate queries merged into one band, each asked for the **whole** cap. The merged
-order is **score descending, then the newer one, then the higher id**, and rank 1 is the lead.
-Newcomers and new groups are newest-first and carry no score.
+Stories are four separate queries merged into one band. The merged order is **score descending, then
+the newer one, then the higher id**, and rank 1 is the lead. Newcomers and new groups are newest-first and carry no score.
 
 The calendar is soonest-first and runs from the **publish day's own midnight** to seven days out.
 `open_date` is a date, not an instant, so bounding it at the 06:00 publishing time would drop the
@@ -157,8 +156,8 @@ reads and one insert, seconds rather than minutes.
 
 Nothing guards a double run but the database. `home_issues.issue_date` is unique, and that uniqueness
 **is** the guarantee: a second run the same day finds the issue and writes nothing, and two runs that
-overlap resolve by one of them failing its write and reporting what the other wrote. There is no lock
-to hold, no job to deduplicate, and nothing to unwind.
+overlap resolve by one of them failing its write and reporting what the other wrote. There is no job
+to deduplicate and nothing to unwind.
 
 The two engines lose that race differently. MySQL's loser reaches the insert and violates the unique;
 SQLite compiles `lockForUpdate` away, serializes the writers itself, and refuses the loser with
@@ -225,10 +224,10 @@ site, published every day there is something to say.
 Reading an issue is the ledger asked again. [`ShowHomeIssue`](../../app/Features/Home/Queries/ShowHomeIssue.php)
 loads the rows, resolves the sources one read per table, and puts every row through
 [`HomeItemGate`](../../app/Features/Home/HomeItemGate.php) — the source's own rule, for the member in
-front of it, with the "every member may read it" half asked again: a board whose group is no longer
-`Everyone` drops for a member of that group too. A row that does not answer is **dropped in silence**: no placeholder, no gap, and no
-count of what was withheld, because any of those would report the existence of something the reader
-may not know exists.
+front of it, with the "every member may read it" half asked again — so, for one, a board whose group
+is no longer `Everyone` drops for a member of that group too. A row that does not answer is **dropped
+in silence**: no placeholder, no gap, and no count of what was withheld, because any of those would
+report the existence of something the reader may not know exists.
 
 **A withdrawn author is not a refusal.** The record stands and every shape here draws the byline as a
 withdrawn member, a message in a talk excerpt included.
@@ -236,8 +235,7 @@ withdrawn member, a message in a talk excerpt included.
 **A story is a headline, a dek and a picture — never a body.** A front page is where a reader
 chooses; the place to read a story is its own page. So nothing a body would need travels with a
 story: no rendered HTML, no entity ranges, and no [link card](link-cards.md), which previews a link
-the reader has not been shown and has no body here to be shown in. The dek is the body's opening as
-plain text, cut server-side to a display width of 180 — a URL in it reads as the text it is.
+the reader has not been shown and has no body here to be shown in.
 
 What ranks a story is the **room it gets**, not how much of it is printed: rank 1 leads across the
 width over a 16:9 picture, ranks 2 and 3 are a pair of cards at 4:3, and the rest are rows with the
