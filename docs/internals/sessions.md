@@ -10,11 +10,13 @@ anywhere ends the session for both.
 
 "Realm" still names the member/admin split, by path alone
 ([`AdminRealm::matches()`](../../app/Support/AdminRealm.php), pinned against the real routes by
-`PrefixSessionCookieTest`): the session is the same on both, and what the admin realm changes is the
-administrator gate, the panel's language ([i18n.md](i18n.md)), the error pages and image URL signing.
+`PrefixSessionCookieTest`): the session is the same on both, and what differs by realm, such as the
+administrator gate, the panel's language ([i18n.md](i18n.md)), the error pages and image URL signing,
+asks that one predicate.
 ("Surface" stays reserved for the member realm's Classic/Modern presentation.)
 
-`/mcp` and its OAuth endpoints are a third realm with no session at all ([mcp.md](mcp.md)), and
+`/mcp`, the OAuth token endpoint and client registration are a third realm with no session at all
+([mcp.md](mcp.md); the consent screen `/oauth/authorize` is a member page), and
 `/.well-known/security.txt` holds none either: it is registered without the `web` group's middleware
 ([security.md](security.md#vulnerability-reporting)). `PrefixSessionCookie` still runs there (it is
 global), and naming a cookie nothing sets is harmless; a test asserts the response carries no cookie
@@ -51,7 +53,7 @@ passed through unchanged; the operator then owns satisfying the browser's prefix
 The settings are `SESSION_LIFETIME` (a guest's idle minutes, every session's on a driver other than
 `database`, and [the admin panel's entry](administrators.md#the-panels-entry)'s) and, for a signed-in
 member, `SESSION_MEMBER_LIFETIME` (idle) and `SESSION_MEMBER_ABSOLUTE_LIFETIME` (from sign-in);
-`.env.example` gives their defaults.
+`.env.example` gives their defaults (120 minutes, 30 days and 400 days).
 
 A member stays signed in through the session alone: the `member` guard issues no remember-me cookie
 and ignores one a browser still holds (it answers with a cookie that clears it), and `Member` names no
@@ -66,7 +68,8 @@ are is in [security.md](security.md#session-lifetime).
   `SESSION_LIFETIME`.
 - **The cookies follow.** The session cookie and `XSRF-TOKEN` of a response to a signed-in member, the
   admin panel's included, expire at the member lifetime
-  ([`MemberSessionLifetime`](../../app/Session/MemberSessionLifetime.php)).
+  ([`MemberSessionLifetime`](../../app/Session/MemberSessionLifetime.php)); with
+  `SESSION_EXPIRE_ON_CLOSE` both keep the framework's expiry.
 - **Only the `database` driver.** On any other driver nothing above applies and a member's session
   idles out at `SESSION_LIFETIME`: those drivers cannot end one member's sessions, which the long
   lifetime depends on (`App\Auth\SessionRevocation`, which deletes the member's rows and with them an
@@ -82,10 +85,7 @@ are is in [security.md](security.md#session-lifetime).
 `redirect()->back()`, which is how a validation error and a failed login return to their form, goes
 to the URL the session recorded last.
 [`App\Http\Middleware\StartSession`](../../app/Http/Middleware/StartSession.php) records it only for
-a page the visitor is on: a navigation by Fetch Metadata (`Sec-Fetch-Dest`), or by the framework's
-XHR rule for a client that sends none, answered by a successful HTML or Inertia page.
-
-The response half is what keeps a client without Fetch Metadata from recording an image, a
+a page the visitor is on. Its check of the response is what keeps a client without Fetch Metadata from recording an image, a
 stylesheet, the manifest or a JSON poll. What it cannot tell apart is an HTML fragment (the Classic
 timeline's rows and replies): those are 2xx `text/html`, and stay out only because their scripts send
 `X-Requested-With`; a fragment endpoint fetched without it would be recorded for such a client.
@@ -98,6 +98,5 @@ group, so the middleware priority list still finds the session middleware under 
 `members.last_login_at` names the calendar day of the member's last activity:
 `App\Listeners\Auth\RecordLastLogin` writes it on every `member`-guard `Login` (password, passkey,
 two-factor, emailed login code, post-registration) and again on the first `Authenticated` of each
-later day (site timezone). The write leaves `updated_at` alone; an AI account never authenticates, so
-its value stays NULL. Site operators read it (`MAX(last_login_at)`, the admin member list); members
+later day (site timezone). Site operators read it (`MAX(last_login_at)`, the admin member list); members
 see each other's only as a calendar day in member search (`App\Features\Member\LastLoginLabel`).
