@@ -77,7 +77,7 @@ final class ImageTransform
 
     /**
      * Names the encoder in a variant URL, and changes exactly when every cache key does
-     * (docs/internals/images.md, "Key invariants").
+     * (docs/internals/images.md, "Cache keys and browser caching").
      */
     public static function version(): string
     {
