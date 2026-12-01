@@ -38,7 +38,7 @@ Which shape a stamp takes follows from what its reader is doing:
 - **`clockTime`** — a message in a conversation, whose day is named by the heading above it.
 - **A civil date** is a calendar day with no instant behind it. An event's own dates carry the
   weekday on its page, in the group's event list and cards and in the issue pages' event rows, so the
-  same datum does not show in two shapes; a group activity row names the date's kind instead
+  same datum does not show in two shapes; a group activity row leaves the weekday out for width
   (`activity-row.tsx`). On the issue pages, a heading line or an event row naming a day or a run of
   days takes the short month-day, its year dropped by rule 3: an event row is a line in a week-ahead
   list rather than the event's own page.
@@ -60,11 +60,11 @@ from `00:05` into `8月12日`. A conversation's rows are placed by their heading
 `relative` reads "just now", then minutes, hours and days, and past a week falls back to the `listStamp`
 shape. Two things about that are deliberate:
 
-- **Days are calendar days on the site's clock, not elapsed time divided by 24.** Saturday 11:00 read on
-  Monday 10:00 is 47 hours; floor division calls that one day ago, but Saturday is two days before
-  Monday. Hours below a day stay on elapsed time, so yesterday 23:00 read at 01:00 is still `2時間前`;
-  on a 25-hour day, still the same date after 24 hours elapsed, hours win and read `24時間前`, because
-  `0日前` is not a reading of anything.
+- **Days are calendar days on the site's clock, not elapsed time divided by 24.** Saturday 11:00 read
+  on Monday 10:00 is 47 hours; floor division calls that one day ago, but Saturday is two days before
+  Monday. Hours below a day stay on elapsed time, so yesterday 23:00 read at 01:00 is still `2時間前`; on
+  a day longer than 24 hours, still the same date after 24 hours elapsed, hours win and read `24時間前`,
+  because `0日前` is not a reading of anything.
 - **One unit, no "about".** `3日4時間前` and `約3時間前` both say less than `3日前` does.
 
 A week is where it stops. Past that the reader is no longer placing the row against now, and a count of
