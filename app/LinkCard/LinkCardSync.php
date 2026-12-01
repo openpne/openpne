@@ -11,18 +11,17 @@ use App\Support\LinkCardStatus;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Starts link-card work from a page view, which is what reaches records written before the feature
- * was on and cards that have since expired. Detail pages only (a list would queue a page's worth of
- * jobs, talk being the one exception, {@see ensureAll()}), nothing runs inline except what the sync
- * queue driver makes inline, and it is called from controllers after authorization and never from a
- * serializer.
+ * Starts link-card work from a page view, which is what reaches records no write examined and
+ * cards that have since expired. Called from controllers after authorization (never a
+ * serializer) for a detail page and the lists it renders, talk included ({@see ensureAll()}), but never
+ * a feed, which would queue a page's worth of jobs.
  */
 final class LinkCardSync
 {
     public function __construct(private readonly LinkCardSettings $settings) {}
 
     /**
-     * Talk's read trigger, bounded because a record is examined once in its life, a refresh is gated
+     * A listing's read trigger, bounded because a record is examined once, a refresh is gated
      * by `LinkCard::isDueForFetch` (a row of ours by its one conversion), and a URL is one card. Pass
      * only the records the page renders: a reply's parent arrives without its card loaded, so
      * examining it would mark a body nobody looked at.
