@@ -42,8 +42,8 @@ and hands it to an HTTP client; short of reimplementing that encryption there is
 fetcher. The client itself is built by [`PushClientFactory`](../../app/Outbound/PushClientFactory.php),
 so the boundary test above still holds — the client is constructed inside `App\Outbound` — but what it
 builds does not validate a destination or pin a connection. The client is built here at all because the
-channel package would otherwise build it in a way that drops the option bag entirely, and every pin
-`config/webpush.php` describes would be config that no longer applies. This is a second seam, and it is
+channel package would otherwise build it in a way that drops the option bag entirely, and none of
+the pins `config/webpush.php` describes would apply. This is a second seam, and it is
 weaker. What it is, plainly:
 
 - **The URL is not prose a member typed** but the `endpoint` a browser's push service issued, so its
@@ -53,8 +53,8 @@ weaker. What it is, plainly:
   can hold). An address literal is refused — a real push service is always a name.
 - **There is a second transport, and it is unguarded.** `flushPooled()` sends on an async client the
   library discovers from whatever is installed, with no options at all. Nothing implements the
-  interface it looks for, so it throws instead — that is the only reason none of the above can be
-  bypassed, and a transitive dependency is all it would take to change.
+  interface it looks for, so it throws instead — that is the only reason none of the factory's
+pins can be bypassed, and a transitive dependency is all it would take to change.
 
 None of the three assumptions the seam rests on — that the client this app builds is the one the channel
 sends on, that no async client is discoverable, that devices are sent one at a time — belong to this
