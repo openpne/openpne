@@ -15,8 +15,7 @@ is a picture, anything else a file. A reader that means "photo" asks
 relation, `partition()` to split loaded rows for display. `FileResponse::isRaster()` answers for one
 row, for the Classic partials that walk a slot list. `images()` itself stays the whole set, read by
 the editors, the delete actions and the "has files" checks; the timeline's single `image` field is
-the same slot under another wire (`PostImageRules::singleUpload()`). `PictureReadersTest` catches the
-string forms of a slot-relation count; a reader built another way is reviewed, not caught.
+the same slot under another wire (`PostImageRules::singleUpload()`).
 
 ## Validation
 

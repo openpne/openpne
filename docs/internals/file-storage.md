@@ -40,8 +40,8 @@ so a picture the processor refuses costs nothing to undo. A cache disk that refu
 does not fail the upload: the first view regenerates it, so a full or read-only cache disk degrades
 delivery — every inline view decodes again until the disk takes writes — but never posting.
 
-A disk backend's write cannot join the upload's transaction, so `FileUploader` deletes it when a step
-fails after the row was saved. The residual race is accepted: if the commit fails after a successful disk write and that
+A disk backend's write cannot join the upload's transaction, so `FileUploader` deletes it and purges the
+cache when a step fails after the row was saved. The residual race is accepted: if the commit fails after a successful disk write and that
 delete does not run, the bytes are unreachable with no metadata row pointing at them and only waste
 space. A write that spans several files inside a wider transaction needs
 [`PostImages`](../../app/Files/PostImages.php), whose `compensating()` owns that transaction and
@@ -69,9 +69,10 @@ What can remain on the cache disk after a delete:
 A `files` row with no `related_entity_type` and no `explicit_visibility` is readable by nobody:
 `FilePolicy` fails closed on it. Such rows come from an upgrade: an upload-plugin file whose owner the
 upgrade does not carry, and the remains of a deleted diary, activity or banner
-([upgrade.md](upgrade.md#openpne-3-upload-files)). `php artisan openpne:prune-ownerless-files`
-deletes them. It leaves an ownerless file marked `public` (an operator asset: branding, custom-HTML
-images) and a file named `admin_*` in any letter case, which the upgrade marks public
+([upgrade.md](upgrade.md#openpne-3-upload-files)); `FileUploader::store`'s callers pass an owner or
+`public`. `php artisan openpne:prune-ownerless-files` deletes them. It leaves a file with no owner but
+marked `public` (an operator asset: branding, custom-HTML images) and a file named `admin_*`, which
+the upgrade marks public
 ([upgrade.md](upgrade.md#openpne-3-admin-images)). Deleting a member deletes every file the member
 owns once the delete commits. A file that outlives its member (the purge failed and was reported, the
 process stopped before it ran, or the member left before this version) keeps its owner type and is
