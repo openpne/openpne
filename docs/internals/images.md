@@ -71,9 +71,7 @@ ladder drawn by a queued job ([`DrawImageVariants`](../../app/Jobs/DrawImageVari
 the post has committed, so the members who open it later find them made. The job is not queued under `QUEUE_CONNECTION=sync`,
 `deferred`, `background` or `failover`: the first two would draw in the posting request's own
 process, inside its `max_execution_time` ([runtime.md](runtime.md), "Queue"), the third in a process
-spawned per picture, and the last may fall back to either, so there the first view draws. It is
-queued a few seconds ahead, so that a lone worker with nothing waiting takes the post's
-notifications first. It asks `ImageCache` for each rung as a view does and decides nothing about who
+spawned per picture, and the last may fall back to either, so there the first view draws. It asks `ImageCache` for each rung as a view does and decides nothing about who
 may see the picture; a rung it does not reach is drawn by its first view. The `_a` rungs are left
 to the hero that asks for them, each costing about a canonical. The stills are on the cache disk for
 every such picture whether or not anyone asks for them. An avatar, a group's picture, a banner and a
@@ -83,12 +81,9 @@ another encoder: `openpne:image-cache warm` makes canonicals only.
 ## Which placements animate
 
 `ImageLadder` is the one producer of an `_a` URL, and the hero is its one reader
-(`AnimatedSourcesProducersTest`). Its `animatedSources` is empty unless the file's recorded
-`animated` is true **and** the processor keeps frames (`ImageProcessor::preservesAnimation()`,
-false under `gd`): a site that switched back to GD keeps its recorded trues, and without the second
-half of the gate would offer a still at an `_a` URL.
+(`AnimatedSourcesProducersTest`).
 
-Only the **hero** takes it — the lone picture of a post, comment or chat row, which `ImageGrid` paints
+Only the **hero** takes `animatedSources` — the lone picture of a post, comment or chat row, which `ImageGrid` paints
 by itself. Grid cells are crops, which have no animated form. Several single-picture posts in one
 feed therefore play at once, and there is no page-wide gate. What stops it, for WCAG 2.2.2 (a moving
 thing that starts on its own and runs past five seconds needs a way to stop it):
@@ -157,8 +152,7 @@ unshown and listed.
 
 Every image upload is held to one per-file cap, [`UploadLimit`](../../app/Files/UploadLimit.php)
 (`OPENPNE_IMAGE_MAX_UPLOAD_KB`). The admin forms upload through Livewire's temporary endpoint before
-Filament validates, so `FilesServiceProvider` sets that endpoint's rule to the same cap; unset,
-Livewire's own limit would silently be the admin cap above that size. That rule is global to
+Filament validates, so `FilesServiceProvider` sets that endpoint's rule to the same cap. That rule is global to
 Livewire uploads, which is fine while every one of them is an image.
 
 A stored image has a second pair of caps, [`ImageSourceLimit`](../../app/Files/ImageSourceLimit.php),
@@ -188,8 +182,7 @@ and fails the same way, out of the app's sight.
 
 The Modern pickers (`images-field.tsx`) re-encode a picture on the member's device before it is
 sent, through a canvas, when it is over `openpne.images.browser_shrink.max_edge` on a side or over
-`passthrough_kb`; [`ImageUploadPolicy`](../../app/Files/ImageUploadPolicy.php) keeps both under the
-upload rules' own, so a picture they would refuse is shrunk. What survives the canvas is pixels
+`passthrough_kb` ([`ImageUploadPolicy`](../../app/Files/ImageUploadPolicy.php)). What survives the canvas is pixels
 alone: the EXIF block, GPS included, does not, and a wide-gamut profile lands on sRGB. Sent as
 picked, with whatever metadata they carry, are a GIF, an animated WebP where the processor keeps
 frames (elsewhere it is shrunk to a still, the only form of it the server reads), and a PNG the
@@ -319,11 +312,9 @@ being taken, the call draws without the lock and the failure is reported.
 ## Cache keys and browser caching
 
 A variant's cache key ([`ImageTransform::cacheKey`](../../app/Files/ImageTransform.php)) carries the
-file's directory (its token, or for an OpenPNE 3 name a hash under `legacy/`, since such a name may
-hold `\` or `..` the cache disk would fold onto another file), the geometry, the format answered, the
-generation, and the encoder — the processor, the quality, and whether `ext-exif` is present — so any
-of those changing is a new variant, not a stale one. A refused canonical leaves a `w_h.failed` marker
-in its place, and every variant is drawn from the canonical, never from the stored bytes. The key does
+file's directory, the geometry, the format answered, the generation, and the encoder — the
+processor, the quality, and whether `ext-exif` is present — so any of those changing is a new
+variant, not a stale one. The key does
 **not** carry library or host versions (intervention/image, GD, libvips, their codecs): a change there
 has to bump `ImageTransform::GENERATION`. Adding a segment to the key is itself such a change: every
 variant regenerates on its next request, and the superseded files stay on the cache disk until
@@ -385,8 +376,7 @@ device after a password change, expire it.
 **The published file.** [`ImageFastPath::sync()`](../../app/Files/ImageFastPath.php) writes
 `storage/framework/image-fast-path.json` — the derived key, `APP_URL`'s host, the cache disk's root,
 the encoder directory, `v` and the cookie's name — mode 0600. It runs on every web request, when the
-signer is first used, and from `php artisan openpne:image-fast-path`; the signer signs only when the
-file on disk says what this process would write. Where the fast path cannot apply the file is removed
+signer is first used, and from `php artisan openpne:image-fast-path`. Where the fast path cannot apply the file is removed
 and nothing is signed: `OPENPNE_IMAGE_FAST_PATH=false`, a cache disk that is not a local one, or an
 `APP_URL` with no host. A file that cannot be removed keeps answering, so the command fails and each
 web request reports it.
