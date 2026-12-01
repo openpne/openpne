@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * A key resolves to enabled while no `sns_settings` row exists, so an install that never opened this
- * page runs every unit (docs/internals/feature-toggles.md).
+ * page runs every unit (docs/internals/feature-toggles.md, "Storage").
  *
  * @property-read Schema $form
  */

@@ -9,7 +9,8 @@ use Illuminate\Validation\Rules\Enum as EnumRule;
 /**
  * Every picker builds its options here and derives its rule from that list, so the two cannot drift.
  * A value already stored at Friends keeps that tier offered while the friend unit is off, so an edit
- * form round-trips instead of silently widening the row (docs/internals/feature-toggles.md).
+ * form round-trips instead of silently widening the row
+ * (docs/internals/feature-toggles.md, "What a disabled unit does not change").
  */
 final class VisibilityChoices
 {

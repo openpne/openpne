@@ -8,8 +8,8 @@ use App\Upgrade\UpgradeStep;
 
 /**
  * Shared shape for the steps carrying OpenPNE 3's feature availability into `sns_settings`
- * (docs/internals/feature-toggles.md). An absent row means enabled on both sides, so only a source
- * row that switched something off is copied, always as the literal '0'.
+ * (docs/internals/feature-toggles.md, "Upgrade"). An absent row means enabled on both sides, so only
+ * a source row that switched something off is copied, always as the literal '0'.
  */
 abstract class FeatureFlagUpgrade extends UpgradeStep
 {
