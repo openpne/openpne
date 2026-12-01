@@ -8,7 +8,7 @@ import { Heading } from '@/components/ui/heading';
 import { useT } from '@/lib/i18n';
 import type { ReactorGroup } from '@/lib/reactions/types';
 
-/** A refusal closes the dialog without a word (docs/internals/reactions.md, "Reading"). */
+/** A refusal closes the dialog without a word. */
 export function ReactorsDialog({
     url,
     emoji,
