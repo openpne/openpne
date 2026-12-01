@@ -28,12 +28,12 @@ out. A compose sheet keeps its own header and draws no bottom tabs
 A group's and a member's sections are listed in [`lib/place-sections.ts`](../../resources/js/lib/place-sections.ts),
 and the registry entry of every screen inside a place, its forms aside, names the place and the
 section it stands in; the page itself declares nothing. Pressing the place's name opens its sections
-as tiles. The phone header's name and the desk place bar's are two triggers of one panel: what
-differs by width is the trigger and where the panel hangs, never what it lists or how it closes.
+as tiles. The phone header's name and the desk place bar's are both mounted at every width, each
+holding its own panel and open state; what differs by width is the trigger and where the panel
+hangs, never what it lists or how it closes.
 
-A screen with no section of its own marks the nearest: the pending and management lists mark
-Members, an event's participants mark Events. The participants page leads to its event from the head
-of its body, the one level above it that the tiles do not offer.
+A screen with no section of its own marks the nearest. The participants page leads to its event
+from the head of its body, the one level above it that the tiles do not offer.
 
 ## The bottom tabs
 
@@ -54,25 +54,26 @@ carries the profile and sign-out rows, since the phone bars carry no account men
 
 ## Desk width
 
-At `lg` and up no header stands. The site-color line is the only full-width element, over the
-sidebar ([`LeftNav`](../../resources/js/components/left-nav.tsx)). A page under `pages/` takes no
+At `lg` and up no header stands. The site-color line runs full width over the sidebar ([`LeftNav`](../../resources/js/components/left-nav.tsx)). A page under `pages/` takes no
 `lg:` or `max-lg:` class of its own, apart from the few listed in `eslint.config.js` that held one
 already: the frame and the shared components answer to the width.
 
-The name the phone header's middle draws stands again at the head of the content column as a sticky
-place bar ([`PlaceBar`](../../resources/js/components/place-bar.tsx)). A hub's action stands at the
+Wherever `headerOf` names something other than the site, a compose sheet included, that name stands
+again at the head of the content column as a sticky place bar
+([`PlaceBar`](../../resources/js/components/place-bar.tsx)). Content starts 32px below the bar on
+every screen that has one; a screen with none keeps the frame's own 32px above its content. A hub's action stands at the
 end of the bar, as its h1 is not drawn; a screen whose h1 is drawn keeps its action beside the h1.
 
 The bar is one height on every screen that has one, and the shell publishes it there as
-`--modern-place-bar`. Whatever sticks below the bar adds it to its own offset (`top-below-place-*`: a
-conversation's unread banner and day indicator, and the editor's toolbar), an anchor adds it to its
-scroll margin (`scroll-mt-below-place-*`: a month page's days), and a focused control in `<main>`
-takes it as part of its scroll margin. A screen with no place bar leaves the variable unset.
+`--modern-place-bar`. Whatever sticks below the bar adds it to its own offset (`top-below-place-*`),
+an anchor adds it to its scroll margin (`scroll-mt-below-place-*`), and a focused control in `<main>`
+outside a sticky element takes it as part of its scroll margin. A screen with no place bar leaves the variable unset.
 
 ## Content kinds
 
-A kind's glyph and word come from [`CONTENT_KINDS`](../../resources/js/lib/content-kinds.ts) wherever
-a kind is named, and a new kind, or a new list that mixes kinds, takes both from there too. The mark
+A kind's glyph comes from [`CONTENT_KINDS`](../../resources/js/lib/content-kinds.ts) wherever a kind
+is named; the mark also takes the kind's word from there, while a heading or a tile keeps its own
+(plural) word. A new kind, or a new list that mixes kinds, takes both from there. The mark
 ([`KindMark`](../../resources/js/components/kind-mark.tsx)), in a dense row as on a card, always
 prints the kind's word beside the glyph, which is decorative. A glyph that does not name a kind, such
 as a member count or a button's camera, is not read from the table.
