@@ -79,10 +79,11 @@ picture arrived.
 
 ### Who a new one may be with
 
-[`RecipientCandidates`](../../app/Features/DirectMessage/Queries/RecipientCandidates.php): friends lead
-and a term reaches the rest of the site, the two tiers the timeline's mention picker takes. A blank term stops at the friends: it is what the screen opens on, and the site's roster in
-name order is no answer to "who do I write to". Nothing bounds the name, unlike the mention picker —
-a recipient is an id, and carries no text into the message.
+[`RecipientCandidates`](../../app/Features/DirectMessage/Queries/RecipientCandidates.php): friends
+lead and a term reaches the rest of the site, the two tiers the timeline's mention picker takes. A
+blank term stops at the friends: it is what the screen opens on, and the site's roster in name order
+is no answer to "who do I write to". Nothing bounds the name, unlike the mention picker — a
+recipient is an id, and carries no text into the message.
 
 ## Unread
 
@@ -101,8 +102,8 @@ answers the count and that first message. It is **fixed for the visit**, for the
 [group-talk.md](group-talk.md#the-divider-is-a-snapshot-and-the-banner-is-what-it-cannot-draw)
 sets out.
 
-The snapshot's `firstUnread.at` goes out through `ConversationMessageSerializer::instant()`, the same conversion a
-message's `createdAt` takes, because the client compares them directly.
+The snapshot's `firstUnread.at` goes out through `ConversationMessageSerializer::instant()`, the
+same conversion a message's `createdAt` takes, because the client compares them directly.
 
 ### Mark-read
 
