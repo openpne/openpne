@@ -67,8 +67,8 @@ default build target, Safari 16.4); Classic keeps every picture in its own forma
 A variant is otherwise drawn by the first request for it, inside that request
 ([Drawing once](#drawing-once)). A picture attached to a post — the related types
 [`PostImages::LADDER_TYPES`](../../app/Files/PostImages.php) names — has the still rungs of its
-ladder drawn by a queued job ([`DrawImageVariants`](../../app/Jobs/DrawImageVariants.php)) once the post has committed, so
-the members who open it later find them made. The job is not queued under `QUEUE_CONNECTION=sync`,
+ladder drawn by a queued job ([`DrawImageVariants`](../../app/Jobs/DrawImageVariants.php)) once
+the post has committed, so the members who open it later find them made. The job is not queued under `QUEUE_CONNECTION=sync`,
 `deferred`, `background` or `failover`: the first two would draw in the posting request's own
 process, inside its `max_execution_time` ([runtime.md](runtime.md), "Queue"), the third in a process
 spawned per picture, and the last may fall back to either, so there the first view draws. It is
@@ -158,8 +158,8 @@ unshown and listed.
 Every image upload is held to one per-file cap, [`UploadLimit`](../../app/Files/UploadLimit.php)
 (`OPENPNE_IMAGE_MAX_UPLOAD_KB`). The admin forms upload through Livewire's temporary endpoint before
 Filament validates, so `FilesServiceProvider` sets that endpoint's rule to the same cap; unset,
-Livewire's own limit would silently be the admin cap above that size. That rule is global to Livewire uploads, which
-is fine while every one of them is an image.
+Livewire's own limit would silently be the admin cap above that size. That rule is global to
+Livewire uploads, which is fine while every one of them is an image.
 
 A stored image has a second pair of caps, [`ImageSourceLimit`](../../app/Files/ImageSourceLimit.php),
 on what the processor will read and decode, whatever the upload rules were when the bytes arrived — a
