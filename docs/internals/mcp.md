@@ -205,8 +205,8 @@ The conversation reading of the mailbox ([direct-messages.md](direct-messages.md
 tools serve, through its own queries and actions. A conversation is addressed by its counterpart's
 member id, as `/messages/{member}` is; the withdrawn bucket, which names no member, is listed but not
 addressable, so its `unread` cannot be cleared from here. Reading is not narrowed by a block, as it is
-not on the screen: both sides keep the conversation they had, so `read-direct-messages` answers for a member whose profile is refused to the
-caller.
+not on the screen: both sides keep the conversation they had, so `read-direct-messages` answers for
+a member whose profile is refused to the caller.
 
 Writing is the chat send, under `StoreChatMessageRequest::MAX_BODY`, with the recipient notified
 after the commit, and `DirectMessageAccess::canSend` is the gate, as it is on the screen. Sends are
