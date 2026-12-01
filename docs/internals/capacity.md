@@ -1,30 +1,32 @@
 # Capacity
 
 Two caps a host sets on a site and an administrator cannot: how many members it may hold, and how
-many AI accounts. A site with neither row refuses nothing; what it gains is the gate's transaction
+many AI accounts, written by `php artisan openpne:capacity`
+([`CapacityCommand`](../../app/Console/Commands/CapacityCommand.php)). A site with neither row refuses nothing; what it gains is the gate's transaction
 and locking read.
 
 ## Member capacity
 
-[`MemberCapacity`](../../app/Features/Auth/MemberCapacity.php) counts the seats. AI accounts hold
-none: they are counted under their own cap, so a site offering AI accounts does not spend its member
+A seat is a member who is not an AI account, or a registration link still inside its TTL;
+[`MemberCapacity`](../../app/Features/Auth/MemberCapacity.php) counts them. AI accounts hold none: they are counted under their own cap, so a site offering AI accounts does not spend its member
 seats on them.
 
 ### Where a seat is taken
 
 `IssueRegistrationToken`, which every new registration link goes through, and `CompleteRegistration`
-are the gates, and `RegistrationTokenWritersTest` pins that no other code writes a registration
-token. The entry screens check before rendering so a visitor sees a notice rather than a form that
-will refuse.
+are the gates; `RegistrationTokenWritersTest` fails on a static `RegistrationToken` write outside
+the first. The entry screens (`RegistrationController`'s, the member invite page and the admin
+`InviteMembers` page) check before rendering so a visitor sees a notice rather than a form that will
+refuse.
 
 A live link's own seat is not counted against a re-mail to the same address, so the gate never
-refuses one; the entry screens, which pause for every visitor, are what keep a full site from
-re-mailing. `openpne:member:invite` and `openpne:admin:invite` have no such screen, so on a full site
+refuses one; re-mails stop at the entry screens, which pause for every visitor on a full site (a
+form rendered before the site filled still re-mails). `openpne:member:invite` and `openpne:admin:invite` have no such screen, so on a full site
 they still print a new link for an address that holds one. The link still completes while the
 members alone are below the cap.
 
 A link is a seat whoever asked for it: on an open site, addresses that never complete hold seats
-until their links expire, bounded only by the `register-email` limiter and the TTL. That is
+until their links expire, bounded by the `register-email` limiter and the TTL. That is
 accepted: the host's cap is the business lever, not a defence.
 
 ### Reservation
