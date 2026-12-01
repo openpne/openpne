@@ -55,6 +55,21 @@ class DashboardWidgetsTest extends TestCase
         $this->assertFalse(MfaReminderWidget::canView());
     }
 
+    public function test_the_mfa_reminder_names_the_mailbox_path_to_an_administrator_with_a_passkey(): void
+    {
+        Livewire::test(MfaReminderWidget::class)
+            ->assertSee(__('Your account is not protected by two-factor authentication'))
+            ->assertDontSee(__('Your mailbox alone can still open the admin panel'));
+
+        Filament::auth()->user()->passkeys()->create(['name' => 'phone', 'credential_id' => 'AbC', 'credential' => []]);
+
+        $this->assertTrue(MfaReminderWidget::canView());
+        Livewire::test(MfaReminderWidget::class)
+            ->assertSee(__('Your mailbox alone can still open the admin panel'))
+            ->assertDontSee(__('Your account is not protected by two-factor authentication'))
+            ->assertDontSee(__('This account opens the admin panel. Add a one-time code from an authenticator app in your member settings, so that a password reset through your mailbox alone cannot open it. Adding a passkey protects your login further.'));
+    }
+
     public function test_overview_stats_render(): void
     {
         Member::factory()->count(3)->create();

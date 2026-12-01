@@ -5,12 +5,21 @@
     <div class="op-mfa-alert">
         <x-filament::icon icon="heroicon-o-shield-exclamation" class="op-mfa-alert__icon" />
         <div class="op-mfa-alert__body">
-            <div class="op-mfa-alert__title">
-                {{ __('Your account is not protected by two-factor authentication') }}
-            </div>
-            <div class="op-mfa-alert__text">
-                {{ __('This account opens the admin panel. Add a one-time code from an authenticator app in your member settings, so that a password reset through your mailbox alone cannot open it. Adding a passkey protects your login further.') }}
-            </div>
+            @if ($this->hasPasskey())
+                <div class="op-mfa-alert__title">
+                    {{ __('Your mailbox alone can still open the admin panel') }}
+                </div>
+                <div class="op-mfa-alert__text">
+                    {{ __('You have a passkey, but whoever reads your mailbox can still reset your password and sign in with a code sent there. Add a one-time code from an authenticator app in your member settings, so that your mailbox alone cannot open the admin panel.') }}
+                </div>
+            @else
+                <div class="op-mfa-alert__title">
+                    {{ __('Your account is not protected by two-factor authentication') }}
+                </div>
+                <div class="op-mfa-alert__text">
+                    {{ __('This account opens the admin panel. Add a one-time code from an authenticator app in your member settings, so that a password reset through your mailbox alone cannot open it. Adding a passkey protects your login further.') }}
+                </div>
+            @endif
         </div>
         <x-filament::button tag="a" :href="$this->getSettingsUrl()" icon="heroicon-m-lock-closed" color="warning">
             {{ __('Set up two-factor authentication') }}
