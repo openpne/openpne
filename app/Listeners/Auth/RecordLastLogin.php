@@ -9,7 +9,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 
 /**
  * members.last_login_at is bookkeeping: a failed write is reported, never surfaced, so a login still
- * completes (docs/internals/sessions.md, "Key invariants").
+ * completes (docs/internals/sessions.md, "Last login").
  */
 class RecordLastLogin
 {

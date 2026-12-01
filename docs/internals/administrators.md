@@ -11,7 +11,7 @@ The threats the panel's entry answers are in [security.md](security.md), "Admini
 
 `Member::canAccessPanel()` is true for a member holding the role who is not an AI account and whose
 login is not rejected. `EnsureAdministrator` asks it on every admin-realm request
-([sessions.md](sessions.md), "Key invariants" 1), from the `web` group and from the panel's own
+([sessions.md](sessions.md), "Realms"), from the `web` group and from the panel's own
 stack, since panel pages do not pass the `web` group and Livewire's uploads, previews and the
 Filament export and import downloads do not pass the panel's. Before the role it runs `auth.session`,
 which signs out a session whose password has changed since it signed in, so a session the change left
