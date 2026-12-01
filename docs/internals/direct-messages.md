@@ -35,8 +35,8 @@ at `/messages/withdrawn`.
 
 `(created_at, id)`, keyset, opaque `{iso8601}|{id}` cursors, capped pages, a poll for what has
 arrived: exactly the design [group-talk.md](group-talk.md#ordering-is-the-created_at-id-tuple)
-describes, down to the expanded tuple comparison SQLite forces and the `latest` / `history` windows
-the client keeps.
+describes, down to the `latest` / `history` windows the client keeps. The comparison is written out,
+SQLite having no row-value comparison ([ordering.md](ordering.md#keyset-and-offset)).
 
 The code is **not** shared, and that is deliberate — see [Separate from group talk](#separate-from-group-talk).
 [`ConversationMessages`](../../app/Features/DirectMessage/Queries/ConversationMessages.php) and
