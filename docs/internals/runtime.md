@@ -2,28 +2,30 @@
 
 Some deployments keep an application's secrets and writable runtime state outside its code checkout
 — for example when the checkout is a read-only, immutable release. Two process environment
-variables, read with `getenv()` before the app boots ([`bootstrap/app.php`](../../bootstrap/app.php)),
-let a deployer relocate them: `OPENPNE_ENV_PATH`, the directory the `.env` file is loaded from
-(`useEnvironmentPath()`), and `LARAVEL_STORAGE_PATH`, the `storage/` directory (`useStoragePath()`).
-Set them in the process manager, web server, or container environment. With neither set the hook is
-a no-op: it only relocates paths, never changes behavior. `OPENPNE_ENV_PATH` must not be set inside
-`.env` — it is resolved before the `.env` file is loaded and is what tells the framework where that
-file lives.
+variables, read with `getenv()` before the app boots
+([`bootstrap/app.php`](../../bootstrap/app.php)), let a deployer relocate them: `OPENPNE_ENV_PATH`,
+the directory the `.env` file is loaded from (`useEnvironmentPath()`), and `LARAVEL_STORAGE_PATH`,
+the `storage/` directory (`useStoragePath()`). Set them in the process manager, web server, or
+container environment. With neither set the hook is a no-op: it only relocates paths, never changes
+behavior. `OPENPNE_ENV_PATH` must not be set inside `.env` — it is resolved before the `.env` file
+is loaded and is what tells the framework where that file lives.
 
 Stored bytes are never served from a bare disk URL: every file, thumbnail and the custom stylesheet
 streams through the app, so an install never needs `storage:link` and the storage path can live
 anywhere `LARAVEL_STORAGE_PATH` points. `public/index.php` answers three things before the
-autoloader, in this order, each needing nothing from the framework and each finding its files under
-the same `LARAVEL_STORAGE_PATH`: maintenance mode, the image fast path ([images.md](images.md), "The
-fast path"), then the body length refusal ([security.md](security.md#request-body-length)). A deploy
-that wants the fast path's file in place before the first request, or gone the moment the fast path
-is switched off, runs `php artisan openpne:image-fast-path`.
+autoloader, in this order, each needing nothing from the framework: maintenance mode, the image fast
+path ([images.md](images.md), "The fast path"), then the body length refusal
+([security.md](security.md#request-body-length)). The fast path keeps the storage contract: it reads
+the cache disk by its filesystem path and finds its own file under the same `LARAVEL_STORAGE_PATH`.
+A deploy that wants that file in place before the first request, or gone the moment the fast path is
+switched off, runs `php artisan openpne:image-fast-path`.
 
 ## Migrations and maintenance mode
 
 A migration that drops a column the old code still writes, or adds a NOT NULL column the new code
 needs, runs with the site in maintenance mode (`php artisan down`): neither version of the code can
-run against the other's table ([group-boards.md](group-boards.md#the-board-key-is-bumped_at) is one).
+run against the other's table ([group-boards.md](group-boards.md#the-board-key-is-bumped_at) is
+one).
 
 ## OAuth signing keys
 
@@ -51,22 +53,25 @@ re-render existing rows into the new zone — it reinterprets them, so every tim
 silently shifts meaning. Set it before the first write and treat a later change as a data migration.
 
 1. **The application stamps its own timestamps.** No connection timezone is configured, so the
-   database clock is UTC on SQLite and the server's zone on MySQL — a row the app did not stamp would
-   put a second clock in one column. Write paths pass `now()` explicitly, and the relation tables'
-   `created_at` refuses an unstamped row rather than stamping it. On MySQL that refusal rests on
-   strict mode, which the connection config sets; without it an unstamped row stores a zero date. Two
-   columns still default to the database clock: `failed_jobs.failed_at`, which Laravel always stamps
-   itself, and the talk read cursor `group_members.talk_read_at`, a backstop described in
+   database clock is UTC on SQLite and the server's zone on MySQL — a row the app did not stamp
+   would put a second clock in one column. Write paths pass `now()` explicitly, and the `created_at`
+   of the friend, block and join-request tables refuses an unstamped row rather than stamping it
+   (the upgrade importer maps each source timestamp explicitly). On MySQL that refusal rests on
+   strict mode, which the connection config sets; without it an unstamped row stores a zero date.
+   Two columns still default to the database clock: `failed_jobs.failed_at`, which Laravel always
+   stamps itself, and the talk read cursor `group_members.talk_read_at`, a backstop described in
    [group-talk.md](group-talk.md), "Unread".
 2. **The client formats in the site's zone, not the browser's.** Instants are serialized as
    offset-bearing ISO and the zone travels with them as the `timezone` shared prop, so Modern places
-   them on the same clock Classic renders (`resources/js/lib/date.ts`); formatting with the browser's
-   zone made the two surfaces disagree by the viewer's offset. eslint keeps `Intl.DateTimeFormat`,
-   `Intl.RelativeTimeFormat` and `toLocale*String` out of every other module. Where the display drops
-   information — a day standing in for an instant — the element also carries the exact value as a
-   native `title`. That title is a **mouse-only convenience and must stay non-essential**: `title` on
-   a non-interactive element reaches neither the keyboard nor assistive technology, so anything a
-   reader needs in order to act belongs in the visible text or `dateTime`.
+   them on the same clock Classic renders (`resources/js/lib/date.ts`); formatting with the
+   browser's zone made the two surfaces disagree by the viewer's offset. eslint keeps
+   `Intl.DateTimeFormat`, `Intl.RelativeTimeFormat` and `toLocale*String` out of every other module;
+   Modern renders instants through `<Timestamp>` / `<CivilDate>`, which put the machine-readable
+   value in `dateTime`. Where the display drops information — a day standing in for an instant — the
+   element also carries the exact value as a native `title`. That title is a **mouse-only
+   convenience and must stay non-essential**: `title` on a non-interactive element reaches neither
+   the keyboard nor assistive technology, so anything a reader needs in order to act belongs in the
+   visible text or `dateTime`.
 3. **Instants and civil dates are different types.** An event's open date is a `Y-m-d` calendar day
    with no instant attached; reading one as an instant shifts it a day for viewers west of UTC. The
    client has separate formatters and will render a misrouted value verbatim rather than shift it.
@@ -89,8 +94,8 @@ database that already mixed them needs a re-import, not a conversion.
 ## Reverse proxy & HTTPS
 
 The app almost always runs behind a reverse proxy. `TRUSTED_PROXIES` (a proxy IP/CIDR list or `*`,
-empty = trust none) makes `$request->ip()` and the HTTPS check read `X-Forwarded-For`/`-Proto`. It is
-read as configuration ([`config/trustedproxy.php`](../../config/trustedproxy.php)): from `.env`,
+empty = trust none) makes `$request->ip()` and the HTTPS check read `X-Forwarded-For`/`-Proto`. It
+is read as configuration ([`config/trustedproxy.php`](../../config/trustedproxy.php)): from `.env`,
 unless the process environment has the variable, even an empty one, and a cached configuration holds
 the value it was built with. A non-empty value in the web server's process environment is read on
 every request as well ([`bootstrap/app.php`](../../bootstrap/app.php)) and comes before a cached
@@ -103,11 +108,13 @@ Why this matters, not just hardening:
    bucket and the per-IP limit silently stops working.
 2. **Generated links stay HTTPS and on the right host.** `OPENPNE_FORCE_HTTPS` keeps
    password-reset/registration links `https://` even when TLS terminates upstream; `trustHosts()`
-   (pinned to `APP_URL`) rejects a forged `Host` so it cannot poison those links. `X-Forwarded-Host`
-   is intentionally **not** trusted — the validated `Host` is authoritative.
+   (pinned to `APP_URL`; Laravel enforces it outside `local` and testing) rejects a forged `Host` so
+   it cannot poison those links. `X-Forwarded-Host` is intentionally **not** trusted — the validated
+   `Host` is authoritative.
 
 The deployment side (nginx `real_ip` / passing `X-Forwarded-*`) is the operator's/hosting layer's
-responsibility; this app only consumes the headers once `TRUSTED_PROXIES` says the proxy may set them.
+responsibility; this app only consumes the headers once `TRUSTED_PROXIES` says the proxy may set
+them.
 
 ## Static asset delivery
 
@@ -155,8 +162,9 @@ only `public/`. With `RewriteOptions InheritDown` where the top file is read, `p
 rule as well and the whole site answers 403. Neither file sets `RewriteOptions` to get round that,
 because one set in a `.htaccess` replaces the server's, and the server's own rules would then stop
 reaching `public/` unnoticed. A `.htaccess` with rewrite directives anywhere else in the tree would
-lift the 403 for its directory. A server that hands `.php` requests to PHP-FPM by `ProxyPassMatch`
-does so before reading any `.htaccess`, so there the 403 covers the other files only.
+lift the 403 for its directory, and the release has none. A server that hands `.php` requests to
+PHP-FPM by `ProxyPassMatch` does so before reading any `.htaccess`, so there the 403 covers the
+other files only.
 
 ## Cache reads
 
@@ -164,7 +172,8 @@ Site settings, terms, navigation rows and gadget rows are cached under one key e
 asks for them many times over: every feature-unit check is a settings read. Those services read
 through Laravel's memoized store (`Cache::memo()`), so **a key is fetched from the cache store once
 per request, queued job or console command** and answered from memory after that
-(`CacheReadsPerRequestTest`). With `CACHE_STORE=database`, the default, each fetch is a query.
+(`CacheReadsPerRequestTest` pins it for page requests). With `CACHE_STORE=database`, the default,
+each fetch is a query.
 
 1. **A forget goes through the same memoized store.** `Cache::forget()` would empty the store and
    leave the rest of the request answering from memory. Each service's `clearCache()` forgets
@@ -191,14 +200,14 @@ Every task is due at a minute that is a multiple of five (`ScheduleTimesTest`), 
 minutes, the line `openpne:setup` prints, reaches each one.
 
 Each runs at a fixed time read in the site's own clock (`APP_TIMEZONE`), moved later by
-`OPENPNE_SCHEDULE_OFFSET_MINUTES` ([`ScheduleOffset`](../../app/Console/ScheduleOffset.php)), the same
-for every task, so a host running many sites on one machine can give each site its own. The home
-issue's day still turns over at 06:00; only the run moves, and a run at any time before the next
-06:00 publishes the same issue ([home-issues.md](home-issues.md#a-day-runs-0600--0600)). An invalid
-value stops the `schedule:*` commands with a message naming the variable, and `openpne:check`
-reports it; every other command, the queue worker included, runs as before. In a zone with daylight
-saving time, a task the offset lands in the hour the clocks skip runs an hour late that day, and one
-in the hour they repeat runs twice.
+`OPENPNE_SCHEDULE_OFFSET_MINUTES` ([`ScheduleOffset`](../../app/Console/ScheduleOffset.php)), the
+same for every task, so a host running many sites on one machine can give each site its own. The
+home issue's day still turns over at 06:00; only the run moves, and a run at any time before the
+next 06:00 publishes the same issue ([home-issues.md](home-issues.md#a-day-runs-0600--0600)). An
+invalid value stops the `schedule:*` commands with a message naming the variable, and
+`openpne:check` reports it; every other command, the queue worker included, runs as before. In a
+zone with daylight saving time, a task the offset lands in the hour the clocks skip runs an hour
+late that day, and one in the hour they repeat runs twice.
 
 A host may run the tasks itself rather than through `schedule:run`, each command at a time of its
 own choosing: `schedule:list` is the list to run, and none of them depends on running at its
@@ -208,10 +217,11 @@ scheduled minute.
 
 `php artisan openpne:install` runs the migrations and then `Database\Seeders\InstallSeeder`, which
 writes the rows a new site starts with. The seeder runs once: when `navigations`, `gadgets` or
-`profiles` already has a row it writes nothing, because rows there are an administrator's work (or an
-upgrade's) and reseeding would restore what they removed. A deployment runs `openpne:install` and
-`openpne:admin:invite`, not the seeders by name. A site being upgraded from OpenPNE 3 is not installed
-this way: the upgrade brings those rows from the source and refuses a schema that already holds them
+`profiles` already has a row it writes nothing, because rows there are an administrator's work (or
+an upgrade's) and reseeding would restore what they removed. `banners` does not count — opening the
+admin Banner page creates its rows. A deployment runs `openpne:install` and `openpne:admin:invite`,
+not the seeders by name. A site being upgraded from OpenPNE 3 is not installed this way: the upgrade
+brings those rows from the source and refuses a schema that already holds them
 ([upgrade.md](upgrade.md#source-preflight)).
 
 ## Row ids
@@ -244,10 +254,10 @@ restore, which is one reason an update runs in maintenance mode ([updating.md](.
 
 A deployment may place a `RELEASE` file at the app root, `key=value` lines; a release archive
 ([updating.md](../updating.md), "From a release archive") carries one with `version` and `sha`. The
-app reads only `sha` (`App\Support\ReleaseMarker`), which the upgrade's run report, its stored
-run state, `openpne:upgrade-status` and `openpne:verify-upgrade` carry as `release`, so a fleet
-operator can tell which build migrated a site. No file, or no `sha` line, reports `null`; nothing
-else in the app depends on it.
+app reads only `sha` (`App\Support\ReleaseMarker`): the upgrade stores it as the build that started
+the run, and its run report, `openpne:upgrade-status` and `openpne:verify-upgrade` report it, so a
+fleet operator can tell which build migrated a site. No file, or no `sha` line, reports `null`;
+nothing else in the app depends on it.
 
 ## Failure replies
 
@@ -311,22 +321,24 @@ SIGHUP where pcntl's signal functions can be called:
   that directory proves the address, and the release's and `openpne-data/`'s files must not answer
   through it.
 - a PHP file in `public/` that does not boot the app, so that it answers when `.env` cannot be read,
-  and that parses on old PHP, since naming an old web PHP is what it is for. It answers only a request
-  carrying its token, with the web PHP's version, extensions and settings, the proxy headers present
-  and the peer address, and writes an empty file into `storage/framework/` whose owner the command
-  compares with its own: a web PHP running as another user, or unable to write there, fails. Proxy
-  headers with `TRUSTED_PROXIES` empty, or a peer outside a set `TRUSTED_PROXIES`, are warnings;
-  nothing seen becomes configuration, and the request is the server's own, whose path can differ from
-  a member's.
+  and that parses on old PHP, since naming an old web PHP is what it is for. It answers only a
+  request carrying its token, with the web PHP's version, extensions and settings, the proxy headers
+  present and the peer address, and writes an empty file into `storage/framework/` whose owner the
+  command compares with its own: a web PHP running as another user, or unable to write there, fails.
+  Proxy headers with `TRUSTED_PROXIES` empty, or a peer outside a set `TRUSTED_PROXIES`, are
+  warnings; nothing seen becomes configuration, and the request is the server's own, whose path can
+  differ from a member's.
 
 One web check runs at a time (a lock in `storage/framework/`, not waited for). Under that lock the
-files of a killed run are removed only once they are old enough that no running check can own them.
+files of a killed run, or the owner file of a probe that outlived its fetch's timeout, are removed
+only once older than `WebCheck::LEFTOVER_SECONDS`: the web PHP's probe can outlive the check that
+started it.
 
-Where `openpne-data/` exists beside the release ([`SiteLayout`](../../app/SiteCheck/SiteLayout.php)),
-the check takes it for a directory that must stay unserved even where a host serves the release's
-parent, and requires in it an `.htaccess` that is the release's top one byte for byte, mode 0700,
-and for MySQL the option file its dump reads, `mysql-backup.cnf`, at 0600, with a schema-only dump
-through it that still succeeds.
+Where `openpne-data/` exists beside the release
+([`SiteLayout`](../../app/SiteCheck/SiteLayout.php)), the check takes it for a directory that must
+stay unserved even where a host serves the release's parent, and requires in it an `.htaccess` that
+is the release's top one byte for byte, mode 0700, and for MySQL the option file its dump reads,
+`mysql-backup.cnf`, at 0600, with a schema-only dump through it that still succeeds.
 
 ## Site setup
 
@@ -347,8 +359,8 @@ the command.
    every answer back. An answer `Env` or Dotenv would read otherwise is refused before it is written
    ([`EnvValue`](../../app/Setup/EnvValue.php)), and so is an `APP_URL` other than `https://` and a
    host with nothing after it, as the Modern pages link from the root of the host. The later writes
-   are `APP_KEY` and `TRUSTED_PROXIES`, each only while `.env` holds it empty, the first never over a
-   database that holds a site and the second typed by the operator, never taken from what the web
+   are `APP_KEY` and `TRUSTED_PROXIES`, each only while `.env` holds it empty, the first never over
+   a database that holds a site and the second typed by the operator, never taken from what the web
    check saw; every other key must read back unchanged. A database that holds a site already, a
    `database-<n>.sqlite` in `openpne-data/` included, is not given a new `.env`.
 3. **The process that wrote `.env` does not go on with it**: it runs the command again through
@@ -357,39 +369,41 @@ the command.
    otherwise than `.env`, which the web reads alone, it stops before the database is touched.
 4. **`openpne-data/`** is made beside the release, and on every run set to 0700 and given the
    release's top `.htaccess` as the code holds it, before anything goes in, whether or not the top
-   one is still in the release; the SQLite database, the MySQL option file (`mysql-backup.cnf`, 0600)
-   and the backups go there. The backup line it prints writes `backup.sqlite` through
+   one is still in the release; the SQLite database, the MySQL option file (`mysql-backup.cnf`,
+   0600) and the backups go there. The backup line it prints writes `backup.sqlite` through
    `openpne:backup-sqlite` ([SQLite backup](#sqlite-backup)) or `backup.sql` beside a `.new` copy
    moved over the last, and refuses a path holding a character a shell or cron reads as its own. The
-   MySQL line runs in a subshell under umask 077, so `backup.sql` is 0600 as `backup.sqlite` is while
-   the shell keeps its umask. The same copy is written once and judged by a table read back from it.
-   The SQLite line and the cron line name PHP by `PHP_BINARY`, except where that path holds the patch
-   release, which a host's update can take away: there by the `php<major>.<minor>` or `php` on PATH
-   that is the same file ([`PhpCommand`](../../app/SiteCheck/PhpCommand.php)). A `mysqldump` that is
-   MariaDB's is named by the `mariadb-dump` on PATH that is the same file, as MariaDB's tool called
+   MySQL line runs in a subshell under umask 077, so `backup.sql` is 0600 as `backup.sqlite` is
+   while the shell keeps its umask. The same copy is written once into a 0600 file there, judged by
+   a table read back from it, and removed; for MySQL only where `proc_open` allows. The SQLite line
+   and the cron line name PHP by `PHP_BINARY`, except where that path holds the patch release, which
+   a host's update can take away: there by the `php<major>.<minor>` or `php` on PATH that is the
+   same file ([`PhpCommand`](../../app/SiteCheck/PhpCommand.php)). A `mysqldump` that is MariaDB's
+   is named by the `mariadb-dump` on PATH that is the same file, as MariaDB's tool called
    `mysqldump` warns at every run ([`BackupTools`](../../app/SiteCheck/BackupTools.php)).
    `openpne:check` names both the same way.
-5. **A failed `openpne:install` ends the run**, a migration killed midway included, as what it made is
-   in the way of the next. Only where the database holds no site does it say how to start over: in a
-   new, empty database, the one given left as it is. It never says to remove one, as one given may
-   hold another application's tables, and empties none itself.
+5. **A failed `openpne:install` ends the run**, a migration killed midway included, as what it made
+   is in the way of the next. Only where the database holds no site does it say how to start over:
+   in a new, empty database, the one given left as it is. It never says to remove one, as one given
+   may hold another application's tables, and empties none itself.
 6. **`storage/` and `bootstrap/cache` are closed to other users only after** the web check has shown
    the web's PHP running as this account.
-7. **SQLite is offered only where the check passes it**: `pdo_sqlite` at the floor and the `sqlite3`
-   extension, which takes the backup, both judged by
-   [`SqliteSupport`](../../app/SiteCheck/SqliteSupport.php); a version that cannot be read is not
+7. **SQLite is offered only where the check passes it**: `pdo_sqlite` at
+   `SqliteSupport::LIBRARY_MINIMUM` and the `sqlite3` extension, which takes the backup, both judged
+   by [`SqliteSupport`](../../app/SiteCheck/SqliteSupport.php); a version that cannot be read is not
    taken for too old.
 
 ## SQLite backup
 
-`php artisan openpne:backup-sqlite <path>` copies the site's SQLite database while the site reads and
-writes it, through SQLite's online backup in PHP's `sqlite3` extension
-([`SqliteBackup`](../../app/Database/SqliteBackup.php)). Every page is copied in one step, inside one
-read transaction: under WAL no writer waits for it, and in a rollback journal a commit waits for the
-copy to end, failing where that passes the site connection's busy timeout (PDO's 60-second default
-for SQLite). The command itself waits up to `SqliteBackup::WAIT_MS` for a lock the site holds. The
-installed check fails an SQLite site without the extension, and does not try the copy, which takes
-as long and as much disk as the database.
+`php artisan openpne:backup-sqlite <path>` copies the site's SQLite database while the site reads
+and writes it, through SQLite's online backup in PHP's `sqlite3` extension
+([`SqliteBackup`](../../app/Database/SqliteBackup.php)). Every page is copied in one step, inside
+one read transaction: under WAL no writer waits for it, and in a rollback journal a commit waits for
+the copy to end, failing where that passes the site connection's busy timeout (PDO's 60-second
+default for SQLite). The command itself waits up to `SqliteBackup::WAIT_MS` for a lock the site
+holds. The installed check fails an SQLite site without the extension or below
+`SqliteSupport::LIBRARY_MINIMUM`, and does not try the copy, which takes as long and as much disk as
+the database.
 
 1. **Nothing is written where it would reach the database or another run's files**: `<path>`,
    `<path>.new`, `<path>.lock` and the `-journal`, `-wal` and `-shm` beside the first two are
@@ -397,7 +411,8 @@ as long and as much disk as the database.
    and inode, before anything is opened. A `<path>` ending as those files do is refused, and so is a
    `<path>.lock` that is a link or not a file.
 2. **One run at a time for a path**: an exclusive lock on `<path>.lock`, not waited for and never
-   removed. A second run fails without touching anything.
+   removed, held until the copy is renamed into place and what was beside it removed. A second run
+   fails without touching anything.
 3. **The copy is written whole beside the last**: into `<path>.new` (0600) and renamed over `<path>`
    only once the backup finished, the copy's journal mode is `delete` and the file is flushed to
    disk. A run that fails, or a power cut, leaves `<path>` holding the last copy or this one, never
@@ -424,10 +439,11 @@ session that names no collation.
 
 Setup and check refuse a server below the floor or a driver other than the server's; install does
 too before it migrates, and also refuses a `DB_URL` whose scheme sets a driver other than the
-server's, which overrides `DB_CONNECTION`'s and which setup and check do not weigh. Install reads the
-server through a session that names no database, as `migrate` creates a database that is missing;
-where it cannot read the server, it leaves the failure to `migrate` to report. Copy-database refuses
-the `mariadb` driver and a MariaDB server on either side before writing anything.
+server's, which overrides `DB_CONNECTION`'s and which setup and check do not weigh. Install reads
+the server through a session that names no database, as `migrate` creates a database that is
+missing; where it cannot read the server, it leaves the failure to `migrate` to report.
+Copy-database refuses the `mariadb` driver and a MariaDB server on either side before writing
+anything.
 
 Elsewhere in these internals, MySQL also means MariaDB 10.11 or later unless a passage says
 otherwise.
