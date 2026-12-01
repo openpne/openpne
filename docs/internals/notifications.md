@@ -35,7 +35,10 @@ document covers the delivery model around it.
    conversation is not reading what sits above where the reader stopped. A landing page is a GET, so
    **a GET writes `read_at`** here — unlike the row-open and the auth screens, which are POSTs so
    that no prefetch can spend them. What a prefetch spends here is a bell number: the domain state
-   the row is about is untouched. A row that is no longer there — the talk broadcast keeps only the
+   the row is about is untouched. The Modern chrome sends a link's request on the press
+   ([`press-prefetch.ts`](../../resources/js/lib/press-prefetch.ts)) for section tops; a link to a
+   page that spends rows on GET must not carry it — a press that turns into a scroll would otherwise mark a landing page read that
+   was never opened. A row that is no longer there — the talk broadcast keeps only the
    row of a room's newest message — returns to the feed rather than erroring; only a row that exists
    but belongs to a switched-off unit is refused. **Returning to the feed re-reads it**: a restore
    hands back the page as it was left — Inertia's stored page state on a popstate, the whole
@@ -101,13 +104,15 @@ gates the notification email, **web** gates the layer-3 `database` record. Rows 
 [`member_notification_settings`](../../database/migrations/2026_07_08_000001_create_member_notification_settings_table.php);
 an **absent row means the kind's per-channel default**, which for every imported kind is enabled,
 matching the extension's absent `member_config` = `'1'`. Typed access is
-`Member::wantsNotification()` / `setNotificationSetting()`.
+`Member::wantsNotification()` / `setNotificationSetting()`. An explicit choice is stored even when it
+equals the default (the UI saves what the member picked; the upgrade copies source rows verbatim where
+present), so a default flip later applies only to members with no stored row.
 
 One kind's default is not fixed: `group_talk_new_message`'s **web** default is the administrator's
 `group_talk_notify_default` setting ([group-talk.md](group-talk.md#what-talk-notifies)) and its mail
 default is off whatever the site says. On a channel like that (`NotificationKind::hasSiteDefault()`,
 the broadcast's web channel only) a stored row is an **override**: a value equal to the current default is not written, and writing one
-deletes the row instead — the stated exception to the invariant below. Without it, a settings save
+deletes the row instead — the exception to the rule above. Without it, a settings save
 (the Classic form posts every kind on every save) would freeze the site default into a row per member and
 the next administrator flip would silently pass them by.
 
@@ -195,6 +200,10 @@ nobody), so it does not gate through `via()`. A queued [`BroadcastDiaryPosted`](
 job walks the audience ([`DiaryPostedRecipients`](../../app/Features/Diary/Queries/DiaryPostedRecipients.php))
 in id-ordered chunks; each chunk resolves every recipient's channels from **one** opt-out query over
 the `member_notification_settings` fan-out index (absent-means-on), never a per-recipient cold read.
+[`BroadcastTimelinePosted`](../../app/Jobs/BroadcastTimelinePosted.php),
+[`BroadcastDiaryPosted`](../../app/Jobs/BroadcastDiaryPosted.php) and
+[`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php) load only the opted-out set
+(`optedOut`), which is correct **because their kinds default to true on both channels**.
 The two kinds compose as a union (which realises `dependOnNot`): mailed/fed if `diaryNewPost` is on,
 **or** the recipient is a friend and `diaryNewPostOnlyFriends` is on. Each recipient gets exactly one
 notification carrying its decided channels, so the `database` feed row is never duplicated per channel.
@@ -327,7 +336,8 @@ Three switches, at three scopes:
   to enabled.
 - **The device**: a row in `push_subscriptions`, written by `POST /push/subscriptions`. The endpoint
   is the subscription's identity and is unique globally, so re-registering it under another member
-  moves the row. The store is capped at 10 devices per member, oldest pruned. An endpoint the push
+  moves the row. The store is capped per member
+  (`PushSubscriptionController::MAX_DEVICES`), oldest pruned. An endpoint the push
   service reports as 404/410 is deleted by the package's report handler, so expiry needs no wiring.
   Any other failed send — a 4xx or 5xx status, or a transport failure such as a timeout — is not
   retried; [`LogWebPushFailure`](../../app/Listeners/Notifications/LogWebPushFailure.php) logs it as
@@ -359,38 +369,3 @@ opted in has no subscription to rebind, and this never subscribes a fresh browse
 That endpoint is a URL the site later POSTs to, on a client that neither validates the destination nor
 pins the connection — see [outbound-http.md](outbound-http.md#the-push-endpoint-seam) for what holds
 its shape.
-
-## Key invariants
-
-- **A page that spends rows on GET is never prefetched.** The Modern chrome sends a link's request on
-  the press ([`press-prefetch.ts`](../../resources/js/lib/press-prefetch.ts)) for section tops only,
-  none of which spends a row — a press that turns into a scroll would otherwise mark a landing page
-  read that was never opened.
-- `NotificationKind` is the only kind list; the stored `kind` column holds its case value.
-- An absent settings row means the kind's `defaultEnabled($channel)`. An explicit choice is stored
-  even when it equals the default (the UI saves what the member picked; the upgrade copies source
-  rows verbatim where present), so a default flip later applies only to members with no stored row —
-  **except on a channel whose default is a site setting** (`hasSiteDefault($channel)`), where a row is an
-  override and a value equal to the current default is never stored, so an administrator's flip
-  reaches everyone who has not chosen otherwise. `Member::setNotificationSetting` and the OpenPNE 3
-  import (`App\Upgrade\Steps\MemberNotificationSettingUpgrade`) are the only writers of these rows,
-  and the import never touches a native kind.
-- A kind whose default can be false is read in **both polarities** by every fan-out — never as the
-  opted-out set alone. [`BroadcastTimelinePosted`](../../app/Jobs/BroadcastTimelinePosted.php),
-  [`BroadcastDiaryPosted`](../../app/Jobs/BroadcastDiaryPosted.php) and
-  [`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php) load only the opted-out set
-  (`optedOut`), which is correct **because their kinds default to true on both channels**;
-  [`BroadcastGroupMessagePosted`](../../app/Jobs/BroadcastGroupMessagePosted.php) loads both.
-- The imported `member_config` key names derive from `NotificationKind::op3ConfigName()`
-  (`is_send_{name}_web` / `is_send_pc_{name}_mail`) over `importableCases()` — the upgrade has no
-  second name list, and a native kind has no key to invent (asking for one throws).
-- Layer-3 `read_at` never feeds layer 1: no count reads it, and reading the feed moves no domain
-  state. The other way is the rule — reading (or answering) what a row is about marks the row read.
-- Push follows the feed: it is dispatched from the `database` send, never gated separately, and its
-  listener never lets an exception escape into the job that wrote the row.
-- The worker answers a notification tap with messages and the page routes; the only URL that ever
-  reaches `openWindow()` is the scope root, and `navigate()` is the last resort for a window no page
-  claimed — never on WebKit.
-- The page's receiver for those messages is registered before DOMContentLoaded (the entry module's
-  top level; a deferred script on Classic). A listener added in a component effect never hears a
-  message sent to a page the worker just opened.
