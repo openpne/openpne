@@ -160,11 +160,11 @@ Nothing guards a double run but the database. `home_issues.issue_date` is unique
 overlap resolve by one of them failing its write and reporting what the other wrote. There is no job
 to deduplicate and nothing to unwind.
 
-On both engines the loser ends at the unique. SQLite compiles `lockForUpdate` away, but a
-transaction there begins holding the write lock, so the loser waits for the winner's commit and reads
-the number after it. On MySQL the two runs can deadlock on the locking read, and the retry re-reads
-the number. The loser answers with the issue the winner published, and a failed write with no issue
-for the day stays loud.
+SQLite compiles `lockForUpdate` away, but a transaction there begins holding the write lock, so the
+loser waits for the winner's commit, reads the number after it and violates the unique. MySQL's loser
+violates it too, after a retry that re-reads the number when the two runs deadlock on the locking
+read. The loser answers with the issue the winner published; a failed write with no issue for the
+day, and a run that cannot begin within the busy timeout, stay loud.
 
 `--date=YYYY-MM-DD` publishes a past day from **its own** window — `(D 06:00, D+1 06:00]`, with
 `published_at` at the end of it — rather than chaining from the last issue. It refuses a day
