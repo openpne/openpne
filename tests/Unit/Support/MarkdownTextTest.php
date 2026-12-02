@@ -187,4 +187,52 @@ class MarkdownTextTest extends TestCase
     {
         $this->assertSame(str_repeat('a', 108), MarkdownText::excerpt(str_repeat('a', 200)));
     }
+
+    public function test_excerpt_reads_only_the_head_of_a_long_body(): void
+    {
+        $body = "[label][r]\n\n".str_repeat("filler line\n", 500)."\n[r]: https://example.com/";
+
+        $this->assertStringStartsWith('[label][r] filler line', MarkdownText::excerpt($body));
+    }
+
+    public function test_excerpt_head_drops_the_line_that_crosses_the_cut(): void
+    {
+        // Images render as empty alt text, so the second line is the only visible text before the cut.
+        $body = str_repeat('![](u)', 600)."\n前半の文。\n*切れる強調 ".str_repeat('い', 400).'*';
+
+        $this->assertSame('前半の文。', MarkdownText::excerpt($body));
+    }
+
+    public function test_excerpt_head_without_a_late_line_break_is_cut_on_a_character_boundary(): void
+    {
+        // 4,032 bytes of empty images, then the cut lands one byte into the 22nd 'あ'.
+        $body = str_repeat('![](u)', 672).str_repeat('あ', 100);
+
+        $this->assertSame(str_repeat('あ', 21), MarkdownText::excerpt($body));
+    }
+
+    public function test_excerpt_head_keeps_a_long_line_after_an_early_line_break(): void
+    {
+        $body = "タイトル\n".str_repeat('あ', 1500);
+
+        $this->assertSame(mb_strimwidth('タイトル '.str_repeat('あ', 60), 0, 108, ''), MarkdownText::excerpt($body));
+    }
+
+    public function test_excerpt_of_a_long_ordinary_body(): void
+    {
+        $body = "# 見出し\n\n本文の**最初**の段落。\n\n".str_repeat("- 項目\n", 2000);
+
+        $this->assertSame(mb_strimwidth('見出し 本文の最初の段落。'.str_repeat(' 項目', 60), 0, 108, ''), MarkdownText::excerpt($body));
+    }
+
+    public function test_emphasis_past_the_delimiter_cap_renders_as_text(): void
+    {
+        $this->assertSame(500, substr_count($this->render(str_repeat('*a* ', 500)), '<em>a</em>'));
+
+        $html = $this->render(str_repeat('*a* ', 501));
+        $this->assertSame(500, substr_count($html, '<em>a</em>'));
+        $this->assertStringEndsWith('*a*</p>', trim($html));
+
+        $this->assertSame(501, substr_count(MarkdownText::renderOperator(str_repeat('*a* ', 501))->toHtml(), '<em>a</em>'));
+    }
 }
