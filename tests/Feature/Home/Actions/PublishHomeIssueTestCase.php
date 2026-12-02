@@ -127,7 +127,6 @@ abstract class PublishHomeIssueTestCase extends TestCase
         });
     }
 
-    /** Refuse the run's insert into `home_issues` the way SQLite refuses a writer it cannot serialize. */
     protected function failTheWrite(): void
     {
         $thrown = false;

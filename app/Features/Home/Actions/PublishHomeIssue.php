@@ -72,9 +72,8 @@ final class PublishHomeIssue
         }
 
         try {
-            // Retried because the two engines lose the race differently: MySQL's loser violates the
-            // unique while SQLite refuses the write itself with SQLITE_BUSY, and a retry re-reads the
-            // maximum and turns the second shape into the first.
+            // Retried for MySQL, where two runs can deadlock on the locking read: the retry re-reads
+            // the maximum and the loser violates the unique, as SQLite's does after waiting to begin.
             return DB::transaction(fn (): HomeIssue => $this->write($plan), attempts: 3);
         } catch (QueryException $e) {
             // Another run took this date between the check above and the insert, so the loser has
@@ -167,10 +166,9 @@ final class PublishHomeIssue
     }
 
     /**
-     * The locking read is the whole of the serialization: MySQL holds it to the end of the enclosing
-     * transaction, SQLite compiles the clause away and refuses the loser's write instead
-     * ({@see __invoke} retries). Called outside a transaction it is a prediction, which is all a dry
-     * run needs.
+     * MySQL holds the locking read to the end of the enclosing transaction, and SQLite compiles the
+     * clause away and serializes writers when their transaction begins. Called outside a transaction it
+     * is a prediction, which is all a dry run needs.
      */
     public function nextNumber(): int
     {
