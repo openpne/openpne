@@ -394,6 +394,25 @@ class MemberRecoveryCodesTest extends TestCase
         $this->assertShowsNoCodes($this->get($this->passkeysPage($surface)), $codes);
     }
 
+    /** A stale asset version answers the visit with 409, where inertia-laravel from 3.8.0 puts the pulled flash back into the session. */
+    public function test_a_visit_from_a_stale_asset_version_leaves_no_codes_in_the_session(): void
+    {
+        $this->useSurface('modern');
+        $member = $this->withConfirmedTotp(Member::factory()->create());
+
+        $this->actingAs($member)
+            ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => $this->otp($member)])
+            ->assertRedirect($this->recoveryPage('modern'));
+        $codes = $member->fresh()->recoveryCodes();
+
+        $this->get($this->recoveryPage('modern'), ['X-Inertia' => 'true', 'X-Inertia-Version' => 'stale'])
+            ->assertStatus(409);
+
+        $this->assertStringNotContainsString($codes[0], serialize(session()->all()));
+        $this->assertShowsCodes('modern', $this->get($this->recoveryPage('modern')), $codes);
+        $this->assertShowsNoCodes($this->get($this->mfaPage('modern')), $codes);
+    }
+
     #[DataProvider('surfaces')]
     public function test_codes_replaced_after_they_were_made_are_not_shown(string $surface): void
     {
