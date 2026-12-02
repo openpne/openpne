@@ -3,6 +3,7 @@
 namespace Tests\Unit\Support;
 
 use App\Support\MarkdownText;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -203,11 +204,18 @@ class MarkdownTextTest extends TestCase
         $this->assertSame('前半の文。', MarkdownText::excerpt($body));
     }
 
-    public function test_excerpt_head_prefers_a_blank_line_so_a_paragraph_is_not_split(): void
+    #[DataProvider('lineEndings')]
+    public function test_excerpt_head_prefers_a_blank_line_so_a_paragraph_is_not_split(string $eol, string $blank): void
     {
-        $body = str_repeat('![](u)', 400)."\n\n前半の文。\n\n**太字の段落\n".str_repeat(str_repeat('い', 100)."\n", 10).'**';
+        $body = str_repeat('![](u)', 400).$eol.$eol.'前半の文。'.$eol.$blank.$eol.'**太字の段落'.$eol.str_repeat(str_repeat('い', 100).$eol, 10).'**';
 
         $this->assertSame('前半の文。', MarkdownText::excerpt($body));
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function lineEndings(): array
+    {
+        return ['LF' => ["\n", ''], 'CRLF' => ["\r\n", ''], 'whitespace-only line' => ["\n", " \t"]];
     }
 
     public function test_excerpt_head_without_a_late_line_break_is_cut_on_a_character_boundary(): void

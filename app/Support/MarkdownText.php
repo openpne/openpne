@@ -41,7 +41,7 @@ final class MarkdownText
      */
     private const SANITIZED_ANCHOR = '~<a href="([^"]*+)" rel="noopener noreferrer nofollow" target="_blank">(.*?)</a>~s';
 
-    /** league/commonmark charges each `*` `_` `~` character to a paragraph's budget and renders those past it as text. */
+    /** league/commonmark charges each character of a `*` `_` `~` run that can open or close to a paragraph's budget, and renders those past it as text. */
     private const MAX_DELIMITERS_PER_PARAGRAPH = 10000;
 
     /** Source bytes an excerpt is drawn from, so a feed row costs a bounded parse whatever the body's length. */
@@ -114,8 +114,10 @@ final class MarkdownText
 
         $head = mb_strcut($text, 0, self::EXCERPT_SOURCE_BYTES, 'UTF-8');
         $from = min(intdiv(self::EXCERPT_SOURCE_BYTES, 2), strlen($head));
-        $break = strrpos($head, "\n\n", $from);
-        $break = $break === false ? strrpos($head, "\n", $from) : $break;
+        if (preg_match('/.*\n[ \t]*\r?\n/s', $head, $blank, 0, $from) === 1) {
+            return substr($head, 0, $from + strlen($blank[0]));
+        }
+        $break = strrpos($head, "\n", $from);
 
         return $break === false ? $head : substr($head, 0, $break);
     }
