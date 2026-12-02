@@ -205,13 +205,14 @@ keeps the member password rule and a raw password check out of every other file.
   failed proof, a rolled-back one and a request asked for nothing keep the id. On the `database`
   driver the move deletes the old id's row. With JavaScript on, a Classic step-up form posts once
   (`reauth-submit-once-classic.ts`): a second press is sent with the old id, handled after the
-  first one's proof, and its answer is the one the browser follows. Accepted: where the session is
-  kept on the server, the member is signed out when the browser keeps the old id past the move: a
-  request sent with it is answered after the proof and sets it back, or the member leaves the page
-  (back, reload) before the proof's answer arrives. The `file`, `redis`, `memcached` and `dynamodb`
-  drivers instead let that request write the old id back with what it read before, and on the
-  `cookie` driver, which keeps no record on the server, a copy of the old session stays valid until
-  it expires, with any window or admin-entry stamp it held.
+  first one's proof, and its answer is the one the browser follows. Accepted: on a driver that
+  keeps the session on the server, leaving the page (back, reload) before the proof's answer
+  arrives signs the member out, since the browser still holds the old id. A request sent with the
+  old id and answered after the proof sets the old cookie back: on the `database` driver that signs
+  the member out too, and the `file`, `redis`, `memcached` and `dynamodb` drivers write the old id
+  back with what that request read before. On the `cookie` driver, which keeps no record on the
+  server, a copy of the old session stays valid until it expires, with any window or admin-entry
+  stamp it held.
 - **Every route that asks is throttled** per member, since the second factor is a six-digit code;
   `MemberReauthSeamTest` refuses a route without a limiter.
 
