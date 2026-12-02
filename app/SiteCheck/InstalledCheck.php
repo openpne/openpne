@@ -179,7 +179,7 @@ final class InstalledCheck
     {
         return match (true) {
             $server === null => [],
-            ! $server->supported() => [Finding::fail('db.server', 'db_server_mariadb', ['server' => $server->name(), 'minimum' => DatabaseServer::MARIADB_MINIMUM])],
+            ! $server->supported() => [Finding::fail('db.server', 'db_server_old', ['server' => $server->name(), 'minimum' => $server->minimum()])],
             $server->driver() !== $driver => [Finding::fail('db.server', 'db_server_driver', ['server' => $server->name(), 'driver' => $server->driver(), 'current' => $driver])],
             default => [],
         };

@@ -499,15 +499,25 @@ class CheckCommandTest extends TestCase
         $this->assertStringNotContainsString('sentinel-Pa55word', $output);
     }
 
-    public function test_a_site_on_a_mariadb_server_fails_even_where_it_answers(): void
+    /** @return array<string, array{string, string}> */
+    public static function oldServers(): array
+    {
+        return [
+            'MariaDB' => ['10.6.28-MariaDB-ubu2204', 'MariaDB 10.6.28, and OpenPNE runs on MariaDB 10.11 or later only'],
+            'MySQL' => ['8.0.16', 'MySQL 8.0.16, and OpenPNE runs on MySQL 8.0.17 or later only'],
+        ];
+    }
+
+    #[DataProvider('oldServers')]
+    public function test_a_site_on_a_server_below_the_floor_fails_even_where_it_answers(string $version, string $said): void
     {
         $this->installEnv();
         Artisan::call('openpne:install');
-        $this->fakeDatabaseServer('10.6.28-MariaDB-ubu2204');
+        $this->fakeDatabaseServer($version);
 
         $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en'])
             ->expectsOutputToContain('[ OK ] The database (')
-            ->expectsOutputToContain('[FAIL] The database server is MariaDB 10.6.28, and OpenPNE runs on MariaDB 10.11 or later only')
+            ->expectsOutputToContain("[FAIL] The database server is {$said}, even where the site seems to work.")
             ->expectsOutputToContain('[ OK ] Every migration has run.')
             ->assertFailed();
     }

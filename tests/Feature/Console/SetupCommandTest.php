@@ -292,11 +292,21 @@ class SetupCommandTest extends TestCase
         $this->assertFileDoesNotExist($this->layout->envFile);
     }
 
-    public function test_a_mariadb_server_given_for_mysql_is_named_and_sqlite_offered_again(): void
+    /** @return array<string, array{string, string}> */
+    public static function oldServers(): array
+    {
+        return [
+            'MariaDB' => ['10.6.28-MariaDB-ubu2204', 'MariaDB 10.6.28, and OpenPNE runs on MariaDB 10.11 or later only'],
+            'MySQL' => ['5.7.44', 'MySQL 5.7.44, and OpenPNE runs on MySQL 8.0.17 or later only'],
+        ];
+    }
+
+    #[DataProvider('oldServers')]
+    public function test_a_server_below_the_floor_given_for_mysql_is_named_and_sqlite_offered_again(string $version, string $said): void
     {
         $this->sqliteState['extension'] = true;
         $this->tools('mysqldump');
-        $this->fakeDatabaseServer('10.6.28-MariaDB-ubu2204');
+        $this->fakeDatabaseServer($version);
         $databases = ['sqlite' => 'SQLite (a file in openpne-data/)', 'mysql' => 'MySQL or MariaDB (a database server)'];
 
         $this->answerSite($this->runSetup())
@@ -306,7 +316,7 @@ class SetupCommandTest extends TestCase
             ->expectsQuestion('Database name', 'site_db')
             ->expectsQuestion('User name', 'site')
             ->expectsQuestion('Password', 'Sekret-9x')
-            ->expectsOutputToContain('The server is MariaDB 10.6.28, and OpenPNE runs on MariaDB 10.11 or later only. Choose SQLite.')
+            ->expectsOutputToContain("The server is {$said}. Choose SQLite.")
             ->doesntExpectOutputToContain('The database server refused')
             ->expectsChoice('Database', 'sqlite', $databases)
             ->expectsChoice('Mail', 'later', ['later' => 'Later (nothing is sent until then)', 'smtp' => 'An SMTP server'])
@@ -318,10 +328,11 @@ class SetupCommandTest extends TestCase
         $this->assertArrayNotHasKey('DB_HOST', array_filter($env));
     }
 
-    public function test_a_mariadb_server_on_a_host_without_sqlite_asks_for_another_server(): void
+    #[DataProvider('oldServers')]
+    public function test_a_server_below_the_floor_on_a_host_without_sqlite_asks_for_another_server(string $version, string $said): void
     {
         $this->tools('mysqldump');
-        $this->fakeDatabaseServer('10.6.28-MariaDB-ubu2204');
+        $this->fakeDatabaseServer($version);
 
         $this->answerSite($this->runSetup())
             ->expectsConfirmation('Go on with MySQL or MariaDB?', 'yes')
@@ -330,7 +341,7 @@ class SetupCommandTest extends TestCase
             ->expectsQuestion('Database name', 'site_db')
             ->expectsQuestion('User name', 'site')
             ->expectsQuestion('Password', 'Sekret-9x')
-            ->expectsOutputToContain('The server is MariaDB 10.6.28, and OpenPNE runs on MariaDB 10.11 or later only. Where a MySQL server 8.0.17 or later, or a MariaDB server 10.11 or later, can be used, enter its settings.')
+            ->expectsOutputToContain("The server is {$said}. Where a MySQL server 8.0.17 or later, or a MariaDB server 10.11 or later, can be used, enter its settings.")
             ->expectsConfirmation('Enter them again?', 'no')
             ->assertFailed();
 
@@ -955,7 +966,8 @@ class SetupCommandTest extends TestCase
         $this->assertSame($before, file_get_contents($this->layout->envFile));
     }
 
-    public function test_an_env_naming_a_mariadb_server_stops_before_anything_is_written_or_installed(): void
+    #[DataProvider('oldServers')]
+    public function test_an_env_naming_a_server_below_the_floor_stops_before_anything_is_written_or_installed(string $version, string $said): void
     {
         $this->withEnv();
         // A port nothing answers on, so connecting before asking the server would end in a refusal instead.
@@ -966,10 +978,10 @@ class SetupCommandTest extends TestCase
             ],
             'database.default' => 'setup_mysql',
         ]);
-        $this->fakeDatabaseServer('10.6.28-MariaDB-ubu2204');
+        $this->fakeDatabaseServer($version);
 
         $this->runSetup()
-            ->expectsOutputToContain('The database server is MariaDB 10.6.28, and OpenPNE runs on MariaDB 10.11 or later only. Change the DB_ settings in '.$this->layout->envFile)
+            ->expectsOutputToContain("The database server is {$said}. Change the DB_ settings in {$this->layout->envFile} to SQLite, MySQL 8.0.17 or later, or MariaDB 10.11 or later")
             ->doesntExpectOutputToContain('Creating the tables')
             ->assertFailed();
 

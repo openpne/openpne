@@ -203,7 +203,7 @@ class SetupCommand extends Command
             [$server, $unanswered] = [null, $e];
         }
         if ($server?->supported() === false) {
-            $this->say('db_mariadb', ['server' => $server->name(), 'path' => $this->layout->envFile, 'minimum' => DatabaseServer::MARIADB_MINIMUM], 'error');
+            $this->say('db_server_old', ['server' => $server->name(), 'path' => $this->layout->envFile, 'minimum' => $server->minimum(), ...DatabaseServer::minimums()], 'error');
 
             return self::FAILURE;
         }
@@ -349,7 +349,7 @@ class SetupCommand extends Command
             $this->say('db_only_sqlite');
         }
         if (! $sqlite) {
-            $this->say('db_only_mysql', ['minimum' => DatabaseServer::MARIADB_MINIMUM]);
+            $this->say('db_only_mysql', DatabaseServer::minimums());
             if (! confirm($this->text('db_only_mysql_go_on'), true)) {
                 $this->say('db_only_mysql_stopped');
 
@@ -403,7 +403,7 @@ class SetupCommand extends Command
             if (is_string($server)) {
                 $this->say('mysql_refused', ['reason' => $server], 'error');
             } elseif (! $server->supported()) {
-                $this->say($sqlite ? 'mysql_mariadb' : 'mysql_mariadb_no_sqlite', ['server' => $server->name(), 'minimum' => DatabaseServer::MARIADB_MINIMUM], 'error');
+                $this->say($sqlite ? 'mysql_server_old' : 'mysql_server_old_no_sqlite', ['server' => $server->name(), 'minimum' => $server->minimum(), ...DatabaseServer::minimums()], 'error');
                 if ($sqlite) {
                     return null;
                 }

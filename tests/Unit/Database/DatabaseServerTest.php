@@ -15,6 +15,9 @@ final class DatabaseServerTest extends TestCase
     {
         // VERSION() on the official images.
         return [
+            'MySQL 5.7' => ['5.7.44', 'MySQL 5.7.44', false],
+            'MySQL 8.0.16' => ['8.0.16', 'MySQL 8.0.16', false],
+            'MySQL 8.0.17' => ['8.0.17', 'MySQL 8.0.17', true],
             'MySQL 8.4' => ['8.4.13', 'MySQL 8.4.13', true],
             'MariaDB 10.6' => ['10.6.28-MariaDB-ubu2204', 'MariaDB 10.6.28', false],
             'MariaDB 10.10' => ['10.10.7-MariaDB', 'MariaDB 10.10.7', false],
