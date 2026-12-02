@@ -24,41 +24,45 @@ trait VerifiesReauthProof
             throw ValidationException::withMessages(['current_password' => __('validation.current_password')]);
         }
 
-        if ($proof->offered && $proof->secondFactorDemanded === null) {
-            return;
-        }
-
         // A request that was asked for nothing reaches here only because the state it was validated
         // against has since changed.
-        if (! $proof->offered || $locked->hasEnabledTwoFactorAuthentication() !== $proof->secondFactorDemanded) {
+        if (! $proof->offered
+            || ($proof->secondFactorDemanded !== null && $locked->holdsSecondFactor() !== $proof->secondFactorDemanded)
+            || ($proof->totpLive !== null && $locked->hasEnabledTwoFactorAuthentication() !== $proof->totpLive)) {
             throw ValidationException::withMessages([
                 'current_password' => __('Your two-factor settings changed while this page was open. Please try again.'),
             ]);
         }
 
-        if (! $proof->secondFactorDemanded) {
-            return;
-        }
-
         // A filled recovery code wins over a TOTP code, as the login challenge does.
-        if (! $proof->comparesCode()) {
-            $matched = collect($locked->recoveryCodes())
-                ->first(fn (string $code): bool => hash_equals($code, (string) $proof->recoveryCode));
-
-            if ($matched === null) {
-                throw ValidationException::withMessages([
-                    'recovery_code' => __('The provided two factor recovery code was invalid.'),
-                ]);
-            }
-
-            $locked->replaceRecoveryCode($matched);
-
-            return;
+        if ($proof->comparesCode()) {
+            $this->verifyTotpCode($locked, (string) $proof->code);
+        } elseif ($proof->secondFactorDemanded === true) {
+            $this->spendRecoveryCode($locked, (string) $proof->recoveryCode);
         }
 
+        // After the commit, so a rolled-back proof keeps the id.
+        DB::afterCommit(fn () => session()->migrate(true));
+    }
+
+    private function spendRecoveryCode(Member $locked, string $offered): void
+    {
+        $matched = collect($locked->recoveryCodes())->first(fn (string $code): bool => hash_equals($code, $offered));
+
+        if ($matched === null) {
+            throw ValidationException::withMessages([
+                'recovery_code' => __('The provided two factor recovery code was invalid.'),
+            ]);
+        }
+
+        $locked->replaceRecoveryCode($matched);
+    }
+
+    private function verifyTotpCode(Member $locked, string $code): void
+    {
         $provider = app(TwoFactorAuthenticationProvider::class);
 
-        if (! $provider->verify(Fortify::currentEncrypter()->decrypt($locked->two_factor_secret), (string) $proof->code)) {
+        if (! $provider->verify(Fortify::currentEncrypter()->decrypt($locked->two_factor_secret), $code)) {
             throw ValidationException::withMessages([
                 'code' => __('The provided two factor authentication code was invalid.'),
             ]);

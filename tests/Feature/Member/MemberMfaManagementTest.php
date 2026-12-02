@@ -84,7 +84,7 @@ class MemberMfaManagementTest extends TestCase
         $secret = $member->two_factor_secret;
 
         $this->actingAs($member)
-            ->post('/member/config/mfa/enable', ['current_password' => 'password'])
+            ->post('/member/config/mfa/enable', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
             ->assertForbidden();
 
         $this->assertSame($secret, $member->fresh()->two_factor_secret);
@@ -96,7 +96,7 @@ class MemberMfaManagementTest extends TestCase
         $secret = $member->two_factor_secret;
 
         $this->actingAs($member)
-            ->post('/member/config/mfa/enable', ['current_password' => 'password'])
+            ->post('/member/config/mfa/enable', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
             ->assertForbidden();
 
         $this->assertSame($secret, $member->fresh()->two_factor_secret);
@@ -632,14 +632,10 @@ class MemberMfaManagementTest extends TestCase
 
     public function test_an_enable_racing_a_disable_still_writes_a_pending_secret(): void
     {
-        // Stale enabled viewer with the factor disabled in parallel: handed that instance, Fortify's
-        // enable would silently no-op.
-        $member = $this->memberWithTwoFactor();
-        $member->fresh()->forceFill([
-            'two_factor_secret' => null,
-            'two_factor_recovery_codes' => null,
-            'two_factor_confirmed_at' => null,
-        ])->save();
+        // Stale viewer holding a pending secret that a parallel cancel cleared: handed that instance,
+        // Fortify's enable would silently no-op.
+        $member = $this->memberWithPendingSetup();
+        $member->fresh()->forceFill(['two_factor_secret' => null, 'two_factor_recovery_codes' => null])->save();
 
         $this->actingAs($member)
             ->post('/member/config/mfa/enable', ['current_password' => 'password'])

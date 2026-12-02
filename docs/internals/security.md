@@ -175,8 +175,9 @@ A signed-in member proves who they are again before a sensitive change, through 
 `App\Auth\Reauth\RequiresReauth`, a trait on the operation's FormRequest. `MemberReauthSeamTest`
 keeps the member password rule and a raw password check out of every other file.
 
-- **The proof is the account password, plus the confirmed TOTP factor when the member has one**: a
-  current code or an unused recovery code.
+- **The proof is the account password, plus the second factor when the member holds one**: with a
+  confirmed TOTP factor, a current code or an unused recovery code; with passkeys alone, an unused
+  recovery code.
 - **A passkey stands in for both**, except for new recovery codes: a TOTP holder still gives a TOTP
   code whichever way they proved themselves, and a member without one proves with a passkey only,
   since the password alone would prove one factor.
@@ -191,12 +192,27 @@ keeps the member password rule and a raw password check out of every other file.
   marks a TOTP code used in Fortify's replay cache nor spends a recovery code.
 - **The verdict is taken on the locked row.** `VerifiesReauthProof` re-checks the raw password
   against the member row read `FOR UPDATE` and compares the factor state with what the rules saw,
-  failing closed on a difference.
+  failing closed on a difference. Both are compared: whether a second factor is held and whether
+  it is TOTP, since each changes what the proof must contain.
 - **A TOTP code is verified once per request**, since the replay cache refuses a second check. An
   operation that changes the factor itself verifies the proof inside the lock it mutates under;
   every other operation is verified by the seam before its controller runs.
-- Starting or confirming a TOTP set-up asks for the password only: both refuse a member who already
-  holds a confirmed factor.
+- **Starting a TOTP set-up, or confirming one after its window lapsed, asks for the second factor
+  too**, or a passkey holder's session and password alone would add a factor. The code a
+  confirmation sends is the pending factor's own and never counts as the step-up's.
+- **A verified proof moves the session to a new id** once its transaction commits, keeping the
+  contents and the CSRF token so the member's other open tabs still submit (ASVS 5.0.0, 7.2.4). A
+  failed proof, a rolled-back one and a request asked for nothing keep the id. On the `database`
+  driver the move deletes the old id's row. With JavaScript on, a Classic step-up form posts once
+  (`reauth-submit-once-classic.ts`): a second press is sent with the old id, handled after the
+  first one's proof, and its answer is the one the browser follows. Accepted: on a driver that
+  keeps the session on the server, leaving the page (back, reload) before the proof's answer
+  arrives signs the member out, since the browser still holds the old id. A request sent with the
+  old id and answered after the proof sets the old cookie back: on the `database` driver that signs
+  the member out too, and the `file`, `redis`, `memcached` and `dynamodb` drivers write the old id
+  back with what that request read before. On the `cookie` driver, which keeps no record on the
+  server, a copy of the old session stays valid until it expires, with any window or admin-entry
+  stamp it held.
 - **Every route that asks is throttled** per member, since the second factor is a six-digit code;
   `MemberReauthSeamTest` refuses a route without a limiter.
 

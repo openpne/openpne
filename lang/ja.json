@@ -749,6 +749,7 @@
     "Import :name": ":nameをインポート",
     "In 1 %community%": "1件の%community%に参加中",
     "In :count %communities%": ":count件の%communities%に参加中",
+    "In case you lose a device, set up a passkey or an authenticator app on another device too, and keep your recovery codes somewhere safe.": "端末をなくしたときに備えて、別の端末にもパスキーか認証アプリを設定し、リカバリーコードも安全な場所に保管しておいてください。",
     "In-app notifications": "サイト内通知",
     "Inbox": "受信箱",
     "Information Box": "インフォメーションボックス",

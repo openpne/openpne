@@ -108,3 +108,33 @@ test('a refused ceremony is reported and submits nothing', async () => {
     expect(screen.getByRole('alert').textContent).toBe('Passkey not recognized.');
     expect(onSubmit).not.toHaveBeenCalled();
 });
+
+const field = (label: string) => screen.queryByLabelText(label);
+const toggle = () => screen.queryByRole('button', { name: 'Use a recovery code instead' });
+
+test('without TOTP a passkey holder is asked for a recovery code beside the password, with no code and no toggle', () => {
+    renderWithProviders(<Form onSubmit={() => {}} />);
+
+    expect(field('Recovery code')).not.toBeNull();
+    expect(screen.getByText('Enter one of the recovery codes you saved. Each code works once.')).toBeTruthy();
+    expect(field('Authentication code')).toBeNull();
+    expect(toggle()).toBeNull();
+});
+
+test('a TOTP holder is asked for the code, with the recovery code behind the toggle', () => {
+    page.user = { hasTwoFactor: true, hasPasskey: true };
+    renderWithProviders(<Form onSubmit={() => {}} />);
+
+    expect(screen.getAllByLabelText('Authentication code').length).toBeGreaterThan(0);
+    expect(field('Recovery code')).toBeNull();
+    expect(toggle()).not.toBeNull();
+});
+
+test('a member without a second factor is asked for the password alone', () => {
+    page.user = { hasTwoFactor: false, hasPasskey: false };
+    renderWithProviders(<Form onSubmit={() => {}} />);
+
+    expect(field('Recovery code')).toBeNull();
+    expect(screen.queryAllByLabelText('Authentication code')).toHaveLength(0);
+    expect(toggle()).toBeNull();
+});

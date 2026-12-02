@@ -29,20 +29,14 @@ class RegenerateMfaRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        $viewer = $this->user();
-        assert($viewer instanceof Member);
-
-        return ['code' => [Rule::requiredIf($viewer->hasEnabledTwoFactorAuthentication()), 'nullable', 'string']] + $this->reauthRules();
+        return ['code' => [Rule::requiredIf($this->holdsLiveTotp()), 'nullable', 'string']] + $this->reauthRules();
     }
 
     /** @return array<string, string> */
     public function messages(): array
     {
-        $viewer = $this->user();
-        assert($viewer instanceof Member);
-
         // Without a TOTP factor the screen offers no password field, only the passkey.
-        return $viewer->hasEnabledTwoFactorAuthentication() ? [] : ['current_password.required' => __('Please confirm it is you with a passkey.')];
+        return $this->holdsLiveTotp() ? [] : ['current_password.required' => __('Please confirm it is you with a passkey.')];
     }
 
     protected function allowsRecoveryCode(): bool

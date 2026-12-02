@@ -45,7 +45,7 @@
                     <td><label><input type="checkbox" name="read_only" value="1" @checked(old('read_only'))> {{ __('Read-only: it can read but not post') }}</label></td>
                 </tr>
                 @if ($requiresPassword)
-                    @include('member.partials.reauth-fields', ['part' => 'rows', 'idPrefix' => 'consent', 'passwordHelp' => __('Connecting asks for your password.')])
+                    @include('member.partials.reauth-fields', ['part' => 'rows', 'idPrefix' => 'consent', 'purpose' => 'oauth-consent', 'passwordHelp' => __('Connecting asks for your password.')])
                 @endif
             </table>
             @if ($requiresPassword)

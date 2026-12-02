@@ -133,3 +133,9 @@ test('a totp holder is asked for the password and the next code after a confirm'
     expect(screen.getByText('Enter the next code your authenticator app shows.')).toBeTruthy();
     page.user = { hasTwoFactor: false, hasPasskey: true };
 });
+
+test('the page suggests a second device and keeping the codes safe', () => {
+    renderWithProviders(<ConfigRecoveryCodes {...props} />);
+
+    expect(screen.getByText('In case you lose a device, set up a passkey or an authenticator app on another device too, and keep your recovery codes somewhere safe.')).toBeTruthy();
+});

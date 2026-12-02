@@ -47,8 +47,6 @@ class AdminEntryController extends Controller
         assert($member instanceof Member);
 
         AdminEntry::stamp($request->session(), $member);
-        // migrate, not regenerate: the CSRF token stays, so the member's other open tabs still submit.
-        $request->session()->migrate(true);
 
         SecurityLog::event('admin.entered', [
             'member_id' => $member->getKey(),

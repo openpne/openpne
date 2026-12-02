@@ -331,7 +331,7 @@
                                         @csrf
                                         @method('DELETE')
                                         <input type="hidden" name="_passkey_form" value="destroy-{{ $passkey['id'] }}">
-                                        @php($reauth = ['idPrefix' => 'passkey_delete_'.$passkey['id'], 'purpose' => 'passkey-remove', 'requiresSecondFactor' => $passkeys['requiresSecondFactor'], 'showErrors' => old('_passkey_form') === 'destroy-'.$passkey['id']])
+                                        @php($reauth = ['idPrefix' => 'passkey_delete_'.$passkey['id'], 'purpose' => 'passkey-remove', 'showErrors' => old('_passkey_form') === 'destroy-'.$passkey['id']])
                                         <details @if ($reauth['showErrors'] && $errors->hasAny(['current_password', 'code', 'recovery_code'])) open @endif>
                                             <summary>{{ __('Remove') }}</summary>
                                             <p>
@@ -365,7 +365,7 @@
                     <form method="POST" action="{{ route('member.config.passkeys.reauth') }}">
                         @csrf
                         <input type="hidden" name="_passkey_form" value="reauth">
-                        @php($reauth = ['idPrefix' => 'passkey_add', 'purpose' => 'passkey-add', 'requiresSecondFactor' => $passkeys['requiresSecondFactor'], 'showErrors' => old('_passkey_form', 'reauth') === 'reauth', 'codeHelp' => __('A passkey signs you in without this code, so adding one needs it once.')])
+                        @php($reauth = ['idPrefix' => 'passkey_add', 'purpose' => 'passkey-add', 'showErrors' => old('_passkey_form', 'reauth') === 'reauth', 'codeHelp' => __('A passkey signs you in without this code, so adding one needs it once.')])
                         <table>
                             @include('member.partials.reauth-fields', ['part' => 'rows'] + $reauth)
                         </table>
@@ -445,7 +445,7 @@
                     <form method="POST" action="{{ route('member.config.mfa.enable') }}">
                         @csrf
                         <table>
-                            @include('member.partials.reauth-fields', ['part' => 'rows', 'idPrefix' => 'mfa_enable', 'purpose' => 'mfa-setup', 'requiresSecondFactor' => false])
+                            @include('member.partials.reauth-fields', ['part' => 'rows', 'idPrefix' => 'mfa_enable', 'purpose' => 'mfa-setup'])
                         </table>
                         <div class="operation">
                             <ul class="moreInfo button">
@@ -473,7 +473,7 @@
                                 </td>
                             </tr>
                             @if ($mfa['requiresPassword'])
-                                @include('member.partials.reauth-fields', ['part' => 'rows', 'idPrefix' => 'mfa_confirm', 'purpose' => 'mfa-setup', 'requiresSecondFactor' => false, 'passwordHelp' => __('Some time has passed since you started, so please confirm it is you: enter your current password as well.')])
+                                @include('member.partials.reauth-fields', ['part' => 'rows', 'idPrefix' => 'mfa_confirm', 'purpose' => 'mfa-setup', 'codeBesidePasskey' => true, 'passwordHelp' => __('Some time has passed since you started, so please confirm it is you: enter your current password as well.')])
                             @endif
                         </table>
                         <div class="operation">
@@ -504,7 +504,7 @@
                     <p>{{ $mfa['hasPasskey'] ? __('Signing in with your password will still ask for your passkey. Your recovery codes will stop working.') : __('Your password alone will sign you in again. Your recovery codes will stop working too.') }}</p>
                     <form method="POST" action="{{ route('member.config.mfa.disable') }}">
                         @csrf
-                        @php($reauth = ['idPrefix' => 'mfa_disable', 'purpose' => 'mfa-disable', 'requiresSecondFactor' => true])
+                        @php($reauth = ['idPrefix' => 'mfa_disable', 'purpose' => 'mfa-disable'])
                         <table>
                             @include('member.partials.reauth-fields', ['part' => 'rows'] + $reauth)
                         </table>
@@ -561,6 +561,7 @@
                                 <p class="error">{{ __('You have no usable recovery codes. Create some in case you can no longer use your passkey or authenticator app.') }}</p>
                             @endif
                             <p>{{ __('Use one with your password when you cannot use your passkey or authenticator app. Each code works once.') }}</p>
+                            <p>{{ __('In case you lose a device, set up a passkey or an authenticator app on another device too, and keep your recovery codes somewhere safe.') }}</p>
                         @endif
                     </div>
                 </x-classic.parts>
@@ -576,7 +577,6 @@
                                 'part' => 'rows',
                                 'idPrefix' => 'recovery_codes',
                                 'purpose' => 'mfa-recovery-codes',
-                                'requiresSecondFactor' => $recoveryCodes['hasTotp'],
                                 'codeBesidePasskey' => $recoveryCodes['hasTotp'],
                                 'passkeyOnly' => ! $recoveryCodes['hasTotp'],
                             ] + ($recoveryCodes['arrivedFrom'] === 'mfa' ? ['codeHelp' => __('Enter the next code your authenticator app shows.')] : []))

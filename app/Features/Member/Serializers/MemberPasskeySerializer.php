@@ -25,7 +25,6 @@ class MemberPasskeySerializer
                 'lastUsedAt' => $passkey->last_used_at?->toIso8601String(),
             ])->all(),
             'requiresPassword' => ! PasskeyReauth::isFresh($session),
-            'requiresSecondFactor' => $member->hasEnabledTwoFactorAuthentication(),
             'deviceBoundOnly' => $passkeys->isNotEmpty() && $passkeys->every(fn (Passkey $passkey): bool => ! self::canSync($passkey)),
             'remakeRecoveryCodes' => RecoveryCodesPage::notice($session) === 'remake',
         ];

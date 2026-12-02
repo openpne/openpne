@@ -41,7 +41,6 @@ function Disabled({ recoveryCodesWentWithIt }: { recoveryCodesWentWithIt: boolea
                         onChange={form.setData}
                         onResetSecondFactor={() => form.resetAndClearErrors('code', 'recovery_code')}
                         onProved={() => form.clearErrors('current_password')}
-                        requiresSecondFactor={false}
                         autoFocus
                     />
                     <FormActions>
@@ -83,7 +82,11 @@ function Pending({ qrCode, secret, requiresPassword }: { qrCode: string; secret:
                     e.preventDefault();
                     // Send the password only when the form actually shows it (the server treats
                     // an empty string as absent either way).
-                    form.transform((data) => (data.current_password === '' ? { code: data.code } : { code: data.code, current_password: data.current_password }));
+                    form.transform(({ code, current_password, recovery_code }) => ({
+                        code,
+                        ...(current_password === '' ? {} : { current_password }),
+                        ...(recovery_code === '' ? {} : { recovery_code }),
+                    }));
                     form.post('/member/config/mfa/confirm');
                 }}
             >
@@ -98,9 +101,10 @@ function Pending({ qrCode, secret, requiresPassword }: { qrCode: string; secret:
                             data={form.data}
                             errors={form.errors}
                             onChange={form.setData}
-                            onResetSecondFactor={() => form.resetAndClearErrors('code', 'recovery_code')}
+                            onResetSecondFactor={() => form.resetAndClearErrors('recovery_code')}
                             onProved={() => form.clearErrors('current_password')}
-                            requiresSecondFactor={false}
+                            // The code above is the one being confirmed, which a passkey does not replace.
+                            codeBesidePasskey
                             passwordHelp={t('Some time has passed since you started, so please confirm it is you: enter your current password as well.')}
                         />
                     )}
@@ -156,7 +160,6 @@ function Enabled({ hasPasskey }: { hasPasskey: boolean }) {
                             onChange={disable.setData}
                             onResetSecondFactor={() => disable.resetAndClearErrors('code', 'recovery_code')}
                             onProved={() => disable.clearErrors('current_password')}
-                            requiresSecondFactor
                         />
                         <FormActions>
                             <Button type="submit" variant="destructive" loading={disable.processing}>
