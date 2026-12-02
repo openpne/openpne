@@ -119,6 +119,7 @@ class PasskeyChallengeTest extends TestCase
         $member = $this->memberWithPasskey();
         $this->startChallenge($member);
         $sessionIdBefore = session()->getId();
+        $tokenBefore = session()->token();
 
         $this->postJson('/login/passkey', ['credential' => $this->assertion()])
             ->assertOk()
@@ -130,6 +131,7 @@ class PasskeyChallengeTest extends TestCase
         $this->assertNull(session(PasskeyChallenge::SLOT));
         $this->assertNull(session(PasskeyChallenge::OPTIONS_SLOT));
         $this->assertNotSame($sessionIdBefore, session()->getId());
+        $this->assertNotSame($tokenBefore, session()->token());
         $this->assertSame((string) $member->getKey(), $this->assertOneSecurityEvent('login.success')['member_id']);
         $this->assertSame((string) $member->getKey(), $this->assertOneSecurityEvent('passkey.verified')['member_id']);
         $this->assertSame(self::CODES, $member->fresh()->recoveryCodes());

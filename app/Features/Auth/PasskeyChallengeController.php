@@ -130,7 +130,6 @@ class PasskeyChallengeController extends Controller
     {
         $this->challenge->end($request->session());
         Auth::guard('member')->login($member);
-        $request->session()->regenerate();
     }
 
     private function expired(): RedirectResponse

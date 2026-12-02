@@ -64,6 +64,25 @@ class SecondFactorSettingsNamingTest extends TestCase
             ->where('form.passkeys.count', $passkey ? 1 : 0));
     }
 
+    #[DataProvider('remainders')]
+    public function test_removing_the_authenticator_app_says_what_a_password_sign_in_still_asks(bool $passkey, string $text): void
+    {
+        $member = $this->member($passkey, true);
+
+        config(['openpne.surface_mode' => 'classic_only']);
+        $this->actingAs($member, 'member')->get('/member/config?category=mfa')->assertSee(__($text));
+
+        config(['openpne.surface_mode' => 'modern_only']);
+        $this->get('/member/config/mfa')->assertInertia(fn (AssertableInertia $page) => $page->where('hasPasskey', $passkey));
+    }
+
+    /** @return iterable<string, array{bool, string}> */
+    public static function remainders(): iterable
+    {
+        yield 'a passkey remains' => [true, 'Signing in with your password will still ask for your passkey. Your recovery codes will stop working.'];
+        yield 'nothing remains' => [false, 'Your password alone will sign you in again. Your recovery codes will stop working too.'];
+    }
+
     public function test_no_member_settings_source_names_the_umbrella_term(): void
     {
         $sources = [
