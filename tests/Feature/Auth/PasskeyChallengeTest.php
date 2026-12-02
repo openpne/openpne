@@ -262,8 +262,32 @@ class PasskeyChallengeTest extends TestCase
         $this->startChallenge($member);
         $this->travel(PasskeyChallenge::TTL_MINUTES + 1)->minutes();
 
-        $this->get('/login/passkey')->assertRedirect('/login');
+        // A flash, not a field error: the Modern login screen shows only its own form's errors.
+        $this->get('/login/passkey')
+            ->assertRedirect('/login')
+            ->assertSessionHas('status', __('This sign-in is no longer valid. Please sign in again.'));
         $this->assertNull(session(PasskeyChallenge::SLOT));
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function malformedRecoveryCodes(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'an array' => [[self::CODES[0]]];
+        yield 'too long' => [str_repeat('a', 101)];
+    }
+
+    #[DataProvider('malformedRecoveryCodes')]
+    public function test_a_malformed_recovery_code_is_refused_before_it_is_tried(mixed $code): void
+    {
+        $member = $this->memberWithPasskey();
+        $this->startChallenge($member);
+
+        $this->post('/login/passkey/recovery', ['recovery_code' => $code])->assertSessionHasErrors('recovery_code');
+
+        $this->assertGuest();
+        $this->assertSame([], $this->securityRecords('mfa.failed'));
+        $this->assertSame(self::CODES, $member->fresh()->recoveryCodes());
     }
 
     public function test_every_step_refuses_without_a_challenge(): void
@@ -412,7 +436,9 @@ class PasskeyChallengeTest extends TestCase
         $this->startChallenge($member);
         $this->changeAfterTheNextRead($member, $change);
 
-        $this->post('/login/passkey/recovery', ['recovery_code' => self::CODES[0]])->assertRedirect('/login');
+        $this->post('/login/passkey/recovery', ['recovery_code' => self::CODES[0]])
+            ->assertRedirect('/login')
+            ->assertSessionHas('status', __('This sign-in is no longer valid. Please sign in again.'));
 
         $this->assertGuest();
         $this->assertNull(session(PasskeyChallenge::SLOT));
@@ -467,6 +493,8 @@ class PasskeyChallengeTest extends TestCase
             ->assertOk()
             ->assertSee('id="passkeyChallenge"', false)
             ->assertSee('data-passkey-login', false)
+            ->assertSee('data-options-url="'.route('login.passkey.options').'"', false)
+            ->assertSee('data-submit-url="'.route('login.passkey.store').'"', false)
             ->assertSee('action="'.route('login.passkey.recovery').'"', false);
 
         config()->set('openpne.surface_mode', 'modern_default');

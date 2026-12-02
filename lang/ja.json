@@ -1871,7 +1871,6 @@
     "Your new access token": "発行したアクセストークン",
     "Your passkeys": "登録済みのパスキー",
     "Your passkeys live on one device each. Adding one from another device keeps you signed in if it is lost.": "お持ちのパスキーは、それぞれ 1 台の端末にだけあります。別の端末でも登録しておくと、端末をなくしてもログインできます。",
-    "Your password alone will sign you in again.": "無効にすると、パスワードのみでサインインするようになります。",
     "Your password alone will sign you in again. Your recovery codes will stop working too.": "外すと、パスワードだけでログインできるようになります。リカバリーコードも使えなくなります。",
     "Your password is confirmed. Next, confirm it is you with a passkey you registered.": "パスワードを確認しました。続けて、登録したパスキーで確認してください。",
     "Your password is set. Sign in with it.": "パスワードを設定しました。新しいパスワードでログインしてください。",

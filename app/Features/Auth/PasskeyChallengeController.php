@@ -17,7 +17,6 @@ use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
 use Laravel\Fortify\Events\TwoFactorAuthenticationFailed;
-use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Actions\GenerateVerificationOptions;
 use Laravel\Passkeys\Actions\VerifyPasskey;
 use Laravel\Passkeys\Contracts\PasskeyLoginResponse;
@@ -142,8 +141,6 @@ class PasskeyChallengeController extends Controller
 
     private function expired(): RedirectResponse
     {
-        return redirect()->route('login')->withErrors([
-            Fortify::username() => __('This sign-in is no longer valid. Please sign in again.'),
-        ]);
+        return redirect()->route('login')->with('status', __('This sign-in is no longer valid. Please sign in again.'));
     }
 }
