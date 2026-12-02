@@ -29,9 +29,11 @@ function useOnceShownCodes(): string[] | null {
     const flashed = usePage().flash.recoveryCodes;
     const [codes, setCodes] = useState<string[] | null>(() => (Array.isArray(flashed) ? (flashed as string[]) : null));
 
-    // A response back to this same component keeps its state, so each one's flash replaces the shown set.
+    // Creating codes redirects back with this state kept, so the flash arrives after mount; a flash-less update, such as the unread counts' client-side prop replace, keeps the shown set.
     useEffect(() => {
-        setCodes(Array.isArray(flashed) ? (flashed as string[]) : null);
+        if (Array.isArray(flashed)) {
+            setCodes(flashed as string[]);
+        }
     }, [flashed]);
 
     useEffect(() => wipeOnPageCache(window, () => flushSync(() => setCodes(null))), []);
