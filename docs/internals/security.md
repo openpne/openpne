@@ -84,8 +84,8 @@ member who lost the password too has the factors removed first, then resets it.
 the administrator's judgement, which puts administrators inside the boundary a member's two-factor
 authentication guards. It takes the authenticator app, every passkey and the recovery codes
 (`ForceDisableMemberMfa`, shared with the command line) and, on the `database` session driver,
-deletes the sessions stored by then; a sign-in finishing at that moment can stay, other drivers end
-none, and OAuth and MCP tokens stay. The member is mailed (`mfa-disabled`) and the security log
+deletes the sessions stored by then; a sign-in or a passkey registration finishing at that moment
+can stay, other drivers end none, and OAuth and MCP tokens stay. The member is mailed (`mfa-disabled`) and the security log
 records the administrator, but an administrator can edit that template and the log is on the
 server, so neither tells a member about a malicious administrator. The action is not offered on the
 acting administrator's own row and is refused there when it runs; other administrators and banned

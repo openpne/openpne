@@ -483,6 +483,19 @@ class MemberResourceTest extends TestCase
     }
 
     #[DataProvider('freshEntryActions')]
+    public function test_a_proof_stamped_ahead_within_the_clock_skew_is_fresh(string $action): void
+    {
+        $member = $this->memberWithPasskey();
+        session()->put(AdminEntry::SESSION_KEY.'.proven_at', now()->getTimestamp() + 60);
+
+        Livewire::test(ListMembers::class)
+            ->callAction(TestAction::make($action)->table($member))
+            ->assertNoRedirect();
+
+        $this->assertTrue($action === 'grantAdministrator' ? $member->fresh()->isAdministrator() : $member->passkeys()->doesntExist());
+    }
+
+    #[DataProvider('freshEntryActions')]
     public function test_a_proof_inside_the_window_lets_the_action_through(string $action): void
     {
         $member = $this->memberWithPasskey();

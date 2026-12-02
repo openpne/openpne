@@ -7,8 +7,10 @@ use App\Features\Auth\Actions\IssueRegistrationToken;
 use App\Features\Auth\Actions\IssueResult;
 use App\Features\Auth\RegistrationLinkUnusable;
 use App\Features\Auth\RegistrationTokenSource;
+use App\Features\Member\Actions\AdministratorMfaResult;
 use App\Features\Member\Actions\AdministratorRoleHeld;
 use App\Features\Member\Actions\AdministratorRoleResult;
+use App\Features\Member\Actions\DisableMemberMfaByAdministrator;
 use App\Features\Member\Actions\GrantAdministrator;
 use App\Features\Member\Actions\RejectMemberLogin;
 use App\Features\Member\Actions\RevokeAdministrator;
@@ -25,6 +27,7 @@ use Illuminate\Database\Connection;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use PDOException;
@@ -78,6 +81,14 @@ class AdministratorRoleLockTest extends TestCase
         return Member::findOrFail($member->getKey());
     }
 
+    private function memberWithPasskey(): Member
+    {
+        $member = Member::factory()->create();
+        $member->passkeys()->create(['name' => 'key', 'credential_id' => Str::random(16), 'credential' => []]);
+
+        return $member;
+    }
+
     private function administrator(): Member
     {
         $member = Member::factory()->create();
@@ -110,6 +121,36 @@ class AdministratorRoleLockTest extends TestCase
         $this->assertSame(['done'], $outcomes->getArrayCopy());
         $this->assertTrue($first->fresh()->isAdministrator());
         $this->assertFalse($second->fresh()->isAdministrator());
+    }
+
+    public function test_a_revoke_arriving_while_an_administrator_removes_a_second_factor_waits(): void
+    {
+        Notification::fake();
+        $actor = $this->administrator();
+        $this->administrator();
+        $target = $this->memberWithPasskey();
+
+        $outcomes = $this->after(self::ADMINISTRATORS, fn (): string => $this->raced(fn () => app(RevokeAdministrator::class)($this->copy($actor))));
+        $this->assertSame(AdministratorMfaResult::Disabled, app(DisableMemberMfaByAdministrator::class)($target, $actor));
+
+        $this->assertWaitedOn(self::ADMINISTRATORS, $outcomes);
+        $this->assertTrue($actor->fresh()->isAdministrator());
+        $this->assertSame(0, $target->passkeys()->count());
+    }
+
+    public function test_a_revoke_committed_just_before_the_lock_refuses_the_removal(): void
+    {
+        Notification::fake();
+        $actor = $this->administrator();
+        $this->administrator();
+        $target = $this->memberWithPasskey();
+
+        $outcomes = $this->before(self::ADMINISTRATORS, fn (): string => $this->raced(fn () => app(RevokeAdministrator::class)($this->copy($actor))));
+        $this->assertSame(AdministratorMfaResult::ActorNotAdministrator, app(DisableMemberMfaByAdministrator::class)($target, $actor));
+
+        $this->assertSame(['done'], $outcomes->getArrayCopy());
+        $this->assertSame(1, $target->passkeys()->count());
+        Notification::assertNothingSent();
     }
 
     public function test_a_ban_arriving_while_the_grant_holds_the_member_waits(): void

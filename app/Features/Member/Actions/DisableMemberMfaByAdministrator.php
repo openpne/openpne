@@ -48,7 +48,7 @@ class DisableMemberMfaByAdministrator
             'via' => 'admin',
             'admin_member_id' => $actor->getKey(),
         ]);
-        $member->notify(new MfaDisabledNotification($member->locale ?? (string) config('app.locale')));
+        $member->notify(new MfaDisabledNotification($member->locale ?? app()->getLocale()));
 
         return AdministratorMfaResult::Disabled;
     }
