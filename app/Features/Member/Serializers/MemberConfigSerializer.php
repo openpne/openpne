@@ -66,6 +66,11 @@ class MemberConfigSerializer
             ];
         }
 
+        // A member with no second factor has no codes to keep, so the row is absent rather than empty.
+        if ($member->holdsSecondFactor()) {
+            $form['recoveryCodes'] = ['count' => count($member->recoveryCodes())];
+        }
+
         if ($aiSettings->availableTo($member)) {
             $form['ai'] = ['count' => $member->aiAccounts()->count()];
         }

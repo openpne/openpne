@@ -34,6 +34,7 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
             'member/config/mfa',
             'member/config/passkeys',
             'member/config/password',
+            'member/config/recovery-codes',
             'member/config/withdrawal',
         ];
 

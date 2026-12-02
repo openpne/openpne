@@ -298,6 +298,9 @@
                 'Too many attempts. Please wait a moment and try again.' => __('Too many attempts. Please wait a moment and try again.'),
                 'The passkey could not be used. Please try again.' => __('The passkey could not be used. Please try again.'),
             ]))
+            @if ($passkeys['remakeRecoveryCodes'])
+                @include('member.partials.recovery-codes-notice', ['message' => __('If you did not remove it yourself, create new recovery codes as well.'), 'action' => __('Create new recovery codes')])
+            @endif
             <x-classic.parts id="member_config_passkeys" name="box" :title="__('Passkeys')">
                 <div class="body">
                     <p>{{ __('A passkey is a simple, safe way to sign in without your password.') }}</p>
@@ -430,9 +433,12 @@
 
         @case(MemberConfigCategory::Mfa)
             {{-- Two-factor authentication: disabled → pending (QR + code confirm) → enabled.
-                 The password is asked once at enable (re-auth window); disabling a live factor and
-                 regenerating codes re-ask it, cancelling an inert pending set-up does not. --}}
+                 The password is asked once at enable (re-auth window); disabling a live factor
+                 re-asks it, cancelling an inert pending set-up does not. --}}
             @if ($mfa['state'] === 'disabled')
+                @if ($mfa['recoveryCodesWentWithIt'])
+                    @include('member.partials.recovery-codes-notice', ['message' => __('Removing the authenticator app made your recovery codes unusable as well.'), 'action' => __('Create recovery codes')])
+                @endif
                 <x-classic.parts id="member_config_mfa" name="form" :title="__('Two-factor authentication')">
                     <p>{{ __('To continue, first confirm it is you.') }}</p>
                     <form method="POST" action="{{ route('member.config.mfa.enable') }}">
@@ -486,48 +492,16 @@
                     </form>
                 </x-classic.parts>
             @else
-                @php($submittedForm = old('_mfa_form', 'regenerate'))
                 <x-classic.parts id="member_config_mfa" name="box" :title="__('Two-factor authentication')">
                     <div class="body">
                         <p>{{ __('Two-factor authentication is enabled.') }}</p>
-                        @isset($mfa['recoveryCodes'])
-                            {{-- Shown once, right after confirm/regenerate minted them. --}}
-                            <p class="error">{{ __('These codes are shown only this once.') }}</p>
-                            <p>{{ __('Save them somewhere safe now — each can be used once to sign in if you lose your authenticator.') }}</p>
-                            <ul>
-                                @foreach ($mfa['recoveryCodes'] as $code)
-                                    <li><code>{{ $code }}</code></li>
-                                @endforeach
-                            </ul>
-                        @else
-                            <p>{{ __('Unused recovery codes') }}: {{ $mfa['recoveryCodesCount'] }}</p>
-                        @endisset
                     </div>
-                </x-classic.parts>
-                {{-- Each management action gets its own headed box, so what a password field is
-                     FOR is stated before the field itself. --}}
-                <x-classic.parts id="member_config_mfa_recovery" name="form" :title="__('Regenerate recovery codes')">
-                    <p>{{ __('Regenerating replaces every unused recovery code with a fresh set.') }}</p>
-                    <form method="POST" action="{{ route('member.config.mfa.recovery') }}">
-                        @csrf
-                        <input type="hidden" name="_mfa_form" value="regenerate">
-                        {{-- `code` is a key shared with the disable form below, so errors are gated on the submitted form. --}}
-                        <table>
-                            @include('member.partials.reauth-fields', ['part' => 'rows', 'idPrefix' => 'mfa_regen', 'purpose' => 'mfa-recovery-codes', 'codeBesidePasskey' => true, 'requiresSecondFactor' => true, 'showErrors' => $submittedForm === 'regenerate'])
-                        </table>
-                        <div class="operation">
-                            <ul class="moreInfo button">
-                                <li><input type="submit" class="input_submit" value="{{ __('Regenerate recovery codes') }}"></li>
-                            </ul>
-                        </div>
-                    </form>
                 </x-classic.parts>
                 <x-classic.parts id="member_config_mfa_disable" name="form" :title="__('Disable two-factor authentication')">
                     <p>{{ __('Your password alone will sign you in again.') }}</p>
                     <form method="POST" action="{{ route('member.config.mfa.disable') }}">
                         @csrf
-                        <input type="hidden" name="_mfa_form" value="disable">
-                        @php($reauth = ['idPrefix' => 'mfa_disable', 'purpose' => 'mfa-disable', 'requiresSecondFactor' => true, 'showErrors' => $submittedForm === 'disable'])
+                        @php($reauth = ['idPrefix' => 'mfa_disable', 'purpose' => 'mfa-disable', 'requiresSecondFactor' => true])
                         <table>
                             @include('member.partials.reauth-fields', ['part' => 'rows'] + $reauth)
                         </table>
@@ -535,6 +509,74 @@
                         <div class="operation">
                             <ul class="moreInfo button">
                                 <li><input type="submit" class="input_submit" value="{{ __('Disable two-factor authentication') }}"></li>
+                            </ul>
+                        </div>
+                    </form>
+                </x-classic.parts>
+            @endif
+            @break
+
+        @case(MemberConfigCategory::RecoveryCodes)
+            @if (! $recoveryCodes['hasTotp'] && ! $recoveryCodes['hasPasskey'])
+                <x-classic.parts id="member_config_recovery_codes" name="box" :title="__('Recovery codes')">
+                    <div class="body">
+                        <p>{{ __('Recovery codes come with a passkey or an authenticator app. Set one up first.') }}</p>
+                        <ul>
+                            <li><a href="{{ route('member.config', ['category' => MemberConfigCategory::Passkey->value]) }}">{{ __('Passkeys') }}</a></li>
+                            <li><a href="{{ route('member.config', ['category' => MemberConfigCategory::Mfa->value]) }}">{{ __('Two-factor authentication') }}</a></li>
+                        </ul>
+                    </div>
+                </x-classic.parts>
+            @else
+                @php($first = $recoveryCodes['count'] === 0)
+                <x-classic.parts id="member_config_recovery_codes" name="box" :title="__('Recovery codes')">
+                    <div class="body">
+                        @if ($recoveryCodes['codes'] !== null)
+                            @vite('resources/js/recovery-codes-classic.ts')
+                            <div data-recovery-codes>
+                                <p class="error">{{ __('These codes are shown only this once.') }}</p>
+                                @if ($recoveryCodes['hasTotp'] && $recoveryCodes['hasPasskey'])
+                                    <p>{{ __('Save them somewhere safe now — each can be used once to sign in if you can use neither your passkey nor your authenticator app.') }}</p>
+                                @elseif ($recoveryCodes['hasPasskey'])
+                                    <p>{{ __('Save them somewhere safe now — each can be used once to sign in if you cannot use your passkey.') }}</p>
+                                @else
+                                    <p>{{ __('Save them somewhere safe now — each can be used once to sign in if you lose your authenticator.') }}</p>
+                                @endif
+                                <ul>
+                                    @foreach ($recoveryCodes['codes'] as $code)
+                                        <li><code>{{ $code }}</code></li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+                        <p>{{ __('Usable codes') }}: {{ $first ? __('None') : ($recoveryCodes['count'] === 1 ? __('1 code left') : __(':count codes left', ['count' => $recoveryCodes['count']])) }}</p>
+                        @if ($recoveryCodes['codes'] === null)
+                            @if ($first)
+                                <p class="error">{{ __('You have no usable recovery codes. Create some in case you can no longer use your passkey or authenticator app.') }}</p>
+                            @endif
+                            <p>{{ __('Use one with your password when you cannot use your passkey or authenticator app. Each code works once.') }}</p>
+                        @endif
+                    </div>
+                </x-classic.parts>
+                <x-classic.parts id="member_config_recovery_codes_create" name="form" :title="$first ? __('Create recovery codes') : __('Create new recovery codes')">
+                    @unless ($first)
+                        <p>{{ __('Creating new codes stops every current one from working.') }}</p>
+                    @endunless
+                    <form method="POST" action="{{ route('member.config.mfa.recovery') }}">
+                        @csrf
+                        <table>
+                            @include('member.partials.reauth-fields', [
+                                'part' => 'rows',
+                                'idPrefix' => 'recovery_codes',
+                                'purpose' => 'mfa-recovery-codes',
+                                'requiresSecondFactor' => $recoveryCodes['hasTotp'],
+                                'codeBesidePasskey' => $recoveryCodes['hasTotp'],
+                                'passkeyOnly' => ! $recoveryCodes['hasTotp'],
+                            ] + ($recoveryCodes['arrivedFrom'] === 'mfa' ? ['codeHelp' => __('Enter the next code your authenticator app shows.')] : []))
+                        </table>
+                        <div class="operation">
+                            <ul class="moreInfo button">
+                                <li><input type="submit" class="input_submit" value="{{ $first ? __('Create codes') : __('Create new codes') }}"></li>
                             </ul>
                         </div>
                     </form>

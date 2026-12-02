@@ -3,25 +3,19 @@
 namespace App\Features\Member\Serializers;
 
 use App\Features\Member\MfaSetupReauth;
+use App\Features\Member\RecoveryCodesPage;
 use App\Models\Member;
 use Illuminate\Contracts\Session\Session;
 use Laravel\Fortify\Fortify;
 
-/**
- * Secret material is scoped to the state that needs it: the QR and setup key only while set-up is
- * pending, the recovery codes only on the request after they were generated. That request is flagged
- * by a session flash; the codes are read from the member row, never stored in the session.
- */
+/** Secret material is scoped to the state that needs it: the QR and setup key only while set-up is pending. */
 class MemberMfaSerializer
 {
-    /** Flashed by the controller on the request that minted fresh recovery codes. */
-    public const SHOW_RECOVERY_CODES = 'mfa.show_recovery_codes';
-
     /** @return array<string, mixed> */
     public static function state(Member $member, Session $session): array
     {
         if (blank($member->two_factor_secret)) {
-            return ['state' => 'disabled'];
+            return ['state' => 'disabled', 'recoveryCodesWentWithIt' => RecoveryCodesPage::notice($session) === 'unusable'];
         }
 
         if ($member->two_factor_confirmed_at === null) {
@@ -36,15 +30,6 @@ class MemberMfaSerializer
             ];
         }
 
-        $state = [
-            'state' => 'enabled',
-            'recoveryCodesCount' => count($member->recoveryCodes()),
-        ];
-
-        if ($session->get(self::SHOW_RECOVERY_CODES)) {
-            $state['recoveryCodes'] = $member->recoveryCodes();
-        }
-
-        return $state;
+        return ['state' => 'enabled'];
     }
 }

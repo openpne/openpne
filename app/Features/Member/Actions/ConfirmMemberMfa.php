@@ -11,13 +11,14 @@ use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
 
 class ConfirmMemberMfa
 {
-    use SyncsCallerInstance;
+    use MintsRecoveryCodes, SyncsCallerInstance;
 
     public function __construct(private readonly ConfirmTwoFactorAuthentication $confirm) {}
 
-    public function __invoke(Member $viewer, string $code, string $exceptSessionId): void
+    /** Returns the fingerprint of the recovery codes minted when this is the member's first second factor. */
+    public function __invoke(Member $viewer, string $code, string $exceptSessionId): ?string
     {
-        $fresh = DB::transaction(function () use ($viewer, $code, $exceptSessionId): Member {
+        [$fresh, $fingerprint] = DB::transaction(function () use ($viewer, $code, $exceptSessionId): array {
             $fresh = Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail();
             abort_if($fresh->hasEnabledTwoFactorAuthentication(), 403);
             abort_if(blank($fresh->two_factor_secret), 403);
@@ -30,16 +31,20 @@ class ConfirmMemberMfa
                 ]);
             }
 
+            $firstFactor = ! $fresh->passkeys()->exists();
             ($this->confirm)($fresh, $code);
+            $fingerprint = $firstFactor ? $this->mintRecoveryCodes($fresh) : null;
             SessionRevocation::revokeMember($fresh, $exceptSessionId);
 
             // A reset link must never survive a change in the factor's lifecycle
             // (docs/internals/security.md, "Member two-factor authentication").
             MfaResetRequest::where('member_id', $fresh->getKey())->delete();
 
-            return $fresh;
+            return [$fresh, $fingerprint];
         });
 
         $this->syncCaller($viewer, $fresh);
+
+        return $fingerprint;
     }
 }

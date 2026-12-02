@@ -35,6 +35,7 @@ use App\Features\Member\MemberAvatarController;
 use App\Features\Member\MemberConfigController;
 use App\Features\Member\MemberMfaController;
 use App\Features\Member\MemberPasskeyController;
+use App\Features\Member\MemberRecoveryCodesController;
 use App\Features\Member\MemberSearchController;
 use App\Features\Member\MfaResetLinkController;
 use App\Features\Member\ReauthPasskeyController;
@@ -670,10 +671,15 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             Route::post('/member/config/mfa/enable', 'enable')->name('member.config.mfa.enable');
             Route::post('/member/config/mfa/confirm', 'confirm')->name('member.config.mfa.confirm');
             Route::post('/member/config/mfa/disable', 'disable')->name('member.config.mfa.disable');
-            Route::post('/member/config/mfa/recovery-codes', 'regenerate')->name('member.config.mfa.recovery');
         });
         // Modern-only detail page, like the email/password/withdrawal ones above.
         Route::get('/member/config/mfa', 'edit')->name('member.config.mfa.edit');
+    });
+
+    Route::controller(MemberRecoveryCodesController::class)->group(function () {
+        // In the two-factor POSTs' budget, which it shares with them.
+        Route::post('/member/config/mfa/recovery-codes', 'regenerate')->middleware('throttle:mfa-manage')->name('member.config.mfa.recovery');
+        Route::get('/member/config/recovery-codes', 'edit')->name('member.config.recovery-codes.edit');
     });
 
     Route::controller(MemberPasskeyController::class)->group(function () {

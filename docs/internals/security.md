@@ -33,13 +33,20 @@ IPs. The GET is unthrottled so a refresh cannot burn the budget.
 - **No "remember me."** The `member` guard issues and reads no recaller cookie; a member stays
   signed in through the session ([Session lifetime](#session-lifetime)), which exists only after
   the challenge succeeds.
+- **Recovery codes stand in for the second factor, whichever it is**, so they belong to a member
+  holding a confirmed TOTP factor or a passkey (`Member::holdsSecondFactor()`). The first such factor
+  mints a set as it is confirmed or registered; a later one mints nothing, and the member makes new
+  ones with a step-up of their own. Removing the last factor clears them, and so does disabling a
+  confirmed TOTP factor (Fortify's own clear, kept so that a set handed out with it never outlives
+  it); starting or cancelling a set-up leaves them as they were.
 - **Recovery codes are encrypted, not hashed** (Fortify compares a used code in plaintext). They are
-  shown only right after confirmation or regeneration and never stored in the session; a browser may
-  re-show that page from its own history, accepted since the codes sit behind a signed-in session
-  and can be regenerated. A used code is deleted rather than swapped for a fresh one
-  (`Member::replaceRecoveryCode` overrides Fortify): under show-once display the member could never
-  learn the replacement, so the unused count would stay at a phantom maximum while their saved codes
-  dwindle.
+  shown once, on the recovery codes page, and the session carries only a fingerprint of the stored
+  set (`RecoveryCodesPage`), so a set replaced since is not shown. Modern hands them over as Inertia
+  page flash, which is kept out of the browser history; the response that shows them is `no-store`,
+  and both surfaces wipe them when the back/forward cache stores or restores the page. A used code is
+  deleted rather than swapped for a fresh one (`Member::replaceRecoveryCode` overrides Fortify):
+  under show-once display the member could never learn the replacement, so the unused count would
+  stay at a phantom maximum while their saved codes dwindle.
 
 **Management endpoints are this app's own**, not Fortify's: `FortifyServiceProvider` calls
 `Fortify::ignoreRoutes()` and `routes/web.php` declares only the routes the app uses
@@ -57,6 +64,8 @@ without this app's re-authentication and revocation contract:
   mutation, whose own state guard would otherwise silently do nothing against a stale instance. A
   concurrent change that invalidated the snapshot fails closed, rather than removing a now-live
   factor with no proof or minting recovery codes for a factor a parallel disable just removed.
+  Whether a factor is the member's first is read under the same lock, so a confirm and a passkey
+  registration racing each other mint one set.
 - **Live-factor changes revoke**: confirming and disabling a live factor end the member's other
   sessions in the same transaction. Regenerating recovery codes and cancelling a pending set-up
   revoke nothing (the factor is unchanged). The management POSTs share one per-member budget
@@ -82,7 +91,7 @@ redirect the proof.
 **Reset-link invalidation**: a link proves the factor and the registered address that existed when
 it was issued, so it dies once either moves. Removing the factor (`ForceDisableMemberMfa`,
 `DisableMemberMfa`), re-enrolling (`EnableMemberMfa` / `ConfirmMemberMfa`) and regenerating
-recovery codes (`RegenerateMemberRecoveryCodes`, which proves the authenticator is held) delete the
+recovery codes (`RegenerateMemberRecoveryCodes`, which proves a second factor is held) delete the
 pending row inside their transaction, closing "send, disable, re-enable within the TTL, old link
 valid against the new factor". A completed email change (`ConfirmEmailChange`) voids it, since the
 address is the proof channel. A password change does not: the proof the link still demands is the
@@ -169,8 +178,9 @@ keeps the member password rule and a raw password check out of every other file.
 
 - **The proof is the account password, plus the confirmed TOTP factor when the member has one**: a
   current code or an unused recovery code.
-- **A passkey stands in for both**, except for new recovery codes, whose own demand is a TOTP code
-  whichever way the member proved themselves.
+- **A passkey stands in for both**, except for new recovery codes: a TOTP holder still gives a TOTP
+  code whichever way they proved themselves, and a member without one proves with a passkey only,
+  since the password alone would prove one factor.
 - **A password that was sent is always the path taken**, so a passkey proof never excuses a wrong
   one and is left unspent.
 - **A proof serves one purpose.** Each request names a `ReauthPurpose`, which either asks every time

@@ -1,5 +1,6 @@
 {{-- part=rows goes inside the caller's <table>; part=recovery after it, since a disclosure cannot wrap a table row.
-     part=inline is the whole proof for a one-line form in a list, whose errors the list shows once. --}}
+     part=inline is the whole proof for a one-line form in a list, whose errors the list shows once.
+     passkeyOnly (rows only) drops the password and the code, for a proof only a passkey can give. --}}
 @php
     $showErrors ??= true;
     $allowRecoveryCode ??= true;
@@ -18,7 +19,28 @@
         @vite('resources/js/passkeys-classic.ts')
     @endonce
 @endif
-@if ($part === 'rows')
+@if ($part === 'rows' && ($passkeyOnly ?? false))
+    {{-- The password would prove one factor only, so the passkey is the whole proof; the note shows
+         until the script confirms WebAuthn support. --}}
+    <tr>
+        <th>{{ __('Passkey') }}</th>
+        <td>
+            <p data-passkey-required>{{ __('This device cannot use passkeys. Please use a device that can.') }}</p>
+            <div data-passkey-reauth-row hidden>
+                <button type="button" class="input_submit"
+                        data-passkey-reauth
+                        data-options-url="{{ route('member.reauth.passkey.options', ['purpose' => $purpose]) }}"
+                        data-submit-url="{{ route('member.reauth.passkey.store') }}"
+                        data-messages="{{ $passkeyMessages }}">{{ __('Confirm with a passkey') }}</button>
+                <p role="status" data-passkey-proved hidden>{{ __('Confirmed with your passkey. Please finish within two minutes.') }}</p>
+                <p class="error" role="alert" data-passkey-error hidden></p>
+            </div>
+            @if ($showErrors)
+                @error('current_password')<p class="error" role="alert">{{ $message }}</p>@enderror
+            @endif
+        </td>
+    </tr>
+@elseif ($part === 'rows')
     <tr>
         <th><label for="{{ $idPrefix }}_password">{{ __('Current password') }}</label></th>
         <td>

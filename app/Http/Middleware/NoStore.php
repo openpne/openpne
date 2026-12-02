@@ -12,6 +12,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class NoStore
 {
+    public const HEADER = 'no-store, no-transform, private';
+
     /** @param  string  $url  `recorded` keeps the URL as the previous one, for a form a refused submission must return to */
     public function handle(Request $request, Closure $next, string $url = 'unrecorded'): Response
     {
@@ -20,7 +22,7 @@ class NoStore
         }
 
         $response = $next($request);
-        $response->headers->set('Cache-Control', 'no-store, no-transform, private');
+        $response->headers->set('Cache-Control', self::HEADER);
 
         return $response;
     }

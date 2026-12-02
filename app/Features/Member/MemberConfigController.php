@@ -15,12 +15,14 @@ use App\Features\Member\Actions\WithdrawMember;
 use App\Features\Member\Serializers\MemberConfigSerializer;
 use App\Features\Member\Serializers\MemberMfaSerializer;
 use App\Features\Member\Serializers\MemberPasskeySerializer;
+use App\Features\Member\Serializers\MemberRecoveryCodesSerializer;
 use App\Features\Notifications\Serializers\NotificationSettingsSerializer;
 use App\Features\Profile\AgeVisibility;
 use App\Features\Profile\ProfilePageVisibility;
 use App\Features\Profile\Queries\BirthdayFieldExists;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\NoStore;
 use App\Http\Requests\Member\RequestEmailChangeRequest;
 use App\Http\Requests\Member\UpdateAgeVisibilityRequest;
 use App\Http\Requests\Member\UpdateAutoplayAnimationsRequest;
@@ -59,7 +61,7 @@ class MemberConfigController extends Controller
 
     public function __construct(private readonly AiAccountSettings $aiSettings) {}
 
-    public function show(Request $request, BirthdayFieldExists $birthdayExists, MutedTalkRooms $mutedTalkRooms): View|InertiaResponse|RedirectResponse
+    public function show(Request $request, BirthdayFieldExists $birthdayExists, MutedTalkRooms $mutedTalkRooms): View|InertiaResponse|RedirectResponse|Response
     {
         // OpenPNE 3's access-block URL (docs/internals/classic-compatibility.md, "URLs are canonical,
         // not Classic-only").
@@ -75,7 +77,14 @@ class MemberConfigController extends Controller
         $viewer = $this->viewer();
         $currentSurface = Surface::from(SurfaceResolver::desktopSurface($request, 'member'));
 
-        return $this->respondWith($request, 'member', [
+        if ($request->query('category') === MemberConfigCategory::Passkey->value
+            && SurfaceResolver::resolve($request, 'member') === SurfaceResolver::CLASSIC
+            && RecoveryCodesPage::takeMove($request->session())) {
+            return RecoveryCodesPage::redirect($request)
+                ->with('status', RecoveryCodesPage::registrationStatus($viewer, $request->session()));
+        }
+
+        $response = $this->respondWith($request, 'member', [
             // An absent or unrecognized `?category=` is the landing, never a 404.
             SurfaceResolver::CLASSIC => function () use ($viewer, $currentSurface, $request, $birthdayExists, $mutedTalkRooms) {
                 $raw = $request->query('category');
@@ -138,6 +147,10 @@ class MemberConfigController extends Controller
                     'passkeys' => $category === MemberConfigCategory::Passkey
                         ? MemberPasskeySerializer::state($viewer, $request->session())
                         : null,
+                    'recoveryCodes' => $category === MemberConfigCategory::RecoveryCodes
+                        ? MemberRecoveryCodesSerializer::state($viewer, $request->session())
+                            + ['codes' => RecoveryCodesPage::revealedCodes($viewer, $request->session())]
+                        : null,
                     'notificationGroups' => $category === MemberConfigCategory::Notification
                         ? NotificationSettingsSerializer::form($viewer)['groups']
                         : null,
@@ -150,6 +163,13 @@ class MemberConfigController extends Controller
                 'form' => MemberConfigSerializer::form($viewer, $currentSurface, $this->aiSettings),
             ]),
         ]);
+
+        // Only the render that shows codes is kept out of every cache, not the rest of the settings.
+        if ($response instanceof View && ($response->getData()['recoveryCodes']['codes'] ?? null) !== null) {
+            return response($response)->header('Cache-Control', NoStore::HEADER);
+        }
+
+        return $response;
     }
 
     public function editEmail(): InertiaResponse

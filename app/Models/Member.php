@@ -89,6 +89,25 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
         return $this->name;
     }
 
+    /** A passkey counts, being both factors at once (docs/internals/security.md, "Member passkeys"). */
+    public function holdsSecondFactor(): bool
+    {
+        return $this->hasEnabledTwoFactorAuthentication() || $this->passkeys()->exists();
+    }
+
+    /**
+     * An empty column reads as no codes, which Fortify would decrypt and throw on: a member holding
+     * only passkeys has none until they create some.
+     *
+     * @return list<string>
+     */
+    public function recoveryCodes(): array
+    {
+        return blank($this->two_factor_recovery_codes)
+            ? []
+            : json_decode(Fortify::currentEncrypter()->decrypt($this->two_factor_recovery_codes), true);
+    }
+
     /**
      * A used code is deleted rather than swapped for a fresh one as Fortify does by default
      * (docs/internals/security.md, "Member two-factor authentication").

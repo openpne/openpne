@@ -17,40 +17,47 @@ use Webauthn\PublicKeyCredentialCreationOptions;
 
 class RegisterMemberPasskey
 {
-    use SyncsCallerInstance;
+    use MintsRecoveryCodes, SyncsCallerInstance;
 
     /** The `passkeys.credential_id` column width; webauthn-lib itself allows ids up to 1023 bytes. */
     private const CREDENTIAL_ID_MAX = 512;
 
     public function __construct(private readonly StorePasskey $store) {}
 
-    public function __invoke(Member $viewer, PublicKeyCredential $credential, PublicKeyCredentialCreationOptions $options, string $exceptSessionId): Passkey
+    /**
+     * Returns the passkey, and the fingerprint of the recovery codes minted when it is the member's
+     * first second factor.
+     *
+     * @return array{Passkey, string|null}
+     */
+    public function __invoke(Member $viewer, PublicKeyCredential $credential, PublicKeyCredentialCreationOptions $options, string $exceptSessionId): array
     {
         $this->refuseOverlongCredentialId($credential);
         $name = $this->deriveName($credential);
 
-        [$passkey, $fresh] = DB::transaction(function () use ($viewer, $name, $credential, $options, $exceptSessionId): array {
+        [$passkey, $fresh, $fingerprint] = DB::transaction(function () use ($viewer, $name, $credential, $options, $exceptSessionId): array {
             $fresh = Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail();
 
             // An AI account has no session to reach here; the refusal is defense in depth, so a
             // credential-less row never gains a credential.
             abort_if($fresh->isAiAccount(), 403);
 
-            $raisesPasswordFloor = ! $fresh->passkeys()->exists() && ! $fresh->hasEnabledTwoFactorAuthentication();
+            $firstFactor = ! $fresh->holdsSecondFactor();
             $passkey = ($this->store)($fresh, $name, $credential, $options);
+            $fingerprint = $firstFactor ? $this->mintRecoveryCodes($fresh) : null;
 
             // Sessions opened on the password alone end once it no longer signs in alone
             // (docs/internals/security.md, "Member passkeys").
-            if ($raisesPasswordFloor) {
+            if ($firstFactor) {
                 SessionRevocation::revokeMember($fresh, $exceptSessionId);
             }
 
-            return [$passkey, $fresh];
+            return [$passkey, $fresh, $fingerprint];
         });
 
         $this->syncCaller($viewer, $fresh);
 
-        return $passkey;
+        return [$passkey, $fingerprint];
     }
 
     /**

@@ -4,7 +4,7 @@ namespace App\Features\Member;
 
 /**
  * Keys mirror the OpenPNE 3 `member_config.yml` category keys, which the URLs carry. `Ai`, `Passkey`,
- * `Mfa`, `Email` and `Withdrawal` are OpenPNE 4-native, with no OpenPNE 3 category.
+ * `Mfa`, `RecoveryCodes`, `Email` and `Withdrawal` are OpenPNE 4-native, with no OpenPNE 3 category.
  */
 enum MemberConfigCategory: string
 {
@@ -18,6 +18,7 @@ enum MemberConfigCategory: string
     case Passkey = 'passkey';
     case Password = 'password';
     case Mfa = 'mfa';
+    case RecoveryCodes = 'recoveryCodes';
     case Email = 'email';
     case Withdrawal = 'withdrawal';
 
@@ -33,6 +34,7 @@ enum MemberConfigCategory: string
             self::Passkey => __('Passkeys'),
             self::Password => __('Password'),
             self::Mfa => __('Two-factor authentication'),
+            self::RecoveryCodes => __('Recovery codes'),
             self::Email => __('Email address'),
             self::Withdrawal => __('Account withdrawal'),
         };
