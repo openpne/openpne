@@ -35,7 +35,6 @@ class GuestBounceSweepTest extends TestCase
         'register', 'register.request', 'register.sent', 'register.form', 'register.complete', 'register.capacity-request',
         'member.config.email.confirm', 'member.config.email.confirm.submit',
         'member.config.email.cancel', 'member.config.email.cancel.submit',
-        'member.mfa.reset', 'member.mfa.reset.submit',
     ];
 
     /** Site assets and pages that render without a viewer. */

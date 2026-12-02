@@ -98,12 +98,12 @@ final class MailTemplateDefaults
             'ja' => 'パスワードが変更されました',
         ],
         'mfa-enabled' => [
-            'en' => 'Two-factor authentication was enabled',
-            'ja' => '2要素認証が有効になりました',
+            'en' => 'An authenticator app was set up',
+            'ja' => '認証アプリが設定されました',
         ],
         'mfa-disabled' => [
-            'en' => 'Two-factor authentication was disabled',
-            'ja' => '2要素認証が無効になりました',
+            'en' => 'Your two-factor authentication changed',
+            'ja' => '2要素認証の設定が変わりました',
         ],
         'passkey-registered' => [
             'en' => 'A passkey was added to your account',
@@ -120,10 +120,6 @@ final class MailTemplateDefaults
         'login-code' => [
             'en' => 'Your sign-in confirmation code',
             'ja' => 'ログインの確認コード',
-        ],
-        'mfa-reset-link' => [
-            'en' => 'Reset your two-factor authentication',
-            'ja' => '2要素認証のリセット',
         ],
         'signature' => [
             'en' => null,

@@ -65,6 +65,14 @@ route it gates, and each request it lets through starts the period again.
 - **Bound to what it was proven against**: the member, the role generation and the password hash.
   A revoke followed by a grant, or a new password, voids it; a passkey proof given for the entry but
   not yet spent is voided by any grant or revoke, or a new password.
+- **A fresh proof for two actions.** Making an administrator and removing a member's two-factor
+  authentication leave a way in that outlives the session, and are rare, so they also need the
+  mark's `proven_at` to be within `ReauthWindow`'s 15 minutes. Only a stamp sets `proven_at`; the
+  requests that keep the mark alive do not move it, and a mark stamped before it existed has none.
+  `FreshAdminEntry` checks it when the action opens and again when it runs, since a modal can stay
+  open past the window. A stale proof changes nothing and moves the window to the entry with
+  `?again`, which shows the form over a live mark, and from there back to the page. The
+  administrator chooses the action again; carrying it over would skip its confirmation.
 - **A lapsed mark** sends a GET page visit or a Livewire update to the entry screen; Livewire
   follows the redirect with the whole window. The entry returns to the page visited, or else to the
   last page the session opened when that is on the admin realm, or else to the panel's front. Any
@@ -166,6 +174,7 @@ administrator invites with their expiry, an expired one with `expired: true` unt
 seven days later, whether or not housekeeping has run.
 
 A locked-out administrator recovers as a member does, with a password reset by mail, a recovery
-code or `openpne:member:disable-mfa`. When no member who can open the panel is left,
+code, another administrator removing their second factors in the panel, or
+`openpne:member:disable-mfa`. When no member who can open the panel is left,
 `openpne:admin:grant` gives the role to one, and `openpne:admin:invite` to an address that is not
 a member yet.

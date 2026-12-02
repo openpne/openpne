@@ -160,14 +160,6 @@ return [
         'token_ttl_minutes' => (int) env('OPENPNE_EMAIL_CHANGE_TOKEN_TTL_MINUTES', 60),
     ],
 
-    'mfa_reset' => [
-        // How long an admin-issued two-factor reset link stays valid. Removing a second factor is a
-        // sensitive credential change, so the default stays within OWASP's "rarely more than an hour"
-        // guidance for such links. Expiry is derived from mfa_reset_requests.created_at against
-        // this value.
-        'token_ttl_minutes' => (int) env('OPENPNE_MFA_RESET_TOKEN_TTL_MINUTES', 60),
-    ],
-
     /*
     |--------------------------------------------------------------------------
     | Password policy

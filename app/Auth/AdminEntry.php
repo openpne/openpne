@@ -38,6 +38,19 @@ final class AdminEntry
             && $age >= -self::CLOCK_SKEW_SECONDS && $age <= (int) config('session.lifetime') * 60;
     }
 
+    /** A mark stamped before `proven_at` existed has none, and is never fresh. */
+    public static function provenRecently(Session $session, Member $member): bool
+    {
+        $provenAt = $session->get(self::SESSION_KEY.'.proven_at');
+        if (! is_int($provenAt) || ! self::holds($session, $member)) {
+            return false;
+        }
+
+        $age = now()->getTimestamp() - $provenAt;
+
+        return $age >= -self::CLOCK_SKEW_SECONDS && $age <= ReauthWindow::WINDOW_SECONDS;
+    }
+
     public static function admit(Session $session, Member $member): bool
     {
         if (! self::holds($session, $member)) {
@@ -56,7 +69,7 @@ final class AdminEntry
         return $mark['generation'].'|'.$mark['credential'];
     }
 
-    /** @return array{member_id: mixed, generation: int, credential: string, at: int} */
+    /** @return array{member_id: mixed, generation: int, credential: string, at: int, proven_at: int} */
     public static function mark(Member $member): array
     {
         return [
@@ -64,6 +77,7 @@ final class AdminEntry
             'generation' => (int) $member->admin_generation,
             'credential' => Auth::guard('member')->hashPasswordForCookie((string) $member->getAuthPassword()),
             'at' => now()->getTimestamp(),
+            'proven_at' => now()->getTimestamp(),
         ];
     }
 }

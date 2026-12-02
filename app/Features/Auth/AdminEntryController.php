@@ -21,12 +21,15 @@ use Inertia\Response;
 /** See docs/internals/administrators.md, "The panel's entry". */
 class AdminEntryController extends Controller
 {
+    /** The query that asks for a fresh proof while the mark still holds; whoever adds it only gets the form. */
+    public const AGAIN = 'again';
+
     public function show(Request $request): Response|View|RedirectResponse
     {
         $member = $request->user();
         abort_unless($member instanceof Member && $member->canAccessPanel(Filament::getPanel('admin')), 403);
 
-        if (AdminEntry::holds($request->session(), $member)) {
+        if (! $request->query->has(self::AGAIN) && AdminEntry::holds($request->session(), $member)) {
             return $this->onward($request);
         }
 

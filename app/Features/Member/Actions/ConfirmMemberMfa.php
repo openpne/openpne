@@ -4,7 +4,6 @@ namespace App\Features\Member\Actions;
 
 use App\Auth\SessionRevocation;
 use App\Models\Member;
-use App\Models\MfaResetRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
@@ -35,10 +34,6 @@ class ConfirmMemberMfa
             ($this->confirm)($fresh, $code);
             $fingerprint = $firstFactor ? $this->mintRecoveryCodes($fresh) : null;
             SessionRevocation::revokeMember($fresh, $exceptSessionId);
-
-            // A reset link must never survive a change in the factor's lifecycle
-            // (docs/internals/security.md, "Member two-factor authentication").
-            MfaResetRequest::where('member_id', $fresh->getKey())->delete();
 
             return [$fresh, $fingerprint];
         });

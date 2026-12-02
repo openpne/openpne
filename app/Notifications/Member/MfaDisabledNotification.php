@@ -10,7 +10,7 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
- * Only a live factor's removal is announced, so each caller gates on wasEnabled
+ * Only a live factor's removal is announced, so each caller gates on what it removed
  * (docs/internals/notifications.md, "Gating flow").
  */
 class MfaDisabledNotification extends Notification implements ShouldQueue

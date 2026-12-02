@@ -26,7 +26,6 @@ class MemberReauthSeamTest extends TestCase
         'app/Actions/Fortify/AuthenticateMember.php',
         'app/Auth/PasswordScheme.php',
         'app/Auth/Reauth/VerifiesReauthProof.php',
-        'app/Features/Member/Actions/ConsumeMfaReset.php',
     ];
 
     public function test_the_member_password_rule_is_written_by_the_seam_alone(): void

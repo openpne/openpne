@@ -6,7 +6,6 @@ use App\Auth\Reauth\ReauthProof;
 use App\Auth\Reauth\VerifiesReauthProof;
 use App\Auth\SessionRevocation;
 use App\Models\Member;
-use App\Models\MfaResetRequest;
 use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 
@@ -46,10 +45,6 @@ class DisableMemberMfa
                 // Fortify clears the codes too, which an inert set-up never owned.
                 $fresh->forceFill(['two_factor_recovery_codes' => $codes])->save();
             }
-
-            // A reset link must never survive a change in the factor's lifecycle
-            // (docs/internals/security.md, "Member two-factor authentication").
-            MfaResetRequest::where('member_id', $fresh->getKey())->delete();
 
             return [$fresh, $wasEnabled];
         });

@@ -216,6 +216,57 @@ class AdminEntryTest extends TestCase
         $this->get(route('member.admin_entry'))->assertRedirect(url('/admin'));
     }
 
+    public function test_a_panel_request_keeps_the_entry_open_but_the_proof_ages(): void
+    {
+        $this->freezeSecond();
+        $admin = $this->createAdmin();
+        $this->actingAsAdmin($admin);
+
+        $this->travel(10)->minutes();
+        $this->get('/admin')->assertOk();
+        $this->travel(6)->minutes();
+        $this->get('/admin')->assertOk();
+
+        $this->assertTrue(AdminEntry::holds(app('session.store'), $admin));
+        $this->assertFalse(AdminEntry::provenRecently(app('session.store'), $admin));
+    }
+
+    public function test_a_proof_given_before_the_password_changed_is_not_fresh(): void
+    {
+        $admin = $this->createAdmin();
+        $this->actingAsAdmin($admin);
+        $this->get('/admin')->assertOk();
+
+        $admin->forceFill(['password' => Hash::make('another-password')])->save();
+
+        $this->assertFalse(AdminEntry::provenRecently(app('session.store'), $admin));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function surfaceModes(): array
+    {
+        return ['classic' => ['classic_only'], 'modern' => ['modern_only']];
+    }
+
+    #[DataProvider('surfaceModes')]
+    public function test_asking_again_shows_the_form_over_a_live_entry_and_the_proof_renews_it(string $mode): void
+    {
+        config()->set('openpne.surface_mode', $mode);
+        $this->freezeSecond();
+        $admin = $this->createAdmin();
+        $this->actingAsAdmin($admin)->withSession(['url.intended' => url('/admin/members?page=2')]);
+        $this->travel(20)->minutes();
+
+        $form = $this->get(route('member.admin_entry', ['again' => 1]))->assertOk();
+        $mode === 'classic_only'
+            ? $form->assertSee(__('Open the admin panel'))
+            : $form->assertInertia(fn (AssertableInertia $page) => $page->component('auth/admin-entry'));
+
+        $this->post(route('member.admin_entry.store'), ['current_password' => 'password'])
+            ->assertRedirect(url('/admin/members?page=2'));
+        $this->assertTrue(AdminEntry::provenRecently(app('session.store'), $admin));
+    }
+
     public function test_a_proof_regenerates_the_session_and_is_logged(): void
     {
         $this->captureSecurityLog();

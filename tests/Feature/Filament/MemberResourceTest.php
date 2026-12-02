@@ -4,22 +4,26 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
-use App\Features\Member\Actions\MfaResetUnavailable;
-use App\Features\Member\Actions\RequestMfaReset;
+use App\Auth\AdminEntry;
+use App\Features\Member\Actions\AdministratorMfaResult;
+use App\Features\Member\Actions\DisableMemberMfaByAdministrator;
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Resources\Members\Pages\ListMembers;
 use App\Models\Diary;
 use App\Models\Member;
-use App\Models\MfaResetRequest;
-use App\Notifications\Member\MfaResetLinkNotification;
+use App\Notifications\Member\MfaDisabledNotification;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Filament\Tables\Columns\Column;
+use Filament\Tables\Columns\Contracts\Editable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Livewire\Livewire;
-use RuntimeException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\Concerns\GrantsAdministratorMidway;
 use Tests\TestCase;
@@ -254,150 +258,227 @@ class MemberResourceTest extends TestCase
         $this->assertTrue($other->fresh()->isAdministrator());
     }
 
-    public function test_send_mfa_reset_is_hidden_without_a_live_factor(): void
+    public function test_remove_mfa_is_offered_for_a_second_factor_whoever_holds_it_but_the_actor(): void
     {
-        // No factor at all, and a pending (unconfirmed) set-up: neither is a live factor, so there is
-        // nothing to reset — the action stays hidden.
         $none = Member::factory()->create();
-
         $pending = Member::factory()->create();
         app(EnableTwoFactorAuthentication::class)($pending, force: true); // secret written, never confirmed
-
-        // A live factor but no registered address (members.email is nullable): nowhere to send.
-        $noEmail = $this->memberWithLiveFactor();
+        $totp = $this->memberWithLiveFactor();
+        $passkeyOnly = $this->memberWithPasskey();
+        $noEmail = $this->memberWithPasskey();
         $noEmail->forceFill(['email' => null])->save();
-
-        Livewire::test(ListMembers::class)
-            ->assertActionHidden(TestAction::make('sendMfaReset')->table($none))
-            ->assertActionHidden(TestAction::make('sendMfaReset')->table($pending))
-            ->assertActionHidden(TestAction::make('sendMfaReset')->table($noEmail));
-    }
-
-    public function test_send_mfa_reset_is_visible_for_a_live_factor_regardless_of_primary_or_ban(): void
-    {
-        // Recovery is orthogonal to takeover risk and to moderation: the action offers no takeover ability
-        // (member mailbox + member password), so it is visible even for the primary member and a banned one.
-        $primary = Member::findOrFail(1);
-        $primary->forceFill(['email' => 'primary@example.test'])->save();
-        $this->giveLiveFactor($primary);
-
         $banned = $this->memberWithLiveFactor();
         $banned->forceFill(['is_login_rejected' => true])->save();
+        $otherAdmin = Member::factory()->administrator()->create();
+        $this->giveLiveFactor($otherAdmin);
+        $primary = Member::findOrFail(1);
+        $this->giveLiveFactor($primary);
+        $this->giveLiveFactor($this->admin);
 
-        Livewire::test(ListMembers::class)
-            ->assertActionVisible(TestAction::make('sendMfaReset')->table($primary))
-            ->assertActionVisible(TestAction::make('sendMfaReset')->table($banned));
+        $list = Livewire::test(ListMembers::class);
+        foreach ([$none, $pending, $this->admin] as $hidden) {
+            $list->assertActionHidden(TestAction::make('disableMfa')->table($hidden));
+        }
+        foreach ([$totp, $passkeyOnly, $noEmail, $banned, $otherAdmin, $primary] as $visible) {
+            $list->assertActionVisible(TestAction::make('disableMfa')->table($visible));
+        }
     }
 
-    public function test_send_mfa_reset_mails_a_link_and_logs_the_admin(): void
+    public function test_remove_mfa_takes_every_second_factor_and_tells_the_member(): void
     {
         Notification::fake();
         $member = $this->memberWithLiveFactor();
+        $this->addPasskey($member);
+        $this->addPasskey($member);
 
         Livewire::test(ListMembers::class)
-            ->callAction(TestAction::make('sendMfaReset')->table($member))
-            ->assertNotified();
+            ->callAction(TestAction::make('disableMfa')->table($member))
+            ->assertNotified(__("The member's two-factor authentication was removed"));
 
-        // Exactly one pending row, the token stored as a 64-hex SHA-256 hash (never the raw token).
-        $rows = MfaResetRequest::where('member_id', $member->getKey())->get();
-        $this->assertCount(1, $rows);
-        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $rows->first()->token);
+        $fresh = $member->fresh();
+        $this->assertNull($fresh->two_factor_secret);
+        $this->assertNull($fresh->two_factor_confirmed_at);
+        $this->assertNull($fresh->getAttribute('two_factor_recovery_codes'));
+        $this->assertSame(0, $fresh->passkeys()->count());
 
-        // Logged before the fallible send, carrying the acting admin's username; the token is never logged.
-        $context = $this->assertOneSecurityEvent('mfa.reset_link_sent');
-        $this->assertSame((string) $member->getKey(), $context['member_id']);
-        $this->assertSame((string) $this->admin->getKey(), $context['admin_member_id']);
-        $this->assertArrayNotHasKey('token', $context);
-
-        // On-demand mail pinned to the member's registered address (never the Member notifiable).
-        Notification::assertSentOnDemand(
-            MfaResetLinkNotification::class,
-            fn ($n, $channels, $notifiable): bool => ($notifiable->routes['mail'] ?? null) === $member->email,
-        );
-        Notification::assertSentOnDemandTimes(MfaResetLinkNotification::class, 1);
+        $context = $this->assertOneSecurityEvent('mfa.disabled');
+        $this->assertSame(['admin', (string) $member->getKey(), (string) $this->admin->getKey()], [$context['via'], $context['member_id'], $context['admin_member_id']]);
+        Notification::assertSentToTimes($member, MfaDisabledNotification::class, 1);
     }
 
-    public function test_resending_replaces_the_token_in_place(): void
+    public function test_remove_mfa_logs_and_tells_a_member_who_holds_only_passkeys(): void
     {
         Notification::fake();
-        $member = $this->memberWithLiveFactor();
+        $member = $this->memberWithPasskey();
+        $member->forceFill(['two_factor_recovery_codes' => encrypt(json_encode(['aaaa-bbbb']))])->save();
 
         Livewire::test(ListMembers::class)
-            ->callAction(TestAction::make('sendMfaReset')->table($member));
-        $first = MfaResetRequest::where('member_id', $member->getKey())->sole()->token;
+            ->callAction(TestAction::make('disableMfa')->table($member));
 
-        Livewire::test(ListMembers::class)
-            ->callAction(TestAction::make('sendMfaReset')->table($member));
-        $rows = MfaResetRequest::where('member_id', $member->getKey())->get();
-
-        // Still one row (member_id is unique); the token was refreshed, so the earlier link is dead.
-        $this->assertCount(1, $rows);
-        $this->assertNotSame($first, $rows->first()->token);
+        $this->assertSame(0, $member->passkeys()->count());
+        $this->assertNull($member->fresh()->getAttribute('two_factor_recovery_codes'));
+        $this->assertSame('admin', $this->assertOneSecurityEvent('mfa.disabled')['via']);
+        Notification::assertSentTo($member, MfaDisabledNotification::class);
     }
 
-    public function test_send_mfa_reset_hides_and_does_nothing_once_the_factor_is_disabled(): void
+    public function test_remove_mfa_mails_nobody_for_a_member_without_an_address(): void
     {
-        Notification::fake();
-        $member = $this->memberWithLiveFactor();
-
-        // Disabled after the row rendered (another route / the CLI): the fresh record no longer has a live
-        // factor, so the action is hidden and nothing is minted, mailed, or logged.
-        $member->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null, 'two_factor_recovery_codes' => null])->save();
+        Mail::fake();
+        $member = $this->memberWithPasskey();
+        $member->forceFill(['email' => null])->save();
 
         Livewire::test(ListMembers::class)
-            ->assertActionHidden(TestAction::make('sendMfaReset')->table($member));
+            ->callAction(TestAction::make('disableMfa')->table($member));
 
-        $this->assertDatabaseMissing('mfa_reset_requests', ['member_id' => $member->getKey()]);
+        $this->assertSame(0, $member->passkeys()->count());
+        $this->assertOneSecurityEvent('mfa.disabled');
+        Mail::assertNothingOutgoing();
+    }
+
+    public function test_remove_mfa_ends_the_members_stored_sessions_on_the_database_driver(): void
+    {
+        config(['session.driver' => 'database']);
+        $member = $this->memberWithPasskey();
+        DB::table('sessions')->insert([
+            ['id' => 'member-device', 'user_id' => $member->getKey(), 'payload' => base64_encode('{}'), 'last_activity' => time()],
+            ['id' => 'operator-device', 'user_id' => $this->admin->getKey(), 'payload' => base64_encode('{}'), 'last_activity' => time()],
+        ]);
+
+        Livewire::test(ListMembers::class)
+            ->callAction(TestAction::make('disableMfa')->table($member));
+
+        $this->assertDatabaseMissing('sessions', ['id' => 'member-device']);
+        $this->assertDatabaseHas('sessions', ['id' => 'operator-device']);
+    }
+
+    public function test_the_confirmation_says_what_happens_to_sessions_and_whether_mail_reaches_the_member(): void
+    {
+        $member = $this->memberWithPasskey();
+        $noEmail = $this->memberWithPasskey();
+        $noEmail->forceFill(['email' => null])->save();
+        $signedOut = __('Anyone signed in as the member is signed out now, though a sign-in under way at this very moment can stay.');
+        $staysIn = __('Anyone already signed in as the member stays signed in.');
+
+        config(['session.driver' => 'database']);
+        Livewire::test(ListMembers::class)
+            ->mountAction(TestAction::make('disableMfa')->table($member))
+            ->assertMountedActionModalSee([$signedOut, __('The member is told by email.')])
+            ->assertMountedActionModalDontSee($staysIn);
+
+        config(['session.driver' => 'file']);
+        Livewire::test(ListMembers::class)
+            ->mountAction(TestAction::make('disableMfa')->table($noEmail))
+            ->assertMountedActionModalSee([$staysIn, __('The member has no email address, so no email tells them.')])
+            ->assertMountedActionModalDontSee($signedOut);
+    }
+
+    public function test_the_administrator_action_refuses_the_actors_own_factors(): void
+    {
+        Notification::fake();
+        $this->giveLiveFactor($this->admin);
+
+        $this->assertSame(AdministratorMfaResult::OwnFactors, app(DisableMemberMfaByAdministrator::class)($this->admin, $this->admin));
+
+        $this->assertTrue($this->admin->fresh()->hasEnabledTwoFactorAuthentication());
+        $this->assertCount(0, $this->securityRecords('mfa.disabled'));
         Notification::assertNothingSent();
-        $this->assertCount(0, $this->securityRecords('mfa.reset_link_sent'));
     }
 
-    public function test_send_mfa_reset_degrades_gracefully_when_the_action_races(): void
+    public function test_a_factor_gone_before_the_lock_leaves_nothing_logged_or_mailed(): void
     {
         Notification::fake();
-        $member = $this->memberWithLiveFactor();
+        $member = Member::factory()->create();
 
-        // Filament re-checks visibility on a mounted action, so a disable-then-confirm sequence would
-        // silently hide it; the stand-in RequestMfaReset throws as the locked recheck would, reaching
-        // the action body deterministically.
-        $this->app->bind(RequestMfaReset::class, fn () => new class extends RequestMfaReset
-        {
-            public function __invoke(Member $member, Member $actor): void
-            {
-                throw new MfaResetUnavailable('factor invalidated between before() and the lock recheck');
-            }
-        });
+        $this->assertSame(AdministratorMfaResult::NothingHeld, app(DisableMemberMfaByAdministrator::class)($member, $this->admin));
 
-        Livewire::test(ListMembers::class)
-            ->callAction(TestAction::make('sendMfaReset')->table($member))
-            ->assertNotified(__('Two-factor authentication is no longer active for this member'));
-
-        $this->assertDatabaseMissing('mfa_reset_requests', ['member_id' => $member->getKey()]);
+        $this->assertCount(0, $this->securityRecords('mfa.disabled'));
         Notification::assertNothingSent();
-        $this->assertCount(0, $this->securityRecords('mfa.reset_link_sent'));
     }
 
-    public function test_an_unexpected_send_failure_is_not_masked_as_the_race(): void
+    /** @return array<string, array{string}> */
+    public static function freshEntryActions(): array
     {
-        Notification::fake();
-        $member = $this->memberWithLiveFactor();
+        return ['make administrator' => ['grantAdministrator'], 'remove two-factor' => ['disableMfa']];
+    }
 
-        // Only the precondition failure (MfaResetUnavailable) is the benign race; anything else the
-        // Action throws — a dead queue, a logging fault — must bubble, not hide behind the stale-factor
-        // warning where monitoring would never see it.
-        $this->app->bind(RequestMfaReset::class, fn () => new class extends RequestMfaReset
-        {
-            public function __invoke(Member $member, Member $actor): void
-            {
-                throw new RuntimeException('queue exploded');
-            }
-        });
-
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('queue exploded');
+    #[DataProvider('freshEntryActions')]
+    public function test_a_proof_older_than_the_window_sends_the_click_to_the_entry_and_back(string $action): void
+    {
+        $member = $this->memberWithPasskey();
+        session()->put('_previous.url', url('/admin/members?page=2'));
+        $this->travel(16)->minutes();
 
         Livewire::test(ListMembers::class)
-            ->callAction(TestAction::make('sendMfaReset')->table($member));
+            ->mountAction(TestAction::make($action)->table($member))
+            ->assertActionNotMounted(TestAction::make($action)->table($member))
+            ->assertRedirect(route('member.admin_entry', ['again' => 1]))
+            ->assertNotified(__('This action asks you to confirm it is you first. Once you have, choose it again.'));
+
+        $this->assertSame(url('/admin/members?page=2'), session('url.intended'));
+        $this->assertUnchanged($member);
+    }
+
+    #[DataProvider('freshEntryActions')]
+    public function test_a_modal_left_open_past_the_window_changes_nothing_on_confirm(string $action): void
+    {
+        $member = $this->memberWithPasskey();
+        $list = Livewire::test(ListMembers::class)
+            ->mountAction(TestAction::make($action)->table($member))
+            ->assertActionMounted(TestAction::make($action)->table($member));
+
+        $this->travel(16)->minutes();
+        $list->callMountedAction()->assertRedirect(route('member.admin_entry', ['again' => 1]));
+
+        $this->assertUnchanged($member);
+    }
+
+    #[DataProvider('freshEntryActions')]
+    public function test_a_mark_from_before_the_proof_time_was_kept_is_never_fresh(string $action): void
+    {
+        $member = $this->memberWithPasskey();
+        session()->forget(AdminEntry::SESSION_KEY.'.proven_at');
+
+        Livewire::test(ListMembers::class)
+            ->callAction(TestAction::make($action)->table($member))
+            ->assertRedirect(route('member.admin_entry', ['again' => 1]));
+
+        $this->assertUnchanged($member);
+    }
+
+    #[DataProvider('freshEntryActions')]
+    public function test_a_proof_inside_the_window_lets_the_action_through(string $action): void
+    {
+        $member = $this->memberWithPasskey();
+        $this->travel(15)->minutes();
+
+        Livewire::test(ListMembers::class)
+            ->callAction(TestAction::make($action)->table($member))
+            ->assertNoRedirect();
+
+        $this->assertTrue($action === 'grantAdministrator' ? $member->fresh()->isAdministrator() : $member->passkeys()->doesntExist());
+    }
+
+    public function test_removing_the_role_asks_for_no_fresh_proof(): void
+    {
+        $other = Member::factory()->administrator()->create();
+        $this->travel(60)->minutes();
+
+        Livewire::test(ListMembers::class)
+            ->callAction(TestAction::make('revokeAdministrator')->table($other))
+            ->assertNoRedirect();
+
+        $this->assertFalse($other->fresh()->isAdministrator());
+    }
+
+    public function test_the_member_resource_offers_no_way_to_set_a_members_address_password_or_session(): void
+    {
+        $this->assertSame(['index'], array_keys(MemberResource::getPages()));
+
+        $table = Livewire::test(ListMembers::class)->instance()->getTable();
+        $actions = array_keys($table->getFlatActions());
+        sort($actions);
+        $this->assertSame(['ban', 'delete', 'disableMfa', 'grantAdministrator', 'revokeAdministrator', 'unban'], $actions);
+        $this->assertSame([], array_keys(array_filter($table->getColumns(), fn (Column $column): bool => $column instanceof Editable)));
     }
 
     public function test_two_factor_column_reflects_a_live_factor(): void
@@ -420,6 +501,26 @@ class MemberResourceTest extends TestCase
             ->assertTableColumnStateSet('last_login_at', null, $never)
             ->sortTable('last_login_at', 'desc')
             ->assertCanSeeTableRecords([$recent, $never], inOrder: true);
+    }
+
+    private function assertUnchanged(Member $member): void
+    {
+        $this->assertFalse($member->fresh()->isAdministrator());
+        $this->assertSame(1, $member->passkeys()->count());
+        $this->assertCount(0, $this->securityRecords('mfa.disabled'));
+    }
+
+    private function memberWithPasskey(): Member
+    {
+        $member = Member::factory()->create();
+        $this->addPasskey($member);
+
+        return $member;
+    }
+
+    private function addPasskey(Member $member): void
+    {
+        $member->passkeys()->create(['name' => 'key', 'credential_id' => Str::random(16), 'credential' => []]);
     }
 
     /** A member with a confirmed (live) two-factor factor and a registered address. */

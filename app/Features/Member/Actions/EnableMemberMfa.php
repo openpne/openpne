@@ -3,7 +3,6 @@
 namespace App\Features\Member\Actions;
 
 use App\Models\Member;
-use App\Models\MfaResetRequest;
 use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 
@@ -34,10 +33,6 @@ class EnableMemberMfa
             // Fortify mints codes here, but only a first second factor, once confirmed or registered,
             // mints them (docs/internals/security.md, "Member two-factor authentication").
             $fresh->forceFill(['two_factor_recovery_codes' => $codes])->save();
-
-            // A reset link must never survive a change in the factor's lifecycle
-            // (docs/internals/security.md, "Member two-factor authentication").
-            MfaResetRequest::where('member_id', $fresh->getKey())->delete();
 
             return $fresh;
         });

@@ -9,7 +9,9 @@ in as any member does, so everything below about members holds for them.
   admin-realm request; after that the panel asks for a re-authentication proof
   ([administrators.md](administrators.md), "The panel's entry"). This bounds what a session left
   signed in on a shared device or taken from one opens, for the 30 days a member's session lasts; a
-  stolen session that is used within the period keeps it open.
+  stolen session that is used within the period keeps it open. Making an administrator and removing
+  a member's two-factor authentication also need the proof to be under 15 minutes old, since each
+  leaves a way in that outlives the session.
 - **Two-factor is not required.** The dashboard reminds an administrator without a confirmed TOTP
   factor to add one. Without one, whoever reads the administrator's mailbox can reset the password
   and open the panel. This deviates from NIST SP 800-63B-4's AAL2-for-administrators SHOULD: a
@@ -71,33 +73,29 @@ without this app's re-authentication and revocation contract:
   revoke nothing (the factor is unchanged). The management POSTs share one per-member budget
   (`mfa-manage`), keyed by member for the same reason as the challenge.
 
-**Lockout recovery** escalates in three layers: the recovery codes; a reset link an administrator
-mails to the member's registered address (`MfaResetLinkController`, `ConsumeMfaReset`), which the
-member consumes as a guest with their **account password**; and, when the registered address is
-also lost, `openpne:member:disable-mfa`, with server access as the trust boundary. The link is the
-delegable path: member support is the administrator's job, and the command line is not offered to
-administrators. The self-service password reset cannot remove a lost second factor.
+**Lockout recovery** escalates in three layers: the recovery codes; an administrator removing the
+member's second factors in the panel (`DisableMemberMfaByAdministrator`); and, for an administrator
+with nobody else to ask, `openpne:member:disable-mfa`, with server access as the trust boundary. The
+panel is the delegable path: member support is the administrator's job, and the command line is not
+offered to administrators. The self-service password reset cannot remove a lost second factor; a
+member who lost the password too has the factors removed first, then resets it.
 
-**Reset-link boundary invariant**: issuing a link gives the admin panel **no direct account-takeover
-ability**, which is why the path is safe against a malicious or hijacked administrator. The link
-goes only to the member's registered mailbox, and consuming it takes the member's own password, both
-outside the administrator's reach. So the action has no primary-member gate (there is nothing to
-seize) and no ban gate (a ban is enforced at login; recovery and moderation are orthogonal).
-Display-only delivery, admin editing of the address and one-time access codes were each rejected as
-a takeover primitive. When the registered address itself is dead, the answer is the operator command,
-or a fresh account and a withdrawal of the old one, never a seam that lets the administrator
-redirect the proof.
+**Removal by an administrator** asks nothing of the member: whether the request comes from them is
+the administrator's judgement, which puts administrators inside the boundary a member's two-factor
+authentication guards. It takes the authenticator app, every passkey and the recovery codes
+(`ForceDisableMemberMfa`, shared with the command line) and, on the `database` session driver,
+deletes the sessions stored by then; a sign-in finishing at that moment can stay, other drivers end
+none, and OAuth and MCP tokens stay. The member is mailed (`mfa-disabled`) and the security log
+records the administrator, but an administrator can edit that template and the log is on the
+server, so neither tells a member about a malicious administrator. The action is not offered on the
+acting administrator's own row and is refused there when it runs; other administrators and banned
+members are valid targets, since removing their factors gives the panel no power it lacks and a ban
+is enforced at login.
 
-**Reset-link invalidation**: a link proves the factor and the registered address that existed when
-it was issued, so it dies once either moves. Removing the factor (`ForceDisableMemberMfa`,
-`DisableMemberMfa`), re-enrolling (`EnableMemberMfa` / `ConfirmMemberMfa`) and regenerating
-recovery codes (`RegenerateMemberRecoveryCodes`, which proves a second factor is held) delete the
-pending row inside their transaction, closing "send, disable, re-enable within the TTL, old link
-valid against the new factor". A completed email change (`ConfirmEmailChange`) voids it, since the
-address is the proof channel. A password change does not: the proof the link still demands is the
-current password. Opening the link renders only, so a mail scanner's prefetch consumes nothing; the
-reset is the password-gated POST, rate-limited per token (`mfa-reset`) so distributed guessing
-cannot pool onto one link. The lock order is Member, then `mfa_reset_requests`.
+**Removal alone opens no account to the panel**, because nothing in the panel sets a member's
+password or address or signs in as them: the member resource has only its list page and the
+actions `MemberResourceTest` pins. Adding any of those would make removal a direct takeover, as
+would delivering a second factor or a one-time access code to the administrator.
 
 Accepted residual: a pending set-up's QR is visible to whoever holds the member's session, and
 inside the enable window it could be confirmed without the password; until confirmed it gates
@@ -281,8 +279,8 @@ under `MAIL_MAILER=log`). Which source a `registration_mode` admits is `Registra
   records only that a link was printed. A link is issued only for an address `NewEmailAddress`
   accepts ([identifiers](text-comparison.md#identifiers)), so the mailbox that opened it is the one
   sign-in and the password reset then reach.
-- **What a wrong address costs.** The password reset, the two-factor reset link and the sign-in code
-  of a passkey holder without an authenticator app all go to the registered address, so a member
+- **What a wrong address costs.** The password reset and the sign-in code of a passkey holder
+  without an authenticator app both go to the registered address, so a member
   registered under a mailbox they cannot read cannot recover by mail, and whoever reads it can take
   the account over unless an authenticator app guards it. Changing the address (`RequestEmailChange`)
   repairs it unless someone reading the wrong mailbox cancels first: the change waits for the new
@@ -366,7 +364,7 @@ and the implicit-binding 404. `SetLocale` needs the session, so it sits right af
 `PreventRequestForgery` joined to the priority list as that anchor (`bootstrap/app.php`).
 
 A screen whose URL or form carries a secret (the login and registration flows, password reset, the
-email-change and MFA-reset landings) carries `NoReferrer`: the baseline already withholds the path
+email-change landings) carries `NoReferrer`: the baseline already withholds the path
 cross-origin, so what `no-referrer` closes is the same-origin channel, the landing's own subresources
 and follow-up requests, and `document.referrer`. It and `NoStore` are joined to the priority list
 ahead of `PreventRequestForgery`, so the 419, the guest redirect and the throttle's 429 at such a URL
@@ -474,7 +472,8 @@ member's page, the login page included, so by default they are Markdown rendered
 `MarkdownText::renderOperator()` ([body-text.md](body-text.md#operator-text)), which runs no script
 and draws no form. An administrator therefore cannot run script in a member's session or draw a form
 over the login page through these fields, which keeps the admin panel from becoming a way to take
-over a member account (see "Reset-link boundary invariant").
+over a member account (see "Removal alone opens no account to the panel" under
+[Member two-factor authentication](#member-two-factor-authentication)).
 
 `OPENPNE_OPERATOR_RAW_HTML=true` switches all four to raw HTML, printed as stored, and brings back
 the `<head>` insert (`pc_html_head`), which has no Markdown form. It is an environment setting

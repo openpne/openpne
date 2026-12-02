@@ -5,7 +5,6 @@ namespace App\Features\Member\Actions;
 use App\Auth\Reauth\ReauthProof;
 use App\Auth\Reauth\VerifiesReauthProof;
 use App\Models\Member;
-use App\Models\MfaResetRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -34,9 +33,6 @@ class RegenerateMemberRecoveryCodes
             $this->verifyReauthProof($fresh, $proof);
 
             $fingerprint = $this->mintRecoveryCodes($fresh);
-
-            // Regenerating proves a second factor is held, so a lost-factor reset link is moot.
-            MfaResetRequest::where('member_id', $fresh->getKey())->delete();
 
             return [$fresh, $fingerprint];
         });
