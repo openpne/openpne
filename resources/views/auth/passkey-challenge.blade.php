@@ -34,7 +34,7 @@
                 <tr>
                     <th><label for="passkey_challenge_recovery_code">{{ __('Recovery code') }}</label></th>
                     <td><input type="text" id="passkey_challenge_recovery_code" name="recovery_code"
-                               class="input_text" autocomplete="off" required>
+                               class="input_text" autocomplete="off" required @error('recovery_code') autofocus @enderror>
                         <p>{{ __('Enter one of the recovery codes you saved. Each code works once.') }}</p>
                         @error('recovery_code')<p class="error" role="alert">{{ $message }}</p>@enderror</td>
                 </tr>

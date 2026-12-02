@@ -6,12 +6,7 @@ use App\Support\SecurityLog;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 use Laravel\Fortify\Events\RecoveryCodeReplaced;
 
-/**
- * After-commit so the audit record follows the code's actual fate: when a recovery code is spent
- * inside a transaction (disabling two-factor from settings), a rollback must leave no
- * "code used" record. The login challenge spends codes outside any transaction, where the
- * dispatcher runs this immediately — unchanged.
- */
+/** After-commit so the audit record follows the code's actual fate: a code spent in a transaction that rolls back leaves no "code used" record. */
 class LogRecoveryCodeReplaced implements ShouldHandleEventsAfterCommit
 {
     public function handle(RecoveryCodeReplaced $event): void

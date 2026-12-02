@@ -141,6 +141,6 @@ class PasskeyChallengeController extends Controller
 
     private function expired(): RedirectResponse
     {
-        return redirect()->route('login')->with('status', __('This sign-in is no longer valid. Please sign in again.'));
+        return redirect()->route('login')->with('error', __('This sign-in is no longer valid. Please sign in again.'));
     }
 }

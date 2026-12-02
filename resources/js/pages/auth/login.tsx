@@ -21,9 +21,9 @@ type Props = {
 
 export default function Login({ registrationOpen = false, captchaRequired = false, challengeUrl, loginMessage }: Props) {
     const t = useT();
-    // Classic renders the status flash in its layout, so without this a flow that ends at the
-    // sign-in screen succeeds silently on Modern.
-    const status = usePage<PageProps>().props.flash.status;
+    // Classic renders these flashes in its layout, so without this a flow that ends at the
+    // sign-in screen ends silently on Modern.
+    const { status, error } = usePage<PageProps>().props.flash;
     const { data, setData, post, processing, errors, reset } = useForm({
         email: '',
         password: '',
@@ -62,6 +62,7 @@ export default function Login({ registrationOpen = false, captchaRequired = fals
         <AuthLayout title={signIn} intro={loginMessage ? <RichBody body={loginMessage.body} bodyHtml={loginMessage.bodyHtml} /> : undefined}>
             <Head title={signIn} />
 
+            {error && <FlashMessage variant="error">{error}</FlashMessage>}
             {status && <FlashMessage>{status}</FlashMessage>}
 
             <form onSubmit={submit} className="space-y-4">

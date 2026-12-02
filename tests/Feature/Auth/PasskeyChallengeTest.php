@@ -236,6 +236,7 @@ class PasskeyChallengeTest extends TestCase
         $this->from('/login/passkey')->post('/login/passkey/recovery', ['recovery_code' => 'not-a-code-0000'])
             ->assertRedirect('/login/passkey')
             ->assertSessionHasErrors('recovery_code');
+        $this->assertMatchesRegularExpression('/id="passkey_challenge_recovery_code"[^>]*autofocus/', (string) $this->withViewErrors(['recovery_code' => 'refused'])->view('auth.passkey-challenge'));
 
         $this->assertGuest();
         $this->assertSame((string) $member->getKey(), $this->assertOneSecurityEvent('mfa.failed')['member_id']);
@@ -265,7 +266,7 @@ class PasskeyChallengeTest extends TestCase
         // A flash, not a field error: the Modern login screen shows only its own form's errors.
         $this->get('/login/passkey')
             ->assertRedirect('/login')
-            ->assertSessionHas('status', __('This sign-in is no longer valid. Please sign in again.'));
+            ->assertSessionHas('error', __('This sign-in is no longer valid. Please sign in again.'));
         $this->assertNull(session(PasskeyChallenge::SLOT));
     }
 
@@ -438,7 +439,7 @@ class PasskeyChallengeTest extends TestCase
 
         $this->post('/login/passkey/recovery', ['recovery_code' => self::CODES[0]])
             ->assertRedirect('/login')
-            ->assertSessionHas('status', __('This sign-in is no longer valid. Please sign in again.'));
+            ->assertSessionHas('error', __('This sign-in is no longer valid. Please sign in again.'));
 
         $this->assertGuest();
         $this->assertNull(session(PasskeyChallenge::SLOT));
@@ -495,7 +496,8 @@ class PasskeyChallengeTest extends TestCase
             ->assertSee('data-passkey-login', false)
             ->assertSee('data-options-url="'.route('login.passkey.options').'"', false)
             ->assertSee('data-submit-url="'.route('login.passkey.store').'"', false)
-            ->assertSee('action="'.route('login.passkey.recovery').'"', false);
+            ->assertSee('action="'.route('login.passkey.recovery').'"', false)
+            ->assertSee('<a href="'.route('login').'">'.__('Back to login').'</a>', false);
 
         config()->set('openpne.surface_mode', 'modern_default');
         $this->withSession([PasskeyChallenge::SLOT => $slot])->get('/login/passkey')

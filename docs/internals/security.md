@@ -123,12 +123,13 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
   The branch is taken after the password verified, so the login form does not reveal who holds a
   passkey. The pending challenge has its own session slot, never Fortify's `login.id`, and every
   step re-reads the member, the proof itself under the member's row lock, so a change made since
-  (`PasskeyChallenge`) ends the challenge and the member signs in again. Its routes are serialized per session (`block()`), since each request writes the
-  whole session back. The ceremony is discoverable, as at the login screen, and the assertion is then
-  verified against the challenged member; its challenge is refused a second time through the cache,
-  not the session, where a replayed cookie would bring it back. Recovery codes are throttled per
-  challenged member (`passkey-challenge`), as at the TOTP challenge. Accepted residual: a phishing
-  proxy can relay a recovery code in real time.
+  (`PasskeyChallenge`) ends the challenge and the member signs in again. Its routes are serialized
+  per session (`block()`), since each request writes the whole session back. The ceremony is
+  discoverable, as at the login screen, and the assertion is then verified against the challenged
+  member; its challenge is refused a second time through the cache, not the session, where a
+  replayed cookie would bring it back. Recovery codes are throttled per challenged member
+  (`passkey-challenge`), as at the TOTP challenge. Accepted residual: a phishing proxy can relay a
+  recovery code in real time.
 - **Sign-in runs the package's own controller** (`PasskeyLoginController` extends it), which verifies the assertion and calls the guard
   directly, never entering Fortify's login pipeline; so the ban and AI-account refusals of
   `AuthenticateMember` are re-applied in `Passkeys::authorizeLoginUsing()`

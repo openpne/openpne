@@ -58,8 +58,8 @@ class PasskeyChallenge
 
     /**
      * Re-checks the challenge under the member's row lock and runs the proof there, so a change that
-     * voids it either commits first and is seen or waits for the sign-in. Null, and the slot dropped,
-     * when it no longer stands; a proof that throws leaves it standing.
+     * voids it either commits first and is seen or waits until the proof commits. Null, and the slot
+     * dropped, when it no longer stands; a proof that throws leaves it standing.
      *
      * @param  Closure(Member): mixed  $prove
      */

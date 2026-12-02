@@ -24,7 +24,12 @@ export default function PasskeyChallenge() {
 
     function submit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
-        form.post('/login/passkey/recovery', { onError: () => form.reset() });
+        form.post('/login/passkey/recovery', {
+            onError: () => {
+                form.reset();
+                document.getElementById('recovery_code')?.focus();
+            },
+        });
     }
 
     const title = t('Confirm your sign-in');
