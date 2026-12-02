@@ -41,8 +41,8 @@ final class MarkdownText
      */
     private const SANITIZED_ANCHOR = '~<a href="([^"]*+)" rel="noopener noreferrer nofollow" target="_blank">(.*?)</a>~s';
 
-    /** league/commonmark renders every emphasis delimiter in a paragraph past this many as literal text. */
-    private const MAX_DELIMITERS_PER_PARAGRAPH = 1000;
+    /** league/commonmark charges each `*` `_` `~` character to a paragraph's budget and renders those past it as text. */
+    private const MAX_DELIMITERS_PER_PARAGRAPH = 10000;
 
     /** Source bytes an excerpt is drawn from, so a feed row costs a bounded parse whatever the body's length. */
     private const EXCERPT_SOURCE_BYTES = 4096;
@@ -103,8 +103,8 @@ final class MarkdownText
     }
 
     /**
-     * Cut at a line break in the budget's second half so no Markdown line is split, else at a character
-     * boundary; a reference definition past the cut leaves its link as text.
+     * Cut at a blank line, else a line break, in the budget's second half, else at a character boundary;
+     * syntax left open at the cut, or a reference definition past it, reads as text.
      */
     private static function head(string $text): string
     {
@@ -113,7 +113,9 @@ final class MarkdownText
         }
 
         $head = mb_strcut($text, 0, self::EXCERPT_SOURCE_BYTES, 'UTF-8');
-        $break = strrpos($head, "\n", intdiv(self::EXCERPT_SOURCE_BYTES, 2));
+        $from = min(intdiv(self::EXCERPT_SOURCE_BYTES, 2), strlen($head));
+        $break = strrpos($head, "\n\n", $from);
+        $break = $break === false ? strrpos($head, "\n", $from) : $break;
 
         return $break === false ? $head : substr($head, 0, $break);
     }
@@ -179,8 +181,7 @@ final class MarkdownText
             'html_input' => 'escape',
             'allow_unsafe_links' => false,
             'max_nesting_level' => 20,
-            // Operator text keeps the library default: only administrators write it, and upgraded OpenPNE 3 HTML was never measured against a cap.
-            'max_delimiters_per_line' => $operator ? PHP_INT_MAX : self::MAX_DELIMITERS_PER_PARAGRAPH,
+            'max_delimiters_per_line' => self::MAX_DELIMITERS_PER_PARAGRAPH,
             // A single newline reads as a line break, so a Markdown body behaves like plain text.
             'renderer' => ['soft_break' => "<br>\n"],
         ]);

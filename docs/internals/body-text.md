@@ -142,5 +142,5 @@ agency algorithm), and bare URLs in text become links.
 `BodyRenderer::excerpt` produces the single-line feed excerpt and `BodyRenderer::plainText` the
 full-length flatten for text/plain mail. Notifications that embed a formatted body (topic/event
 posted) must use `plainText` — raw markdown source must not reach a mail body — as must the MCP diary
-tools ([mcp.md](mcp.md#diaries)). A Markdown excerpt renders only the head of the body, so a feed
-that shows many excerpts costs the same whatever the bodies' length.
+tools ([mcp.md](mcp.md#diaries)). A Markdown excerpt renders only the head of the body, so the parse
+each excerpt in a feed costs is bounded whatever the body's length.

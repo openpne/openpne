@@ -203,6 +203,13 @@ class MarkdownTextTest extends TestCase
         $this->assertSame('前半の文。', MarkdownText::excerpt($body));
     }
 
+    public function test_excerpt_head_prefers_a_blank_line_so_a_paragraph_is_not_split(): void
+    {
+        $body = str_repeat('![](u)', 400)."\n\n前半の文。\n\n**太字の段落\n".str_repeat(str_repeat('い', 100)."\n", 10).'**';
+
+        $this->assertSame('前半の文。', MarkdownText::excerpt($body));
+    }
+
     public function test_excerpt_head_without_a_late_line_break_is_cut_on_a_character_boundary(): void
     {
         // 4,032 bytes of empty images, then the cut lands one byte into the 22nd 'あ'.
@@ -227,12 +234,17 @@ class MarkdownTextTest extends TestCase
 
     public function test_emphasis_past_the_delimiter_cap_renders_as_text(): void
     {
-        $this->assertSame(500, substr_count($this->render(str_repeat('*a* ', 500)), '<em>a</em>'));
+        $this->assertSame(5000, substr_count($this->render(str_repeat('*a* ', 5000)), '<em>a</em>'));
 
-        $html = $this->render(str_repeat('*a* ', 501));
-        $this->assertSame(500, substr_count($html, '<em>a</em>'));
+        $html = $this->render(str_repeat('*a* ', 5001));
+        $this->assertSame(5000, substr_count($html, '<em>a</em>'));
         $this->assertStringEndsWith('*a*</p>', trim($html));
 
-        $this->assertSame(501, substr_count(MarkdownText::renderOperator(str_repeat('*a* ', 501))->toHtml(), '<em>a</em>'));
+        $this->assertSame(5000, substr_count(MarkdownText::renderOperator(str_repeat('*a* ', 5001))->toHtml(), '<em>a</em>'));
+    }
+
+    public function test_the_delimiter_cap_counts_characters_not_runs(): void
+    {
+        $this->assertSame(2500, substr_count($this->render(str_repeat('**a** ', 2501)), '<strong>a</strong>'));
     }
 }
