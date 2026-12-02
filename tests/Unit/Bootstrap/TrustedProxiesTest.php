@@ -64,6 +64,17 @@ final class TrustedProxiesTest extends TestCase
         $this->assertSame($expected, $this->send($this->app(), $caller)->ip());
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function test_a_wildcard_believes_only_the_hop_that_connects(): void
+    {
+        $this->envFile('TRUSTED_PROXIES=*');
+
+        $request = $this->send($this->app(), '198.51.100.7', ['HTTP_X_FORWARDED_FOR' => self::CLIENT.', 10.0.0.5']);
+
+        $this->assertSame('10.0.0.5', $request->ip());
+    }
+
     /** A null setting lets the framework trust every caller under its own hosting's host names, and on Laravel Cloud under any. */
     #[RunInSeparateProcess]
     #[PreserveGlobalState(false)]
