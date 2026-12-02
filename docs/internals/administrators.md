@@ -65,6 +65,14 @@ route it gates, and each request it lets through starts the period again.
 - **Bound to what it was proven against**: the member, the role generation and the password hash.
   A revoke followed by a grant, or a new password, voids it; a passkey proof given for the entry but
   not yet spent is voided by any grant or revoke, or a new password.
+- **A fresh proof for two actions.** Making an administrator and removing a member's two-factor
+  authentication leave a way in that outlives the session, and are rare, so they also need the
+  mark's `proven_at` to be within `ReauthWindow`'s 15 minutes. Only a stamp sets `proven_at`; the
+  requests that keep the mark alive do not move it, and a mark stamped before it existed has none.
+  `FreshAdminEntry` checks it when the action opens and again when it runs, since a modal can stay
+  open past the window. A stale proof changes nothing and moves the window to the entry with
+  `?again`, which shows the form over a live mark, and from there back to the page. The
+  administrator chooses the action again; carrying it over would skip its confirmation.
 - **A lapsed mark** sends a GET page visit or a Livewire update to the entry screen; Livewire
   follows the redirect with the whole window. The entry returns to the page visited, or else to the
   last page the session opened when that is on the admin realm, or else to the panel's front. Any
@@ -102,8 +110,9 @@ longer an administrator by the time it takes its locks (the `actor` argument of 
 
 ## Locks
 
-Every grant and revoke locks all administrator rows (`AdministratorLock`), then the target member's
-row, in one transaction. A registration's grant takes neither: it writes the row it has just inserted,
+Every grant and revoke, and an administrator's removal of a member's second factors, locks all
+administrator rows (`AdministratorLock`), then the target member's row, in one transaction, so a revoke
+committed first refuses the revoked administrator's next one. A registration's grant takes neither: it writes the row it has just inserted,
 and an administrator added can break no rule a revoke checks. A withdrawal's mark and a login rejection lock only the member's row. So a
 grant and a ban, or a grant and a withdrawal, of one member serialize on that row, and each re-reads
 it under the lock: a ban committed first refuses the grant, a grant committed first refuses the ban.
@@ -113,7 +122,7 @@ registration among them, waits for it. A grant's or revoke's own write to that i
 with another grant or revoke on those gaps (two grants on a site with no administrator yet do not
 even wait for each other first); InnoDB rolls one back, and both actions run their transaction again
 (`attempts: 3`), so a caller sees the deadlock only if it repeats. Laravel retries only the outermost
-transaction, so neither action may be called inside another one. SQLite has no row locks; its writes
+transaction, so none of these actions may be called inside another one. SQLite has no row locks; its writes
 are serialized instead.
 
 ## Inviting an administrator
@@ -166,6 +175,7 @@ administrator invites with their expiry, an expired one with `expired: true` unt
 seven days later, whether or not housekeeping has run.
 
 A locked-out administrator recovers as a member does, with a password reset by mail, a recovery
-code or `openpne:member:disable-mfa`. When no member who can open the panel is left,
+code, another administrator removing their second factors in the panel, or
+`openpne:member:disable-mfa`. When no member who can open the panel is left,
 `openpne:admin:grant` gives the role to one, and `openpne:admin:invite` to an address that is not
 a member yet.

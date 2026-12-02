@@ -15,7 +15,6 @@ use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
-use App\Models\MfaResetRequest;
 use App\Models\TimelinePost;
 use App\Support\SnsSettingKey;
 use App\Support\Visibility;
@@ -23,7 +22,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia;
-use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -320,27 +318,6 @@ class ModernOnlyCoverageTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('auth/email-change-cancel')
                 ->where('newEmail', 'new@example.com'));
-    }
-
-    /** Asserts the valid-token render with a live factor (so it does not redirect out), since a Classic render could hide behind the invalid-token redirect. */
-    public function test_valid_token_mfa_reset_renders_modern_under_modern_only(): void
-    {
-        $member = Member::factory()->create();
-        app(EnableTwoFactorAuthentication::class)($member, force: true);
-        $member->forceFill(['two_factor_confirmed_at' => now()])->save();
-
-        $token = str_repeat('c', 40);
-        MfaResetRequest::create([
-            'member_id' => $member->getKey(),
-            'token' => hash('sha256', $token),
-            'created_at' => now(),
-        ]);
-
-        $this->get("/member/mfa/reset/{$token}")
-            ->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('auth/mfa-reset')
-                ->where('token', $token));
     }
 
     /**

@@ -45,7 +45,6 @@ class TextCollationTest extends TestCase
         'member_notification_settings(member_id,kind,channel)' => 'constant',
         'member_preferences(member_id,key)' => 'constant',
         'members(email)' => 'identifier',
-        'mfa_reset_requests(token)' => 'machine',
         'navigation_translations(id,lang)' => 'constant',
         'notifications(id)' => 'machine',
         'oauth_access_tokens(id)' => 'machine',

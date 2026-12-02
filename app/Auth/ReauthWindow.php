@@ -11,7 +11,7 @@ use Illuminate\Contracts\Session\Session;
  */
 abstract class ReauthWindow
 {
-    private const WINDOW_SECONDS = 15 * 60;
+    public const WINDOW_SECONDS = 15 * 60;
 
     /** Where this flow's stamp is kept. Distinct per flow is the point of the subclass. */
     abstract protected static function sessionKey(): string;

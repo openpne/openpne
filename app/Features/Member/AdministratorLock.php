@@ -8,7 +8,7 @@ use App\Models\Member;
 use Illuminate\Support\Collection;
 
 /**
- * Every grant and revoke takes these locks first and the target member's row after.
+ * Every caller takes these locks first and the target member's row after.
  * On InnoDB a write to the index can still deadlock with another writer on these gaps, so the action's transaction retries, which Laravel does only for the outermost one (docs/internals/administrators.md, "Locks").
  */
 final class AdministratorLock

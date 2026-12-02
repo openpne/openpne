@@ -34,7 +34,6 @@ enum MailTemplate: string
     case PasswordChanged = 'password-changed';
     case MfaEnabled = 'mfa-enabled';
     case MfaDisabled = 'mfa-disabled';
-    case MfaResetLink = 'mfa-reset-link';
     case PasskeyRegistered = 'passkey-registered';
     case PasskeyRemoved = 'passkey-removed';
     case MfaCodesPaused = 'mfa-codes-paused';
@@ -258,13 +257,13 @@ enum MailTemplate: string
             self::MfaEnabled => new MailTemplateDefinition(
                 op3SourceName: null,
                 isConfigurable: false,
-                caption: 'Two-factor authentication enabled',
+                caption: 'Authenticator app set up',
                 variables: [],
             ),
             self::MfaDisabled => new MailTemplateDefinition(
                 op3SourceName: null,
                 isConfigurable: false,
-                caption: 'Two-factor authentication disabled',
+                caption: 'Two-factor authentication methods removed',
                 variables: [],
             ),
             self::PasskeyRegistered => new MailTemplateDefinition(
@@ -292,15 +291,6 @@ enum MailTemplate: string
                 variables: [
                     'code' => ['help' => 'The confirmation code.', 'sample' => '123456'],
                     'minutes' => ['help' => 'How many minutes the code stays valid.', 'sample' => '10'],
-                ],
-            ),
-            self::MfaResetLink => new MailTemplateDefinition(
-                // OpenPNE 3 had no such flow.
-                op3SourceName: null,
-                isConfigurable: false,
-                caption: 'Two-factor authentication reset (link)',
-                variables: [
-                    'url' => ['help' => 'The two-factor reset URL.', 'sample' => 'https://example.test/member/mfa/reset/token'],
                 ],
             ),
             self::MemberCapacityRequest => new MailTemplateDefinition(

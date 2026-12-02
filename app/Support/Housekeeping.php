@@ -6,7 +6,6 @@ namespace App\Support;
 
 use App\Models\AdminRoleInvite;
 use App\Models\EmailChangeRequest;
-use App\Models\MfaResetRequest;
 use App\Models\RegistrationToken;
 
 /**
@@ -17,7 +16,7 @@ use App\Models\RegistrationToken;
 class Housekeeping
 {
     /** The scheduler's daily `model:prune` sweeps the same list. */
-    public const PRUNED = [RegistrationToken::class, EmailChangeRequest::class, MfaResetRequest::class, AdminRoleInvite::class];
+    public const PRUNED = [RegistrationToken::class, EmailChangeRequest::class, AdminRoleInvite::class];
 
     /** @return int rows pruned */
     public function run(): int

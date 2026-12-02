@@ -67,7 +67,9 @@ class AdminEntryTest extends TestCase
         $this->get('/admin/members?page=2', self::DOCUMENT)->assertRedirect(route('member.admin_entry'));
         $this->assertSame(url('/admin/members?page=2'), session('url.intended'));
 
-        $this->get(route('member.admin_entry'))->assertOk()->assertSee(__('Open the admin panel'));
+        $this->get(route('member.admin_entry'))->assertOk()
+            ->assertSee(__('Please confirm it is you before opening the admin panel.'))
+            ->assertDontSee(__('The action you chose asks you to confirm it is you first. Once you have, you return to where you were; choose it again there.'));
         $this->post(route('member.admin_entry.store'), ['current_password' => 'password'])
             ->assertRedirect(url('/admin/members?page=2'));
 
@@ -202,7 +204,7 @@ class AdminEntryTest extends TestCase
         $this->signedIn();
 
         $this->get(route('member.admin_entry'))
-            ->assertInertia(fn (AssertableInertia $page) => $page->component('auth/admin-entry')->has('csrfToken'));
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('auth/admin-entry')->has('csrfToken')->where('again', false));
     }
 
     public function test_the_entry_screen_with_a_live_entry_goes_on_to_the_panel(): void
@@ -214,6 +216,57 @@ class AdminEntryTest extends TestCase
         $host = (string) parse_url(url('/'), PHP_URL_HOST);
         $this->withSession(['url.intended' => str_replace($host, str_repeat('x', strlen($host)), url('/admin/members'))]);
         $this->get(route('member.admin_entry'))->assertRedirect(url('/admin'));
+    }
+
+    public function test_a_panel_request_keeps_the_entry_open_but_the_proof_ages(): void
+    {
+        $this->freezeSecond();
+        $admin = $this->createAdmin();
+        $this->actingAsAdmin($admin);
+
+        $this->travel(10)->minutes();
+        $this->get('/admin')->assertOk();
+        $this->travel(6)->minutes();
+        $this->get('/admin')->assertOk();
+
+        $this->assertTrue(AdminEntry::holds(app('session.store'), $admin));
+        $this->assertFalse(AdminEntry::provenRecently(app('session.store'), $admin));
+    }
+
+    public function test_a_proof_given_before_the_password_changed_is_not_fresh(): void
+    {
+        $admin = $this->createAdmin();
+        $this->actingAsAdmin($admin);
+        $this->get('/admin')->assertOk();
+
+        $admin->forceFill(['password' => Hash::make('another-password')])->save();
+
+        $this->assertFalse(AdminEntry::provenRecently(app('session.store'), $admin));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function surfaceModes(): array
+    {
+        return ['classic' => ['classic_only'], 'modern' => ['modern_only']];
+    }
+
+    #[DataProvider('surfaceModes')]
+    public function test_asking_again_shows_the_form_over_a_live_entry_and_the_proof_renews_it(string $mode): void
+    {
+        config()->set('openpne.surface_mode', $mode);
+        $this->freezeSecond();
+        $admin = $this->createAdmin();
+        $this->actingAsAdmin($admin)->withSession(['url.intended' => url('/admin/members?page=2')]);
+        $this->travel(20)->minutes();
+
+        $form = $this->get(route('member.admin_entry', ['again' => 1]))->assertOk();
+        $mode === 'classic_only'
+            ? $form->assertSee(__('Open the admin panel'))->assertSee(__('The action you chose asks you to confirm it is you first. Once you have, you return to where you were; choose it again there.'))
+            : $form->assertInertia(fn (AssertableInertia $page) => $page->component('auth/admin-entry')->where('again', true));
+
+        $this->post(route('member.admin_entry.store'), ['current_password' => 'password'])
+            ->assertRedirect(url('/admin/members?page=2'));
+        $this->assertTrue(AdminEntry::provenRecently(app('session.store'), $admin));
     }
 
     public function test_a_proof_regenerates_the_session_and_is_logged(): void

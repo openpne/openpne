@@ -168,8 +168,8 @@ Some are about the OpenPNE 4 side instead. A `navigations`, `gadgets`, `profiles
 admin Banner page, or an administrator invite from `openpne:admin:invite` that nobody has used:
 restore the empty schema, or rerun with `--force-restart`, which also signs everyone out and
 removes what belonged to the members it replaces: passkeys, MCP connections and API tokens,
-notifications and browser push subscriptions, and pending email changes, password resets and
-two-factor resets. It also removes the front page's past issues. That run, not the dry run, refuses
+notifications and browser push subscriptions, and pending email changes and password
+resets. It also removes the front page's past issues. That run, not the dry run, refuses
 before it removes anything with a `SESSION_DRIVER` other than `database` (the default), whose
 sessions it cannot remove: empty that store yourself, then rerun with `SESSION_DRIVER=database`. Under
 `--source-prefix` or `--source-database`, an OpenPNE 4 `file_bin` that already holds rows:

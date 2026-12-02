@@ -3,7 +3,6 @@
 namespace Tests\Feature\Member;
 
 use App\Models\Member;
-use App\Models\MfaResetRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -321,20 +320,6 @@ class MemberMfaManagementTest extends TestCase
         $this->assertDatabaseMissing('sessions', ['id' => 'other-device-session']);
     }
 
-    public function test_a_step_up_disable_drops_a_pending_admin_reset_link(): void
-    {
-        $member = $this->memberWithTwoFactor();
-        MfaResetRequest::create([
-            'member_id' => $member->getKey(), 'token' => hash('sha256', str_repeat('a', 40)), 'created_at' => now(),
-        ]);
-
-        $this->actingAs($member)
-            ->post('/member/config/mfa/disable', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
-            ->assertRedirect('/member/config?category=mfa');
-
-        $this->assertDatabaseMissing('mfa_reset_requests', ['member_id' => $member->getKey()]);
-    }
-
     public function test_disable_with_nothing_set_up_revokes_nothing(): void
     {
         $member = Member::factory()->create();
@@ -374,20 +359,6 @@ class MemberMfaManagementTest extends TestCase
         $this->assertNotEquals($oldCodes, $fresh->recoveryCodes());
         $this->assertCount(8, $fresh->recoveryCodes());
         $this->assertDatabaseHas('sessions', ['id' => 'other-device-session']);
-    }
-
-    public function test_regenerating_codes_drops_a_pending_admin_reset_link(): void
-    {
-        $member = $this->memberWithTwoFactor();
-        MfaResetRequest::create([
-            'member_id' => $member->getKey(), 'token' => hash('sha256', str_repeat('a', 40)), 'created_at' => now(),
-        ]);
-
-        $this->actingAs($member)
-            ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
-            ->assertRedirect('/member/config?category=recoveryCodes');
-
-        $this->assertDatabaseMissing('mfa_reset_requests', ['member_id' => $member->getKey()]);
     }
 
     public function test_regenerate_requires_a_confirmed_factor(): void

@@ -21,20 +21,24 @@ use Inertia\Response;
 /** See docs/internals/administrators.md, "The panel's entry". */
 class AdminEntryController extends Controller
 {
+    /** The query that asks for a fresh proof while the mark still holds; whoever adds it only gets the form. */
+    public const AGAIN = 'again';
+
     public function show(Request $request): Response|View|RedirectResponse
     {
         $member = $request->user();
         abort_unless($member instanceof Member && $member->canAccessPanel(Filament::getPanel('admin')), 403);
 
-        if (AdminEntry::holds($request->session(), $member)) {
+        $again = $request->query->has(self::AGAIN);
+        if (! $again && AdminEntry::holds($request->session(), $member)) {
             return $this->onward($request);
         }
 
         if (SurfaceResolver::resolve($request, 'auth') === SurfaceResolver::CLASSIC) {
-            return view('auth.admin-entry');
+            return view('auth.admin-entry', ['again' => $again]);
         }
 
-        return Inertia::render('auth/admin-entry', ['csrfToken' => csrf_token()]);
+        return Inertia::render('auth/admin-entry', ['csrfToken' => csrf_token(), 'again' => $again]);
     }
 
     public function store(AdminEntryRequest $request): RedirectResponse

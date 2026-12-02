@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Auth\SessionRevocation;
 use App\Features\Member\Actions\ForceDisableMemberMfa;
 use App\Models\Member;
 use App\Notifications\Member\MfaDisabledNotification;
@@ -16,7 +17,7 @@ class DisableMemberMfaCommand extends Command
 {
     protected $signature = 'openpne:member:disable-mfa {email : The member email address}';
 
-    protected $description = "Disable a member's two-factor authentication (lockout recovery)";
+    protected $description = 'Remove every second factor of a member: the authenticator app, passkeys and recovery codes (lockout recovery)';
 
     public function handle(ForceDisableMemberMfa $forceDisable): int
     {
@@ -29,16 +30,16 @@ class DisableMemberMfaCommand extends Command
             return self::FAILURE;
         }
 
-        // The Action returns whether a live factor was removed; clearing a pending set-up is not one.
-        $wasEnabled = $forceDisable($member);
-
-        if ($wasEnabled) {
+        // Clearing a pending set-up removes no second factor, so it neither logs nor alerts.
+        if ($forceDisable($member)) {
             // Log before the alert: the fallible enqueue must not suppress the audit record.
             SecurityLog::event('mfa.disabled', ['guard' => 'member', 'member_id' => $member->getKey(), 'via' => 'cli']);
             $member->notify(new MfaDisabledNotification($member->locale ?? config('app.locale')));
         }
 
-        $this->info("Two-factor authentication for member [{$email}] has been disabled and their sessions revoked.");
+        $this->info(SessionRevocation::applies()
+            ? "Every second factor of member [{$email}] has been removed and their sessions revoked."
+            : "Every second factor of member [{$email}] has been removed. Their sessions were not ended, because the session driver is not database.");
 
         return self::SUCCESS;
     }

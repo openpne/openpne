@@ -4,7 +4,6 @@ namespace Tests\Feature\Http;
 
 use App\Features\Member\EmailChangeLinkController;
 use App\Features\Member\MemberConfigController;
-use App\Features\Member\MfaResetLinkController;
 use App\Http\Middleware\NoReferrer;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
@@ -47,16 +46,10 @@ class MemberTokenLinkBoundaryTest extends TestCase
     public static function tokenLinkRoutes(): array
     {
         return [
-            // The per-token mfa-reset limiter must never leak onto the email-change landings.
-            'email.confirm' => ['member.config.email.confirm', EmailChangeLinkController::class, 'confirmEmailForm', 'GET', [NoReferrer::class, 'throttle:30,1'], ['throttle:mfa-reset']],
-            'email.confirm.submit' => ['member.config.email.confirm.submit', EmailChangeLinkController::class, 'confirmEmail', 'POST', [NoReferrer::class, 'throttle:30,1'], ['throttle:mfa-reset']],
-            'email.cancel' => ['member.config.email.cancel', EmailChangeLinkController::class, 'cancelEmailForm', 'GET', [NoReferrer::class, 'throttle:30,1'], ['throttle:mfa-reset']],
-            'email.cancel.submit' => ['member.config.email.cancel.submit', EmailChangeLinkController::class, 'cancelEmail', 'POST', [NoReferrer::class, 'throttle:30,1'], ['throttle:mfa-reset']],
-
-            // The per-token limiter is POST-only: it guards password guesses, and a render must not
-            // spend the guess budget.
-            'mfa.reset' => ['member.mfa.reset', MfaResetLinkController::class, 'form', 'GET', [NoReferrer::class, 'throttle:30,1'], ['throttle:mfa-reset']],
-            'mfa.reset.submit' => ['member.mfa.reset.submit', MfaResetLinkController::class, 'reset', 'POST', [NoReferrer::class, 'throttle:30,1', 'throttle:mfa-reset'], []],
+            'email.confirm' => ['member.config.email.confirm', EmailChangeLinkController::class, 'confirmEmailForm', 'GET', [NoReferrer::class, 'throttle:30,1'], []],
+            'email.confirm.submit' => ['member.config.email.confirm.submit', EmailChangeLinkController::class, 'confirmEmail', 'POST', [NoReferrer::class, 'throttle:30,1'], []],
+            'email.cancel' => ['member.config.email.cancel', EmailChangeLinkController::class, 'cancelEmailForm', 'GET', [NoReferrer::class, 'throttle:30,1'], []],
+            'email.cancel.submit' => ['member.config.email.cancel.submit', EmailChangeLinkController::class, 'cancelEmail', 'POST', [NoReferrer::class, 'throttle:30,1'], []],
         ];
     }
 

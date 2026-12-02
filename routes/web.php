@@ -37,7 +37,6 @@ use App\Features\Member\MemberMfaController;
 use App\Features\Member\MemberPasskeyController;
 use App\Features\Member\MemberRecoveryCodesController;
 use App\Features\Member\MemberSearchController;
-use App\Features\Member\MfaResetLinkController;
 use App\Features\Member\ReauthPasskeyController;
 use App\Features\Member\RowActionsHintController;
 use App\Features\Notifications\NotificationCenterController;
@@ -214,13 +213,6 @@ Route::get('/member/config/email/cancel/{token}', [EmailChangeLinkController::cl
     ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, 'throttle:30,1'])->name('member.config.email.cancel');
 Route::post('/member/config/email/cancel/{token}', [EmailChangeLinkController::class, 'cancelEmail'])
     ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, 'throttle:30,1'])->name('member.config.email.cancel.submit');
-
-// Same public shape as the email links, plus a per-token limiter on the POST so distributed password
-// guessing cannot pool onto one link.
-Route::get('/member/mfa/reset/{token}', [MfaResetLinkController::class, 'form'])
-    ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, 'throttle:30,1'])->name('member.mfa.reset');
-Route::post('/member/mfa/reset/{token}', [MfaResetLinkController::class, 'reset'])
-    ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, 'throttle:30,1', 'throttle:mfa-reset'])->name('member.mfa.reset.submit');
 
 // OpenPNE 3 opAuthMailAddress: its id + token scheme cannot be honored by Fortify, so both entry
 // points restart at the request form.

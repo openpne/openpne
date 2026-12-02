@@ -551,8 +551,8 @@ are never removed: their rows and images pile up
 
 Until mail is set up, `MAIL_MAILER=log` sends nothing, and the site still says a message was sent
 (it is written to `storage/logs/` only at `LOG_LEVEL=debug`). The site depends on mail for
-registration and invitation links, for signing in and getting back into an account (sign-in codes,
-password and two-factor resets), for notices of changes to an account, and for the notifications a
+registration and invitation links, for signing in and getting back into an account (sign-in codes and
+password resets), for notices of changes to an account, and for the notifications a
 member has switched on. For an SMTP server, in `.env`:
 
 ```ini

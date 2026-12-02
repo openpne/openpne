@@ -279,7 +279,6 @@ class UpgradeRunnerTest extends TestCase
         $id = $member->getKey();
         $member->passkeys()->create(['name' => 'a', 'credential_id' => 'AbC', 'credential' => []]);
         $member->createToken('mcp');
-        DB::table('mfa_reset_requests')->insert(['member_id' => $id, 'token' => 'reset', 'created_at' => now()]);
         DB::table('email_change_requests')->insert(['member_id' => $id, 'new_email' => 'new@example.com', 'token' => 'change', 'created_at' => now()]);
         DB::table('oauth_access_tokens')->insert(['id' => 'access', 'user_id' => $id, 'client_id' => 'client', 'revoked' => false]);
         DB::table('oauth_refresh_tokens')->insert(['id' => 'refresh', 'access_token_id' => 'access', 'revoked' => false]);
@@ -298,7 +297,7 @@ class UpgradeRunnerTest extends TestCase
 
         (new UpgradeRunner(new InsertSelectCompiler, [new MemberUpgrade]))->reset();
 
-        $seeded = ['passkeys', 'personal_access_tokens', 'mfa_reset_requests', 'email_change_requests', 'oauth_access_tokens', 'oauth_refresh_tokens', 'oauth_auth_codes', 'oauth_device_codes', 'notifications', 'password_reset_tokens', 'push_subscriptions', 'home_issues', 'home_issue_items'];
+        $seeded = ['passkeys', 'personal_access_tokens', 'email_change_requests', 'oauth_access_tokens', 'oauth_refresh_tokens', 'oauth_auth_codes', 'oauth_device_codes', 'notifications', 'password_reset_tokens', 'push_subscriptions', 'home_issues', 'home_issue_items'];
         foreach ($seeded as $table) {
             $this->assertDatabaseCount($table, 0);
         }

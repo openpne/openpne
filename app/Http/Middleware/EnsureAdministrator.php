@@ -59,9 +59,13 @@ final class EnsureAdministrator
         $visit = $request->isMethod('GET') && StartSession::isPageNavigation($request);
         abort_unless($visit || $request->hasHeader('X-Livewire'), 403);
 
-        $back = $visit ? $request->fullUrl() : $request->session()->previousUrl();
-        redirect()->setIntendedUrl(is_string($back) && AdminRealm::matchesUrl($back) ? $back : Filament::getPanel('admin')->getUrl());
+        self::returnTo($visit ? $request->fullUrl() : $request->session()->previousUrl());
 
         return redirect()->route('member.admin_entry');
+    }
+
+    public static function returnTo(mixed $back): void
+    {
+        redirect()->setIntendedUrl(is_string($back) && AdminRealm::matchesUrl($back) ? $back : Filament::getPanel('admin')->getUrl());
     }
 }

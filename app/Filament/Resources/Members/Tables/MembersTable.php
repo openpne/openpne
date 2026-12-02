@@ -2,17 +2,19 @@
 
 namespace App\Filament\Resources\Members\Tables;
 
+use App\Auth\SessionRevocation;
+use App\Features\Member\Actions\AdministratorMfaResult;
 use App\Features\Member\Actions\AdministratorRoleHeld;
 use App\Features\Member\Actions\AdministratorRoleResult;
 use App\Features\Member\Actions\AllowMemberLogin;
+use App\Features\Member\Actions\DisableMemberMfaByAdministrator;
 use App\Features\Member\Actions\GrantAdministrator;
-use App\Features\Member\Actions\MfaResetUnavailable;
 use App\Features\Member\Actions\RejectMemberLogin;
-use App\Features\Member\Actions\RequestMfaReset;
 use App\Features\Member\Actions\RevokeAdministrator;
 use App\Features\Member\Actions\WithdrawMember;
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Support\CollatedSearch;
+use App\Filament\Support\FreshAdminEntry;
 use App\Models\Member;
 use App\Support\Database\SearchCollation;
 use Filament\Actions\Action;
@@ -25,12 +27,15 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
+use Livewire\Component;
 
 class MembersTable
 {
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->withExists('passkeys'))
             ->columns([
                 TextColumn::make('id')
                     ->label('ID')
@@ -59,8 +64,6 @@ class MembersTable
                 IconColumn::make('two_factor')
                     ->label(__('Two-factor authentication'))
                     ->boolean()
-                    // The support-conversation starting point and the reason the reset action shows or
-                    // hides — read from the raw columns so oversight needs no secret decryption.
                     ->getStateUsing(fn (Member $record): bool => self::hasLiveFactor($record)),
 
                 TextColumn::make('created_at')
@@ -87,7 +90,7 @@ class MembersTable
                 self::revokeAdministratorAction(),
                 self::banAction(),
                 self::unbanAction(),
-                self::sendMfaResetAction(),
+                self::disableMfaAction(),
                 // The truthy return is required because DeleteAction reports failure on a falsy using() result.
                 DeleteAction::make()
                     ->label(__('Withdraw this member'))
@@ -115,6 +118,8 @@ class MembersTable
             ->requiresConfirmation()
             ->modalDescription(fn (Member $record): string => __(':name will be able to open this admin panel with their member account.', ['name' => (string) $record->name]))
             ->visible(fn (Member $record): bool => ! $record->isAdministrator() && ! $record->isAiAccount() && ! $record->is_login_rejected)
+            ->mountUsing(fn (Action $action, Component $livewire) => FreshAdminEntry::require($action, $livewire))
+            ->before(fn (Action $action, Component $livewire) => FreshAdminEntry::require($action, $livewire))
             ->action(fn (Member $record) => self::notifyRole(app(GrantAdministrator::class)($record, self::actor())));
     }
 
@@ -208,59 +213,52 @@ class MembersTable
             });
     }
 
-    /**
-     * The link reaches only the member's registered mailbox and needs the member's own password, so
-     * it cannot take over an account. Hence no primary-member gate and no is_login_rejected gate: a
-     * ban is enforced at login, and recovery is orthogonal to moderation.
-     */
-    private static function sendMfaResetAction(): Action
+    private static function disableMfaAction(): Action
     {
-        return Action::make('sendMfaReset')
-            ->label(__('Send 2FA reset link'))
-            ->icon(Heroicon::OutlinedEnvelope)
-            ->color('warning')
+        return Action::make('disableMfa')
+            ->label(__('Remove two-factor authentication'))
+            ->icon(Heroicon::OutlinedLockOpen)
+            ->color('danger')
             ->requiresConfirmation()
-            ->modalHeading(__('Send 2FA reset link'))
-            ->modalDescription(fn (Member $record): string => __("A reset link will be sent to :email (the member's registered address, which cannot be changed here). The member opens it and enters their account password to turn two-factor authentication off — the link alone cannot. It expires after a while, and sending again invalidates any earlier link. Confirm the member's identity before sending.", ['email' => (string) $record->email]))
-            ->modalSubmitActionLabel(__('Send 2FA reset link'))
-            ->visible(fn (Member $record): bool => self::hasLiveFactor($record) && filled($record->email))
-            // Defense-in-depth: visible() only hides the action; a forged mount, or a factor disabled
-            // between render and click, must not mint a link the member cannot use (RequestMfaReset also
-            // re-checks under a lock — this is the graceful UX halt).
-            ->before(function (Action $action, Member $record): void {
-                if (! self::hasLiveFactor($record) || blank($record->email)) {
-                    Notification::make()
-                        ->title(__('Two-factor authentication is no longer active for this member'))
-                        ->warning()
-                        ->send();
-                    $action->halt();
-                }
-            })
+            ->modalHeading(__('Remove two-factor authentication'))
+            ->modalDescription(fn (Member $record): HtmlString => self::disableMfaDescription($record))
+            ->modalSubmitActionLabel(__('Remove two-factor authentication'))
+            ->visible(fn (Member $record): bool => self::holdsSecondFactor($record) && (int) $record->getKey() !== (int) self::actor()->getKey())
+            ->mountUsing(fn (Action $action, Component $livewire) => FreshAdminEntry::require($action, $livewire))
+            ->before(fn (Action $action, Component $livewire) => FreshAdminEntry::require($action, $livewire))
             ->action(function (Member $record): void {
-                try {
-                    app(RequestMfaReset::class)($record, self::actor());
-                } catch (MfaResetUnavailable) {
-                    // The factor or address was invalidated between before() and here; RequestMfaReset's
-                    // locked recheck is the backstop, so degrade to the warning instead of a 500.
-                    Notification::make()
-                        ->title(__('Two-factor authentication is no longer active for this member'))
-                        ->warning()
-                        ->send();
+                $result = app(DisableMemberMfaByAdministrator::class)($record, self::actor());
 
-                    return;
-                }
-
-                Notification::make()
-                    ->title(__("A 2FA reset link has been sent to the member's registered address"))
-                    ->success()
-                    ->send();
+                $notification = Notification::make()->title(match ($result) {
+                    AdministratorMfaResult::Disabled => __("The member's two-factor authentication was removed"),
+                    AdministratorMfaResult::NothingHeld => __('Two-factor authentication is no longer active for this member'),
+                    AdministratorMfaResult::OwnFactors => __('You cannot remove your own two-factor authentication here'),
+                    AdministratorMfaResult::ActorNotAdministrator => __('You are no longer an administrator'),
+                });
+                ($result === AdministratorMfaResult::Disabled ? $notification->success() : $notification->warning())->send();
             });
     }
 
-    /**
-     * Whether the member has a LIVE (confirmed) two-factor factor. Read from the raw columns so neither
-     * this nor the reset action ever needs to decrypt the secret.
-     */
+    private static function disableMfaDescription(Member $record): HtmlString
+    {
+        return new HtmlString(implode('<br>', array_map(e(...), [
+            __("Confirm that the request comes from :name before you remove it. This takes away the member's authenticator app, every passkey and the recovery codes, and the member then signs in with their password alone.", ['name' => (string) $record->name]),
+            SessionRevocation::applies()
+                ? __('Anyone signed in as the member is signed out now, though a sign-in under way at this very moment can stay.')
+                : __('Anyone already signed in as the member stays signed in.'),
+            filled($record->email)
+                ? __('The member is told by email.')
+                : __('The member has no email address, so no email tells them.'),
+        ])));
+    }
+
+    /** `passkeys_exists` comes from the table query, so a row costs no query of its own. */
+    private static function holdsSecondFactor(Member $record): bool
+    {
+        return self::hasLiveFactor($record) || (bool) $record->getAttribute('passkeys_exists');
+    }
+
+    /** Read from the raw columns, so drawing the list decrypts no secret. */
     private static function hasLiveFactor(Member $record): bool
     {
         return filled($record->getRawOriginal('two_factor_secret'))

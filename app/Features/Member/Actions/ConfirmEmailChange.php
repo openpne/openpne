@@ -4,7 +4,6 @@ namespace App\Features\Member\Actions;
 
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
-use App\Models\MfaResetRequest;
 use App\Rules\NewEmailAddress;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -40,10 +39,6 @@ class ConfirmEmailChange
             Password::broker(config('fortify.passwords'))->deleteToken($member);
 
             $member->forceFill(['email' => $locked->new_email])->save();
-
-            // The address is the proof channel for a reset link, so changing it voids any pending one
-            // (docs/internals/security.md, "Member two-factor authentication").
-            MfaResetRequest::where('member_id', $member->getKey())->delete();
 
             $locked->delete();
 

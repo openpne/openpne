@@ -181,12 +181,6 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by('ai-manage|'.($request->user()?->getKey() ?? $request->ip()));
         });
 
-        // Keyed per token, hashed so the raw token never lands in the cache store or a log, and not
-        // per IP because a distributed attacker must not pool 5/min per IP onto one link.
-        RateLimiter::for('mfa-reset', function (Request $request) {
-            return Limit::perMinute(5)->by('mfa-reset|'.hash('sha256', (string) $request->route('token')));
-        });
-
         // Two limits, whichever trips first: per-(email,ip) caps re-sends to one address; per-ip caps
         // using the endpoint to mail many *different* addresses (a registration-mail relay) — the
         // per-email key alone gives each address its own bucket, so it cannot bound that.

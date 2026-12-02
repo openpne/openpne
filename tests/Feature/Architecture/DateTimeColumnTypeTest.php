@@ -21,6 +21,9 @@ class DateTimeColumnTypeTest extends TestCase
     /** A migration sorted before the converter runs after it on an installed site and keeps its TIMESTAMP. */
     private const MIGRATIONS_BEFORE_THE_CONVERTER = 109;
 
+    /** Converted, then dropped by a later migration. */
+    private const DROPPED = ['mfa_reset_requests'];
+
     public function test_no_column_is_a_timestamp(): void
     {
         if (DB::connection()->getDriverName() === 'sqlite') {
@@ -54,7 +57,11 @@ class DateTimeColumnTypeTest extends TestCase
 
     public function test_every_table_the_converter_names_has_a_datetime_column(): void
     {
-        foreach ($this->converter()::TABLES as $table) {
+        foreach (self::DROPPED as $table) {
+            $this->assertFalse(Schema::hasTable($table), $table);
+        }
+
+        foreach (array_diff($this->converter()::TABLES, self::DROPPED) as $table) {
             $this->assertContains('datetime', array_column(Schema::getColumns($table), 'type_name'), $table);
         }
     }
