@@ -97,6 +97,6 @@ group, so the middleware priority list still finds the session middleware under 
 
 `members.last_login_at` names the calendar day of the member's last activity:
 `App\Listeners\Auth\RecordLastLogin` writes it on every `member`-guard `Login` (password, passkey,
-two-factor, emailed login code, post-registration) and again on the first `Authenticated` of each
+two-factor, passkey challenge, post-registration) and again on the first `Authenticated` of each
 later day (site timezone). Site operators read it (`MAX(last_login_at)`, the admin member list); members
 see each other's only as a calendar day in member search (`App\Features\Member\LastLoginLabel`).

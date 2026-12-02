@@ -64,14 +64,6 @@ final class RecoveryCodesPage
         return true;
     }
 
-    /** Only a first second factor mints codes, so a revealed set says two-factor has just turned on. */
-    public static function registrationStatus(Member $viewer, Session $session): string
-    {
-        return self::revealedCodes($viewer, $session) !== null
-            ? __('The passkey has been registered. Two-factor authentication is now on.')
-            : __('The passkey has been registered.');
-    }
-
     public static function arriveFromConfirm(Session $session): void
     {
         $session->flash(self::ARRIVED_FROM, 'mfa');
@@ -101,8 +93,13 @@ final class RecoveryCodesPage
 
     public static function redirect(Request $request): RedirectResponse
     {
+        return redirect()->to(self::url($request));
+    }
+
+    public static function url(Request $request): string
+    {
         return SurfaceResolver::resolve($request, 'member') === SurfaceResolver::CLASSIC
-            ? redirect()->route('member.config', ['category' => MemberConfigCategory::RecoveryCodes->value])
-            : redirect()->route('member.config.recovery-codes.edit');
+            ? route('member.config', ['category' => MemberConfigCategory::RecoveryCodes->value])
+            : route('member.config.recovery-codes.edit');
     }
 }

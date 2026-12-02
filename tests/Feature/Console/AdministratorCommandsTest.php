@@ -224,6 +224,8 @@ class AdministratorCommandsTest extends TestCase
         DB::table('members')->where('id', $secured->id)->update(['two_factor_confirmed_at' => now()]);
         $secured->passkeys()->create(['name' => 'a', 'credential_id' => 'AbC', 'credential' => []]);
         $secured->passkeys()->create(['name' => 'b', 'credential_id' => 'abc', 'credential' => []]);
+        $keyed = Member::factory()->administrator()->create(['email' => 'keyed@example.com', 'name' => 'Saburo']);
+        $keyed->passkeys()->create(['name' => 'c', 'credential_id' => 'XyZ', 'credential' => []]);
         Member::factory()->aiAccount(Member::factory()->create())->create();
         $this->runSeparated('openpne:admin:invite', ['email' => 'live@example.com']);
         AdminRoleInvite::insert([
@@ -237,10 +239,11 @@ class AdministratorCommandsTest extends TestCase
         $this->assertSame('', $stderr);
         $this->assertSame(1, substr_count($stdout, "\n"));
         $this->assertSame([
-            'members' => 4,
+            'members' => 5,
             'admins' => [
                 ['id' => $admin->id, 'email' => 'admin@example.com', 'name' => 'Hanako', 'two_factor' => false, 'passkeys' => 0, 'granted_at' => '2026-12-01T09:30:00Z'],
                 ['id' => $secured->id, 'email' => 'secured@example.com', 'name' => 'Jiro', 'two_factor' => true, 'passkeys' => 2, 'granted_at' => '2026-12-01T09:30:00Z'],
+                ['id' => $keyed->id, 'email' => 'keyed@example.com', 'name' => 'Saburo', 'two_factor' => true, 'passkeys' => 1, 'granted_at' => '2026-12-01T09:30:00Z'],
             ],
             'invites' => [
                 ['email' => 'kept@example.com', 'expires_at' => '2026-11-24T09:30:00Z', 'expired' => true],

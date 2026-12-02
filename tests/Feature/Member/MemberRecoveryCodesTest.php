@@ -192,7 +192,7 @@ class MemberRecoveryCodesTest extends TestCase
         $vite = $this->recordViteEntries();
         $shown = $this->get($this->recoveryPage($surface));
         $this->assertShowsCodes($surface, $shown, $codes);
-        $this->assertBackTo($surface, $shown, 'mfa', __('Back to two-factor authentication'));
+        $this->assertBackTo($surface, $shown, 'mfa', __('Back to the authenticator app'));
         if ($surface === 'classic') {
             $this->assertContains('resources/js/recovery-codes-classic.ts', $vite->entries);
         }
@@ -209,7 +209,7 @@ class MemberRecoveryCodesTest extends TestCase
 
         $this->get($this->passkeysPage($surface))
             ->assertRedirect($this->recoveryPage($surface))
-            ->assertSessionHas('status', __('The passkey has been registered. Two-factor authentication is now on.'));
+            ->assertSessionHas('status', __('The passkey has been registered.'));
         $shown = $this->get($this->recoveryPage($surface));
         $this->assertShowsCodes($surface, $shown, $codes);
         $this->assertBackTo($surface, $shown, 'passkey', __('Back to passkeys'));

@@ -5,24 +5,24 @@
     <div class="op-mfa-alert">
         <x-filament::icon icon="heroicon-o-shield-exclamation" class="op-mfa-alert__icon" />
         <div class="op-mfa-alert__body">
-            @if ($this->hasPasskey())
+            @if ($this->holdsSecondFactor())
                 <div class="op-mfa-alert__title">
-                    {{ __('Your mailbox alone can still open the admin panel') }}
+                    {{ __('You have no usable recovery codes') }}
                 </div>
                 <div class="op-mfa-alert__text">
-                    {{ __('You have a passkey, but whoever reads your mailbox can still reset your password and sign in with a code sent there. Add a one-time code from an authenticator app in your member settings, so that your mailbox alone cannot open the admin panel.') }}
+                    {{ __('If you can use neither your passkey nor your authenticator app, a recovery code lets you sign in with your password. Create a set in your member settings and keep it somewhere safe.') }}
                 </div>
             @else
                 <div class="op-mfa-alert__title">
                     {{ __('Your account is not protected by two-factor authentication') }}
                 </div>
                 <div class="op-mfa-alert__text">
-                    {{ __('This account opens the admin panel. Add a one-time code from an authenticator app in your member settings, so that a password reset through your mailbox alone cannot open it. Adding a passkey protects your login further.') }}
+                    {{ __('This account opens the admin panel. Add a passkey or an authenticator app in your member settings, so that your password alone cannot open it.') }}
                 </div>
             @endif
         </div>
         <x-filament::button tag="a" :href="$this->getSettingsUrl()" icon="heroicon-m-lock-closed" color="warning">
-            {{ __('Set up two-factor authentication') }}
+            {{ $this->holdsSecondFactor() ? __('Create recovery codes') : __('Set up a passkey or an authenticator app') }}
         </x-filament::button>
     </div>
 

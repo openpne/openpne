@@ -534,13 +534,16 @@ class MemberResourceTest extends TestCase
         $this->assertSame([], array_keys(array_filter($table->getColumns(), fn (Column $column): bool => $column instanceof Editable)));
     }
 
-    public function test_two_factor_column_reflects_a_live_factor(): void
+    public function test_two_factor_column_reflects_either_second_factor(): void
     {
         $live = $this->memberWithLiveFactor();
+        $keyed = Member::factory()->create();
+        $keyed->passkeys()->create(['name' => 'phone', 'credential_id' => 'AbC', 'credential' => []]);
         $off = Member::factory()->create();
 
         Livewire::test(ListMembers::class)
             ->assertTableColumnStateSet('two_factor', true, $live)
+            ->assertTableColumnStateSet('two_factor', true, $keyed)
             ->assertTableColumnStateSet('two_factor', false, $off);
     }
 

@@ -27,7 +27,7 @@ class ListAdminUsersCommand extends Command
                 'id' => (int) $admin->getKey(),
                 'email' => $admin->email,
                 'name' => (string) $admin->name,
-                'two_factor' => $admin->hasEnabledTwoFactorAuthentication(),
+                'two_factor' => $admin->holdsSecondFactor(),
                 'passkeys' => (int) $admin->passkeys_count,
                 'granted_at' => $admin->admin_granted_at?->toIso8601ZuluString(),
             ]);

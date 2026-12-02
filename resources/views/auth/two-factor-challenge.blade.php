@@ -1,11 +1,11 @@
 @extends('layouts.classic')
 
-@section('title', __('Two-factor authentication'))
+@section('title', __('Confirm your sign-in'))
 
 @section('content')
     {{-- Second login step for a member with TOTP enabled. The challenged member is carried in the
          session (login.id), so there is no identifier field; either form completes the login. --}}
-    <x-classic.parts id="twoFactorChallenge" name="form" :title="__('Two-factor authentication')">
+    <x-classic.parts id="twoFactorChallenge" name="form" :title="__('Confirm your sign-in')">
         <form method="POST" action="{{ route('two-factor.login.store') }}">
             @csrf
             <table>

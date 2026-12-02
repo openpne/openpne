@@ -309,7 +309,7 @@
                         <li>{{ __('You sign in the way you unlock your device: fingerprint, face or PIN.') }}</li>
                         <li>{{ __('The check happens on your device, so your fingerprint and face never reach this site.') }}</li>
                     </ul>
-                    <p>{{ __('Once you register a passkey, signing in with your password asks for one more check: your two-factor code, or a code sent to your email address if you have not set that up.') }}</p>
+                    <p>{{ __('Once you register a passkey, signing in with your password also asks you to confirm with a passkey.') }}</p>
                     <p class="error">{{ __('Do not register one on a device you share: anyone who can unlock it can sign in as you.') }}</p>
                     <h4>{{ __('Your passkeys') }}</h4>
                     @if (empty($passkeys['passkeys']))
@@ -432,14 +432,15 @@
             @break
 
         @case(MemberConfigCategory::Mfa)
-            {{-- Two-factor authentication: disabled → pending (QR + code confirm) → enabled.
+            {{-- Authenticator app (TOTP): disabled → pending (QR + code confirm) → enabled.
                  The password is asked once at enable (re-auth window); disabling a live factor
                  re-asks it, cancelling an inert pending set-up does not. --}}
             @if ($mfa['state'] === 'disabled')
                 @if ($mfa['recoveryCodesWentWithIt'])
                     @include('member.partials.recovery-codes-notice', ['message' => __('Removing the authenticator app made your recovery codes unusable as well.'), 'action' => __('Create recovery codes')])
                 @endif
-                <x-classic.parts id="member_config_mfa" name="form" :title="__('Two-factor authentication')">
+                <x-classic.parts id="member_config_mfa" name="form" :title="__('Authenticator app')">
+                    <p>{{ __('Once set up, signing in with your password also asks for a code from your authenticator app.') }}</p>
                     <p>{{ __('To continue, first confirm it is you.') }}</p>
                     <form method="POST" action="{{ route('member.config.mfa.enable') }}">
                         @csrf
@@ -448,13 +449,14 @@
                         </table>
                         <div class="operation">
                             <ul class="moreInfo button">
-                                <li><input type="submit" class="input_submit" value="{{ __('Set up two-factor authentication') }}"></li>
+                                <li><input type="submit" class="input_submit" value="{{ __('Set up the authenticator app') }}"></li>
                             </ul>
                         </div>
                     </form>
                 </x-classic.parts>
             @elseif ($mfa['state'] === 'pending')
-                <x-classic.parts id="member_config_mfa" name="form" :title="__('Two-factor authentication')">
+                <x-classic.parts id="member_config_mfa" name="form" :title="__('Authenticator app')">
+                    <p>{{ __('Once set up, signing in with your password also asks for a code from your authenticator app.') }}</p>
                     <p>{{ __('You need an authenticator app that generates a one-time code at login. Search your device\'s app store for "authenticator" and install one.') }}</p>
                     <p>{{ __('Scan the following QR code with your authenticator app:') }}</p>
                     <img src="{{ $mfa['qrCode'] }}" alt="{{ __('QR code for your authenticator app') }}" width="192" height="192">
@@ -492,13 +494,14 @@
                     </form>
                 </x-classic.parts>
             @else
-                <x-classic.parts id="member_config_mfa" name="box" :title="__('Two-factor authentication')">
+                <x-classic.parts id="member_config_mfa" name="box" :title="__('Authenticator app')">
                     <div class="body">
-                        <p>{{ __('Two-factor authentication is enabled.') }}</p>
+                        <p>{{ __('Once set up, signing in with your password also asks for a code from your authenticator app.') }}</p>
+                        <p>{{ __('The authenticator app is set up.') }}</p>
                     </div>
                 </x-classic.parts>
-                <x-classic.parts id="member_config_mfa_disable" name="form" :title="__('Disable two-factor authentication')">
-                    <p>{{ __('Your password alone will sign you in again.') }}</p>
+                <x-classic.parts id="member_config_mfa_disable" name="form" :title="__('Remove the authenticator app')">
+                    <p>{{ $mfa['hasPasskey'] ? __('Signing in with your password will still ask for your passkey. Your recovery codes will stop working.') : __('Your password alone will sign you in again. Your recovery codes will stop working too.') }}</p>
                     <form method="POST" action="{{ route('member.config.mfa.disable') }}">
                         @csrf
                         @php($reauth = ['idPrefix' => 'mfa_disable', 'purpose' => 'mfa-disable', 'requiresSecondFactor' => true])
@@ -508,7 +511,7 @@
                         @include('member.partials.reauth-fields', ['part' => 'recovery'] + $reauth)
                         <div class="operation">
                             <ul class="moreInfo button">
-                                <li><input type="submit" class="input_submit" value="{{ __('Disable two-factor authentication') }}"></li>
+                                <li><input type="submit" class="input_submit" value="{{ __('Remove the authenticator app') }}"></li>
                             </ul>
                         </div>
                     </form>
@@ -523,7 +526,7 @@
                         <p>{{ __('Recovery codes come with a passkey or an authenticator app. Set one up first.') }}</p>
                         <ul>
                             <li><a href="{{ route('member.config', ['category' => MemberConfigCategory::Passkey->value]) }}">{{ __('Passkeys') }}</a></li>
-                            <li><a href="{{ route('member.config', ['category' => MemberConfigCategory::Mfa->value]) }}">{{ __('Two-factor authentication') }}</a></li>
+                            <li><a href="{{ route('member.config', ['category' => MemberConfigCategory::Mfa->value]) }}">{{ __('Authenticator app') }}</a></li>
                         </ul>
                     </div>
                 </x-classic.parts>
@@ -548,7 +551,7 @@
                                     @endforeach
                                 </ul>
                             </div>
-                            @php($back = ['passkey' => [MemberConfigCategory::Passkey, __('Back to passkeys')], 'mfa' => [MemberConfigCategory::Mfa, __('Back to two-factor authentication')]][$recoveryCodes['arrivedFrom'] ?? ''] ?? [MemberConfigCategory::RecoveryCodes, __('Done')])
+                            @php($back = ['passkey' => [MemberConfigCategory::Passkey, __('Back to passkeys')], 'mfa' => [MemberConfigCategory::Mfa, __('Back to the authenticator app')]][$recoveryCodes['arrivedFrom'] ?? ''] ?? [MemberConfigCategory::RecoveryCodes, __('Done')])
                             <ul>
                                 <li><a href="{{ route('member.config', ['category' => $back[0]->value]) }}">{{ $back[1] }}</a></li>
                             </ul>

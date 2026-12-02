@@ -2,14 +2,11 @@
 
 namespace App\Filament\Widgets;
 
+use App\Features\Member\RecoveryCodesPage;
 use App\Models\Member;
 use Filament\Facades\Filament;
 use Filament\Widgets\Widget;
 
-/**
- * Rendered only while the signed-in administrator has no confirmed TOTP, even with a passkey: only
- * the one-time code stops a password reset from their mailbox opening the panel (docs/internals/security.md, "Administrators").
- */
 class MfaReminderWidget extends Widget
 {
     protected string $view = 'filament.widgets.mfa-reminder';
@@ -23,20 +20,19 @@ class MfaReminderWidget extends Widget
     {
         $admin = Filament::auth()->user();
 
-        return $admin instanceof Member && ! $admin->hasEnabledTwoFactorAuthentication();
+        return $admin instanceof Member && (! $admin->holdsSecondFactor() || $admin->recoveryCodes() === []);
     }
 
-    public function hasPasskey(): bool
+    public function holdsSecondFactor(): bool
     {
         $admin = Filament::auth()->user();
 
-        return $admin instanceof Member && $admin->passkeys()->exists();
+        return $admin instanceof Member && $admin->holdsSecondFactor();
     }
 
-    // The member settings page, not its two-factor page: Classic keeps the two-factor and passkey
-    // forms inline there.
+    // Without a factor, the settings hub rather than one factor's page: either factor answers the prompt.
     public function getSettingsUrl(): string
     {
-        return route('member.config');
+        return $this->holdsSecondFactor() ? RecoveryCodesPage::url(request()) : route('member.config');
     }
 }

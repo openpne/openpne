@@ -64,7 +64,7 @@ class MembersTable
                 IconColumn::make('two_factor')
                     ->label(__('Two-factor authentication'))
                     ->boolean()
-                    ->getStateUsing(fn (Member $record): bool => self::hasLiveFactor($record)),
+                    ->getStateUsing(fn (Member $record): bool => self::holdsSecondFactor($record)),
 
                 TextColumn::make('created_at')
                     ->label(__('Created At'))

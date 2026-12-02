@@ -12,9 +12,10 @@ in as any member does, so everything below about members holds for them.
   stolen session that is used within the period keeps it open. Making an administrator and removing
   a member's two-factor authentication also need the proof to be under 15 minutes old, since each
   leaves a way in that outlives the session.
-- **Two-factor is not required.** The dashboard reminds an administrator without a confirmed TOTP
-  factor to add one. Without one, whoever reads the administrator's mailbox can reset the password
-  and open the panel. This deviates from NIST SP 800-63B-4's AAL2-for-administrators SHOULD: a
+- **Two-factor is not required.** The dashboard reminds an administrator holding no second factor
+  to add a passkey or an authenticator app, and one holding a factor but no usable recovery code to
+  make some. Without a factor, whoever reads the administrator's mailbox can reset the password and
+  open the panel. This deviates from NIST SP 800-63B-4's AAL2-for-administrators SHOULD: a
   blanket requirement is impractical for the operator population.
 - **The login page and the entry screen are member pages.** On a site with
   `OPENPNE_OPERATOR_RAW_HTML`, their Classic slots print an administrator's HTML, so one
@@ -117,19 +118,18 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
   TOTP challenge.
 - **A passkey holder's password needs a second proof** (`App\Auth\RequireSecondLoginProof`, bound
   over Fortify's two-factor pipeline step, so it runs only while that feature is on): a confirmed
-  TOTP factor takes the TOTP challenge, otherwise a code is mailed to the registered address
-  (`App\Features\Auth\LoginCode`). The branch is taken after the password verified, so the login
-  form does not reveal who holds a passkey. The pending challenge has its own session slot, never
-  Fortify's `login.id`, and is refused once the password or the address changed, the member was
-  banned, or a TOTP factor was confirmed since. Its routes are serialized per session (`block()`),
-  since each request writes the whole session back. Wrong codes are counted in the cache per issue,
-  not in the session, where a replayed cookie would rewind the count. The mail is queued encrypted,
-  so the code is not readable in `jobs`. Accepted residuals: a phishing proxy can relay a code in
-  real time, so this raises the password path to the mailbox, not to the passkey; whoever holds the
-  password can spend the hourly mail budget and stall the password path (the passkey still signs in,
-  and each mail is an alarm); a queued mail can arrive after the code that replaced it or after its
-  own code expired; a same-session request outside those routes can write a replaced slot
-  back, which stays inside that issue's attempt cap and expiry.
+  TOTP factor takes the TOTP challenge, otherwise the passkey challenge
+  (`App\Features\Auth\PasskeyChallenge`) asks for one of the member's passkeys or a recovery code.
+  The branch is taken after the password verified, so the login form does not reveal who holds a
+  passkey. The pending challenge has its own session slot, never Fortify's `login.id`, and every
+  step re-reads the member, the proof itself under the member's row lock, so a change committed
+  before the proof commits (`PasskeyChallenge`) ends the challenge and the member signs in again;
+  the sign-in itself follows that commit. Its routes are serialized per session (`block()`), since
+  each request writes the whole session back. The ceremony is discoverable, as at the login screen,
+  and the assertion is then verified against the challenged member; its challenge is refused a
+  second time through the cache, not the session, where a replayed cookie would bring it back. Recovery codes are throttled per challenged member
+  (`passkey-challenge`), as at the TOTP challenge. Accepted residual: a phishing proxy can relay a
+  recovery code in real time.
 - **Sign-in runs the package's own controller** (`PasskeyLoginController` extends it), which verifies the assertion and calls the guard
   directly, never entering Fortify's login pipeline; so the ban and AI-account refusals of
   `AuthenticateMember` are re-applied in `Passkeys::authorizeLoginUsing()`
@@ -157,8 +157,9 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
 - **The last passkey may be removed**: the password remains, so there is no lockout and no new
   recovery path.
 - **Relying party = `APP_URL`'s host.** Moving a site to another domain orphans its passkeys:
-  authenticators stop offering them, and while the rows stay a password sign-in still asks for the
-  mailed code. The opaque user handle is an HMAC under `fortify.passkeys.user_handle_secret`, which
+  authenticators stop offering them, and while the rows stay a password sign-in still asks for one,
+  so a recovery code, or an administrator removing the member's two-factor authentication, is the way
+  back in; members need their recovery codes before the move. The opaque user handle is an HMAC under `fortify.passkeys.user_handle_secret`, which
   is `PASSKEYS_USER_HANDLE_SECRET`, or `APP_KEY` when that is unset; rotating it leaves existing
   passkeys valid.
 - `credential_id` is stored at 512 characters under a binary collation on MySQL (base64url is
@@ -279,10 +280,9 @@ under `MAIL_MAILER=log`). Which source a `registration_mode` admits is `Registra
   records only that a link was printed. A link is issued only for an address `NewEmailAddress`
   accepts ([identifiers](text-comparison.md#identifiers)), so the mailbox that opened it is the one
   sign-in and the password reset then reach.
-- **What a wrong address costs.** The password reset and the sign-in code of a passkey holder
-  without an authenticator app both go to the registered address, so a member
+- **What a wrong address costs.** The password reset goes to the registered address, so a member
   registered under a mailbox they cannot read cannot recover by mail, and whoever reads it can take
-  the account over unless an authenticator app guards it. Changing the address (`RequestEmailChange`)
+  the account over unless a second factor guards it. Changing the address (`RequestEmailChange`)
   repairs it unless someone reading the wrong mailbox cancels first: the change waits for the new
   address to confirm, and until then a link mailed to the current one cancels it.
 

@@ -67,7 +67,7 @@ class MemberMfaController extends Controller
         SecurityLog::event('mfa.enabled', ['guard' => 'member', 'member_id' => $viewer->getKey()]);
         $viewer->notify(new MfaEnabledNotification($viewer->locale ?? app()->getLocale()));
 
-        $status = __('Two-factor authentication is now enabled.');
+        $status = __('The authenticator app has been set up.');
 
         return $moves ? RecoveryCodesPage::redirect($request)->with('status', $status) : $this->mfaRedirect($request, $status);
     }
@@ -88,7 +88,7 @@ class MemberMfaController extends Controller
         SecurityLog::event('mfa.disabled', ['guard' => 'member', 'member_id' => $viewer->getKey()]);
         $viewer->notify(new MfaDisabledNotification($viewer->locale ?? app()->getLocale()));
 
-        $status = __('Two-factor authentication has been disabled.');
+        $status = __('The authenticator app has been removed.');
 
         // The codes went with the factor, so a member a passkey still protects is told where to make new ones.
         $factorRemains = $viewer->holdsSecondFactor();

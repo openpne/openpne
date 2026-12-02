@@ -28,7 +28,7 @@ class MemberPasskeyController extends Controller
     {
         if (RecoveryCodesPage::takeMove($request->session())) {
             return redirect()->route('member.config.recovery-codes.edit')
-                ->with('status', RecoveryCodesPage::registrationStatus($this->viewer(), $request->session()));
+                ->with('status', __('The passkey has been registered.'));
         }
 
         return Inertia::render('member/config/passkeys', MemberPasskeySerializer::state($this->viewer(), $request->session()));

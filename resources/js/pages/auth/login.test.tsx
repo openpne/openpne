@@ -15,10 +15,15 @@ vi.mock('@inertiajs/react', () => ({
     Link: ({ href, children }: { href: string; children?: ReactNode }) => <a href={href}>{children}</a>,
     router: { post: vi.fn() },
     useForm: () => ({ data: { email: '', password: '', altcha: '' }, setData: vi.fn(), post: vi.fn(), processing: false, errors: {}, reset: vi.fn() }),
-    usePage: () => ({ props: { flash: {}, locale: 'en', name: 'OpenPNE', snsLogo: { url: null, color: '#1d4ed8' }, terms: {} } }),
+    usePage: () => ({ props: { flash: page.flash, locale: 'en', name: 'OpenPNE', snsLogo: { url: null, color: '#1d4ed8' }, terms: {} } }),
 }));
 
-afterEach(cleanup);
+const page = vi.hoisted(() => ({ flash: {} as { status?: string; error?: string } }));
+
+afterEach(() => {
+    cleanup();
+    page.flash = {};
+});
 
 test('the email field anchors the browser passkey picker', () => {
     // The client arms conditional mediation only where an autocomplete ends in `webauthn`.
@@ -32,4 +37,12 @@ test('the form offers no remember-me choice', () => {
 
     expect(screen.getByLabelText('Password')).toBeTruthy();
     expect(screen.queryByRole('checkbox')).toBeNull();
+});
+
+test('an error flash reads as an alert, not as a success', () => {
+    page.flash = { error: 'This sign-in is no longer valid. Please sign in again.' };
+    renderWithProviders(<Login loginMessage={null} />);
+
+    expect(screen.getByRole('alert').textContent).toBe('This sign-in is no longer valid. Please sign in again.');
+    expect(screen.queryByRole('status')).toBeNull();
 });
