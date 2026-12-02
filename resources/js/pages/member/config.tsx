@@ -38,7 +38,6 @@ interface ConfigForm {
     email: { value: string };
     passkeys: { count: number };
     mfa: { enabled: boolean };
-    // Absent for a member with no second factor, who has no codes to keep.
     recoveryCodes?: { count: number };
     locale: { value: string; options: Option[] };
     // Absent for a member the site neither offers AI accounts to nor has given one already.

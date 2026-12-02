@@ -1,4 +1,5 @@
 import { useForm, usePage } from '@inertiajs/react';
+import { Passkeys } from '@laravel/passkeys';
 import { TriangleAlert } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
@@ -27,6 +28,13 @@ interface Props {
 function useOnceShownCodes(): string[] | null {
     const flashed = usePage().flash.recoveryCodes;
     const [codes, setCodes] = useState<string[] | null>(() => (Array.isArray(flashed) ? (flashed as string[]) : null));
+
+    // Creating codes redirects back to this component with its state preserved, so the flash arrives after mount.
+    useEffect(() => {
+        if (Array.isArray(flashed)) {
+            setCodes(flashed as string[]);
+        }
+    }, [flashed]);
 
     useEffect(() => wipeOnPageCache(window, () => flushSync(() => setCodes(null))), []);
 
@@ -105,11 +113,13 @@ function MakeCodes({ hasTotp, count, arrivedFrom }: Pick<Props, 'hasTotp' | 'cou
                     // Fortify refuses the code that just confirmed the factor until its time step passes.
                     codeHelp={arrivedFrom === 'mfa' ? t('Enter the next code your authenticator app shows.') : undefined}
                 />
-                <FormActions>
-                    <Button type="submit" variant={first ? 'default' : 'outline'} loading={form.processing}>
-                        {first ? t('Create codes') : t('Create new codes')}
-                    </Button>
-                </FormActions>
+                {(hasTotp || Passkeys.isSupported()) && (
+                    <FormActions>
+                        <Button type="submit" variant={first ? 'default' : 'outline'} loading={form.processing}>
+                            {first ? t('Create codes') : t('Create new codes')}
+                        </Button>
+                    </FormActions>
+                )}
             </form>
         </FormSection>
     );

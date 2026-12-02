@@ -92,6 +92,7 @@ test('a passkey-only member proves with a passkey alone, or is told the device c
     const supported = renderWithProviders(<ConfigRecoveryCodes {...props} />);
     expect(screen.getByRole('button', { name: 'Confirm with a passkey' })).toBeTruthy();
     expect(screen.queryByLabelText('Current password')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Create new codes' })).toBeTruthy();
     supported.unmount();
 
     passkeys.supported = false;
@@ -99,6 +100,18 @@ test('a passkey-only member proves with a passkey alone, or is told the device c
     expect(screen.queryByRole('button', { name: 'Confirm with a passkey' })).toBeNull();
     expect(screen.queryByLabelText('Current password')).toBeNull();
     expect(screen.getByText('This device cannot use passkeys. Please use a device that can.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Create new codes' })).toBeNull();
+});
+
+test('codes flashed by the redirect back to this same page are listed', () => {
+    const view = renderWithProviders(<ConfigRecoveryCodes {...props} />);
+    expect(screen.queryByText(CODES[0]!)).toBeNull();
+
+    page.flash = { recoveryCodes: CODES };
+    view.rerender(<ConfigRecoveryCodes {...props} />);
+
+    expect(screen.getByText(CODES[0]!)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Done' }).getAttribute('href')).toBe('/member/config/recovery-codes');
 });
 
 test('a totp holder is asked for the password and the next code after a confirm', () => {

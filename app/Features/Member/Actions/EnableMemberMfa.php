@@ -31,7 +31,7 @@ class EnableMemberMfa
             $codes = $fresh->getAttribute('two_factor_recovery_codes');
             ($this->enable)($fresh);
 
-            // Fortify mints codes here, but they cover every second factor and only a confirmed one
+            // Fortify mints codes here, but only a first second factor, once confirmed or registered,
             // mints them (docs/internals/security.md, "Member two-factor authentication").
             $fresh->forceFill(['two_factor_recovery_codes' => $codes])->save();
 

@@ -110,6 +110,9 @@ function boot(): void {
         for (const note of document.querySelectorAll<HTMLElement>('[data-passkey-required]')) {
             note.hidden = true;
         }
+        for (const submit of document.querySelectorAll<HTMLElement>('[data-passkey-submit]')) {
+            submit.hidden = false;
+        }
     }
 }
 

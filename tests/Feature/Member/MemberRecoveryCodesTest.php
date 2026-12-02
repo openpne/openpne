@@ -4,9 +4,11 @@ namespace Tests\Feature\Member;
 
 use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Features\Member\MemberConfigCategory;
 use App\Models\Member;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Vite;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -109,7 +111,8 @@ class MemberRecoveryCodesTest extends TestCase
         $response->assertOk()->assertHeader('Cache-Control', 'no-store, no-transform, private');
 
         if ($surface === 'classic') {
-            $response->assertSee($codes[0], false)->assertSee($codes[7], false);
+            $response->assertSee($codes[0], false)->assertSee($codes[7], false)
+                ->assertDontSee(route('member.config.mfa.recovery'), false);
         } else {
             $response->assertInertia(fn (Assert $page) => $page
                 ->component('member/config/recovery-codes')
@@ -119,6 +122,49 @@ class MemberRecoveryCodesTest extends TestCase
         }
 
         $this->assertStringNotContainsString($codes[0], serialize(session()->all()));
+    }
+
+    /** Keeps the test suite's Vite fake rendering nothing, and lists the entrypoints a render asked for. */
+    private function recordViteEntries(): object
+    {
+        $vite = new class(app(Vite::class))
+        {
+            /** @var list<string> */
+            public array $entries = [];
+
+            public function __construct(private readonly object $inner) {}
+
+            public function __invoke(string|array $entrypoints, ?string $buildDirectory = null): mixed
+            {
+                array_push($this->entries, ...(array) $entrypoints);
+
+                return ($this->inner)($entrypoints, $buildDirectory);
+            }
+
+            /** @param  array<int, mixed>  $parameters */
+            public function __call(string $method, array $parameters): mixed
+            {
+                return $this->inner->{$method}(...$parameters);
+            }
+
+            public function __toString(): string
+            {
+                return (string) $this->inner;
+            }
+        };
+        $this->swap(Vite::class, $vite);
+
+        return $vite;
+    }
+
+    private function assertBackTo(string $surface, TestResponse $response, string $from, string $label): void
+    {
+        if ($surface === 'classic') {
+            $category = $from === 'mfa' ? MemberConfigCategory::Mfa : MemberConfigCategory::Passkey;
+            $response->assertSee('<a href="'.e(route('member.config', ['category' => $category->value])).'">'.e($label).'</a>', false);
+        } else {
+            $response->assertInertia(fn (Assert $page) => $page->where('arrivedFrom', $from));
+        }
     }
 
     /** @param  list<string>  $codes */
@@ -144,7 +190,13 @@ class MemberRecoveryCodesTest extends TestCase
         $codes = $member->fresh()->recoveryCodes();
         $this->assertStringNotContainsString($codes[0], serialize(session()->all()));
 
-        $this->assertShowsCodes($surface, $this->get($this->recoveryPage($surface)), $codes);
+        $vite = $this->recordViteEntries();
+        $shown = $this->get($this->recoveryPage($surface));
+        $this->assertShowsCodes($surface, $shown, $codes);
+        $this->assertBackTo($surface, $shown, 'mfa', __('Back to two-factor authentication'));
+        if ($surface === 'classic') {
+            $this->assertContains('resources/js/recovery-codes-classic.ts', $vite->entries);
+        }
         $this->assertShowsNoCodes($this->get($this->recoveryPage($surface)), $codes);
     }
 
@@ -159,7 +211,9 @@ class MemberRecoveryCodesTest extends TestCase
         $this->get($this->passkeysPage($surface))
             ->assertRedirect($this->recoveryPage($surface))
             ->assertSessionHas('status', __('The passkey has been registered. Two-factor authentication is now on.'));
-        $this->assertShowsCodes($surface, $this->get($this->recoveryPage($surface)), $codes);
+        $shown = $this->get($this->recoveryPage($surface));
+        $this->assertShowsCodes($surface, $shown, $codes);
+        $this->assertBackTo($surface, $shown, 'passkey', __('Back to passkeys'));
     }
 
     #[DataProvider('surfaces')]
@@ -298,10 +352,18 @@ class MemberRecoveryCodesTest extends TestCase
         $this->actingAs($member);
         $this->proveWithPasskey($member);
 
+        if ($surface === 'classic') {
+            $this->get($this->recoveryPage($surface))->assertSee('data-passkey-submit hidden', false);
+        }
+
         $this->post('/member/config/mfa/recovery-codes')->assertRedirect($this->recoveryPage($surface));
 
         $codes = $member->fresh()->recoveryCodes();
-        $this->assertShowsCodes($surface, $this->get($this->recoveryPage($surface)), $codes);
+        $shown = $this->get($this->recoveryPage($surface));
+        $this->assertShowsCodes($surface, $shown, $codes);
+        if ($surface === 'classic') {
+            $shown->assertSee('<a href="'.e(route('member.config', ['category' => 'recoveryCodes'])).'">'.e(__('Done')).'</a>', false);
+        }
         if ($surface === 'modern') {
             $this->get('/member/config')->assertInertia(fn (Assert $p) => $p->where('form.recoveryCodes.count', 8));
         }

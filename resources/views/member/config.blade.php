@@ -548,9 +548,12 @@
                                     @endforeach
                                 </ul>
                             </div>
-                        @endif
-                        <p>{{ __('Usable codes') }}: {{ $first ? __('None') : ($recoveryCodes['count'] === 1 ? __('1 code left') : __(':count codes left', ['count' => $recoveryCodes['count']])) }}</p>
-                        @if ($recoveryCodes['codes'] === null)
+                            @php($back = ['passkey' => [MemberConfigCategory::Passkey, __('Back to passkeys')], 'mfa' => [MemberConfigCategory::Mfa, __('Back to two-factor authentication')]][$recoveryCodes['arrivedFrom']] ?? [MemberConfigCategory::RecoveryCodes, __('Done')])
+                            <ul>
+                                <li><a href="{{ route('member.config', ['category' => $back[0]->value]) }}">{{ $back[1] }}</a></li>
+                            </ul>
+                        @else
+                            <p>{{ __('Usable codes') }}: {{ $first ? __('None') : ($recoveryCodes['count'] === 1 ? __('1 code left') : __(':count codes left', ['count' => $recoveryCodes['count']])) }}</p>
                             @if ($first)
                                 <p class="error">{{ __('You have no usable recovery codes. Create some in case you can no longer use your passkey or authenticator app.') }}</p>
                             @endif
@@ -558,6 +561,7 @@
                         @endif
                     </div>
                 </x-classic.parts>
+                @if ($recoveryCodes['codes'] === null)
                 <x-classic.parts id="member_config_recovery_codes_create" name="form" :title="$first ? __('Create recovery codes') : __('Create new recovery codes')">
                     @unless ($first)
                         <p>{{ __('Creating new codes stops every current one from working.') }}</p>
@@ -574,13 +578,15 @@
                                 'passkeyOnly' => ! $recoveryCodes['hasTotp'],
                             ] + ($recoveryCodes['arrivedFrom'] === 'mfa' ? ['codeHelp' => __('Enter the next code your authenticator app shows.')] : []))
                         </table>
-                        <div class="operation">
+                        {{-- Without TOTP only a passkey proves, so the submit waits for the script to confirm support. --}}
+                        <div class="operation" @if (! $recoveryCodes['hasTotp']) data-passkey-submit hidden @endif>
                             <ul class="moreInfo button">
                                 <li><input type="submit" class="input_submit" value="{{ $first ? __('Create codes') : __('Create new codes') }}"></li>
                             </ul>
                         </div>
                     </form>
                 </x-classic.parts>
+                @endif
             @endif
             @break
 

@@ -55,21 +55,21 @@ class MemberMfaController extends Controller
 
         MfaSetupReauth::clear($request->session());
 
+        $moves = $fingerprint !== null || $viewer->recoveryCodes() === [];
+        if ($fingerprint !== null) {
+            RecoveryCodesPage::reveal($request->session(), $fingerprint);
+        }
+        if ($moves) {
+            RecoveryCodesPage::arriveFromConfirm($request->session());
+        }
+
         // Logged before the fallible enqueue, which must not suppress the audit record.
         SecurityLog::event('mfa.enabled', ['guard' => 'member', 'member_id' => $viewer->getKey()]);
         $viewer->notify(new MfaEnabledNotification($viewer->locale ?? app()->getLocale()));
 
         $status = __('Two-factor authentication is now enabled.');
-        if ($fingerprint === null && $viewer->recoveryCodes() !== []) {
-            return $this->mfaRedirect($request, $status);
-        }
 
-        if ($fingerprint !== null) {
-            RecoveryCodesPage::reveal($request->session(), $fingerprint);
-        }
-        RecoveryCodesPage::arriveFromConfirm($request->session());
-
-        return RecoveryCodesPage::redirect($request)->with('status', $status);
+        return $moves ? RecoveryCodesPage::redirect($request)->with('status', $status) : $this->mfaRedirect($request, $status);
     }
 
     public function disable(DisableMfaRequest $request, DisableMemberMfa $disable): RedirectResponse
