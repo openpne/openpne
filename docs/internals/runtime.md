@@ -87,8 +87,8 @@ database that already mixed them needs a re-import, not a conversion.
 ## Reverse proxy & HTTPS
 
 The app almost always runs behind a reverse proxy. `TRUSTED_PROXIES` (a proxy IP/CIDR list or `*`,
-empty = trust none; `*` trusts whatever connects, but only that one hop, so a chain of proxies must be listed)
-makes `$request->ip()` and the HTTPS check read `X-Forwarded-For`/`-Proto`
+empty = trust none; `*` trusts whatever connects, but only that one hop, so a chain of proxies must
+be listed) makes `$request->ip()` and the HTTPS check read `X-Forwarded-For`/`-Proto`
 ([`bootstrap/app.php`](../../bootstrap/app.php),
 [`config/trustedproxy.php`](../../config/trustedproxy.php)).
 

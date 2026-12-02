@@ -394,7 +394,7 @@ class MemberRecoveryCodesTest extends TestCase
         $this->assertShowsNoCodes($this->get($this->passkeysPage($surface)), $codes);
     }
 
-    /** A stale asset version answers the visit with 409, and inertia-laravel 3.8.0 puts the pulled flash back into the session there. */
+    /** A stale asset version answers the visit with 409, where inertia-laravel from 3.8.0 puts the pulled flash back into the session. */
     public function test_a_visit_from_a_stale_asset_version_leaves_no_codes_in_the_session(): void
     {
         $this->useSurface('modern');
@@ -409,6 +409,7 @@ class MemberRecoveryCodesTest extends TestCase
             ->assertStatus(409);
 
         $this->assertStringNotContainsString($codes[0], serialize(session()->all()));
+        $this->assertShowsCodes('modern', $this->get($this->recoveryPage('modern')), $codes);
         $this->assertShowsNoCodes($this->get($this->mfaPage('modern')), $codes);
     }
 
