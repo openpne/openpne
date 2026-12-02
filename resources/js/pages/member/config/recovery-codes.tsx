@@ -54,7 +54,7 @@ function FreshCodes({ codes, hasTotp, hasPasskey, arrivedFrom }: Omit<Props, 'co
         arrivedFrom === 'passkey'
             ? { href: '/member/config/passkeys', label: t('Back to passkeys') }
             : arrivedFrom === 'mfa'
-              ? { href: '/member/config/mfa', label: t('Back to two-factor authentication') }
+              ? { href: '/member/config/mfa', label: t('Back to the authenticator app') }
               : { href: RECOVERY_CODES_PAGE, label: t('Done') };
 
     return (
@@ -139,7 +139,7 @@ export default function ConfigRecoveryCodes({ hasTotp, hasPasskey, count, arrive
                             {t('Passkeys')}
                         </ActionLink>
                         <ActionLink href="/member/config/mfa" variant="outline">
-                            {t('Two-factor authentication')}
+                            {t('Authenticator app')}
                         </ActionLink>
                     </FormActions>
                 </div>

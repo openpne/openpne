@@ -4,7 +4,7 @@ use App\Auth\PassportKeys;
 use App\Captcha\Captcha;
 use App\Features\AiAccount\AiAccountController;
 use App\Features\Auth\AdminEntryController;
-use App\Features\Auth\LoginCodeController;
+use App\Features\Auth\PasskeyChallengeController;
 use App\Features\Auth\PasskeyLoginController;
 use App\Features\Auth\RegistrationController;
 use App\Features\Block\BlockController;
@@ -169,14 +169,16 @@ Route::middleware([NoReferrer::class, 'throttle:password-reset'])->group(functio
     Route::post('/two-factor-challenge', [TwoFactorAuthenticatedSessionController::class, 'store'])
         ->middleware(['guest:member', 'throttle:two-factor'])->name('two-factor.login.store');
 
-    // The resend carries no limiter of its own, so it never spends the guess budget; LoginCode's
-    // hourly issue budget bounds it (docs/internals/security.md, "Member passkeys").
-    Route::get('/login/code', [LoginCodeController::class, 'create'])
-        ->middleware('guest:member')->block()->name('login.code');
-    Route::post('/login/code', [LoginCodeController::class, 'store'])
-        ->middleware(['guest:member', 'throttle:login-code'])->block()->name('login.code.store');
-    Route::post('/login/code/resend', [LoginCodeController::class, 'resend'])
-        ->middleware('guest:member')->block()->name('login.code.resend');
+    // The options GET carries no limiter, as at the login screen; an assertion cannot be guessed, so
+    // its POST shares the login screen's per-IP budget, and only the recovery code is keyed by member.
+    Route::get('/login/passkey', [PasskeyChallengeController::class, 'create'])
+        ->middleware('guest:member')->block()->name('login.passkey');
+    Route::get('/login/passkey/options', [PasskeyChallengeController::class, 'options'])
+        ->middleware('guest:member')->block()->name('login.passkey.options');
+    Route::post('/login/passkey', [PasskeyChallengeController::class, 'store'])
+        ->middleware(['guest:member', 'throttle:passkey-login'])->block()->name('login.passkey.store');
+    Route::post('/login/passkey/recovery', [PasskeyChallengeController::class, 'recovery'])
+        ->middleware(['guest:member', 'throttle:passkey-challenge'])->block()->name('login.passkey.recovery');
 
     // The options GET carries no passkey limiter (the group's password-reset limiter is name-filtered
     // to the reset routes): the login page's autofill fetches it on every view.

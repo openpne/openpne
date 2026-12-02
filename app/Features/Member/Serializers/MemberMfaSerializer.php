@@ -30,6 +30,6 @@ class MemberMfaSerializer
             ];
         }
 
-        return ['state' => 'enabled'];
+        return ['state' => 'enabled', 'hasPasskey' => $member->passkeys()->exists()];
     }
 }

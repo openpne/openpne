@@ -9,9 +9,9 @@ use App\Actions\Fortify\Responses\NeutralPasswordResetLinkResponse;
 use App\Auth\RequireSecondLoginProof;
 use App\Captcha\Captcha;
 use App\Features\Auth\AuthScreen;
-use App\Features\Auth\LoginCode;
 use App\Features\Auth\LoginFormData;
 use App\Features\Auth\LoginThrottle;
+use App\Features\Auth\PasskeyChallenge;
 use App\Features\Auth\PasskeyLoginController;
 use App\Http\Requests\Auth\PasskeyLoginRequest;
 use App\Models\Member;
@@ -130,8 +130,8 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         // Keyed like the two-factor limiter, for the same reason.
-        RateLimiter::for('login-code', function (Request $request) {
-            return Limit::perMinute(5)->by('login-code|'.$request->session()->get(LoginCode::SLOT.'.member_id'));
+        RateLimiter::for('passkey-challenge', function (Request $request) {
+            return Limit::perMinute(5)->by('passkey-challenge|'.$request->session()->get(PasskeyChallenge::SLOT.'.member_id'));
         });
 
         // Keyed by the member, not the IP: the adversary here already holds the session, so the
@@ -170,7 +170,7 @@ class FortifyServiceProvider extends ServiceProvider
 
             // A half-finished password login (either challenge pending) must not outlive the session
             // it started in.
-            $request->session()->forget(['login.id', LoginCode::SLOT]);
+            $request->session()->forget(['login.id', PasskeyChallenge::SLOT, PasskeyChallenge::OPTIONS_SLOT]);
 
             return true;
         });

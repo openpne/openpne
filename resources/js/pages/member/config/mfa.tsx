@@ -11,7 +11,7 @@ import { useT } from '@/lib/i18n';
 type Props =
     | { state: 'disabled'; recoveryCodesWentWithIt: boolean }
     | { state: 'pending'; qrCode: string; secret: string; requiresPassword: boolean }
-    | { state: 'enabled' };
+    | { state: 'enabled'; hasPasskey: boolean };
 
 function Disabled({ recoveryCodesWentWithIt }: { recoveryCodesWentWithIt: boolean }) {
     const t = useT();
@@ -46,7 +46,7 @@ function Disabled({ recoveryCodesWentWithIt }: { recoveryCodesWentWithIt: boolea
                     />
                     <FormActions>
                         <Button type="submit" loading={form.processing}>
-                            {t('Set up two-factor authentication')}
+                            {t('Set up the authenticator app')}
                         </Button>
                     </FormActions>
                 </div>
@@ -123,19 +123,23 @@ function Pending({ qrCode, secret, requiresPassword }: { qrCode: string; secret:
     );
 }
 
-function Enabled() {
+function Enabled({ hasPasskey }: { hasPasskey: boolean }) {
     const t = useT();
     const disable = useForm(REAUTH_DATA);
 
     return (
         <div className="space-y-6">
-            <p className="text-sm text-foreground">{t('Two-factor authentication is enabled.')}</p>
+            <p className="text-sm text-foreground">{t('The authenticator app is set up.')}</p>
 
             <div className="border-t border-border pt-5">
                 <FormSection
-                    title={t('Disable two-factor authentication')}
+                    title={t('Remove the authenticator app')}
                     headingLevel="h2"
-                    description={t('Your password alone will sign you in again.')}
+                    description={
+                        hasPasskey
+                            ? t('Signing in with your password will still ask for your passkey. Your recovery codes will stop working.')
+                            : t('Your password alone will sign you in again. Your recovery codes will stop working too.')
+                    }
                 >
                     <form
                         onSubmit={(e: FormEvent<HTMLFormElement>) => {
@@ -156,7 +160,7 @@ function Enabled() {
                         />
                         <FormActions>
                             <Button type="submit" variant="destructive" loading={disable.processing}>
-                                {t('Disable two-factor authentication')}
+                                {t('Remove the authenticator app')}
                             </Button>
                         </FormActions>
                     </form>
@@ -170,10 +174,13 @@ export default function ConfigMfa(props: Props) {
     const t = useT();
 
     return (
-        <SettingsSubpage title={t('Two-factor authentication')}>
-            {props.state === 'disabled' && <Disabled recoveryCodesWentWithIt={props.recoveryCodesWentWithIt} />}
-            {props.state === 'pending' && <Pending qrCode={props.qrCode} secret={props.secret} requiresPassword={props.requiresPassword} />}
-            {props.state === 'enabled' && <Enabled />}
+        <SettingsSubpage title={t('Authenticator app')}>
+            <div className="space-y-4">
+                <p className="text-sm text-muted-foreground">{t('Once set up, signing in with your password also asks for a code from your authenticator app.')}</p>
+                {props.state === 'disabled' && <Disabled recoveryCodesWentWithIt={props.recoveryCodesWentWithIt} />}
+                {props.state === 'pending' && <Pending qrCode={props.qrCode} secret={props.secret} requiresPassword={props.requiresPassword} />}
+                {props.state === 'enabled' && <Enabled hasPasskey={props.hasPasskey} />}
+            </div>
         </SettingsSubpage>
     );
 }

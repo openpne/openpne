@@ -81,7 +81,7 @@ class MemberConfigController extends Controller
             && SurfaceResolver::resolve($request, 'member') === SurfaceResolver::CLASSIC
             && RecoveryCodesPage::takeMove($request->session())) {
             return RecoveryCodesPage::redirect($request)
-                ->with('status', RecoveryCodesPage::registrationStatus($viewer, $request->session()));
+                ->with('status', __('The passkey has been registered.'));
         }
 
         $response = $this->respondWith($request, 'member', [

@@ -500,8 +500,8 @@ export default function MemberConfig() {
                 </GroupItem>
                 <GroupItem>
                     <DetailRow
-                        title={t('Two-factor authentication')}
-                        value={form.mfa.enabled ? t('Enabled') : t('Not enabled')}
+                        title={t('Authenticator app')}
+                        value={form.mfa.enabled ? t('Configured') : t('Not set up')}
                         action={
                             <ActionLink href="/member/config/mfa" variant="outline" size="sm">
                                 {t('Manage')}

@@ -34,8 +34,8 @@ redirects to `/admin`.
   as OpenPNE 3 kept the admin culture apart from the member's in either direction
   ([i18n.md](i18n.md)): it never writes `members.locale`, and the member pages' toggle never
   writes it. The panel and its Livewire requests follow it.
-- **The dashboard** reminds an administrator without a confirmed TOTP factor to add one in the
-  member settings. No panel widget polls, so a dashboard left open does not
+- **The dashboard** reminds an administrator holding no second factor to add one in the member
+  settings, and one holding a factor but no usable recovery code to make some. No panel widget polls, so a dashboard left open does not
   keep [the panel's entry](#the-panels-entry) open.
 - **Registering through an administrator invite** lands on the panel, whatever URL the visitor
   asked for before.
@@ -169,8 +169,8 @@ carries `no-store` ([security.md](security.md), "Response headers").
 
 `openpne:admin:list --json` prints one line, a contract hosting automation reads:
 `{"members":N,"admins":[{"id","email","name","two_factor","passkeys","granted_at"}],"invites":[{"email","expires_at","expired"}]}`.
-`members` counts every row of `members`, AI accounts included. `two_factor` is a confirmed TOTP
-factor and `passkeys` the member's count of them. Times are ISO 8601 in UTC. `invites` holds the
+`members` counts every row of `members`, AI accounts included. `two_factor` is
+`Member::holdsSecondFactor()` and `passkeys` the member's count of them. Times are ISO 8601 in UTC. `invites` holds the
 administrator invites with their expiry, an expired one with `expired: true` until it is swept
 seven days later, whether or not housekeeping has run.
 

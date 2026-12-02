@@ -27,7 +27,7 @@ export default function TwoFactorChallenge() {
         setUseRecovery((v) => !v);
     }
 
-    const title = t('Two-factor authentication');
+    const title = t('Confirm your sign-in');
 
     return (
         <AuthLayout title={title}>

@@ -37,7 +37,6 @@ enum MailTemplate: string
     case PasskeyRegistered = 'passkey-registered';
     case PasskeyRemoved = 'passkey-removed';
     case MfaCodesPaused = 'mfa-codes-paused';
-    case LoginCode = 'login-code';
     case MemberCapacityRequest = 'member-capacity-request';
 
     case Signature = 'signature';
@@ -283,15 +282,6 @@ enum MailTemplate: string
                 isConfigurable: false,
                 caption: 'Authentication codes paused',
                 variables: [],
-            ),
-            self::LoginCode => new MailTemplateDefinition(
-                op3SourceName: null,
-                isConfigurable: false,
-                caption: 'Sign-in confirmation code',
-                variables: [
-                    'code' => ['help' => 'The confirmation code.', 'sample' => '123456'],
-                    'minutes' => ['help' => 'How many minutes the code stays valid.', 'sample' => '10'],
-                ],
             ),
             self::MemberCapacityRequest => new MailTemplateDefinition(
                 op3SourceName: null,

@@ -22,6 +22,7 @@ use App\Support\SnsSettingKey;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
+use Laravel\Fortify\Fortify;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -55,21 +56,48 @@ class DashboardWidgetsTest extends TestCase
         $this->assertFalse(MfaReminderWidget::canView());
     }
 
-    public function test_the_mfa_reminder_names_the_mailbox_path_to_an_administrator_with_a_passkey(): void
+    public function test_an_administrator_without_a_second_factor_is_sent_to_the_settings_hub(): void
     {
         Member::factory()->create()->passkeys()->create(['name' => 'other', 'credential_id' => 'XyZ', 'credential' => []]);
 
+        $this->assertTrue(MfaReminderWidget::canView());
         Livewire::test(MfaReminderWidget::class)
             ->assertSee(__('Your account is not protected by two-factor authentication'))
-            ->assertDontSee(__('Your mailbox alone can still open the admin panel'));
+            ->assertSee(__('Set up a passkey or an authenticator app'))
+            ->assertSee('href="'.route('member.config').'"', false)
+            ->assertDontSee(__('You have no usable recovery codes'));
+    }
 
-        Filament::auth()->user()->passkeys()->create(['name' => 'phone', 'credential_id' => 'AbC', 'credential' => []]);
+    public function test_an_administrator_with_a_passkey_is_prompted_only_while_no_recovery_code_is_left(): void
+    {
+        $admin = Filament::auth()->user();
+        $admin->passkeys()->create(['name' => 'phone', 'credential_id' => 'AbC', 'credential' => []]);
 
         $this->assertTrue(MfaReminderWidget::canView());
         Livewire::test(MfaReminderWidget::class)
-            ->assertSee(__('Your mailbox alone can still open the admin panel'))
-            ->assertDontSee(__('Your account is not protected by two-factor authentication'))
-            ->assertDontSee(__('This account opens the admin panel. Add a one-time code from an authenticator app in your member settings, so that a password reset through your mailbox alone cannot open it. Adding a passkey protects your login further.'));
+            ->assertSee(__('You have no usable recovery codes'))
+            ->assertSee(__('Create recovery codes'))
+            ->assertDontSee(__('Your account is not protected by two-factor authentication'));
+        config()->set('openpne.surface_mode', 'modern_only');
+        Livewire::test(MfaReminderWidget::class)->assertSee('href="'.route('member.config.recovery-codes.edit').'"', false);
+        config()->set('openpne.surface_mode', 'classic_only');
+        Livewire::test(MfaReminderWidget::class)->assertSee('href="'.e(route('member.config', ['category' => 'recoveryCodes'])).'"', false);
+
+        $admin->forceFill(['two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt(json_encode(['only-code-0000']))])->save();
+        $this->assertFalse(MfaReminderWidget::canView());
+    }
+
+    public function test_a_confirmed_totp_with_every_code_used_brings_the_recovery_prompt_back(): void
+    {
+        $admin = Filament::auth()->user();
+        app(EnableTwoFactorAuthentication::class)($admin, force: true);
+        $admin->forceFill([
+            'two_factor_confirmed_at' => now(),
+            'two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt(json_encode([])),
+        ])->save();
+
+        $this->assertTrue(MfaReminderWidget::canView());
+        Livewire::test(MfaReminderWidget::class)->assertSee(__('You have no usable recovery codes'));
     }
 
     public function test_overview_stats_render(): void

@@ -9,12 +9,10 @@ use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Filament\Widgets\RegistrationModeWidget;
 use App\Models\Member;
-use App\Notifications\Auth\LoginCodeNotification;
 use Filament\Widgets\Concerns\CanPoll;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
@@ -383,23 +381,18 @@ class AdminEntryTest extends TestCase
         $this->get('/admin')->assertRedirect(route('member.admin_entry'));
     }
 
-    public function test_a_login_through_the_mailed_code_headed_for_the_panel_opens_its_entry(): void
+    public function test_a_password_login_through_the_passkey_challenge_headed_for_the_panel_opens_its_entry(): void
     {
-        Notification::fake();
         $admin = $this->createAdmin();
-        $this->registeredPasskey($admin);
+        $authenticator = $this->registeredPasskey($admin);
 
         $this->get('/admin')->assertRedirect(route('login'));
-        $this->post('/login', ['email' => $admin->email, 'password' => 'password'])->assertRedirect('/login/code');
+        $this->post('/login', ['email' => $admin->email, 'password' => 'password'])->assertRedirect('/login/passkey');
         $this->assertNull(session(AdminEntry::SESSION_KEY));
 
-        $code = null;
-        Notification::assertSentOnDemand(LoginCodeNotification::class, function (LoginCodeNotification $n) use (&$code): bool {
-            $code = $n->code;
-
-            return true;
-        });
-        $this->post('/login/code', ['code' => $code])->assertRedirect(url('/admin'));
+        $options = $this->getJson('/login/passkey/options')->assertOk()->json('options');
+        $this->postJson('/login/passkey', ['credential' => $authenticator->assert($options)])
+            ->assertOk()->assertJsonPath('redirect', url('/admin'));
 
         $this->get('/admin')->assertOk();
     }

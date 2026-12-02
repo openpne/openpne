@@ -37,7 +37,7 @@ class PasskeyCredentialLengthSeamTest extends TestCase
         }
         ksort($found);
 
-        $this->assertSame(array_fill_keys(['POST member/config/passkeys', 'POST member/reauth/passkey', 'POST passkeys/login'], $fields), $found);
+        $this->assertSame(array_fill_keys(['POST login/passkey', 'POST member/config/passkeys', 'POST member/reauth/passkey', 'POST passkeys/login'], $fields), $found);
     }
 
     /** The container may bind a type-hinted package request to the app's subclass, so the class is read off the resolved instance. */

@@ -2,10 +2,8 @@
 
 namespace App\Auth;
 
-use App\Features\Auth\LoginCode;
-use Illuminate\Validation\ValidationException;
+use App\Features\Auth\PasskeyChallenge;
 use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
-use Laravel\Fortify\Fortify;
 
 /**
  * A member who holds a passkey never signs in on the password alone
@@ -19,21 +17,17 @@ class RequireSecondLoginProof extends RedirectIfTwoFactorAuthenticatable
         $member = $this->validateCredentials($request);
 
         if ($member->hasEnabledTwoFactorAuthentication()) {
-            $request->session()->forget(LoginCode::SLOT);
+            app(PasskeyChallenge::class)->end($request->session());
 
             return $this->twoFactorChallengeResponse($request, $member);
         }
 
-        if (! $member->passkeys()->exists()) {
+        if (! $member->holdsSecondFactor()) {
             return $next($request);
         }
 
-        if (! app(LoginCode::class)->issue($request->session(), $member)) {
-            throw ValidationException::withMessages([
-                Fortify::username() => __('Too many confirmation codes have been sent. Please try again later.'),
-            ]);
-        }
+        app(PasskeyChallenge::class)->start($request->session(), $member);
 
-        return redirect()->route('login.code');
+        return redirect()->route('login.passkey');
     }
 }

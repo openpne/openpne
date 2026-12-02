@@ -33,7 +33,7 @@ enum MemberConfigCategory: string
             self::Ai => __('AI accounts'),
             self::Passkey => __('Passkeys'),
             self::Password => __('Password'),
-            self::Mfa => __('Two-factor authentication'),
+            self::Mfa => __('Authenticator app'),
             self::RecoveryCodes => __('Recovery codes'),
             self::Email => __('Email address'),
             self::Withdrawal => __('Account withdrawal'),
