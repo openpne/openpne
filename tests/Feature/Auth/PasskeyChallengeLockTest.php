@@ -11,10 +11,7 @@ use Tests\Concerns\MigratesUpgradeTargetsOnce;
 use Tests\Concerns\OpensSecondConnection;
 use Tests\TestCase;
 
-/**
- * The ban is written on a second connection from inside the proof. A lock wait there is caught and
- * reported, since letting it escape would roll the proof back and pass.
- */
+/** The ban is written on a second connection from inside the proof, while it holds the member's row. */
 class PasskeyChallengeLockTest extends TestCase
 {
     use MigratesUpgradeTargetsOnce, OpensSecondConnection;
