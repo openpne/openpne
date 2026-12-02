@@ -456,6 +456,7 @@
                 </x-classic.parts>
             @elseif ($mfa['state'] === 'pending')
                 <x-classic.parts id="member_config_mfa" name="form" :title="__('Authenticator app')">
+                    <p>{{ __('Once set up, signing in with your password also asks for a code from your authenticator app.') }}</p>
                     <p>{{ __('You need an authenticator app that generates a one-time code at login. Search your device\'s app store for "authenticator" and install one.') }}</p>
                     <p>{{ __('Scan the following QR code with your authenticator app:') }}</p>
                     <img src="{{ $mfa['qrCode'] }}" alt="{{ __('QR code for your authenticator app') }}" width="192" height="192">

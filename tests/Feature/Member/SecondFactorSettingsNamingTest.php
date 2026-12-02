@@ -11,7 +11,6 @@ use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/** Member settings name each factor and never the umbrella term (docs/internals/security.md, "Member passkeys"). */
 class SecondFactorSettingsNamingTest extends TestCase
 {
     use RefreshDatabase;

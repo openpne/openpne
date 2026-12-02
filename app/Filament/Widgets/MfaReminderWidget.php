@@ -7,7 +7,6 @@ use App\Models\Member;
 use Filament\Facades\Filament;
 use Filament\Widgets\Widget;
 
-/** Rendered while the signed-in administrator holds no second factor, or holds one with no usable recovery code. */
 class MfaReminderWidget extends Widget
 {
     protected string $view = 'filament.widgets.mfa-reminder';

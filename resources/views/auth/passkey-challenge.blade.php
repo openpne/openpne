@@ -46,6 +46,7 @@
             </div>
         </form>
         <p>{{ __("If you can use neither, ask the site's administrator.") }}</p>
+        <p><a href="{{ route('login') }}">{{ __('Back to login') }}</a></p>
     </x-classic.parts>
 
     {{-- Kept outside the form table so the production build's modulepreload <link> is not

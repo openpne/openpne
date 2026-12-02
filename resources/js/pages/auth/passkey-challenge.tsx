@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { usePasskeyVerify } from '@laravel/passkeys/react';
 import { KeyRound } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -88,6 +88,11 @@ export default function PasskeyChallenge() {
                 </form>
 
                 <p className="text-sm text-muted-foreground">{t("If you can use neither, ask the site's administrator.")}</p>
+                <p className="text-center text-sm text-muted-foreground">
+                    <Link href="/login" className="underline">
+                        {t('Back to login')}
+                    </Link>
+                </p>
             </div>
         </AuthLayout>
     );

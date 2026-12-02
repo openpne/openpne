@@ -122,8 +122,8 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
   (`App\Features\Auth\PasskeyChallenge`) asks for one of the member's passkeys or a recovery code.
   The branch is taken after the password verified, so the login form does not reveal who holds a
   passkey. The pending challenge has its own session slot, never Fortify's `login.id`, and every
-  step re-reads the member, so a change made since (`PasskeyChallenge::challenged()`) sends them back
-  to the login. Its routes are serialized per session (`block()`), since each request writes the
+  step re-reads the member, the proof itself under the member's row lock, so a change made since
+  (`PasskeyChallenge`) ends the challenge and the member signs in again. Its routes are serialized per session (`block()`), since each request writes the
   whole session back. The ceremony is discoverable, as at the login screen, and the assertion is then
   verified against the challenged member; its challenge is refused a second time through the cache,
   not the session, where a replayed cookie would bring it back. Recovery codes are throttled per
@@ -158,7 +158,7 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
 - **Relying party = `APP_URL`'s host.** Moving a site to another domain orphans its passkeys:
   authenticators stop offering them, and while the rows stay a password sign-in still asks for one,
   so a recovery code, or an administrator removing the member's two-factor authentication, is the way
-  back in. The opaque user handle is an HMAC under `fortify.passkeys.user_handle_secret`, which
+  back in; members need their recovery codes before the move. The opaque user handle is an HMAC under `fortify.passkeys.user_handle_secret`, which
   is `PASSKEYS_USER_HANDLE_SECRET`, or `APP_KEY` when that is unset; rotating it leaves existing
   passkeys valid.
 - `credential_id` is stored at 512 characters under a binary collation on MySQL (base64url is

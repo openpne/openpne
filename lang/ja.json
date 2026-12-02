@@ -1358,7 +1358,6 @@
     "Send a %friend% request to :name?": ":name さんに%friend%申請を送りますか？",
     "Send a confirmation email": "確認メールを送信",
     "Send a message": "メッセージを送る",
-    "Send a new code": "コードをもう一度送る",
     "Send a notice mail to administrator when new member joined the %community%.": "%community%に新しく参加者が加わったときに、管理者(あなた)にメールを送ります。",
     "Send a request to the administrator": "運営者にリクエストを送る",
     "Send invitation": "招待を送信する",

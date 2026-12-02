@@ -16,6 +16,7 @@ use Laravel\Fortify\Contracts\RedirectsIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
+use Laravel\Passkeys\Actions\GenerateVerificationOptions;
 use Laravel\Passkeys\Actions\StorePasskey;
 use Laravel\Passkeys\Support\WebAuthn;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -66,6 +67,18 @@ class PasskeyChallengeTest extends TestCase
         $options = $this->getJson('/login/passkey/options')->assertOk()->json('options');
 
         return ($authenticator ?? $this->authenticator)->assert($options);
+    }
+
+    /** The first read's copy keeps the old values, so only a read under the proof's lock sees the change. */
+    private function changeAfterTheNextRead(Member $member, \Closure $change): void
+    {
+        $armed = true;
+        Member::retrieved(function (Member $read) use ($member, $change, &$armed): void {
+            if ($armed && $read->is($member)) {
+                $armed = false;
+                $change(Member::query()->findOrFail($member->getKey()));
+            }
+        });
     }
 
     private function confirmTotp(Member $member): void
@@ -151,7 +164,7 @@ class PasskeyChallengeTest extends TestCase
         $this->assertGuest();
         $event = $this->assertOneSecurityEvent('passkey.failed');
         $this->assertSame((string) $member->getKey(), $event['member_id']);
-        $this->assertSame('login', $event['via']);
+        $this->assertSame('challenge', $event['via']);
         $this->assertSame($stranger->credentialId(), $event['credential_id']);
 
         $this->postJson('/login/passkey', ['credential' => $this->assertion()])->assertOk();
@@ -275,6 +288,30 @@ class PasskeyChallengeTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_a_session_left_waiting_on_a_mailed_code_gets_no_further(): void
+    {
+        $member = $this->memberWithPasskey();
+        $mac = fn (string $value): string => hash_hmac('sha256', $value, (string) config('app.key'));
+        $this->withSession(['login.code' => [
+            'member_id' => $member->getKey(),
+            'nonce' => str_repeat('n', 40),
+            'hash' => $mac('123456'),
+            'password' => $mac((string) $member->password),
+            'email' => $mac((string) $member->email),
+            'expires_at' => now()->addMinutes(10)->getTimestamp(),
+        ]]);
+        $assertion = $this->authenticator->assert(WebAuthn::toBrowserArray(app(GenerateVerificationOptions::class)()));
+
+        $this->get('/login/passkey')->assertRedirect('/login');
+        $this->getJson('/login/passkey/options')->assertUnprocessable();
+        $this->postJson('/login/passkey', ['credential' => $assertion])
+            ->assertJsonValidationErrors(['credential' => __('This sign-in is no longer valid. Please sign in again.')]);
+        $this->post('/login/passkey/recovery', ['recovery_code' => self::CODES[0]])->assertRedirect('/login');
+
+        $this->assertGuest();
+        $this->assertSame(self::CODES, $member->fresh()->recoveryCodes());
+    }
+
     public function test_neither_challenge_accepts_the_others_slot(): void
     {
         $member = $this->memberWithPasskey();
@@ -339,6 +376,48 @@ class PasskeyChallengeTest extends TestCase
         $this->withSession([PasskeyChallenge::SLOT => $slot])->get('/login/passkey')->assertRedirect('/login');
 
         $this->assertGuest();
+    }
+
+    /** @return iterable<string, array{\Closure(Member): mixed}> */
+    public static function changesBetweenTheReadAndTheProof(): iterable
+    {
+        yield 'banned' => [fn (Member $m) => $m->forceFill(['is_login_rejected' => true])->save()];
+        yield 'password changed' => [fn (Member $m) => $m->forceFill(['password' => Hash::make('a-new-password')])->save()];
+        yield 'address changed' => [fn (Member $m) => $m->forceFill(['email' => 'moved@example.test'])->save()];
+        yield 'authenticator app confirmed' => [fn (Member $m) => $m->forceFill([
+            'two_factor_secret' => Fortify::currentEncrypter()->encrypt('JBSWY3DPEHPK3PXP'),
+            'two_factor_confirmed_at' => now(),
+        ])->save()];
+    }
+
+    #[DataProvider('changesBetweenTheReadAndTheProof')]
+    public function test_a_change_committed_before_the_passkey_proof_ends_the_challenge(\Closure $change): void
+    {
+        $member = $this->memberWithPasskey();
+        $this->startChallenge($member);
+        $assertion = $this->assertion();
+        $this->changeAfterTheNextRead($member, $change);
+
+        $this->postJson('/login/passkey', ['credential' => $assertion])
+            ->assertJsonValidationErrors(['credential' => __('This sign-in is no longer valid. Please sign in again.')]);
+
+        $this->assertGuest();
+        $this->assertNull(session(PasskeyChallenge::SLOT));
+    }
+
+    #[DataProvider('changesBetweenTheReadAndTheProof')]
+    public function test_a_change_committed_before_the_recovery_code_is_spent_ends_the_challenge(\Closure $change): void
+    {
+        $member = $this->memberWithPasskey();
+        $this->startChallenge($member);
+        $this->changeAfterTheNextRead($member, $change);
+
+        $this->post('/login/passkey/recovery', ['recovery_code' => self::CODES[0]])->assertRedirect('/login');
+
+        $this->assertGuest();
+        $this->assertNull(session(PasskeyChallenge::SLOT));
+        $this->assertSame(self::CODES, $member->fresh()->recoveryCodes());
+        $this->assertSame([], $this->securityRecords('mfa.failed'));
     }
 
     public function test_a_totp_factor_confirmed_during_the_challenge_ends_it(): void

@@ -84,13 +84,13 @@ class PasskeyChallengeController extends Controller
         }
 
         try {
-            $verify($request->credential(), $options, $member);
+            $proved = $this->challenge->confirm($session, fn (Member $locked) => $verify($request->credential(), $options, $locked));
         } catch (ValidationException|WebauthnException $e) {
             SecurityLog::event('passkey.failed', [
                 'guard' => 'member',
                 'credential_id' => Base64UrlSafe::encodeUnpadded($request->credential()->rawId),
                 'member_id' => $member->getKey(),
-                'via' => 'login',
+                'via' => 'challenge',
             ]);
 
             throw $e instanceof ValidationException ? $e : ValidationException::withMessages([
@@ -98,7 +98,11 @@ class PasskeyChallengeController extends Controller
             ]);
         }
 
-        $this->signIn($request, $member);
+        if ($proved === null) {
+            throw ValidationException::withMessages(['credential' => __('This sign-in is no longer valid. Please sign in again.')]);
+        }
+
+        $this->signIn($request, $proved);
 
         return app(PasskeyLoginResponse::class)->toResponse($request);
     }
@@ -114,14 +118,18 @@ class PasskeyChallengeController extends Controller
         $code = $request->validate(['recovery_code' => ['required', 'string', 'max:100']])['recovery_code'];
 
         try {
-            $member->replaceRecoveryCode($code);
+            $proved = $this->challenge->confirm($request->session(), fn (Member $locked) => $locked->replaceRecoveryCode($code));
         } catch (ValidationException $e) {
             TwoFactorAuthenticationFailed::dispatch($member);
 
             throw $e;
         }
 
-        $this->signIn($request, $member);
+        if ($proved === null) {
+            return $this->expired();
+        }
+
+        $this->signIn($request, $proved);
 
         return app(TwoFactorLoginResponse::class)->toResponse($request);
     }

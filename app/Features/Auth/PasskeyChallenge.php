@@ -3,7 +3,9 @@
 namespace App\Features\Auth;
 
 use App\Models\Member;
+use Closure;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Support\Facades\DB;
 
 /** See docs/internals/security.md, "Member passkeys". */
 class PasskeyChallenge
@@ -43,19 +45,9 @@ class PasskeyChallenge
     public function challenged(Session $session): ?Member
     {
         $slot = $session->get(self::SLOT);
-        $member = $this->pending($session) && $slot['expires_at'] >= now()->getTimestamp()
-            ? Member::find($slot['member_id'])
-            : null;
+        $member = $this->pending($session) ? Member::find($slot['member_id']) : null;
 
-        $stands = $member !== null
-            && ! $member->is_login_rejected
-            && ! $member->isAiAccount()
-            && ! $member->hasEnabledTwoFactorAuthentication()
-            && $member->passkeys()->exists()
-            && hash_equals($slot['password'], $this->mac((string) $member->password))
-            && hash_equals($slot['email'], $this->mac((string) $member->email));
-
-        if (! $stands) {
+        if ($member === null || ! $this->stands($slot, $member)) {
             $this->end($session);
 
             return null;
@@ -64,9 +56,49 @@ class PasskeyChallenge
         return $member;
     }
 
+    /**
+     * Re-checks the challenge under the member's row lock and runs the proof there, so a change that
+     * voids it either commits first and is seen or waits for the sign-in. Null, and the slot dropped,
+     * when it no longer stands; a proof that throws leaves it standing.
+     *
+     * @param  Closure(Member): mixed  $prove
+     */
+    public function confirm(Session $session, Closure $prove): ?Member
+    {
+        $slot = $session->get(self::SLOT);
+        $member = $this->pending($session) ? DB::transaction(function () use ($slot, $prove): ?Member {
+            $locked = Member::whereKey($slot['member_id'])->lockForUpdate()->first();
+            if ($locked === null || ! $this->stands($slot, $locked)) {
+                return null;
+            }
+
+            $prove($locked);
+
+            return $locked;
+        }) : null;
+
+        if ($member === null) {
+            $this->end($session);
+        }
+
+        return $member;
+    }
+
     public function end(Session $session): void
     {
         $session->forget([self::SLOT, self::OPTIONS_SLOT]);
+    }
+
+    /** @param  array{member_id: mixed, password: string, email: string, expires_at: int}  $slot */
+    private function stands(array $slot, Member $member): bool
+    {
+        return $slot['expires_at'] >= now()->getTimestamp()
+            && ! $member->is_login_rejected
+            && ! $member->isAiAccount()
+            && ! $member->hasEnabledTwoFactorAuthentication()
+            && $member->passkeys()->exists()
+            && hash_equals($slot['password'], $this->mac((string) $member->password))
+            && hash_equals($slot['email'], $this->mac((string) $member->email));
     }
 
     private function mac(string $value): string
