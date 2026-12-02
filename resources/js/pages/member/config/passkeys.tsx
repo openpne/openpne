@@ -3,6 +3,7 @@ import { usePasskeyRegister } from '@laravel/passkeys/react';
 import { KeyRound, TriangleAlert } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { REAUTH_DATA, ReauthFields } from '@/components/reauth-fields';
+import { RecoveryCodesNotice } from '@/components/recovery-codes-notice';
 import { SettingsSubpage } from '@/components/settings-subpage';
 import { Button } from '@/components/ui/button';
 import { FormActions, FormSection } from '@/components/ui/field';
@@ -26,6 +27,8 @@ interface Props {
     requiresPassword: boolean;
     requiresSecondFactor: boolean;
     deviceBoundOnly: boolean;
+    /** Right after the member removed a passkey while another factor and some recovery codes remain. */
+    remakeRecoveryCodes: boolean;
 }
 
 function Explanation() {
@@ -194,12 +197,18 @@ function PasskeyCard({ passkey, last, requiresSecondFactor }: { passkey: Passkey
     );
 }
 
-export default function ConfigPasskeys({ passkeys, requiresPassword, requiresSecondFactor, deviceBoundOnly }: Props) {
+export default function ConfigPasskeys({ passkeys, requiresPassword, requiresSecondFactor, deviceBoundOnly, remakeRecoveryCodes }: Props) {
     const t = useT();
 
     return (
         <SettingsSubpage title={t('Passkeys')}>
             <div className="space-y-6">
+                {remakeRecoveryCodes && (
+                    <RecoveryCodesNotice
+                        message={t('If you did not remove it yourself, create new recovery codes as well.')}
+                        action={t('Create new recovery codes')}
+                    />
+                )}
                 <Explanation />
 
                 <section className="space-y-3">

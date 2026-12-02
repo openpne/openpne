@@ -38,9 +38,13 @@ class DisableMemberMfa
                 $this->verifyReauthProof($fresh, $proof);
             }
 
+            $codes = $fresh->getAttribute('two_factor_recovery_codes');
             ($this->disable)($fresh);
             if ($wasEnabled) {
                 SessionRevocation::revokeMember($fresh, $exceptSessionId);
+            } else {
+                // Fortify clears the codes too, which an inert set-up never owned.
+                $fresh->forceFill(['two_factor_recovery_codes' => $codes])->save();
             }
 
             // A reset link must never survive a change in the factor's lifecycle

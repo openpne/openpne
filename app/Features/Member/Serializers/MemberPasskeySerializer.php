@@ -3,6 +3,7 @@
 namespace App\Features\Member\Serializers;
 
 use App\Features\Member\PasskeyReauth;
+use App\Features\Member\RecoveryCodesPage;
 use App\Models\Member;
 use Illuminate\Contracts\Session\Session;
 use Laravel\Passkeys\Passkey;
@@ -26,6 +27,7 @@ class MemberPasskeySerializer
             'requiresPassword' => ! PasskeyReauth::isFresh($session),
             'requiresSecondFactor' => $member->hasEnabledTwoFactorAuthentication(),
             'deviceBoundOnly' => $passkeys->isNotEmpty() && $passkeys->every(fn (Passkey $passkey): bool => ! self::canSync($passkey)),
+            'remakeRecoveryCodes' => RecoveryCodesPage::notice($session) === 'remake',
         ];
     }
 

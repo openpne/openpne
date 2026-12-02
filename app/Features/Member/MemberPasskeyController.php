@@ -24,8 +24,13 @@ use Laravel\Passkeys\Support\WebAuthn;
 /** See docs/internals/security.md, "Member passkeys". */
 class MemberPasskeyController extends Controller
 {
-    public function edit(Request $request): InertiaResponse
+    public function edit(Request $request): InertiaResponse|RedirectResponse
     {
+        if (RecoveryCodesPage::takeMove($request->session())) {
+            return redirect()->route('member.config.recovery-codes.edit')
+                ->with('status', RecoveryCodesPage::registrationStatus($this->viewer(), $request->session()));
+        }
+
         return Inertia::render('member/config/passkeys', MemberPasskeySerializer::state($this->viewer(), $request->session()));
     }
 
@@ -51,9 +56,16 @@ class MemberPasskeyController extends Controller
     {
         $viewer = $this->viewer();
 
-        $passkey = $register($viewer, $request->credential(), $request->registrationOptions(), $request->session()->getId());
+        [$passkey, $fingerprint] = $register($viewer, $request->credential(), $request->registrationOptions(), $request->session()->getId());
 
         PasskeyReauth::clear($request->session());
+
+        if ($fingerprint !== null) {
+            RecoveryCodesPage::reveal($request->session(), $fingerprint);
+        }
+        if ($fingerprint !== null || $viewer->recoveryCodes() === []) {
+            RecoveryCodesPage::moveAfterRegistration($request->session());
+        }
 
         // Logged before the fallible enqueue, which must not suppress the audit record.
         SecurityLog::event('passkey.registered', ['guard' => 'member', 'member_id' => $viewer->getKey(), 'passkey_id' => $passkey->getKey()]);
@@ -71,6 +83,11 @@ class MemberPasskeyController extends Controller
 
         SecurityLog::event('passkey.removed', ['guard' => 'member', 'member_id' => $viewer->getKey(), 'passkey_id' => $passkey->getKey()]);
         $viewer->notify(new PasskeyRemovedNotification($viewer->locale ?? app()->getLocale()));
+
+        // Codes outlive a removed passkey while another factor remains, and whoever removed it may have read them.
+        if ($viewer->holdsSecondFactor() && $viewer->recoveryCodes() !== []) {
+            RecoveryCodesPage::noticeAfterRemoval($request->session(), 'remake');
+        }
 
         return $this->passkeyRedirect($request, __('The passkey has been removed.'));
     }

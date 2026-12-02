@@ -84,6 +84,8 @@ class MemberPasskeyManagementTest extends TestCase
         $this->actingAs($member)
             ->postJson('/member/config/passkeys', ['credential' => $credential])
             ->assertOk();
+        // The page reloads after every registration, which spends the move to the recovery codes page.
+        $this->get('/member/config/passkeys');
 
         return Passkey::where('credential_id', $authenticator->credentialId())->firstOrFail();
     }
@@ -519,9 +521,12 @@ class MemberPasskeyManagementTest extends TestCase
         {
             public ?string $except = null;
 
-            public function __invoke(Member $viewer, PublicKeyCredential $credential, PublicKeyCredentialCreationOptions $options, string $exceptSessionId): Passkey
+            public ?string $own = null;
+
+            public function __invoke(Member $viewer, PublicKeyCredential $credential, PublicKeyCredentialCreationOptions $options, string $exceptSessionId): array
             {
                 $this->except = $exceptSessionId;
+                $this->own = request()->session()->getId();
 
                 return parent::__invoke($viewer, $credential, $options, $exceptSessionId);
             }
@@ -530,7 +535,8 @@ class MemberPasskeyManagementTest extends TestCase
 
         $this->register($member);
 
-        $this->assertSame($this->app['session.store']->getId(), $spy->except);
+        $this->assertNotNull($spy->except);
+        $this->assertSame($spy->own, $spy->except);
     }
 
     public function test_the_first_passkey_of_a_member_with_totp_revokes_nothing(): void

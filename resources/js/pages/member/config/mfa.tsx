@@ -1,80 +1,57 @@
 import { useForm } from '@inertiajs/react';
-import { TriangleAlert } from 'lucide-react';
 import { type FormEvent } from 'react';
 import { REAUTH_DATA, ReauthFields } from '@/components/reauth-fields';
+import { RecoveryCodesNotice } from '@/components/recovery-codes-notice';
 import { SettingsSubpage } from '@/components/settings-subpage';
 import { Button } from '@/components/ui/button';
 import { Field, FormActions, FormSection } from '@/components/ui/field';
-import { Heading } from '@/components/ui/heading';
 import { OtpInput } from '@/components/ui/otp-input';
 import { useT } from '@/lib/i18n';
 
 type Props =
-    | { state: 'disabled' }
+    | { state: 'disabled'; recoveryCodesWentWithIt: boolean }
     | { state: 'pending'; qrCode: string; secret: string; requiresPassword: boolean }
-    | { state: 'enabled'; recoveryCodesCount: number; recoveryCodes?: string[] };
+    | { state: 'enabled' };
 
-/**
- * Shown on the one render the codes exist, so it reads as a moment to act on rather than page
- * furniture that would still be here next visit.
- */
-function RecoveryCodes({ codes }: { codes: string[] }) {
-    const t = useT();
-
-    return (
-        <section className="space-y-2 rounded-md border-2 border-dashed border-foreground/30 p-4">
-            <Heading as="h2" variant="section">{t('Recovery codes')}</Heading>
-            <p className="flex items-start gap-1.5 text-sm text-foreground">
-                {/* Inherits the text color rather than taking --warning: that amber is a fill token
-                    and reads 1.96:1 on a light card, under the 3:1 a meaningful glyph needs. */}
-                <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-                {t('These codes are shown only this once.')}
-            </p>
-            <p className="text-sm text-muted-foreground">
-                {t('Save them somewhere safe now — each can be used once to sign in if you lose your authenticator.')}
-            </p>
-            <ul className="grid grid-cols-1 gap-1 pt-1 sm:grid-cols-2">
-                {codes.map((code) => (
-                    <li key={code}>
-                        <code className="text-sm">{code}</code>
-                    </li>
-                ))}
-            </ul>
-        </section>
-    );
-}
-
-function Disabled() {
+function Disabled({ recoveryCodesWentWithIt }: { recoveryCodesWentWithIt: boolean }) {
     const t = useT();
     const form = useForm(REAUTH_DATA);
 
     return (
-        <form
-            onSubmit={(e: FormEvent<HTMLFormElement>) => {
-                e.preventDefault();
-                form.post('/member/config/mfa/enable');
-            }}
-        >
-            <div className="space-y-4">
-                <p className="text-sm text-foreground">{t('To continue, first confirm it is you.')}</p>
-                <ReauthFields
-                    idPrefix="mfa_enable"
-                    purpose="mfa-setup"
-                    data={form.data}
-                    errors={form.errors}
-                    onChange={form.setData}
-                    onResetSecondFactor={() => form.resetAndClearErrors('code', 'recovery_code')}
-                    onProved={() => form.clearErrors('current_password')}
-                    requiresSecondFactor={false}
-                    autoFocus
+        <div className="space-y-6">
+            {recoveryCodesWentWithIt && (
+                <RecoveryCodesNotice
+                    message={t('Removing the authenticator app made your recovery codes unusable as well.')}
+                    action={t('Create recovery codes')}
                 />
-                <FormActions>
-                    <Button type="submit" loading={form.processing}>
-                        {t('Set up two-factor authentication')}
-                    </Button>
-                </FormActions>
-            </div>
-        </form>
+            )}
+            <form
+                onSubmit={(e: FormEvent<HTMLFormElement>) => {
+                    e.preventDefault();
+                    form.post('/member/config/mfa/enable');
+                }}
+            >
+                <div className="space-y-4">
+                    <p className="text-sm text-foreground">{t('To continue, first confirm it is you.')}</p>
+                    <ReauthFields
+                        idPrefix="mfa_enable"
+                        purpose="mfa-setup"
+                        data={form.data}
+                        errors={form.errors}
+                        onChange={form.setData}
+                        onResetSecondFactor={() => form.resetAndClearErrors('code', 'recovery_code')}
+                        onProved={() => form.clearErrors('current_password')}
+                        requiresSecondFactor={false}
+                        autoFocus
+                    />
+                    <FormActions>
+                        <Button type="submit" loading={form.processing}>
+                            {t('Set up two-factor authentication')}
+                        </Button>
+                    </FormActions>
+                </div>
+            </form>
+        </div>
     );
 }
 
@@ -146,56 +123,13 @@ function Pending({ qrCode, secret, requiresPassword }: { qrCode: string; secret:
     );
 }
 
-function Enabled({ recoveryCodesCount, recoveryCodes }: { recoveryCodesCount: number; recoveryCodes?: string[] }) {
+function Enabled() {
     const t = useT();
-    const regenerate = useForm(REAUTH_DATA);
     const disable = useForm(REAUTH_DATA);
 
     return (
         <div className="space-y-6">
             <p className="text-sm text-foreground">{t('Two-factor authentication is enabled.')}</p>
-
-            {recoveryCodes ? (
-                <RecoveryCodes codes={recoveryCodes} />
-            ) : (
-                <p className="text-sm text-muted-foreground">
-                    {t('Unused recovery codes')}: {recoveryCodesCount}
-                </p>
-            )}
-
-            <div className="border-t border-border pt-5">
-                <FormSection
-                    title={t('Regenerate recovery codes')}
-                    headingLevel="h2"
-                    description={t('Regenerating replaces every unused recovery code with a fresh set.')}
-                >
-                    <form
-                        onSubmit={(e: FormEvent<HTMLFormElement>) => {
-                            e.preventDefault();
-                            regenerate.post('/member/config/mfa/recovery-codes');
-                        }}
-                        className="space-y-4"
-                    >
-                        <ReauthFields
-                            idPrefix="mfa_regen"
-                            purpose="mfa-recovery-codes"
-                            codeBesidePasskey
-                            data={regenerate.data}
-                            errors={regenerate.errors}
-                            onChange={regenerate.setData}
-                            onResetSecondFactor={() => regenerate.resetAndClearErrors('code', 'recovery_code')}
-                            onProved={() => regenerate.clearErrors('current_password')}
-                            requiresSecondFactor
-                            allowRecoveryCode={false}
-                        />
-                        <FormActions>
-                            <Button type="submit" variant="outline" loading={regenerate.processing}>
-                                {t('Regenerate recovery codes')}
-                            </Button>
-                        </FormActions>
-                    </form>
-                </FormSection>
-            </div>
 
             <div className="border-t border-border pt-5">
                 <FormSection
@@ -237,9 +171,9 @@ export default function ConfigMfa(props: Props) {
 
     return (
         <SettingsSubpage title={t('Two-factor authentication')}>
-            {props.state === 'disabled' && <Disabled />}
+            {props.state === 'disabled' && <Disabled recoveryCodesWentWithIt={props.recoveryCodesWentWithIt} />}
             {props.state === 'pending' && <Pending qrCode={props.qrCode} secret={props.secret} requiresPassword={props.requiresPassword} />}
-            {props.state === 'enabled' && <Enabled recoveryCodesCount={props.recoveryCodesCount} recoveryCodes={props.recoveryCodes} />}
+            {props.state === 'enabled' && <Enabled />}
         </SettingsSubpage>
     );
 }

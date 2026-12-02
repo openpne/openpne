@@ -61,3 +61,7 @@ export function morePhrase(t: Translate, count: number): string {
 export function passkeysPhrase(t: Translate, count: number): string {
     return count === 1 ? t('1 registered') : t(':count registered', { count });
 }
+
+export function recoveryCodesLeftPhrase(t: Translate, count: number): string {
+    return count === 1 ? t('1 code left') : t(':count codes left', { count });
+}

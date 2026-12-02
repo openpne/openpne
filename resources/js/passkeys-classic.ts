@@ -105,6 +105,14 @@ function boot(): void {
         for (const note of document.querySelectorAll<HTMLElement>('[data-passkey-unsupported]')) {
             note.hidden = false;
         }
+    } else {
+        // Shown by default, since without the script a passkey-only proof cannot be given either.
+        for (const note of document.querySelectorAll<HTMLElement>('[data-passkey-required]')) {
+            note.hidden = true;
+        }
+        for (const submit of document.querySelectorAll<HTMLElement>('[data-passkey-submit]')) {
+            submit.hidden = false;
+        }
     }
 }
 

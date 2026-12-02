@@ -28,6 +28,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Laravel\Fortify\Events\RecoveryCodeReplaced;
 use Laravel\Fortify\Fortify;
@@ -89,19 +91,56 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
         return $this->name;
     }
 
+    /** A passkey counts, being both factors at once (docs/internals/security.md, "Member passkeys"). */
+    public function holdsSecondFactor(): bool
+    {
+        return $this->hasEnabledTwoFactorAuthentication() || $this->passkeys()->exists();
+    }
+
+    /**
+     * An empty column reads as no codes, which Fortify would decrypt and throw on: a member holding
+     * only passkeys has none until they create some.
+     *
+     * @return list<string>
+     */
+    public function recoveryCodes(): array
+    {
+        return blank($this->two_factor_recovery_codes)
+            ? []
+            : json_decode(Fortify::currentEncrypter()->decrypt($this->two_factor_recovery_codes), true);
+    }
+
     /**
      * A used code is deleted rather than swapped for a fresh one as Fortify does by default
-     * (docs/internals/security.md, "Member two-factor authentication").
+     * (docs/internals/security.md, "Member two-factor authentication"). The set is re-read under
+     * the row lock and a code it no longer holds fails, so a set replaced or cleared meanwhile is
+     * never written back.
      *
      * @param  string  $code
      */
     public function replaceRecoveryCode($code): void
     {
-        $this->forceFill([
-            'two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt(json_encode(
-                array_values(array_diff($this->recoveryCodes(), [$code])),
-            )),
-        ])->save();
+        $stored = DB::transaction(function () use ($code): ?string {
+            $locked = static::whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+            $codes = $locked->recoveryCodes();
+            if (! collect($codes)->contains(fn (string $held): bool => hash_equals($held, (string) $code))) {
+                return null;
+            }
+
+            $locked->forceFill([
+                'two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt(json_encode(
+                    array_values(array_diff($codes, [$code])),
+                )),
+            ])->save();
+
+            return $locked->getAttribute('two_factor_recovery_codes');
+        });
+
+        if ($stored === null) {
+            throw ValidationException::withMessages(['recovery_code' => __('The provided two factor recovery code was invalid.')]);
+        }
+
+        $this->forceFill(['two_factor_recovery_codes' => $stored])->syncOriginalAttribute('two_factor_recovery_codes');
 
         RecoveryCodeReplaced::dispatch($this, $code);
     }

@@ -13,7 +13,7 @@ import { Heading } from '@/components/ui/heading';
 import { RadioCard } from '@/components/ui/radio-card';
 import { RadioPill } from '@/components/ui/radio-pill';
 import { type ColorMode, useColorMode } from '@/lib/color-mode';
-import { passkeysPhrase } from '@/lib/count-phrase';
+import { passkeysPhrase, recoveryCodesLeftPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 import { useDateFormat } from '@/lib/use-date-format';
 import type { PageProps } from '@/types';
@@ -38,6 +38,7 @@ interface ConfigForm {
     email: { value: string };
     passkeys: { count: number };
     mfa: { enabled: boolean };
+    recoveryCodes?: { count: number };
     locale: { value: string; options: Option[] };
     // Absent for a member the site neither offers AI accounts to nor has given one already.
     ai?: { count: number };
@@ -508,6 +509,19 @@ export default function MemberConfig() {
                         }
                     />
                 </GroupItem>
+                {form.recoveryCodes && (
+                    <GroupItem>
+                        <DetailRow
+                            title={t('Recovery codes')}
+                            value={form.recoveryCodes.count > 0 ? recoveryCodesLeftPhrase(t, form.recoveryCodes.count) : t('None')}
+                            action={
+                                <ActionLink href="/member/config/recovery-codes" variant="outline" size="sm">
+                                    {form.recoveryCodes.count > 0 ? t('Manage') : t('Create codes')}
+                                </ActionLink>
+                            }
+                        />
+                    </GroupItem>
+                )}
             </SettingsGroup>
 
             {/* Classic reaches these from its footer; Modern has no site-wide footer, so this is a

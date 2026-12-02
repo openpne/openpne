@@ -7,36 +7,42 @@ use App\Auth\Reauth\VerifiesReauthProof;
 use App\Models\Member;
 use App\Models\MfaResetRequest;
 use Illuminate\Support\Facades\DB;
-use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
+use Illuminate\Validation\ValidationException;
 
 /**
- * The live factor is re-confirmed against the locked row: a parallel disable would otherwise mint
- * codes for a factor that no longer exists. Nothing is revoked, since the factor itself is unchanged
+ * The second factor is re-confirmed against the locked row: a parallel removal would otherwise mint
+ * codes for a factor that no longer exists. Nothing is revoked, since no factor changes
  * (docs/internals/security.md, "Member two-factor authentication").
  */
 class RegenerateMemberRecoveryCodes
 {
-    use SyncsCallerInstance, VerifiesReauthProof;
+    use MintsRecoveryCodes, SyncsCallerInstance, VerifiesReauthProof;
 
-    public function __construct(private readonly GenerateNewRecoveryCodes $generate) {}
-
-    public function __invoke(Member $viewer, ReauthProof $proof): void
+    /** Returns the fingerprint of the codes it minted. */
+    public function __invoke(Member $viewer, ReauthProof $proof): string
     {
-        $fresh = DB::transaction(function () use ($viewer, $proof): Member {
+        [$fresh, $fingerprint] = DB::transaction(function () use ($viewer, $proof): array {
             $fresh = Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail();
 
-            abort_unless($fresh->hasEnabledTwoFactorAuthentication(), 403);
+            abort_unless($fresh->holdsSecondFactor(), 403);
+
+            // Without a TOTP factor the password path would prove one factor only.
+            if (! $fresh->hasEnabledTwoFactorAuthentication() && ! $proof->viaPasskey) {
+                throw ValidationException::withMessages(['current_password' => __('Please confirm it is you with a passkey.')]);
+            }
 
             $this->verifyReauthProof($fresh, $proof);
 
-            ($this->generate)($fresh);
+            $fingerprint = $this->mintRecoveryCodes($fresh);
 
-            // Regenerating proves current authenticator possession, so a lost-factor reset link is moot.
+            // Regenerating proves a second factor is held, so a lost-factor reset link is moot.
             MfaResetRequest::where('member_id', $fresh->getKey())->delete();
 
-            return $fresh;
+            return [$fresh, $fingerprint];
         });
 
         $this->syncCaller($viewer, $fresh);
+
+        return $fingerprint;
     }
 }

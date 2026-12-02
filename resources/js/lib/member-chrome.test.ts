@@ -329,6 +329,7 @@ const FORM_SCREENS: Record<string, Record<string, unknown>> = {
     'member/config/email': {},
     'member/config/password': {},
     'member/config/mfa': {},
+    'member/config/recovery-codes': {},
     'member/config/notifications': {},
     'member/config/withdrawal': {},
     // Full-page confirmations and an invitation: no draft to lose, but the same "finish it or leave"

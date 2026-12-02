@@ -5,13 +5,11 @@ namespace App\Features\Member;
 use App\Features\Member\Actions\ConfirmMemberMfa;
 use App\Features\Member\Actions\DisableMemberMfa;
 use App\Features\Member\Actions\EnableMemberMfa;
-use App\Features\Member\Actions\RegenerateMemberRecoveryCodes;
 use App\Features\Member\Serializers\MemberMfaSerializer;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Member\ConfirmMfaRequest;
 use App\Http\Requests\Member\DisableMfaRequest;
 use App\Http\Requests\Member\MfaManagementRequest;
-use App\Http\Requests\Member\RegenerateMfaRequest;
 use App\Notifications\Member\MfaDisabledNotification;
 use App\Notifications\Member\MfaEnabledNotification;
 use App\Support\SecurityLog;
@@ -42,7 +40,7 @@ class MemberMfaController extends Controller
         $viewer = $this->viewer();
 
         try {
-            $confirm($viewer, (string) $request->validated('code'), $request->session()->getId());
+            $fingerprint = $confirm($viewer, (string) $request->validated('code'), $request->session()->getId());
         } catch (ValidationException $e) {
             // Fortify raises the code failure in its `confirmTwoFactorAuthentication` bag; the
             // Action's own mismatch is already default-bag and passes through unchanged.
@@ -56,13 +54,22 @@ class MemberMfaController extends Controller
         }
 
         MfaSetupReauth::clear($request->session());
-        $request->session()->flash(MemberMfaSerializer::SHOW_RECOVERY_CODES, true);
+
+        $moves = $fingerprint !== null || $viewer->recoveryCodes() === [];
+        if ($fingerprint !== null) {
+            RecoveryCodesPage::reveal($request->session(), $fingerprint);
+        }
+        if ($moves) {
+            RecoveryCodesPage::arriveFromConfirm($request->session());
+        }
 
         // Logged before the fallible enqueue, which must not suppress the audit record.
         SecurityLog::event('mfa.enabled', ['guard' => 'member', 'member_id' => $viewer->getKey()]);
         $viewer->notify(new MfaEnabledNotification($viewer->locale ?? app()->getLocale()));
 
-        return $this->mfaRedirect($request, __('Two-factor authentication is now enabled.'));
+        $status = __('Two-factor authentication is now enabled.');
+
+        return $moves ? RecoveryCodesPage::redirect($request)->with('status', $status) : $this->mfaRedirect($request, $status);
     }
 
     public function disable(DisableMfaRequest $request, DisableMemberMfa $disable): RedirectResponse
@@ -73,8 +80,6 @@ class MemberMfaController extends Controller
 
         MfaSetupReauth::clear($request->session());
 
-        // A cancelled set-up lands back on the set-up screen; a disabled live factor lands on the hub,
-        // since the detail page's disabled state reads as a restart.
         if (! $wasEnabled) {
             return $this->mfaRedirect($request);
         }
@@ -84,25 +89,20 @@ class MemberMfaController extends Controller
         $viewer->notify(new MfaDisabledNotification($viewer->locale ?? app()->getLocale()));
 
         $status = __('Two-factor authentication has been disabled.');
-        if (SurfaceResolver::resolve($request, 'member') === SurfaceResolver::CLASSIC) {
-            return redirect()->route('member.config', ['category' => MemberConfigCategory::Mfa->value])
-                ->with('status', $status);
+
+        // The codes went with the factor, so a member a passkey still protects is told where to make new ones.
+        $factorRemains = $viewer->holdsSecondFactor();
+        if ($factorRemains) {
+            RecoveryCodesPage::noticeAfterRemoval($request->session(), 'unusable');
+        }
+
+        // Modern's detail page in its disabled state reads as a restart, so without that notice to
+        // carry the member lands on the hub.
+        if ($factorRemains || SurfaceResolver::resolve($request, 'member') === SurfaceResolver::CLASSIC) {
+            return $this->mfaRedirect($request, $status);
         }
 
         return redirect()->route('member.config')->with('status', $status);
-    }
-
-    public function regenerate(RegenerateMfaRequest $request, RegenerateMemberRecoveryCodes $regenerate): RedirectResponse
-    {
-        $viewer = $this->viewer();
-
-        $regenerate($viewer, $request->reauthProof());
-
-        SecurityLog::event('mfa.recovery_codes_regenerated', ['guard' => 'member', 'member_id' => $viewer->getKey()]);
-
-        $request->session()->flash(MemberMfaSerializer::SHOW_RECOVERY_CODES, true);
-
-        return $this->mfaRedirect($request);
     }
 
     private function mfaRedirect(Request $request, ?string $status = null): RedirectResponse

@@ -28,7 +28,12 @@ class EnableMemberMfa
             // Mutate the LOCKED row: Fortify's action re-checks the state of the model it is
             // handed, so a stale instance would let it silently no-op while the caller reports
             // success — the exact split the lock exists to prevent.
+            $codes = $fresh->getAttribute('two_factor_recovery_codes');
             ($this->enable)($fresh);
+
+            // Fortify mints codes here, but only a first second factor, once confirmed or registered,
+            // mints them (docs/internals/security.md, "Member two-factor authentication").
+            $fresh->forceFill(['two_factor_recovery_codes' => $codes])->save();
 
             // A reset link must never survive a change in the factor's lifecycle
             // (docs/internals/security.md, "Member two-factor authentication").

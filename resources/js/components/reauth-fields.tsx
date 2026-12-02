@@ -50,6 +50,8 @@ interface Props {
     allowRecoveryCode?: boolean;
     /** Where the operation's own demand is a TOTP code, which stays asked for after a passkey. */
     codeBesidePasskey?: boolean;
+    /** Where the password would prove only one factor, so a passkey is the whole proof and no password field is shown. */
+    passkeyOnly?: boolean;
     /** For a form the browser submits itself: the fields carry their names. */
     native?: boolean;
     passwordHelp?: string;
@@ -68,6 +70,7 @@ export function ReauthFields({
     requiresSecondFactor,
     allowRecoveryCode = true,
     codeBesidePasskey = false,
+    passkeyOnly = false,
     native = false,
     passwordHelp,
     codeHelp,
@@ -127,6 +130,26 @@ export function ReauthFields({
                     </Field>
                 )}
             </>
+        );
+    }
+
+    if (passkeyOnly) {
+        if (!Passkeys.isSupported()) {
+            return <p className="text-sm text-foreground">{t('This device cannot use passkeys. Please use a device that can.')}</p>;
+        }
+
+        return (
+            <div className="space-y-2">
+                <Button type="button" variant="outline" loading={proving} onClick={() => void proveWithPasskey()}>
+                    <KeyRound className="size-4" aria-hidden />
+                    {t('Confirm with a passkey')}
+                </Button>
+                {(passkeyFailure ?? errors.current_password) && (
+                    <p className="text-sm text-destructive" role="alert">
+                        {passkeyFailure ?? errors.current_password}
+                    </p>
+                )}
+            </div>
         );
     }
 

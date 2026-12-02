@@ -1,0 +1,602 @@
+<?php
+
+namespace Tests\Feature\Member;
+
+use App\Auth\Reauth\PasskeyProof;
+use App\Auth\Reauth\ReauthPurpose;
+use App\Features\Member\MemberConfigCategory;
+use App\Models\Member;
+use Illuminate\Database\Events\TransactionBeginning;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Vite;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
+use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
+use Laravel\Fortify\Fortify;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PragmaRX\Google2FA\Google2FA;
+use Tests\Support\FakeAuthenticator;
+use Tests\TestCase;
+
+class MemberRecoveryCodesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Notification::fake();
+    }
+
+    /** @return array<string, array{string}> */
+    public static function surfaces(): array
+    {
+        return ['classic' => ['classic'], 'modern' => ['modern']];
+    }
+
+    private function useSurface(string $surface): void
+    {
+        config(['openpne.surface_mode' => $surface === 'classic' ? 'classic_only' : 'modern_only']);
+    }
+
+    private function recoveryPage(string $surface): string
+    {
+        return $surface === 'classic' ? '/member/config?category=recoveryCodes' : '/member/config/recovery-codes';
+    }
+
+    private function passkeysPage(string $surface): string
+    {
+        return $surface === 'classic' ? '/member/config?category=passkey' : '/member/config/passkeys';
+    }
+
+    private function mfaPage(string $surface): string
+    {
+        return $surface === 'classic' ? '/member/config?category=mfa' : '/member/config/mfa';
+    }
+
+    private function otp(Member $member): string
+    {
+        return app(Google2FA::class)->getCurrentOtp(decrypt($member->fresh()->two_factor_secret));
+    }
+
+    private function withPasskey(Member $member): Member
+    {
+        $member->passkeys()->create(['name' => 'phone', 'credential_id' => Str::random(20), 'credential' => []]);
+
+        return $member->fresh();
+    }
+
+    /** @return list<string> */
+    private function mintCodes(Member $member): array
+    {
+        app(GenerateNewRecoveryCodes::class)($member);
+
+        return $member->fresh()->recoveryCodes();
+    }
+
+    private function withConfirmedTotp(Member $member): Member
+    {
+        app(EnableTwoFactorAuthentication::class)($member, force: true);
+        $member->fresh()->forceFill(['two_factor_confirmed_at' => now()])->save();
+
+        return $member->fresh();
+    }
+
+    private function startTotp(Member $member): void
+    {
+        $this->actingAs($member)->post('/member/config/mfa/enable', ['current_password' => 'password'])->assertSessionHasNoErrors();
+    }
+
+    private function registerPasskey(Member $member): void
+    {
+        $proof = ['current_password' => 'password'] + ($member->hasEnabledTwoFactorAuthentication() ? ['code' => $this->otp($member)] : []);
+        $this->actingAs($member)->post('/member/config/passkeys/reauth', $proof)->assertSessionHasNoErrors();
+        $options = $this->getJson('/member/config/passkeys/options')->assertOk()->json('options');
+        $this->postJson('/member/config/passkeys', ['credential' => FakeAuthenticator::forApp()->attest($options)])->assertOk();
+    }
+
+    private function proveWithPasskey(Member $member): void
+    {
+        PasskeyProof::issue(app('session.store'), $member, ReauthPurpose::MfaRecoveryCodes);
+    }
+
+    /** @param  list<string>  $codes */
+    private function assertShowsCodes(string $surface, TestResponse $response, array $codes): void
+    {
+        $this->assertCount(8, $codes);
+        $response->assertOk()->assertHeader('Cache-Control', 'no-store, no-transform, private');
+
+        if ($surface === 'classic') {
+            $response->assertSee($codes[0], false)->assertSee($codes[7], false)
+                ->assertDontSee(route('member.config.mfa.recovery'), false);
+        } else {
+            $response->assertInertia(fn (Assert $page) => $page
+                ->component('member/config/recovery-codes')
+                ->hasFlash('recoveryCodes', $codes)
+                ->missing('recoveryCodes')
+                ->missing('codes'));
+        }
+
+        $this->assertStringNotContainsString($codes[0], serialize(session()->all()));
+    }
+
+    private function recordViteEntries(): object
+    {
+        $vite = new class(app(Vite::class))
+        {
+            /** @var list<string> */
+            public array $entries = [];
+
+            public function __construct(private readonly object $inner) {}
+
+            public function __invoke(string|array $entrypoints, ?string $buildDirectory = null): mixed
+            {
+                array_push($this->entries, ...(array) $entrypoints);
+
+                return ($this->inner)($entrypoints, $buildDirectory);
+            }
+
+            /** @param  array<int, mixed>  $parameters */
+            public function __call(string $method, array $parameters): mixed
+            {
+                return $this->inner->{$method}(...$parameters);
+            }
+
+            public function __toString(): string
+            {
+                return (string) $this->inner;
+            }
+        };
+        $this->swap(Vite::class, $vite);
+
+        return $vite;
+    }
+
+    private function assertBackTo(string $surface, TestResponse $response, string $from, string $label): void
+    {
+        if ($surface === 'classic') {
+            $category = $from === 'mfa' ? MemberConfigCategory::Mfa : MemberConfigCategory::Passkey;
+            $response->assertSee('<a href="'.e(route('member.config', ['category' => $category->value])).'">'.e($label).'</a>', false);
+        } else {
+            $response->assertInertia(fn (Assert $page) => $page->where('arrivedFrom', $from));
+        }
+    }
+
+    /** @param  list<string>  $codes */
+    private function assertShowsNoCodes(TestResponse $response, array $codes): void
+    {
+        $response->assertOk();
+        foreach ($codes as $code) {
+            $this->assertStringNotContainsString($code, $response->getContent());
+        }
+        $this->assertStringNotContainsString('recoveryCodes":[', $response->getContent());
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_the_first_second_factor_confirmed_shows_new_codes_once_on_the_recovery_page(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = Member::factory()->create();
+        $this->startTotp($member);
+
+        $this->post('/member/config/mfa/confirm', ['code' => $this->otp($member)])
+            ->assertRedirect($this->recoveryPage($surface))
+            ->assertSessionHas('status');
+        $codes = $member->fresh()->recoveryCodes();
+        $this->assertStringNotContainsString($codes[0], serialize(session()->all()));
+
+        $vite = $this->recordViteEntries();
+        $shown = $this->get($this->recoveryPage($surface));
+        $this->assertShowsCodes($surface, $shown, $codes);
+        $this->assertBackTo($surface, $shown, 'mfa', __('Back to two-factor authentication'));
+        if ($surface === 'classic') {
+            $this->assertContains('resources/js/recovery-codes-classic.ts', $vite->entries);
+        }
+        $this->assertShowsNoCodes($this->get($this->recoveryPage($surface)), $codes);
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_the_first_passkey_moves_its_page_to_the_recovery_page_once(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = Member::factory()->create();
+        $this->registerPasskey($member);
+        $codes = $member->fresh()->recoveryCodes();
+
+        $this->get($this->passkeysPage($surface))
+            ->assertRedirect($this->recoveryPage($surface))
+            ->assertSessionHas('status', __('The passkey has been registered. Two-factor authentication is now on.'));
+        $shown = $this->get($this->recoveryPage($surface));
+        $this->assertShowsCodes($surface, $shown, $codes);
+        $this->assertBackTo($surface, $shown, 'passkey', __('Back to passkeys'));
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_only_the_load_right_after_the_registration_moves(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = Member::factory()->create();
+        $this->registerPasskey($member);
+
+        $this->get($this->passkeysPage($surface))->assertRedirect($this->recoveryPage($surface));
+        $this->assertShowsNoCodes($this->get($this->passkeysPage($surface)), $member->fresh()->recoveryCodes());
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_a_passkey_added_beside_a_totp_holding_codes_mints_nothing_and_stays(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = $this->withConfirmedTotp(Member::factory()->create());
+        $codes = $member->recoveryCodes();
+        $this->registerPasskey($member);
+
+        $this->assertSame($codes, $member->fresh()->recoveryCodes());
+        $this->assertShowsNoCodes($this->get($this->passkeysPage($surface)), $codes);
+        $this->assertShowsNoCodes($this->get($this->recoveryPage($surface)), $codes);
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_a_totp_confirmed_beside_a_passkey_holding_codes_mints_nothing_and_stays(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = $this->withPasskey(Member::factory()->create());
+        $codes = $this->mintCodes($member);
+        $this->startTotp($member);
+
+        $this->post('/member/config/mfa/confirm', ['code' => $this->otp($member)])->assertRedirect($this->mfaPage($surface));
+
+        $this->assertSame($codes, $member->fresh()->recoveryCodes());
+        $this->assertShowsNoCodes($this->get($this->recoveryPage($surface)), $codes);
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_a_totp_confirmed_beside_a_passkey_without_codes_moves_to_the_create_form(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = $this->withPasskey(Member::factory()->create());
+        $this->startTotp($member);
+
+        $this->post('/member/config/mfa/confirm', ['code' => $this->otp($member)])->assertRedirect($this->recoveryPage($surface));
+        $this->assertNull($member->fresh()->two_factor_recovery_codes);
+
+        $response = $this->get($this->recoveryPage($surface))->assertOk();
+        if ($surface === 'classic') {
+            $response->assertSee(__('Create recovery codes'))->assertSee(__('Enter the next code your authenticator app shows.'));
+        } else {
+            $response->assertInertia(fn (Assert $page) => $page
+                ->where('count', 0)->where('hasTotp', true)->where('hasPasskey', true)->where('arrivedFrom', 'mfa')
+                ->missingFlash('recoveryCodes'));
+        }
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_a_passkey_added_beside_a_totp_whose_codes_are_spent_moves_to_the_create_form(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = $this->withConfirmedTotp(Member::factory()->create());
+        $member->forceFill(['two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt(json_encode([]))])->save();
+        $this->registerPasskey($member);
+
+        $this->assertSame([], $member->fresh()->recoveryCodes());
+        $this->get($this->passkeysPage($surface))
+            ->assertRedirect($this->recoveryPage($surface))
+            ->assertSessionHas('status', __('The passkey has been registered.'));
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_the_form_reads_create_or_create_new_by_the_count(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = $this->withPasskey(Member::factory()->create());
+
+        $none = $this->actingAs($member)->get($this->recoveryPage($surface))->assertOk();
+        $this->mintCodes($member);
+        $some = $this->actingAs($member->fresh())->get($this->recoveryPage($surface))->assertOk();
+
+        if ($surface === 'classic') {
+            $none->assertSee(__('Create recovery codes'))->assertDontSee(__('Create new recovery codes'));
+            $some->assertSee(__('Create new recovery codes'))->assertSee(__(':count codes left', ['count' => 8]));
+        } else {
+            $none->assertInertia(fn (Assert $page) => $page->where('count', 0));
+            $some->assertInertia(fn (Assert $page) => $page->where('count', 8));
+        }
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_a_member_without_a_second_factor_has_no_row_and_no_form(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = Member::factory()->create();
+
+        $page = $this->actingAs($member)->get($this->recoveryPage($surface))->assertOk();
+        if ($surface === 'classic') {
+            $page->assertSee(__('Recovery codes come with a passkey or an authenticator app. Set one up first.'))
+                ->assertDontSee(route('member.config.mfa.recovery'), false);
+            $this->get('/member/config?category=mfa')->assertDontSee('category=recoveryCodes', false);
+            $this->actingAs($this->withPasskey($member))->get('/member/config?category=mfa')->assertSee('category=recoveryCodes', false);
+        } else {
+            $page->assertInertia(fn (Assert $p) => $p->where('hasTotp', false)->where('hasPasskey', false));
+            $this->get('/member/config')->assertInertia(fn (Assert $p) => $p->missing('form.recoveryCodes'));
+            $this->actingAs($this->withPasskey($member))->get('/member/config')
+                ->assertInertia(fn (Assert $p) => $p->where('form.recoveryCodes.count', 0));
+        }
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_a_passkey_only_member_cannot_make_codes_with_the_password_alone(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = $this->withPasskey(Member::factory()->create());
+
+        $this->actingAs($member)
+            ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password'])
+            ->assertSessionHasErrors(['current_password' => __('Please confirm it is you with a passkey.')]);
+        $this->assertNull($member->fresh()->two_factor_recovery_codes);
+
+        $this->actingAs($member)
+            ->post('/member/config/mfa/recovery-codes')
+            ->assertSessionHasErrors(['current_password' => __('Please confirm it is you with a passkey.')]);
+        $this->assertNull($member->fresh()->two_factor_recovery_codes);
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_a_passkey_only_member_makes_codes_with_a_passkey(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = $this->withPasskey(Member::factory()->create());
+        $this->actingAs($member);
+        $this->proveWithPasskey($member);
+
+        if ($surface === 'classic') {
+            $this->get($this->recoveryPage($surface))->assertSee('data-passkey-submit hidden', false);
+        }
+
+        $this->post('/member/config/mfa/recovery-codes')->assertRedirect($this->recoveryPage($surface));
+
+        $codes = $member->fresh()->recoveryCodes();
+        $shown = $this->get($this->recoveryPage($surface));
+        $this->assertShowsCodes($surface, $shown, $codes);
+        if ($surface === 'classic') {
+            $shown->assertSee('<a href="'.e(route('member.config', ['category' => 'recoveryCodes'])).'">'.e(__('Done')).'</a>', false);
+        }
+        if ($surface === 'modern') {
+            $this->get('/member/config')->assertInertia(fn (Assert $p) => $p->where('form.recoveryCodes.count', 8));
+        }
+    }
+
+    public function test_a_totp_confirmed_while_the_request_was_built_stops_a_passkey_only_proof(): void
+    {
+        $member = $this->withPasskey(Member::factory()->create());
+        $this->actingAs($member);
+        $this->proveWithPasskey($member);
+        $this->withConfirmedTotp(Member::find($member->getKey()));
+        $codes = $member->fresh()->recoveryCodes();
+
+        $this->post('/member/config/mfa/recovery-codes')->assertSessionHasErrors('current_password');
+
+        $this->assertSame($codes, $member->fresh()->recoveryCodes());
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_a_failed_step_up_reveals_nothing(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = $this->withConfirmedTotp(Member::factory()->create());
+        $codes = $member->recoveryCodes();
+
+        $this->actingAs($member)
+            ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => '000000'])
+            ->assertSessionHasErrors('code');
+
+        $this->assertSame($codes, $member->fresh()->recoveryCodes());
+        $this->assertShowsNoCodes($this->get($this->recoveryPage($surface)), $codes);
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_new_codes_show_only_on_the_recovery_page(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = $this->withPasskey($this->withConfirmedTotp(Member::factory()->create()));
+
+        $this->actingAs($member)
+            ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => $this->otp($member)])
+            ->assertRedirect($this->recoveryPage($surface));
+        $codes = $member->fresh()->recoveryCodes();
+
+        $this->assertShowsNoCodes($this->get($this->mfaPage($surface)), $codes);
+        $this->assertShowsNoCodes($this->get($this->passkeysPage($surface)), $codes);
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_codes_replaced_after_they_were_made_are_not_shown(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = $this->withConfirmedTotp(Member::factory()->create());
+
+        $this->actingAs($member)
+            ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => $this->otp($member)])
+            ->assertRedirect($this->recoveryPage($surface));
+        $shown = $member->fresh()->recoveryCodes();
+        $replaced = $this->mintCodes($member->fresh());
+
+        // A real request reads the member afresh, which the guard's cached test instance would not.
+        $this->actingAs($member->fresh());
+        $this->assertShowsNoCodes($this->get($this->recoveryPage($surface)), [...$shown, ...$replaced]);
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_a_session_carrying_only_the_former_marker_shows_no_codes(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = $this->withConfirmedTotp(Member::factory()->create());
+
+        $this->actingAs($member)->withSession(['mfa.show_recovery_codes' => true]);
+
+        $this->assertShowsNoCodes($this->get($this->recoveryPage($surface)), $member->recoveryCodes());
+        $this->assertShowsNoCodes($this->get($this->mfaPage($surface)), $member->recoveryCodes());
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_removing_a_passkey_while_codes_and_a_factor_remain_suggests_new_codes(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = $this->withPasskey($this->withPasskey(Member::factory()->create()));
+        $codes = $this->mintCodes($member);
+
+        $this->actingAs($member)
+            ->delete('/member/config/passkeys/'.$member->passkeys()->first()->getKey(), ['current_password' => 'password'])
+            ->assertRedirect($this->passkeysPage($surface));
+
+        $this->assertSame($codes, $member->fresh()->recoveryCodes());
+        $page = $this->get($this->passkeysPage($surface))->assertOk();
+        if ($surface === 'classic') {
+            $page->assertSee(__('If you did not remove it yourself, create new recovery codes as well.'));
+        } else {
+            $page->assertInertia(fn (Assert $p) => $p->where('remakeRecoveryCodes', true));
+        }
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_removing_the_last_factor_drops_the_codes_without_a_suggestion(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = $this->withPasskey(Member::factory()->create());
+        $this->mintCodes($member);
+
+        $this->actingAs($member)
+            ->delete('/member/config/passkeys/'.$member->passkeys()->first()->getKey(), ['current_password' => 'password'])
+            ->assertRedirect($this->passkeysPage($surface));
+
+        $this->assertNull($member->fresh()->two_factor_recovery_codes);
+        $page = $this->get($this->passkeysPage($surface))->assertOk();
+        if ($surface === 'classic') {
+            $page->assertDontSee(__('If you did not remove it yourself, create new recovery codes as well.'));
+        } else {
+            $page->assertInertia(fn (Assert $p) => $p->where('remakeRecoveryCodes', false));
+        }
+    }
+
+    public function test_removing_a_passkey_beside_a_totp_keeps_the_codes(): void
+    {
+        $member = $this->withPasskey($this->withConfirmedTotp(Member::factory()->create()));
+        $codes = $member->recoveryCodes();
+
+        $this->actingAs($member)
+            ->delete('/member/config/passkeys/'.$member->passkeys()->first()->getKey(), ['current_password' => 'password', 'code' => $this->otp($member)])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($codes, $member->fresh()->recoveryCodes());
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_disabling_totp_beside_a_passkey_drops_the_codes_and_says_so(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = $this->withPasskey($this->withConfirmedTotp(Member::factory()->create()));
+
+        $this->actingAs($member)
+            ->post('/member/config/mfa/disable', ['current_password' => 'password', 'code' => $this->otp($member)])
+            ->assertRedirect($this->mfaPage($surface));
+
+        $this->assertNull($member->fresh()->two_factor_recovery_codes);
+        $page = $this->get($this->mfaPage($surface))->assertOk();
+        if ($surface === 'classic') {
+            $page->assertSee(__('Removing the authenticator app made your recovery codes unusable as well.'))
+                ->assertSee('category=recoveryCodes', false)
+                ->assertDontSee(__('If you did not remove it yourself, create new recovery codes as well.'));
+        } else {
+            $page->assertInertia(fn (Assert $p) => $p->where('state', 'disabled')->where('recoveryCodesWentWithIt', true));
+        }
+    }
+
+    public function test_disabling_the_only_factor_says_nothing_about_codes(): void
+    {
+        $member = $this->withConfirmedTotp(Member::factory()->create());
+
+        $this->actingAs($member)
+            ->post('/member/config/mfa/disable', ['current_password' => 'password', 'code' => $this->otp($member)])
+            ->assertRedirect('/member/config?category=mfa');
+
+        $this->get('/member/config?category=mfa')->assertDontSee(__('Removing the authenticator app made your recovery codes unusable as well.'));
+    }
+
+    /** @return array<string, array{\Closure(): (string|null)}> */
+    public static function storedColumns(): array
+    {
+        return [
+            'codes' => [fn (): string => Fortify::currentEncrypter()->encrypt(json_encode(['aaaaa-bbbbb']))],
+            'none' => [fn (): ?string => null],
+            'spent' => [fn (): string => Fortify::currentEncrypter()->encrypt(json_encode([]))],
+        ];
+    }
+
+    /** @param  \Closure(): (string|null)  $column */
+    #[DataProvider('storedColumns')]
+    public function test_starting_and_cancelling_totp_leaves_a_passkey_holders_codes_alone(\Closure $column): void
+    {
+        $member = $this->withPasskey(Member::factory()->create());
+        $member->forceFill(['two_factor_recovery_codes' => $column()])->save();
+        $before = $member->fresh()->recoveryCodes();
+
+        $this->startTotp($member);
+        $this->assertSame($before, $member->fresh()->recoveryCodes());
+
+        $this->post('/member/config/mfa/disable')->assertSessionHasNoErrors();
+        $this->assertNull($member->fresh()->two_factor_secret);
+        $this->assertSame($before, $member->fresh()->recoveryCodes());
+    }
+
+    public function test_starting_and_cancelling_totp_leaves_a_first_timer_without_codes(): void
+    {
+        $member = Member::factory()->create();
+
+        $this->startTotp($member);
+        $this->assertNull($member->fresh()->two_factor_recovery_codes);
+
+        $this->post('/member/config/mfa/disable')->assertSessionHasNoErrors();
+        $this->assertNull($member->fresh()->two_factor_recovery_codes);
+    }
+
+    public function test_a_passkey_registered_while_a_confirm_waits_for_the_lock_stops_the_mint(): void
+    {
+        $member = Member::factory()->create();
+        $this->startTotp($member);
+        $otp = $this->otp($member);
+        $this->interleaveAtTheNextTransaction(fn () => $this->withPasskey($member));
+
+        $this->post('/member/config/mfa/confirm', ['code' => $otp])->assertSessionHasNoErrors();
+
+        $this->assertNotNull($member->fresh()->two_factor_confirmed_at);
+        $this->assertNull($member->fresh()->two_factor_recovery_codes);
+    }
+
+    public function test_a_passkey_registered_by_another_request_first_keeps_the_codes_it_made(): void
+    {
+        $member = Member::factory()->create();
+        $this->actingAs($member)->post('/member/config/passkeys/reauth', ['current_password' => 'password'])->assertSessionHasNoErrors();
+        $credential = FakeAuthenticator::forApp()->attest($this->getJson('/member/config/passkeys/options')->assertOk()->json('options'));
+        $theirs = Fortify::currentEncrypter()->encrypt(json_encode(['aaaaa-bbbbb']));
+        $this->interleaveAtTheNextTransaction(fn () => $this->withPasskey($member)->forceFill(['two_factor_recovery_codes' => $theirs])->save());
+
+        $this->postJson('/member/config/passkeys', ['credential' => $credential])->assertOk();
+
+        $this->assertSame(2, $member->passkeys()->count());
+        $this->assertSame(['aaaaa-bbbbb'], $member->fresh()->recoveryCodes());
+    }
+
+    /** Stands in for another request that commits just before the request under test takes the row lock. */
+    private function interleaveAtTheNextTransaction(\Closure $concurrent): void
+    {
+        $fired = false;
+        Event::listen(TransactionBeginning::class, function () use ($concurrent, &$fired) {
+            if (! $fired) {
+                $fired = true;
+                $concurrent();
+            }
+        });
+    }
+}
