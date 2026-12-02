@@ -14,6 +14,7 @@ use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Concerns\RecordsViteEntries;
 use Tests\TestCase;
@@ -179,12 +180,16 @@ class MemberStepUpSecondFactorTest extends TestCase
             : $page->assertDontSee(__('Enter one of the recovery codes you saved. Each code works once.'));
     }
 
-    public function test_a_classic_step_up_form_loads_the_script_that_posts_it_once(): void
+    /** A passkey holder's recovery-code form renders the passkey-only row alone. */
+    #[TestWith(['password', false])]
+    #[TestWith(['recoveryCodes', true])]
+    public function test_a_classic_step_up_form_loads_the_script_that_posts_it_once(string $category, bool $holdsPasskey): void
     {
         config(['openpne.surface_mode' => 'classic_only']);
         $vite = $this->recordViteEntries();
 
-        $this->actingAs(Member::factory()->create())->get('/member/config?category=password')->assertOk()
+        $this->actingAs($holdsPasskey ? $this->passkeyHolder() : Member::factory()->create())
+            ->get('/member/config?category='.$category)->assertOk()
             ->assertSee('<tr data-reauth-once>', false);
 
         $this->assertContains('resources/js/reauth-submit-once-classic.ts', $vite->entries);

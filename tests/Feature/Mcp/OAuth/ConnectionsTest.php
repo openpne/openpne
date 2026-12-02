@@ -14,9 +14,12 @@ use Laravel\Passport\Client;
 use Laravel\Passport\Passport;
 use Laravel\Passport\Token;
 use PHPUnit\Framework\Attributes\TestWith;
+use Tests\Concerns\RecordsViteEntries;
 
 class ConnectionsTest extends OAuthTestCase
 {
+    use RecordsViteEntries;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -175,10 +178,12 @@ class ConnectionsTest extends OAuthTestCase
             $viewer->passkeys()->create(['name' => 'phone', 'credential_id' => Str::random(20), 'credential' => []]);
         }
         $this->grant($viewer);
+        $vite = $this->recordViteEntries();
 
         $page = $this->actingAs($viewer, 'member')->get('/member/config?category=ai')
             ->assertSee('autocomplete="current-password" data-reauth-once>', false);
 
+        $this->assertContains('resources/js/reauth-submit-once-classic.ts', $vite->entries);
         $holdsPasskey
             ? $page->assertSee('id="connection_0_recovery_code"', false)
             : $page->assertDontSee('id="connection_0_recovery_code"', false);

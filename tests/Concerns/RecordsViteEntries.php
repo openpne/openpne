@@ -6,7 +6,6 @@ use Illuminate\Foundation\Vite;
 
 trait RecordsViteEntries
 {
-    /** Wraps the faked Vite so a test can read which entries a page asked for. */
     private function recordViteEntries(): object
     {
         $vite = new class(app(Vite::class))
