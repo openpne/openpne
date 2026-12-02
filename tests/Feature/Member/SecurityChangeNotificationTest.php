@@ -136,7 +136,7 @@ class SecurityChangeNotificationTest extends TestCase
         $this->assertSame((string) $member->getKey(), $this->assertOneSecurityEvent('passkey.registered')['member_id']);
 
         $passkey = Passkey::where('credential_id', $authenticator->credentialId())->firstOrFail();
-        $this->actingAs($member)->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password']);
+        $this->actingAs($member)->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password', 'recovery_code' => $member->fresh()->recoveryCodes()[0]]);
 
         Notification::assertSentTo($member, PasskeyRemovedNotification::class, fn ($n, array $channels) => $channels === ['mail']);
         $this->assertSame((string) $member->getKey(), $this->assertOneSecurityEvent('passkey.removed')['member_id']);

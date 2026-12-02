@@ -16,6 +16,7 @@ use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
+use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Passkeys\Passkey;
 use Laravel\Passport\Client;
 use Laravel\Passport\Passport;
@@ -46,6 +47,14 @@ class ReauthCoverageTest extends OAuthTestCase
         }
 
         return $member->fresh();
+    }
+
+    /** @return list<string> */
+    private function recoveryCodes(Member $member): array
+    {
+        app(GenerateNewRecoveryCodes::class)($member);
+
+        return $member->fresh()->recoveryCodes();
     }
 
     private function otp(Member $member): string
@@ -161,6 +170,19 @@ class ReauthCoverageTest extends OAuthTestCase
         );
     }
 
+    /**
+     * Setting up and cancelling TOTP need its state, and new recovery codes on the password take a TOTP code.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function passkeyHolderOperations(): array
+    {
+        return array_map(
+            fn (array $row): array => [$row[0]],
+            array_diff_key(self::operations(), ['mfa confirm' => 0, 'mfa disable' => 0, 'recovery codes' => 0]),
+        );
+    }
+
     /** @return array<string, array{string, class-string}> */
     public static function windowedOperations(): array
     {
@@ -183,8 +205,32 @@ class ReauthCoverageTest extends OAuthTestCase
         $this->{$method}($uri, $form + ['current_password' => 'wrong-password'])->assertSessionHasErrors('current_password');
 
         [$method, $uri, $form] = $this->operation($key, $member);
-        $proof = ['current_password' => 'password'] + ($factor === 'confirmed' ? ['code' => $this->otp($member)] : []);
+        $proof = ['current_password' => 'password'] + match (true) {
+            $factor === 'confirmed' => ['code' => $this->otp($member)],
+            // Removing a passkey needs one to exist, which makes it the member's second factor.
+            $key === 'passkey remove' => ['recovery_code' => $this->recoveryCodes($member)[0]],
+            default => [],
+        };
         $this->{$method}($uri, $form + $proof)->assertSessionHasNoErrors()->assertRedirect();
+    }
+
+    #[DataProvider('passkeyHolderOperations')]
+    public function test_a_held_passkey_is_asked_for_beside_the_password_as_a_recovery_code(string $key): void
+    {
+        $member = $this->member('none');
+        $member->passkeys()->create(['name' => 'phone', 'credential_id' => Str::random(20), 'credential' => []]);
+        $codes = $this->recoveryCodes($member);
+
+        [$method, $uri, $form] = $this->operation($key, $member);
+        $this->{$method}($uri, $form + ['current_password' => 'password'])->assertSessionHasErrors('recovery_code');
+
+        [$method, $uri, $form] = $this->operation($key, $member);
+        $this->{$method}($uri, $form + ['current_password' => 'password', 'recovery_code' => 'aaaaa-bbbbb'])->assertSessionHasErrors('recovery_code');
+
+        [$method, $uri, $form] = $this->operation($key, $member);
+        $this->{$method}($uri, $form + ['current_password' => 'password', 'recovery_code' => $codes[0]])->assertSessionHasNoErrors()->assertRedirect();
+        // A withdrawal takes the member row, and the codes with it.
+        $this->assertNotContains($codes[0], $member->fresh()?->recoveryCodes() ?? []);
     }
 
     #[DataProvider('secondFactorOperations')]
