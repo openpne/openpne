@@ -41,7 +41,7 @@ trait VerifiesReauthProof
             $this->spendRecoveryCode($locked, (string) $proof->recoveryCode);
         }
 
-        // After the commit, so a rolled-back proof keeps the id; migrate keeps the CSRF token the member's other tabs submit.
+        // After the commit, so a rolled-back proof keeps the id.
         DB::afterCommit(fn () => session()->migrate(true));
     }
 

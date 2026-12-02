@@ -177,7 +177,7 @@ keeps the member password rule and a raw password check out of every other file.
 
 - **The proof is the account password, plus the second factor when the member holds one**: with a
   confirmed TOTP factor, a current code or an unused recovery code; with passkeys alone, an unused
-  recovery code, since the TOTP secret is never read for a member whose factor is not live.
+  recovery code.
 - **A passkey stands in for both**, except for new recovery codes: a TOTP holder still gives a TOTP
   code whichever way they proved themselves, and a member without one proves with a passkey only,
   since the password alone would prove one factor.
@@ -197,14 +197,17 @@ keeps the member password rule and a raw password check out of every other file.
 - **A TOTP code is verified once per request**, since the replay cache refuses a second check. An
   operation that changes the factor itself verifies the proof inside the lock it mutates under;
   every other operation is verified by the seam before its controller runs.
-- **Starting or confirming a TOTP set-up asks for the second factor too**, or a passkey holder's
-  session and password alone would add a factor. The code a confirmation sends is the pending
-  factor's own and never counts as the step-up's.
+- **Starting a TOTP set-up, or confirming one after its window lapsed, asks for the second factor
+  too**, or a passkey holder's session and password alone would add a factor. The code a
+  confirmation sends is the pending factor's own and never counts as the step-up's.
 - **A verified proof moves the session to a new id** once its transaction commits, keeping the
   contents and the CSRF token so the member's other open tabs still submit (ASVS 5.0.0, 7.2.4). A
-  failed proof, a rolled-back one and a request asked for nothing keep the id. Accepted: a request
-  sent with the old id that is answered after the move can set the old cookie back and sign the
-  member out, and on the `file` session driver it writes the old id back with what it read before.
+  failed proof, a rolled-back one and a request asked for nothing keep the id. On the `database`
+  driver the move deletes the old id's row. Accepted: a request sent with the old id that is
+  answered after the move can set the old cookie back and sign the member out; the `file`, `redis`,
+  `memcached` and `dynamodb` drivers write the old id back with what that request read before; and
+  on the `cookie` driver, which keeps no record on the server, a copy of the old session stays valid
+  until it expires, with any window or admin-entry stamp it held.
 - **Every route that asks is throttled** per member, since the second factor is a six-digit code;
   `MemberReauthSeamTest` refuses a route without a limiter.
 

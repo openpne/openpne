@@ -171,7 +171,7 @@ class ReauthCoverageTest extends OAuthTestCase
     }
 
     /**
-     * Setting up and cancelling TOTP need its state, and new recovery codes on the password take a TOTP code.
+     * Confirming and removing TOTP need a TOTP factor, and new recovery codes on the password take a TOTP code.
      *
      * @return array<string, array{string}>
      */

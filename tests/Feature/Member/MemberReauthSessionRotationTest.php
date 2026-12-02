@@ -168,6 +168,22 @@ class MemberReauthSessionRotationTest extends TestCase
         $this->assertNotContains($codes[0], $member->fresh()->recoveryCodes());
     }
 
+    public function test_on_the_database_driver_the_move_deletes_the_old_id(): void
+    {
+        config(['session.driver' => 'database']);
+        $member = Member::factory()->create();
+        $before = Str::random(40);
+        DB::table('sessions')->insert(['id' => $before, 'user_id' => $member->getKey(), 'payload' => base64_encode(serialize([])), 'last_activity' => time()]);
+
+        $this->actingAs($member)
+            ->withCookie(config('session.cookie'), $before)
+            ->post('/member/config/passkeys/reauth', ['current_password' => 'password'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertNotSame($before, session()->getId());
+        $this->assertSame([session()->getId()], DB::table('sessions')->pluck('id')->all());
+    }
+
     public function test_on_the_database_driver_this_device_stays_signed_in_under_the_new_id_while_others_are_signed_out(): void
     {
         config(['session.driver' => 'database']);

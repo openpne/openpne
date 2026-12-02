@@ -38,7 +38,7 @@ trait RequiresReauth
         return $this->holdsSecondFactor ??= $this->reauthViewer()->holdsSecondFactor();
     }
 
-    /** Read once per request, like `requiresSecondFactor()`: without it only a recovery code proves the second factor. */
+    /** Read once per request, like `requiresSecondFactor()`: without it only a recovery code proves the second factor on the password path. */
     public function holdsLiveTotp(): bool
     {
         return $this->holdsLiveTotp ??= $this->reauthViewer()->hasEnabledTwoFactorAuthentication();
