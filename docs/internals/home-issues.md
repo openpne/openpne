@@ -160,7 +160,7 @@ Nothing guards a double run but the database. `home_issues.issue_date` is unique
 overlap resolve by one of them failing its write and reporting what the other wrote. There is no job
 to deduplicate and nothing to unwind.
 
-On both engines the loser ends at the unique. SQLite compiles `lockForUpdate` away, but every
+On both engines the loser ends at the unique. SQLite compiles `lockForUpdate` away, but a
 transaction there begins holding the write lock, so the loser waits for the winner's commit and reads
 the number after it. On MySQL the two runs can deadlock on the locking read, and the retry re-reads
 the number. The loser answers with the issue the winner published, and a failed write with no issue

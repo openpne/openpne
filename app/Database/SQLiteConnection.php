@@ -23,7 +23,7 @@ class SQLiteConnection extends BaseSQLiteConnection
 
     /**
      * PHP 8.3's PDO commits only a transaction begun through its own API, and Laravel begins one in the configured mode only from PHP 8.4, so a write that matches no row takes the lock on every version.
-     * A read-only database, or one no AUTOINCREMENT table was ever created in (no sqlite_sequence), keeps the deferred transaction.
+     * A read-only database, or one without sqlite_sequence (which SQLite creates with the first AUTOINCREMENT table), keeps the deferred transaction.
      */
     protected function executeBeginTransactionStatement()
     {
