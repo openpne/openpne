@@ -3,10 +3,13 @@
 namespace Tests\Feature\Auth;
 
 use App\Models\Member;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
+use Laravel\Fortify\Fortify;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
@@ -99,6 +102,49 @@ class TwoFactorChallengeTest extends TestCase
         $this->assertNull(session('login.id'));
         // Completing the challenge is the authentication moment, so it must be fixation-safe.
         $this->assertNotSame($sessionIdBeforeChallenge, session()->getId());
+    }
+
+    public function test_a_set_replaced_while_the_code_was_checked_is_kept_and_the_code_fails(): void
+    {
+        $member = $this->memberWithTwoFactor();
+        $codes = $member->recoveryCodes();
+        $this->startChallenge($member);
+        $replaced = ['fresh00001-fresh00001', 'fresh00002-fresh00002'];
+        $this->interleaveAtTheNextTransaction(fn () => Member::whereKey($member->getKey())->update([
+            'two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt(json_encode($replaced)),
+        ]));
+
+        $this->post('/two-factor-challenge', ['recovery_code' => $codes[0]])->assertSessionHasErrors('recovery_code');
+
+        $this->assertGuest();
+        $this->assertSame($replaced, $member->fresh()->recoveryCodes());
+    }
+
+    public function test_codes_cleared_while_the_code_was_checked_stay_cleared_and_the_code_fails(): void
+    {
+        $member = $this->memberWithTwoFactor();
+        $codes = $member->recoveryCodes();
+        $this->startChallenge($member);
+        $this->interleaveAtTheNextTransaction(fn () => Member::whereKey($member->getKey())->update([
+            'two_factor_recovery_codes' => null,
+        ]));
+
+        $this->post('/two-factor-challenge', ['recovery_code' => $codes[0]])->assertSessionHasErrors('recovery_code');
+
+        $this->assertGuest();
+        $this->assertNull($member->fresh()->two_factor_recovery_codes);
+    }
+
+    /** Stands in for another request committing between the code check and the consumption. */
+    private function interleaveAtTheNextTransaction(\Closure $concurrent): void
+    {
+        $fired = false;
+        Event::listen(TransactionBeginning::class, function () use ($concurrent, &$fired) {
+            if (! $fired) {
+                $fired = true;
+                $concurrent();
+            }
+        });
     }
 
     public function test_an_invalid_code_is_rejected_and_can_be_retried(): void

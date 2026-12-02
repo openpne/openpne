@@ -124,7 +124,6 @@ class MemberRecoveryCodesTest extends TestCase
         $this->assertStringNotContainsString($codes[0], serialize(session()->all()));
     }
 
-    /** Keeps the test suite's Vite fake rendering nothing, and lists the entrypoints a render asked for. */
     private function recordViteEntries(): object
     {
         $vite = new class(app(Vite::class))

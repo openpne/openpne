@@ -114,6 +114,17 @@ test('codes flashed by the redirect back to this same page are listed', () => {
     expect(screen.getByRole('link', { name: 'Done' }).getAttribute('href')).toBe('/member/config/recovery-codes');
 });
 
+test('a later response to this same page without the flash drops the shown set', () => {
+    page.flash = { recoveryCodes: CODES };
+    const view = renderWithProviders(<ConfigRecoveryCodes {...props} />);
+    expect(screen.getByText(CODES[0]!)).toBeTruthy();
+
+    page.flash = {};
+    view.rerender(<ConfigRecoveryCodes {...props} />);
+
+    expect(screen.queryByText(CODES[0]!)).toBeNull();
+});
+
 test('a totp holder is asked for the password and the next code after a confirm', () => {
     page.user = { hasTwoFactor: true, hasPasskey: false };
     renderWithProviders(<ConfigRecoveryCodes hasTotp hasPasskey={false} count={0} arrivedFrom="mfa" />);

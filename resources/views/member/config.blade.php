@@ -548,7 +548,7 @@
                                     @endforeach
                                 </ul>
                             </div>
-                            @php($back = ['passkey' => [MemberConfigCategory::Passkey, __('Back to passkeys')], 'mfa' => [MemberConfigCategory::Mfa, __('Back to two-factor authentication')]][$recoveryCodes['arrivedFrom']] ?? [MemberConfigCategory::RecoveryCodes, __('Done')])
+                            @php($back = ['passkey' => [MemberConfigCategory::Passkey, __('Back to passkeys')], 'mfa' => [MemberConfigCategory::Mfa, __('Back to two-factor authentication')]][$recoveryCodes['arrivedFrom'] ?? ''] ?? [MemberConfigCategory::RecoveryCodes, __('Done')])
                             <ul>
                                 <li><a href="{{ route('member.config', ['category' => $back[0]->value]) }}">{{ $back[1] }}</a></li>
                             </ul>
