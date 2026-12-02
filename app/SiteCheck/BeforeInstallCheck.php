@@ -97,7 +97,7 @@ final class BeforeInstallCheck
             return [Finding::ok('cli.databases', 'cli_databases_sqlite')];
         }
         if ($mysql !== null) {
-            return [Finding::ok('cli.databases', 'cli_databases_mysql', ['mysql' => $mysql, 'minimum' => DatabaseServer::MARIADB_MINIMUM, ...$needs]), ...$why];
+            return [Finding::ok('cli.databases', 'cli_databases_mysql', ['mysql' => $mysql, ...DatabaseServer::minimums(), ...$needs]), ...$why];
         }
 
         // An installed site's own database is judged by InstalledCheck, with the tool it needs named.

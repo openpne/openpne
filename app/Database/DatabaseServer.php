@@ -8,6 +8,8 @@ use Illuminate\Support\Str;
 
 final readonly class DatabaseServer
 {
+    public const MYSQL_MINIMUM = '8.0.17';
+
     public const MARIADB_MINIMUM = '10.11';
 
     private function __construct(
@@ -22,7 +24,18 @@ final readonly class DatabaseServer
 
     public function supported(): bool
     {
-        return ! $this->mariaDb || version_compare($this->version, self::MARIADB_MINIMUM, '>=');
+        return version_compare($this->version, $this->mariaDb ? self::MARIADB_MINIMUM : self::MYSQL_MINIMUM, '>=');
+    }
+
+    public function minimum(): string
+    {
+        return $this->mariaDb ? 'MariaDB '.self::MARIADB_MINIMUM : 'MySQL '.self::MYSQL_MINIMUM;
+    }
+
+    /** @return array{mysql_minimum: string, mariadb_minimum: string} */
+    public static function minimums(): array
+    {
+        return ['mysql_minimum' => self::MYSQL_MINIMUM, 'mariadb_minimum' => self::MARIADB_MINIMUM];
     }
 
     /** The connection driver this server takes; the other one's collations or branches do not fit it. */

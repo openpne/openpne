@@ -23,7 +23,7 @@ class InstallCommand extends Command
         $connection = DB::connection();
         $server = $this->server($servers, $connection->getConfig());
         if ($server?->supported() === false) {
-            return $this->refuse('setup.db_mariadb', ['server' => $server->name(), 'path' => $this->laravel->environmentFilePath(), 'minimum' => DatabaseServer::MARIADB_MINIMUM]);
+            return $this->refuse('setup.db_server_old', ['server' => $server->name(), 'path' => $this->laravel->environmentFilePath(), 'minimum' => $server->minimum(), ...DatabaseServer::minimums()]);
         }
         // The driver DB_CONNECTION names, as setup and check read it.
         if ($server !== null && $server->driver() !== config('database.connections.'.$connection->getName().'.driver')) {
