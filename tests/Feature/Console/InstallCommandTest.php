@@ -66,7 +66,8 @@ class InstallCommandTest extends TestCase
     {
         return [
             'MariaDB below the floor' => ['10.6.28-MariaDB-ubu2204', 'The database server is MariaDB 10.6.28, and OpenPNE runs on MariaDB 10.11 or later only.'],
-            'MySQL below the floor' => ['8.0.16', 'The database server is MySQL 8.0.16, and OpenPNE runs on MySQL 8.0.17 or later only.'],
+            'MySQL below the floor' => ['8.0.16', 'The database server is MySQL 8.0.16, and OpenPNE runs on MySQL 8.0.17 or later only. Change the DB_ settings in '],
+            'MySQL below the floor, what to change to' => ['8.0.16', ' to SQLite, MySQL 8.0.17 or later, or MariaDB 10.11 or later, then run this command again.'],
             'MariaDB, which takes the mariadb driver' => ['11.4.13-MariaDB-ubu2404', 'The database server is MariaDB 11.4.13. Set DB_CONNECTION=mariadb in '],
             'MySQL, which takes the mysql driver' => ['8.4.13', 'The database server is MySQL 8.4.13. Set DB_CONNECTION=mysql in '],
         ];

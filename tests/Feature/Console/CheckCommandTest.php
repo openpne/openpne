@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Console;
 
+use App\Console\Commands\CheckCommand;
+use App\Database\DatabaseServer;
 use App\SiteCheck\BackupTools;
 use App\SiteCheck\BeforeInstallCheck;
 use App\SiteCheck\InstalledCheck;
@@ -566,6 +568,32 @@ class CheckCommandTest extends TestCase
             $this->artisan('openpne:check', ['--only' => 'before'])->expectsOutputToContain('インストール前に確認できること');
         } finally {
             putenv($saved === false ? 'LANG' : "LANG={$saved}");
+        }
+    }
+
+    /** @return array<string, array{string}> */
+    public static function serversBelowTheFloor(): array
+    {
+        return ['MariaDB' => ['10.6.28-MariaDB-ubu2204'], 'MySQL' => ['8.0.16']];
+    }
+
+    #[DataProvider('serversBelowTheFloor')]
+    public function test_the_lines_naming_a_server_below_the_floor_fill_in_every_version_in_both_languages(string $version): void
+    {
+        $server = DatabaseServer::fromVersion($version);
+        $replace = ['server' => $server->name(), 'minimum' => $server->minimum(), 'path' => '.env', ...DatabaseServer::minimums()];
+
+        foreach (['en', 'ja'] as $lang) {
+            foreach (['check.db_server_old', 'setup.db_server_old', 'setup.mysql_server_old', 'setup.mysql_server_old_no_sqlite'] as $key) {
+                $line = CheckCommand::translate($key, $replace, $lang);
+                $this->assertStringContainsString($server->name(), $line);
+                $this->assertStringContainsString($server->minimum(), $line);
+                $this->assertDoesNotMatchRegularExpression('/:[a-z]/', $line, "{$lang} {$key}");
+            }
+            foreach (['setup.db_server_old', 'setup.mysql_server_old_no_sqlite'] as $key) {
+                $line = CheckCommand::translate($key, $replace, $lang);
+                $this->assertMatchesRegularExpression('/MySQL (server )?8\.0\.17 .*MariaDB (server )?10\.11 /', $line, "{$lang} {$key}");
+            }
         }
     }
 

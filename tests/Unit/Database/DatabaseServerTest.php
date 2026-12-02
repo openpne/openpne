@@ -13,10 +13,12 @@ final class DatabaseServerTest extends TestCase
     /** @return array<string, array{string, string, bool}> */
     public static function versions(): array
     {
-        // VERSION() on the official images.
+        // VERSION() on the official images and distribution packages.
         return [
             'MySQL 5.7' => ['5.7.44', 'MySQL 5.7.44', false],
+            'MySQL 5.7 on a distribution' => ['5.7.44-log', 'MySQL 5.7.44', false],
             'MySQL 8.0.16' => ['8.0.16', 'MySQL 8.0.16', false],
+            'MySQL 8.0 on Ubuntu' => ['8.0.44-0ubuntu0.24.04.1', 'MySQL 8.0.44', true],
             'MySQL 8.0.17' => ['8.0.17', 'MySQL 8.0.17', true],
             'MySQL 8.4' => ['8.4.13', 'MySQL 8.4.13', true],
             'MariaDB 10.6' => ['10.6.28-MariaDB-ubu2204', 'MariaDB 10.6.28', false],

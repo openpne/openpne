@@ -27,7 +27,6 @@ final readonly class DatabaseServer
         return version_compare($this->version, $this->mariaDb ? self::MARIADB_MINIMUM : self::MYSQL_MINIMUM, '>=');
     }
 
-    /** The first version of this server's kind that OpenPNE runs on, named as name() names a server. */
     public function minimum(): string
     {
         return $this->mariaDb ? 'MariaDB '.self::MARIADB_MINIMUM : 'MySQL '.self::MYSQL_MINIMUM;
