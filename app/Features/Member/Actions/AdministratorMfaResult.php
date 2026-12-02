@@ -2,7 +2,6 @@
 
 namespace App\Features\Member\Actions;
 
-/** What DisableMemberMfaByAdministrator did, or why it changed nothing. */
 enum AdministratorMfaResult
 {
     case Disabled;
@@ -11,4 +10,6 @@ enum AdministratorMfaResult
     case NothingHeld;
 
     case OwnFactors;
+
+    case ActorNotAdministrator;
 }

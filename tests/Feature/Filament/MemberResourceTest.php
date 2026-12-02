@@ -44,6 +44,8 @@ class MemberResourceTest extends TestCase
         Member::factory()->create(['id' => 1]);
 
         $this->admin = $this->createAdmin();
+        // The entry mark's proof time is read to the second.
+        $this->freezeSecond();
         $this->actingAsAdmin($this->admin);
         $this->captureSecurityLog();
     }
@@ -354,6 +356,7 @@ class MemberResourceTest extends TestCase
     public function test_the_confirmation_says_what_happens_to_sessions_and_whether_mail_reaches_the_member(): void
     {
         $member = $this->memberWithPasskey();
+        $member->forceFill(['name' => '<i>Amy</i>'])->save();
         $noEmail = $this->memberWithPasskey();
         $noEmail->forceFill(['email' => null])->save();
         $signedOut = __('Anyone signed in as the member is signed out now, though a sign-in under way at this very moment can stay.');
@@ -362,7 +365,7 @@ class MemberResourceTest extends TestCase
         config(['session.driver' => 'database']);
         Livewire::test(ListMembers::class)
             ->mountAction(TestAction::make('disableMfa')->table($member))
-            ->assertMountedActionModalSee([$signedOut, __('The member is told by email.')])
+            ->assertMountedActionModalSee(['<i>Amy</i>', $signedOut, __('The member is told by email.')])
             ->assertMountedActionModalDontSee($staysIn);
 
         config(['session.driver' => 'file']);
@@ -395,6 +398,28 @@ class MemberResourceTest extends TestCase
         Notification::assertNothingSent();
     }
 
+    /** @return array<string, array{array<string, mixed>}> */
+    public static function actorRoleChanges(): array
+    {
+        return ['role removed' => [['admin_granted_at' => null]], 'role removed and given again' => [['admin_generation' => 99]]];
+    }
+
+    /** The change lands in the database only, as a revoke committed by another administrator would. */
+    #[DataProvider('actorRoleChanges')]
+    public function test_an_administrator_whose_role_changed_meanwhile_removes_no_factor(array $change): void
+    {
+        Notification::fake();
+        $member = $this->memberWithPasskey();
+        $list = Livewire::test(ListMembers::class);
+
+        Member::whereKey($this->admin->getKey())->update($change);
+        $list->callAction(TestAction::make('disableMfa')->table($member))
+            ->assertNotified(__('You are no longer an administrator'));
+
+        $this->assertUnchanged($member);
+        Notification::assertNothingSent();
+    }
+
     /** @return array<string, array{string}> */
     public static function freshEntryActions(): array
     {
@@ -411,8 +436,7 @@ class MemberResourceTest extends TestCase
         Livewire::test(ListMembers::class)
             ->mountAction(TestAction::make($action)->table($member))
             ->assertActionNotMounted(TestAction::make($action)->table($member))
-            ->assertRedirect(route('member.admin_entry', ['again' => 1]))
-            ->assertNotified(__('This action asks you to confirm it is you first. Once you have, choose it again.'));
+            ->assertRedirect(route('member.admin_entry', ['again' => 1]));
 
         $this->assertSame(url('/admin/members?page=2'), session('url.intended'));
         $this->assertUnchanged($member);
@@ -437,6 +461,19 @@ class MemberResourceTest extends TestCase
     {
         $member = $this->memberWithPasskey();
         session()->forget(AdminEntry::SESSION_KEY.'.proven_at');
+
+        Livewire::test(ListMembers::class)
+            ->callAction(TestAction::make($action)->table($member))
+            ->assertRedirect(route('member.admin_entry', ['again' => 1]));
+
+        $this->assertUnchanged($member);
+    }
+
+    #[DataProvider('freshEntryActions')]
+    public function test_a_proof_stamped_further_ahead_than_the_clock_skew_is_not_fresh(string $action): void
+    {
+        $member = $this->memberWithPasskey();
+        session()->put(AdminEntry::SESSION_KEY.'.proven_at', now()->getTimestamp() + 61);
 
         Livewire::test(ListMembers::class)
             ->callAction(TestAction::make($action)->table($member))
@@ -474,10 +511,13 @@ class MemberResourceTest extends TestCase
     {
         $this->assertSame(['index'], array_keys(MemberResource::getPages()));
 
-        $table = Livewire::test(ListMembers::class)->instance()->getTable();
+        $list = Livewire::test(ListMembers::class)->instance();
+        $table = $list->getTable();
         $actions = array_keys($table->getFlatActions());
         sort($actions);
         $this->assertSame(['ban', 'delete', 'disableMfa', 'grantAdministrator', 'revokeAdministrator', 'unban'], $actions);
+        $this->assertSame([], $table->getFlatBulkActions());
+        $this->assertSame([], $list->getCachedHeaderActions());
         $this->assertSame([], array_keys(array_filter($table->getColumns(), fn (Column $column): bool => $column instanceof Editable)));
     }
 

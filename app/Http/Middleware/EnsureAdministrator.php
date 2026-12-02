@@ -64,7 +64,6 @@ final class EnsureAdministrator
         return redirect()->route('member.admin_entry');
     }
 
-    /** Where the entry sends the member once proven: the given admin-realm URL, or else the panel's front. */
     public static function returnTo(mixed $back): void
     {
         redirect()->setIntendedUrl(is_string($back) && AdminRealm::matchesUrl($back) ? $back : Filament::getPanel('admin')->getUrl());

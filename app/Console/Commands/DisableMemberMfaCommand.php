@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Auth\SessionRevocation;
 use App\Features\Member\Actions\ForceDisableMemberMfa;
 use App\Models\Member;
 use App\Notifications\Member\MfaDisabledNotification;
@@ -36,7 +37,9 @@ class DisableMemberMfaCommand extends Command
             $member->notify(new MfaDisabledNotification($member->locale ?? config('app.locale')));
         }
 
-        $this->info("Every second factor of member [{$email}] has been removed and their sessions revoked.");
+        $this->info(SessionRevocation::applies()
+            ? "Every second factor of member [{$email}] has been removed and their sessions revoked."
+            : "Every second factor of member [{$email}] has been removed. Their sessions were not ended, because the session driver is not database.");
 
         return self::SUCCESS;
     }

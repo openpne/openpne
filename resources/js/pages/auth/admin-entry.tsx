@@ -7,10 +7,10 @@ import { AuthLayout } from '@/layouts/auth-layout';
 import { useT } from '@/lib/i18n';
 import type { PageProps } from '@/types';
 
-type Props = { csrfToken: string };
+type Props = { csrfToken: string; again: boolean };
 
 // A native form rather than useForm: the answer is a panel page, which must load in full.
-export default function AdminEntry({ csrfToken }: Props) {
+export default function AdminEntry({ csrfToken, again }: Props) {
     const t = useT();
     const { errors } = usePage<PageProps>().props;
     const [submitting, setSubmitting] = useState(false);
@@ -22,7 +22,11 @@ export default function AdminEntry({ csrfToken }: Props) {
         <AuthLayout title={t('Admin panel')}>
             <Head title={t('Admin panel')} />
 
-            <p className="text-sm text-muted-foreground">{t('Please confirm it is you before opening the admin panel.')}</p>
+            <p className="text-sm text-muted-foreground">
+                {again
+                    ? t('The action you chose asks you to confirm it is you first. Once you have, you return to where you were; choose it again there.')
+                    : t('Please confirm it is you before opening the admin panel.')}
+            </p>
 
             <form method="post" action="/member/admin-entry" className="space-y-4" onSubmit={() => setSubmitting(true)}>
                 <input type="hidden" name="_token" value={csrfToken} />

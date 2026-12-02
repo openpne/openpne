@@ -29,15 +29,16 @@ class AdminEntryController extends Controller
         $member = $request->user();
         abort_unless($member instanceof Member && $member->canAccessPanel(Filament::getPanel('admin')), 403);
 
-        if (! $request->query->has(self::AGAIN) && AdminEntry::holds($request->session(), $member)) {
+        $again = $request->query->has(self::AGAIN);
+        if (! $again && AdminEntry::holds($request->session(), $member)) {
             return $this->onward($request);
         }
 
         if (SurfaceResolver::resolve($request, 'auth') === SurfaceResolver::CLASSIC) {
-            return view('auth.admin-entry');
+            return view('auth.admin-entry', ['again' => $again]);
         }
 
-        return Inertia::render('auth/admin-entry', ['csrfToken' => csrf_token()]);
+        return Inertia::render('auth/admin-entry', ['csrfToken' => csrf_token(), 'again' => $again]);
     }
 
     public function store(AdminEntryRequest $request): RedirectResponse

@@ -4,7 +4,7 @@
 
 @section('content')
     <x-classic.parts id="adminEntry" name="form" :title="__('Admin panel')">
-        <p>{{ __('Please confirm it is you before opening the admin panel.') }}</p>
+        <p>{{ $again ? __('The action you chose asks you to confirm it is you first. Once you have, you return to where you were; choose it again there.') : __('Please confirm it is you before opening the admin panel.') }}</p>
 
         <form method="POST" action="{{ route('member.admin_entry.store') }}">
             @csrf

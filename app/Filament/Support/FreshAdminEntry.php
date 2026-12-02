@@ -10,7 +10,6 @@ use App\Http\Middleware\EnsureAdministrator;
 use App\Models\Member;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
-use Filament\Notifications\Notification;
 use Livewire\Component;
 
 /** See docs/internals/administrators.md, "The panel's entry". */
@@ -28,10 +27,6 @@ final class FreshAdminEntry
         }
 
         EnsureAdministrator::returnTo(app('session.store')->previousUrl());
-        Notification::make()
-            ->title(__('This action asks you to confirm it is you first. Once you have, choose it again.'))
-            ->warning()
-            ->send();
         $livewire->redirect(route('member.admin_entry', [AdminEntryController::AGAIN => 1]));
 
         $action->cancel();

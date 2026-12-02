@@ -67,7 +67,9 @@ class AdminEntryTest extends TestCase
         $this->get('/admin/members?page=2', self::DOCUMENT)->assertRedirect(route('member.admin_entry'));
         $this->assertSame(url('/admin/members?page=2'), session('url.intended'));
 
-        $this->get(route('member.admin_entry'))->assertOk()->assertSee(__('Open the admin panel'));
+        $this->get(route('member.admin_entry'))->assertOk()
+            ->assertSee(__('Please confirm it is you before opening the admin panel.'))
+            ->assertDontSee(__('The action you chose asks you to confirm it is you first. Once you have, you return to where you were; choose it again there.'));
         $this->post(route('member.admin_entry.store'), ['current_password' => 'password'])
             ->assertRedirect(url('/admin/members?page=2'));
 
@@ -202,7 +204,7 @@ class AdminEntryTest extends TestCase
         $this->signedIn();
 
         $this->get(route('member.admin_entry'))
-            ->assertInertia(fn (AssertableInertia $page) => $page->component('auth/admin-entry')->has('csrfToken'));
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('auth/admin-entry')->has('csrfToken')->where('again', false));
     }
 
     public function test_the_entry_screen_with_a_live_entry_goes_on_to_the_panel(): void
@@ -259,8 +261,8 @@ class AdminEntryTest extends TestCase
 
         $form = $this->get(route('member.admin_entry', ['again' => 1]))->assertOk();
         $mode === 'classic_only'
-            ? $form->assertSee(__('Open the admin panel'))
-            : $form->assertInertia(fn (AssertableInertia $page) => $page->component('auth/admin-entry'));
+            ? $form->assertSee(__('Open the admin panel'))->assertSee(__('The action you chose asks you to confirm it is you first. Once you have, you return to where you were; choose it again there.'))
+            : $form->assertInertia(fn (AssertableInertia $page) => $page->component('auth/admin-entry')->where('again', true));
 
         $this->post(route('member.admin_entry.store'), ['current_password' => 'password'])
             ->assertRedirect(url('/admin/members?page=2'));

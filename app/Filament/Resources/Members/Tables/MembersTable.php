@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Members\Tables;
 
+use App\Auth\SessionRevocation;
 use App\Features\Member\Actions\AdministratorMfaResult;
 use App\Features\Member\Actions\AdministratorRoleHeld;
 use App\Features\Member\Actions\AdministratorRoleResult;
@@ -26,6 +27,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 use Livewire\Component;
 
 class MembersTable
@@ -219,7 +221,7 @@ class MembersTable
             ->color('danger')
             ->requiresConfirmation()
             ->modalHeading(__('Remove two-factor authentication'))
-            ->modalDescription(fn (Member $record): string => self::disableMfaDescription($record))
+            ->modalDescription(fn (Member $record): HtmlString => self::disableMfaDescription($record))
             ->modalSubmitActionLabel(__('Remove two-factor authentication'))
             ->visible(fn (Member $record): bool => self::holdsSecondFactor($record) && (int) $record->getKey() !== (int) self::actor()->getKey())
             ->mountUsing(fn (Action $action, Component $livewire) => FreshAdminEntry::require($action, $livewire))
@@ -231,22 +233,23 @@ class MembersTable
                     AdministratorMfaResult::Disabled => __("The member's two-factor authentication was removed"),
                     AdministratorMfaResult::NothingHeld => __('Two-factor authentication is no longer active for this member'),
                     AdministratorMfaResult::OwnFactors => __('You cannot remove your own two-factor authentication here'),
+                    AdministratorMfaResult::ActorNotAdministrator => __('You are no longer an administrator'),
                 });
                 ($result === AdministratorMfaResult::Disabled ? $notification->success() : $notification->warning())->send();
             });
     }
 
-    private static function disableMfaDescription(Member $record): string
+    private static function disableMfaDescription(Member $record): HtmlString
     {
-        return implode(' ', [
+        return new HtmlString(implode('<br>', array_map(e(...), [
             __("Confirm that the request comes from :name before you remove it. This takes away the member's authenticator app, every passkey and the recovery codes, and the member then signs in with their password alone.", ['name' => (string) $record->name]),
-            config('session.driver') === 'database'
+            SessionRevocation::applies()
                 ? __('Anyone signed in as the member is signed out now, though a sign-in under way at this very moment can stay.')
                 : __('Anyone already signed in as the member stays signed in.'),
             filled($record->email)
                 ? __('The member is told by email.')
                 : __('The member has no email address, so no email tells them.'),
-        ]);
+        ])));
     }
 
     /** `passkeys_exists` comes from the table query, so a row costs no query of its own. */

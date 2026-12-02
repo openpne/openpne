@@ -11,6 +11,11 @@ use Illuminate\Support\Facades\DB;
  */
 final class SessionRevocation
 {
+    public static function applies(): bool
+    {
+        return config('session.driver') === 'database';
+    }
+
     public static function revokeMember(Member $member, ?string $exceptSessionId = null): void
     {
         self::purgeMemberSessions((int) $member->getAuthIdentifier(), $exceptSessionId);
@@ -18,7 +23,7 @@ final class SessionRevocation
 
     public static function purgeMemberSessions(int $memberId, ?string $exceptSessionId = null): void
     {
-        if (config('session.driver') !== 'database') {
+        if (! self::applies()) {
             return;
         }
 

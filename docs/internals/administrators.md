@@ -110,8 +110,9 @@ longer an administrator by the time it takes its locks (the `actor` argument of 
 
 ## Locks
 
-Every grant and revoke locks all administrator rows (`AdministratorLock`), then the target member's
-row, in one transaction. A registration's grant takes neither: it writes the row it has just inserted,
+Every grant and revoke, and an administrator's removal of a member's second factors, locks all
+administrator rows (`AdministratorLock`), then the target member's row, in one transaction, so a revoke
+committed first refuses the revoked administrator's next one. A registration's grant takes neither: it writes the row it has just inserted,
 and an administrator added can break no rule a revoke checks. A withdrawal's mark and a login rejection lock only the member's row. So a
 grant and a ban, or a grant and a withdrawal, of one member serialize on that row, and each re-reads
 it under the lock: a ban committed first refuses the grant, a grant committed first refuses the ban.
@@ -121,7 +122,7 @@ registration among them, waits for it. A grant's or revoke's own write to that i
 with another grant or revoke on those gaps (two grants on a site with no administrator yet do not
 even wait for each other first); InnoDB rolls one back, and both actions run their transaction again
 (`attempts: 3`), so a caller sees the deadlock only if it repeats. Laravel retries only the outermost
-transaction, so neither action may be called inside another one. SQLite has no row locks; its writes
+transaction, so none of these actions may be called inside another one. SQLite has no row locks; its writes
 are serialized instead.
 
 ## Inviting an administrator

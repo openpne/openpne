@@ -33,13 +33,26 @@ class DisableMemberMfaCommandTest extends TestCase
         ]);
 
         // The email argument is canonicalized like the login form's (stored emails are lowercase).
-        $this->artisan('openpne:member:disable-mfa', ['email' => 'AMY@example.com'])->assertSuccessful();
+        $this->artisan('openpne:member:disable-mfa', ['email' => 'AMY@example.com'])
+            ->expectsOutputToContain('their sessions revoked')
+            ->assertSuccessful();
 
         $member->refresh();
         $this->assertNull($member->two_factor_secret);
         $this->assertNull($member->two_factor_recovery_codes);
         $this->assertNull($member->two_factor_confirmed_at);
         $this->assertDatabaseMissing('sessions', ['id' => 'device']);
+    }
+
+    public function test_it_says_sessions_were_not_ended_on_a_driver_it_cannot_reach(): void
+    {
+        config(['session.driver' => 'file']);
+        Member::factory()->create(['email' => 'amy@example.com']);
+
+        $this->artisan('openpne:member:disable-mfa', ['email' => 'amy@example.com'])
+            ->expectsOutputToContain('Their sessions were not ended')
+            ->doesntExpectOutputToContain('revoked')
+            ->assertSuccessful();
     }
 
     public function test_it_fails_for_an_unknown_email(): void
