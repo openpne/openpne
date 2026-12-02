@@ -13,6 +13,7 @@ use Illuminate\Support\Str;
 use Laravel\Passport\Client;
 use Laravel\Passport\Passport;
 use Laravel\Passport\Token;
+use PHPUnit\Framework\Attributes\TestWith;
 
 class ConnectionsTest extends OAuthTestCase
 {
@@ -164,16 +165,23 @@ class ConnectionsTest extends OAuthTestCase
         $this->assertDatabaseMissing('oauth_access_tokens', ['id' => $access->getKey()]);
     }
 
-    public function test_the_classic_end_button_asks_a_passkey_holder_for_a_recovery_code_beside_the_password(): void
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_the_classic_end_button_asks_a_passkey_holder_alone_for_a_recovery_code_beside_the_password(bool $holdsPasskey): void
     {
         config(['openpne.surface_mode' => 'classic_default']);
         $viewer = Member::factory()->create();
-        $viewer->passkeys()->create(['name' => 'phone', 'credential_id' => Str::random(20), 'credential' => []]);
+        if ($holdsPasskey) {
+            $viewer->passkeys()->create(['name' => 'phone', 'credential_id' => Str::random(20), 'credential' => []]);
+        }
         $this->grant($viewer);
 
-        $this->actingAs($viewer, 'member')->get('/member/config?category=ai')
-            ->assertSee('id="connection_0_password"', false)
-            ->assertSee('id="connection_0_recovery_code"', false);
+        $page = $this->actingAs($viewer, 'member')->get('/member/config?category=ai')
+            ->assertSee('autocomplete="current-password" data-reauth-once>', false);
+
+        $holdsPasskey
+            ? $page->assertSee('id="connection_0_recovery_code"', false)
+            : $page->assertDontSee('id="connection_0_recovery_code"', false);
     }
 
     public function test_classic_reaches_the_list_with_ai_accounts_switched_off(): void

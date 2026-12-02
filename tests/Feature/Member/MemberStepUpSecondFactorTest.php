@@ -15,10 +15,12 @@ use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
+use Tests\Concerns\RecordsViteEntries;
 use Tests\TestCase;
 
 class MemberStepUpSecondFactorTest extends TestCase
 {
+    use RecordsViteEntries;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -175,6 +177,17 @@ class MemberStepUpSecondFactorTest extends TestCase
         $asksRecoveryCode
             ? $page->assertSee(__('Enter one of the recovery codes you saved. Each code works once.'))
             : $page->assertDontSee(__('Enter one of the recovery codes you saved. Each code works once.'));
+    }
+
+    public function test_a_classic_step_up_form_loads_the_script_that_posts_it_once(): void
+    {
+        config(['openpne.surface_mode' => 'classic_only']);
+        $vite = $this->recordViteEntries();
+
+        $this->actingAs(Member::factory()->create())->get('/member/config?category=password')->assertOk()
+            ->assertSee('<tr data-reauth-once>', false);
+
+        $this->assertContains('resources/js/reauth-submit-once-classic.ts', $vite->entries);
     }
 
     public function test_the_classic_confirmation_keeps_the_typed_code_after_a_passkey_proof(): void

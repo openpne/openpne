@@ -22,10 +22,15 @@
         @vite('resources/js/passkeys-classic.ts')
     @endonce
 @endif
+@if ($part !== 'recovery')
+    @once
+        @vite('resources/js/reauth-submit-once-classic.ts')
+    @endonce
+@endif
 @if ($part === 'rows' && ($passkeyOnly ?? false))
     {{-- The password would prove one factor only, so the passkey is the whole proof; the note shows
          until the script confirms WebAuthn support. --}}
-    <tr>
+    <tr data-reauth-once>
         <th>{{ __('Passkey') }}</th>
         <td>
             <p data-passkey-required>{{ __('This device cannot use passkeys. Please use a device that can.') }}</p>
@@ -44,7 +49,7 @@
         </td>
     </tr>
 @elseif ($part === 'rows')
-    <tr>
+    <tr data-reauth-once>
         <th><label for="{{ $idPrefix }}_password">{{ __('Current password') }}</label></th>
         <td>
             <input type="password" id="{{ $idPrefix }}_password" name="current_password" autocomplete="current-password">
@@ -95,7 +100,7 @@
     @endif
 @elseif ($part === 'inline')
     <label for="{{ $idPrefix }}_password">{{ __('Current password') }}</label>
-    <input type="password" id="{{ $idPrefix }}_password" name="current_password" class="input_text" autocomplete="current-password">
+    <input type="password" id="{{ $idPrefix }}_password" name="current_password" class="input_text" autocomplete="current-password" data-reauth-once>
     @if ($offersPasskey)
         <span data-passkey-reauth-row hidden>
             <button type="button" class="input_submit"

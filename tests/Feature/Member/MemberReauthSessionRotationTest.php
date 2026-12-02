@@ -203,4 +203,23 @@ class MemberReauthSessionRotationTest extends TestCase
         $this->assertSame([$after], DB::table('sessions')->pluck('id')->all());
         $this->assertSame($member->getKey(), (int) DB::table('sessions')->where('id', $after)->value('user_id'));
     }
+
+    public function test_on_the_database_driver_a_proof_verified_inside_the_action_leaves_only_the_new_id(): void
+    {
+        config(['session.driver' => 'database']);
+        $member = $this->withTotp(Member::factory()->create());
+        $before = Str::random(40);
+        foreach ([$before, 'other-device-session'] as $id) {
+            DB::table('sessions')->insert(['id' => $id, 'user_id' => $member->getKey(), 'payload' => base64_encode(serialize([])), 'last_activity' => time()]);
+        }
+
+        $this->actingAs($member)
+            ->withCookie(config('session.cookie'), $before)
+            ->post('/member/config/mfa/disable', ['current_password' => 'password', 'code' => $this->otp($member)])
+            ->assertSessionHasNoErrors();
+
+        $this->assertNull($member->fresh()->two_factor_secret);
+        $this->assertSame([session()->getId()], DB::table('sessions')->pluck('id')->all());
+        $this->assertNotSame($before, session()->getId());
+    }
 }

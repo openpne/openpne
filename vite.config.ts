@@ -20,7 +20,7 @@ export default defineConfig(({ mode }) => {
     return {
         plugins: [
             laravel({
-                input: ['resources/css/app.css', 'resources/js/app.tsx', 'resources/js/altcha.ts', 'resources/js/passkeys-classic.ts', 'resources/js/recovery-codes-classic.ts'],
+                input: ['resources/css/app.css', 'resources/js/app.tsx', 'resources/js/altcha.ts', 'resources/js/passkeys-classic.ts', 'resources/js/recovery-codes-classic.ts', 'resources/js/reauth-submit-once-classic.ts'],
                 refresh: true,
                 fonts: [
                     bunny('Instrument Sans', {

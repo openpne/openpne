@@ -203,7 +203,9 @@ keeps the member password rule and a raw password check out of every other file.
 - **A verified proof moves the session to a new id** once its transaction commits, keeping the
   contents and the CSRF token so the member's other open tabs still submit (ASVS 5.0.0, 7.2.4). A
   failed proof, a rolled-back one and a request asked for nothing keep the id. On the `database`
-  driver the move deletes the old id's row. Accepted: a request sent with the old id that is
+  driver the move deletes the old id's row. A Classic step-up form posts once
+  (`reauth-submit-once-classic.ts`), since the browser follows a second press, which is answered
+  with the old id after the first one's proof. Accepted: a request sent with the old id that is
   answered after the move can set the old cookie back and sign the member out; the `file`, `redis`,
   `memcached` and `dynamodb` drivers write the old id back with what that request read before; and
   on the `cookie` driver, which keeps no record on the server, a copy of the old session stays valid
