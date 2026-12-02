@@ -106,7 +106,6 @@ function MakeCodes({ hasTotp, count, arrivedFrom }: Pick<Props, 'hasTotp' | 'cou
                     onChange={form.setData}
                     onResetSecondFactor={() => form.resetAndClearErrors('code', 'recovery_code')}
                     onProved={() => form.clearErrors('current_password')}
-                    requiresSecondFactor={hasTotp}
                     allowRecoveryCode={false}
                     codeBesidePasskey={hasTotp}
                     passkeyOnly={!hasTotp}
@@ -163,6 +162,9 @@ export default function ConfigRecoveryCodes({ hasTotp, hasPasskey, count, arrive
                         )}
                         <p className="text-sm text-muted-foreground">
                             {t('Use one with your password when you cannot use your passkey or authenticator app. Each code works once.')}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                            {t('In case you lose a device, set up a passkey or an authenticator app on another device too, and keep your recovery codes somewhere safe.')}
                         </p>
                     </div>
                     <div className="border-t border-border pt-5">

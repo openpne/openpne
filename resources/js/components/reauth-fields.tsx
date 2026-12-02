@@ -45,8 +45,6 @@ interface Props {
     onResetSecondFactor: () => void;
     /** Must clear the `current_password` error: a later one then means the server no longer holds the proof. */
     onProved: () => void;
-    /** Defaults to whether the signed-in member holds a confirmed factor. */
-    requiresSecondFactor?: boolean;
     allowRecoveryCode?: boolean;
     /** Where the operation's own demand is a TOTP code, which stays asked for after a passkey. */
     codeBesidePasskey?: boolean;
@@ -67,7 +65,6 @@ export function ReauthFields({
     onChange,
     onResetSecondFactor,
     onProved,
-    requiresSecondFactor,
     allowRecoveryCode = true,
     codeBesidePasskey = false,
     passkeyOnly = false,
@@ -78,8 +75,11 @@ export function ReauthFields({
 }: Props) {
     const t = useT();
     const viewer = usePage<PageProps>().props.auth.user;
-    const holdsFactor = viewer?.hasTwoFactor ?? false;
-    const offersPasskey = (viewer?.hasPasskey ?? false) && Passkeys.isSupported();
+    const holdsTotp = viewer?.hasTwoFactor ?? false;
+    const holdsPasskey = viewer?.hasPasskey ?? false;
+    const offersPasskey = holdsPasskey && Passkeys.isSupported();
+    // Without TOTP a passkey holder's second factor on the password path is a recovery code alone.
+    const asksRecoveryCode = !holdsTotp && holdsPasskey && allowRecoveryCode;
     const [proving, setProving] = useState(false);
     const [proved, setProved] = useState(false);
     const [passkeyFailure, setPasskeyFailure] = useState<string | null>(null);
@@ -107,7 +107,6 @@ export function ReauthFields({
         setProved(true);
     };
 
-    const asksSecondFactor = requiresSecondFactor ?? holdsFactor;
     // The server prefers a filled recovery code, so only the shown field is ever populated.
     const [useRecovery, setUseRecovery] = useState(false);
 
@@ -118,7 +117,7 @@ export function ReauthFields({
                 <p className="text-sm" role="status">
                     {t('Confirmed with your passkey. Please finish within two minutes.')}
                 </p>
-                {codeBesidePasskey && asksSecondFactor && (
+                {codeBesidePasskey && holdsTotp && (
                     <Field
                         label={t('Authentication code')}
                         htmlFor={`${idPrefix}_code`}
@@ -166,7 +165,24 @@ export function ReauthFields({
                     onChange={(e) => onChange('current_password', e.target.value)}
                 />
             </Field>
-            {asksSecondFactor &&
+            {asksRecoveryCode && (
+                <Field
+                    label={t('Recovery code')}
+                    htmlFor={`${idPrefix}_recovery_code`}
+                    help={t('Enter one of the recovery codes you saved. Each code works once.')}
+                    error={errors.recovery_code}
+                >
+                    <Input
+                        id={`${idPrefix}_recovery_code`}
+                        name={native ? 'recovery_code' : undefined}
+                        type="text"
+                        autoComplete="off"
+                        value={data.recovery_code}
+                        onChange={(e) => onChange('recovery_code', e.target.value)}
+                    />
+                </Field>
+            )}
+            {holdsTotp &&
                 (useRecovery ? (
                     <Field
                         label={t('Recovery code')}
@@ -207,7 +223,7 @@ export function ReauthFields({
                     )}
                 </div>
             )}
-            {asksSecondFactor && allowRecoveryCode && (
+            {holdsTotp && allowRecoveryCode && (
                 <p className="text-sm">
                     <button
                         type="button"

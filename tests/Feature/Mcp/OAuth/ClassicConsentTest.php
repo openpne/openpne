@@ -7,6 +7,7 @@ namespace Tests\Feature\Mcp\OAuth;
 use App\Models\Member;
 use App\Support\SnsSettingKey;
 use App\Support\Surface;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passport\Passport;
@@ -86,6 +87,18 @@ class ClassicConsentTest extends OAuthTestCase
             ->assertSee('name="_method" value="DELETE"', false)
             ->assertDontSee('data-page', false);
         $this->assertNotSame('', $this->authTokenOf($screen));
+    }
+
+    public function test_a_passkey_holder_without_totp_is_offered_the_passkey_or_a_recovery_code_beside_the_password(): void
+    {
+        config(['openpne.surface_mode' => 'classic_only']);
+        $viewer = Member::factory()->create();
+        $viewer->passkeys()->create(['name' => 'phone', 'credential_id' => Str::random(20), 'credential' => []]);
+
+        $this->openClassic($viewer)
+            ->assertSee(route('member.reauth.passkey.options', ['purpose' => 'oauth-consent']), false)
+            ->assertSee('name="recovery_code"', false)
+            ->assertDontSee('name="code"', false);
     }
 
     public function test_classic_only_serves_the_classic_form_to_a_phone_and_over_a_modern_choice(): void

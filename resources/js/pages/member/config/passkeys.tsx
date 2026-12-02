@@ -25,7 +25,6 @@ interface PasskeyRow {
 interface Props {
     passkeys: PasskeyRow[];
     requiresPassword: boolean;
-    requiresSecondFactor: boolean;
     deviceBoundOnly: boolean;
     /** Right after the member removed a passkey while another factor and some recovery codes remain. */
     remakeRecoveryCodes: boolean;
@@ -52,7 +51,7 @@ function Explanation() {
 }
 
 /** Password (+ second factor) first, so a wrong proof fails before the browser prompt. */
-function Reauth({ requiresSecondFactor }: { requiresSecondFactor: boolean }) {
+function Reauth() {
     const t = useT();
     const form = useForm(REAUTH_DATA);
 
@@ -73,7 +72,6 @@ function Reauth({ requiresSecondFactor }: { requiresSecondFactor: boolean }) {
                 onChange={form.setData}
                 onResetSecondFactor={() => form.resetAndClearErrors('code', 'recovery_code')}
                 onProved={() => form.clearErrors('current_password')}
-                requiresSecondFactor={requiresSecondFactor}
                 codeHelp={t('A passkey signs you in without this code, so adding one needs it once.')}
             />
             <FormActions>
@@ -132,7 +130,7 @@ function Register() {
     );
 }
 
-function PasskeyCard({ passkey, last, requiresSecondFactor }: { passkey: PasskeyRow; last: boolean; requiresSecondFactor: boolean }) {
+function PasskeyCard({ passkey, last }: { passkey: PasskeyRow; last: boolean }) {
     const t = useT();
     const { absolute } = useDateFormat();
     const form = useForm(REAUTH_DATA);
@@ -181,7 +179,6 @@ function PasskeyCard({ passkey, last, requiresSecondFactor }: { passkey: Passkey
                         onChange={form.setData}
                         onResetSecondFactor={() => form.resetAndClearErrors('code', 'recovery_code')}
                         onProved={() => form.clearErrors('current_password')}
-                        requiresSecondFactor={requiresSecondFactor}
                     />
                     <FormActions>
                         <Button type="submit" variant="destructive" size="sm" loading={form.processing}>
@@ -197,7 +194,7 @@ function PasskeyCard({ passkey, last, requiresSecondFactor }: { passkey: Passkey
     );
 }
 
-export default function ConfigPasskeys({ passkeys, requiresPassword, requiresSecondFactor, deviceBoundOnly, remakeRecoveryCodes }: Props) {
+export default function ConfigPasskeys({ passkeys, requiresPassword, deviceBoundOnly, remakeRecoveryCodes }: Props) {
     const t = useT();
 
     return (
@@ -220,7 +217,7 @@ export default function ConfigPasskeys({ passkeys, requiresPassword, requiresSec
                     ) : (
                         <ul className="divide-y divide-border">
                             {passkeys.map((passkey) => (
-                                <PasskeyCard key={passkey.id} passkey={passkey} last={passkeys.length === 1} requiresSecondFactor={requiresSecondFactor} />
+                                <PasskeyCard key={passkey.id} passkey={passkey} last={passkeys.length === 1} />
                             ))}
                         </ul>
                     )}
@@ -234,7 +231,7 @@ export default function ConfigPasskeys({ passkeys, requiresPassword, requiresSec
 
                 <div className="border-t border-border pt-5">
                     <FormSection title={t('Add a passkey')} headingLevel="h2">
-                        {requiresPassword ? <Reauth requiresSecondFactor={requiresSecondFactor} /> : <Register />}
+                        {requiresPassword ? <Reauth /> : <Register />}
                     </FormSection>
                 </div>
             </div>

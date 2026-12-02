@@ -30,7 +30,7 @@ class DisableMfaRequest extends FormRequest
 
     protected function demandsReauth(): bool
     {
-        return $this->requiresSecondFactor();
+        return $this->holdsLiveTotp();
     }
 
     protected function verifiesReauthInAction(): bool

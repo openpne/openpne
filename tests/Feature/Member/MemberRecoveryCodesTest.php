@@ -86,9 +86,23 @@ class MemberRecoveryCodesTest extends TestCase
         return $member->fresh();
     }
 
+    /** A passkey holder proves with the passkey, which leaves the codes these tests count untouched. */
     private function startTotp(Member $member): void
     {
-        $this->actingAs($member)->post('/member/config/mfa/enable', ['current_password' => 'password'])->assertSessionHasNoErrors();
+        $this->actingAs($member);
+        $proof = $member->passkeys()->exists() ? [] : ['current_password' => 'password'];
+        if ($proof === []) {
+            PasskeyProof::issue(app('session.store'), $member, ReauthPurpose::MfaSetup);
+        }
+        $this->post('/member/config/mfa/enable', $proof)->assertSessionHasNoErrors();
+    }
+
+    private function removePasskeyWithPasskey(Member $member): TestResponse
+    {
+        $this->actingAs($member);
+        PasskeyProof::issue(app('session.store'), $member, ReauthPurpose::PasskeyRemove);
+
+        return $this->delete('/member/config/passkeys/'.$member->passkeys()->first()->getKey());
     }
 
     private function registerPasskey(Member $member): void
@@ -447,9 +461,7 @@ class MemberRecoveryCodesTest extends TestCase
         $member = $this->withPasskey($this->withPasskey(Member::factory()->create()));
         $codes = $this->mintCodes($member);
 
-        $this->actingAs($member)
-            ->delete('/member/config/passkeys/'.$member->passkeys()->first()->getKey(), ['current_password' => 'password'])
-            ->assertRedirect($this->passkeysPage($surface));
+        $this->removePasskeyWithPasskey($member)->assertRedirect($this->passkeysPage($surface));
 
         $this->assertSame($codes, $member->fresh()->recoveryCodes());
         $page = $this->get($this->passkeysPage($surface))->assertOk();
@@ -467,9 +479,7 @@ class MemberRecoveryCodesTest extends TestCase
         $member = $this->withPasskey(Member::factory()->create());
         $this->mintCodes($member);
 
-        $this->actingAs($member)
-            ->delete('/member/config/passkeys/'.$member->passkeys()->first()->getKey(), ['current_password' => 'password'])
-            ->assertRedirect($this->passkeysPage($surface));
+        $this->removePasskeyWithPasskey($member)->assertRedirect($this->passkeysPage($surface));
 
         $this->assertNull($member->fresh()->two_factor_recovery_codes);
         $page = $this->get($this->passkeysPage($surface))->assertOk();

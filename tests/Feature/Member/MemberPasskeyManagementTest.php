@@ -56,8 +56,16 @@ class MemberPasskeyManagementTest extends TestCase
     private function reauth(Member $member): void
     {
         $this->actingAs($member)
-            ->post('/member/config/passkeys/reauth', ['current_password' => 'password'])
+            ->post('/member/config/passkeys/reauth', ['current_password' => 'password'] + $this->secondFactor($member))
             ->assertSessionHasNoErrors();
+    }
+
+    /** @return array<string, string> */
+    private function secondFactor(Member $member): array
+    {
+        $fresh = $member->fresh();
+
+        return $fresh->passkeys()->exists() && ! $fresh->hasEnabledTwoFactorAuthentication() ? ['recovery_code' => $fresh->recoveryCodes()[0]] : [];
     }
 
     /** @return array<string, mixed> */
@@ -426,7 +434,7 @@ class MemberPasskeyManagementTest extends TestCase
         $this->insertOtherDeviceSession($member);
 
         $this->actingAs($member)
-            ->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'])
+            ->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'] + $this->secondFactor($member))
             ->assertRedirect('/member/config?category=passkey');
 
         $this->assertSame(0, Passkey::count());
@@ -466,7 +474,7 @@ class MemberPasskeyManagementTest extends TestCase
         };
         $this->app->instance(DeleteMemberPasskey::class, $spy);
 
-        $this->actingAs($member)->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'])->assertRedirect();
+        $this->actingAs($member)->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'] + $this->secondFactor($member))->assertRedirect();
 
         $this->assertSame($this->app['session.store']->getId(), $spy->except);
     }
@@ -478,7 +486,7 @@ class MemberPasskeyManagementTest extends TestCase
         $intruder = Member::factory()->create();
 
         $this->actingAs($intruder)
-            ->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'])
+            ->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'] + $this->secondFactor($intruder))
             ->assertNotFound();
         $this->actingAs($intruder)
             ->delete('/member/config/passkeys/999999', ['current_password' => 'password'])
@@ -492,8 +500,8 @@ class MemberPasskeyManagementTest extends TestCase
         $member = Member::factory()->create();
         $passkey = $this->register($member);
 
-        $this->actingAs($member)->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'])->assertRedirect();
-        $this->actingAs($member)->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'])->assertNotFound();
+        $this->actingAs($member)->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'] + $this->secondFactor($member))->assertRedirect();
+        $this->actingAs($member)->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'] + $this->secondFactor($member))->assertNotFound();
 
         $this->assertCount(1, $this->securityRecords('passkey.removed'));
         Notification::assertSentToTimes($member, PasskeyRemovedNotification::class, 1);
@@ -591,7 +599,6 @@ class MemberPasskeyManagementTest extends TestCase
             ->where('passkeys.0.synced', true)
             ->where('passkeys.0.deviceBound', false)
             ->where('requiresPassword', true)
-            ->where('requiresSecondFactor', false)
             ->where('deviceBoundOnly', false));
         $this->assertStringNotContainsString($passkey->credential_id, $response->getContent());
         $this->assertStringNotContainsString('publicKey', $response->getContent());

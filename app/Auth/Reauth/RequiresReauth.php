@@ -17,6 +17,10 @@ trait RequiresReauth
 
     private ?string $reauthPath = null;
 
+    private ?bool $holdsSecondFactor = null;
+
+    private ?bool $holdsLiveTotp = null;
+
     abstract public function reauthPurpose(): ReauthPurpose;
 
     /**
@@ -28,13 +32,16 @@ trait RequiresReauth
         return $this->reauthRequired ??= $this->demandsReauth();
     }
 
-    /** The snapshot the verifier re-checks under the member row lock. */
+    /** Read once per request: the snapshot the verifier re-checks under the member row lock. */
     public function requiresSecondFactor(): bool
     {
-        $viewer = $this->user();
-        assert($viewer instanceof Member);
+        return $this->holdsSecondFactor ??= $this->reauthViewer()->holdsSecondFactor();
+    }
 
-        return $this->asksSecondFactor() && $viewer->hasEnabledTwoFactorAuthentication();
+    /** Read once per request, like `requiresSecondFactor()`: without it only a recovery code proves the second factor. */
+    public function holdsLiveTotp(): bool
+    {
+        return $this->holdsLiveTotp ??= $this->reauthViewer()->hasEnabledTwoFactorAuthentication();
     }
 
     public function reauthProof(): ReauthProof
@@ -44,12 +51,13 @@ trait RequiresReauth
         }
 
         if ($this->reauthPath() === 'passkey') {
-            return ReauthProof::passkey($this->asksCodeBesidePasskey() ? $this->requiresSecondFactor() : null, $this->input('code'));
+            return ReauthProof::passkey($this->asksCodeBesidePasskey() ? $this->holdsLiveTotp() : null, $this->input('code'));
         }
 
         return ReauthProof::password(
             (string) $this->input('current_password'),
-            $this->asksSecondFactor() ? $this->requiresSecondFactor() : null,
+            $this->requiresSecondFactor(),
+            $this->holdsLiveTotp(),
             $this->input('code'),
             $this->allowsRecoveryCode() ? $this->input('recovery_code') : null,
         );
@@ -60,12 +68,6 @@ trait RequiresReauth
         $window = $this->reauthPurpose()->window();
 
         return $window === null || ! $window::isFresh($this->session());
-    }
-
-    /** False only where the operation's own Action refuses a member who holds a confirmed factor. */
-    protected function asksSecondFactor(): bool
-    {
-        return true;
     }
 
     protected function allowsRecoveryCode(): bool
@@ -95,12 +97,17 @@ trait RequiresReauth
                 'current_password:member',
             ],
             'code' => [
-                Rule::requiredIf(fn (): bool => $this->reauthPath() === 'password' && $this->requiresSecondFactor()
+                Rule::requiredIf(fn (): bool => $this->reauthPath() === 'password' && $this->holdsLiveTotp()
                     && ! ($this->allowsRecoveryCode() && $this->filled('recovery_code'))),
                 'nullable',
                 'string',
             ],
-            'recovery_code' => ['nullable', 'string'],
+            'recovery_code' => [
+                Rule::requiredIf(fn (): bool => $this->reauthPath() === 'password' && $this->requiresSecondFactor()
+                    && ! $this->holdsLiveTotp() && $this->allowsRecoveryCode()),
+                'nullable',
+                'string',
+            ],
         ];
     }
 
@@ -120,9 +127,7 @@ trait RequiresReauth
             return;
         }
 
-        $viewer = $this->user();
-        assert($viewer instanceof Member);
-
+        $viewer = $this->reauthViewer();
         $proof = $this->reauthProof();
 
         // Before the proof is spent, so a refusal by the budget leaves it for the retry.
@@ -155,8 +160,7 @@ trait RequiresReauth
             return $this->reauthPath;
         }
 
-        $viewer = $this->user();
-        assert($viewer instanceof Member);
+        $viewer = $this->reauthViewer();
 
         return $this->reauthPath = match (true) {
             $this->filled('current_password') => 'password',
@@ -164,5 +168,13 @@ trait RequiresReauth
             PasskeyProof::stands($this->session(), $viewer, $this->reauthPurpose()) => 'passkey',
             default => 'password',
         };
+    }
+
+    private function reauthViewer(): Member
+    {
+        $viewer = $this->user();
+        assert($viewer instanceof Member);
+
+        return $viewer;
     }
 }

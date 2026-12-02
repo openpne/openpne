@@ -8,7 +8,7 @@ use App\Models\Member;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * `code` here is the pending factor's own code, proving the authenticator was set up; the password
+ * `code` here is the pending factor's own code, proving the authenticator was set up; the step-up
  * is asked again only once the set-up window has lapsed.
  */
 class ConfirmMfaRequest extends FormRequest
@@ -29,10 +29,5 @@ class ConfirmMfaRequest extends FormRequest
     public function rules(): array
     {
         return ['code' => ['required', 'string']] + $this->reauthRules();
-    }
-
-    protected function asksSecondFactor(): bool
-    {
-        return false;
     }
 }

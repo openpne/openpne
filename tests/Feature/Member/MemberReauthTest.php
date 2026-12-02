@@ -158,16 +158,27 @@ class MemberReauthTest extends TestCase
         $this->assertSame($codes, $member->fresh()->recoveryCodes());
     }
 
-    public function test_a_member_without_a_confirmed_factor_removes_a_passkey_on_the_password_alone(): void
+    public function test_a_passkey_holder_without_totp_proves_with_a_recovery_code_and_spends_it(): void
     {
         $member = Member::factory()->create();
         $passkey = $this->passkeyFor($member);
+        app(GenerateNewRecoveryCodes::class)($member);
+        $codes = $member->fresh()->recoveryCodes();
+
+        foreach ([[], ['code' => '123456']] as $without) {
+            $this->actingAs($member)
+                ->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'] + $without)
+                ->assertSessionHasErrors('recovery_code')
+                ->assertSessionDoesntHaveErrors('code');
+        }
+        $this->assertSame(1, Passkey::count());
 
         $this->actingAs($member)
-            ->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'])
+            ->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password', 'recovery_code' => $codes[0]])
             ->assertSessionHasNoErrors();
 
         $this->assertSame(0, Passkey::count());
+        $this->assertNotContains($codes[0], $member->fresh()->recoveryCodes());
     }
 
     public function test_a_password_changed_after_the_rule_passed_does_not_prove_the_request(): void
@@ -200,8 +211,11 @@ class MemberReauthTest extends TestCase
             return new VerifyReauthProof;
         });
 
+        app(GenerateNewRecoveryCodes::class)($member);
+        $codes = $member->fresh()->recoveryCodes();
+
         $this->actingAs($member)
-            ->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'])
+            ->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password', 'recovery_code' => $codes[0]])
             ->assertSessionHasErrors('current_password');
         $this->assertSame(1, Passkey::count());
     }

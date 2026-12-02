@@ -32,9 +32,4 @@ class MfaManagementRequest extends FormRequest
     {
         return true;
     }
-
-    protected function asksSecondFactor(): bool
-    {
-        return false;
-    }
 }
