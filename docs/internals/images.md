@@ -164,9 +164,8 @@ sidecar of the operator's own must keep `IMGPROXY_MAX_SRC_RESOLUTION` at that va
 way to tell when it differs (`ImgproxyBudgetTest` holds the shipped ones). The per-side limit
 (`OPENPNE_IMAGE_MAX_DIMENSION`) applies only where the decode is in-process; the sidecar takes a 48 MP
 photo whole, whose JPEG canonical can then outgrow the source byte cap and be refused until it is
-raised. What PHP reads from a HEIC header (PHP 8.5 and later; an older PHP reads none and leaves the
-file to the sidecar) is the first size the container declares — a tile's, or the coded size before
-cropping — so for a HEIC the sidecar's budget, not this check, is the bound that holds.
+raised. What PHP 8.5 and later reads from a HEIC header is the primary image's coded size before any
+cropping; an older PHP reads none and leaves the file to the sidecar's budget.
 
 PHP's ini limits are not folded into the upload cap, because they belong to the deployment and
 differ between the FPM pool that serves uploads and the CLI that runs tests and commands. Those
@@ -224,9 +223,15 @@ The sidecar's memory grows with the pixels it decodes at once. Measured on imgpr
 canonical of a still picture, a GIF peaks at about 17 bytes a pixel (over 800 MB at 50 MP) and a JPEG
 at about 4, and decodes running together take up to the sum of theirs, so a memory limit on the
 container has to hold `IMGPROXY_WORKERS` pictures at the pixel limit (the compose file sets neither);
-over it the container is killed and every picture in flight fails. `OPENPNE_IMAGE_MAX_SOURCE_PIXELS`
-lowers that limit for a still whose header PHP reads; an animation's frames and a HEIC
-are bounded only by `IMGPROXY_MAX_SRC_RESOLUTION`, so size for those at the sidecar's budget.
+over it the container is killed and every picture in flight fails. The pixel limit is
+`IMGPROXY_MAX_SRC_RESOLUTION`, counted over every frame kept of an animation while
+`IMGPROXY_MAX_ANIMATION_FRAME_RESOLUTION` is 0 (imgproxy's default and the compose file's; above 0
+each frame is held to that value instead of the total, and the pixels decoded at once are no longer
+bounded by it). `OPENPNE_IMAGE_MAX_SOURCE_PIXELS` is checked against what PHP reads from a header —
+one frame of an animation, nothing of a HEIC before PHP 8.5 — so to lower what the sidecar decodes,
+lower `IMGPROXY_MAX_SRC_RESOLUTION` to the same number in megapixels (25600000 is 25.6). The app does
+not send its limit with each request (`max_src_resolution`), because that option overrides the
+sidecar's setting upwards as well as down and the app cannot read the sidecar's setting.
 
 Switching changes the encoder directory of every cache key, so each picture is made afresh on its next
 view or by `openpne:image-cache warm`; `rebuild` reclaims the old directories. After a switch to
