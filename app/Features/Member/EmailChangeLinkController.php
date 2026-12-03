@@ -2,7 +2,6 @@
 
 namespace App\Features\Member;
 
-use App\Auth\SessionRevocation;
 use App\Features\Member\Actions\CancelEmailChange;
 use App\Features\Member\Actions\ConfirmEmailChange;
 use App\Http\Controllers\Controller;
@@ -11,7 +10,7 @@ use App\Models\Member;
 use App\Rules\NewEmailAddress;
 use App\Support\SecurityLog;
 use App\Support\SurfaceResolver;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -70,7 +69,7 @@ class EmailChangeLinkController extends Controller
 
         try {
             $member = $confirm($pending);
-        } catch (QueryException) {
+        } catch (UniqueConstraintViolationException) {
             EmailChangeRequest::whereKey($pending->getKey())->delete();
 
             return redirect()->route('login')->with('status', __('That email address is no longer available.'));
@@ -90,11 +89,7 @@ class EmailChangeLinkController extends Controller
             'new_email' => $member->email,
         ]);
 
-        // An email change does not rotate the password hash, so evicting the member's other sessions
-        // assumes the database session driver.
-        SessionRevocation::purgeMemberSessions((int) $member->getKey());
-
-        // The purge above already dropped this session's row; logging out drops the stale guard state and cookie.
+        // The confirmation already dropped this session's row; logging out drops the stale guard state and cookie.
         if (Auth::guard('member')->id() === $member->getKey()) {
             Auth::guard('member')->logout();
             $request->session()->invalidate();

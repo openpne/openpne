@@ -273,7 +273,8 @@ Minting or revoking an AI account's MCP token ([mcp.md](mcp.md)) and the OAuth c
 re-authenticate through a window of their own (`AiTokenReauth`, `ConsentReauth`): a grant is a
 credential like a minted token, and a signed-in session alone does not make one. The raw token is
 flashed for one render, and a browser may re-show it from its own history. A password change or
-reset ends every OAuth grant of the member, with the other devices.
+reset ends every OAuth grant of the member, with the other devices, in the transaction that writes
+the new password ([`ChangeMemberPassword`](../../app/Features/Member/Actions/ChangeMemberPassword.php)).
 
 ## Registration links
 

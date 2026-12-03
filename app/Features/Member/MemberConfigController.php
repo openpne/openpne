@@ -4,12 +4,11 @@ namespace App\Features\Member;
 
 use App\Auth\SessionRevocation;
 use App\Features\AiAccount\AiAccountSettings;
-use App\Features\AiAccount\AiAccountTokens;
-use App\Features\AiAccount\MemberTokens;
 use App\Features\AiAccount\Serializers\AiAccountSerializer;
 use App\Features\Diary\DiaryVisibility;
 use App\Features\GroupTalk\Queries\MutedTalkRooms;
 use App\Features\Member\Actions\AdministratorRoleHeld;
+use App\Features\Member\Actions\ChangeMemberPassword;
 use App\Features\Member\Actions\RequestEmailChange;
 use App\Features\Member\Actions\WithdrawMember;
 use App\Features\Member\Serializers\MemberConfigSerializer;
@@ -34,7 +33,6 @@ use App\Http\Requests\Member\WithdrawalRequest;
 use App\Http\Requests\OAuth\ConnectionRevokeRequest;
 use App\Mcp\OAuth\ConnectionReauth;
 use App\Mcp\OAuth\Connections;
-use App\Models\EmailChangeRequest;
 use App\Notifications\Member\PasswordChangedNotification;
 use App\Support\Feature;
 use App\Support\PreferenceKey;
@@ -45,7 +43,6 @@ use App\Support\Visibility;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -232,25 +229,13 @@ class MemberConfigController extends Controller
         return $this->savedRedirect($request, MemberConfigCategory::PublicFlag);
     }
 
-    public function updatePassword(UpdatePasswordRequest $request): RedirectResponse
+    public function updatePassword(UpdatePasswordRequest $request, ChangeMemberPassword $change): RedirectResponse
     {
         $viewer = $this->viewer();
-        $newPassword = $request->validated('password');
 
-        $viewer->forceFill(['password' => Hash::make($newPassword)])->save();
-
-        // After the save, since it verifies against the current hash: the other devices are bounced on
-        // their next request rather than having their session rows deleted.
-        Auth::guard('member')->logoutOtherDevices($newPassword);
-
-        // A token minted for an owned AI account carries the old password's authority, so it drops
-        // with the other devices, as does every OAuth connection signed in with that password.
-        AiAccountTokens::revokeOwnedBy($viewer);
-        MemberTokens::revokeOAuth($viewer);
-
-        // A stolen-password attacker could have requested an email change, so a password change voids
-        // any pending one.
-        EmailChangeRequest::where('member_id', $viewer->getKey())->delete();
+        // The other devices fall to auth.session on the changed hash, and this one keeps its session
+        // because the committed hash is synced onto $viewer.
+        $change($viewer, $request->validated('password'), purgeSessions: false);
 
         // Logged before the fallible enqueue, which must not suppress the audit record.
         SecurityLog::event('password.changed', ['guard' => 'member', 'member_id' => $viewer->getKey()]);

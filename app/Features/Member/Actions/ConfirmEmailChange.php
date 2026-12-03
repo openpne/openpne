@@ -2,10 +2,11 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Auth\SessionRevocation;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use App\Rules\NewEmailAddress;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\Password;
  *
  * @return Member|null null when the pending change was voided before commit
  *
- * @throws QueryException
+ * @throws UniqueConstraintViolationException
  */
 class ConfirmEmailChange
 {
@@ -41,6 +42,10 @@ class ConfirmEmailChange
             $member->forceFill(['email' => $locked->new_email])->save();
 
             $locked->delete();
+
+            // An email change does not rotate the password hash, so evicting the member's other
+            // sessions assumes the database session driver.
+            SessionRevocation::revokeMember($member);
 
             return $member;
         });
