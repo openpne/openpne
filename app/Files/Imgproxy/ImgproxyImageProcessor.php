@@ -95,7 +95,7 @@ final class ImgproxyImageProcessor implements ImageProcessor
         $options = ['sm:1', 'scp:1', 'ar:1', 'kcr:0', 'q:'.(int) config('openpne.images.quality'), 'maf:'.($keepFrames ? self::MAX_FRAMES : 1)];
         $pixels = (int) config('openpne.images.max_source_pixels');
 
-        // Only ever lowers the sidecar's budget: max_src_resolution overrides the sidecar's own setting in both directions.
+        // Never above the sidecar's shipped budget, since max_src_resolution overrides the sidecar's own setting in both directions.
         if ($pixels > 0 && $pixels < ImageIntake::SIDECAR_MEGAPIXELS * 1_000_000) {
             $options[] = 'msr:'.self::megapixels($pixels);
         }

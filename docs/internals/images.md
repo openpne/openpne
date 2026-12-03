@@ -165,8 +165,7 @@ way to tell when it differs (`ImgproxyBudgetTest` holds the shipped ones). The p
 (`OPENPNE_IMAGE_MAX_DIMENSION`) applies only where the decode is in-process; the sidecar takes a 48 MP
 photo whole, whose JPEG canonical can then outgrow the source byte cap and be refused until it is
 raised. What PHP 8.5 and later reads from a HEIC header is the primary image's coded size before any
-cropping, not a tile's even where the tile's size comes first; an older PHP reads none and leaves the
-file to the sidecar.
+cropping; an older PHP reads none and leaves the file to the sidecar.
 
 PHP's ini limits are not folded into the upload cap, because they belong to the deployment and
 differ between the FPM pool that serves uploads and the CLI that runs tests and commands. Those
@@ -229,7 +228,9 @@ under the sidecar's budget is sent with every request as `max_src_resolution`, w
 counts over every frame kept of an animation and over a HEIC or AVIF as decoded. That option
 overrides `IMGPROXY_MAX_SRC_RESOLUTION` in either direction, so the app sends none at or above the
 budget, nor when unset, and never raises the sidecar's setting: keep the app's value at or under the
-sidecar's, which then bounds animations and HEIC / AVIF wherever the app's value is not sent.
+sidecar's, which then bounds animations and HEIC / AVIF wherever the app's value is not sent. Frames
+count in total only while `IMGPROXY_MAX_ANIMATION_FRAME_RESOLUTION` is 0, imgproxy's default and the
+compose file's; above 0 the sidecar holds each frame to that alone.
 
 Switching changes the encoder directory of every cache key, so each picture is made afresh on its next
 view or by `openpne:image-cache warm`; `rebuild` reclaims the old directories. After a switch to

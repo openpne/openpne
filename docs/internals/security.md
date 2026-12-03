@@ -445,7 +445,7 @@ truncated JPEG, so cut-short bytes decode to a partial picture instead of being 
 
 Under `imgproxy` the decode leaves the PHP process: the sidecar applies the resolution and frame
 budgets ([images](images.md), "Processing") and is what an out-of-memory kill would take down, and
-the header check still runs first against the same pixel limit. The sidecar sees only bytes the app
+the header check still runs first against the app's pixel limit. The sidecar sees only bytes the app
 spooled for it, over a signed URL to one operator-configured address; no URL a member typed reaches
 it. The spool is world-readable so the sidecar's user can read it, which on a host shared with other
 unix users leaves each upload readable to them for one request, bytes whose header PHP could not read

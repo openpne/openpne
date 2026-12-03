@@ -44,6 +44,7 @@ class ImgproxyImageProcessorTest extends TestCase
 
         Storage::fake('image_spool');
         Log::spy();
+        config(['openpne.images.max_source_pixels' => 0]);
         config(['openpne.images.imgproxy' => [
             'url' => 'http://imgproxy.test/',
             'key' => self::KEY,

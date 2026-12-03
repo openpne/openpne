@@ -160,18 +160,18 @@ class ImgproxyImageProcessorContractTest extends ImageProcessorContractTestCase
 
     public function test_a_heic_or_avif_over_the_configured_pixel_limit_is_refused(): void
     {
-        // The HEIC decodes to 6x12 but codes 16x8, which PHP 8.5 reads from its header; the AVIF is 32x16 throughout.
-        foreach (['heic-gps-orientation.heic' => ['image/heic', 128], 'avif-copyright.avif' => ['image/avif', 512]] as $fixture => [$mime, $pixels]) {
-            config(['openpne.images.max_source_pixels' => $pixels - 1]);
+        // The HEIC decodes to 6x12 but codes 16x8, which PHP 8.5 reads from its header and an older PHP does not read; the AVIF is 32x16 throughout.
+        foreach (['heic-gps-orientation.heic' => ['image/heic', 72, 128], 'avif-copyright.avif' => ['image/avif', 512, 512]] as $fixture => [$mime, $decoded, $coded]) {
+            config(['openpne.images.max_source_pixels' => $decoded - 1]);
 
             try {
                 $this->canonical($this->fixture($fixture), $mime);
-                $this->fail("{$fixture} was taken over a limit of ".($pixels - 1).' pixels.');
+                $this->fail("{$fixture} was taken over a limit of ".($decoded - 1).' pixels.');
             } catch (ImageProcessingException) {
-                // Refused by the header under PHP 8.5, by the sidecar where PHP reads no HEIC.
+                // Over both the coded size PHP 8.5 checks and the decoded size the sidecar checks.
             }
 
-            config(['openpne.images.max_source_pixels' => $pixels]);
+            config(['openpne.images.max_source_pixels' => $coded]);
             $this->assertNotSame('', $this->canonical($this->fixture($fixture), $mime)->bytes, $fixture);
         }
     }
