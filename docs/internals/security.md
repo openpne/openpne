@@ -203,17 +203,12 @@ keeps the member password rule and a raw password check out of every other file.
   confirmation sends is the pending factor's own and never counts as the step-up's.
 - **A verified proof moves the session to a new id** once its transaction commits, keeping the
   contents and the CSRF token so the member's other open tabs still submit (ASVS 5.0.0, 7.2.4). A
-  failed proof, a rolled-back one and a request asked for nothing keep the id. On the `database`
-  driver the move deletes the old id's row. With JavaScript on, a Classic step-up form posts once
-  (`reauth-submit-once-classic.ts`): a second press is sent with the old id, handled after the
-  first one's proof, and its answer is the one the browser follows. Accepted: on a driver that
-  keeps the session on the server, leaving the page (back, reload) before the proof's answer
-  arrives signs the member out, since the browser still holds the old id. A request sent with the
-  old id and answered after the proof sets the old cookie back: on the `database` driver that signs
-  the member out too, and the `file`, `redis`, `memcached` and `dynamodb` drivers write the old id
-  back with what that request read before. On the `cookie` driver, which keeps no record on the
-  server, a copy of the old session stays valid until it expires, with any window or admin-entry
-  stamp it held.
+  failed proof, a rolled-back one and a request asked for nothing keep the id. With JavaScript on,
+  a Classic step-up form posts once (`reauth-submit-once-classic.ts`): a second press is sent with
+  the old id, handled after the first one's proof, and its answer is the one the browser follows.
+  Accepted: leaving the page (back, reload) before the proof's answer arrives, or a request sent
+  with the old id and answered after the proof, puts the old id back in use, which can sign the
+  member out or keep the session under that id.
 - **Every route that asks is throttled** per member, since the second factor is a six-digit code;
   `MemberReauthSeamTest` refuses a route without a limiter.
 
