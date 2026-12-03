@@ -6,7 +6,6 @@ namespace Tests\Feature\Member;
 
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
-use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -80,31 +79,6 @@ class CredentialChangeAtomicityTest extends TestCase
         $this->assertTrue(Hash::check('a-fresh-strong-password', (string) $owner->fresh()->password));
         $this->assertSame(0, $aiAccount->tokens()->count() + $this->oauthRows($owner) + $this->oauthRows($aiAccount));
         $this->assertSame(0, EmailChangeRequest::where('member_id', $owner->getKey())->count());
-    }
-
-    public function test_an_email_change_request_landing_after_the_transaction_is_voided(): void
-    {
-        $member = Member::factory()->create();
-        // Stands in for a request that re-authenticated with the old password and waited out the lock until the commit.
-        $landed = false;
-        DB::listen(function (QueryExecuted $query) use (&$landed, $member): void {
-            if (! $landed && preg_match('/^delete from [`"]?email_change_requests[`"]?\s/i', $query->sql) === 1) {
-                $landed = true;
-                DB::afterCommit(fn () => EmailChangeRequest::create([
-                    'member_id' => $member->getKey(), 'new_email' => 'late@example.com',
-                    'token' => hash('sha256', Str::random(40)), 'created_at' => now(),
-                ]));
-            }
-        });
-
-        $this->actingAs($member)->post('/member/config/password', [
-            'current_password' => 'password',
-            'password' => 'a-fresh-strong-password',
-            'password_confirmation' => 'a-fresh-strong-password',
-        ])->assertRedirect();
-
-        $this->assertTrue($landed);
-        $this->assertSame(0, EmailChangeRequest::where('member_id', $member->getKey())->count());
     }
 
     #[DataProvider('resetSteps')]

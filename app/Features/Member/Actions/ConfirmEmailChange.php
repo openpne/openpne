@@ -23,7 +23,9 @@ class ConfirmEmailChange
     public function __invoke(EmailChangeRequest $pending): ?Member
     {
         return DB::transaction(function () use ($pending): ?Member {
-            $locked = EmailChangeRequest::where('token', $pending->token)->lockForUpdate()->first();
+            // The member's row before the pending one, the order a password change takes them in.
+            $member = Member::whereKey($pending->member_id)->lockForUpdate()->first();
+            $locked = $member === null ? null : EmailChangeRequest::where('token', $pending->token)->lockForUpdate()->first();
             if ($locked === null) {
                 return null;
             }
@@ -33,8 +35,6 @@ class ConfirmEmailChange
 
                 return null;
             }
-
-            $member = Member::whereKey($locked->member_id)->lockForUpdate()->firstOrFail();
 
             // Keyed by the address, so it is voided before the swap (docs/internals/text-comparison.md, "Identifiers").
             Password::broker(config('fortify.passwords'))->deleteToken($member);
