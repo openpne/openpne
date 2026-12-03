@@ -6,6 +6,7 @@ use App\Models\Member;
 use App\Models\MemberProfile;
 use App\Models\Profile;
 use App\Models\ProfileOption;
+use App\Support\PreferenceKey;
 use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -143,6 +144,29 @@ class ProfileEditTest extends TestCase
 
         $this->assertDatabaseMissing('member_preferences', [
             'member_id' => $member->getKey(), 'key' => 'age_visibility',
+        ]);
+    }
+
+    public function test_a_stored_web_public_age_round_trips_while_web_public_age_is_off(): void
+    {
+        config(['openpne.surface_mode' => 'modern_default']);
+        $member = Member::factory()->create();
+        $member->setPreference(PreferenceKey::AgeVisibility, Visibility::Open);
+        Profile::factory()->preset('birthday')->create(['form_type' => 'date', 'is_edit_public_flag' => false]);
+
+        $form = $this->actingAs($member)->get('/member/edit/profile')
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('form.age.options.0', ['value' => 0, 'label' => 'Anyone on the web (currently hidden by a site setting)']))
+            ->inertiaProps('form');
+        $shown = $form['age']['value'];
+
+        $this->actingAs($member)->post('/member/edit/profile', [
+            'name' => 'Renamed',
+            'age_visibility' => $shown,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('member_preferences', [
+            'member_id' => $member->getKey(), 'key' => 'age_visibility', 'value' => '0',
         ]);
     }
 

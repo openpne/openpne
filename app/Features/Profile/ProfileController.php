@@ -111,8 +111,6 @@ class ProfileController extends Controller
         $viewer = $this->viewer();
         $action($viewer, $request->toData());
 
-        // Persisted whenever submitted, even unchanged, so a save while web-public age is off stores
-        // defaultFor()'s clamped Members over a stored Open.
         $age = $request->validated('age_visibility');
         if ($age !== null && $birthdayExists()) {
             $viewer->setPreference(PreferenceKey::AgeVisibility, Visibility::from((int) $age));
@@ -133,7 +131,7 @@ class ProfileController extends Controller
         return [
             'value' => AgeVisibility::defaultFor($viewer)->value,
             'options' => array_map(
-                fn (Visibility $v): array => ['value' => $v->value, 'label' => __($v->label())],
+                fn (Visibility $v): array => ['value' => $v->value, 'label' => __(AgeVisibility::label($v))],
                 AgeVisibility::optionsFor($viewer),
             ),
         ];
