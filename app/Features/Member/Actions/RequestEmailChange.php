@@ -11,6 +11,7 @@ use App\Rules\NewEmailAddress;
 use App\Support\SecurityLog;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -23,7 +24,7 @@ use InvalidArgumentException;
  */
 class RequestEmailChange
 {
-    /** @throws AuthenticationException when the session no longer holds the locked member's credential */
+    /** @throws AuthenticationException when the locked member is gone, login-rejected, or no longer the session's credential */
     public function __invoke(Member $member, string $newEmail, Session $session): void
     {
         $newEmail = Str::lower(Str::trim($newEmail));
@@ -35,10 +36,10 @@ class RequestEmailChange
         // concurrent requests cannot race the unique index.
         $raw = Str::random(40);
         $rawCancel = Str::random(40);
-        DB::transaction(function () use ($member, $newEmail, $session, $raw, $rawCancel): void {
+        $currentEmail = DB::transaction(function () use ($member, $newEmail, $session, $raw, $rawCancel): string {
             // The link outlives the session, so a password change committed since the reauth refuses it here.
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
-            if ($locked === null || $locked->is_login_rejected || ! SessionCredential::stillHolds($session, $locked)) {
+            if ($locked === null || $locked->is_login_rejected || ! $this->stillHolds($session, $locked)) {
                 throw new AuthenticationException;
             }
 
@@ -53,6 +54,8 @@ class RequestEmailChange
                 ['member_id'],
                 ['new_email', 'token', 'cancel_token', 'created_at'],
             );
+
+            return (string) $locked->email;
         });
 
         // Logged before the fallible sends, and with the new address, which is the change's subject.
@@ -66,8 +69,18 @@ class RequestEmailChange
             new EmailChangeConfirmationNotification($raw, (int) $member->getKey(), app()->getLocale()),
         );
 
-        Notification::route('mail', $member->email)->notify(
+        Notification::route('mail', $currentEmail)->notify(
             new EmailChangeNoticeNotification($newEmail, $rawCancel, app()->getLocale()),
         );
+    }
+
+    /** A passwordless member signed in by passkey has no password hash in the session, and is refused once the row has a password. */
+    private function stillHolds(Session $session, Member $locked): bool
+    {
+        if ($locked->password === null && ! $session->has('password_hash_'.Auth::getDefaultDriver())) {
+            return true;
+        }
+
+        return SessionCredential::stillHolds($session, $locked);
     }
 }

@@ -254,7 +254,7 @@ class MemberConfigController extends Controller
         try {
             $requestChange($viewer, $newEmail, $request->session());
         } catch (AuthenticationException $e) {
-            // The session's password is not the member's any more: end it here, not on the next request.
+            // The session's credential no longer holds: end it here, not on the next request.
             Auth::guard('member')->logout();
             $request->session()->invalidate();
 
