@@ -229,7 +229,7 @@ final class SafeHttpFetcher
         }
 
         if (NumericHost::readsAsIpv4($host)) {
-            throw OutboundException::blocked("Refused host [{$host}]: it may be dialled as an IPv4 address.");
+            throw OutboundException::blocked("Refused host [{$host}]: it is not a domain name to resolve.");
         }
 
         $addresses = $this->resolver->resolve($host);

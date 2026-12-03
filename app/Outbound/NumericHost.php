@@ -16,7 +16,7 @@ final class NumericHost
         $host = rawurldecode($host);
 
         if (preg_match('/[\x80-\xff]/', $host) === 1) {
-            // The decoded bytes are mapped as canonicalHost() maps a raw IDN; one that cannot be is refused.
+            // UTS46, as libcurl maps a decoded host before reading it as an address.
             $host = idn_to_ascii($host, IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46);
 
             if ($host === false) {
