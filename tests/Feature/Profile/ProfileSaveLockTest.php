@@ -19,8 +19,8 @@ use Tests\Concerns\OpensSecondConnection;
 use Tests\TestCase;
 
 /**
- * The racing save runs on a second connection once the first has deleted the field's rows; the
- * name is saved unchanged, so the members UPDATE that would otherwise queue the two never runs.
+ * A race on the same member runs on a second connection once the first save has deleted the field's
+ * rows, with the name unchanged, so the members UPDATE that would otherwise queue the two never runs.
  */
 class ProfileSaveLockTest extends TestCase
 {
@@ -105,6 +105,70 @@ class ProfileSaveLockTest extends TestCase
 
         $this->assertStringStartsWith('waited:', (string) $outcome, "the race did not wait ({$outcome})");
         $this->assertSame([], $readBeforeWaiting);
+    }
+
+    public function test_a_profile_save_held_up_by_another_members_save_is_retried_with_its_name(): void
+    {
+        $member = Member::factory()->create(['name' => 'Before']);
+        $profile = Profile::factory()->create(['form_type' => 'checkbox']);
+
+        $attempts = $this->heldUpOnceByAnotherMember($profile, fn () => app(SaveMemberProfile::class)($member, new ProfileFormData(
+            name: 'After',
+            values: [$profile->getKey() => []],
+            visibilities: [$profile->getKey() => Visibility::Private->value],
+        )));
+
+        $this->assertSame(2, $attempts);
+        $this->assertSame(['After', 'After'], [Member::findOrFail($member->getKey())->name, $member->name]);
+        $this->assertSame([[null, Visibility::Private]], MemberProfile::query()->where('member_id', $member->getKey())->get()
+            ->map(fn (MemberProfile $row): array => [$row->profile_option_id, $row->visibility])->all());
+    }
+
+    public function test_an_ai_account_save_held_up_by_another_members_save_is_retried_with_its_name(): void
+    {
+        $aiAccount = Member::factory()->aiAccount(Member::factory()->create())->create(['name' => 'Before']);
+        $field = Profile::factory()->preset('self_introduction')->create(['form_type' => 'textarea']);
+
+        $attempts = $this->heldUpOnceByAnotherMember($field, fn () => app(UpdateAiAccountIdentity::class)($aiAccount, 'After', 'Hello'));
+
+        $this->assertSame(2, $attempts);
+        $this->assertSame(['After', 'After'], [Member::findOrFail($aiAccount->getKey())->name, $aiAccount->name]);
+        $this->assertSame(['Hello'], MemberProfile::query()->where('member_id', $aiAccount->getKey())->pluck('value')->all());
+    }
+
+    /**
+     * Another member's delete holds its gap lock until $save's second attempt, so the first attempt
+     * fails on the lock wait: the deadlock of two such saves, without needing two threads.
+     *
+     * @return int the attempts $save made
+     */
+    private function heldUpOnceByAnotherMember(Profile $profile, callable $save): int
+    {
+        $other = Member::factory()->create();
+        $wait = DB::selectOne('SELECT @@SESSION.innodb_lock_wait_timeout AS s')->s;
+        DB::statement('SET SESSION innodb_lock_wait_timeout = 1');
+
+        $deletes = 0;
+        DB::listen(function (QueryExecuted $query) use (&$deletes, $other, $profile): void {
+            if ($query->connectionName !== DB::getDefaultConnection() || ! str_starts_with($query->sql, 'delete from `member_profiles`')) {
+                return;
+            }
+            $second = DB::connection(self::SECOND);
+            if (++$deletes === 1) {
+                $second->beginTransaction();
+                $second->table('member_profiles')->where('member_id', $other->getKey())->where('profile_id', $profile->getKey())->delete();
+            } elseif ($deletes === 2) {
+                $second->commit();
+            }
+        });
+
+        try {
+            $save();
+        } finally {
+            DB::statement("SET SESSION innodb_lock_wait_timeout = {$wait}");
+        }
+
+        return $deletes;
     }
 
     /** @param list<string> $ticked */
