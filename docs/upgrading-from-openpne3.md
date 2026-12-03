@@ -260,6 +260,14 @@ Each step is committed as it finishes, so an interrupted run picks up from the f
 not complete; re-running is safe. A step that fails says so on one line (`FAIL <step>: …`) and
 the command exits 1; run it again with `-v` to see the whole exception.
 
+If `MemberProfileUpgrade` runs for minutes where the other steps take seconds, MySQL may be reading
+far more of the source's `member_profile` than it needs for each row. This has been seen when the
+step ran right after that table was filled, before InnoDB had recalculated its statistics. Stop the
+command; if `SHOW PROCESSLIST` still shows its query, `KILL` it and wait until the row is gone.
+Then run `ANALYZE TABLE member_profile;` on the source (with the prefix, or in the source
+database), and run the upgrade again: the step starts over, and the rows it copies are the same
+either way.
+
 The run also records the set of steps it was started under. If you update OpenPNE 4 partway
 through a migration and the update changed that set — a step added, removed or reordered, the
 SQL of a step changed, or one of the later passes revised — the run refuses to resume rather
