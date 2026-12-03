@@ -433,6 +433,27 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertSame([3002], MemberProfile::where('profile_id', 30)->pluck('id')->all());
     }
 
+    /** @return array<string, array{?int, list<int>}> */
+    public static function orphanCheckboxChildCases(): array
+    {
+        return [
+            'beside a level-0 root' => [0, [3102]],
+            'without a level-0 root' => [null, [3101, 3102]],
+        ];
+    }
+
+    #[DataProvider('orphanCheckboxChildCases')]
+    public function test_a_checkbox_child_whose_root_is_gone_moves_only_without_a_level_zero_root(?int $rootLevel, array $moved): void
+    {
+        $this->seedCheckboxRoots(31, [3100 => 3], level: $rootLevel);
+        $this->seedMemberProfile(3101, 31, ['profile_option_id' => 310, 'tree_key' => 3199, 'lft' => 2, 'level' => 1]);
+        $this->seedMemberProfile(3102, 31, ['profile_option_id' => 311, 'tree_key' => 3100, 'lft' => 2, 'level' => 1]);
+
+        $this->runUpgrade();
+
+        $this->assertSame($moved, MemberProfile::where('profile_id', 31)->orderBy('id')->pluck('id')->all());
+    }
+
     public function test_web_public_flag_maps_to_open(): void
     {
         $this->seedProfile(11, 'custom_web', 'input');
