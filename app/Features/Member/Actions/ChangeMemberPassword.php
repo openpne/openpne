@@ -41,10 +41,10 @@ class ChangeMemberPassword
             return $locked;
         }, 3);
 
-        // Again once committed: a request re-authenticated with the old password waits out the
-        // transaction and lands after it.
-        EmailChangeRequest::where('member_id', $member->getKey())->delete();
-
         $this->syncCaller($member, $fresh);
+
+        // Again once committed: on InnoDB a request re-authenticated with the old password waits out the
+        // transaction on the member's row and lands before this.
+        EmailChangeRequest::where('member_id', $member->getKey())->delete();
     }
 }

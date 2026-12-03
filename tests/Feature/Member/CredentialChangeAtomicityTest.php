@@ -85,15 +85,15 @@ class CredentialChangeAtomicityTest extends TestCase
     public function test_an_email_change_request_landing_after_the_transaction_is_voided(): void
     {
         $member = Member::factory()->create();
-        // Stands in for a request that re-authenticated with the old password and waited out the lock.
+        // Stands in for a request that re-authenticated with the old password and waited out the lock until the commit.
         $landed = false;
         DB::listen(function (QueryExecuted $query) use (&$landed, $member): void {
             if (! $landed && preg_match('/^delete from [`"]?email_change_requests[`"]?\s/i', $query->sql) === 1) {
                 $landed = true;
-                EmailChangeRequest::create([
+                DB::afterCommit(fn () => EmailChangeRequest::create([
                     'member_id' => $member->getKey(), 'new_email' => 'late@example.com',
                     'token' => hash('sha256', Str::random(40)), 'created_at' => now(),
-                ]);
+                ]));
             }
         });
 
