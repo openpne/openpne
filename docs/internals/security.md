@@ -207,8 +207,8 @@ keeps the member password rule and a raw password check out of every other file.
   a Classic step-up form posts once (`reauth-submit-once-classic.ts`): a second press is sent with
   the old id, handled after the first one's proof, and its answer is the one the browser follows.
   Accepted: leaving the page (back, reload) before the proof's answer arrives, or a request sent
-  with the old id and answered after the proof, leaves the browser holding the old id, which can
-  sign the member out.
+  with the old id and answered after the proof, puts the old id back in use, which can sign the
+  member out or keep the session under that id.
 - **Every route that asks is throttled** per member, since the second factor is a six-digit code;
   `MemberReauthSeamTest` refuses a route without a limiter.
 
