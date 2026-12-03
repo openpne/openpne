@@ -164,9 +164,9 @@ sidecar of the operator's own must keep `IMGPROXY_MAX_SRC_RESOLUTION` at that va
 way to tell when it differs (`ImgproxyBudgetTest` holds the shipped ones). The per-side limit
 (`OPENPNE_IMAGE_MAX_DIMENSION`) applies only where the decode is in-process; the sidecar takes a 48 MP
 photo whole, whose JPEG canonical can then outgrow the source byte cap and be refused until it is
-raised. What PHP reads from a HEIC header (PHP 8.5 and later; an older PHP reads none and leaves the
-file to the sidecar) is the first size the container declares — a tile's, or the coded size before
-cropping — so for a HEIC the sidecar's budget, not this check, is the bound that holds.
+raised. What PHP 8.5 and later reads from a HEIC header is the primary image's coded size before any
+cropping, not a tile's even where the tile's size comes first; an older PHP reads none and leaves the
+file to the sidecar.
 
 PHP's ini limits are not folded into the upload cap, because they belong to the deployment and
 differ between the FPM pool that serves uploads and the CLI that runs tests and commands. Those
@@ -218,15 +218,18 @@ is a still unless its URL asks for the frames with `_a`, and a header over the p
 | Formats read | JPEG, PNG, GIF, WebP | those, and HEIC / HEIF (answered as JPEG) and AVIF (answered as WebP, the format a browser and the MCP tools can take everywhere) |
 | Source limits | a per-side and a pixel limit, each row counted as GD allocates it; a header PHP cannot read is refused | no per-side limit; a header PHP cannot read is refused too, unless the bytes are a container only the sidecar reads (a HEIC before PHP 8.5) |
 | Colour | the ICC profile is dropped, so a wide-gamut photo shifts | converted to sRGB |
-| Animation | every output is a still, and an animated WebP is refused outright, libgd reading none | a GIF or animated WebP canonical keeps up to `ImgproxyImageProcessor::MAX_FRAMES` frames within the sidecar's pixel budget in total, over that a still, and so does a fit variant asked for with `_a`; an APNG is a still under both, libvips reading its first frame like libpng |
+| Animation | every output is a still, and an animated WebP is refused outright, libgd reading none | a GIF or animated WebP canonical keeps up to `ImgproxyImageProcessor::MAX_FRAMES` frames within the pixel limit in total, over that a still, and so does a fit variant asked for with `_a`; an APNG is a still under both, libvips reading its first frame like libpng |
 
 The sidecar's memory grows with the pixels it decodes at once. Measured on imgproxy v4.0.25 making a
 canonical of a still picture, a GIF peaks at about 17 bytes a pixel (over 800 MB at 50 MP) and a JPEG
 at about 4, and decodes running together take up to the sum of theirs, so a memory limit on the
 container has to hold `IMGPROXY_WORKERS` pictures at the pixel limit (the compose file sets neither);
 over it the container is killed and every picture in flight fails. `OPENPNE_IMAGE_MAX_SOURCE_PIXELS`
-lowers that limit for a still whose header PHP reads; an animation's frames and a HEIC
-are bounded only by `IMGPROXY_MAX_SRC_RESOLUTION`, so size for those at the sidecar's budget.
+under the sidecar's budget is sent with every request as `max_src_resolution`, which the sidecar
+counts over every frame kept of an animation and over a HEIC or AVIF as decoded. That option
+overrides `IMGPROXY_MAX_SRC_RESOLUTION` in either direction, so the app sends none at or above the
+budget, nor when unset, and never raises the sidecar's setting: keep the app's value at or under the
+sidecar's, which then bounds animations and HEIC / AVIF wherever the app's value is not sent.
 
 Switching changes the encoder directory of every cache key, so each picture is made afresh on its next
 view or by `openpne:image-cache warm`; `rebuild` reclaims the old directories. After a switch to
@@ -256,17 +259,17 @@ for other users (the sidecar's user needs only the execute bit), and the random 
 under for a few seconds. A sidecar of the operator's own needs three settings besides the key and
 salt: `IMGPROXY_LOCAL_FILESYSTEM_ROOT`, `IMGPROXY_ALLOWED_SOURCES=local://` and
 `IMGPROXY_ALLOW_SECURITY_OPTIONS=true` — the last because every request states its own frame budget
-with `max_animation_frames`, so the sidecar's default of a single frame does not apply, and it is safe
-because only the holder of the key can sign a request. Every request also asks for metadata,
-colour-profile and copyright stripping and auto-rotation, so the sidecar's defaults for those do not
-matter either.
+with `max_animation_frames`, so the sidecar's default of a single frame does not apply, and a lower
+pixel limit with `max_src_resolution` where one is configured, and it is safe because only the
+holder of the key can sign a request. Every request also asks for metadata, colour-profile and
+copyright stripping and auto-rotation, so the sidecar's defaults for those do not matter either.
 
 **What an answer means**, measured on imgproxy v4.0.14 (its documentation specifies only the 429):
 
 | imgproxy answers | when | the app |
 |---|---|---|
 | 200 | processed | keeps the result |
-| 422 `Invalid source image` | not an image; over `IMGPROXY_MAX_SRC_RESOLUTION`, counted over every frame kept of an animation; over `IMGPROXY_MAX_SRC_FILE_SIZE` where an operator set one | refuses the picture, remembered as a refusal — a GIF or WebP canonical is first asked for again as a still |
+| 422 `Invalid source image` | not an image; over the request's `max_src_resolution` or else `IMGPROXY_MAX_SRC_RESOLUTION`, counted over every frame kept of an animation; over `IMGPROXY_MAX_SRC_FILE_SIZE` where an operator set one | refuses the picture, remembered as a refusal — a GIF or WebP canonical is first asked for again as a still |
 | 500 `Internal error` | libvips could not load the bytes (a PNG with no pixel data), or could not this once | an outage: `/health` cannot tell the two apart, so nothing is remembered and the next view asks again |
 | 200 running past the cap | a re-encode that outgrows it | the transfer is cut; a canonical (capped at the source limit) is refused, as the limit would refuse it anyway, and a variant is an outage |
 | 429, 503, other 5xx; no connection; timeout; a 200 whose bytes are not the format asked for | overloaded, down, or a proxy in front of it | an outage: 503 to the viewer, nothing remembered, an error logged |

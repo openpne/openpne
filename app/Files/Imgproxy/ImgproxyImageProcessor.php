@@ -93,6 +93,12 @@ final class ImgproxyImageProcessor implements ImageProcessor
     private function options(ImageSpec $spec, bool $keepFrames): string
     {
         $options = ['sm:1', 'scp:1', 'ar:1', 'kcr:0', 'q:'.(int) config('openpne.images.quality'), 'maf:'.($keepFrames ? self::MAX_FRAMES : 1)];
+        $pixels = (int) config('openpne.images.max_source_pixels');
+
+        // Only ever lowers the sidecar's budget: max_src_resolution overrides the sidecar's own setting in both directions.
+        if ($pixels > 0 && $pixels < ImageIntake::SIDECAR_MEGAPIXELS * 1_000_000) {
+            $options[] = 'msr:'.self::megapixels($pixels);
+        }
 
         if ($spec->cover) {
             $options[] = "rt:fill/w:{$spec->width}/h:{$spec->height}/el:1/g:ce";
@@ -105,6 +111,14 @@ final class ImgproxyImageProcessor implements ImageProcessor
         }
 
         return implode('/', $options);
+    }
+
+    /** Half a pixel over, since imgproxy truncates megapixels times a million to whole pixels and 0.000249 lands on 248. */
+    private static function megapixels(int $pixels): string
+    {
+        $tenths = $pixels * 10 + 5;
+
+        return intdiv($tenths, 10_000_000).'.'.str_pad((string) ($tenths % 10_000_000), 7, '0', STR_PAD_LEFT);
     }
 
     /**
