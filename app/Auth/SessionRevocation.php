@@ -26,10 +26,7 @@ final class SessionRevocation
         }
     }
 
-    /**
-     * The delete runs on the caller's connection and rolls back with its transaction; rows on another
-     * connection are left for the handler's expiry, since a delete there after the commit would also take a sign-in made since.
-     */
+    /** Rows on a session connection other than the caller's are left to expire on purpose. */
     public static function purgeMemberSessions(int $memberId, ?string $exceptSessionId = null): void
     {
         if (config('session.driver') !== 'database' || DB::connection(config('session.connection')) !== DB::connection()) {

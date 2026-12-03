@@ -14,10 +14,7 @@ return new class extends Migration
         });
     }
 
-    /**
-     * Below SQLite 3.35 the column drop rebuilds members, which drops its triggers, so they are read first and put back in the same transaction (docs/internals/runtime.md, "Row ids").
-     * Foreign keys go off before the transaction opens, since SQLite ignores the pragma inside one and the rebuild's DROP TABLE would cascade.
-     */
+    /** Below SQLite 3.35 the column drop rebuilds members, which drops its triggers, so they are read first and put back in the same transaction (docs/internals/runtime.md, "Row ids"). */
     public function down(): void
     {
         if (DB::getDriverName() !== 'sqlite') {
