@@ -180,8 +180,8 @@ final class SafeHttpFetcher
      * Normalise the host to the form the guard and the pin both use.
      *
      * The trailing dot of a fully-qualified name resolves identically but compares unequal, and a
-     * Unicode host must reach libcurl as Punycode; leaving either alone makes the validated host and
-     * the dialled host different strings.
+     * Unicode host, raw or percent-encoded, must reach libcurl as Punycode; leaving either alone makes
+     * the validated host and the dialled host different strings.
      *
      * @throws OutboundException
      */
@@ -193,6 +193,14 @@ final class SafeHttpFetcher
             throw OutboundException::blocked('URL has an empty host.');
         }
 
+        if (str_contains($host, '%')) {
+            try {
+                $host = Idna::toAscii($host, IDNA_NONTRANSITIONAL_TO_ASCII);
+            } catch (\InvalidArgumentException|\RuntimeException) {
+                throw OutboundException::blocked('Host is not a valid internationalised name.');
+            }
+        }
+
         if (preg_match('/[^\x20-\x7e]/', $host) === 1) {
             $ascii = idn_to_ascii($host, IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46);
 
@@ -201,6 +209,12 @@ final class SafeHttpFetcher
             }
 
             $host = $ascii;
+        }
+
+        // libcurl decodes a percent escape left in the host before matching `CURLOPT_CONNECT_TO`, so
+        // the pin would name a different host than the one dialled.
+        if (str_contains($host, '%')) {
+            throw OutboundException::blocked('Host carries a percent escape.');
         }
 
         return $host;

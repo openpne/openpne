@@ -30,6 +30,7 @@ class LinkUrlTest extends TestCase
             'trailing dot host' => ['https://example.com./a', 'https://example.com/a'],
             'fragment' => ['https://example.com/a#section', 'https://example.com/a'],
             'idn host' => ['https://例え.テスト/a', 'https://xn--r8jz45g.xn--zckzah/a'],
+            'percent-encoded idn host' => ['https://%E4%BE%8B.jp/a', 'https://xn--fsq.jp/a'],
             // The same form resolve() returns, so a pasted literal and a page reference share a card.
             'ipv6 literal' => ['https://[2606:2800:0220:0001:0248:1893:25C8:1946]/a', 'https://[2606:2800:220:1:248:1893:25c8:1946]/a'],
 
@@ -76,6 +77,10 @@ class LinkUrlTest extends TestCase
             // Ports SafeHttpFetcher will not dial, so a card here could never be fetched.
             'non-default port' => ['https://example.com:8443/a'],
             'plain wrong port' => ['http://example.com:8080/a'],
+            // SafeHttpFetcher refuses a host still carrying a percent escape, so no card for it.
+            'escaped letter in host' => ['https://%61.example/a'],
+            'raw non-ascii beside an escaped letter' => ['https://例%61.jp/a'],
+            'fullwidth percent sign in host' => ['https://％６１.example/a'],
         ];
     }
 
@@ -97,6 +102,14 @@ class LinkUrlTest extends TestCase
         $this->assertSame(LinkUrl::hash($one), LinkUrl::hash($two));
         $this->assertNotSame(LinkUrl::hash($one), LinkUrl::hash((string) LinkUrl::normalize('https://example.com/b')));
         $this->assertSame(64, strlen(LinkUrl::hash($one)));
+    }
+
+    public function test_an_idn_host_and_its_percent_encoding_share_a_card(): void
+    {
+        $this->assertSame(
+            LinkUrl::hash((string) LinkUrl::normalize('https://例.jp/a')),
+            LinkUrl::hash((string) LinkUrl::normalize('https://%E4%BE%8B.jp/a')),
+        );
     }
 
     public function test_an_empty_query_is_a_different_page_from_none(): void
