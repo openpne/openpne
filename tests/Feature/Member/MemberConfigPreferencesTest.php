@@ -97,6 +97,44 @@ class MemberConfigPreferencesTest extends TestCase
         ]);
     }
 
+    public function test_a_stored_web_public_age_round_trips_on_the_classic_age_section_while_disabled(): void
+    {
+        $member = Member::factory()->create();
+        $member->setPreference(PreferenceKey::AgeVisibility, Visibility::Open);
+        Profile::factory()->preset('birthday')->create(['form_type' => 'date']);
+
+        $select = $this->ageSelect($this->actingAs($member)->get('/member/config?category=publicFlag')->assertOk()->getContent());
+        $this->assertStringContainsString('<option value="0" selected>Anyone on the web (currently hidden by a site setting)</option>', $select);
+        $this->assertStringNotContainsString('<option value="1" selected>', $select);
+
+        $this->actingAs($member)->post('/member/config/age', [
+            'age_visibility' => (string) Visibility::Open->value,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('member_preferences', [
+            'member_id' => $member->id, 'key' => 'age_visibility', 'value' => '0',
+        ]);
+    }
+
+    public function test_a_member_who_left_web_public_age_cannot_return_to_it_while_disabled(): void
+    {
+        $member = Member::factory()->create();
+        $member->setPreference(PreferenceKey::AgeVisibility, Visibility::Members);
+        Profile::factory()->preset('birthday')->create(['form_type' => 'date']);
+
+        $select = $this->ageSelect($this->actingAs($member)->get('/member/config?category=publicFlag')->assertOk()->getContent());
+        $this->assertStringContainsString('<option value="1" selected>', $select);
+        $this->assertStringNotContainsString('<option value="0"', $select);
+
+        $this->actingAs($member)->post('/member/config/age', [
+            'age_visibility' => (string) Visibility::Open->value,
+        ])->assertSessionHasErrors('age_visibility');
+
+        $this->assertDatabaseHas('member_preferences', [
+            'member_id' => $member->id, 'key' => 'age_visibility', 'value' => '1',
+        ]);
+    }
+
     public function test_the_age_category_is_hidden_without_a_birthday_profile_item(): void
     {
         // No birthday item → no age to gate, and no profile-page choice either, so the category is
@@ -307,5 +345,12 @@ class MemberConfigPreferencesTest extends TestCase
             ->from(route('member.config', ['category' => 'language']))
             ->post(route('locale.switch'), ['locale' => 'en'])
             ->assertRedirect(route('member.config', ['category' => 'language']));
+    }
+
+    private function ageSelect(string $html): string
+    {
+        $this->assertSame(1, preg_match('~<select id="age_visibility".*?</select>~s', $html, $m));
+
+        return $m[0];
     }
 }

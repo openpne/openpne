@@ -8,8 +8,7 @@ use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * The age section of the Classic member config page: who may see the member's age. Restricted to
- * the audiences the member was offered (AgeVisibility::ruleFor() offers Open only while web-public
- * age is on, and Friends only while friends are on or the member already stores it).
+ * the audiences the member was offered (AgeVisibility::ruleFor()).
  */
 class UpdateAgeVisibilityRequest extends FormRequest
 {

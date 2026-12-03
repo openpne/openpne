@@ -16,10 +16,22 @@ use Illuminate\Validation\Rules\Enum;
  */
 final class AgeVisibility
 {
-    /** @return list<Visibility> */
+    /**
+     * A stored Open stays offered while web-public age is off: it then shows the age to nobody, so
+     * replacing it with any other tier would widen the audience (docs/internals/member-profile.md, "Age (derived from the birthday)").
+     *
+     * @return list<Visibility>
+     */
     public static function options(?Visibility $current = null): array
     {
-        return VisibilityChoices::offered(self::allowsWebPublic(), $current);
+        return VisibilityChoices::offered(self::allowsWebPublic() || $current === Visibility::Open, $current);
+    }
+
+    public static function label(Visibility $tier): string
+    {
+        return $tier === Visibility::Open && ! self::allowsWebPublic()
+            ? 'Anyone on the web (currently hidden by a site setting)'
+            : $tier->label();
     }
 
     /** @return list<Visibility> */
@@ -28,7 +40,6 @@ final class AgeVisibility
         return self::options(self::defaultFor($member));
     }
 
-    /** A stored Open pre-selects as Members while web-public age is off, since it then shows nobody the age. */
     public static function defaultFor(Member $member): Visibility
     {
         $preferred = $member->preference(PreferenceKey::AgeVisibility);

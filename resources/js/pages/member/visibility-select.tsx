@@ -14,7 +14,7 @@ export function VisibilitySelect({
     const t = useT();
 
     return (
-        <Select size="compact" className="w-auto shrink-0" {...props}>
+        <Select size="compact" className="w-auto max-w-full shrink-0" {...props}>
             {options.map((opt) => (
                 <option key={opt.value} value={opt.value}>{t(opt.label)}</option>
             ))}

@@ -73,7 +73,7 @@
                 </form>
             @endif
             @if ($ageAvailable)
-                {{-- Age visibility (member_preferences[age_visibility]); Open is offered only while web-public age is on. --}}
+                {{-- Age visibility (member_preferences[age_visibility]). --}}
                 <form method="POST" action="{{ route('member.config.age') }}">
                     @csrf
                     <table>
@@ -82,7 +82,7 @@
                             <td>
                                 <select id="age_visibility" name="age_visibility">
                                     @foreach ($ageOptions as $option)
-                                        <option value="{{ $option->value }}" @selected(old('age_visibility', $ageDefault->value) == $option->value)>{{ __($option->label()) }}</option>
+                                        <option value="{{ $option->value }}" @selected(old('age_visibility', $ageDefault->value) == $option->value)>{{ __(\App\Features\Profile\AgeVisibility::label($option)) }}</option>
                                     @endforeach
                                 </select>
                                 @error('age_visibility')<p class="error">{{ $message }}</p>@enderror
