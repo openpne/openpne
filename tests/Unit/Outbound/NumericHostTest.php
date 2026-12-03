@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace Tests\Unit\Outbound;
 
 use App\Outbound\NumericHost;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 final class NumericHostTest extends TestCase
 {
+    // A pattern already compiled with JIT is cached and ignores the limit, so this needs a fresh process.
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function test_a_regex_engine_error_refuses_rather_than_reads_as_a_name(): void
     {
         $jit = ini_get('pcre.jit');

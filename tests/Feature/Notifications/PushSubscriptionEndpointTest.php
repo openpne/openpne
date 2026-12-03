@@ -172,7 +172,7 @@ class PushSubscriptionEndpointTest extends TestCase
     }
 
     #[DataProvider('rejectedEndpoints')]
-    public function test_the_unsubscribe_rejects_what_the_store_rejects(string $endpoint): void
+    public function test_the_unsubscribe_rejects_the_shapes_the_store_rejects_besides_numeric_hosts(string $endpoint): void
     {
         $member = Member::factory()->create();
 

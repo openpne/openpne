@@ -19,7 +19,7 @@ final class PushEndpoint implements ValidationRule
     /** The column's width, in bytes — one per character, the rule being ASCII. */
     public const MAX_LENGTH = 1024;
 
-    /** The unsubscribe passes false, so a row stored before numeric hosts were refused can still be removed. */
+    /** False accepts the hosts the rule accepted before numeric hosts were refused, so rows stored then stay removable. */
     public function __construct(private readonly bool $refuseNumericHosts = true) {}
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
