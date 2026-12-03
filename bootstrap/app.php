@@ -127,6 +127,10 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // not lift that, so the parent is un-ignored and ->stop() keeps the rest out of the default channel.
         $exceptions->stopIgnoring(HttpException::class);
 
+        // Unspent second factors and reset tokens stay out of the old input a failed form writes to the
+        // session (docs/internals/security.md, "Member re-authentication").
+        $exceptions->dontFlash(['code', 'recovery_code', 'token']);
+
         // Passport's guard reports every bearer it cannot read, which on `auth:sanctum,oauth` is each
         // refused personal token too; the endpoint already answers these with 401.
         $exceptions->dontReport(OAuthServerException::class);
