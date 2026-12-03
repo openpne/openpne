@@ -40,7 +40,7 @@ class MemberMfaController extends Controller
         $viewer = $this->viewer();
 
         try {
-            $fingerprint = $confirm($viewer, (string) $request->validated('code'), $request->session()->getId());
+            $fingerprint = $confirm($viewer, (string) $request->validated('code'), $request->session());
         } catch (ValidationException $e) {
             // Fortify raises the code failure in its `confirmTwoFactorAuthentication` bag; the
             // Action's own mismatch is already default-bag and passes through unchanged.
@@ -76,7 +76,7 @@ class MemberMfaController extends Controller
     {
         $viewer = $this->viewer();
 
-        $wasEnabled = $disable($viewer, $request->reauthProof(), $request->session()->getId());
+        $wasEnabled = $disable($viewer, $request->reauthProof(), $request->session());
 
         MfaSetupReauth::clear($request->session());
 

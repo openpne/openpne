@@ -3,33 +3,51 @@
 namespace App\Auth;
 
 use App\Models\Member;
+use Illuminate\Contracts\Session\Session;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Only the database driver keeps a queryable per-user session store; on other drivers the purge is
- * a no-op and the auth.session middleware is the best-effort fallback after a password change.
- */
+/** See docs/internals/sessions.md, "Revocation". */
 final class SessionRevocation
 {
-    public static function applies(): bool
+    /**
+     * `$locked` is the member row read FOR UPDATE in the caller's transaction, since a stale instance
+     * would write back a lower generation. `$keep` is the current session, which keeps its login.
+     */
+    public static function revokeMember(Member $locked, ?Session $keep = null): void
     {
-        return config('session.driver') === 'database';
+        $locked->increment('session_generation');
+        $generation = (int) $locked->session_generation;
+
+        self::purgeMemberSessions((int) $locked->getKey(), $keep?->getId());
+
+        if ($keep !== null) {
+            DB::afterCommit(fn () => $keep->put(Auth::guard('member')->generationKey(), $generation));
+        }
     }
 
-    public static function revokeMember(Member $member, ?string $exceptSessionId = null): void
-    {
-        self::purgeMemberSessions((int) $member->getAuthIdentifier(), $exceptSessionId);
-    }
-
+    /**
+     * On the caller's connection the delete rolls back with its transaction; on another it waits for
+     * the commit and a failure is only reported, since the generation already ended the sessions.
+     */
     public static function purgeMemberSessions(int $memberId, ?string $exceptSessionId = null): void
     {
-        if (! self::applies()) {
+        if (config('session.driver') !== 'database') {
             return;
         }
 
-        DB::table((string) config('session.table'))
+        $connection = DB::connection(config('session.connection'));
+        $purge = fn () => $connection->table((string) config('session.table'))
             ->where('user_id', $memberId)
             ->when($exceptSessionId !== null, fn ($query) => $query->where('id', '!=', $exceptSessionId))
             ->delete();
+
+        if ($connection === DB::connection()) {
+            $purge();
+
+            return;
+        }
+
+        DB::afterCommit(fn () => rescue($purge));
     }
 }

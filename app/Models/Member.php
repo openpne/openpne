@@ -157,6 +157,7 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
             'avatar_color' => AvatarColor::class,
             'admin_granted_at' => 'datetime',
             'admin_generation' => 'integer',
+            'session_generation' => 'integer',
             'withdrawal_started_at' => 'datetime',
         ];
     }

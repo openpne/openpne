@@ -71,14 +71,34 @@ are is in [security.md](security.md#session-lifetime).
   ([`MemberSessionLifetime`](../../app/Session/MemberSessionLifetime.php)); with
   `SESSION_EXPIRE_ON_CLOSE` both keep the framework's expiry.
 - **Only the `database` driver.** On any other driver nothing above applies and a member's session
-  idles out at `SESSION_LIFETIME`: those drivers cannot end one member's sessions, which the long
-  lifetime depends on (`App\Auth\SessionRevocation`, which deletes the member's rows and with them an
-  administrator's panel access).
+  idles out at `SESSION_LIFETIME`: the idle lifetime per row is `RealmDatabaseSessionHandler`'s.
 - **The absolute lifetime is the guard's.** [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php)
   stamps the session at login and, before it resolves a user, drops the login from a session whose
   stamp is older than the limit. The session is not invalidated, so the request that finds it expired
   is answered as a guest's. A session that predates the stamp starts its clock at its next request.
   This check runs on every driver.
+
+## Revocation
+
+Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
+[`App\Auth\SessionRevocation`](../../app/Auth/SessionRevocation.php).
+
+- **A per-member generation, checked where the login is read.** The guard records
+  `members.session_generation` in the session at login, from the instance whose credentials were
+  checked, and compares it with the row, together with `is_login_rejected`, each time it reads the
+  login from the session, before the `Authenticated` event. A route-level middleware such as
+  `auth.session` would miss every route it is not attached to. A session that carries no value counts
+  as 0, the column's default, so adding the column signs no one out.
+- **Revoking raises it.** `SessionRevocation::revokeMember()` raises the value on the row its caller
+  holds locked, which ends every session signed in before it on any driver; lifting a ban brings none
+  back. A caller that keeps the current device passes its session, which is handed the new value once
+  the transaction commits, so a rollback leaves it unchanged. Deleting the member's `database` rows
+  is housekeeping, done on the session connection.
+- **A revoked session is answered as a guest's.** It keeps its CSRF token, for the reason an over-age
+  one does, and loses the rest; `CurrentDeviceLogout` lets the image cookie go
+  ([images.md](images.md#the-fast-path)).
+- **Accepted:** a request from the kept device already in flight when the value is raised writes its
+  session back with the old value as it ends, and that device signs out too.
 
 ## The previous URL
 

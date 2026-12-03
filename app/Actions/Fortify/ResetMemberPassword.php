@@ -30,8 +30,8 @@ class ResetMemberPassword implements ResetsUserPasswords
             'password' => $this->passwordRules(),
         ])->validate();
 
-        // A reset answers a possible compromise, so every session is purged with none exempted.
-        ($this->change)($member, $input['password'], purgeSessions: true);
+        // A reset answers a possible compromise, so every session is revoked with none kept.
+        ($this->change)($member, $input['password'], keep: null);
 
         // Security alert to the member's own address (takeover detection), the same as an in-session change.
         $member->notify(new PasswordChangedNotification($member->locale ?? app()->getLocale()));

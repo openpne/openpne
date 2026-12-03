@@ -9,9 +9,11 @@ use App\Features\Member\PasskeyReauth;
 use App\Models\Member;
 use App\Notifications\Member\PasskeyRegisteredNotification;
 use App\Notifications\Member\PasskeyRemovedNotification;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Passkeys\Actions\DeletePasskey;
@@ -417,7 +419,7 @@ class MemberPasskeyManagementTest extends TestCase
             $ai,
             WebAuthn::fromJson(json_encode($authenticator->attest($options)), PublicKeyCredential::class),
             WebAuthn::fromJson(session('passkey.registration_options'), PublicKeyCredentialCreationOptions::class),
-            'this-session',
+            app('session.store'),
         );
     }
 
@@ -448,13 +450,16 @@ class MemberPasskeyManagementTest extends TestCase
         $member = Member::factory()->create();
         $passkey = $this->register($member);
         config(['session.driver' => 'database']);
-        foreach (['this-device', 'other-device'] as $id) {
+        [$thisDevice, $otherDevice] = [Str::random(40), Str::random(40)];
+        foreach ([$thisDevice, $otherDevice] as $id) {
             DB::table('sessions')->insert(['id' => $id, 'user_id' => $member->getKey(), 'payload' => base64_encode('{}'), 'last_activity' => time()]);
         }
+        $session = app('session.store');
+        $session->setId($thisDevice);
 
-        app(DeleteMemberPasskey::class)($member, $passkey->getKey(), 'this-device');
+        app(DeleteMemberPasskey::class)($member, $passkey->getKey(), $session);
 
-        $this->assertSame(['this-device'], DB::table('sessions')->pluck('id')->all());
+        $this->assertSame([$thisDevice], DB::table('sessions')->pluck('id')->all());
     }
 
     public function test_the_delete_request_passes_its_own_session_as_the_one_to_keep(): void
@@ -463,20 +468,20 @@ class MemberPasskeyManagementTest extends TestCase
         $passkey = $this->register($member);
         $spy = new class(app(DeletePasskey::class)) extends DeleteMemberPasskey
         {
-            public ?string $except = 'unset';
+            public ?Session $kept = null;
 
-            public function __invoke(Member $viewer, int $passkeyId, ?string $exceptSessionId): ?Passkey
+            public function __invoke(Member $viewer, int $passkeyId, Session $keep): ?Passkey
             {
-                $this->except = $exceptSessionId;
+                $this->kept = $keep;
 
-                return parent::__invoke($viewer, $passkeyId, $exceptSessionId);
+                return parent::__invoke($viewer, $passkeyId, $keep);
             }
         };
         $this->app->instance(DeleteMemberPasskey::class, $spy);
 
         $this->actingAs($member)->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'] + $this->secondFactor($member))->assertRedirect();
 
-        $this->assertSame($this->app['session.store']->getId(), $spy->except);
+        $this->assertSame($this->app['session.store'], $spy->kept);
     }
 
     public function test_deleting_someone_elses_or_a_missing_passkey_is_a_uniform_404(): void
@@ -527,24 +532,24 @@ class MemberPasskeyManagementTest extends TestCase
         $member = Member::factory()->create();
         $spy = new class(app(StorePasskey::class)) extends RegisterMemberPasskey
         {
-            public ?string $except = null;
+            public ?Session $kept = null;
 
-            public ?string $own = null;
+            public ?Session $own = null;
 
-            public function __invoke(Member $viewer, PublicKeyCredential $credential, PublicKeyCredentialCreationOptions $options, string $exceptSessionId): array
+            public function __invoke(Member $viewer, PublicKeyCredential $credential, PublicKeyCredentialCreationOptions $options, Session $keep): array
             {
-                $this->except = $exceptSessionId;
-                $this->own = request()->session()->getId();
+                $this->kept = $keep;
+                $this->own = request()->session();
 
-                return parent::__invoke($viewer, $credential, $options, $exceptSessionId);
+                return parent::__invoke($viewer, $credential, $options, $keep);
             }
         };
         $this->app->instance(RegisterMemberPasskey::class, $spy);
 
         $this->register($member);
 
-        $this->assertNotNull($spy->except);
-        $this->assertSame($spy->own, $spy->except);
+        $this->assertNotNull($spy->kept);
+        $this->assertSame($spy->own, $spy->kept);
     }
 
     public function test_the_first_passkey_of_a_member_with_totp_revokes_nothing(): void

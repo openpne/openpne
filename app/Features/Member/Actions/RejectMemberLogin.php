@@ -27,8 +27,8 @@ class RejectMemberLogin
             throw new RuntimeException('The primary member cannot have login rejected.');
         }
 
-        // One transaction: the flag only blocks the next login, so live sessions and tokens must die
-        // with it.
+        // One transaction, so the tokens die with the flag; the sessions are revoked as well, so lifting the
+        // ban brings none back.
         $banned = DB::transaction(function () use ($member): bool {
             // Re-read under the row's lock, which GrantAdministrator takes too, so a grant committed since the caller read the member is seen.
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
@@ -43,8 +43,8 @@ class RejectMemberLogin
             // Direct assignment: is_login_rejected is outside the model's mass-assignable set.
             $locked->is_login_rejected = true;
             $locked->save();
+            SessionRevocation::revokeMember($locked);
             $this->syncCaller($member, $locked);
-            SessionRevocation::revokeMember($member);
             // Every token, not just the MCP ones: a ban ends every foothold, whatever minted it.
             MemberTokens::deleteAll($member);
 

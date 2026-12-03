@@ -4,6 +4,7 @@ namespace App\Features\Member\Actions;
 
 use App\Auth\SessionRevocation;
 use App\Models\Member;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
@@ -15,9 +16,9 @@ class ConfirmMemberMfa
     public function __construct(private readonly ConfirmTwoFactorAuthentication $confirm) {}
 
     /** Returns the fingerprint of the recovery codes minted when this is the member's first second factor. */
-    public function __invoke(Member $viewer, string $code, string $exceptSessionId): ?string
+    public function __invoke(Member $viewer, string $code, Session $keep): ?string
     {
-        [$fresh, $fingerprint] = DB::transaction(function () use ($viewer, $code, $exceptSessionId): array {
+        [$fresh, $fingerprint] = DB::transaction(function () use ($viewer, $code, $keep): array {
             $fresh = Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail();
             abort_if($fresh->hasEnabledTwoFactorAuthentication(), 403);
             abort_if(blank($fresh->two_factor_secret), 403);
@@ -33,7 +34,7 @@ class ConfirmMemberMfa
             $firstFactor = ! $fresh->passkeys()->exists();
             ($this->confirm)($fresh, $code);
             $fingerprint = $firstFactor ? $this->mintRecoveryCodes($fresh) : null;
-            SessionRevocation::revokeMember($fresh, $exceptSessionId);
+            SessionRevocation::revokeMember($fresh, $keep);
 
             return [$fresh, $fingerprint];
         });

@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\Members\Tables;
 
-use App\Auth\SessionRevocation;
 use App\Features\Member\Actions\AdministratorMfaResult;
 use App\Features\Member\Actions\AdministratorRoleHeld;
 use App\Features\Member\Actions\AdministratorRoleResult;
@@ -243,9 +242,7 @@ class MembersTable
     {
         return new HtmlString(implode('<br>', array_map(e(...), [
             __("Confirm that the request comes from :name before you remove it. This removes the member's two-factor authentication entirely, recovery codes included, and the member then signs in with their password alone.", ['name' => (string) $record->name]),
-            SessionRevocation::applies()
-                ? __('Anyone signed in as the member is signed out now, though a sign-in under way at this very moment can stay.')
-                : __('Anyone already signed in as the member stays signed in.'),
+            __('Anyone signed in as the member is signed out.'),
             filled($record->email)
                 ? __('The member is told by email.')
                 : __('The member has no email address, so no email tells them.'),

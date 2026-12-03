@@ -6,6 +6,7 @@ use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Features\Member\Actions\DeleteMemberPasskey;
 use App\Models\Member;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -153,7 +154,7 @@ class MemberReauthSessionRotationTest extends TestCase
         {
             public function __construct() {}
 
-            public function __invoke(Member $viewer, int $passkeyId, ?string $exceptSessionId): ?Passkey
+            public function __invoke(Member $viewer, int $passkeyId, Session $keep): ?Passkey
             {
                 throw new \RuntimeException('Removing failed.');
             }

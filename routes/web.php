@@ -371,8 +371,7 @@ Route::middleware(['auth', 'auth.session', EnsureMemberInviteAllowed::class])->c
 });
 
 // auth.session (AuthenticateSession) drops a logged-in session on its next protected request once
-// the member's password hash changes — a best-effort cross-driver fallback; the reset itself purges
-// database-driver sessions outright (see ResetMemberPassword).
+// the member's password hash changes.
 Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::get('/dashboard', [HomeController::class, 'dashboard'])->name('dashboard');
 

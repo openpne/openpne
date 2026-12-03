@@ -6,6 +6,7 @@ use App\Auth\Reauth\ReauthProof;
 use App\Auth\Reauth\VerifiesReauthProof;
 use App\Auth\SessionRevocation;
 use App\Models\Member;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 
@@ -19,9 +20,9 @@ class DisableMemberMfa
 
     public function __construct(private readonly DisableTwoFactorAuthentication $disable) {}
 
-    public function __invoke(Member $viewer, ReauthProof $proof, ?string $exceptSessionId): bool
+    public function __invoke(Member $viewer, ReauthProof $proof, Session $keep): bool
     {
-        [$fresh, $wasEnabled] = DB::transaction(function () use ($viewer, $proof, $exceptSessionId): array {
+        [$fresh, $wasEnabled] = DB::transaction(function () use ($viewer, $proof, $keep): array {
             $fresh = Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail();
 
             // Nothing to disable — don't revoke sessions over a no-op (stale tab double-submit).
@@ -40,7 +41,7 @@ class DisableMemberMfa
             $codes = $fresh->getAttribute('two_factor_recovery_codes');
             ($this->disable)($fresh);
             if ($wasEnabled) {
-                SessionRevocation::revokeMember($fresh, $exceptSessionId);
+                SessionRevocation::revokeMember($fresh, $keep);
             } else {
                 // Fortify clears the codes too, which an inert set-up never owned.
                 $fresh->forceFill(['two_factor_recovery_codes' => $codes])->save();

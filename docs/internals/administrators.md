@@ -14,9 +14,8 @@ login is not rejected. `EnsureAdministrator` asks it on every admin-realm reques
 ([sessions.md](sessions.md), "Realms"), from the `web` group and from the panel's own
 stack, since panel pages do not pass the `web` group and Livewire's uploads, previews and the
 Filament export and import downloads do not pass the panel's. Before the role it runs `auth.session`,
-which signs out a session whose password has changed since it signed in, so a session the change left
-behind (no row is deleted on a session driver other than `database`) opens no admin-realm route; it
-is the only `auth.session` on the admin realm. After the role it asks for [the panel's
+which signs out a session whose password has changed since it signed in; it is the only
+`auth.session` on the admin realm. After the role it asks for [the panel's
 entry](#the-panels-entry). A guest is sent to the member login
 and, once signed in, back to the URL they asked for; a member the panel refuses gets 403. The only
 admin-realm route it leaves alone is `/admin/logout`, which Filament's own check guards; an

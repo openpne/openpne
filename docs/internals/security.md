@@ -84,14 +84,13 @@ member who lost the password too has the factors removed first, then resets it.
 **Removal by an administrator** asks nothing of the member: whether the request comes from them is
 the administrator's judgement, which puts administrators inside the boundary a member's two-factor
 authentication guards. It takes every second factor, recovery codes included
-(`ForceDisableMemberMfa`, shared with the command line) and, on the `database` session driver,
-deletes the sessions stored by then; a sign-in or a passkey registration finishing at that moment
-can stay, other drivers end none, and OAuth and MCP tokens stay. The member is mailed (`mfa-disabled`) and the security log
+(`ForceDisableMemberMfa`, shared with the command line) and ends the member's sessions, while OAuth
+and MCP tokens stay. The member is mailed (`mfa-disabled`) and the security log
 records the administrator, but an administrator can edit that template and the log is on the
 server, so neither tells a member about a malicious administrator. The action is not offered on the
 acting administrator's own row and is refused there when it runs; other administrators and banned
 members are valid targets, since removing their factors gives the panel no power it lacks and a ban
-is enforced at login.
+is enforced on every request.
 
 **Removal alone opens no account to the panel**, because nothing in the panel sets a member's
 password or address or signs in as them: the member resource has only its list page and the
@@ -274,8 +273,8 @@ re-authenticate through a window of their own (`AiTokenReauth`, `ConsentReauth`)
 credential like a minted token, and a signed-in session alone does not make one. The raw token is
 flashed for one render, and a browser may re-show it from its own history. A password change or
 reset ends every OAuth grant of the member in the transaction that writes the new password
-([`ChangeMemberPassword`](../../app/Features/Member/Actions/ChangeMemberPassword.php)), and another
-device's session fails its next `auth.session` check against that password.
+([`ChangeMemberPassword`](../../app/Features/Member/Actions/ChangeMemberPassword.php)), which also
+ends the member's other sessions.
 
 ## Registration links
 
@@ -467,9 +466,10 @@ session instead:
 - a sensitive change asks for the credential again, whatever the session's age
   ([Member re-authentication](#member-re-authentication));
 - a password change, confirming or removing a TOTP factor, removing a passkey or adding a first one
-  without a TOTP factor end the member's other sessions, and a ban ends all of them;
-- the long lifetime exists only on the `database` session driver, where sessions can be ended row
-  by row.
+  without a TOTP factor end the member's other sessions, and a ban ends all of them
+  ([sessions.md](sessions.md#revocation));
+- the long lifetime exists only on the `database` session driver, the one whose rows keep their own
+  idle lifetime.
 
 ## Cookies
 

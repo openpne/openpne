@@ -6,8 +6,15 @@ namespace Tests\Feature\Auth;
 
 use App\Auth\SessionRevocation;
 use App\Models\Member;
+use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Contracts\Session\Session;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use RuntimeException;
 use Tests\TestCase;
 
 class SessionRevocationTest extends TestCase
@@ -21,9 +28,9 @@ class SessionRevocationTest extends TestCase
         config(['session.driver' => 'database']);
     }
 
-    private function seedRow(string $table, string $id, int $userId): void
+    private function seedRow(string $id, int $userId, ?string $connection = null): void
     {
-        DB::table($table)->insert([
+        DB::connection($connection)->table('sessions')->insert([
             'id' => $id,
             'user_id' => $userId,
             'payload' => base64_encode('{}'),
@@ -31,29 +38,116 @@ class SessionRevocationTest extends TestCase
         ]);
     }
 
-    public function test_member_revocation_purges_that_members_rows_and_honors_the_exception(): void
+    private function sessionWithId(string $id): Session
+    {
+        $session = app('session.store');
+        $session->setId($id);
+
+        return $session;
+    }
+
+    private function revokeLocked(Member $member, ?Session $keep = null): void
+    {
+        DB::transaction(function () use ($member, $keep): void {
+            SessionRevocation::revokeMember(Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail(), $keep);
+        });
+    }
+
+    private function generationKey(): string
+    {
+        return Auth::guard('member')->generationKey();
+    }
+
+    public function test_revoking_raises_the_generation_and_purges_the_rows_but_the_kept_session(): void
     {
         $member = Member::factory()->create();
         $other = Member::factory()->create();
-        $this->seedRow('sessions', 'current-device', (int) $member->getKey());
-        $this->seedRow('sessions', 'other-device', (int) $member->getKey());
-        $this->seedRow('sessions', 'someone-else', (int) $other->getKey());
+        [$current, $otherDevice, $someoneElse] = [Str::random(40), Str::random(40), Str::random(40)];
+        $this->seedRow($current, (int) $member->getKey());
+        $this->seedRow($otherDevice, (int) $member->getKey());
+        $this->seedRow($someoneElse, (int) $other->getKey());
 
-        SessionRevocation::revokeMember($member, 'current-device');
+        $this->revokeLocked($member, $this->sessionWithId($current));
 
-        $this->assertDatabaseHas('sessions', ['id' => 'current-device']);
-        $this->assertDatabaseMissing('sessions', ['id' => 'other-device']);
-        $this->assertDatabaseHas('sessions', ['id' => 'someone-else']);
+        $this->assertSame(1, (int) $member->fresh()->session_generation);
+        $this->assertSame(0, (int) $other->fresh()->session_generation);
+        $this->assertDatabaseHas('sessions', ['id' => $current]);
+        $this->assertDatabaseMissing('sessions', ['id' => $otherDevice]);
+        $this->assertDatabaseHas('sessions', ['id' => $someoneElse]);
+        $this->assertSame(1, session($this->generationKey()));
     }
 
-    public function test_the_purge_is_a_no_op_off_the_database_driver(): void
+    public function test_off_the_database_driver_the_generation_still_rises_and_no_row_is_touched(): void
     {
         config(['session.driver' => 'file']);
         $member = Member::factory()->create();
-        $this->seedRow('sessions', 'member-device', (int) $member->getKey());
+        $row = Str::random(40);
+        $this->seedRow($row, (int) $member->getKey());
 
-        SessionRevocation::revokeMember($member);
+        $this->revokeLocked($member);
 
-        $this->assertDatabaseHas('sessions', ['id' => 'member-device']);
+        $this->assertSame(1, (int) $member->fresh()->session_generation);
+        $this->assertDatabaseHas('sessions', ['id' => $row]);
+    }
+
+    public function test_a_rolled_back_revocation_hands_the_kept_session_nothing(): void
+    {
+        $member = Member::factory()->create();
+        $session = $this->sessionWithId(Str::random(40));
+        $session->put($this->generationKey(), 0);
+
+        try {
+            DB::transaction(function () use ($member, $session): void {
+                SessionRevocation::revokeMember(Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail(), $session);
+
+                throw new RuntimeException('A later step failed.');
+            });
+        } catch (RuntimeException) {
+        }
+
+        $this->assertSame(0, (int) $member->fresh()->session_generation);
+        $this->assertSame(0, $session->get($this->generationKey()));
+    }
+
+    /** A second in-memory database, so a delete aimed at the default connection could not reach these rows. */
+    private function useSeparateSessionConnection(): void
+    {
+        config(['database.connections.sessions_elsewhere' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
+        config(['session.connection' => 'sessions_elsewhere']);
+        Schema::connection('sessions_elsewhere')->create('sessions', function (Blueprint $table): void {
+            $table->string('id')->primary();
+            $table->foreignId('user_id')->nullable();
+            $table->longText('payload');
+            $table->integer('last_activity');
+        });
+    }
+
+    public function test_rows_on_a_separate_session_connection_are_purged_there(): void
+    {
+        $this->useSeparateSessionConnection();
+        $member = Member::factory()->create();
+        [$kept, $gone] = [Str::random(40), Str::random(40)];
+        $this->seedRow($kept, (int) $member->getKey(), 'sessions_elsewhere');
+        $this->seedRow($gone, (int) $member->getKey(), 'sessions_elsewhere');
+
+        $this->revokeLocked($member, $this->sessionWithId($kept));
+
+        $this->assertSame([$kept], DB::connection('sessions_elsewhere')->table('sessions')->pluck('id')->all());
+    }
+
+    public function test_a_failed_purge_on_a_separate_connection_neither_rolls_back_nor_throws(): void
+    {
+        $this->useSeparateSessionConnection();
+        Schema::connection('sessions_elsewhere')->drop('sessions');
+        $member = Member::factory()->create();
+        $reported = [];
+        $this->app->make(ExceptionHandler::class)->reportable(function (\Throwable $e) use (&$reported): void {
+            $reported[] = $e;
+        });
+
+        $this->revokeLocked($member);
+
+        $this->assertSame(1, (int) $member->fresh()->session_generation);
+        $this->assertNotEmpty($reported);
     }
 }

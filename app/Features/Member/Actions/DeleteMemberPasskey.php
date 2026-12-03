@@ -4,6 +4,7 @@ namespace App\Features\Member\Actions;
 
 use App\Auth\SessionRevocation;
 use App\Models\Member;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Laravel\Passkeys\Actions\DeletePasskey;
 use Laravel\Passkeys\Passkey;
@@ -18,9 +19,9 @@ class DeleteMemberPasskey
 
     public function __construct(private readonly DeletePasskey $delete) {}
 
-    public function __invoke(Member $viewer, int $passkeyId, ?string $exceptSessionId): ?Passkey
+    public function __invoke(Member $viewer, int $passkeyId, Session $keep): ?Passkey
     {
-        [$passkey, $fresh] = DB::transaction(function () use ($viewer, $passkeyId, $exceptSessionId): array {
+        [$passkey, $fresh] = DB::transaction(function () use ($viewer, $passkeyId, $keep): array {
             $fresh = Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail();
 
             $passkey = $fresh->passkeys()->whereKey($passkeyId)->lockForUpdate()->first();
@@ -36,7 +37,7 @@ class DeleteMemberPasskey
                 $fresh->forceFill(['two_factor_recovery_codes' => null])->save();
             }
 
-            SessionRevocation::revokeMember($fresh, $exceptSessionId);
+            SessionRevocation::revokeMember($fresh, $keep);
 
             return [$passkey, $fresh];
         });
