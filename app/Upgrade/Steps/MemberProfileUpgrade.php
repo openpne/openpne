@@ -69,22 +69,23 @@ class MemberProfileUpgrade extends UpgradeStep
         $name = $this->profileName();
         $root = '`member_profile`.`tree_key` = `member_profile`.`id`';
         $rootOrLegacy = '(`member_profile`.`tree_key` IS NULL OR '.$root.')';
+        $shown = $this->isShownOrNoneShown();
 
         return implode(' ', [
             '(',
             // single-value root (or legacy untreed row)
-            "($rootOrLegacy AND ($ft IN (".self::SINGLE_VALUE_TYPES.") OR ($ft = 'date' AND $name LIKE 'op_preset_%')))",
+            "($rootOrLegacy AND ($ft IN (".self::SINGLE_VALUE_TYPES.") OR ($ft = 'date' AND $name LIKE 'op_preset_%')) AND $shown)",
             // checkbox child (carries the chosen option)
             "OR (`member_profile`.`tree_key` IS NOT NULL AND NOT ($root) AND `member_profile`.`profile_option_id` IS NOT NULL AND $ft = 'checkbox')",
             // custom (non-preset) date root — value composed from its children
-            "OR ($root AND $ft = 'date' AND $name NOT LIKE 'op_preset_%')",
+            "OR ($root AND $ft = 'date' AND $name NOT LIKE 'op_preset_%' AND $shown)",
             ')',
         ]);
     }
 
     public function filterColumns(): array
     {
-        return ['tree_key', 'id', 'profile_id', 'profile_option_id'];
+        return ['tree_key', 'id', 'member_id', 'profile_id', 'profile_option_id', 'level'];
     }
 
     public function memberRefs(): array
@@ -96,8 +97,7 @@ class MemberProfileUpgrade extends UpgradeStep
     {
         return [
             'rgt' => 'OpenPNE 3 nested-set right bound; the OpenPNE 4 table is flat (one row per value).',
-            'level' => 'OpenPNE 3 nested-set depth; the OpenPNE 4 table is flat.',
-            // tree_key / lft are read by the row-selection filter and the custom-date
+            // tree_key / lft / level are read by the row-selection filter and the custom-date
             // composition, so they are consumed rather than gapped.
         ];
     }
@@ -108,6 +108,18 @@ class MemberProfileUpgrade extends UpgradeStep
         return '(CASE WHEN `member_profile`.`tree_key` IS NOT NULL AND `member_profile`.`tree_key` <> `member_profile`.`id`'
             .' THEN (SELECT `r`.`public_flag` FROM '.SourceRef::table('member_profile').' `r` WHERE `r`.`id` = `member_profile`.`tree_key`)'
             .' ELSE `member_profile`.`public_flag` END)';
+    }
+
+    /**
+     * A single-value field shows one row, so where the member has a level-0 row for the field only the
+     * lowest-id one moves, the row OpenPNE 3's profile page read (MemberProfileTable::getProfileListByMemberId()).
+     */
+    private function isShownOrNoneShown(): string
+    {
+        return 'NOT EXISTS (SELECT 1 FROM '.SourceRef::table('member_profile').' `o`'
+            .' WHERE `o`.`member_id` = `member_profile`.`member_id` AND `o`.`profile_id` = `member_profile`.`profile_id`'
+            .' AND `o`.`level` = 0 AND `o`.`id` <> `member_profile`.`id`'
+            .' AND (NOT (`member_profile`.`level` <=> 0) OR `o`.`id` < `member_profile`.`id`))';
     }
 
     private function profileFormType(): string
