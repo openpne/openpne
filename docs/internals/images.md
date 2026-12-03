@@ -223,15 +223,15 @@ The sidecar's memory grows with the pixels it decodes at once. Measured on imgpr
 canonical of a still picture, a GIF peaks at about 17 bytes a pixel (over 800 MB at 50 MP) and a JPEG
 at about 4, and decodes running together take up to the sum of theirs, so a memory limit on the
 container has to hold `IMGPROXY_WORKERS` pictures at the pixel limit (the compose file sets neither);
-over it the container is killed and every picture in flight fails. That limit is
+over it the container is killed and every picture in flight fails. The pixel limit is
 `IMGPROXY_MAX_SRC_RESOLUTION`, counted over every frame kept of an animation while
 `IMGPROXY_MAX_ANIMATION_FRAME_RESOLUTION` is 0 (imgproxy's default and the compose file's; above 0
-each frame is held to that value alone, and the pixels decoded at once are no longer bounded by it).
-`OPENPNE_IMAGE_MAX_SOURCE_PIXELS` is checked only against what PHP reads from a header — one frame of
-an animation, nothing of a HEIC before PHP 8.5 — so to lower what the sidecar decodes, lower
-`IMGPROXY_MAX_SRC_RESOLUTION` to the same value. The app does not send its limit with each request
-(`max_src_resolution`): that option overrides the sidecar's setting upwards as well as down, and a
-sidecar that lists its allowed options refuses it.
+each frame is held to that value instead of the total, and the pixels decoded at once are no longer
+bounded by it). `OPENPNE_IMAGE_MAX_SOURCE_PIXELS` is checked against what PHP reads from a header —
+one frame of an animation, nothing of a HEIC before PHP 8.5 — so to lower what the sidecar decodes,
+lower `IMGPROXY_MAX_SRC_RESOLUTION` to the same number in megapixels (25600000 is 25.6). The app does
+not send its limit with each request (`max_src_resolution`), because that option overrides the
+sidecar's setting upwards as well as down and the app cannot read the sidecar's setting.
 
 Switching changes the encoder directory of every cache key, so each picture is made afresh on its next
 view or by `openpne:image-cache warm`; `rebuild` reclaims the old directories. After a switch to
