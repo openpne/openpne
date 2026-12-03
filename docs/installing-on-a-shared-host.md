@@ -47,7 +47,8 @@ Make a folder for the site, outside the folders the host already serves where it
 its path for `~/openpne` throughout. Where the host serves the domain from a folder it names and
 offers no other, make it beside that folder, as [the section after this
 step](#where-the-host-fixes-the-document-root) says. `4.0.0-alpha.N` is the release: write its
-version, from [Releases](https://github.com/openpne/openpne/releases), in each line.
+version, from [Releases](https://github.com/openpne/openpne/releases), in each line. For the `.zip`,
+write `.zip` for `.tar.gz` and unpack it with `unzip`.
 
 ```
 mkdir ~/openpne
@@ -57,18 +58,20 @@ curl -LO https://github.com/openpne/openpne/releases/download/v4.0.0-alpha.N/SHA
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-The last line has to say `OK` for the archive. A host without `sha256sum` checks it with this line
-instead:
+The last line has to say `OK`, or that word in the shell's language, for the archive. A host
+without `sha256sum` checks it with this line instead:
 
 ```
 grep openpne-4.0.0-alpha.N.tar.gz SHA256SUMS | shasum -a 256 --check
 ```
 
-Then unpack it as `site`:
+Then unpack it as `site`, and remove what was downloaded, which a served folder would hand to
+anyone who asks:
 
 ```
 tar -xzf openpne-4.0.0-alpha.N.tar.gz
 mv openpne-4.0.0-alpha.N site
+rm openpne-4.0.0-alpha.N.tar.gz SHA256SUMS
 ```
 
 On a host that fixes the document root, the next section comes before step 3.
@@ -185,8 +188,8 @@ curl -LO https://github.com/openpne/openpne/releases/download/v4.0.0-alpha.N/SHA
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-As in [step 2](#2-put-the-release-in-place), it has to say `OK`, and a host without `sha256sum`
-checks the archive with `shasum`. Then unpack it beside the site:
+As in [step 2](#2-put-the-release-in-place), it has to say `OK`, a host without `sha256sum` checks
+the archive with `shasum`, and a `.zip` is unpacked with `unzip`. Then unpack it beside the site:
 
 ```
 tar -xzf openpne-4.0.0-alpha.N.tar.gz
@@ -250,7 +253,7 @@ php artisan up
 
 The web server and cron go on pointing at `site`, which is now the new release. Open the site, and
 run `php artisan openpne:check`. Once the site works, `~/openpne/site-before-4.0.0-alpha.N`, the
-archive and the copy of the database can be removed.
+archive, `SHA256SUMS` and the copy of the database can be removed.
 
 ### If a step fails
 
@@ -310,8 +313,8 @@ php artisan up
   in the control panel.
 - **A command stops with `Killed`**: the host limits how long one may run. Run it again with `nice`
   in front (`nice php artisan openpne:setup`); setup goes on from where it stopped.
-- **Setup says creating the tables failed**: put right the cause it shows first and run it again.
-  Only where it stops at the same place again, do as it says to start over.
+- **Setup says setting up the database failed**: put right the cause it shows first and run it
+  again. Only where it stops at the same place again, do as it says to start over.
 - **Memory or upload sizes too small**: set them in the host's PHP settings (the `php.ini` settings
   of its control panel, where it has them). Where `memory_limit` cannot go above 128M, keep
   `OPENPNE_IMAGE_MAX_SOURCE_PIXELS` at most what `openpne:check` states. Setup runs itself again after writing `.env`, which a

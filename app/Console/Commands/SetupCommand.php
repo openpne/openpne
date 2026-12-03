@@ -26,6 +26,7 @@ use App\SiteCheck\SiteLayout;
 use App\SiteCheck\SqliteSupport;
 use App\SiteCheck\Verdict;
 use Closure;
+use Database\Seeders\InstallSeeder;
 use DateTimeZone;
 use Exception;
 use Illuminate\Console\Command;
@@ -254,7 +255,7 @@ class SetupCommand extends Command
 
             return self::FAILURE;
         }
-        $this->say('install');
+        $this->say($this->seededHere() ? 'install_again' : 'install');
         // Its success ends with "Next: openpne:admin:invite", which this command does last itself.
         $install = new BufferedOutput;
         try {
@@ -516,6 +517,22 @@ class SetupCommand extends Command
     private function holdsSiteHere(): bool
     {
         return self::anyoneIn(DB::connection());
+    }
+
+    /** A database without the migration log is never taken for this site's, whatever tables it holds. */
+    private function seededHere(): bool
+    {
+        if (! $this->laravel->make('migrator')->repositoryExists()) {
+            return false;
+        }
+        $schema = DB::connection()->getSchemaBuilder();
+        foreach (InstallSeeder::GUARD_TABLES as $table) {
+            if ($schema->hasTable($table) && DB::table($table)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

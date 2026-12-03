@@ -673,7 +673,7 @@ class SetupCommandTest extends TestCase
 
         try {
             $this->runSetup()
-                ->expectsOutputToContain('Creating them failed')
+                ->expectsOutputToContain('Setting up the database failed')
                 ->expectsOutputToContain('Nobody has registered yet')
                 ->doesntExpectOutputToContain('remove')
                 ->assertFailed();
@@ -786,11 +786,27 @@ class SetupCommandTest extends TestCase
         $first = DB::table('registration_tokens')->value('token');
 
         $this->runSetup()
+            ->expectsOutputToContain('The initial data is in place already; running any migrations not yet run')
+            ->doesntExpectOutputToContain('Creating the tables')
             ->expectsQuestion('The first administrator\'s email address', 'first@example.com')
             ->assertSuccessful();
 
         $this->assertNotSame($first, DB::table('registration_tokens')->value('token'));
         $this->assertSame(1, DB::table('registration_tokens')->count());
+    }
+
+    /** The seeded tables stay, so only the missing migration log tells this database from an installed site's. */
+    public function test_a_database_without_the_migration_log_is_not_taken_for_a_seeded_one(): void
+    {
+        $this->withEnv();
+        $this->fakeWeb();
+        $this->fakeTools();
+        $this->artisan('openpne:install')->assertSuccessful();
+        Schema::drop('migrations');
+
+        $this->runSetup()
+            ->expectsOutputToContain('Creating the tables and the initial data')
+            ->doesntExpectOutputToContain('The initial data is in place already');
     }
 
     public function test_a_link_refused_three_times_stops_with_the_command_that_prints_one(): void
