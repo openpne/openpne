@@ -188,8 +188,8 @@ curl -LO https://github.com/openpne/openpne/releases/download/v4.0.0-alpha.N/SHA
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-As in [step 2](#2-put-the-release-in-place), it has to say `OK`, and a host without `sha256sum`
-checks the archive with `shasum`. Then unpack it beside the site:
+As in [step 2](#2-put-the-release-in-place), it has to say `OK`, a host without `sha256sum` checks
+the archive with `shasum`, and a `.zip` is unpacked with `unzip`. Then unpack it beside the site:
 
 ```
 tar -xzf openpne-4.0.0-alpha.N.tar.gz
@@ -253,7 +253,7 @@ php artisan up
 
 The web server and cron go on pointing at `site`, which is now the new release. Open the site, and
 run `php artisan openpne:check`. Once the site works, `~/openpne/site-before-4.0.0-alpha.N`, the
-archive and the copy of the database can be removed.
+archive, `SHA256SUMS` and the copy of the database can be removed.
 
 ### If a step fails
 

@@ -519,8 +519,12 @@ class SetupCommand extends Command
         return self::anyoneIn(DB::connection());
     }
 
+    /** A database without the migration log is never taken for this site's, whatever tables it holds. */
     private function seededHere(): bool
     {
+        if (! $this->laravel->make('migrator')->repositoryExists()) {
+            return false;
+        }
         $schema = DB::connection()->getSchemaBuilder();
         foreach (InstallSeeder::GUARD_TABLES as $table) {
             if ($schema->hasTable($table) && DB::table($table)->exists()) {
