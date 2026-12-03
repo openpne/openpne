@@ -41,6 +41,12 @@ final class MarkdownText
      */
     private const SANITIZED_ANCHOR = '~<a href="([^"]*+)" rel="noopener noreferrer nofollow" target="_blank">(.*?)</a>~s';
 
+    /** league/commonmark charges each character of a `*` `_` `~` run that can open or close to a paragraph's budget, and renders those past it as text. */
+    private const MAX_DELIMITERS_PER_PARAGRAPH = 10000;
+
+    /** Source bytes an excerpt is drawn from, so a feed row costs a bounded parse whatever the body's length. */
+    private const EXCERPT_SOURCE_BYTES = 4096;
+
     public static function render(?string $text): HtmlString
     {
         return new HtmlString(self::retarget(self::sanitized($text)));
@@ -89,11 +95,31 @@ final class MarkdownText
      */
     public static function excerpt(?string $text, int $width = BodyText::EXCERPT_WIDTH): string
     {
-        $plain = strip_tags(self::sanitized($text));
+        $plain = strip_tags(self::sanitized(self::head((string) $text)));
         $plain = html_entity_decode($plain, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $plain = trim((string) preg_replace('/\s+/u', ' ', $plain));
 
         return mb_strimwidth($plain, 0, $width, '');
+    }
+
+    /**
+     * Cut at a blank line, else a line break, in the budget's second half, else at a character boundary;
+     * syntax left open at the cut, or a reference definition past it, reads as text.
+     */
+    private static function head(string $text): string
+    {
+        if (strlen($text) <= self::EXCERPT_SOURCE_BYTES) {
+            return $text;
+        }
+
+        $head = mb_strcut($text, 0, self::EXCERPT_SOURCE_BYTES, 'UTF-8');
+        $from = min(intdiv(self::EXCERPT_SOURCE_BYTES, 2), strlen($head));
+        if (preg_match('/.*\n[ \t]*\r?\n/s', $head, $blank, 0, $from) === 1) {
+            return substr($head, 0, $from + strlen($blank[0]));
+        }
+        $break = strrpos($head, "\n", $from);
+
+        return $break === false ? $head : substr($head, 0, $break);
     }
 
     /**
@@ -157,6 +183,7 @@ final class MarkdownText
             'html_input' => 'escape',
             'allow_unsafe_links' => false,
             'max_nesting_level' => 20,
+            'max_delimiters_per_line' => self::MAX_DELIMITERS_PER_PARAGRAPH,
             // A single newline reads as a line break, so a Markdown body behaves like plain text.
             'renderer' => ['soft_break' => "<br>\n"],
         ]);

@@ -3,6 +3,7 @@
 namespace Tests\Unit\Support;
 
 use App\Support\MarkdownText;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -186,5 +187,72 @@ class MarkdownTextTest extends TestCase
     public function test_excerpt_is_cut_to_display_width_108(): void
     {
         $this->assertSame(str_repeat('a', 108), MarkdownText::excerpt(str_repeat('a', 200)));
+    }
+
+    public function test_excerpt_reads_only_the_head_of_a_long_body(): void
+    {
+        $body = "[label][r]\n\n".str_repeat("filler line\n", 500)."\n[r]: https://example.com/";
+
+        $this->assertStringStartsWith('[label][r] filler line', MarkdownText::excerpt($body));
+    }
+
+    public function test_excerpt_head_drops_the_line_that_crosses_the_cut(): void
+    {
+        // Images render as empty alt text, so the second line is the only visible text before the cut.
+        $body = str_repeat('![](u)', 600)."\n前半の文。\n*切れる強調 ".str_repeat('い', 400).'*';
+
+        $this->assertSame('前半の文。', MarkdownText::excerpt($body));
+    }
+
+    #[DataProvider('lineEndings')]
+    public function test_excerpt_head_prefers_a_blank_line_so_a_paragraph_is_not_split(string $eol, string $blank): void
+    {
+        $body = str_repeat('![](u)', 400).$eol.$eol.'前半の文。'.$eol.$blank.$eol.'**太字の段落'.$eol.str_repeat(str_repeat('い', 100).$eol, 10).'**';
+
+        $this->assertSame('前半の文。', MarkdownText::excerpt($body));
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function lineEndings(): array
+    {
+        return ['LF' => ["\n", ''], 'CRLF' => ["\r\n", ''], 'whitespace-only line' => ["\n", " \t"]];
+    }
+
+    public function test_excerpt_head_without_a_late_line_break_is_cut_on_a_character_boundary(): void
+    {
+        // 4,032 bytes of empty images, then the cut lands one byte into the 22nd 'あ'.
+        $body = str_repeat('![](u)', 672).str_repeat('あ', 100);
+
+        $this->assertSame(str_repeat('あ', 21), MarkdownText::excerpt($body));
+    }
+
+    public function test_excerpt_head_keeps_a_long_line_after_an_early_line_break(): void
+    {
+        $body = "タイトル\n".str_repeat('あ', 1500);
+
+        $this->assertSame(mb_strimwidth('タイトル '.str_repeat('あ', 60), 0, 108, ''), MarkdownText::excerpt($body));
+    }
+
+    public function test_excerpt_of_a_long_ordinary_body(): void
+    {
+        $body = "# 見出し\n\n本文の**最初**の段落。\n\n".str_repeat("- 項目\n", 2000);
+
+        $this->assertSame(mb_strimwidth('見出し 本文の最初の段落。'.str_repeat(' 項目', 60), 0, 108, ''), MarkdownText::excerpt($body));
+    }
+
+    public function test_emphasis_past_the_delimiter_cap_renders_as_text(): void
+    {
+        $this->assertSame(5000, substr_count($this->render(str_repeat('*a* ', 5000)), '<em>a</em>'));
+
+        $html = $this->render(str_repeat('*a* ', 5001));
+        $this->assertSame(5000, substr_count($html, '<em>a</em>'));
+        $this->assertStringEndsWith('*a*</p>', trim($html));
+
+        $this->assertSame(5000, substr_count(MarkdownText::renderOperator(str_repeat('*a* ', 5001))->toHtml(), '<em>a</em>'));
+    }
+
+    public function test_the_delimiter_cap_counts_characters_not_runs(): void
+    {
+        $this->assertSame(2500, substr_count($this->render(str_repeat('**a** ', 2501)), '<strong>a</strong>'));
     }
 }
