@@ -137,7 +137,7 @@ final class InternalUrl
     /**
      * $url read the one way both sides of the comparison are, whether it is the configured URL or a
      * row stored before a change to {@see LinkUrl::normalize()}; reading its own output again must
-     * not change it, which the trailing dot an ideographic full stop converts to would.
+     * not change it, as a trailing dot left by converting an ideographic full stop would.
      *
      * @return array{authority: string, path: string, query: string}|null
      */
