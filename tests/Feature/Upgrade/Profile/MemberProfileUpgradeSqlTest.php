@@ -3,6 +3,7 @@
 namespace Tests\Feature\Upgrade\Profile;
 
 use App\Models\MemberProfile;
+use App\Support\Visibility;
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Steps\MemberProfileUpgrade;
 use App\Upgrade\Steps\ProfileOptionUpgrade;
@@ -357,6 +358,102 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertSame([2100, 2101], MemberProfile::where('profile_id', 21)->orderBy('id')->pluck('id')->all());
     }
 
+    public function test_duplicate_checkbox_roots_move_only_the_children_of_the_one_openpne3_showed(): void
+    {
+        // Later saves rebuild only the lower-id root's children, so the other root keeps older children and the wider flag.
+        $this->seedCheckboxRoots(24, [2400 => 3, 2401 => 4], level: 0);
+        $this->seedMemberProfile(2402, 24, ['profile_option_id' => 240, 'tree_key' => 2401, 'lft' => 2, 'level' => 1]);
+        $this->seedMemberProfile(2403, 24, ['profile_option_id' => 242, 'tree_key' => 2401, 'lft' => 3, 'level' => 1]);
+        $this->seedMemberProfile(2410, 24, ['profile_option_id' => 240, 'tree_key' => 2400, 'lft' => 2, 'level' => 1]);
+        $this->seedMemberProfile(2411, 24, ['profile_option_id' => 241, 'tree_key' => 2400, 'lft' => 3, 'level' => 1]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([2410, 2411], MemberProfile::where('profile_id', 24)->orderBy('id')->pluck('id')->all());
+        $this->assertSame([Visibility::Private], MemberProfile::where('profile_id', 24)->pluck('visibility')->unique()->values()->all());
+    }
+
+    public function test_a_childless_shown_checkbox_root_moves_no_older_choice(): void
+    {
+        // The member cleared every choice after the duplicate saves; OpenPNE 3 showed the field empty.
+        $this->seedCheckboxRoots(25, [2500 => 3, 2501 => 4], level: 0);
+        $this->seedMemberProfile(2502, 25, ['profile_option_id' => 250, 'tree_key' => 2501, 'lft' => 2, 'level' => 1]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([], MemberProfile::where('profile_id', 25)->pluck('id')->all());
+    }
+
+    public function test_checkbox_roots_without_level_zero_keep_moving_as_before(): void
+    {
+        $this->seedCheckboxRoots(26, [2600 => 3, 2601 => 4], level: null);
+        $this->seedMemberProfile(2602, 26, ['profile_option_id' => 260, 'tree_key' => 2601, 'lft' => 2]);
+        $this->seedMemberProfile(2603, 26, ['profile_option_id' => 261, 'tree_key' => 2600, 'lft' => 2]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([2602, 2603], MemberProfile::where('profile_id', 26)->orderBy('id')->pluck('id')->all());
+    }
+
+    public function test_checkbox_roots_of_another_member_or_field_do_not_suppress_children(): void
+    {
+        $other = $this->activeMember()->getKey();
+        $this->seedCheckboxRoots(28, [2700 => 3], level: 0);
+        $this->seedCheckboxRoots(27, [], level: 0);
+        $this->seedMemberProfile(2701, 27, ['member_id' => $other, 'public_flag' => 3, 'tree_key' => 2701, 'lft' => 1, 'level' => 0]);
+        $this->seedMemberProfile(2702, 27, ['public_flag' => 4, 'tree_key' => 2702, 'lft' => 1, 'level' => 0]);
+        $this->seedMemberProfile(2703, 27, ['profile_option_id' => 270, 'tree_key' => 2702, 'lft' => 2, 'level' => 1]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([2703], MemberProfile::where('profile_id', 27)->pluck('id')->all());
+    }
+
+    public function test_a_checkbox_root_outside_level_zero_yields_to_a_level_zero_root(): void
+    {
+        $this->seedCheckboxRoots(29, [2900 => 4], level: null);
+        $this->seedMemberProfile(2901, 29, ['public_flag' => 3, 'tree_key' => 2901, 'lft' => 1, 'level' => 0]);
+        $this->seedMemberProfile(2902, 29, ['profile_option_id' => 290, 'tree_key' => 2900, 'lft' => 2]);
+        $this->seedMemberProfile(2903, 29, ['profile_option_id' => 291, 'tree_key' => 2901, 'lft' => 2, 'level' => 1]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([2903], MemberProfile::where('profile_id', 29)->pluck('id')->all());
+    }
+
+    public function test_a_checkbox_legacy_row_no_arm_moves_does_not_displace_the_root(): void
+    {
+        $this->seedCheckboxRoots(30, [], level: 0);
+        $this->seedMemberProfile(3000, 30, ['level' => 0]);
+        $this->seedMemberProfile(3001, 30, ['public_flag' => 3, 'tree_key' => 3001, 'lft' => 1, 'level' => 0]);
+        $this->seedMemberProfile(3002, 30, ['profile_option_id' => 300, 'tree_key' => 3001, 'lft' => 2, 'level' => 1]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([3002], MemberProfile::where('profile_id', 30)->pluck('id')->all());
+    }
+
+    /** @return array<string, array{?int, list<int>}> */
+    public static function orphanCheckboxChildCases(): array
+    {
+        return [
+            'beside a level-0 root' => [0, [3102]],
+            'without a level-0 root' => [null, [3101, 3102]],
+        ];
+    }
+
+    #[DataProvider('orphanCheckboxChildCases')]
+    public function test_a_checkbox_child_whose_root_is_gone_moves_only_without_a_level_zero_root(?int $rootLevel, array $moved): void
+    {
+        $this->seedCheckboxRoots(31, [3100 => 3], level: $rootLevel);
+        $this->seedMemberProfile(3101, 31, ['profile_option_id' => 310, 'tree_key' => 3099, 'lft' => 2, 'level' => 1]);
+        $this->seedMemberProfile(3102, 31, ['profile_option_id' => 311, 'tree_key' => 3100, 'lft' => 2, 'level' => 1]);
+
+        $this->runUpgrade();
+
+        $this->assertSame($moved, MemberProfile::where('profile_id', 31)->orderBy('id')->pluck('id')->all());
+    }
+
     public function test_web_public_flag_maps_to_open(): void
     {
         $this->seedProfile(11, 'custom_web', 'input');
@@ -421,6 +518,22 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
             'created_at' => '2018-01-01 00:00:00',
             'updated_at' => '2018-01-01 00:00:00',
         ]);
+    }
+
+    /**
+     * Option ids are the profile id followed by 0, 1 or 2.
+     *
+     * @param  array<int, int>  $roots  root id => public_flag
+     */
+    private function seedCheckboxRoots(int $profileId, array $roots, ?int $level): void
+    {
+        $this->seedProfile($profileId, "custom_cb{$profileId}", 'checkbox');
+        foreach (range(0, 2) as $i) {
+            $this->seedProfileOption($profileId * 10 + $i, $profileId);
+        }
+        foreach ($roots as $id => $flag) {
+            $this->seedMemberProfile($id, $profileId, ['public_flag' => $flag, 'tree_key' => $id, 'lft' => 1, 'level' => $level]);
+        }
     }
 
     private function seedMemberProfile(int $id, int $profileId, array $overrides): void
