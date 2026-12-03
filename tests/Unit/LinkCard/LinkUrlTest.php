@@ -31,6 +31,7 @@ class LinkUrlTest extends TestCase
             'fragment' => ['https://example.com/a#section', 'https://example.com/a'],
             'idn host' => ['https://例え.テスト/a', 'https://xn--r8jz45g.xn--zckzah/a'],
             'percent-encoded idn host' => ['https://%E4%BE%8B.jp/a', 'https://xn--fsq.jp/a'],
+            'percent-encoded full stop ending the host' => ['https://%E4%BE%8B.jp%E3%80%82/a', 'https://xn--fsq.jp/a'],
             // The raw branch's options, whose missing STD3 rules let the underscore through.
             'percent-encoded idn host with an underscore' => ['https://%E4%BE%8B_a.jp/a', 'https://xn--_a-pt3c.jp/a'],
             // The same form resolve() returns, so a pasted literal and a page reference share a card.

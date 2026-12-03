@@ -70,6 +70,14 @@ class InternalUrlTest extends TestCase
         $this->assertSame(7, $link->recordId);
     }
 
+    public function test_a_stored_spelling_ending_in_a_percent_encoded_full_stop_is_ours(): void
+    {
+        $link = InternalUrl::of('https://sns.example.com%e3%80%82/diary/7');
+
+        $this->assertTrue($link->isSelfHosted);
+        $this->assertSame(InternalCardTarget::Diary, $link->target);
+    }
+
     public function test_the_scheme_does_not_decide_whose_host_it_is(): void
     {
         // http and https of this site are the same server, and requesting one because the other is

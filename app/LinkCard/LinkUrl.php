@@ -144,7 +144,8 @@ final class LinkUrl
 
         if (str_contains($host, '%')) {
             try {
-                $host = Idna::toAscii($host, IDNA_NONTRANSITIONAL_TO_ASCII);
+                // Trimmed again because a percent-encoded full stop maps to a trailing dot only now.
+                $host = rtrim(Idna::toAscii($host, IDNA_NONTRANSITIONAL_TO_ASCII), '.');
             } catch (\InvalidArgumentException|\RuntimeException) {
                 return null;
             }

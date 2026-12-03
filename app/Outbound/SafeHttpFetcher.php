@@ -195,7 +195,8 @@ final class SafeHttpFetcher
 
         if (str_contains($host, '%')) {
             try {
-                $host = Idna::toAscii($host, IDNA_NONTRANSITIONAL_TO_ASCII);
+                // Trimmed again because a percent-encoded full stop maps to a trailing dot only now.
+                $host = rtrim(Idna::toAscii($host, IDNA_NONTRANSITIONAL_TO_ASCII), '.');
             } catch (\InvalidArgumentException|\RuntimeException) {
                 throw OutboundException::blocked('Host is not a valid internationalised name.');
             }
