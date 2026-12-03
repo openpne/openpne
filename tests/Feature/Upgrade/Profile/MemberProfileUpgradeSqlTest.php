@@ -446,7 +446,7 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
     public function test_a_checkbox_child_whose_root_is_gone_moves_only_without_a_level_zero_root(?int $rootLevel, array $moved): void
     {
         $this->seedCheckboxRoots(31, [3100 => 3], level: $rootLevel);
-        $this->seedMemberProfile(3101, 31, ['profile_option_id' => 310, 'tree_key' => 3199, 'lft' => 2, 'level' => 1]);
+        $this->seedMemberProfile(3101, 31, ['profile_option_id' => 310, 'tree_key' => 3099, 'lft' => 2, 'level' => 1]);
         $this->seedMemberProfile(3102, 31, ['profile_option_id' => 311, 'tree_key' => 3100, 'lft' => 2, 'level' => 1]);
 
         $this->runUpgrade();
