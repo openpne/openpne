@@ -88,7 +88,7 @@ class ApproveController
 
             return $this->backWith($e->reason->message());
         } catch (AuthenticationException $e) {
-            // The session's password is not the person's any more: end it here, not on the next request.
+            // The session no longer holds the person's row: end it here, not on the next request.
             Auth::guard('member')->logout();
             $request->session()->invalidate();
 

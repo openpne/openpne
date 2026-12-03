@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\AiAccount;
 
+use App\Auth\Reauth\PasskeyProof;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Features\AiAccount\Actions\IssueMcpToken;
 use App\Features\AiAccount\MemberSelector;
 use App\Mcp\McpAbilities;
@@ -13,6 +15,7 @@ use App\Models\Member;
 use App\Support\SnsSettingKey;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
@@ -349,6 +352,46 @@ class AiTokenSelfServiceTest extends TestCase
         $this->actingAs($owner, 'member')
             ->post("/member/config/ai/{$account->getKey()}/tokens", ['current_password' => 'password'])
             ->assertRedirect(route('login'));
+
+        $this->assertSame(0, $account->tokens()->count());
+        $this->assertGuest('member');
+    }
+
+    /** @return array{0: Member, 1: Member} an owner signed in with no password on the row, and their AI account */
+    private function passwordlessOwnerWithAccount(): array
+    {
+        [$owner, $account] = $this->ownerWithAccount();
+        DB::table('members')->where('id', $owner->getKey())->update(['password' => null]);
+        $owner = $owner->fresh();
+        $this->actingAs($owner, 'member')->withSession([]);
+        PasskeyProof::issue(app('session.store'), $owner, ReauthPurpose::AiToken);
+
+        return [$owner, $account];
+    }
+
+    public function test_an_owner_without_a_password_mints_on_a_passkey_proof(): void
+    {
+        [, $account] = $this->passwordlessOwnerWithAccount();
+
+        $this->post($this->tokensUrl($account))->assertRedirect(route('member.config.ai.show', ['member' => $account->getKey()]));
+
+        $this->assertSame(1, $account->tokens()->count());
+    }
+
+    public function test_a_mint_that_passed_the_door_before_a_revocation_issues_nothing_for_an_owner_without_a_password(): void
+    {
+        [, $account] = $this->passwordlessOwnerWithAccount();
+        $this->app->bind(IssueMcpToken::class, fn () => new class extends IssueMcpToken
+        {
+            public function __invoke(Member|MemberSelector $member, bool $readOnly = false, ?Session $session = null): NewAccessToken
+            {
+                Member::whereKey(($member instanceof Member ? $member : $member->member())->owner->getKey())->increment('session_generation');
+
+                return parent::__invoke($member, $readOnly, $session);
+            }
+        });
+
+        $this->post($this->tokensUrl($account))->assertRedirect(route('login'));
 
         $this->assertSame(0, $account->tokens()->count());
         $this->assertGuest('member');

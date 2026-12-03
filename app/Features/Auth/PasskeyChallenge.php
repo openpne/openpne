@@ -2,6 +2,7 @@
 
 namespace App\Features\Auth;
 
+use App\Auth\TwoFactorLoginRequest;
 use App\Models\Member;
 use Closure;
 use Illuminate\Contracts\Session\Session;
@@ -20,9 +21,10 @@ class PasskeyChallenge
 
     public function start(Session $session, Member $member): void
     {
-        $session->forget(['login.id', self::OPTIONS_SLOT]);
+        $session->forget(['login.id', TwoFactorLoginRequest::GENERATION, self::OPTIONS_SLOT]);
         $session->put(self::SLOT, [
             'member_id' => $member->getKey(),
+            'generation' => (int) $member->session_generation,
             'password' => $this->mac((string) $member->password),
             'email' => $this->mac((string) $member->email),
             'expires_at' => now()->addMinutes(self::TTL_MINUTES)->getTimestamp(),
@@ -89,11 +91,16 @@ class PasskeyChallenge
         $session->forget([self::SLOT, self::OPTIONS_SLOT]);
     }
 
-    /** @param  array{member_id: mixed, password: string, email: string, expires_at: int}  $slot */
+    /**
+     * A slot written before the generation existed carries none and counts as 0, the column's default.
+     *
+     * @param  array{member_id: mixed, generation?: int, password: string, email: string, expires_at: int}  $slot
+     */
     private function stands(array $slot, Member $member): bool
     {
         return $slot['expires_at'] >= now()->getTimestamp()
             && ! $member->is_login_rejected
+            && (int) ($slot['generation'] ?? 0) === (int) $member->session_generation
             && ! $member->isAiAccount()
             && ! $member->hasEnabledTwoFactorAuthentication()
             && $member->passkeys()->exists()

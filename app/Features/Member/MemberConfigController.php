@@ -234,9 +234,8 @@ class MemberConfigController extends Controller
     {
         $viewer = $this->viewer();
 
-        // The other devices fall to auth.session on the changed hash, and this one keeps its session
-        // because the committed hash is synced onto $viewer.
-        $change($viewer, $request->validated('password'), purgeSessions: false);
+        // This device keeps its session: auth.session reads the committed hash synced onto $viewer.
+        $change($viewer, $request->validated('password'), keep: $request->session());
 
         // Logged before the fallible enqueue, which must not suppress the audit record.
         SecurityLog::event('password.changed', ['guard' => 'member', 'member_id' => $viewer->getKey()]);

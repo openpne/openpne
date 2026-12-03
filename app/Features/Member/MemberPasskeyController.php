@@ -56,7 +56,7 @@ class MemberPasskeyController extends Controller
     {
         $viewer = $this->viewer();
 
-        [$passkey, $fingerprint] = $register($viewer, $request->credential(), $request->registrationOptions(), $request->session()->getId());
+        [$passkey, $fingerprint] = $register($viewer, $request->credential(), $request->registrationOptions(), $request->session());
 
         PasskeyReauth::clear($request->session());
 
@@ -78,7 +78,7 @@ class MemberPasskeyController extends Controller
     {
         $viewer = $this->viewer();
 
-        $passkey = $delete($viewer, $id, $request->session()->getId());
+        $passkey = $delete($viewer, $id, $request->session());
         abort_if($passkey === null, 404);
 
         SecurityLog::event('passkey.removed', ['guard' => 'member', 'member_id' => $viewer->getKey(), 'passkey_id' => $passkey->getKey()]);

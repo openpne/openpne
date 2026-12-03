@@ -1,0 +1,358 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Auth;
+
+use App\Auth\SessionRevocation;
+use App\Features\Member\Actions\AllowMemberLogin;
+use App\Features\Member\Actions\ForceDisableMemberMfa;
+use App\Features\Member\Actions\RejectMemberLogin;
+use App\Files\ImageFastPath;
+use App\Http\Middleware\PreventRequestForgery;
+use App\Models\Member;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Contracts\Encryption\Encrypter;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Cookie\CookieValuePrefix;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Session\CacheBasedSessionHandler;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Session;
+use Illuminate\Testing\TestResponse;
+use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PragmaRX\Google2FA\Google2FA;
+use Tests\TestCase;
+
+/**
+ * Each device is a cookie jar sent through the real session middleware, with the request state reset
+ * in between; `actingAs` would skip the guard's read of the session altogether.
+ */
+class SessionGenerationDriverTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private string $scratch;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->scratch = storage_path('framework/testing/session-generation-'.getmypid());
+        File::ensureDirectoryExists($this->scratch.'/files');
+        File::ensureDirectoryExists($this->scratch.'/cache');
+
+        Route::middleware('web')->get('/_probe/me', fn () => (string) (Auth::guard('member')->id() ?? 'guest'));
+        Route::middleware('web')->post('/_probe/revoke-keeping-this-device', function () {
+            DB::transaction(fn () => SessionRevocation::revokeMember(
+                Member::whereKey(Auth::guard('member')->id())->lockForUpdate()->firstOrFail(),
+                request()->session(),
+            ));
+
+            return 'ok';
+        });
+        Route::middleware('web')->post('/_probe/mark', fn () => tap('ok', fn () => session(['probe.mark' => true])));
+        Route::middleware('web')->get('/_probe/mark', fn () => session()->has('probe.mark') ? 'marked' : 'clean');
+        Route::middleware('web')->post('/_probe/forget-generation', fn () => tap('ok', fn () => session()->forget(Auth::guard('member')->generationKey())));
+        Route::middleware('web')->post('/_probe/forget-credential-marks', fn () => tap('ok', fn () => session()->forget([Auth::guard('member')->generationKey(), 'password_hash_member'])));
+    }
+
+    protected function tearDown(): void
+    {
+        File::deleteDirectory($this->scratch);
+
+        parent::tearDown();
+    }
+
+    /** @return array<string, array{string}> */
+    public static function drivers(): array
+    {
+        return ['database' => ['database'], 'file' => ['file'], 'cookie' => ['cookie'], 'cache' => ['cache']];
+    }
+
+    /** `cache` stands in for redis, memcached and dynamodb, which share CacheBasedSessionHandler. */
+    private function useDriver(string $driver): void
+    {
+        if ($driver === 'cache') {
+            config(['cache.stores.session_generation' => ['driver' => 'file', 'path' => $this->scratch.'/cache']]);
+            Session::extend('generation-cache', fn ($app) => new CacheBasedSessionHandler(Cache::store('session_generation'), (int) config('session.lifetime')));
+            $driver = 'generation-cache';
+        }
+
+        config(['session.driver' => $driver, 'session.files' => $this->scratch.'/files']);
+        $this->freshRequestState();
+    }
+
+    /** @param array<string, string> $jar */
+    private function send(array &$jar, string $method, string $uri, array $data = []): TestResponse
+    {
+        $this->freshRequestState();
+        // The database handler writes `user_id` from this singleton, which would keep an earlier request's guard.
+        $this->app->forgetInstance('auth.driver');
+        $plain = [ImageFastPath::COOKIE, ImageFastPath::SECURE_COOKIE];
+        $cookies = [];
+        foreach ($jar as $name => $value) {
+            $cookies[$name] = in_array($name, $plain, true)
+                ? $value
+                : encrypt(CookieValuePrefix::create($name, app('encrypter')->getKey()).$value, false);
+        }
+
+        $response = $this->call($method, $uri, $data, $cookies);
+
+        foreach ($response->headers->getCookies() as $cookie) {
+            $name = $cookie->getName();
+            if ($cookie->getExpiresTime() !== 0 && $cookie->getExpiresTime() < time()) {
+                unset($jar[$name]);
+
+                continue;
+            }
+            $jar[$name] = in_array($name, $plain, true) ? (string) $cookie->getValue() : (string) $response->getCookie($name)->getValue();
+        }
+
+        return $response;
+    }
+
+    /** @return array<string, string> */
+    private function signIn(Member $member): array
+    {
+        $jar = [];
+        $this->send($jar, 'GET', '/login');
+        $this->send($jar, 'POST', '/login', ['email' => $member->email, 'password' => 'password'])->assertRedirect();
+        $this->assertSame((string) $member->getKey(), $this->me($jar));
+
+        return $jar;
+    }
+
+    /** @param array<string, string> $jar */
+    private function me(array &$jar): string
+    {
+        return (string) $this->send($jar, 'GET', '/_probe/me')->assertOk()->getContent();
+    }
+
+    private function revokeAll(Member $member): void
+    {
+        app(ForceDisableMemberMfa::class)($member);
+    }
+
+    #[DataProvider('drivers')]
+    public function test_a_ban_ends_every_session_and_lifting_it_brings_none_back(string $driver): void
+    {
+        $this->useDriver($driver);
+        $admin = Member::factory()->create();
+        $member = Member::factory()->create();
+        $probed = $this->signIn($member);
+        $unsent = $this->signIn($member);
+
+        app(RejectMemberLogin::class)($member, $admin);
+        $this->assertSame('guest', $this->me($probed));
+
+        // Unsent during the ban: only the raised generation, not the per-request ban check, keeps it out.
+        app(AllowMemberLogin::class)($member->fresh(), $admin);
+        $this->assertSame('guest', $this->me($unsent));
+    }
+
+    #[DataProvider('drivers')]
+    public function test_revoking_every_session_ends_them_on_the_next_request(string $driver): void
+    {
+        $this->useDriver($driver);
+        $member = Member::factory()->create();
+        $one = $this->signIn($member);
+        $two = $this->signIn($member);
+
+        $this->revokeAll($member);
+
+        $this->assertSame('guest', $this->me($one));
+        $this->assertSame('guest', $this->me($two));
+    }
+
+    #[DataProvider('drivers')]
+    public function test_a_revocation_keeping_this_device_ends_the_others(string $driver): void
+    {
+        $this->useDriver($driver);
+        $member = Member::factory()->create();
+        $this_ = $this->signIn($member);
+        $copy = $this_;
+        $other = $this->signIn($member);
+
+        $this->send($this_, 'POST', '/_probe/revoke-keeping-this-device')->assertOk();
+
+        $this->assertSame((string) $member->getKey(), $this->me($this_));
+        $this->assertSame('guest', $this->me($other));
+        // A copy of a cookie session carries the old value; elsewhere it is this device's own session.
+        $this->assertSame($driver === 'cookie' ? 'guest' : (string) $member->getKey(), $this->me($copy));
+    }
+
+    public function test_the_ban_flag_alone_ends_the_session(): void
+    {
+        $this->useDriver('file');
+        $member = Member::factory()->create();
+        $jar = $this->signIn($member);
+
+        Member::whereKey($member->getKey())->update(['is_login_rejected' => true]);
+
+        $this->assertSame('guest', $this->me($jar));
+        $this->assertSame(0, (int) $member->fresh()->session_generation);
+    }
+
+    public function test_a_session_without_a_generation_counts_as_zero(): void
+    {
+        $this->useDriver('file');
+        $member = Member::factory()->create();
+        $jar = $this->signIn($member);
+        $this->send($jar, 'POST', '/_probe/forget-generation')->assertOk();
+
+        $this->assertSame((string) $member->getKey(), $this->me($jar));
+
+        Member::whereKey($member->getKey())->update(['session_generation' => 1]);
+
+        $this->assertSame('guest', $this->me($jar));
+    }
+
+    public function test_a_post_that_finds_its_session_revoked_is_a_guests_not_a_419_and_keeps_nothing(): void
+    {
+        $this->useDriver('file');
+        $member = Member::factory()->create(['locale' => 'en']);
+        $jar = $this->signIn($member);
+        $this->app->bind(PreventRequestForgery::class, fn (Application $app) => new class($app, $app->make(Encrypter::class)) extends PreventRequestForgery
+        {
+            protected function runningUnitTests(): bool
+            {
+                return false;
+            }
+        });
+        $token = $jar[PreventRequestForgery::cookieName()];
+        $this->send($jar, 'POST', '/_probe/mark', ['_token' => $token])->assertOk();
+
+        $this->revokeAll($member);
+
+        $this->send($jar, 'POST', '/member/config/password', ['_token' => $token])->assertRedirect('/login');
+        $this->send($jar, 'POST', '/locale', ['_token' => $token, 'locale' => 'ja'])->assertRedirect();
+        $this->assertSame('en', $member->fresh()->locale);
+        $this->assertSame('clean', $this->send($jar, 'GET', '/_probe/mark')->getContent());
+    }
+
+    public function test_a_revoked_session_records_no_last_login(): void
+    {
+        $this->useDriver('file');
+        $member = Member::factory()->create();
+        $jar = $this->signIn($member);
+        $yesterday = now()->subDay()->startOfSecond();
+        Member::whereKey($member->getKey())->update(['last_login_at' => $yesterday]);
+
+        $this->revokeAll($member);
+
+        $this->assertSame('guest', $this->me($jar));
+        $this->assertTrue($member->fresh()->last_login_at->equalTo($yesterday));
+    }
+
+    public function test_the_request_that_finds_its_session_revoked_expires_the_image_cookie(): void
+    {
+        $this->useDriver('file');
+        $member = Member::factory()->create();
+        $jar = $this->signIn($member);
+        $jar[ImageFastPath::cookieName()] = str_repeat('a', 64);
+
+        $this->revokeAll($member);
+
+        $response = $this->send($jar, 'GET', '/_probe/me');
+        $this->assertSame('guest', $response->getContent());
+        $cleared = collect($response->headers->getCookies())->first(fn ($cookie) => $cookie->getName() === ImageFastPath::cookieName());
+        $this->assertNotNull($cleared);
+        $this->assertLessThan(time(), $cleared->getExpiresTime());
+    }
+
+    public function test_a_password_change_signs_other_devices_out_where_auth_session_does_not_run(): void
+    {
+        $this->useDriver('file');
+        $member = Member::factory()->create(['locale' => 'en']);
+        $changer = $this->signIn($member);
+        $other = $this->signIn($member);
+
+        $this->send($changer, 'POST', '/member/config/password', [
+            'current_password' => 'password',
+            'password' => 'new-secret-pass',
+            'password_confirmation' => 'new-secret-pass',
+        ])->assertSessionHasNoErrors();
+
+        $this->send($other, 'POST', '/locale', ['locale' => 'ja'])->assertRedirect();
+        $this->assertSame('en', $member->fresh()->locale);
+        $this->assertSame((string) $member->getKey(), $this->me($changer));
+    }
+
+    /** The reauth rotates the session id after the commit, beside the new value the kept session is handed. */
+    #[DataProvider('drivers')]
+    public function test_confirming_the_authenticator_app_keeps_this_device_and_ends_the_others(string $driver): void
+    {
+        $this->useDriver($driver);
+        $member = Member::factory()->create();
+        app(EnableTwoFactorAuthentication::class)($member, force: true);
+        $device = $this->signIn($member);
+        $other = $this->signIn($member);
+
+        $this->send($device, 'POST', '/member/config/mfa/confirm', [
+            'current_password' => 'password',
+            'code' => app(Google2FA::class)->getCurrentOtp(decrypt($member->fresh()->two_factor_secret)),
+        ])->assertRedirect('/member/config?category=recoveryCodes');
+
+        $this->assertNotNull($member->fresh()->two_factor_confirmed_at);
+        $this->assertSame((string) $member->getKey(), $this->me($device));
+        $this->assertSame('guest', $this->me($other));
+    }
+
+    #[DataProvider('drivers')]
+    public function test_removing_the_authenticator_app_keeps_this_device_and_ends_the_others(string $driver): void
+    {
+        $this->useDriver($driver);
+        $member = Member::factory()->create();
+        app(EnableTwoFactorAuthentication::class)($member, force: true);
+        // Both sign in before the factor goes live, so neither meets the challenge.
+        $device = $this->signIn($member);
+        $other = $this->signIn($member);
+        $member->fresh()->forceFill(['two_factor_confirmed_at' => now()])->save();
+        $codes = $member->fresh()->recoveryCodes();
+
+        $this->send($device, 'POST', '/member/config/mfa/disable', ['current_password' => 'password', 'recovery_code' => $codes[0]])
+            ->assertRedirect('/member/config?category=mfa');
+
+        $this->assertNull($member->fresh()->two_factor_confirmed_at);
+        $this->assertSame((string) $member->getKey(), $this->me($device));
+        $this->assertSame('guest', $this->me($other));
+    }
+
+    /** `auth.session` stores the hash before the Action compares it, and a missing value counts as the column's default. */
+    public function test_the_first_change_from_a_session_with_neither_value_nor_hash_goes_through(): void
+    {
+        $this->useDriver('file');
+        $member = Member::factory()->create();
+        $device = $this->signIn($member);
+        $this->send($device, 'POST', '/_probe/forget-credential-marks')->assertOk();
+
+        $this->send($device, 'POST', '/member/config/password', [
+            'current_password' => 'password',
+            'password' => 'new-secret-pass',
+            'password_confirmation' => 'new-secret-pass',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertTrue(Hash::check('new-secret-pass', (string) $member->fresh()->password));
+        $this->assertSame((string) $member->getKey(), $this->me($device));
+    }
+
+    public function test_a_login_listener_that_reads_the_guard_keeps_the_new_login(): void
+    {
+        $this->useDriver('file');
+        $member = Member::factory()->create();
+        Member::whereKey($member->getKey())->increment('session_generation');
+        Event::listen(Login::class, function (): void {
+            Auth::guard('member')->id();
+        });
+
+        $this->signIn($member);
+    }
+}

@@ -89,7 +89,7 @@ class EmailChangeLinkController extends Controller
             'new_email' => $member->email,
         ]);
 
-        // The confirmation already dropped this session's row; logging out drops the stale guard state and cookie.
+        // The confirmation already revoked this session; logging out drops the stale guard state and cookie.
         if (Auth::guard('member')->id() === $member->getKey()) {
             Auth::guard('member')->logout();
             $request->session()->invalidate();

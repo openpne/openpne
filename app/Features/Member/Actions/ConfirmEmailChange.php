@@ -44,8 +44,6 @@ class ConfirmEmailChange
 
             $locked->delete();
 
-            // An email change does not rotate the password hash, so evicting the member's other
-            // sessions assumes the database session driver.
             SessionRevocation::revokeMember($member);
 
             return $member;

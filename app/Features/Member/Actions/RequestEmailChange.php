@@ -11,7 +11,6 @@ use App\Rules\NewEmailAddress;
 use App\Support\SecurityLog;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -24,7 +23,7 @@ use InvalidArgumentException;
  */
 class RequestEmailChange
 {
-    /** @throws AuthenticationException when the locked member is gone, login-rejected, or no longer the session's credential */
+    /** @throws AuthenticationException when the locked member is gone or the session no longer holds it */
     public function __invoke(Member $member, string $newEmail, Session $session): void
     {
         $newEmail = Str::lower(Str::trim($newEmail));
@@ -40,7 +39,7 @@ class RequestEmailChange
             // Locked so a password change in flight commits first: the link outlives the session, so a change
             // committed since the reauth refuses it here.
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
-            if ($locked === null || $locked->is_login_rejected || ! $this->stillHolds($session, $locked)) {
+            if ($locked === null || ! SessionCredential::stillHolds($session, $locked)) {
                 throw new AuthenticationException;
             }
 
@@ -73,15 +72,5 @@ class RequestEmailChange
         Notification::route('mail', $currentEmail)->notify(
             new EmailChangeNoticeNotification($newEmail, $rawCancel, app()->getLocale()),
         );
-    }
-
-    /** A passwordless member signed in by passkey has no password hash in the session, and is refused once the row has a password. */
-    private function stillHolds(Session $session, Member $locked): bool
-    {
-        if ($locked->password === null && ! $session->has('password_hash_'.Auth::getDefaultDriver())) {
-            return true;
-        }
-
-        return SessionCredential::stillHolds($session, $locked);
     }
 }

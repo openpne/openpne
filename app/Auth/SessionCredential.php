@@ -5,33 +5,36 @@ declare(strict_types=1);
 namespace App\Auth;
 
 use App\Models\Member;
-use BadMethodCallException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * The check `auth.session` makes at the door, repeated on a row the caller has locked: a request that
- * passed the door before a password change may otherwise persist a credential after the change's
- * sweep. Compares what the session was signed in with against the locked member's hash, transformed
- * the way the guard stores it.
+ * The checks the guard and `auth.session` make at the door, repeated on a row the caller has locked:
+ * a request that passed the door before a revocation or a password change committed may otherwise
+ * persist a credential after it (docs/internals/sessions.md, "Revocation").
  */
 final class SessionCredential
 {
     public static function stillHolds(Session $session, Member $locked): bool
     {
-        $guard = Auth::getDefaultDriver();
-        $signedInWith = $session->get('password_hash_'.$guard);
-        $current = (string) $locked->getAuthPassword();
-        if (! is_string($signedInWith)) {
+        $name = Auth::getDefaultDriver();
+        /** @var SessionGuard $guard */
+        $guard = Auth::guard($name);
+
+        if ($locked->is_login_rejected || (int) $session->get($guard->generationKey(), 0) !== (int) $locked->session_generation) {
             return false;
         }
 
-        // auth.session also takes the raw hash an older framework stored.
-        try {
-            return hash_equals(Auth::guard($guard)->hashPasswordForCookie($current), $signedInWith)
-                || hash_equals($current, $signedInWith);
-        } catch (BadMethodCallException) {
-            return hash_equals($current, $signedInWith);
+        $signedInWith = $session->get('password_hash_'.$name);
+        $current = $locked->getAuthPassword();
+
+        // auth.session stores and checks no hash for a member without a password.
+        if (! is_string($signedInWith)) {
+            return $current === null || $current === '';
         }
+
+        // auth.session also takes the raw hash an older framework stored.
+        return is_string($current)
+            && (hash_equals($guard->hashPasswordForCookie($current), $signedInWith) || hash_equals($current, $signedInWith));
     }
 }

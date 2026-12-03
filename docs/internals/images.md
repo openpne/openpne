@@ -371,8 +371,8 @@ never signed for a value the request brought, which without the `__Host-` prefix
 same site could have planted. It is host-only whatever `session.domain` says, `HttpOnly`,
 `SameSite=Lax`, exempt from cookie encryption so the check can read it, and expires when the session
 cookie of the same response does ([sessions.md](sessions.md), "Lifetimes"). A member login replaces
-it whether or not the fast path is on; a member logout, and the sign-out `auth.session` forces on a
-device after a password change, expire it.
+it whether or not the fast path is on; a member logout, and the sign-out the guard or `auth.session`
+forces on a revoked device, expire it.
 
 **The published file.** [`ImageFastPath::sync()`](../../app/Files/ImageFastPath.php) writes
 `storage/framework/image-fast-path.json` — the derived key, `APP_URL`'s host, the cache disk's root,

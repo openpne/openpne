@@ -2,8 +2,10 @@
 
 namespace App\Auth;
 
+use App\Models\Member;
 use App\Session\MemberSessionLifetime;
 use App\Support\CookiePrefix;
+use Illuminate\Auth\Events\CurrentDeviceLogout;
 use Illuminate\Auth\SessionGuard as BaseSessionGuard;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Foundation\Application;
@@ -61,26 +63,64 @@ class SessionGuard extends BaseSessionGuard
     }
 
     /**
-     * An over-age session loses its login key but is not invalidated: the CSRF token stands, so the
-     * request that finds it expired is answered as any guest's rather than with a 419.
+     * The framework's own, with the revocation check placed before the Authenticated event, whose
+     * listener records the last login (docs/internals/sessions.md, "Revocation").
      */
     public function user()
     {
-        if ($this->user === null && ! $this->loggedOut) {
-            $this->forgetLegacyRecaller();
-            $this->endOverAgeLogin();
+        if ($this->loggedOut) {
+            return null;
         }
 
-        return parent::user();
+        if ($this->user !== null) {
+            return $this->user;
+        }
+
+        $this->forgetLegacyRecaller();
+        $this->endOverAgeLogin();
+
+        $id = $this->session->get($this->getName());
+
+        if ($id !== null && ($user = $this->provider->retrieveById($id)) !== null) {
+            if ($this->revoked($user)) {
+                $this->endRevokedLogin($user);
+
+                return null;
+            }
+
+            $this->user = $user;
+            $this->fireAuthenticatedEvent($user);
+        }
+
+        if ($this->user === null && ($recaller = $this->recaller()) !== null) {
+            $this->user = $this->userFromRecaller($recaller);
+
+            if ($this->user) {
+                $this->updateSession($this->user->getAuthIdentifier());
+                $this->recordGeneration($this->user);
+
+                $this->fireLoginEvent($this->user, true);
+            }
+        }
+
+        return $this->user;
     }
 
+    /** The generation recorded is the one on the instance whose credentials were checked, not a fresh read. */
     public function login(Authenticatable $user, $remember = false)
     {
-        parent::login($user, $remember && $this->recallerEnabled);
-
+        // Before the parent's Login event: a listener that reads the guard would otherwise judge the new login by the old values.
+        $this->recordGeneration($user);
         if ($this->absoluteMinutes !== null) {
             $this->session->put($this->signedInAtKey(), now()->getTimestamp());
         }
+
+        parent::login($user, $remember && $this->recallerEnabled);
+    }
+
+    public function generationKey(): string
+    {
+        return $this->getName().'_generation';
     }
 
     protected function recaller()
@@ -88,11 +128,42 @@ class SessionGuard extends BaseSessionGuard
         return $this->recallerEnabled ? parent::recaller() : null;
     }
 
+    private function recordGeneration(Authenticatable $user): void
+    {
+        $this->session->put($this->generationKey(), $user instanceof Member ? (int) ($user->session_generation ?? 0) : 0);
+    }
+
+    /** A session that predates the generation carries none and counts as 0, the column's default. */
+    private function revoked(Authenticatable $user): bool
+    {
+        return $user instanceof Member
+            && ($user->is_login_rejected || (int) $this->session->get($this->generationKey(), 0) !== (int) ($user->session_generation ?? 0));
+    }
+
+    /** Keeps the CSRF token, as an over-age session does, and drops the rest, so nothing it held carries into a later sign-in on this device. */
+    private function endRevokedLogin(Authenticatable $user): void
+    {
+        $token = $this->session->token();
+        $this->session->flush();
+        if (is_string($token)) {
+            $this->session->put('_token', $token);
+        }
+
+        $this->loggedOut = true;
+
+        // After the state is cleared: a listener that asks for the user must not re-enter this check.
+        $this->events?->dispatch(new CurrentDeviceLogout($this->name, $user));
+    }
+
     private function signedInAtKey(): string
     {
         return $this->getName().'_at';
     }
 
+    /**
+     * An over-age session loses its login key but is not invalidated: the CSRF token stands, so the
+     * request that finds it expired is answered as any guest's rather than with a 419.
+     */
     private function endOverAgeLogin(): void
     {
         if ($this->absoluteMinutes === null || ! $this->session->has($this->getName())) {

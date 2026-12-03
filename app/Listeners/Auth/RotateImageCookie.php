@@ -26,7 +26,7 @@ class RotateImageCookie
         }
     }
 
-    /** What `auth.session` fires, instead of Logout, on a device signed out by a password change elsewhere. */
+    /** What the guard and `auth.session` fire, instead of Logout, on a device signed out by a revocation. */
     public function handleCurrentDeviceLogout(CurrentDeviceLogout $event): void
     {
         if ($event->guard === 'member') {

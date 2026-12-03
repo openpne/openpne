@@ -327,7 +327,7 @@ class MemberPasskeyReauthTest extends TestCase
         $before = $member->two_factor_recovery_codes;
 
         try {
-            app(RegenerateMemberRecoveryCodes::class)($member, ReauthProof::passkey(false, null));
+            app(RegenerateMemberRecoveryCodes::class)($member, ReauthProof::passkey(false, null), $this->sessionHolding($member));
             $this->fail('The proof was meant to be refused.');
         } catch (ValidationException $e) {
             $this->assertArrayHasKey('current_password', $e->errors());

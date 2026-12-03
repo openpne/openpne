@@ -359,20 +359,17 @@ class MemberResourceTest extends TestCase
         $member->forceFill(['name' => '<i>Amy</i>'])->save();
         $noEmail = $this->memberWithPasskey();
         $noEmail->forceFill(['email' => null])->save();
-        $signedOut = __('Anyone signed in as the member is signed out now, though a sign-in under way at this very moment can stay.');
-        $staysIn = __('Anyone already signed in as the member stays signed in.');
+        $signedOut = __('Anyone signed in as the member is signed out.');
 
         config(['session.driver' => 'database']);
         Livewire::test(ListMembers::class)
             ->mountAction(TestAction::make('disableMfa')->table($member))
-            ->assertMountedActionModalSee(['<i>Amy</i>', $signedOut, __('The member is told by email.')])
-            ->assertMountedActionModalDontSee($staysIn);
+            ->assertMountedActionModalSee(['<i>Amy</i>', $signedOut, __('The member is told by email.')]);
 
         config(['session.driver' => 'file']);
         Livewire::test(ListMembers::class)
             ->mountAction(TestAction::make('disableMfa')->table($noEmail))
-            ->assertMountedActionModalSee([$staysIn, __('The member has no email address, so no email tells them.')])
-            ->assertMountedActionModalDontSee($signedOut);
+            ->assertMountedActionModalSee([$signedOut, __('The member has no email address, so no email tells them.')]);
     }
 
     public function test_the_administrator_action_refuses_the_actors_own_factors(): void

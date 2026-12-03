@@ -8,6 +8,7 @@ use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -68,6 +69,8 @@ class CredentialChangeAtomicityTest extends TestCase
         ])->assertStatus(500);
 
         $this->assertFootholdsIntact($owner, $aiAccount);
+        $this->assertSame(0, (int) $owner->fresh()->session_generation);
+        $this->assertFalse(session()->has(Auth::guard('member')->generationKey()));
 
         // Nothing committed, so the same old password goes through on the retry.
         $this->failing = false;

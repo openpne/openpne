@@ -246,7 +246,7 @@ class MemberReauthTest extends TestCase
 
         $this->actingAs($member)
             ->post('/member/config/mfa/disable', ['current_password' => 'password', 'code' => $otp])
-            ->assertSessionHasErrors('current_password');
+            ->assertRedirect('/login');
 
         $this->assertNotNull($member->fresh()->two_factor_confirmed_at);
         $this->assertSame(0, $spy->calls);
@@ -265,7 +265,7 @@ class MemberReauthTest extends TestCase
 
         $this->actingAs($member)
             ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
-            ->assertSessionHasErrors('current_password');
+            ->assertRedirect('/login');
 
         $this->assertSame($codes, $member->fresh()->recoveryCodes());
     }

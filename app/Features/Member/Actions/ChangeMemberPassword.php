@@ -2,32 +2,39 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Auth\SessionCredential;
 use App\Auth\SessionRevocation;
 use App\Features\AiAccount\AiAccountTokens;
 use App\Features\AiAccount\MemberTokens;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
-/** The caller has verified the right to change the password, and mails and logs once this returns. */
+/**
+ * The caller has verified the right to change the password, and mails and logs once this returns.
+ * Every session is revoked but `$keep`, the session of a member changing it while signed in.
+ */
 class ChangeMemberPassword
 {
     use SyncsCallerInstance;
 
-    public function __invoke(Member $member, string $password, bool $purgeSessions): void
+    public function __invoke(Member $member, string $password, ?Session $keep): void
     {
         // Hashed before the transaction, which takes SQLite's write lock at BEGIN.
         $hash = Hash::make($password);
 
-        $fresh = DB::transaction(function () use ($member, $hash, $purgeSessions): Member {
+        $fresh = DB::transaction(function () use ($member, $hash, $keep): Member {
             // The member's row before the pending email change, the order an email-change request and confirmation take them in.
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
+            if ($keep !== null && ! SessionCredential::stillHolds($keep, $locked)) {
+                throw new AuthenticationException;
+            }
             $locked->forceFill(['password' => $hash])->save();
 
-            if ($purgeSessions) {
-                SessionRevocation::revokeMember($locked);
-            }
+            SessionRevocation::revokeMember($locked, $keep);
 
             // A token minted for an owned AI account carries the old password's authority, as does
             // every OAuth connection signed in with that password.

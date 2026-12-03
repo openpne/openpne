@@ -40,7 +40,7 @@ class MemberRecoveryCodesController extends Controller
     {
         $viewer = $this->viewer();
 
-        $fingerprint = $regenerate($viewer, $request->reauthProof());
+        $fingerprint = $regenerate($viewer, $request->reauthProof(), $request->session());
 
         SecurityLog::event('mfa.recovery_codes_regenerated', ['guard' => 'member', 'member_id' => $viewer->getKey()]);
 

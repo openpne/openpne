@@ -233,7 +233,8 @@ class TwoFactorChallengeTest extends TestCase
     public function test_direct_access_without_a_challenged_member_bounces(): void
     {
         $this->get('/two-factor-challenge')->assertRedirect('/login');
-        $this->post('/two-factor-challenge', ['code' => '000000'])->assertRedirect('/two-factor-challenge');
+        $this->post('/two-factor-challenge', ['code' => '000000'])->assertRedirect('/login');
+        $this->postJson('/two-factor-challenge', ['code' => '000000'])->assertUnprocessable();
         $this->assertGuest();
     }
 }
