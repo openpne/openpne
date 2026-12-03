@@ -306,7 +306,7 @@ class FileBinMigrationTest extends TestCase
 
         $this->assertStringContainsString('file has 1 rows but file_bin has 0', $error);
         $this->assertStringContainsString('No file_bin table holds the bytes', $error);
-        $this->assertStringNotContainsString('already moved', $error);
+        $this->assertStringNotContainsString('The source has no file_bin', $error);
     }
 
     public function test_preflight_aborts_before_the_walk_writing_nothing(): void
