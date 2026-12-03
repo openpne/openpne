@@ -109,13 +109,13 @@ class SessionGuard extends BaseSessionGuard
     /** The generation recorded is the one on the instance whose credentials were checked, not a fresh read. */
     public function login(Authenticatable $user, $remember = false)
     {
-        parent::login($user, $remember && $this->recallerEnabled);
-
+        // Before the parent's Login event: a listener that reads the guard would otherwise judge the new login by the old values.
+        $this->recordGeneration($user);
         if ($this->absoluteMinutes !== null) {
             $this->session->put($this->signedInAtKey(), now()->getTimestamp());
         }
 
-        $this->recordGeneration($user);
+        parent::login($user, $remember && $this->recallerEnabled);
     }
 
     public function generationKey(): string

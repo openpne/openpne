@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Mcp\OAuth;
 
+use App\Auth\Reauth\PasskeyProof;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Features\AiAccount\Actions\BindConsentActor;
 use App\Features\Member\Actions\RejectMemberLogin;
 use App\Mcp\McpAbilities;
 use App\Models\Member;
 use App\Support\SnsSettingKey;
+use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Passport;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -396,5 +399,50 @@ class FlowTest extends OAuthTestCase
         $this->postJson('/oauth/register', ['redirect_uris' => [self::REDIRECT]])->assertNotFound();
         $this->post('/oauth/token', ['grant_type' => 'refresh_token'])->assertNotFound();
         $this->actingAs(Member::factory()->create(), 'member')->get('/oauth/authorize')->assertNotFound();
+    }
+
+    /** @return array{0: Member, 1: string} a viewer with no password on the row, holding a passkey proof, and the consent's auth token */
+    private function passwordlessConsent(): array
+    {
+        $viewer = Member::factory()->create();
+        DB::table('members')->where('id', $viewer->getKey())->update(['password' => null]);
+        $viewer = $viewer->fresh();
+        $client = $this->registerClient();
+        [, $challenge] = $this->pkce();
+        $authToken = $this->actingAs($viewer, 'member')->get($this->authorizeUrl($client['client_id'], $challenge))->inertiaPage()['props']['authToken'];
+        PasskeyProof::issue(app('session.store'), $viewer, ReauthPurpose::OAuthConsent);
+
+        return [$viewer, $authToken];
+    }
+
+    public function test_a_viewer_without_a_password_approves_on_a_passkey_proof(): void
+    {
+        [, $authToken] = $this->passwordlessConsent();
+
+        $query = $this->redirectQuery($this->post('/oauth/authorize', ['auth_token' => $authToken, 'actor' => 'self']));
+
+        $this->assertArrayHasKey('code', $query);
+        $this->assertSame(1, Passport::authCode()->newQuery()->count());
+    }
+
+    public function test_a_consent_that_passed_the_door_before_a_revocation_persists_nothing_for_a_viewer_without_a_password(): void
+    {
+        [$viewer, $authToken] = $this->passwordlessConsent();
+        $aiAccount = Member::factory()->aiAccount($viewer)->create();
+        $this->app->bind(BindConsentActor::class, fn () => new class extends BindConsentActor
+        {
+            public function __invoke(Member $viewer, string|int $actor): Member
+            {
+                Member::whereKey($viewer->getKey())->increment('session_generation');
+
+                return parent::__invoke($viewer, $actor);
+            }
+        });
+
+        $this->post('/oauth/authorize', ['auth_token' => $authToken, 'actor' => 'ai:'.$aiAccount->getKey()])
+            ->assertRedirect(route('login'));
+
+        $this->assertSame(0, Passport::authCode()->newQuery()->count());
+        $this->assertGuest('member');
     }
 }

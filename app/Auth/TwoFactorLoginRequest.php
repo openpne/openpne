@@ -13,7 +13,6 @@ use Laravel\Fortify\Http\Requests\TwoFactorLoginRequest as FortifyTwoFactorLogin
  */
 class TwoFactorLoginRequest extends FortifyTwoFactorLoginRequest
 {
-    /** The member's session generation when the password was checked, beside Fortify's `login.id`. */
     public const GENERATION = 'login.generation';
 
     public function hasChallengedUser()

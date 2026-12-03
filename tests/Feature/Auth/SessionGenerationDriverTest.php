@@ -11,6 +11,7 @@ use App\Features\Member\Actions\RejectMemberLogin;
 use App\Files\ImageFastPath;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Models\Member;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Contracts\Encryption\Encrypter;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Cookie\CookieValuePrefix;
@@ -19,11 +20,15 @@ use Illuminate\Session\CacheBasedSessionHandler;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
+use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 /**
@@ -56,6 +61,7 @@ class SessionGenerationDriverTest extends TestCase
         Route::middleware('web')->post('/_probe/mark', fn () => tap('ok', fn () => session(['probe.mark' => true])));
         Route::middleware('web')->get('/_probe/mark', fn () => session()->has('probe.mark') ? 'marked' : 'clean');
         Route::middleware('web')->post('/_probe/forget-generation', fn () => tap('ok', fn () => session()->forget(Auth::guard('member')->generationKey())));
+        Route::middleware('web')->post('/_probe/forget-credential-marks', fn () => tap('ok', fn () => session()->forget([Auth::guard('member')->generationKey(), 'password_hash_member'])));
     }
 
     protected function tearDown(): void
@@ -278,5 +284,75 @@ class SessionGenerationDriverTest extends TestCase
         $this->send($other, 'POST', '/locale', ['locale' => 'ja'])->assertRedirect();
         $this->assertSame('en', $member->fresh()->locale);
         $this->assertSame((string) $member->getKey(), $this->me($changer));
+    }
+
+    /** The reauth rotates the session id after the commit, beside the new value the kept session is handed. */
+    #[DataProvider('drivers')]
+    public function test_confirming_the_authenticator_app_keeps_this_device_and_ends_the_others(string $driver): void
+    {
+        $this->useDriver($driver);
+        $member = Member::factory()->create();
+        app(EnableTwoFactorAuthentication::class)($member, force: true);
+        $device = $this->signIn($member);
+        $other = $this->signIn($member);
+
+        $this->send($device, 'POST', '/member/config/mfa/confirm', [
+            'current_password' => 'password',
+            'code' => app(Google2FA::class)->getCurrentOtp(decrypt($member->fresh()->two_factor_secret)),
+        ])->assertRedirect('/member/config?category=recoveryCodes');
+
+        $this->assertNotNull($member->fresh()->two_factor_confirmed_at);
+        $this->assertSame((string) $member->getKey(), $this->me($device));
+        $this->assertSame('guest', $this->me($other));
+    }
+
+    #[DataProvider('drivers')]
+    public function test_removing_the_authenticator_app_keeps_this_device_and_ends_the_others(string $driver): void
+    {
+        $this->useDriver($driver);
+        $member = Member::factory()->create();
+        app(EnableTwoFactorAuthentication::class)($member, force: true);
+        // Both sign in before the factor goes live, so neither meets the challenge.
+        $device = $this->signIn($member);
+        $other = $this->signIn($member);
+        $member->fresh()->forceFill(['two_factor_confirmed_at' => now()])->save();
+        $codes = $member->fresh()->recoveryCodes();
+
+        $this->send($device, 'POST', '/member/config/mfa/disable', ['current_password' => 'password', 'recovery_code' => $codes[0]])
+            ->assertRedirect('/member/config?category=mfa');
+
+        $this->assertNull($member->fresh()->two_factor_confirmed_at);
+        $this->assertSame((string) $member->getKey(), $this->me($device));
+        $this->assertSame('guest', $this->me($other));
+    }
+
+    /** `auth.session` stores the hash before the Action compares it, and a missing value counts as the column's default. */
+    public function test_the_first_change_from_a_session_with_neither_value_nor_hash_goes_through(): void
+    {
+        $this->useDriver('file');
+        $member = Member::factory()->create();
+        $device = $this->signIn($member);
+        $this->send($device, 'POST', '/_probe/forget-credential-marks')->assertOk();
+
+        $this->send($device, 'POST', '/member/config/password', [
+            'current_password' => 'password',
+            'password' => 'new-secret-pass',
+            'password_confirmation' => 'new-secret-pass',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertTrue(Hash::check('new-secret-pass', (string) $member->fresh()->password));
+        $this->assertSame((string) $member->getKey(), $this->me($device));
+    }
+
+    public function test_a_login_listener_that_reads_the_guard_keeps_the_new_login(): void
+    {
+        $this->useDriver('file');
+        $member = Member::factory()->create();
+        Member::whereKey($member->getKey())->increment('session_generation');
+        Event::listen(Login::class, function (): void {
+            Auth::guard('member')->id();
+        });
+
+        $this->signIn($member);
     }
 }

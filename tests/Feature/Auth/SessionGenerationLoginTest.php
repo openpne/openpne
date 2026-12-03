@@ -27,6 +27,7 @@ use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
 use Laravel\Passkeys\Actions\StorePasskey;
 use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\Support\WebAuthn;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Support\FakeAuthenticator;
 use Tests\TestCase;
@@ -198,13 +199,20 @@ class SessionGenerationLoginTest extends TestCase
         $this->assertSame('guest', $this->me());
     }
 
-    public function test_a_finished_challenge_leaves_neither_its_member_nor_its_generation(): void
+    /** @return array<string, array{string}> */
+    public static function secondSteps(): array
+    {
+        return ['code' => ['code'], 'recovery code' => ['recovery_code']];
+    }
+
+    #[DataProvider('secondSteps')]
+    public function test_a_finished_challenge_leaves_neither_its_member_nor_its_generation(string $field): void
     {
         $member = $this->withTotp(Member::factory()->create());
         $this->startTotpChallenge($member);
         $this->assertSame(0, session(TwoFactorLoginRequest::GENERATION));
 
-        $this->post('/two-factor-challenge', ['code' => $this->otp($member)])->assertRedirect('/');
+        $this->post('/two-factor-challenge', [$field => $field === 'code' ? $this->otp($member) : $member->recoveryCodes()[0]])->assertRedirect('/');
 
         $this->assertNoTotpChallengeLeft();
         $this->assertSame((string) $member->getKey(), $this->me());
@@ -305,6 +313,18 @@ class SessionGenerationLoginTest extends TestCase
         $this->startPasskeyChallenge($member);
 
         $this->assertFalse(session()->has('login.id'));
+        $this->assertFalse(session()->has(TwoFactorLoginRequest::GENERATION));
+    }
+
+    public function test_a_passkey_sign_in_at_the_login_screen_drops_the_totp_challenges_mark(): void
+    {
+        $member = $this->withPasskey($this->withTotp(Member::factory()->create()));
+        $this->startTotpChallenge($member);
+        $this->assertTrue(session()->has(TwoFactorLoginRequest::GENERATION));
+
+        $options = $this->getJson('/passkeys/login/options')->assertOk()->json('options');
+        $this->postJson('/passkeys/login', ['credential' => $this->authenticator->assert($options)])->assertOk();
+
         $this->assertFalse(session()->has(TwoFactorLoginRequest::GENERATION));
     }
 

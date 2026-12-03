@@ -93,10 +93,12 @@ Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
   holds locked, which ends every session signed in before it on any driver; lifting a ban brings none
   back. A caller that keeps the current device passes its session, which is handed the new value once
   the transaction commits, so a rollback leaves it unchanged. Deleting the member's `database` rows
-  is housekeeping, done on the session connection.
+  is housekeeping, done inside that transaction; a `session.connection` other than the caller's keeps
+  its rows until they expire, since a delete there after the commit would also take a sign-in made
+  since.
 - **Rechecked under the lock.** An action that mints a credential or keeps the current device runs
-  `SessionCredential::stillHolds()` on the member row it locked, before it changes anything, so a
-  request that passed the door before a revocation committed persists nothing after it.
+  `SessionCredential::stillHolds()` on the member row it locked, before it changes anything, so such
+  an action from a request that passed the door before a revocation committed is refused.
 - **A half-finished sign-in carries it too.** The value read when the password was checked rides
   beside Fortify's `login.id` (`App\Auth\TwoFactorLoginRequest`) and in the passkey challenge's slot
   (`PasskeyChallenge`), and the challenge ends once it differs, so finishing the second step does not

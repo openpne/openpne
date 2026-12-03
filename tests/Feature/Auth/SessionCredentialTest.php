@@ -263,8 +263,10 @@ class SessionCredentialTest extends TestCase
 
         app(RegisterMemberPasskey::class)($member, $credential, $options, $this->store());
         $codes = app(RegenerateMemberRecoveryCodes::class)($member->fresh(), ReauthProof::passkey(false, null), $this->store());
+        app(RequestEmailChange::class)($member->fresh(), 'new@example.com', $this->store());
         $this->assertSame(2, Passkey::count());
         $this->assertIsString($codes);
+        $this->assertSame(1, EmailChangeRequest::where('member_id', $member->getKey())->count());
 
         DB::table('members')->where('id', $member->getKey())->update(['password' => bcrypt('set-elsewhere')]);
         [$another, $anotherOptions] = $this->attestation($member->fresh());

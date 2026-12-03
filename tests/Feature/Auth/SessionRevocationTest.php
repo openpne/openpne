@@ -6,7 +6,6 @@ namespace Tests\Feature\Auth;
 
 use App\Auth\SessionRevocation;
 use App\Models\Member;
-use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -122,32 +121,20 @@ class SessionRevocationTest extends TestCase
         });
     }
 
-    public function test_rows_on_a_separate_session_connection_are_purged_there(): void
+    public function test_rows_on_a_separate_session_connection_are_left_to_expire(): void
     {
         $this->useSeparateSessionConnection();
         $member = Member::factory()->create();
-        [$kept, $gone] = [Str::random(40), Str::random(40)];
-        $this->seedRow($kept, (int) $member->getKey(), 'sessions_elsewhere');
-        $this->seedRow($gone, (int) $member->getKey(), 'sessions_elsewhere');
+        [$before, $since] = [Str::random(40), Str::random(40)];
+        $this->seedRow($before, (int) $member->getKey(), 'sessions_elsewhere');
 
-        $this->revokeLocked($member, $this->sessionWithId($kept));
-
-        $this->assertSame([$kept], DB::connection('sessions_elsewhere')->table('sessions')->pluck('id')->all());
-    }
-
-    public function test_a_failed_purge_on_a_separate_connection_neither_rolls_back_nor_throws(): void
-    {
-        $this->useSeparateSessionConnection();
-        Schema::connection('sessions_elsewhere')->drop('sessions');
-        $member = Member::factory()->create();
-        $reported = [];
-        $this->app->make(ExceptionHandler::class)->reportable(function (\Throwable $e) use (&$reported): void {
-            $reported[] = $e;
+        // A sign-in that lands between the commit and whatever runs after it.
+        DB::transaction(function () use ($member, $since): void {
+            DB::afterCommit(fn () => $this->seedRow($since, (int) $member->getKey(), 'sessions_elsewhere'));
+            SessionRevocation::revokeMember(Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail());
         });
 
-        $this->revokeLocked($member);
-
         $this->assertSame(1, (int) $member->fresh()->session_generation);
-        $this->assertNotEmpty($reported);
+        $this->assertEqualsCanonicalizing([$before, $since], DB::connection('sessions_elsewhere')->table('sessions')->pluck('id')->all());
     }
 }

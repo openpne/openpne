@@ -12,7 +12,7 @@ final class SessionRevocation
 {
     /**
      * `$locked` is the member row read FOR UPDATE in the caller's transaction, since a stale instance
-     * would write back a lower generation. `$keep` is the current session, which keeps its login.
+     * would hand the kept session a lower generation. `$keep` is the current session, which keeps its login.
      */
     public static function revokeMember(Member $locked, ?Session $keep = null): void
     {
@@ -27,27 +27,18 @@ final class SessionRevocation
     }
 
     /**
-     * On the caller's connection the delete rolls back with its transaction; on another it waits for
-     * the commit and a failure is only reported, since the generation already ended the sessions.
+     * The delete runs on the caller's connection and rolls back with its transaction; rows on another
+     * connection are left for the handler's expiry, since a delete there after the commit would also take a sign-in made since.
      */
     public static function purgeMemberSessions(int $memberId, ?string $exceptSessionId = null): void
     {
-        if (config('session.driver') !== 'database') {
+        if (config('session.driver') !== 'database' || DB::connection(config('session.connection')) !== DB::connection()) {
             return;
         }
 
-        $connection = DB::connection(config('session.connection'));
-        $purge = fn () => $connection->table((string) config('session.table'))
+        DB::table((string) config('session.table'))
             ->where('user_id', $memberId)
             ->when($exceptSessionId !== null, fn ($query) => $query->where('id', '!=', $exceptSessionId))
             ->delete();
-
-        if ($connection === DB::connection()) {
-            $purge();
-
-            return;
-        }
-
-        DB::afterCommit(fn () => rescue($purge));
     }
 }
