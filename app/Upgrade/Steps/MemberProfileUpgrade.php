@@ -10,9 +10,9 @@ use App\Upgrade\UpgradeStep;
 
 /**
  * OpenPNE 3 `member_profile` → OpenPNE 4 `member_profiles`, flattening the nested set: the filter
- * copies single-value roots, checkbox children (root dropped), and a custom date's root, whose value
- * is composed from its children. visibility maps public_flag onto Visibility; 0 / NULL becomes
- * NULL, resolved to the field default at read time as in OpenPNE 3.
+ * copies single-value roots, checkbox children (or, with none, their root for its visibility), and
+ * a custom date's root, whose value is composed from its children. visibility maps public_flag onto
+ * Visibility; 0 / NULL becomes NULL, resolved to the field default at read time as in OpenPNE 3.
  */
 class MemberProfileUpgrade extends UpgradeStep
 {
@@ -35,11 +35,20 @@ class MemberProfileUpgrade extends UpgradeStep
             'member_id' => Column::source('member_id'),
             'profile_id' => Column::source('profile_id'),
             'profile_option_id' => Column::source('profile_option_id'),
+            // A checkbox root may keep values from before OpenPNE 3 changed the field's type to checkbox.
             'value' => Column::expr(
-                sprintf('CASE WHEN %s THEN %s ELSE `value` END', $this->isCustomDateRoot(), $this->customDateValue()),
+                sprintf(
+                    'CASE WHEN %s THEN %s WHEN %s THEN NULL ELSE `value` END',
+                    $this->isCustomDateRoot(),
+                    $this->customDateValue(),
+                    $this->isCheckboxRoot(),
+                ),
                 uses: ['value', 'tree_key', 'lft', 'id', 'profile_id'],
             ),
-            'value_datetime' => Column::expr($this->normalizedDatetime(), uses: ['value_datetime', 'value']),
+            'value_datetime' => Column::expr(
+                sprintf('CASE WHEN %s THEN NULL ELSE %s END', $this->isCheckboxRoot(), $this->normalizedDatetime()),
+                uses: ['value_datetime', 'value', 'tree_key', 'id', 'profile_id'],
+            ),
             // A multi-select stores public_flag only on the root, so a child reads its root's flag
             // (rawPublicFlag); 0 or an invalid flag becomes NULL, the field default.
             'visibility' => Column::expr(
@@ -83,6 +92,8 @@ class MemberProfileUpgrade extends UpgradeStep
             "($rootOrLegacy AND $shownSingle AND ($ft IN (".self::SINGLE_VALUE_TYPES.") OR ($ft = 'date' AND $name LIKE 'op_preset_%')))",
             // checkbox child (carries the chosen option)
             "OR (`member_profile`.`tree_key` IS NOT NULL AND NOT ($root) AND `member_profile`.`profile_option_id` IS NOT NULL AND $shownRoot AND $ft = 'checkbox')",
+            // checkbox root with no choice: a row carrying only the visibility
+            "OR ($root AND `member_profile`.`level` = 0 AND `member_profile`.`profile_option_id` IS NULL AND $ft = 'checkbox' AND {$this->profileEditsVisibility()} = 1 AND $shownDate AND {$this->hasNoChoice()})",
             // custom (non-preset) date root — value composed from its children
             "OR ($root AND $shownDate AND $ft = 'date' AND $name NOT LIKE 'op_preset_%')",
             ')',
@@ -132,9 +143,22 @@ class MemberProfileUpgrade extends UpgradeStep
             ." AND (NOT ({$level} <=> 0) OR `o`.`id` < {$id}))";
     }
 
+    /** Probed through the member's rows, as OpenPNE 3 has no `tree_key` index. */
+    private function hasNoChoice(): string
+    {
+        return 'NOT EXISTS (SELECT 1 FROM '.SourceRef::table('member_profile').' `c`'
+            .' WHERE `c`.`member_id` = `member_profile`.`member_id` AND `c`.`profile_id` = `member_profile`.`profile_id`'
+            .' AND `c`.`tree_key` = `member_profile`.`id` AND `c`.`id` <> `member_profile`.`id` AND `c`.`profile_option_id` IS NOT NULL)';
+    }
+
     private function profileFormType(): string
     {
         return '(SELECT `p`.`form_type` FROM '.SourceRef::table('profile').' `p` WHERE `p`.`id` = `member_profile`.`profile_id`)';
+    }
+
+    private function profileEditsVisibility(): string
+    {
+        return '(SELECT `p`.`is_edit_public_flag` FROM '.SourceRef::table('profile').' `p` WHERE `p`.`id` = `member_profile`.`profile_id`)';
     }
 
     private function profileName(): string
@@ -149,6 +173,11 @@ class MemberProfileUpgrade extends UpgradeStep
             $this->profileFormType(),
             $this->profileName(),
         );
+    }
+
+    private function isCheckboxRoot(): string
+    {
+        return sprintf('`member_profile`.`tree_key` = `member_profile`.`id` AND %s = \'checkbox\'', $this->profileFormType());
     }
 
     /**

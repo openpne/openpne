@@ -29,12 +29,15 @@ class SaveMemberProfile
     }
 
     /**
-     * The caller chooses the field set and owns the surrounding transaction.
+     * The caller chooses the field set and owns the surrounding transaction. The member row lock
+     * serializes concurrent saves, whose deletes and inserts would otherwise interleave.
      *
      * @param  Collection<int, Profile>  $profiles
      */
     public function saveFields(Member $member, Collection $profiles, ProfileFormData $data): void
     {
+        $member->newQuery()->whereKey($member->getKey())->lockForUpdate()->first();
+
         foreach ($profiles as $profile) {
             $this->saveField($member, $profile, $data);
         }
@@ -49,8 +52,13 @@ class SaveMemberProfile
         $member->memberProfiles()->where('profile_id', $id)->delete();
 
         if ($profile->form_type === 'checkbox') {
-            foreach (array_filter((array) $raw, fn ($v): bool => $v !== '' && $v !== null) as $optionId) {
+            $optionIds = array_filter((array) $raw, fn ($v): bool => $v !== '' && $v !== null);
+            foreach ($optionIds as $optionId) {
                 $this->insert($member, $profile, ['profile_option_id' => (int) $optionId, 'visibility' => $visibility]);
+            }
+
+            if ($optionIds === []) {
+                $this->insertVisibilityOnly($member, $profile, $visibility);
             }
 
             return;
@@ -58,10 +66,19 @@ class SaveMemberProfile
 
         $value = is_array($raw) ? null : $raw;
         if ($value === null || $value === '') {
+            $this->insertVisibilityOnly($member, $profile, $visibility);
+
             return;
         }
 
         $this->insert($member, $profile, $this->columnsFor($profile, (string) $value) + ['visibility' => $visibility]);
+    }
+
+    private function insertVisibilityOnly(Member $member, Profile $profile, ?Visibility $visibility): void
+    {
+        if ($visibility !== null) {
+            $this->insert($member, $profile, ['visibility' => $visibility]);
+        }
     }
 
     private function visibilityFor(Profile $profile, ?int $submitted): ?Visibility

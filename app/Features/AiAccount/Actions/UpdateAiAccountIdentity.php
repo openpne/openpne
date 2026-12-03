@@ -35,6 +35,8 @@ class UpdateAiAccountIdentity
         $field = ($this->selfIntroduction)();
 
         DB::transaction(function () use ($aiAccount, $name, $field, $selfIntroduction): void {
+            // Taken before audienceFor() reads, so a concurrent save cannot hand back an audience it is replacing.
+            $aiAccount->newQuery()->whereKey($aiAccount->getKey())->lockForUpdate()->first();
             $aiAccount->update(['name' => $name]);
 
             if ($field === null) {
@@ -46,7 +48,8 @@ class UpdateAiAccountIdentity
             $this->profiles->saveFields($aiAccount, new Collection([$field]), new ProfileFormData(
                 name: $name,
                 values: [$field->getKey() => (string) $selfIntroduction],
-                visibilities: [$field->getKey() => $this->audienceFor($aiAccount, $field)],
+                // No audience is chosen on this panel, so an empty introduction keeps no row to remember one.
+                visibilities: [$field->getKey() => ($selfIntroduction ?? '') === '' ? null : $this->audienceFor($aiAccount, $field)],
             ));
         });
     }
