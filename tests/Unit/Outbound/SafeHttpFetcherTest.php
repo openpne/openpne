@@ -226,7 +226,6 @@ class SafeHttpFetcherTest extends TestCase
             'long zero-padded hexadecimal' => ['0x00000000007f000001', '0x00000000007f000001'],
             'percent-encoded last part' => ['127.0.0.%31', '127.0.0.%31'],
             'percent-encoded fullwidth last part' => ['127.0.0.%EF%BC%91', '127.0.0.%EF%BC%91'],
-            'percent-encoded bytes that are not UTF-8' => ['example.%FF', 'example.%FF'],
             'numeric last label under a name' => ['1.2.3.4.5', '1.2.3.4.5'],
         ];
     }
@@ -428,6 +427,48 @@ class SafeHttpFetcherTest extends TestCase
         $this->expectExceptionMessage('Refused address [127.0.0.1]');
 
         $this->fetcher()->get('https://example.com/page', 1024);
+    }
+
+    #[DataProvider('locationsThatConvertToNumericHosts')]
+    public function test_a_redirect_to_a_host_that_converts_to_a_numeric_host_is_refused_before_it_is_resolved(string $location): void
+    {
+        $this->resolves('example.com', ['93.184.216.34']);
+        $this->resolves('127.1', ['93.184.216.34']);
+        $this->respondsWith(new Response(302, ['Location' => $location]));
+
+        try {
+            $this->fetcher()->get('https://example.com/page', 1024);
+            $this->fail('Expected an OutboundException.');
+        } catch (OutboundException $e) {
+            $this->assertStringContainsString('Refused host [127.1]', $e->getMessage());
+        }
+
+        $this->assertSame(['example.com'], $this->resolved);
+        $this->assertCount(1, $this->sent);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function locationsThatConvertToNumericHosts(): array
+    {
+        return [
+            'percent-encoded circled digits' => ['//%E2%91%A0%E2%91%A1%E2%91%A6.1/'],
+            'fullwidth digits and ideographic full stops' => ['//１２７。１。/'],
+        ];
+    }
+
+    public function test_a_host_with_percent_encoded_bytes_that_are_not_utf8_is_refused_before_it_is_resolved(): void
+    {
+        $this->resolves('example.%FF', ['93.184.216.34']);
+
+        try {
+            $this->fetcher()->get('http://example.%FF/', 1024);
+            $this->fail('Expected an OutboundException.');
+        } catch (OutboundException $e) {
+            $this->assertTrue($e->isBlocked());
+        }
+
+        $this->assertSame([], $this->resolved);
+        $this->assertSame([], $this->sent);
     }
 
     public function test_a_host_that_cannot_be_converted_is_refused_before_it_is_resolved(): void
