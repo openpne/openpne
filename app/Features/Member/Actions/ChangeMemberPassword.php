@@ -20,12 +20,9 @@ class ChangeMemberPassword
         // Hashed before the transaction, which takes SQLite's write lock at BEGIN.
         $hash = Hash::make($password);
 
-        // Retried whole: InnoDB can deadlock it against an email-change confirmation or request, which
-        // reach the same rows through other indexes.
+        // Retried whole: InnoDB can deadlock it against an email-change confirmation, which locks the
+        // pending row before the member's.
         $fresh = DB::transaction(function () use ($member, $hash, $purgeSessions): Member {
-            // A stolen-password attacker could have requested an email change.
-            EmailChangeRequest::where('member_id', $member->getKey())->delete();
-
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
             $locked->forceFill(['password' => $hash])->save();
 
@@ -38,8 +35,15 @@ class ChangeMemberPassword
             AiAccountTokens::revokeOwnedBy($locked);
             MemberTokens::deleteOAuth($locked);
 
+            // A stolen-password attacker could have requested an email change.
+            EmailChangeRequest::where('member_id', $locked->getKey())->delete();
+
             return $locked;
         }, 3);
+
+        // Again once committed: a request re-authenticated with the old password waits out the
+        // transaction and lands after it.
+        EmailChangeRequest::where('member_id', $member->getKey())->delete();
 
         $this->syncCaller($member, $fresh);
     }

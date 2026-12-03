@@ -6,6 +6,7 @@ namespace Tests\Feature\Member;
 
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,9 @@ class CredentialChangeAtomicityTest extends TestCase
 
     private bool $failing = false;
 
+    /** @var array<int, string> the seeded OAuth access token id per member */
+    private array $accessTokenIds = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -37,8 +41,11 @@ class CredentialChangeAtomicityTest extends TestCase
         return [
             'pending email change' => ['email_change_requests', 'owner'],
             'AI account personal token' => ['personal_access_tokens', 'aiAccount'],
+            'AI account refresh token' => ['oauth_refresh_tokens', 'aiAccount'],
+            'AI account auth code' => ['oauth_auth_codes', 'aiAccount'],
             'AI account OAuth grant' => ['oauth_access_tokens', 'aiAccount'],
             'own refresh token' => ['oauth_refresh_tokens', 'owner'],
+            'own auth code' => ['oauth_auth_codes', 'owner'],
             'own OAuth grant' => ['oauth_access_tokens', 'owner'],
         ];
     }
@@ -71,8 +78,33 @@ class CredentialChangeAtomicityTest extends TestCase
             'password_confirmation' => 'a-fresh-strong-password',
         ])->assertRedirect();
         $this->assertTrue(Hash::check('a-fresh-strong-password', (string) $owner->fresh()->password));
-        $this->assertSame(0, $aiAccount->tokens()->count() + $this->oauthRows($owner));
+        $this->assertSame(0, $aiAccount->tokens()->count() + $this->oauthRows($owner) + $this->oauthRows($aiAccount));
         $this->assertSame(0, EmailChangeRequest::where('member_id', $owner->getKey())->count());
+    }
+
+    public function test_an_email_change_request_landing_after_the_transaction_is_voided(): void
+    {
+        $member = Member::factory()->create();
+        // Stands in for a request that re-authenticated with the old password and waited out the lock.
+        $landed = false;
+        DB::listen(function (QueryExecuted $query) use (&$landed, $member): void {
+            if (! $landed && preg_match('/^delete from [`"]?email_change_requests[`"]?\s/i', $query->sql) === 1) {
+                $landed = true;
+                EmailChangeRequest::create([
+                    'member_id' => $member->getKey(), 'new_email' => 'late@example.com',
+                    'token' => hash('sha256', Str::random(40)), 'created_at' => now(),
+                ]);
+            }
+        });
+
+        $this->actingAs($member)->post('/member/config/password', [
+            'current_password' => 'password',
+            'password' => 'a-fresh-strong-password',
+            'password_confirmation' => 'a-fresh-strong-password',
+        ])->assertRedirect();
+
+        $this->assertTrue($landed);
+        $this->assertSame(0, EmailChangeRequest::where('member_id', $member->getKey())->count());
     }
 
     #[DataProvider('resetSteps')]
@@ -153,6 +185,7 @@ class CredentialChangeAtomicityTest extends TestCase
         $aiAccount = Member::factory()->aiAccount($owner)->create();
         $aiAccount->createToken('mcp', ['mcp:read']);
         $this->grant($owner);
+        $this->grant($aiAccount);
         EmailChangeRequest::create([
             'member_id' => $owner->getKey(), 'new_email' => 'pending@example.com',
             'token' => hash('sha256', Str::random(40)), 'created_at' => now(),
@@ -166,6 +199,7 @@ class CredentialChangeAtomicityTest extends TestCase
         $this->assertTrue(Hash::check('password', (string) $owner->fresh()->password));
         $this->assertSame(1, $aiAccount->tokens()->count());
         $this->assertSame(3, $this->oauthRows($owner));
+        $this->assertSame(3, $this->oauthRows($aiAccount));
         $this->assertSame(1, EmailChangeRequest::where('member_id', $owner->getKey())->count());
     }
 
@@ -190,6 +224,7 @@ class CredentialChangeAtomicityTest extends TestCase
             'scopes' => ['mcp:use'], 'revoked' => false, 'expires_at' => now()->addHour(),
         ]);
         $access->save();
+        $this->accessTokenIds[$member->getKey()] = $access->getKey();
         Passport::refreshToken()->forceFill([
             'id' => Str::random(80), 'access_token_id' => $access->getKey(), 'revoked' => false, 'expires_at' => now()->addDay(),
         ])->save();
@@ -199,13 +234,11 @@ class CredentialChangeAtomicityTest extends TestCase
         ])->save();
     }
 
+    /** The refresh token is counted by its seeded access token id, so one orphaned by its access token's delete still counts. */
     private function oauthRows(Member $member): int
     {
         return Passport::token()->newQuery()->where('user_id', $member->getKey())->count()
             + Passport::authCode()->newQuery()->where('user_id', $member->getKey())->count()
-            + Passport::refreshToken()->newQuery()->whereIn(
-                'access_token_id',
-                Passport::token()->newQuery()->where('user_id', $member->getKey())->select('id'),
-            )->count();
+            + Passport::refreshToken()->newQuery()->where('access_token_id', $this->accessTokenIds[$member->getKey()])->count();
     }
 }
