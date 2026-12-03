@@ -367,10 +367,10 @@ class SafeHttpFetcherTest extends TestCase
         $this->assertSame(['xn--r8jz45g.xn--zckzah:443:93.184.216.34:443'], $this->sent[0]['options']['curl'][CURLOPT_CONNECT_TO]);
     }
 
-    public function test_an_internationalised_host_is_converted_before_the_uri_parser_sees_it(): void
+    public function test_an_internationalised_host_is_converted_before_the_uri_filters_it(): void
     {
         // psr7 3.6 only deprecates a non-ASCII host and 4.0 refuses it, so the deprecation is the one
-        // signal that the parser was handed the raw host.
+        // signal that `Uri` was handed the raw host.
         $this->resolves('xn--r8jz45g.xn--zckzah', ['93.184.216.34']);
         $this->respondsWith(new Response(302, ['Location' => 'https://例え.テスト/moved']));
         $this->respondsWith(new Response(200, [], 'ok'));
@@ -393,6 +393,19 @@ class SafeHttpFetcherTest extends TestCase
 
         $this->assertSame('https://xn--_x-pt3c.jp/page', (string) $this->sent[0]['request']->getUri());
         $this->assertSame('https://xn--_x-pt3c.jp/moved', (string) $this->sent[1]['request']->getUri());
+    }
+
+    public function test_a_redirect_keeps_a_deviation_character_as_the_pasted_url_does(): void
+    {
+        // Transitional processing maps `ß` to `ss`, which names a different registered domain.
+        $this->resolves('xn--fa-hia.de', ['93.184.216.34']);
+        $this->respondsWith(new Response(302, ['Location' => 'https://faß.de/moved']));
+        $this->respondsWith(new Response(200, [], 'ok'));
+
+        $this->fetcher()->get('https://faß.de/page', 1024);
+
+        $this->assertSame('https://xn--fa-hia.de/page', (string) $this->sent[0]['request']->getUri());
+        $this->assertSame('https://xn--fa-hia.de/moved', (string) $this->sent[1]['request']->getUri());
     }
 
     #[DataProvider('hostsThatConvertToAddressLiterals')]
@@ -454,6 +467,21 @@ class SafeHttpFetcherTest extends TestCase
             'percent-encoded circled digits' => ['//%E2%91%A0%E2%91%A1%E2%91%A6.1/'],
             'fullwidth digits and ideographic full stops' => ['//１２７。１。/'],
         ];
+    }
+
+    public function test_a_host_the_numeric_check_cannot_map_is_refused_before_it_is_resolved(): void
+    {
+        $this->resolves('xn--%E4%BE%8B-pg9n.jp', ['93.184.216.34']);
+
+        try {
+            $this->fetcher()->get('https://例%E4%BE%8B.jp/', 1024);
+            $this->fail('Expected an OutboundException.');
+        } catch (OutboundException $e) {
+            $this->assertTrue($e->isBlocked());
+        }
+
+        $this->assertSame([], $this->resolved);
+        $this->assertSame([], $this->sent);
     }
 
     public function test_a_host_with_percent_encoded_bytes_that_are_not_utf8_is_refused_before_it_is_resolved(): void

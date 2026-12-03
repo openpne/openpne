@@ -148,6 +148,7 @@ class LinkUrlTest extends TestCase
             'idn host that cannot be converted' => ['https://例.jp../i.png', $base, null],
             // The fetcher's options, whose missing STD3 rules let the underscore through.
             'idn host with an underscore' => ['https://例_x.jp/i.png', $base, 'https://xn--_x-pt3c.jp/i.png'],
+            'idn host with a deviation character' => ['https://faß.de/i.png', $base, 'https://xn--fa-hia.de/i.png'],
             'idn base' => ['/i.png', 'https://例え.テスト/a/page.html', 'https://xn--r8jz45g.xn--zckzah/i.png'],
             // An IPv6 literal comes back in its RFC 5952 form, which is what the fetcher will pin.
             'ipv6 literal is canonicalised' => ['https://[2606:2800:0220:0001:0248:1893:25c8:1946]/i.png', $base, 'https://[2606:2800:220:1:248:1893:25c8:1946]/i.png'],

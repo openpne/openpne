@@ -159,13 +159,12 @@ final class SafeHttpFetcher
         // matches on the host as the request URL spells it, and a mismatch silently drops the
         // request back to the system resolver.
         try {
-            // `Idna::uriFor()` keeps a raw non-ASCII host from the parser (psr7 4.0 refuses one) and
-            // refuses a URL whose host it cannot convert; the host dialled is the one `withHost()` sets.
+            // `Idna::uriFor()` converts the host before `Uri` filters it, which psr7 4.0 does by refusing a non-ASCII one.
             $uri = Idna::uriFor($url, IDNA_NONTRANSITIONAL_TO_ASCII)->withHost(str_contains($host, ':') ? "[{$host}]" : $host);
         } catch (\InvalidArgumentException) {
             // Caught as the bare `InvalidArgumentException`, which `MalformedUriException` (a parse or
-            // host conversion failure) extends and `withHost()` throws directly, so a URL that either
-            // refuses is reported malformed before the resolver sees it.
+            // host conversion failure) extends and `withHost()` throws directly, so either failure is
+            // reported malformed before the resolver sees it.
             throw OutboundException::blocked('Malformed URL: ['.self::describe($url).'].');
         }
 
