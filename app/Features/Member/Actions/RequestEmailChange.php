@@ -37,7 +37,8 @@ class RequestEmailChange
         $raw = Str::random(40);
         $rawCancel = Str::random(40);
         $currentEmail = DB::transaction(function () use ($member, $newEmail, $session, $raw, $rawCancel): string {
-            // The link outlives the session, so a password change committed since the reauth refuses it here.
+            // Locked so a password change in flight commits first: the link outlives the session, so a change
+            // committed since the reauth refuses it here.
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
             if ($locked === null || $locked->is_login_rejected || ! $this->stillHolds($session, $locked)) {
                 throw new AuthenticationException;
