@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Rules;
 
+use App\Outbound\NumericHost;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
@@ -17,6 +18,9 @@ final class PushEndpoint implements ValidationRule
 {
     /** The column's width, in bytes — one per character, the rule being ASCII. */
     public const MAX_LENGTH = 1024;
+
+    /** False accepts the hosts the rule accepted before numeric hosts were refused, so rows stored then stay removable. */
+    public function __construct(private readonly bool $refuseNumericHosts = true) {}
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
@@ -47,6 +51,7 @@ final class PushEndpoint implements ValidationRule
         // parse_url keeps an IPv6 literal's brackets.
         return $host !== ''
             && str_contains($host, '.')
-            && filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) === false;
+            && filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) === false
+            && ! ($this->refuseNumericHosts && NumericHost::readsAsIpv4($host));
     }
 }

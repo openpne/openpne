@@ -128,7 +128,24 @@ class PushSubscriptionEndpointTest extends TestCase
         ];
     }
 
+    /** @return array<string, array{string}> */
+    public static function numericHostEndpoints(): array
+    {
+        return [
+            'IPv4 literal in two parts' => ['https://127.1/s'],
+            'IPv4 literal in hexadecimal' => ['https://0x7f.0.0.1/s'],
+            'IPv4 literal in uppercase hexadecimal' => ['https://0X7F.0.0.1/s'],
+            'IPv4 literal with trailing dots' => ['https://127.0.0.1../s'],
+            'IPv4 literal with a long zero-padded part' => ['https://127.00000000000000000000000000000000000000001/s'],
+            'IPv4 literal with a percent-encoded last part' => ['https://127.0.0.%31/s'],
+            'IPv4 literal with a percent-encoded fullwidth last part' => ['https://127.0.0.%EF%BC%91/s'],
+            'host with percent-encoded bytes that are not UTF-8' => ['https://push.example.%FF/s'],
+            'IPv4 literal with an uppercase hexadecimal last part' => ['https://127.0.0.0X1/s'],
+        ];
+    }
+
     #[DataProvider('rejectedEndpoints')]
+    #[DataProvider('numericHostEndpoints')]
     public function test_an_endpoint_this_site_will_not_post_to_is_rejected(string $endpoint): void
     {
         $member = Member::factory()->create();
@@ -155,7 +172,7 @@ class PushSubscriptionEndpointTest extends TestCase
     }
 
     #[DataProvider('rejectedEndpoints')]
-    public function test_the_unsubscribe_rejects_what_the_store_rejects(string $endpoint): void
+    public function test_the_unsubscribe_rejects_the_shapes_the_store_rejects_besides_numeric_hosts(string $endpoint): void
     {
         $member = Member::factory()->create();
 
@@ -185,6 +202,20 @@ class PushSubscriptionEndpointTest extends TestCase
 
         $this->actingAs($member)->post('/push/subscriptions', $payload)->assertInvalid($field);
 
+        $this->assertSame(0, $member->pushSubscriptions()->count());
+    }
+
+    public function test_a_numeric_host_endpoint_stored_under_the_earlier_rule_can_still_be_unsubscribed(): void
+    {
+        $member = Member::factory()->create();
+        $other = Member::factory()->create();
+        $member->updatePushSubscription('https://127.1/s', $this->validP256dh(), 'YWJjZGVmZ2hpamtsbW5vcA', 'aes128gcm');
+        $other->updatePushSubscription('https://127.1/other', $this->validP256dh(), 'YWJjZGVmZ2hpamtsbW5vcA', 'aes128gcm');
+
+        $this->actingAs($member)->post('/push/subscriptions/delete', ['endpoint' => 'https://127.1/other'])->assertNoContent();
+        $this->assertSame(1, $other->pushSubscriptions()->count());
+
+        $this->actingAs($member)->post('/push/subscriptions/delete', ['endpoint' => 'https://127.1/s'])->assertNoContent();
         $this->assertSame(0, $member->pushSubscriptions()->count());
     }
 
