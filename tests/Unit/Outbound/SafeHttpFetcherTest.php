@@ -382,6 +382,20 @@ class SafeHttpFetcherTest extends TestCase
         $this->assertSame('https://xn--r8jz45g.xn--zckzah/moved', (string) $this->sent[1]['request']->getUri());
     }
 
+    public function test_the_parser_converts_a_host_with_the_options_canonical_host_uses(): void
+    {
+        // psr7's default options add the STD3 rules, which refuse an underscore `canonicalHost()` lets
+        // through, so a mismatch would refuse a URL the guard accepts.
+        $this->resolves('xn--_x-pt3c.jp', ['93.184.216.34']);
+        $this->respondsWith(new Response(302, ['Location' => 'https://例_x.jp/moved']));
+        $this->respondsWith(new Response(200, [], 'ok'));
+
+        $this->fetcher()->get('https://例_x.jp/page', 1024);
+
+        $this->assertSame('https://xn--_x-pt3c.jp/page', (string) $this->sent[0]['request']->getUri());
+        $this->assertSame('https://xn--_x-pt3c.jp/moved', (string) $this->sent[1]['request']->getUri());
+    }
+
     #[DataProvider('hostsThatConvertToAddressLiterals')]
     public function test_a_host_that_converts_to_an_address_literal_is_judged_as_that_literal(string $url, string $refused): void
     {
@@ -650,12 +664,18 @@ class SafeHttpFetcherTest extends TestCase
     private function deprecationsDuring(callable $run): array
     {
         $deprecations = [];
+        $previous = null;
 
-        set_error_handler(function (int $level, string $message) use (&$deprecations): bool {
-            $deprecations[] = $message;
+        // Other levels go on to PHPUnit's handler, which a masked handler would bypass.
+        $previous = set_error_handler(function (int $level, string $message, string $file = '', int $line = 0) use (&$deprecations, &$previous): bool {
+            if ($level === E_USER_DEPRECATED) {
+                $deprecations[] = $message;
 
-            return true;
-        }, E_USER_DEPRECATED);
+                return true;
+            }
+
+            return $previous === null ? false : (bool) $previous($level, $message, $file, $line);
+        });
 
         try {
             $run();

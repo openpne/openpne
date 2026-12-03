@@ -143,10 +143,13 @@ class LinkUrlTest extends TestCase
             'empty' => ['', $base, null],
             // The URI parser's refusals are the same answer as a scheme this app does not carry.
             'malformed percent-encoding in host' => ['https://ex%zz.example/i.png', $base, null],
-            // An IPv6 literal comes back in its RFC 5952 form, which is what the fetcher will pin.
             'idn host is converted' => ['https://例え.テスト/i.png', $base, 'https://xn--r8jz45g.xn--zckzah/i.png'],
             'percent-encoded idn host is converted' => ['//%E4%BE%8B.jp/i.png', $base, 'https://xn--fsq.jp/i.png'],
             'idn host that cannot be converted' => ['https://例.jp../i.png', $base, null],
+            // The fetcher's options, whose missing STD3 rules let the underscore through.
+            'idn host with an underscore' => ['https://例_x.jp/i.png', $base, 'https://xn--_x-pt3c.jp/i.png'],
+            'idn base' => ['/i.png', 'https://例え.テスト/a/page.html', 'https://xn--r8jz45g.xn--zckzah/i.png'],
+            // An IPv6 literal comes back in its RFC 5952 form, which is what the fetcher will pin.
             'ipv6 literal is canonicalised' => ['https://[2606:2800:0220:0001:0248:1893:25c8:1946]/i.png', $base, 'https://[2606:2800:220:1:248:1893:25c8:1946]/i.png'],
         ];
     }
