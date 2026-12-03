@@ -43,7 +43,7 @@ class MemberProfileUpgrade extends UpgradeStep
                     $this->customDateValue(),
                     $this->isCheckboxRoot(),
                 ),
-                uses: ['value', 'tree_key', 'lft', 'id', 'profile_id'],
+                uses: ['value', 'tree_key', 'lft', 'id', 'member_id', 'profile_id'],
             ),
             'value_datetime' => Column::expr(
                 sprintf('CASE WHEN %s THEN NULL ELSE %s END', $this->isCheckboxRoot(), $this->normalizedDatetime()),
@@ -215,10 +215,15 @@ class MemberProfileUpgrade extends UpgradeStep
         );
     }
 
+    /**
+     * Probed through the member's rows, as OpenPNE 3 has no `tree_key` index. A child under another member or
+     * field is not counted, a row MemberProfileTable::createChild() never writes; dateChild() reads the same way.
+     */
     private function dateChildCount(): string
     {
         return '(SELECT COUNT(*) FROM '.SourceRef::table('member_profile').' `n`'
-            .' WHERE `n`.`tree_key` = `member_profile`.`id` AND `n`.`id` <> `member_profile`.`id`)';
+            .' WHERE `n`.`member_id` = `member_profile`.`member_id` AND `n`.`profile_id` = `member_profile`.`profile_id`'
+            .' AND `n`.`tree_key` = `member_profile`.`id` AND `n`.`id` <> `member_profile`.`id`)';
     }
 
     /**
@@ -234,12 +239,14 @@ class MemberProfileUpgrade extends UpgradeStep
             .' ELSE `value_datetime` END';
     }
 
+    /** `lft + 0` keeps the optimizer from walking the `lft` index in order instead of the member's rows. */
     private function dateChild(int $offset): string
     {
         return sprintf(
             '(SELECT `c`.`value` FROM '.SourceRef::table('member_profile').' `c`'
-            .' WHERE `c`.`tree_key` = `member_profile`.`id` AND `c`.`id` <> `member_profile`.`id`'
-            .' ORDER BY `c`.`lft` LIMIT 1 OFFSET %d)',
+            .' WHERE `c`.`member_id` = `member_profile`.`member_id` AND `c`.`profile_id` = `member_profile`.`profile_id`'
+            .' AND `c`.`tree_key` = `member_profile`.`id` AND `c`.`id` <> `member_profile`.`id`'
+            .' ORDER BY `c`.`lft` + 0 LIMIT 1 OFFSET %d)',
             $offset,
         );
     }
