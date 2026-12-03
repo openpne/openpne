@@ -78,6 +78,55 @@ class InternalUrlTest extends TestCase
         $this->assertSame(InternalCardTarget::Diary, $link->target);
     }
 
+    /** @return array<string, array{string}> */
+    public static function spellingsOfOneHost(): array
+    {
+        return [
+            'raw' => ['https://例.jp'],
+            'raw, ideographic full stop at the end' => ['https://例.jp。'],
+            'raw, fullwidth full stop at the end' => ['https://例.jp．'],
+            'percent-encoded' => ['https://%E4%BE%8B.jp'],
+            'percent-encoded, lowercase, full stop at the end' => ['https://%e4%be%8b.jp%e3%80%82'],
+            'punycode, uppercase, trailing dot' => ['https://XN--FSQ.JP.'],
+            'default port' => ['https://xn--fsq.jp:443'],
+        ];
+    }
+
+    #[DataProvider('spellingsOfOneHost')]
+    public function test_every_spelling_of_our_host_reads_as_ours_against_every_other(string $configured): void
+    {
+        config(['app.url' => $configured]);
+
+        foreach (self::spellingsOfOneHost() as [$spelling]) {
+            $once = (string) LinkUrl::normalize($spelling.'/diary/7');
+
+            foreach ([$spelling.'/diary/7', $once, (string) LinkUrl::normalize($once)] as $stored) {
+                $link = InternalUrl::of($stored);
+
+                $this->assertTrue($link->isSelfHosted, "{$stored} was not read as ours under {$configured}.");
+                $this->assertSame(InternalCardTarget::Diary, $link->target);
+            }
+        }
+    }
+
+    /** @return array<string, array{string}> */
+    public static function nearSpellingsOfAnotherHost(): array
+    {
+        return [
+            'percent-encoded name of another domain' => ['https://%E4%BE%8B.example/diary/7'],
+            'our name as the prefix of a longer suffix' => ['https://例.jpn/diary/7'],
+            'our host on another port' => ['https://例.jp:8443/diary/7'],
+        ];
+    }
+
+    #[DataProvider('nearSpellingsOfAnotherHost')]
+    public function test_a_near_spelling_of_another_authority_is_not_ours(string $url): void
+    {
+        config(['app.url' => 'https://例.jp。']);
+
+        $this->assertFalse(InternalUrl::of($url)->isSelfHosted);
+    }
+
     public function test_the_scheme_does_not_decide_whose_host_it_is(): void
     {
         // http and https of this site are the same server, and requesting one because the other is

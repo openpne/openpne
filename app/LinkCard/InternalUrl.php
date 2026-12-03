@@ -26,26 +26,17 @@ final class InternalUrl
         public ?int $groupId = null,
     ) {}
 
-    /**
-     * How $url relates to this site, normalised again here because a row stored before a change to
-     * {@see LinkUrl::normalize()} carries the older spelling.
-     */
+    /** How $url, stored or freshly normalised, relates to this site. */
     public static function of(string $url): self
     {
         $base = self::selfBase();
-        $parts = parse_url(LinkUrl::normalize($url) ?? $url);
+        $parts = self::comparable($url);
 
-        if ($base === null || $parts === false || ! isset($parts['host'])) {
+        if ($base === null || $parts === null || $parts['authority'] !== $base['authority']) {
             return new self(false, null, null);
         }
 
-        $authority = $parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '');
-
-        if ($authority !== $base['authority']) {
-            return new self(false, null, null);
-        }
-
-        $path = $parts['path'] ?? '';
+        $path = $parts['path'];
 
         // An app served from a sub-directory prefixes every route with it, and a URL that does not
         // carry the prefix is not one of this app's pages even on this host.
@@ -54,7 +45,7 @@ final class InternalUrl
         }
 
         $segments = self::segments(substr($path, strlen($base['path'])));
-        parse_str($parts['query'] ?? '', $query);
+        parse_str($parts['query'], $query);
 
         [$target, $id, $groupId] = self::route($segments, $query);
 
@@ -132,21 +123,36 @@ final class InternalUrl
      */
     private static function selfBase(): ?array
     {
-        $normalized = LinkUrl::normalize((string) config('app.url'));
+        $url = (string) config('app.url');
 
-        if ($normalized === null) {
+        if (LinkUrl::normalize($url) === null) {
             return null;
         }
 
-        $parts = parse_url($normalized);
+        $parts = self::comparable($url);
+
+        return $parts === null ? null : ['authority' => $parts['authority'], 'path' => rtrim($parts['path'], '/')];
+    }
+
+    /**
+     * $url read the one way both sides of the comparison are, whether it is the configured URL or a
+     * row stored before a change to {@see LinkUrl::normalize()}; reading its own output again must
+     * not change it, which the trailing dot an ideographic full stop converts to would.
+     *
+     * @return array{authority: string, path: string, query: string}|null
+     */
+    private static function comparable(string $url): ?array
+    {
+        $parts = parse_url(LinkUrl::normalize($url) ?? $url);
 
         if ($parts === false || ! isset($parts['host'])) {
             return null;
         }
 
         return [
-            'authority' => $parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : ''),
-            'path' => rtrim($parts['path'] ?? '', '/'),
+            'authority' => rtrim($parts['host'], '.').(isset($parts['port']) ? ':'.$parts['port'] : ''),
+            'path' => $parts['path'] ?? '',
+            'query' => $parts['query'] ?? '',
         ];
     }
 }
