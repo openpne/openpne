@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\AiAccount\Actions;
 
 use App\Features\AiAccount\SelfIntroductionField;
+use App\Features\Member\Actions\SyncsCallerInstance;
 use App\Features\Member\MemberNameRules;
 use App\Features\Profile\Actions\SaveMemberProfile;
 use App\Features\Profile\Data\ProfileFormData;
@@ -19,6 +20,8 @@ use Illuminate\Support\Facades\Validator;
  */
 class UpdateAiAccountIdentity
 {
+    use SyncsCallerInstance;
+
     public function __construct(
         private readonly SelfIntroductionField $selfIntroduction,
         private readonly SaveMemberProfile $profiles,
@@ -34,8 +37,12 @@ class UpdateAiAccountIdentity
 
         $field = ($this->selfIntroduction)();
 
+        // Retried on the concurrency errors Laravel retries, and written through the row read in each attempt, as $aiAccount keeps the name a rolled-back attempt wrote.
         DB::transaction(function () use ($aiAccount, $name, $field, $selfIntroduction): void {
-            $aiAccount->update(['name' => $name]);
+            // Taken before audienceFor() reads, so a concurrent save cannot hand back an audience it is replacing.
+            $locked = $aiAccount->newQuery()->whereKey($aiAccount->getKey())->lockForUpdate()->firstOrFail();
+            $locked->update(['name' => $name]);
+            $this->syncCaller($aiAccount, $locked);
 
             if ($field === null) {
                 return;
@@ -43,12 +50,13 @@ class UpdateAiAccountIdentity
 
             // `saveFields`, never `SaveMemberProfile::__invoke`: that rewrites the member's whole
             // is_disp_config set from the submission, erasing every value this panel does not carry.
-            $this->profiles->saveFields($aiAccount, new Collection([$field]), new ProfileFormData(
+            $this->profiles->saveFields($locked, new Collection([$field]), new ProfileFormData(
                 name: $name,
                 values: [$field->getKey() => (string) $selfIntroduction],
-                visibilities: [$field->getKey() => $this->audienceFor($aiAccount, $field)],
+                // No audience is chosen on this panel, so an empty introduction keeps no row to remember one.
+                visibilities: [$field->getKey() => ($selfIntroduction ?? '') === '' ? null : $this->audienceFor($locked, $field)],
             ));
-        });
+        }, attempts: 3);
     }
 
     /**

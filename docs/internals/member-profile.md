@@ -33,6 +33,13 @@ freshly edited data read back differently:
 Every type but checkbox expects one row per member and field: `ProfileFieldValue` joins the rows and
 reads the first one's visibility.
 
+A member who saves an `is_edit_public_flag` field empty from the profile editor or registration
+keeps one row with no value (no option, `value` and `value_datetime` null) that carries only the
+visibility, so the editor reopens at the audience the member chose; OpenPNE 3 also kept the root row
+of an empty field. A checkbox has that row in place of option rows while none is ticked, and the
+upgrade moves a checkbox root with no choice on such a field as such a row; an empty single-value
+root it moves keeps `value` `''`.
+
 OpenPNE 3.8.14 and later clear a birthday by emptying `value` and keeping the old datetime; the
 upgrade drops that datetime, so every reader of `value_datetime` sees only a birthday the member left
 in place.

@@ -2,6 +2,7 @@
 
 namespace App\Features\Profile\Actions;
 
+use App\Features\Member\Actions\SyncsCallerInstance;
 use App\Features\Profile\Data\ProfileFormData;
 use App\Models\Member;
 use App\Models\Profile;
@@ -18,18 +19,27 @@ use Illuminate\Support\Facades\DB;
  */
 class SaveMemberProfile
 {
+    use SyncsCallerInstance;
+
     public function __construct(private PresetProfileService $presets) {}
 
+    /** Retried on the concurrency errors Laravel retries, as saves of two members can deadlock on the gap locks of their row replacement. */
     public function __invoke(Member $member, ProfileFormData $data): void
     {
         DB::transaction(function () use ($member, $data): void {
-            $member->update(['name' => $data->name]);
-            $this->saveFields($member, Profile::query()->where('is_disp_config', true)->get(), $data);
-        });
+            // Written through a row read in this attempt, as $member already holds the name a rolled-back attempt wrote.
+            $locked = $member->newQuery()->whereKey($member->getKey())->lockForUpdate()->firstOrFail();
+            $locked->update(['name' => $data->name]);
+            $this->syncCaller($member, $locked);
+
+            $this->saveFields($locked, Profile::query()->where('is_disp_config', true)->get(), $data);
+        }, attempts: 3);
     }
 
     /**
-     * The caller chooses the field set and owns the surrounding transaction.
+     * The caller chooses the field set and owns the surrounding transaction. It also holds the member
+     * row lock (a member it inserted needs none), which serializes saves whose deletes and inserts
+     * would otherwise interleave.
      *
      * @param  Collection<int, Profile>  $profiles
      */
@@ -49,8 +59,13 @@ class SaveMemberProfile
         $member->memberProfiles()->where('profile_id', $id)->delete();
 
         if ($profile->form_type === 'checkbox') {
-            foreach (array_filter((array) $raw, fn ($v): bool => $v !== '' && $v !== null) as $optionId) {
+            $optionIds = array_filter((array) $raw, fn ($v): bool => $v !== '' && $v !== null);
+            foreach ($optionIds as $optionId) {
                 $this->insert($member, $profile, ['profile_option_id' => (int) $optionId, 'visibility' => $visibility]);
+            }
+
+            if ($optionIds === []) {
+                $this->insertVisibilityOnly($member, $profile, $visibility);
             }
 
             return;
@@ -58,10 +73,19 @@ class SaveMemberProfile
 
         $value = is_array($raw) ? null : $raw;
         if ($value === null || $value === '') {
+            $this->insertVisibilityOnly($member, $profile, $visibility);
+
             return;
         }
 
         $this->insert($member, $profile, $this->columnsFor($profile, (string) $value) + ['visibility' => $visibility]);
+    }
+
+    private function insertVisibilityOnly(Member $member, Profile $profile, ?Visibility $visibility): void
+    {
+        if ($visibility !== null) {
+            $this->insert($member, $profile, ['visibility' => $visibility]);
+        }
     }
 
     private function visibilityFor(Profile $profile, ?int $submitted): ?Visibility

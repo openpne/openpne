@@ -306,17 +306,19 @@ class ProfileEditTest extends TestCase
         $this->assertNull($row->visibility); // falls back to the field default in the read layer
     }
 
-    public function test_empty_value_deletes_the_existing_row(): void
+    public function test_empty_value_replaces_the_existing_row_with_one_holding_only_the_visibility(): void
     {
         $member = Member::factory()->create();
         $profile = Profile::factory()->create(['form_type' => 'input']);
         MemberProfile::factory()->create([
-            'member_id' => $member->getKey(), 'profile_id' => $profile->getKey(), 'value' => 'old',
+            'member_id' => $member->getKey(), 'profile_id' => $profile->getKey(), 'value' => 'old', 'visibility' => Visibility::Private,
         ]);
 
         $this->save($member, [$profile->getKey() => '']);
 
-        $this->assertDatabaseMissing('member_profiles', ['profile_id' => $profile->getKey()]);
+        $row = MemberProfile::query()->where('profile_id', $profile->getKey())->sole();
+        $this->assertNull($row->value);
+        $this->assertSame(Visibility::Members, $row->visibility);
     }
 
     public function test_required_field_rejects_an_empty_value(): void

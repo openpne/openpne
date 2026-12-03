@@ -83,17 +83,17 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
 
     public function test_checkbox_keeps_children_drops_root_and_inherits_root_flag(): void
     {
-        $this->seedProfile(4, 'custom_cb', 'checkbox');
+        $this->seedProfile(4, 'custom_cb', 'checkbox', ['is_edit_public_flag' => 1]);
         $this->seedProfileOption(60, 4);
         $this->seedProfileOption(61, 4);
         // Root: no option, empty value, flag set (OpenPNE 3 stores the flag on the root only).
-        $this->seedMemberProfile(400, 4, ['value' => '', 'public_flag' => 2, 'tree_key' => 400, 'lft' => 1]);
-        $this->seedMemberProfile(401, 4, ['value' => '', 'profile_option_id' => 60, 'public_flag' => null, 'tree_key' => 400, 'lft' => 2]);
-        $this->seedMemberProfile(402, 4, ['value' => '', 'profile_option_id' => 61, 'public_flag' => null, 'tree_key' => 400, 'lft' => 3]);
+        $this->seedMemberProfile(400, 4, ['value' => '', 'public_flag' => 2, 'tree_key' => 400, 'lft' => 1, 'level' => 0]);
+        $this->seedMemberProfile(401, 4, ['value' => '', 'profile_option_id' => 60, 'public_flag' => null, 'tree_key' => 400, 'lft' => 2, 'level' => 1]);
+        $this->seedMemberProfile(402, 4, ['value' => '', 'profile_option_id' => 61, 'public_flag' => null, 'tree_key' => 400, 'lft' => 3, 'level' => 1]);
 
         $this->runUpgrade();
 
-        $this->assertDatabaseMissing('member_profiles', ['id' => 400]); // structural root dropped
+        $this->assertDatabaseMissing('member_profiles', ['id' => 400]); // a root with choices is dropped
         $this->assertDatabaseHas('member_profiles', ['id' => 401, 'profile_option_id' => 60, 'visibility' => 2]); // friend → Friends, inherited from root
         $this->assertDatabaseHas('member_profiles', ['id' => 402, 'profile_option_id' => 61, 'visibility' => 2]);
     }
@@ -373,7 +373,7 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertSame([Visibility::Private], MemberProfile::where('profile_id', 24)->pluck('visibility')->unique()->values()->all());
     }
 
-    public function test_a_childless_shown_checkbox_root_moves_no_older_choice(): void
+    public function test_a_childless_shown_checkbox_root_moves_its_visibility_and_no_older_choice(): void
     {
         // The member cleared every choice after the duplicate saves; OpenPNE 3 showed the field empty.
         $this->seedCheckboxRoots(25, [2500 => 3, 2501 => 4], level: 0);
@@ -381,7 +381,94 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
 
         $this->runUpgrade();
 
-        $this->assertSame([], MemberProfile::where('profile_id', 25)->pluck('id')->all());
+        $this->assertSame([[2500, null, Visibility::Private]], $this->movedRows(25));
+    }
+
+    public function test_a_childless_checkbox_root_moves_as_a_row_with_only_its_visibility(): void
+    {
+        $this->seedCheckboxRoots(32, [], level: 0);
+        // Values left from before OpenPNE 3 changed the field's type to checkbox.
+        $this->seedMemberProfile(3200, 32, ['value' => 'old text', 'value_datetime' => '2000-01-02 03:04:05', 'public_flag' => 2, 'tree_key' => 3200, 'lft' => 1, 'level' => 0]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([[3200, null, Visibility::Friends]], $this->movedRows(32));
+        $row = MemberProfile::find(3200);
+        $this->assertNull($row->value);
+        $this->assertNull($row->value_datetime);
+    }
+
+    public function test_a_childless_checkbox_root_of_a_field_members_cannot_set_the_visibility_of_stays_behind(): void
+    {
+        $this->seedCheckboxRoots(36, [3600 => 4], level: 0, editable: false);
+
+        $this->runUpgrade();
+
+        $this->assertSame([], $this->movedRows(36));
+    }
+
+    public function test_a_childless_checkbox_root_openpne3_did_not_show_stays_behind(): void
+    {
+        $this->seedCheckboxRoots(35, [3500 => 3, 3501 => 4], level: 0);
+        $this->seedMemberProfile(3502, 35, ['profile_option_id' => 350, 'tree_key' => 3500, 'lft' => 2, 'level' => 1]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([[3502, 350, Visibility::Private]], $this->movedRows(35));
+    }
+
+    public function test_a_child_without_a_choice_does_not_keep_its_root_behind(): void
+    {
+        $this->seedCheckboxRoots(37, [3700 => 3], level: 0);
+        $this->seedMemberProfile(3701, 37, ['tree_key' => 3700, 'lft' => 2, 'level' => 1]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([[3700, null, Visibility::Private]], $this->movedRows(37));
+    }
+
+    public function test_a_legacy_row_no_arm_moves_does_not_displace_a_childless_checkbox_root(): void
+    {
+        $this->seedCheckboxRoots(38, [], level: 0);
+        $this->seedMemberProfile(3800, 38, ['level' => 0]);
+        $this->seedMemberProfile(3801, 38, ['public_flag' => 3, 'tree_key' => 3801, 'lft' => 1, 'level' => 0]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([[3801, null, Visibility::Private]], $this->movedRows(38));
+    }
+
+    /** @return array<string, array{array<string, mixed>}> */
+    public static function childlessCheckboxRootsLeftBehind(): array
+    {
+        return [
+            // OpenPNE 3's editor read only level-0 rows (MemberProfileTable::getProfileListByMemberId()).
+            'outside level 0' => [['level' => null]],
+            // A field whose type changed in OpenPNE 3; moving it would tick a choice OpenPNE 3 did not show.
+            'carrying an option' => [['profile_option_id' => 330]],
+        ];
+    }
+
+    /** @param array<string, mixed> $root */
+    #[DataProvider('childlessCheckboxRootsLeftBehind')]
+    public function test_a_childless_checkbox_root_moves_only_in_the_shape_openpne3_edited(array $root): void
+    {
+        $this->seedCheckboxRoots(33, [], level: 0);
+        $this->seedMemberProfile(3300, 33, $root + ['public_flag' => 3, 'tree_key' => 3300, 'lft' => 1, 'level' => 0]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([], $this->movedRows(33));
+    }
+
+    public function test_an_empty_single_value_root_moves_with_its_visibility(): void
+    {
+        $this->seedProfile(34, 'custom_text34', 'input');
+        $this->seedMemberProfile(3400, 34, ['value' => '', 'public_flag' => 3, 'tree_key' => 3400, 'lft' => 1, 'level' => 0]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([[3400, null, Visibility::Private]], $this->movedRows(34));
     }
 
     public function test_checkbox_roots_without_level_zero_keep_moving_as_before(): void
@@ -406,7 +493,8 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
 
         $this->runUpgrade();
 
-        $this->assertSame([2703], MemberProfile::where('profile_id', 27)->pluck('id')->all());
+        // 2701 is the other member's own childless root, moved for its visibility.
+        $this->assertSame([2701, 2703], MemberProfile::where('profile_id', 27)->orderBy('id')->pluck('id')->all());
     }
 
     public function test_a_checkbox_root_outside_level_zero_yields_to_a_level_zero_root(): void
@@ -488,6 +576,13 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertSame(0, (int) DB::table('profiles')->where('id', 81)->value('default_visibility'));
     }
 
+    /** @return list<array{int, ?int, ?Visibility}> */
+    private function movedRows(int $profileId): array
+    {
+        return MemberProfile::where('profile_id', $profileId)->orderBy('id')->get()
+            ->map(fn (MemberProfile $row): array => [$row->id, $row->profile_option_id, $row->visibility])->all();
+    }
+
     private function runUpgrade(): void
     {
         $compiler = new InsertSelectCompiler;
@@ -496,9 +591,10 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
         DB::statement($compiler->compile(new MemberProfileUpgrade));
     }
 
-    private function seedProfile(int $id, string $name, string $formType): void
+    /** @param array<string, mixed> $overrides */
+    private function seedProfile(int $id, string $name, string $formType, array $overrides = []): void
     {
-        DB::table('profile')->insert([
+        DB::table('profile')->insert($overrides + [
             'id' => $id,
             'name' => $name,
             'form_type' => $formType,
@@ -525,9 +621,9 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
      *
      * @param  array<int, int>  $roots  root id => public_flag
      */
-    private function seedCheckboxRoots(int $profileId, array $roots, ?int $level): void
+    private function seedCheckboxRoots(int $profileId, array $roots, ?int $level, bool $editable = true): void
     {
-        $this->seedProfile($profileId, "custom_cb{$profileId}", 'checkbox');
+        $this->seedProfile($profileId, "custom_cb{$profileId}", 'checkbox', ['is_edit_public_flag' => (int) $editable]);
         foreach (range(0, 2) as $i) {
             $this->seedProfileOption($profileId * 10 + $i, $profileId);
         }
