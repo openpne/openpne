@@ -16,7 +16,7 @@ final class NumericHost
         $host = rawurldecode($host);
 
         if (preg_match('/[\x80-\xff]/', $host) === 1) {
-            // UTS46, as libcurl maps a decoded host before reading it as an address.
+            // libcurl passes the decoded host, mapped by UTS46, to a resolver that reads numeric forms as addresses.
             $host = idn_to_ascii($host, IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46);
 
             if ($host === false) {
