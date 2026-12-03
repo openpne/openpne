@@ -190,6 +190,9 @@ keeps the member password rule and a raw password check out of every other file.
 - **Ordering is structural.** The validation rules check the password and only the *presence* of
   the second factor, whose value is checked after every rule passed, so a wrong password never
   marks a TOTP code used in Fortify's replay cache nor spends a recovery code.
+- **A failed request does not write the factor to the session.** The input a form sends back as old
+  input after a validation error leaves out `code`, `recovery_code` and the password reset `token`
+  (`bootstrap/app.php`), so a new input carrying such a value takes one of those names.
 - **The verdict is taken on the locked row.** `VerifiesReauthProof` re-checks the raw password
   against the member row read `FOR UPDATE` and compares the factor state with what the rules saw,
   failing closed on a difference. Both are compared: whether a second factor is held and whether
