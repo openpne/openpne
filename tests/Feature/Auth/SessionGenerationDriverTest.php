@@ -88,6 +88,8 @@ class SessionGenerationDriverTest extends TestCase
     private function send(array &$jar, string $method, string $uri, array $data = []): TestResponse
     {
         $this->freshRequestState();
+        // The database handler writes `user_id` from this singleton, which would keep an earlier request's guard.
+        $this->app->forgetInstance('auth.driver');
         $plain = [ImageFastPath::COOKIE, ImageFastPath::SECURE_COOKIE];
         $cookies = [];
         foreach ($jar as $name => $value) {
@@ -262,7 +264,7 @@ class SessionGenerationDriverTest extends TestCase
 
     public function test_a_password_change_signs_other_devices_out_where_auth_session_does_not_run(): void
     {
-        $this->useDriver('database');
+        $this->useDriver('file');
         $member = Member::factory()->create(['locale' => 'en']);
         $changer = $this->signIn($member);
         $other = $this->signIn($member);
