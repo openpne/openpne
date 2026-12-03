@@ -30,8 +30,8 @@ freshly edited data read back differently:
 | preset date (birthday) | `value_datetime` |
 | custom date | the composed `Y-m-d` string in `value` |
 
-Every type but checkbox expects one row per member and field, and a checkbox's rows one shared
-visibility: `ProfileFieldValue` joins the rows and reads the first one's visibility.
+Every type but checkbox expects one row per member and field: `ProfileFieldValue` joins the rows and
+reads the first one's visibility.
 
 OpenPNE 3.8.14 and later clear a birthday by emptying `value` and keeping the old datetime; the
 upgrade drops that datetime, so every reader of `value_datetime` sees only a birthday the member left

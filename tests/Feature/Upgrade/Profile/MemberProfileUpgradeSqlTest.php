@@ -421,6 +421,18 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertSame([2903], MemberProfile::where('profile_id', 29)->pluck('id')->all());
     }
 
+    public function test_a_checkbox_legacy_row_no_arm_moves_does_not_displace_the_root(): void
+    {
+        $this->seedCheckboxRoots(30, [], level: 0);
+        $this->seedMemberProfile(3000, 30, ['level' => 0]);
+        $this->seedMemberProfile(3001, 30, ['public_flag' => 3, 'tree_key' => 3001, 'lft' => 1, 'level' => 0]);
+        $this->seedMemberProfile(3002, 30, ['profile_option_id' => 300, 'tree_key' => 3001, 'lft' => 2, 'level' => 1]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([3002], MemberProfile::where('profile_id', 30)->pluck('id')->all());
+    }
+
     public function test_web_public_flag_maps_to_open(): void
     {
         $this->seedProfile(11, 'custom_web', 'input');

@@ -81,7 +81,7 @@ class MemberProfileUpgrade extends UpgradeStep
             '(',
             // single-value root (or legacy untreed row)
             "($rootOrLegacy AND $shownSingle AND ($ft IN (".self::SINGLE_VALUE_TYPES.") OR ($ft = 'date' AND $name LIKE 'op_preset_%')))",
-            // checkbox child (carries the chosen option) of the root OpenPNE 3 showed
+            // checkbox child (carries the chosen option)
             "OR (`member_profile`.`tree_key` IS NOT NULL AND NOT ($root) AND `member_profile`.`profile_option_id` IS NOT NULL AND $shownRoot AND $ft = 'checkbox')",
             // custom (non-preset) date root — value composed from its children
             "OR ($root AND $shownDate AND $ft = 'date' AND $name NOT LIKE 'op_preset_%')",
@@ -117,9 +117,9 @@ class MemberProfileUpgrade extends UpgradeStep
     }
 
     /**
-     * Where the member has a level-0 row for the field, only the lowest-id one is kept, the row OpenPNE 3's
-     * profile page read (MemberProfileTable::getProfileListByMemberId()); a checkbox child is judged by its root.
-     * $carried narrows `o` to the rows the caller's arm moves (a checkbox's, its roots), so a row no arm moves never displaces one.
+     * Where the member has a level-0 row for the field, only the lowest-id one ($id, a checkbox child's root) is
+     * kept, the row OpenPNE 3's profile page read (MemberProfileTable::getProfileListByMemberId()).
+     * $carried narrows `o` to the rows the caller's arm moves, or their roots, so a row no arm reaches never displaces one.
      */
     private function isShownOrNoneShown(
         string $carried,
