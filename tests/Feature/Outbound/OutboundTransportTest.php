@@ -12,6 +12,7 @@ use App\Outbound\PushClientFactory;
 use App\Outbound\SafeHttpFetcher;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\InvalidArgumentException;
+use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Handler\CurlFactory;
 use GuzzleHttp\Handler\CurlHandler;
 use GuzzleHttp\Handler\CurlMultiHandler;
@@ -20,6 +21,7 @@ use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use GuzzleHttp\RequestOptions;
 use GuzzleHttp\TransferStats;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Http\Message\RequestInterface;
@@ -167,6 +169,20 @@ class OutboundTransportTest extends TestCase
             'write callback (the sink)' => [CURLOPT_WRITEFUNCTION, static fn (): int => 0],
             'netrc' => [CURLOPT_NETRC, CURL_NETRC_OPTIONAL],
         ];
+    }
+
+    /** The pin to a closed loopback port and the empty proxy keep the request off the network if an update stops refusing it. */
+    public function test_the_curl_handler_refuses_a_host_carrying_a_percent_escape(): void
+    {
+        $this->expectException(RequestException::class);
+        $this->expectExceptionMessage('percent escape');
+
+        (new CurlHandler)(new Request('GET', 'http://%61.invalid/'), [
+            'curl' => [CURLOPT_CONNECT_TO => ['::127.0.0.1:9']],
+            RequestOptions::PROXY => '',
+            RequestOptions::CONNECT_TIMEOUT => 1,
+            RequestOptions::TIMEOUT => 1,
+        ]);
     }
 
     /**

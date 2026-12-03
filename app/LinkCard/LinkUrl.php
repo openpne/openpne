@@ -142,6 +142,15 @@ final class LinkUrl
             }
         }
 
+        if (str_contains($host, '%')) {
+            try {
+                // Trimmed again because a percent-encoded full stop maps to a trailing dot only now.
+                $host = rtrim(Idna::toAscii($host, IDNA_NONTRANSITIONAL_TO_ASCII), '.');
+            } catch (\InvalidArgumentException|\RuntimeException) {
+                return null;
+            }
+        }
+
         if (preg_match('/[^\x20-\x7e]/', $host) === 1) {
             $ascii = idn_to_ascii($host, IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46);
 
@@ -150,6 +159,11 @@ final class LinkUrl
             }
 
             $host = $ascii;
+        }
+
+        // SafeHttpFetcher refuses a host that still carries a percent escape, so no card is minted for it.
+        if (str_contains($host, '%')) {
+            return null;
         }
 
         // An IPv6 literal has to go back in brackets to remain a parseable URL.

@@ -224,8 +224,6 @@ class SafeHttpFetcherTest extends TestCase
             'fullwidth digits' => ['１２７．１', '127.1'],
             'long zero-padded part' => ['127.00000000000000000000000000000000000000001', '127.00000000000000000000000000000000000000001'],
             'long zero-padded hexadecimal' => ['0x00000000007f000001', '0x00000000007f000001'],
-            'percent-encoded last part' => ['127.0.0.%31', '127.0.0.%31'],
-            'percent-encoded fullwidth last part' => ['127.0.0.%EF%BC%91', '127.0.0.%EF%BC%91'],
             'numeric last label under a name' => ['1.2.3.4.5', '1.2.3.4.5'],
         ];
     }
@@ -329,10 +327,10 @@ class SafeHttpFetcherTest extends TestCase
     {
         // `parse_url()` accepts this host and Guzzle's URI parser does not, so the refusal is a policy
         // answer that comes before the resolver sees the host.
-        $this->resolves('ex%zz.example', ['93.184.216.34']);
+        $this->resolves('exa\\mple.com', ['93.184.216.34']);
 
         try {
-            $this->fetcher()->get('https://ex%zz.example/page', 1024);
+            $this->fetcher()->get('https://exa\\mple.com/page', 1024);
             $this->fail('Expected an OutboundException.');
         } catch (OutboundException $e) {
             $this->assertTrue($e->isBlocked());
@@ -428,6 +426,7 @@ class SafeHttpFetcherTest extends TestCase
         return [
             'fullwidth digits and dots' => ['https://１２７．０．０．１/', '127.0.0.1'],
             'ideographic full stops' => ['http://１６９。２５４。１６９。２５４/latest/', '169.254.169.254'],
+            'percent-encoded fullwidth last part' => ['http://127.0.0.%EF%BC%91/', '127.0.0.1'],
         ];
     }
 
@@ -469,12 +468,59 @@ class SafeHttpFetcherTest extends TestCase
         ];
     }
 
-    public function test_a_host_the_numeric_check_cannot_map_is_refused_before_it_is_resolved(): void
+    public function test_a_percent_encoded_internationalised_host_is_sent_as_punycode_so_the_pin_matches(): void
     {
-        $this->resolves('xn--%E4%BE%8B-pg9n.jp', ['93.184.216.34']);
+        $this->resolves('xn--fsq.jp', ['93.184.216.34']);
+        $this->respondsWith(new Response(200, [], 'ok'));
+
+        $deprecations = $this->deprecationsDuring(fn () => $this->fetcher()->get('https://%E4%BE%8B.jp/page', 1024));
+
+        $this->assertSame([], $deprecations);
+        $this->assertSame(['xn--fsq.jp'], $this->resolved);
+        $this->assertSame('https://xn--fsq.jp/page', (string) $this->sent[0]['request']->getUri());
+        $this->assertSame(['xn--fsq.jp:443:93.184.216.34:443'], $this->sent[0]['options']['curl'][CURLOPT_CONNECT_TO]);
+    }
+
+    public function test_a_percent_encoded_full_stop_ending_the_host_is_dropped_as_a_trailing_dot_is(): void
+    {
+        $this->resolves('example.com', ['93.184.216.34']);
+        $this->respondsWith(new Response(200, [], 'ok'));
+
+        $this->fetcher()->get('https://example.com%E3%80%82/page', 1024);
+
+        $this->assertSame(['example.com'], $this->resolved);
+        $this->assertSame(['example.com:443:93.184.216.34:443'], $this->sent[0]['options']['curl'][CURLOPT_CONNECT_TO]);
+    }
+
+    public function test_a_percent_encoded_host_is_converted_with_the_options_the_raw_host_uses(): void
+    {
+        $this->resolves('xn--_a-pt3c.jp', ['93.184.216.34']);
+        $this->respondsWith(new Response(200, [], 'ok'));
+
+        $this->fetcher()->get('https://%E4%BE%8B_a.jp/', 1024);
+
+        $this->assertSame(['xn--_a-pt3c.jp'], $this->resolved);
+    }
+
+    public function test_a_host_mixing_raw_and_percent_encoded_non_ascii_is_read_as_one_name(): void
+    {
+        $this->resolves('xn--fsqa.jp', ['93.184.216.34']);
+        $this->respondsWith(new Response(200, [], 'ok'));
+
+        $this->fetcher()->get('https://例%E4%BE%8B.jp/', 1024);
+
+        $this->assertSame(['xn--fsqa.jp'], $this->resolved);
+        $this->assertSame(['xn--fsqa.jp:443:93.184.216.34:443'], $this->sent[0]['options']['curl'][CURLOPT_CONNECT_TO]);
+    }
+
+    #[DataProvider('hostsLeftWithAPercentEscape')]
+    public function test_a_host_left_with_a_percent_escape_is_refused_before_it_is_resolved(string $url): void
+    {
+        // The fake transport has no host check of its own, so nothing behind the fetcher refuses for it.
+        $this->resolves(strtolower((string) parse_url($url, PHP_URL_HOST)), ['93.184.216.34']);
 
         try {
-            $this->fetcher()->get('https://例%E4%BE%8B.jp/', 1024);
+            $this->fetcher()->get($url, 1024);
             $this->fail('Expected an OutboundException.');
         } catch (OutboundException $e) {
             $this->assertTrue($e->isBlocked());
@@ -482,6 +528,42 @@ class SafeHttpFetcherTest extends TestCase
 
         $this->assertSame([], $this->resolved);
         $this->assertSame([], $this->sent);
+    }
+
+    #[DataProvider('hostsLeftWithAPercentEscape')]
+    public function test_a_redirect_to_a_host_left_with_a_percent_escape_is_not_followed(string $location): void
+    {
+        $this->resolves('example.com', ['93.184.216.34']);
+        $this->resolves(strtolower((string) parse_url($location, PHP_URL_HOST)), ['93.184.216.34']);
+        $this->respondsWith(new Response(302, ['Location' => $location]));
+
+        try {
+            $this->fetcher()->get('https://example.com/page', 1024);
+            $this->fail('Expected an OutboundException.');
+        } catch (OutboundException $e) {
+            $this->assertTrue($e->isBlocked());
+        }
+
+        $this->assertSame(['example.com'], $this->resolved);
+        $this->assertCount(1, $this->sent);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function hostsLeftWithAPercentEscape(): array
+    {
+        return [
+            'escaped letter' => ['http://%61.example/'],
+            'escaped letter, lowercase hex' => ['http://%6cocalhost/'],
+            'escaped letter, uppercase hex' => ['http://%6Cocalhost/'],
+            'escaped digit' => ['http://127.0.0.%31/'],
+            'escaped dot' => ['http://a%2eexample/'],
+            'escaped percent sign' => ['http://%2561.example/'],
+            'raw non-ascii beside an escaped letter' => ['https://例%61.jp/'],
+            'encoded non-ascii beside an escaped letter' => ['https://%E4%BE%8B%61.jp/'],
+            'fullwidth percent sign' => ['https://％６１.example/'],
+            'encoded fullwidth percent sign' => ['https://%EF%BC%85%36%31.example/'],
+            'ipv6 zone id' => ['http://[fe80::1%25eth0]/'],
+        ];
     }
 
     public function test_a_host_with_percent_encoded_bytes_that_are_not_utf8_is_refused_before_it_is_resolved(): void
