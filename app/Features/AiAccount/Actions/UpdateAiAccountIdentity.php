@@ -37,7 +37,7 @@ class UpdateAiAccountIdentity
 
         $field = ($this->selfIntroduction)();
 
-        // Retried for the deadlock SaveMemberProfile::__invoke is, and written through a fresh row as there.
+        // Retried on the concurrency errors Laravel retries, and written through the row read in each attempt, as $aiAccount keeps the name a rolled-back attempt wrote.
         DB::transaction(function () use ($aiAccount, $name, $field, $selfIntroduction): void {
             // Taken before audienceFor() reads, so a concurrent save cannot hand back an audience it is replacing.
             $locked = $aiAccount->newQuery()->whereKey($aiAccount->getKey())->lockForUpdate()->firstOrFail();

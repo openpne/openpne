@@ -23,7 +23,7 @@ class SaveMemberProfile
 
     public function __construct(private PresetProfileService $presets) {}
 
-    /** Retried on a deadlock, which saves of two members can reach through the gap locks of their row replacement. */
+    /** Retried on the concurrency errors Laravel retries, as saves of two members can deadlock on the gap locks of their row replacement. */
     public function __invoke(Member $member, ProfileFormData $data): void
     {
         DB::transaction(function () use ($member, $data): void {
@@ -37,15 +37,14 @@ class SaveMemberProfile
     }
 
     /**
-     * The caller chooses the field set and owns the surrounding transaction. The member row lock
-     * serializes concurrent saves, whose deletes and inserts would otherwise interleave.
+     * The caller chooses the field set and owns the surrounding transaction. It also holds the member
+     * row lock (a member it inserted needs none), which serializes saves whose deletes and inserts
+     * would otherwise interleave.
      *
      * @param  Collection<int, Profile>  $profiles
      */
     public function saveFields(Member $member, Collection $profiles, ProfileFormData $data): void
     {
-        $member->newQuery()->whereKey($member->getKey())->lockForUpdate()->first();
-
         foreach ($profiles as $profile) {
             $this->saveField($member, $profile, $data);
         }
