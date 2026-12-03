@@ -10,19 +10,19 @@
                     {{ __('You have no usable recovery codes') }}
                 </div>
                 <div class="op-mfa-alert__text">
-                    {{ __('If you can use neither your passkey nor your authenticator app, a recovery code lets you sign in with your password. Create a set in your member settings and keep it somewhere safe.') }}
+                    {{ __('If you cannot use your two-factor authentication, a recovery code lets you sign in with your password. Create a set in your member settings and keep it somewhere safe.') }}
                 </div>
             @else
                 <div class="op-mfa-alert__title">
                     {{ __('Your account is not protected by two-factor authentication') }}
                 </div>
                 <div class="op-mfa-alert__text">
-                    {{ __('This account opens the admin panel. Add a passkey or an authenticator app in your member settings, so that your password alone cannot open it.') }}
+                    {{ __('This account opens the admin panel. Set up two-factor authentication in your member settings, so that your password alone cannot open it.') }}
                 </div>
             @endif
         </div>
         <x-filament::button tag="a" :href="$this->getSettingsUrl()" icon="heroicon-m-lock-closed" color="warning">
-            {{ $this->holdsSecondFactor() ? __('Create recovery codes') : __('Set up a passkey or an authenticator app') }}
+            {{ $this->holdsSecondFactor() ? __('Create recovery codes') : __('Set up two-factor authentication') }}
         </x-filament::button>
     </div>
 

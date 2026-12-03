@@ -169,7 +169,7 @@ return [
         'birthday' => '誕生日',
         'body' => '本文',
         'city' => '市',
-        'code' => '認証コード',
+        'code' => '認証アプリのコード',
         'color' => '色',
         'company' => '会社',
         'compilation' => '編集',

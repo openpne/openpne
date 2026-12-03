@@ -63,7 +63,7 @@ class DashboardWidgetsTest extends TestCase
         $this->assertTrue(MfaReminderWidget::canView());
         Livewire::test(MfaReminderWidget::class)
             ->assertSee(__('Your account is not protected by two-factor authentication'))
-            ->assertSee(__('Set up a passkey or an authenticator app'))
+            ->assertSee(__('Set up two-factor authentication'))
             ->assertSee('href="'.route('member.config').'"', false)
             ->assertDontSee(__('You have no usable recovery codes'));
     }

@@ -297,7 +297,7 @@ class MemberRecoveryCodesTest extends TestCase
 
         $page = $this->actingAs($member)->get($this->recoveryPage($surface))->assertOk();
         if ($surface === 'classic') {
-            $page->assertSee(__('Recovery codes come with a passkey or an authenticator app. Set one up first.'))
+            $page->assertSee(__('Recovery codes come with two-factor authentication. Set it up first.'))
                 ->assertDontSee(route('member.config.mfa.recovery'), false);
             $this->get('/member/config?category=mfa')->assertDontSee('category=recoveryCodes', false);
             $this->actingAs($this->withPasskey($member))->get('/member/config?category=mfa')->assertSee('category=recoveryCodes', false);

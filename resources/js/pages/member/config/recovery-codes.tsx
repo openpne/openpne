@@ -46,7 +46,7 @@ function FreshCodes({ codes, hasTotp, hasPasskey, arrivedFrom }: Omit<Props, 'co
     const t = useT();
     const savePrompt =
         hasTotp && hasPasskey
-            ? t('Save them somewhere safe now — each can be used once to sign in if you can use neither your passkey nor your authenticator app.')
+            ? t('Save them somewhere safe now — each can be used once to sign in if you cannot use your two-factor authentication.')
             : hasPasskey
               ? t('Save them somewhere safe now — each can be used once to sign in if you cannot use your passkey.')
               : t('Save them somewhere safe now — each can be used once to sign in if you lose your authenticator.');
@@ -132,7 +132,7 @@ export default function ConfigRecoveryCodes({ hasTotp, hasPasskey, count, arrive
         return (
             <SettingsSubpage title={t('Recovery codes')}>
                 <div className="space-y-4">
-                    <p className="text-sm text-foreground">{t('Recovery codes come with a passkey or an authenticator app. Set one up first.')}</p>
+                    <p className="text-sm text-foreground">{t('Recovery codes come with two-factor authentication. Set it up first.')}</p>
                     <FormActions>
                         <ActionLink href="/member/config/passkeys" variant="outline">
                             {t('Passkeys')}
@@ -158,13 +158,13 @@ export default function ConfigRecoveryCodes({ hasTotp, hasPasskey, count, arrive
                             <span className="text-xl text-foreground">{count > 0 ? recoveryCodesLeftPhrase(t, count) : t('None')}</span>
                         </p>
                         {count === 0 && (
-                            <RecoveryCodesNotice message={t('You have no usable recovery codes. Create some in case you can no longer use your passkey or authenticator app.')} />
+                            <RecoveryCodesNotice message={t('You have no usable recovery codes. Create some in case you can no longer use your two-factor authentication.')} />
                         )}
                         <p className="text-sm text-muted-foreground">
-                            {t('Use one with your password when you cannot use your passkey or authenticator app. Each code works once.')}
+                            {t('Use one with your password when you cannot use your two-factor authentication. Each code works once.')}
                         </p>
                         <p className="text-sm text-muted-foreground">
-                            {t('In case you lose a device, set up a passkey or an authenticator app on another device too, and keep your recovery codes somewhere safe.')}
+                            {t('In case you lose a device, set up two-factor authentication on another device too, and keep your recovery codes somewhere safe.')}
                         </p>
                     </div>
                     <div className="border-t border-border pt-5">

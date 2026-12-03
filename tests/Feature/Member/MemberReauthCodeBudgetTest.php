@@ -72,7 +72,7 @@ class MemberReauthCodeBudgetTest extends TestCase
         $this->wrongCodes(5);
 
         $this->post(self::URI, ['current_password' => 'password', 'code' => $this->otp()])
-            ->assertSessionHasErrors(['code' => __('Too many authentication codes were tried. Please wait a minute and try again.')]);
+            ->assertSessionHasErrors(['code' => __('Too many authenticator app codes were tried. Please wait a minute and try again.')]);
 
         // A code the minute budget refused was never compared, so it is no step towards the pause.
         $this->assertSame(5, $this->failures());
@@ -122,7 +122,7 @@ class MemberReauthCodeBudgetTest extends TestCase
         $this->post('/member/config/email', ['new_email' => 'new@example.com', 'current_password' => 'password', 'code' => '000000'])->assertSessionHasErrors('code');
 
         $this->post('/member/config/mfa/disable', ['current_password' => 'password', 'code' => $this->otp()])
-            ->assertSessionHasErrors(['code' => __('Too many authentication codes were tried. Please wait a minute and try again.')]);
+            ->assertSessionHasErrors(['code' => __('Too many authenticator app codes were tried. Please wait a minute and try again.')]);
         $this->assertNotNull($this->member->fresh()->two_factor_secret);
     }
 
@@ -141,7 +141,7 @@ class MemberReauthCodeBudgetTest extends TestCase
         $this->wrongCodes(ReauthCodeBudget::MAX_CONSECUTIVE, secondsApart: 13);
         Notification::assertNothingSent();
 
-        $paused = __('Authentication codes are paused for your account after too many wrong ones. Use a recovery code or a passkey, or try again tomorrow.');
+        $paused = __('Authenticator app codes are paused for your account after too many wrong ones. Confirm another way, or try again tomorrow.');
         $this->travel(61)->seconds();
         $this->post(self::URI, ['current_password' => 'password', 'code' => $this->otp()])->assertSessionHasErrors(['code' => $paused]);
         $this->travel(61)->seconds();

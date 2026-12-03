@@ -117,7 +117,7 @@ test('without TOTP a passkey holder is asked for a recovery code beside the pass
 
     expect(field('Recovery code')).not.toBeNull();
     expect(screen.getByText('Enter one of the recovery codes you saved. Each code works once.')).toBeTruthy();
-    expect(field('Authentication code')).toBeNull();
+    expect(field('Authenticator app code')).toBeNull();
     expect(toggle()).toBeNull();
 });
 
@@ -125,7 +125,7 @@ test('a TOTP holder is asked for the code, with the recovery code behind the tog
     page.user = { hasTwoFactor: true, hasPasskey: true };
     renderWithProviders(<Form onSubmit={() => {}} />);
 
-    expect(screen.getAllByLabelText('Authentication code').length).toBeGreaterThan(0);
+    expect(screen.getAllByLabelText('Authenticator app code').length).toBeGreaterThan(0);
     expect(field('Recovery code')).toBeNull();
     expect(toggle()).not.toBeNull();
 });
@@ -135,6 +135,6 @@ test('a member without a second factor is asked for the password alone', () => {
     renderWithProviders(<Form onSubmit={() => {}} />);
 
     expect(field('Recovery code')).toBeNull();
-    expect(screen.queryAllByLabelText('Authentication code')).toHaveLength(0);
+    expect(screen.queryAllByLabelText('Authenticator app code')).toHaveLength(0);
     expect(toggle()).toBeNull();
 });

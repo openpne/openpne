@@ -280,7 +280,7 @@ enum MailTemplate: string
             self::MfaCodesPaused => new MailTemplateDefinition(
                 op3SourceName: null,
                 isConfigurable: false,
-                caption: 'Authentication codes paused',
+                caption: 'Authenticator app codes paused',
                 variables: [],
             ),
             self::MemberCapacityRequest => new MailTemplateDefinition(

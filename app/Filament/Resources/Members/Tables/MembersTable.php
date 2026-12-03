@@ -242,7 +242,7 @@ class MembersTable
     private static function disableMfaDescription(Member $record): HtmlString
     {
         return new HtmlString(implode('<br>', array_map(e(...), [
-            __("Confirm that the request comes from :name before you remove it. This takes away the member's authenticator app, every passkey and the recovery codes, and the member then signs in with their password alone.", ['name' => (string) $record->name]),
+            __("Confirm that the request comes from :name before you remove it. This removes the member's two-factor authentication entirely, recovery codes included, and the member then signs in with their password alone.", ['name' => (string) $record->name]),
             SessionRevocation::applies()
                 ? __('Anyone signed in as the member is signed out now, though a sign-in under way at this very moment can stay.')
                 : __('Anyone already signed in as the member stays signed in.'),

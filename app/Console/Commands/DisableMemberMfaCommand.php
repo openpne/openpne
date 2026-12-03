@@ -17,7 +17,7 @@ class DisableMemberMfaCommand extends Command
 {
     protected $signature = 'openpne:member:disable-mfa {email : The member email address}';
 
-    protected $description = 'Remove every second factor of a member: the authenticator app, passkeys and recovery codes (lockout recovery)';
+    protected $description = 'Remove every second factor of a member, recovery codes included (lockout recovery)';
 
     public function handle(ForceDisableMemberMfa $forceDisable): int
     {

@@ -49,7 +49,7 @@ class MemberMfaController extends Controller
             }
 
             throw ValidationException::withMessages([
-                'code' => __('The provided two factor authentication code was invalid.'),
+                'code' => __('The authenticator app code is incorrect.'),
             ]);
         }
 

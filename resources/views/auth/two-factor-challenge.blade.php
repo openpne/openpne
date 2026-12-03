@@ -10,7 +10,7 @@
             @csrf
             <table>
                 <tr>
-                    <th><label for="two_factor_code">{{ __('Authentication code') }}</label></th>
+                    <th><label for="two_factor_code">{{ __('Authenticator app code') }}</label></th>
                     <td><input type="text" id="two_factor_code" name="code" class="input_text"
                                inputmode="numeric" autocomplete="one-time-code" autofocus required>
                         <p>{{ __('Enter the six-digit code shown in your authenticator app.') }}</p>

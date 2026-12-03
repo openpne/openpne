@@ -27,7 +27,7 @@ class ReauthCodeBudget
         // Checked first, so a burst this refuses never brings the pause closer.
         if (self::count('reauth-code|'.$member->getKey().'|'.hash('sha256', $session->getId()), 60) > self::PER_MINUTE) {
             throw ValidationException::withMessages([
-                'code' => __('Too many authentication codes were tried. Please wait a minute and try again.'),
+                'code' => __('Too many authenticator app codes were tried. Please wait a minute and try again.'),
             ]);
         }
 
@@ -44,7 +44,7 @@ class ReauthCodeBudget
         }
 
         throw ValidationException::withMessages([
-            'code' => __('Authentication codes are paused for your account after too many wrong ones. Use a recovery code or a passkey, or try again tomorrow.'),
+            'code' => __('Authenticator app codes are paused for your account after too many wrong ones. Confirm another way, or try again tomorrow.'),
         ]);
     }
 

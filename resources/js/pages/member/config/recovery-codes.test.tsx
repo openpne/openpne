@@ -73,19 +73,19 @@ test('the back/forward cache storing or restoring the page wipes the codes', () 
 test('the form reads create with no codes left and create new with some', () => {
     const none = renderWithProviders(<ConfigRecoveryCodes {...props} count={0} />);
     expect(screen.getByRole('button', { name: 'Create codes' })).toBeTruthy();
-    expect(screen.getByText('You have no usable recovery codes. Create some in case you can no longer use your passkey or authenticator app.')).toBeTruthy();
+    expect(screen.getByText('You have no usable recovery codes. Create some in case you can no longer use your two-factor authentication.')).toBeTruthy();
     none.unmount();
 
     renderWithProviders(<ConfigRecoveryCodes {...props} count={3} />);
     expect(screen.getByRole('button', { name: 'Create new codes' })).toBeTruthy();
-    expect(screen.queryByText('You have no usable recovery codes. Create some in case you can no longer use your passkey or authenticator app.')).toBeNull();
+    expect(screen.queryByText('You have no usable recovery codes. Create some in case you can no longer use your two-factor authentication.')).toBeNull();
 });
 
 test('a member holding no second factor gets no form', () => {
     renderWithProviders(<ConfigRecoveryCodes hasTotp={false} hasPasskey={false} count={0} arrivedFrom={null} />);
 
     expect(screen.queryByRole('button', { name: 'Create codes' })).toBeNull();
-    expect(screen.getByText('Recovery codes come with a passkey or an authenticator app. Set one up first.')).toBeTruthy();
+    expect(screen.getByText('Recovery codes come with two-factor authentication. Set it up first.')).toBeTruthy();
 });
 
 test('a passkey-only member proves with a passkey alone, or is told the device cannot', () => {
@@ -137,5 +137,5 @@ test('a totp holder is asked for the password and the next code after a confirm'
 test('the page suggests a second device and keeping the codes safe', () => {
     renderWithProviders(<ConfigRecoveryCodes {...props} />);
 
-    expect(screen.getByText('In case you lose a device, set up a passkey or an authenticator app on another device too, and keep your recovery codes somewhere safe.')).toBeTruthy();
+    expect(screen.getByText('In case you lose a device, set up two-factor authentication on another device too, and keep your recovery codes somewhere safe.')).toBeTruthy();
 });
