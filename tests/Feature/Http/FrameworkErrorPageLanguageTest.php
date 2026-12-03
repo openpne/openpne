@@ -57,6 +57,14 @@ class FrameworkErrorPageLanguageTest extends TestCase
             ->assertSee('<html lang="ja">', false);
     }
 
+    public function test_a_guest_whose_browser_asks_for_english_gets_english(): void
+    {
+        $this->withHeader('Accept-Language', 'en')->get('/no-such-page')
+            ->assertNotFound()
+            ->assertSee('<html lang="en">', false)
+            ->assertSee('Not Found');
+    }
+
     public function test_a_member_who_reads_english_gets_english(): void
     {
         $this->actingAs(Member::factory()->create(['locale' => 'en']), 'member')->get('/no-such-page')
@@ -65,7 +73,7 @@ class FrameworkErrorPageLanguageTest extends TestCase
             ->assertSee('Not Found');
     }
 
-    /** Laravel's own copy can change in an update; this fails until the app's copy is taken again. */
+    /** Laravel's own copy can change in an update; this fails until the app's copy is made from it again. */
     public function test_the_page_is_the_frameworks_own_but_for_the_language(): void
     {
         $framework = file(base_path('vendor/laravel/framework/src/Illuminate/Foundation/Exceptions/views/minimal.blade.php'));

@@ -207,7 +207,7 @@ Theme page says so).
 403 / 404 / 419 render OpenPNE 3's `default/error` screen inside the shell —
 [`ClassicErrorPage`](../../app/Support/ClassicErrorPage.php), wired as an exception render
 callback rather than as `resources/views/errors/*.blade.php` overrides because the choice is
-per-request: JSON clients, the admin realm and Modern keep the framework's own pages, as does
+per-request: JSON clients, the admin realm and Modern keep the pages outside the shell, as does
 every 5xx on all surfaces. Its body id is the one literal one: no route resolves here, so the parity
 has nothing to derive it from. An unmatched URL arrives via `Route::fallback()` rather than the
 router's own 404, which fires ahead of the `web` group and so carries no session, locale or response
