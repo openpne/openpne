@@ -17,12 +17,13 @@ class ChangeMemberPassword
 
     public function __invoke(Member $member, string $password, bool $purgeSessions): void
     {
-        // Hashed before the transaction, which holds SQLite's write lock from its first statement.
+        // Hashed before the transaction, which takes SQLite's write lock at BEGIN.
         $hash = Hash::make($password);
 
+        // Retried whole: InnoDB can deadlock it against an email-change confirmation or request, which
+        // reach the same rows through other indexes.
         $fresh = DB::transaction(function () use ($member, $hash, $purgeSessions): Member {
-            // A stolen-password attacker could have requested an email change, and it goes before the
-            // member's row is locked, the order ConfirmEmailChange takes the two in.
+            // A stolen-password attacker could have requested an email change.
             EmailChangeRequest::where('member_id', $member->getKey())->delete();
 
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
@@ -38,7 +39,7 @@ class ChangeMemberPassword
             MemberTokens::deleteOAuth($locked);
 
             return $locked;
-        });
+        }, 3);
 
         $this->syncCaller($member, $fresh);
     }

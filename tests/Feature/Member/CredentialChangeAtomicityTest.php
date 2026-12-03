@@ -16,9 +16,9 @@ use Illuminate\Support\Str;
 use Laravel\Passport\Client;
 use Laravel\Passport\Passport;
 use PDOException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/** A failure in the last revocation step leaves the credential and every revocation as they were. */
 class CredentialChangeAtomicityTest extends TestCase
 {
     use RefreshDatabase;
@@ -31,10 +31,29 @@ class CredentialChangeAtomicityTest extends TestCase
         Notification::fake();
     }
 
-    public function test_a_failed_revocation_leaves_the_password_change_undone(): void
+    /** @return array<string, array{string, string}> */
+    public static function revocationSteps(): array
+    {
+        return [
+            'pending email change' => ['email_change_requests', 'owner'],
+            'AI account personal token' => ['personal_access_tokens', 'aiAccount'],
+            'AI account OAuth grant' => ['oauth_access_tokens', 'aiAccount'],
+            'own refresh token' => ['oauth_refresh_tokens', 'owner'],
+            'own OAuth grant' => ['oauth_access_tokens', 'owner'],
+        ];
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function resetSteps(): array
+    {
+        return self::revocationSteps() + ['session rows' => ['sessions', 'owner']];
+    }
+
+    #[DataProvider('revocationSteps')]
+    public function test_a_failed_revocation_leaves_the_password_change_undone(string $table, string $whose): void
     {
         [$owner, $aiAccount] = $this->memberWithFootholds();
-        $this->failOnDelete('oauth_access_tokens', $owner);
+        $this->failOnDelete($table, $whose === 'owner' ? $owner : $aiAccount);
 
         $this->actingAs($owner)->post('/member/config/password', [
             'current_password' => 'password',
@@ -56,16 +75,17 @@ class CredentialChangeAtomicityTest extends TestCase
         $this->assertSame(0, EmailChangeRequest::where('member_id', $owner->getKey())->count());
     }
 
-    public function test_a_failed_revocation_leaves_the_password_reset_undone(): void
+    #[DataProvider('resetSteps')]
+    public function test_a_failed_revocation_leaves_the_password_reset_undone(string $table, string $whose): void
     {
         config()->set('session.driver', 'database');
         [$owner, $aiAccount] = $this->memberWithFootholds();
         DB::table('sessions')->insert([
             'id' => 'other-device-session', 'user_id' => $owner->getKey(),
-            'ip_address' => '127.0.0.1', 'user_agent' => 'agent', 'payload' => 'x', 'last_activity' => 1700000000,
+            'ip_address' => '127.0.0.1', 'user_agent' => 'agent', 'payload' => 'x', 'last_activity' => now()->getTimestamp(),
         ]);
         $token = Password::broker('members')->createToken($owner);
-        $this->failOnDelete('oauth_access_tokens', $owner);
+        $this->failOnDelete($table, $whose === 'owner' ? $owner : $aiAccount);
 
         $this->post('/reset-password', [
             'token' => $token,
@@ -85,7 +105,7 @@ class CredentialChangeAtomicityTest extends TestCase
         $oldEmail = $member->email;
         DB::table('sessions')->insert([
             'id' => 'other-device-session', 'user_id' => $member->getKey(),
-            'ip_address' => '127.0.0.1', 'user_agent' => 'agent', 'payload' => 'x', 'last_activity' => 1700000000,
+            'ip_address' => '127.0.0.1', 'user_agent' => 'agent', 'payload' => 'x', 'last_activity' => now()->getTimestamp(),
         ]);
         $raw = str_repeat('f', 40);
         EmailChangeRequest::create([
