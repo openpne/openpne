@@ -18,6 +18,7 @@ class RequireSecondLoginProof extends RedirectIfTwoFactorAuthenticatable
 
         if ($member->hasEnabledTwoFactorAuthentication()) {
             app(PasskeyChallenge::class)->end($request->session());
+            $request->session()->put(TwoFactorLoginRequest::GENERATION, (int) $member->session_generation);
 
             return $this->twoFactorChallengeResponse($request, $member);
         }

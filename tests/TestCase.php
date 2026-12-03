@@ -168,9 +168,9 @@ abstract class TestCase extends BaseTestCase
     }
 
     /** The session as the door leaves it for the member: what SessionCredential compares on the locked row. */
-    protected function sessionHolding(Member $member): Session
+    protected function sessionHolding(Member $member, ?Session $session = null): Session
     {
-        $session = $this->app['session.store'];
+        $session ??= $this->app['session.store'];
         $guard = Auth::guard('member');
         $session->put($guard->generationKey(), (int) $member->fresh()?->session_generation);
         $session->put('password_hash_member', $guard->hashPasswordForCookie((string) $member->fresh()?->getAuthPassword()));

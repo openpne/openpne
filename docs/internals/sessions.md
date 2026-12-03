@@ -97,6 +97,10 @@ Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
 - **Rechecked under the lock.** An action that mints a credential or keeps the current device runs
   `SessionCredential::stillHolds()` on the member row it locked, before it changes anything, so a
   request that passed the door before a revocation committed persists nothing after it.
+- **A half-finished sign-in carries it too.** The value read when the password was checked rides
+  beside Fortify's `login.id` (`App\Auth\TwoFactorLoginRequest`) and in the passkey challenge's slot
+  (`PasskeyChallenge`), and the challenge ends once it differs, so finishing the second step does not
+  undo a revocation made during it.
 - **A revoked session is answered as a guest's.** It keeps its CSRF token, for the reason an over-age
   one does, and loses the rest; `CurrentDeviceLogout` lets the image cookie go
   ([images.md](images.md#the-fast-path)).

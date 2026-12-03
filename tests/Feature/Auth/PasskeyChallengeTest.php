@@ -346,7 +346,7 @@ class PasskeyChallengeTest extends TestCase
         $this->assertGuest();
 
         $this->startChallenge($member);
-        $this->post('/two-factor-challenge', ['recovery_code' => self::CODES[0]])->assertSessionHasErrors('recovery_code');
+        $this->post('/two-factor-challenge', ['recovery_code' => self::CODES[0]])->assertRedirect('/login');
         $this->assertGuest();
         $this->assertSame(self::CODES, $member->fresh()->recoveryCodes());
     }
