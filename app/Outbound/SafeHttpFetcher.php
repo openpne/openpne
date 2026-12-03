@@ -7,6 +7,7 @@ namespace App\Outbound;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\Exception\ResponseException;
+use GuzzleHttp\Psr7\Idna;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
 use GuzzleHttp\Psr7\Utils;
@@ -158,11 +159,12 @@ final class SafeHttpFetcher
         // matches on the host as the request URL spells it, and a mismatch silently drops the
         // request back to the system resolver.
         try {
-            $uri = (new Uri($url))->withHost(str_contains($host, ':') ? "[{$host}]" : $host);
+            // `Idna::uriFor()` converts the host before `Uri` filters it, which psr7 4.0 does by refusing a non-ASCII one.
+            $uri = Idna::uriFor($url, IDNA_NONTRANSITIONAL_TO_ASCII)->withHost(str_contains($host, ':') ? "[{$host}]" : $host);
         } catch (\InvalidArgumentException) {
-            // Caught as the bare `InvalidArgumentException`, which the parser's `MalformedUriException`
-            // extends and `withHost()` throws directly, so a URL the parser refuses is reported
-            // malformed before the resolver sees it.
+            // Caught as the bare `InvalidArgumentException`, which `MalformedUriException` (a parse or
+            // host conversion failure) extends and `withHost()` throws directly, so either failure is
+            // reported malformed before the resolver sees it.
             throw OutboundException::blocked('Malformed URL: ['.self::describe($url).'].');
         }
 
@@ -354,11 +356,11 @@ final class SafeHttpFetcher
         }
 
         try {
-            return (string) UriResolver::resolve(new Uri($from->url), new Uri($location));
+            return (string) UriResolver::resolve(new Uri($from->url), Idna::uriFor($location, IDNA_NONTRANSITIONAL_TO_ASCII));
         } catch (\InvalidArgumentException) {
-            // Caught as the bare `InvalidArgumentException`, which the parser's `MalformedUriException`
-            // extends and the URI mutators throw directly, so `OutboundException` stays this class's
-            // whole contract.
+            // Caught as the bare `InvalidArgumentException`, which `MalformedUriException` (a parse or
+            // host conversion failure) extends and the URI mutators throw directly, so
+            // `OutboundException` stays this class's whole contract.
             throw OutboundException::blocked('Redirect from ['.self::describe($from->url).'] carries a malformed Location.');
         }
     }

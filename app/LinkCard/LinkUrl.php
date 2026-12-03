@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\LinkCard;
 
+use GuzzleHttp\Psr7\Idna;
 use GuzzleHttp\Psr7\Rfc3986;
-use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
 
 /**
@@ -101,10 +101,13 @@ final class LinkUrl
         }
 
         try {
-            $resolved = UriResolver::resolve(new Uri($base), new Uri(trim($reference)));
+            $resolved = UriResolver::resolve(
+                Idna::uriFor($base, IDNA_NONTRANSITIONAL_TO_ASCII),
+                Idna::uriFor(trim($reference), IDNA_NONTRANSITIONAL_TO_ASCII),
+            );
         } catch (\InvalidArgumentException) {
-            // MalformedUriException from the parser, or the bare InvalidArgumentException it extends
-            // from the URI mutators resolution goes through.
+            // MalformedUriException from parsing or host conversion, or the bare InvalidArgumentException
+            // it extends from the URI mutators resolution goes through.
             return null;
         }
 
