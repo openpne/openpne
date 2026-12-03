@@ -249,15 +249,15 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
 
     public function test_duplicate_roots_move_only_the_one_openpne3_showed(): void
     {
-        // Two concurrent saves leave two roots; later saves rewrite only one, so the other keeps an old value and flag.
+        // Two concurrent saves leave two roots; later saves rewrite only one, so the other keeps an old value and a wider flag.
         $this->seedProfile(15, 'custom_dup', 'input');
-        $this->seedMemberProfile(1501, 15, ['value' => 'shown', 'public_flag' => 3, 'tree_key' => 1501, 'lft' => 1, 'level' => 0]);
-        $this->seedMemberProfile(1500, 15, ['value' => 'stale', 'public_flag' => 4, 'tree_key' => 1500, 'lft' => 1, 'level' => 0]);
+        $this->seedMemberProfile(1501, 15, ['value' => 'stale', 'public_flag' => 4, 'tree_key' => 1501, 'lft' => 1, 'level' => 0]);
+        $this->seedMemberProfile(1500, 15, ['value' => 'shown', 'public_flag' => 3, 'tree_key' => 1500, 'lft' => 1, 'level' => 0]);
 
         $this->runUpgrade();
 
         $this->assertSame([1500], MemberProfile::where('profile_id', 15)->pluck('id')->all());
-        $this->assertDatabaseHas('member_profiles', ['id' => 1500, 'value' => 'stale', 'visibility' => 0]);
+        $this->assertDatabaseHas('member_profiles', ['id' => 1500, 'value' => 'shown', 'visibility' => 3]);
     }
 
     /** @return array<string, array{?int, int}> */
@@ -296,6 +296,28 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
 
         $this->assertSame([1700], MemberProfile::where('profile_id', 17)->pluck('id')->all());
         $this->assertDatabaseHas('member_profiles', ['id' => 1700, 'value' => '2020-03-05']);
+    }
+
+    public function test_a_custom_date_legacy_row_no_arm_moves_does_not_displace_the_root(): void
+    {
+        $this->seedProfile(22, 'custom_date7', 'date');
+        $this->seedMemberProfile(2200, 22, ['value' => '1999-01-01', 'level' => 0]);
+        $this->seedMemberProfile(2201, 22, ['value' => '2020-03-05', 'tree_key' => 2201, 'lft' => 1, 'level' => 0]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([2201], MemberProfile::where('profile_id', 22)->pluck('id')->all());
+    }
+
+    public function test_a_single_value_child_no_arm_moves_does_not_displace_the_root(): void
+    {
+        $this->seedProfile(23, 'custom_d', 'input');
+        $this->seedMemberProfile(2300, 23, ['value' => 'child', 'tree_key' => 2301, 'lft' => 2, 'level' => 0]);
+        $this->seedMemberProfile(2301, 23, ['value' => 'root', 'tree_key' => 2301, 'lft' => 1, 'level' => 0]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([2301], MemberProfile::where('profile_id', 23)->pluck('id')->all());
     }
 
     public function test_duplicate_birthday_roots_move_only_the_lowest_id(): void

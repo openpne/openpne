@@ -69,16 +69,17 @@ class MemberProfileUpgrade extends UpgradeStep
         $name = $this->profileName();
         $root = '`member_profile`.`tree_key` = `member_profile`.`id`';
         $rootOrLegacy = '(`member_profile`.`tree_key` IS NULL OR '.$root.')';
-        $shown = $this->isShownOrNoneShown();
+        $shownSingle = $this->isShownOrNoneShown('(`o`.`tree_key` IS NULL OR `o`.`tree_key` = `o`.`id`)');
+        $shownDate = $this->isShownOrNoneShown('`o`.`tree_key` = `o`.`id`');
 
         return implode(' ', [
             '(',
             // single-value root (or legacy untreed row)
-            "($rootOrLegacy AND ($ft IN (".self::SINGLE_VALUE_TYPES.") OR ($ft = 'date' AND $name LIKE 'op_preset_%')) AND $shown)",
+            "($rootOrLegacy AND $shownSingle AND ($ft IN (".self::SINGLE_VALUE_TYPES.") OR ($ft = 'date' AND $name LIKE 'op_preset_%')))",
             // checkbox child (carries the chosen option)
             "OR (`member_profile`.`tree_key` IS NOT NULL AND NOT ($root) AND `member_profile`.`profile_option_id` IS NOT NULL AND $ft = 'checkbox')",
             // custom (non-preset) date root — value composed from its children
-            "OR ($root AND $ft = 'date' AND $name NOT LIKE 'op_preset_%' AND $shown)",
+            "OR ($root AND $shownDate AND $ft = 'date' AND $name NOT LIKE 'op_preset_%')",
             ')',
         ]);
     }
@@ -113,12 +114,13 @@ class MemberProfileUpgrade extends UpgradeStep
     /**
      * A single-value field shows one row, so where the member has a level-0 row for the field only the
      * lowest-id one moves, the row OpenPNE 3's profile page read (MemberProfileTable::getProfileListByMemberId()).
+     * $carried narrows `o` to the rows the caller's arm moves, so a row no arm moves never displaces one.
      */
-    private function isShownOrNoneShown(): string
+    private function isShownOrNoneShown(string $carried): string
     {
         return 'NOT EXISTS (SELECT 1 FROM '.SourceRef::table('member_profile').' `o`'
             .' WHERE `o`.`member_id` = `member_profile`.`member_id` AND `o`.`profile_id` = `member_profile`.`profile_id`'
-            .' AND `o`.`level` = 0 AND `o`.`id` <> `member_profile`.`id`'
+            .' AND `o`.`level` = 0 AND `o`.`id` <> `member_profile`.`id` AND '.$carried
             .' AND (NOT (`member_profile`.`level` <=> 0) OR `o`.`id` < `member_profile`.`id`))';
     }
 
