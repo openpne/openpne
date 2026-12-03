@@ -77,13 +77,13 @@ final class FileBinMigration implements Phase
 
             $errors[] = $error.match (true) {
                 $binTable === null => ' No file_bin table holds the bytes: restore the dump\'s file_bin and re-run.',
-                $sourcePresent => ' Restore a complete dump (one cut short inside file_bin looks like this), or delete the unpaired rows in the source and re-run.',
-                default => ' The bytes were already moved into this database\'s file_bin; delete the unpaired rows (source file, or file_bin here) and re-run, or --force-restart from a fresh restore.',
+                $sourcePresent => ' If OpenPNE 4 was used since an earlier run on these same tables, it changed these rows: start again from a fresh database (stages 1 and 2 of docs/upgrading-from-openpne3.md) instead of deleting any. Otherwise restore a complete dump (one cut short inside file_bin looks like this), or delete the unpaired rows in the source and re-run.',
+                default => ' The source has no file_bin, so this database\'s file_bin was checked: an earlier run moves the bytes there, and OpenPNE 4 adds and deletes files in it. Start again from a fresh database (stages 1 and 2 of docs/upgrading-from-openpne3.md), with a dump that includes file_bin, instead of deleting rows.',
             };
         }
 
         if (! $this->inPlace($sourcePrefix, $sourceDatabase) && $sourcePresent && $this->appFileBinCount() > 0) {
-            $errors[] = 'the app file_bin already has rows — refusing to drop it to move the source file_bin in; --force-restart from a clean state instead.';
+            $errors[] = 'the app file_bin already has rows — refusing to drop it to move the source file_bin in; --force-restart leaves file_bin alone, so start again from a fresh database (stages 1 and 2 of docs/upgrading-from-openpne3.md).';
         }
 
         // The bytes table becomes the app's own under the app's strict mode, so a zero date in it is

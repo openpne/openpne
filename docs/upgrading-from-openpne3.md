@@ -267,17 +267,17 @@ than mix two versions, names what changed, and points at `--force-restart`, whic
 tables the upgrade owns along with its records of what ran. The same refusal covers an update
 that renames the steps or the tables they write. So run the upgrade and `openpne:verify-upgrade` on
 one version: finish a stopped run on the version that started it, or, on a site nobody uses yet,
-start over on the new one from a fresh restore.
+start over on the new one from a fresh database (stages 1 and 2).
 
 Once a site has completed, a re-run changes nothing: it answers `Completed: … nothing to do`,
 whatever has changed in OpenPNE 4 since, and never suggests `--force-restart`. A site that
 completed before this version recorded the set of steps is adopted by its first re-run —
 nothing runs and the completion is recorded as unverified. `openpne:upgrade-status` then names
 any step this version expects that has no record; a site in that state cannot be resumed and
-needs `--force-restart` from a fresh restore. Only a site whose older run left a failed step
-behind, or never reached the end, resumes, and then a step this version added does run. That
-makes `--force-restart` a rehearsal tool. Once OpenPNE 4 is taking traffic, those tables are
-the live site. `--force-restart` also leaves `file_bin` as OpenPNE 4 left it: OpenPNE 4 keeps
+must start again from a fresh database (stages 1 and 2). Only a site whose older run left a
+failed step behind, or never reached the end, resumes, and then a step this version added does
+run. That makes `--force-restart` a rehearsal tool. Once OpenPNE 4 is taking traffic, those
+tables are the live site. `--force-restart` also leaves `file_bin` as OpenPNE 4 left it: OpenPNE 4 keeps
 upload bytes in that same table, so once OpenPNE 4 has changed which files it holds (an upload, a
 replaced or deleted file), the run (the dry run too) stops before the reset on `file` and
 `file_bin` not pairing up. Rehearse again from a fresh database (stages 1 and 2).
@@ -334,9 +334,10 @@ $ php artisan openpne:verify-upgrade | grep ': 0 rows'
 (`--json` emits the same report as JSON if you would rather consume it from a script, led by the
 site, the build, and what the completion marker recorded.) Verify is the gate for the build you
 are about to serve: the `manifest` check fails when the upgrade never finished, and when the
-site was migrated by a different set of steps than this version has — then the answer is to run
-the upgrade again on this version from a fresh restore. A site migrated before this version
-recorded the set passes that check with a note once a re-run has recorded its completion.
+site was migrated by a different set of steps than this version has — then verify with the
+version that ran the upgrade, or, on a site nobody uses yet, run the upgrade again on this version
+from a fresh database (stages 1 and 2). A site migrated before this version recorded the set
+passes that check with a note once a re-run has recorded its completion.
 
 Some are expected: a step carries an OpenPNE 3 plugin your site never installed, or a setting whose
 absence already means what you want. The rest are the ones to look into. That judgement is yours —

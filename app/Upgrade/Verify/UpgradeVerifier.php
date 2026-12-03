@@ -100,7 +100,7 @@ final class UpgradeVerifier
             $this->record($report, $out, 'manifest', ! $verified || $matches, match (true) {
                 ! $verified => 'completed under an unknown set of steps (state written before manifests)',
                 $matches => 'completed under this build\'s set of steps',
-                default => 'completed under a different set of steps than this build — verify with the version that ran the upgrade; a site not yet in use can start over on this version from a fresh restore',
+                default => 'completed under a different set of steps than this build — verify with the version that ran the upgrade; a site not yet in use can start over on this version from a fresh database (stages 1 and 2 of docs/upgrading-from-openpne3.md)',
             });
         }
 

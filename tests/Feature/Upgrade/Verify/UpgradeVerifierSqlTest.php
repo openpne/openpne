@@ -121,6 +121,7 @@ class UpgradeVerifierSqlTest extends UpgradeSqlTestCase
         $this->assertStringContainsString('FAIL manifest: completed under a different set of steps', $out);
         // A completed site may already be in use, so the way out is the version that ran it, not a fresh run.
         $this->assertStringContainsString('verify with the version that ran the upgrade', $out);
+        $this->assertStringContainsString('start over on this version from a fresh database (stages 1 and 2', $out);
     }
 
     public function test_an_unverified_marker_passes_the_manifest_check_with_the_fact(): void
