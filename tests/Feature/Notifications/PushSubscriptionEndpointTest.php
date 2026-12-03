@@ -124,6 +124,8 @@ class PushSubscriptionEndpointTest extends TestCase
             'IPv4 literal with trailing dots' => ['https://127.0.0.1../s'],
             'IPv4 literal with a long zero-padded part' => ['https://127.000000000001/s'],
             'IPv4 literal with a percent-encoded last part' => ['https://127.0.0.%31/s'],
+            'IPv4 literal with a percent-encoded fullwidth last part' => ['https://127.0.0.%EF%BC%91/s'],
+            'host with percent-encoded bytes that are not UTF-8' => ['https://push.example.%FF/s'],
             'IPv4 literal with an uppercase hexadecimal last part' => ['https://127.0.0.0X1/s'],
             'IPv6 literal' => ['https://[::1]/s'],
             'single-label host' => ['https://intranet/s'],

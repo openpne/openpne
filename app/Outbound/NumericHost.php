@@ -13,7 +13,18 @@ final class NumericHost
     /** Wider than libcurl's reading (only the last label is examined), so a miss errs towards refusing. */
     public static function readsAsIpv4(string $host): bool
     {
-        $labels = explode('.', rtrim(rawurldecode($host), '.'));
+        $host = rawurldecode($host);
+
+        if (preg_match('/[\x80-\xff]/', $host) === 1) {
+            // The decoded bytes are mapped as canonicalHost() maps a raw IDN; one that cannot be is refused.
+            $host = idn_to_ascii($host, IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46);
+
+            if ($host === false) {
+                return true;
+            }
+        }
+
+        $labels = explode('.', rtrim($host, '.'));
 
         // Linear on purpose: a backtracking IPv4 grammar gives up on a long zero-padded label.
         return preg_match('/\A(?:[0-9]+|0x[0-9a-f]*)\z/i', end($labels)) === 1;

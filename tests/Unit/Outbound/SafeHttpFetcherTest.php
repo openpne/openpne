@@ -222,9 +222,11 @@ class SafeHttpFetcherTest extends TestCase
             'mixed bases' => ['0xa9.0376.43518', '0xa9.0376.43518'],
             'trailing dot' => ['127.1.', '127.1'],
             'fullwidth digits' => ['１２７．１', '127.1'],
-            'long zero-padded part' => ['127.000000000001', '127.000000000001'],
+            'long zero-padded part' => ['127.00000000000000000000000000000000000000001', '127.00000000000000000000000000000000000000001'],
             'long zero-padded hexadecimal' => ['0x00000000007f000001', '0x00000000007f000001'],
             'percent-encoded last part' => ['127.0.0.%31', '127.0.0.%31'],
+            'percent-encoded fullwidth last part' => ['127.0.0.%EF%BC%91', '127.0.0.%EF%BC%91'],
+            'percent-encoded bytes that are not UTF-8' => ['example.%FF', 'example.%FF'],
             'numeric last label under a name' => ['1.2.3.4.5', '1.2.3.4.5'],
         ];
     }
