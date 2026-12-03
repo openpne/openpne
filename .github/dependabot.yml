@@ -34,6 +34,12 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # A new PHP minor or major is moved to by a person, in a pull request of its own.
+      - dependency-name: php
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-major
     groups:
       docker-minor-patch:
         patterns:
