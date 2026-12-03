@@ -10,14 +10,23 @@ namespace App\Outbound;
  */
 final class NumericHost
 {
-    /** Wider than libcurl's reading (only the last label is examined), so a miss errs towards refusing. */
+    /** Wider than libcurl's reading (only the last label is examined), and an engine or mapping error also answers true. */
     public static function readsAsIpv4(string $host): bool
     {
         $host = rawurldecode($host);
+        $nonAscii = preg_match('/[\x80-\xff]/', $host);
 
-        if (preg_match('/[\x80-\xff]/', $host) === 1) {
-            // libcurl passes the decoded host, mapped by UTS46, to a resolver that reads numeric forms as addresses.
-            $host = idn_to_ascii($host, IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46);
+        if ($nonAscii === false) {
+            return true;
+        }
+
+        if ($nonAscii === 1) {
+            try {
+                // libcurl passes the decoded host, mapped by UTS46, to a resolver that reads numeric forms as addresses.
+                $host = idn_to_ascii($host, IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46);
+            } catch (\ValueError) {
+                return true;
+            }
 
             if ($host === false) {
                 return true;
@@ -27,6 +36,6 @@ final class NumericHost
         $labels = explode('.', rtrim($host, '.'));
 
         // Linear on purpose: a backtracking IPv4 grammar gives up on a long zero-padded label.
-        return preg_match('/\A(?:[0-9]+|0x[0-9a-f]*)\z/i', end($labels)) === 1;
+        return preg_match('/\A(?:[0-9]+|0x[0-9a-f]*)\z/i', end($labels)) !== 0;
     }
 }

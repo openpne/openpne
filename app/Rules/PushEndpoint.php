@@ -19,6 +19,9 @@ final class PushEndpoint implements ValidationRule
     /** The column's width, in bytes — one per character, the rule being ASCII. */
     public const MAX_LENGTH = 1024;
 
+    /** The unsubscribe passes false, so a row stored before numeric hosts were refused can still be removed. */
+    public function __construct(private readonly bool $refuseNumericHosts = true) {}
+
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! is_string($value) || ! $this->isPushService($value)) {
@@ -49,6 +52,6 @@ final class PushEndpoint implements ValidationRule
         return $host !== ''
             && str_contains($host, '.')
             && filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) === false
-            && ! NumericHost::readsAsIpv4($host);
+            && ! ($this->refuseNumericHosts && NumericHost::readsAsIpv4($host));
     }
 }
