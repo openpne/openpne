@@ -229,7 +229,7 @@ final class SafeHttpFetcher
         }
 
         if (NumericHost::readsAsIpv4($host)) {
-            throw OutboundException::blocked("Refused address [{$host}]: not written as four decimal parts.");
+            throw OutboundException::blocked("Refused host [{$host}]: it may be dialled as an IPv4 address.");
         }
 
         $addresses = $this->resolver->resolve($host);

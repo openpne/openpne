@@ -190,38 +190,42 @@ class SafeHttpFetcherTest extends TestCase
     }
 
     #[DataProvider('ipv4AddressesInOtherForms')]
-    public function test_an_ipv4_address_in_another_form_is_refused_before_it_is_resolved(string $host): void
+    public function test_an_ipv4_address_in_another_form_is_refused_before_it_is_resolved(string $host, string $canonical): void
     {
         // A resolver may answer these with a public address, which the pin would then never match.
-        $this->resolves(rtrim(strtolower($host), '.'), ['93.184.216.34']);
+        $this->resolves($canonical, ['93.184.216.34']);
 
         try {
             $this->fetcher()->get("http://{$host}/", 1024);
             $this->fail('Expected an OutboundException.');
         } catch (OutboundException $e) {
             $this->assertTrue($e->isBlocked());
-            $this->assertStringContainsString('Refused address', $e->getMessage());
+            $this->assertStringContainsString("Refused host [{$canonical}]", $e->getMessage());
         }
 
         $this->assertSame([], $this->resolved);
         $this->assertSame([], $this->sent);
     }
 
-    /** @return array<string, array{string}> */
+    /** @return array<string, array{string, string}> */
     public static function ipv4AddressesInOtherForms(): array
     {
         return [
-            'two parts' => ['127.1'],
-            'three parts' => ['169.254.43518'],
-            'one 32-bit integer' => ['2130706433'],
-            'zero' => ['0'],
-            'octal parts' => ['0177.0.0.1'],
-            'zero-padded parts' => ['127.000.000.001'],
-            'hexadecimal parts' => ['0x7f.0.0.1'],
-            'uppercase hexadecimal' => ['0X7F.1'],
-            'mixed bases' => ['0xa9.0376.43518'],
-            'trailing dot' => ['127.1.'],
-            'fullwidth digits' => ['１２７．１'],
+            'two parts' => ['127.1', '127.1'],
+            'three parts' => ['169.254.43518', '169.254.43518'],
+            'one 32-bit integer' => ['2130706433', '2130706433'],
+            'zero' => ['0', '0'],
+            'octal parts' => ['0177.0.0.1', '0177.0.0.1'],
+            'zero-padded parts' => ['127.000.000.001', '127.000.000.001'],
+            'hexadecimal parts' => ['0x7f.0.0.1', '0x7f.0.0.1'],
+            'uppercase hexadecimal' => ['0X7F.1', '0x7f.1'],
+            'mixed bases' => ['0xa9.0376.43518', '0xa9.0376.43518'],
+            'trailing dot' => ['127.1.', '127.1'],
+            'fullwidth digits' => ['１２７．１', '127.1'],
+            'long zero-padded part' => ['127.000000000001', '127.000000000001'],
+            'long zero-padded hexadecimal' => ['0x00000000007f000001', '0x00000000007f000001'],
+            'percent-encoded last part' => ['127.0.0.%31', '127.0.0.%31'],
+            'numeric last label under a name' => ['1.2.3.4.5', '1.2.3.4.5'],
         ];
     }
 
@@ -235,7 +239,7 @@ class SafeHttpFetcherTest extends TestCase
             $this->fetcher()->get('https://example.com/page', 1024);
             $this->fail('Expected an OutboundException.');
         } catch (OutboundException $e) {
-            $this->assertStringContainsString('Refused address [127.1]', $e->getMessage());
+            $this->assertStringContainsString('Refused host [127.1]', $e->getMessage());
         }
 
         $this->assertSame(['example.com'], $this->resolved);
@@ -259,7 +263,6 @@ class SafeHttpFetcherTest extends TestCase
             'numeric first label' => ['123.example.com'],
             'numeric labels under a name' => ['1.2.3.example.net'],
             'hex-looking label' => ['0xdead.example.org'],
-            'five numeric labels' => ['1.2.3.4.5'],
         ];
     }
 
