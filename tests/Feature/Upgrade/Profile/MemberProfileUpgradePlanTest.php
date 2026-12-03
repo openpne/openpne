@@ -14,20 +14,22 @@ class MemberProfileUpgradePlanTest extends UpgradeSqlTestCase
         return ['member', 'profile', 'profile_option', 'member_profile'];
     }
 
-    /** At this size, ordering a custom date's children by the bare `lft` makes MySQL 8.4 walk the `lft` index instead of the member's rows. */
-    public function test_no_correlated_subquery_scans_member_profile(): void
+    /** At this size MySQL 8.4 walks the `lft` index for a bare `lft` order, and a `profile_id`-only lookup is a `ref` that still reads every member's rows of the field. */
+    public function test_no_correlated_subquery_reads_beyond_the_members_rows(): void
     {
-        $this->seedSource(members: 50);
+        $members = 50;
+        $this->seedSource($members);
         DB::statement('ANALYZE TABLE `member`, `profile`, `profile_option`, `member_profile`');
 
         $plan = collect(DB::select('EXPLAIN '.(new InsertSelectCompiler)->compileSelect(new MemberProfileUpgrade)))
             ->map(fn (object $row): array => array_change_key_case((array) $row));
-        $scans = $plan
-            ->filter(fn (array $row): bool => $row['select_type'] !== 'PRIMARY' && in_array($row['type'], ['ALL', 'index'], true))
-            ->map(fn (array $row): string => "{$row['id']} {$row['table']} {$row['type']} ".($row['key'] ?? '-'));
+        $wide = $plan
+            ->filter(fn (array $row): bool => $row['select_type'] !== 'PRIMARY'
+                && (in_array($row['type'], ['ALL', 'index'], true) || $row['rows'] >= $members))
+            ->map(fn (array $row): string => "{$row['id']} {$row['table']} {$row['type']} ".($row['key'] ?? '-')." rows={$row['rows']}");
 
         $this->assertNotEmpty($plan->where('select_type', 'DEPENDENT SUBQUERY'));
-        $this->assertSame([], $scans->values()->all());
+        $this->assertSame([], $wide->values()->all());
     }
 
     /** Per member: ten single-value fields, a birthday, and a custom date with its year/month/day children (MemberProfileTable::createChild()). */
