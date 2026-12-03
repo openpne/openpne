@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b8b7a5252d01d6e8afd87bf1caf0f64f",
+    "content-hash": "209c2a45e2a874fb150747ee9b19e5d2",
     "packages": [
         {
             "name": "altcha-org/altcha",
@@ -4632,7 +4632,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-28T14:18:10+00:00"
+            "time": "2026-11-28T14:18:10+00:00",
+            "published-time": "2026-11-28T14:27:18+00:00"
         },
         {
             "name": "livewire/livewire",

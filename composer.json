@@ -23,6 +23,7 @@
         "laravel/sanctum": "^4.3",
         "league/commonmark": "^2.8",
         "league/html-to-markdown": "^5.1",
+        "league/uri-interfaces": "^7.6",
         "masterminds/html5": "^2.10",
         "minishlink/web-push": "^11.0",
         "symfony/html-sanitizer": "^7.4",

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Rules;
 
+use App\Outbound\NumericHost;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
@@ -47,6 +48,7 @@ final class PushEndpoint implements ValidationRule
         // parse_url keeps an IPv6 literal's brackets.
         return $host !== ''
             && str_contains($host, '.')
-            && filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) === false;
+            && filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) === false
+            && ! NumericHost::readsAsIpv4($host);
     }
 }
