@@ -442,7 +442,7 @@
     "Confirm email change": "メールアドレス変更の確認",
     "Confirm new password": "新しいパスワード確認",
     "Confirm password": "パスワード（確認）",
-    "Confirm that the request comes from :name before you remove it. This takes away all of the member's two-factor authentication, recovery codes included, and the member then signs in with their password alone.": "外す前に、依頼が:nameさん本人からのものか確かめてください。このメンバーの2要素認証がリカバリーコードも含めてすべてなくなり、以後はパスワードだけでログインします。",
+    "Confirm that the request comes from :name before you remove it. This removes the member's two-factor authentication entirely, recovery codes included, and the member then signs in with their password alone.": "外す前に、依頼が:nameさん本人からのものか確かめてください。このメンバーの2要素認証がリカバリーコードも含めてすべてなくなり、以後はパスワードだけでログインします。",
     "Confirm with a passkey": "パスキーで確認する",
     "Confirm with a passkey instead": "パスキーで確認する",
     "Confirm your new email address": "新しいメールアドレスの確認",
