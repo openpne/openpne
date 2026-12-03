@@ -47,7 +47,8 @@ Make a folder for the site, outside the folders the host already serves where it
 its path for `~/openpne` throughout. Where the host serves the domain from a folder it names and
 offers no other, make it beside that folder, as [the section after this
 step](#where-the-host-fixes-the-document-root) says. `4.0.0-alpha.N` is the release: write its
-version, from [Releases](https://github.com/openpne/openpne/releases), in each line.
+version, from [Releases](https://github.com/openpne/openpne/releases), in each line. For the `.zip`,
+write `.zip` for `.tar.gz` and unpack it with `unzip`.
 
 ```
 mkdir ~/openpne
@@ -57,18 +58,20 @@ curl -LO https://github.com/openpne/openpne/releases/download/v4.0.0-alpha.N/SHA
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-The last line has to say `OK` for the archive. A host without `sha256sum` checks it with this line
-instead:
+The last line has to say `OK`, or that word in the shell's language, for the archive. A host
+without `sha256sum` checks it with this line instead:
 
 ```
 grep openpne-4.0.0-alpha.N.tar.gz SHA256SUMS | shasum -a 256 --check
 ```
 
-Then unpack it as `site`:
+Then unpack it as `site`, and remove what was downloaded, which a served folder would hand to
+anyone who asks:
 
 ```
 tar -xzf openpne-4.0.0-alpha.N.tar.gz
 mv openpne-4.0.0-alpha.N site
+rm openpne-4.0.0-alpha.N.tar.gz SHA256SUMS
 ```
 
 On a host that fixes the document root, the next section comes before step 3.

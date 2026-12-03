@@ -786,6 +786,8 @@ class SetupCommandTest extends TestCase
         $first = DB::table('registration_tokens')->value('token');
 
         $this->runSetup()
+            ->expectsOutputToContain('The initial data is in place already; checking the tables')
+            ->doesntExpectOutputToContain('Creating the tables')
             ->expectsQuestion('The first administrator\'s email address', 'first@example.com')
             ->assertSuccessful();
 

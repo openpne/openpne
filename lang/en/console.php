@@ -145,6 +145,7 @@ return [
         'db_driver' => 'The database server is :server. Set DB_CONNECTION=:driver in :path, then run this command again.',
         'pending_migrations' => 'This site has an administrator already, and migrations not yet run: a new version unpacked over a running site. Update it as docs/updating.md says, not with this command.',
         'install' => 'Creating the tables and the initial data…',
+        'install_again' => 'The initial data is in place already; checking the tables…',
         'install_restart_sqlite' => 'If it stops here again once the cause is put right, tables it made halfway are in its way. Nobody has registered yet, so the site can start over in a new, empty file: put :new in .env as DB_DATABASE, then run this command again. :path is left as it is.',
         'install_restart_mysql' => 'If it stops here again once the cause is put right, tables it made halfway are in its way. Nobody has registered yet, so the site can start over in a new, empty database: make one, put its name in .env as DB_DATABASE, then run this command again.',
         'install_keep' => 'Members or administrators are in the database already: do not remove it. Putting it right needs someone who can work on the database.',
