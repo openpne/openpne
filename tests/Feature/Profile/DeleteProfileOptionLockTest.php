@@ -1,0 +1,128 @@
+<?php
+
+namespace Tests\Feature\Profile;
+
+use App\Features\Profile\Actions\DeleteProfileOption;
+use App\Features\Profile\Actions\SaveMemberProfile;
+use App\Features\Profile\Data\ProfileFormData;
+use App\Models\Member;
+use App\Models\MemberProfile;
+use App\Models\Profile;
+use App\Models\ProfileOption;
+use App\Support\Visibility;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\MigratesUpgradeTargetsOnce;
+use Tests\Concerns\OpensSecondConnection;
+use Tests\TestCase;
+
+class DeleteProfileOptionLockTest extends TestCase
+{
+    use MigratesUpgradeTargetsOnce, OpensSecondConnection;
+
+    private const LOCK_WAIT = 1205;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (! in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('Two connections need a server; sqlite :memory: has one.');
+        }
+
+        $this->openSecondConnection();
+    }
+
+    protected function tearDown(): void
+    {
+        if (in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            $this->closeSecondConnection();
+        }
+
+        parent::tearDown();
+    }
+
+    public function test_a_save_choosing_the_option_waits_on_the_option_row(): void
+    {
+        $member = Member::factory()->create();
+        $profile = Profile::factory()->create(['form_type' => 'checkbox']);
+        $option = ProfileOption::factory()->create(['profile_id' => $profile->getKey()]);
+
+        $outcome = $this->racedAfter('/^select \* from `profile_options`.*for update$/is', fn () => $this->save($member, $profile, [(string) $option->getKey()]), fn () => app(DeleteProfileOption::class)($option));
+
+        $this->assertStringStartsWith('waited:', (string) $outcome, "the race did not wait ({$outcome})");
+        $this->assertStringStartsWith('insert into `member_profiles`', substr((string) $outcome, 7));
+        $this->assertSame(0, MemberProfile::query()->count());
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function replacingSaves(): array
+    {
+        return [
+            'emptied' => [false],
+            'another choice' => [true],
+        ];
+    }
+
+    /** The save commits after the rows to keep were read, so a keep written from that read would stand beside the save's rows. */
+    #[DataProvider('replacingSaves')]
+    public function test_a_save_replacing_the_rows_after_they_were_read_is_left_as_it_saved(bool $choosesAnother): void
+    {
+        $member = Member::factory()->create();
+        $profile = Profile::factory()->create(['form_type' => 'checkbox']);
+        $deleted = ProfileOption::factory()->create(['profile_id' => $profile->getKey()]);
+        $other = ProfileOption::factory()->create(['profile_id' => $profile->getKey()]);
+        MemberProfile::query()->create(['member_id' => $member->getKey(), 'profile_id' => $profile->getKey(), 'profile_option_id' => $deleted->getKey(), 'visibility' => Visibility::Friends]);
+
+        $ticked = $choosesAnother ? [(string) $other->getKey()] : [];
+        $outcome = $this->racedAfter('/^select `last`\.`id` from `member_profiles` as `last`/i', fn () => $this->save($member, $profile, $ticked), fn () => app(DeleteProfileOption::class)($deleted));
+
+        $this->assertSame('done', $outcome);
+        $this->assertSame([[$choosesAnother ? $other->getKey() : null, Visibility::Private]], MemberProfile::query()->orderBy('id')->get()
+            ->map(fn (MemberProfile $row): array => [$row->profile_option_id, $row->visibility])->all());
+    }
+
+    /**
+     * @param  callable(): void  $race  run on the second connection once the first statement matching $pattern ran
+     * @return string 'done' | 'waited:<the statement that timed out>'
+     */
+    private function racedAfter(string $pattern, callable $race, callable $delete): ?string
+    {
+        $outcome = null;
+        DB::listen(function (QueryExecuted $query) use (&$outcome, $pattern, $race): void {
+            if ($outcome !== null || $query->connectionName !== DB::getDefaultConnection() || ! preg_match($pattern, $query->sql)) {
+                return;
+            }
+            $outcome = 'running';
+            $outcome = $this->onSecondConnection(function () use ($race): string {
+                try {
+                    $race();
+
+                    return 'done';
+                } catch (QueryException $e) {
+                    if ((int) ($e->errorInfo[1] ?? 0) !== self::LOCK_WAIT) {
+                        throw $e;
+                    }
+
+                    return 'waited:'.$e->getSql();
+                }
+            });
+        });
+
+        $delete();
+
+        return $outcome;
+    }
+
+    /** @param list<string> $ticked */
+    private function save(Member $member, Profile $profile, array $ticked): void
+    {
+        app(SaveMemberProfile::class)(Member::findOrFail($member->getKey()), new ProfileFormData(
+            name: $member->name,
+            values: [$profile->getKey() => $ticked],
+            visibilities: [$profile->getKey() => Visibility::Private->value],
+        ));
+    }
+}

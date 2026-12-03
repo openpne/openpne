@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Features\Profile\Actions;
+
+use App\Models\MemberProfile;
+use App\Models\ProfileOption;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * No authorization: the admin panel's delete. A member's last row on the option stays as the field's
+ * row with no value when it carries a visibility the member could choose (docs/internals/member-profile.md, "Storage model").
+ */
+class DeleteProfileOption
+{
+    private const CHUNK = 1000;
+
+    public function __invoke(ProfileOption $option): void
+    {
+        DB::transaction(function () use ($option): void {
+            // InnoDB checks a new row's foreign key under a shared lock on this row, so a save choosing the option waits here.
+            $locked = ProfileOption::query()->whereKey($option->getKey())->lockForUpdate()->first();
+            if ($locked === null) {
+                return;
+            }
+
+            if ($locked->profile?->is_edit_public_flag) {
+                $this->keepVisibilities((int) $locked->getKey());
+            }
+
+            $locked->delete();
+        });
+    }
+
+    /**
+     * The rows are read from the snapshot taken under the option lock and rewritten by id: a save that
+     * committed since replaced its member's rows, and the id of a replaced row matches nothing.
+     */
+    private function keepVisibilities(int $optionId): void
+    {
+        $after = 0;
+        do {
+            $ids = DB::table('member_profiles as last')
+                ->where('last.profile_option_id', $optionId)
+                ->whereNotNull('last.visibility')
+                ->where('last.id', '>', $after)
+                ->whereNotExists(fn (Builder $other) => $other->from('member_profiles as other')
+                    ->whereColumn('other.member_id', 'last.member_id')
+                    ->whereColumn('other.profile_id', 'last.profile_id')
+                    ->where(fn (Builder $kept) => $kept->whereNull('other.profile_option_id')
+                        ->orWhere('other.profile_option_id', '<>', $optionId)
+                        ->orWhereColumn('other.id', '<', 'last.id')))
+                ->orderBy('last.id')
+                ->limit(self::CHUNK)
+                ->pluck('last.id')
+                ->map(fn ($id): int => (int) $id)
+                ->all();
+            if ($ids === []) {
+                break;
+            }
+
+            MemberProfile::query()->whereIntegerInRaw('id', $ids)->update(['profile_option_id' => null, 'value' => null, 'value_datetime' => null]);
+            $after = end($ids);
+        } while (count($ids) === self::CHUNK);
+    }
+}

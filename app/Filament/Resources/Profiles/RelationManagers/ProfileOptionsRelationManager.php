@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Profiles\RelationManagers;
 
+use App\Features\Profile\Actions\DeleteProfileOption;
 use App\Filament\Resources\Profiles\Schemas\ProfileForm;
 use App\Models\ProfileOption;
 use App\Services\PresetProfileService;
@@ -84,7 +85,12 @@ class ProfileOptionsRelationManager extends RelationManager
                         'sort_order' => $record->sort_order,
                     ])
                     ->after(fn (ProfileOption $record, array $data) => $this->writeLabels($record, $data)),
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->using(function (ProfileOption $record): bool {
+                        app(DeleteProfileOption::class)($record);
+
+                        return true;
+                    }),
             ] : [])
             ->modelLabel(__('Option'))
             ->emptyStateHeading($editable ? __('No options yet') : __('Options not applicable'))
