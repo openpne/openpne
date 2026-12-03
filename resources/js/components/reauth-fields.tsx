@@ -119,12 +119,12 @@ export function ReauthFields({
                 </p>
                 {codeBesidePasskey && holdsTotp && (
                     <Field
-                        label={t('Authentication code')}
+                        label={t('Authenticator app code')}
                         htmlFor={`${idPrefix}_code`}
                         help={codeHelp ?? t('Enter the six-digit code shown in your authenticator app.')}
                         error={errors.code}
                     >
-                        <OtpInput label={t('Authentication code')} value={data.code} onChange={(code) => onChange('code', code)} />
+                        <OtpInput label={t('Authenticator app code')} value={data.code} onChange={(code) => onChange('code', code)} />
                         {native && <input type="hidden" name="code" value={data.code} />}
                     </Field>
                 )}
@@ -201,12 +201,12 @@ export function ReauthFields({
                     </Field>
                 ) : (
                     <Field
-                        label={t('Authentication code')}
+                        label={t('Authenticator app code')}
                         htmlFor={`${idPrefix}_code`}
                         help={codeHelp ?? t('Enter the six-digit code shown in your authenticator app.')}
                         error={errors.code}
                     >
-                        <OtpInput label={t('Authentication code')} value={data.code} onChange={(code) => onChange('code', code)} />
+                        <OtpInput label={t('Authenticator app code')} value={data.code} onChange={(code) => onChange('code', code)} />
                         {native && <input type="hidden" name="code" value={data.code} />}
                     </Field>
                 ))}
@@ -233,7 +233,7 @@ export function ReauthFields({
                         }}
                         className="text-link hover:underline"
                     >
-                        {useRecovery ? t('Use an authentication code instead') : t('Use a recovery code instead')}
+                        {useRecovery ? t('Use an authenticator app code instead') : t('Use a recovery code instead')}
                     </button>
                 </p>
             )}

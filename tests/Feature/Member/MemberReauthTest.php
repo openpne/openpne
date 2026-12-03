@@ -301,6 +301,6 @@ class MemberReauthTest extends TestCase
 
         $this->get('/member/config?category=passkey')
             ->assertSee('<details  open >', false)
-            ->assertSeeInOrder(['id="passkey_delete_'.$id.'_code"', 'The provided two factor authentication code was invalid.', 'id="passkey_add_password"'], false);
+            ->assertSeeInOrder(['id="passkey_delete_'.$id.'_code"', 'The authenticator app code is incorrect.', 'id="passkey_add_password"'], false);
     }
 }

@@ -13,7 +13,7 @@ in as any member does, so everything below about members holds for them.
   a member's two-factor authentication also need the proof to be under 15 minutes old, since each
   leaves a way in that outlives the session.
 - **Two-factor is not required.** The dashboard reminds an administrator holding no second factor
-  to add a passkey or an authenticator app, and one holding a factor but no usable recovery code to
+  to set up a second factor, and one holding a factor but no usable recovery code to
   make some. Without a factor, whoever reads the administrator's mailbox can reset the password and
   open the panel. This deviates from NIST SP 800-63B-4's AAL2-for-administrators SHOULD: a
   blanket requirement is impractical for the operator population.
@@ -83,7 +83,7 @@ member who lost the password too has the factors removed first, then resets it.
 
 **Removal by an administrator** asks nothing of the member: whether the request comes from them is
 the administrator's judgement, which puts administrators inside the boundary a member's two-factor
-authentication guards. It takes the authenticator app, every passkey and the recovery codes
+authentication guards. It takes every second factor, recovery codes included
 (`ForceDisableMemberMfa`, shared with the command line) and, on the `database` session driver,
 deletes the sessions stored by then; a sign-in or a passkey registration finishing at that moment
 can stay, other drivers end none, and OAuth and MCP tokens stay. The member is mailed (`mfa-disabled`) and the security log
@@ -102,7 +102,7 @@ Accepted residual: a pending set-up's QR is visible to whoever holds the member'
 inside the enable window it could be confirmed without the password; until confirmed it gates
 nothing, and restarting set-up mints a fresh secret.
 
-There is no site-wide setting that requires two-factor or a passkey: either is the member's choice.
+There is no site-wide setting that requires a second factor: it is the member's choice.
 
 ## Member passkeys
 

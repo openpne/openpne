@@ -6,7 +6,7 @@ type OtpInputProps = {
     value: string;
     onChange: (value: string) => void;
     /** Field context for each box's accessible name — per-box aria-labels override the
-     * associated <label>, so the context must be baked in ("Authentication code: digit 2 of 6"). */
+     * associated <label>, so the context must be baked in ("Authenticator app code: digit 2 of 6"). */
     label: string;
     length?: number;
     autoFocus?: boolean;

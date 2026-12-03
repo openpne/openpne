@@ -77,7 +77,7 @@
     @endif
     @if ($holdsTotp)
         <tr>
-            <th><label for="{{ $idPrefix }}_code">{{ __('Authentication code') }}</label></th>
+            <th><label for="{{ $idPrefix }}_code">{{ __('Authenticator app code') }}</label></th>
             <td>
                 <input type="text" id="{{ $idPrefix }}_code" name="code" class="input_text" inputmode="numeric" autocomplete="one-time-code">
                 <p>{{ $codeHelp ?? __('Enter the six-digit code shown in your authenticator app.') }}</p>
@@ -113,7 +113,7 @@
         </span>
     @endif
     @if ($holdsTotp)
-        <label for="{{ $idPrefix }}_code">{{ __('Authentication code') }}</label>
+        <label for="{{ $idPrefix }}_code">{{ __('Authenticator app code') }}</label>
         <input type="text" id="{{ $idPrefix }}_code" name="code" class="input_text" inputmode="numeric" autocomplete="one-time-code">
         <details>
             <summary>{{ __('Use a recovery code instead') }}</summary>

@@ -114,8 +114,8 @@ final class MailTemplateDefaults
             'ja' => 'パスキーが削除されました',
         ],
         'mfa-codes-paused' => [
-            'en' => 'Authentication codes are paused for your account',
-            'ja' => '認証コードでの確認を一時停止しました',
+            'en' => 'Authenticator app codes are paused for your account',
+            'ja' => '認証アプリのコードでの確認を一時停止しました',
         ],
         'signature' => [
             'en' => null,

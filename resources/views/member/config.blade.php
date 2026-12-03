@@ -465,7 +465,7 @@
                         @csrf
                         <table>
                             <tr>
-                                <th><label for="mfa_code">{{ __('Authentication code') }}</label></th>
+                                <th><label for="mfa_code">{{ __('Authenticator app code') }}</label></th>
                                 <td>
                                     <input type="text" id="mfa_code" name="code" class="input_text"
                                            inputmode="numeric" autocomplete="one-time-code">
@@ -523,7 +523,7 @@
             @if (! $recoveryCodes['hasTotp'] && ! $recoveryCodes['hasPasskey'])
                 <x-classic.parts id="member_config_recovery_codes" name="box" :title="__('Recovery codes')">
                     <div class="body">
-                        <p>{{ __('Recovery codes come with a passkey or an authenticator app. Set one up first.') }}</p>
+                        <p>{{ __('Recovery codes come with two-factor authentication. Set it up first.') }}</p>
                         <ul>
                             <li><a href="{{ route('member.config', ['category' => MemberConfigCategory::Passkey->value]) }}">{{ __('Passkeys') }}</a></li>
                             <li><a href="{{ route('member.config', ['category' => MemberConfigCategory::Mfa->value]) }}">{{ __('Authenticator app') }}</a></li>
@@ -539,7 +539,7 @@
                             <div data-recovery-codes>
                                 <p class="error">{{ __('These codes are shown only this once.') }}</p>
                                 @if ($recoveryCodes['hasTotp'] && $recoveryCodes['hasPasskey'])
-                                    <p>{{ __('Save them somewhere safe now — each can be used once to sign in if you can use neither your passkey nor your authenticator app.') }}</p>
+                                    <p>{{ __('Save them somewhere safe now — each can be used once to sign in if you cannot use your two-factor authentication.') }}</p>
                                 @elseif ($recoveryCodes['hasPasskey'])
                                     <p>{{ __('Save them somewhere safe now — each can be used once to sign in if you cannot use your passkey.') }}</p>
                                 @else
@@ -558,10 +558,10 @@
                         @else
                             <p>{{ __('Usable codes') }}: {{ $first ? __('None') : ($recoveryCodes['count'] === 1 ? __('1 code left') : __(':count codes left', ['count' => $recoveryCodes['count']])) }}</p>
                             @if ($first)
-                                <p class="error">{{ __('You have no usable recovery codes. Create some in case you can no longer use your passkey or authenticator app.') }}</p>
+                                <p class="error">{{ __('You have no usable recovery codes. Create some in case you can no longer use your two-factor authentication.') }}</p>
                             @endif
-                            <p>{{ __('Use one with your password when you cannot use your passkey or authenticator app. Each code works once.') }}</p>
-                            <p>{{ __('In case you lose a device, set up a passkey or an authenticator app on another device too, and keep your recovery codes somewhere safe.') }}</p>
+                            <p>{{ __('Use one with your password when you cannot use your two-factor authentication. Each code works once.') }}</p>
+                            <p>{{ __('In case you lose a device, set up two-factor authentication on another device too, and keep your recovery codes somewhere safe.') }}</p>
                         @endif
                     </div>
                 </x-classic.parts>

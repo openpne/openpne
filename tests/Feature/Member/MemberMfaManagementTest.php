@@ -574,7 +574,7 @@ class MemberMfaManagementTest extends TestCase
             ->assertRedirect('/member/config?category=mfa');
 
         $this->get('/member/config?category=mfa')
-            ->assertSeeInOrder(['id="mfa_disable_code"', 'The provided two factor authentication code was invalid.'], false);
+            ->assertSeeInOrder(['id="mfa_disable_code"', 'The authenticator app code is incorrect.'], false);
     }
 
     public function test_a_disable_racing_a_confirm_fails_closed(): void

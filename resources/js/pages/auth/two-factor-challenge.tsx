@@ -54,12 +54,12 @@ export default function TwoFactorChallenge() {
                     </Field>
                 ) : (
                     <Field
-                        label={t('Authentication code')}
+                        label={t('Authenticator app code')}
                         htmlFor="code"
                         help={t('Enter the six-digit code shown in your authenticator app.')}
                         error={errors.code}
                     >
-                        <OtpInput label={t('Authentication code')} autoFocus value={data.code} onChange={(code) => setData('code', code)} />
+                        <OtpInput label={t('Authenticator app code')} autoFocus value={data.code} onChange={(code) => setData('code', code)} />
                     </Field>
                 )}
 
@@ -69,7 +69,7 @@ export default function TwoFactorChallenge() {
 
                 <p className="text-center text-sm">
                     <button type="button" onClick={toggle} className="text-link hover:underline">
-                        {useRecovery ? t('Use an authentication code instead') : t('Use a recovery code instead')}
+                        {useRecovery ? t('Use an authenticator app code instead') : t('Use a recovery code instead')}
                     </button>
                 </p>
             </form>

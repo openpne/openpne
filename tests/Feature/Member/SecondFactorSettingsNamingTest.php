@@ -82,7 +82,8 @@ class SecondFactorSettingsNamingTest extends TestCase
         yield 'nothing remains' => [false, 'Your password alone will sign you in again. Your recovery codes will stop working too.'];
     }
 
-    public function test_no_member_settings_source_names_the_umbrella_term(): void
+    /** Sentences may say "two-factor authentication"; only the umbrella label, a heading or row of its own, stays out. */
+    public function test_no_member_settings_source_uses_the_umbrella_label(): void
     {
         $sources = [
             resource_path('js/pages/member/config.tsx'),
@@ -95,7 +96,7 @@ class SecondFactorSettingsNamingTest extends TestCase
             if (str_ends_with($path, '.test.tsx')) {
                 continue;
             }
-            $this->assertDoesNotMatchRegularExpression('/two[- ]factor/i', File::get($path), $path);
+            $this->assertDoesNotMatchRegularExpression('/[\'"]Two-factor authentication[\'"]/', File::get($path), $path);
         }
     }
 }
