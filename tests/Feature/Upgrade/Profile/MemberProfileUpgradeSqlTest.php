@@ -247,6 +247,116 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertDatabaseHas('member_profiles', ['id' => 600, 'value_datetime' => $expected]);
     }
 
+    public function test_duplicate_roots_move_only_the_one_openpne3_showed(): void
+    {
+        // Two concurrent saves leave two roots; later saves rewrite only one, so the other keeps an old value and a wider flag.
+        $this->seedProfile(15, 'custom_dup', 'input');
+        $this->seedMemberProfile(1501, 15, ['value' => 'stale', 'public_flag' => 4, 'tree_key' => 1501, 'lft' => 1, 'level' => 0]);
+        $this->seedMemberProfile(1500, 15, ['value' => 'shown', 'public_flag' => 3, 'tree_key' => 1500, 'lft' => 1, 'level' => 0]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([1500], MemberProfile::where('profile_id', 15)->pluck('id')->all());
+        $this->assertDatabaseHas('member_profiles', ['id' => 1500, 'value' => 'shown', 'visibility' => 3]);
+    }
+
+    /** @return array<string, array{?int, int}> */
+    public static function legacyBesideRootCases(): array
+    {
+        return [
+            // OpenPNE 3's profile page reads level 0 only, so a legacy row without it was never shown.
+            'legacy row outside level 0' => [null, 1601],
+            'legacy row at level 0 with the lower id' => [0, 1600],
+        ];
+    }
+
+    #[DataProvider('legacyBesideRootCases')]
+    public function test_legacy_row_beside_a_root_moves_only_when_openpne3_showed_it(?int $legacyLevel, int $moved): void
+    {
+        $this->seedProfile(16, 'op_preset_sex', 'select');
+        $this->seedMemberProfile(1600, 16, ['value' => 'Man', 'public_flag' => 4, 'level' => $legacyLevel]);
+        $this->seedMemberProfile(1601, 16, ['value' => 'Woman', 'public_flag' => 3, 'tree_key' => 1601, 'lft' => 1, 'level' => 0]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([$moved], MemberProfile::where('profile_id', 16)->pluck('id')->all());
+    }
+
+    public function test_duplicate_custom_date_roots_move_only_the_lowest_id(): void
+    {
+        $this->seedProfile(17, 'custom_date6', 'date');
+        foreach ([1700 => ['2020', '3', '5'], 1710 => ['1999', '1', '1']] as $root => $parts) {
+            $this->seedMemberProfile($root, 17, ['value' => '', 'public_flag' => 1, 'tree_key' => $root, 'lft' => 1, 'level' => 0]);
+            foreach ($parts as $i => $part) {
+                $this->seedMemberProfile($root + $i + 1, 17, ['value' => $part, 'tree_key' => $root, 'lft' => $i + 2, 'level' => 1]);
+            }
+        }
+
+        $this->runUpgrade();
+
+        $this->assertSame([1700], MemberProfile::where('profile_id', 17)->pluck('id')->all());
+        $this->assertDatabaseHas('member_profiles', ['id' => 1700, 'value' => '2020-03-05']);
+    }
+
+    public function test_a_custom_date_legacy_row_no_arm_moves_does_not_displace_the_root(): void
+    {
+        $this->seedProfile(22, 'custom_date7', 'date');
+        $this->seedMemberProfile(2200, 22, ['value' => '1999-01-01', 'level' => 0]);
+        $this->seedMemberProfile(2201, 22, ['value' => '2020-03-05', 'tree_key' => 2201, 'lft' => 1, 'level' => 0]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([2201], MemberProfile::where('profile_id', 22)->pluck('id')->all());
+    }
+
+    public function test_a_single_value_child_no_arm_moves_does_not_displace_the_root(): void
+    {
+        $this->seedProfile(23, 'custom_d', 'input');
+        $this->seedMemberProfile(2300, 23, ['value' => 'child', 'tree_key' => 2301, 'lft' => 2, 'level' => 0]);
+        $this->seedMemberProfile(2301, 23, ['value' => 'root', 'tree_key' => 2301, 'lft' => 1, 'level' => 0]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([2301], MemberProfile::where('profile_id', 23)->pluck('id')->all());
+    }
+
+    public function test_duplicate_birthday_roots_move_only_the_lowest_id(): void
+    {
+        $this->seedProfile(18, 'op_preset_birthday', 'date');
+        $this->seedMemberProfile(1800, 18, ['value' => '1990-01-02', 'value_datetime' => '1990-01-02 00:00:00', 'public_flag' => 3, 'tree_key' => 1800, 'lft' => 1, 'level' => 0]);
+        $this->seedMemberProfile(1801, 18, ['value' => '1985-05-05', 'value_datetime' => '1985-05-05 00:00:00', 'public_flag' => 4, 'tree_key' => 1801, 'lft' => 1, 'level' => 0]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([1800], MemberProfile::where('profile_id', 18)->pluck('id')->all());
+    }
+
+    public function test_level_zero_rows_of_another_member_or_field_do_not_suppress_a_row(): void
+    {
+        $other = $this->activeMember()->getKey();
+        $this->seedProfile(19, 'custom_a', 'input');
+        $this->seedProfile(20, 'custom_b', 'input');
+        $this->seedMemberProfile(1900, 19, ['member_id' => $other, 'value' => 'theirs', 'tree_key' => 1900, 'lft' => 1, 'level' => 0]);
+        $this->seedMemberProfile(1901, 20, ['value' => 'other field', 'tree_key' => 1901, 'lft' => 1, 'level' => 0]);
+        $this->seedMemberProfile(1902, 19, ['value' => 'mine', 'tree_key' => 1902, 'lft' => 1, 'level' => 0]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([1900, 1902], MemberProfile::where('profile_id', 19)->orderBy('id')->pluck('id')->all());
+    }
+
+    public function test_rows_without_level_zero_keep_moving_as_before(): void
+    {
+        // Neither row is one OpenPNE 3's profile page read, so there is no shown row to prefer.
+        $this->seedProfile(21, 'custom_c', 'input');
+        $this->seedMemberProfile(2100, 21, ['value' => 'legacy']);
+        $this->seedMemberProfile(2101, 21, ['value' => 'root', 'tree_key' => 2101, 'lft' => 1]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([2100, 2101], MemberProfile::where('profile_id', 21)->orderBy('id')->pluck('id')->all());
+    }
+
     public function test_web_public_flag_maps_to_open(): void
     {
         $this->seedProfile(11, 'custom_web', 'input');
