@@ -44,7 +44,6 @@ class ImgproxyImageProcessorTest extends TestCase
 
         Storage::fake('image_spool');
         Log::spy();
-        config(['openpne.images.max_source_pixels' => 0]);
         config(['openpne.images.imgproxy' => [
             'url' => 'http://imgproxy.test/',
             'key' => self::KEY,
@@ -108,28 +107,6 @@ class ImgproxyImageProcessorTest extends TestCase
         $processor->process($this->png(8, 8), 'image/png', ImageSpec::cover(16, 16, 'png')->withBackground('ffffff'));
 
         $this->assertStringContainsString('/maf:1/rt:fill/w:16/h:16/el:1/g:ce/bg:ffffff/plain/', $this->history[0]['request']->getUri()->getPath());
-    }
-
-    public function test_a_pixel_limit_under_the_sidecar_budget_is_sent_with_every_request_and_none_otherwise(): void
-    {
-        $sent = function (int $configured): array {
-            config(['openpne.images.max_source_pixels' => $configured]);
-            $this->history = [];
-            $processor = $this->processor(new Response(200, ['Content-Type' => 'image/png'], $this->png(4, 4)), new Response(200, ['Content-Type' => 'image/png'], $this->png(4, 4)));
-            $processor->process($this->png(1, 1), 'image/png', ImageSpec::canonical('png'));
-            $processor->process($this->png(1, 1), 'image/png', ImageSpec::fit(120, 120, 'png'));
-
-            return array_map(fn (array $entry): ?string => preg_match('#/(msr:[^/]+)/#', $entry['request']->getUri()->getPath(), $m) === 1 ? $m[1] : null, $this->history);
-        };
-
-        $this->assertSame([null, null], $sent(0));
-        $this->assertSame([null, null], $sent(-1));
-        $this->assertSame([null, null], $sent(50_000_000));
-        $this->assertSame([null, null], $sent(60_000_000));
-        $this->assertSame(['msr:49.9999995', 'msr:49.9999995'], $sent(49_999_999));
-        $this->assertSame(['msr:12.6000005', 'msr:12.6000005'], $sent(12_600_000));
-        $this->assertSame(['msr:0.0002495', 'msr:0.0002495'], $sent(249));
-        $this->assertSame(['msr:0.0000015', 'msr:0.0000015'], $sent(1));
     }
 
     public function test_the_result_carries_the_output_size_mime_and_animation(): void

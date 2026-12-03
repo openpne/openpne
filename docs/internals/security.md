@@ -443,13 +443,13 @@ re-encode drops it and a wide-gamut photo shifts colour; imagick, which could co
 not offered because it could not skip frames before allocating them. And libjpeg recovers from a
 truncated JPEG, so cut-short bytes decode to a partial picture instead of being refused.
 
-Under `imgproxy` the decode leaves the PHP process: the sidecar applies the resolution and frame
-budgets ([images](images.md), "Processing") and is what an out-of-memory kill would take down, and
-the header check still runs first against the app's pixel limit. The sidecar sees only bytes the app
-spooled for it, over a signed URL to one operator-configured address; no URL a member typed reaches
-it. The spool is world-readable so the sidecar's user can read it, which on a host shared with other
-unix users leaves each upload readable to them for one request, bytes whose header PHP could not read
-included; such a host puts the spool on a volume they do not see.
+Under `imgproxy` the decode leaves the PHP process: the sidecar holds its own resolution and frame
+budgets and is what an out-of-memory kill would take down, and the header check still runs first
+against the sidecar's budget. The sidecar sees only bytes the app spooled for it, over a signed URL
+to one operator-configured address; no URL a member typed reaches it. The spool is world-readable so
+the sidecar's user can read it, which on a host shared with other unix users leaves each upload
+readable to them for one request, bytes whose header PHP could not read included; such a host puts
+the spool on a volume they do not see.
 
 ## Session lifetime
 
