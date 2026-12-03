@@ -368,6 +368,89 @@ class SafeHttpFetcherTest extends TestCase
         $this->assertSame(['xn--r8jz45g.xn--zckzah:443:93.184.216.34:443'], $this->sent[0]['options']['curl'][CURLOPT_CONNECT_TO]);
     }
 
+    public function test_an_internationalised_host_is_converted_before_the_uri_parser_sees_it(): void
+    {
+        // psr7 3.6 only deprecates a non-ASCII host and 4.0 refuses it, so the deprecation is the one
+        // signal that the parser was handed the raw host.
+        $this->resolves('xn--r8jz45g.xn--zckzah', ['93.184.216.34']);
+        $this->respondsWith(new Response(302, ['Location' => 'https://例え.テスト/moved']));
+        $this->respondsWith(new Response(200, [], 'ok'));
+
+        $deprecations = $this->deprecationsDuring(fn () => $this->fetcher()->get('https://例え.テスト/page', 1024));
+
+        $this->assertSame([], $deprecations);
+        $this->assertSame('https://xn--r8jz45g.xn--zckzah/moved', (string) $this->sent[1]['request']->getUri());
+    }
+
+    #[DataProvider('hostsThatConvertToAddressLiterals')]
+    public function test_a_host_that_converts_to_an_address_literal_is_judged_as_that_literal(string $url, string $refused): void
+    {
+        try {
+            $this->fetcher()->get($url, 1024);
+            $this->fail('Expected an OutboundException.');
+        } catch (OutboundException $e) {
+            $this->assertStringContainsString("Refused address [{$refused}]", $e->getMessage());
+        }
+
+        $this->assertSame([], $this->resolved);
+        $this->assertSame([], $this->sent);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function hostsThatConvertToAddressLiterals(): array
+    {
+        return [
+            'fullwidth digits and dots' => ['https://１２７．０．０．１/', '127.0.0.1'],
+            'ideographic full stops' => ['http://１６９。２５４。１６９。２５４/latest/', '169.254.169.254'],
+        ];
+    }
+
+    public function test_a_redirect_to_a_host_that_converts_to_an_address_literal_is_refused(): void
+    {
+        $this->resolves('example.com', ['93.184.216.34']);
+        $this->respondsWith(new Response(302, ['Location' => '//１２７．０．０．１/']));
+
+        $this->expectException(OutboundException::class);
+        $this->expectExceptionMessage('Refused address [127.0.0.1]');
+
+        $this->fetcher()->get('https://example.com/page', 1024);
+    }
+
+    public function test_a_host_that_cannot_be_converted_is_refused_before_it_is_resolved(): void
+    {
+        // An empty label fails the conversion, though dropping the trailing dots first would leave a
+        // name that resolves.
+        $this->resolves('xn--fsq.jp', ['93.184.216.34']);
+
+        try {
+            $this->fetcher()->get('https://例.jp../page', 1024);
+            $this->fail('Expected an OutboundException.');
+        } catch (OutboundException $e) {
+            $this->assertTrue($e->isBlocked());
+            $this->assertStringContainsString('Malformed URL', $e->getMessage());
+        }
+
+        $this->assertSame([], $this->resolved);
+        $this->assertSame([], $this->sent);
+    }
+
+    public function test_a_redirect_to_a_host_that_cannot_be_converted_is_not_followed(): void
+    {
+        $this->resolves('example.com', ['93.184.216.34']);
+        $this->resolves('xn--fsq.jp', ['93.184.216.34']);
+        $this->respondsWith(new Response(302, ['Location' => 'https://例.jp../']));
+
+        try {
+            $this->fetcher()->get('https://example.com/page', 1024);
+            $this->fail('Expected an OutboundException.');
+        } catch (OutboundException $e) {
+            $this->assertStringContainsString('malformed Location', $e->getMessage());
+        }
+
+        $this->assertSame(['example.com'], $this->resolved);
+        $this->assertCount(1, $this->sent);
+    }
+
     public function test_an_over_long_location_is_not_followed(): void
     {
         $this->resolves('example.com', ['93.184.216.34']);
@@ -556,6 +639,31 @@ class SafeHttpFetcherTest extends TestCase
         $this->expectExceptionMessage('Ran out of time');
 
         $this->fetcher()->get('https://example.com/page', 1024, microtime(true) + 0.0009);
+    }
+
+    /**
+     * The `E_USER_DEPRECATED` messages raised while $run ran, which PHPUnit does not report because
+     * `trigger_deprecation()` raises them silenced.
+     *
+     * @return list<string>
+     */
+    private function deprecationsDuring(callable $run): array
+    {
+        $deprecations = [];
+
+        set_error_handler(function (int $level, string $message) use (&$deprecations): bool {
+            $deprecations[] = $message;
+
+            return true;
+        }, E_USER_DEPRECATED);
+
+        try {
+            $run();
+        } finally {
+            restore_error_handler();
+        }
+
+        return $deprecations;
     }
 
     private function resolves(string $host, array $addresses): void
