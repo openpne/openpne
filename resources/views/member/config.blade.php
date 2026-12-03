@@ -73,7 +73,6 @@
                 </form>
             @endif
             @if ($ageAvailable)
-                {{-- Age visibility (member_preferences[age_visibility]). --}}
                 <form method="POST" action="{{ route('member.config.age') }}">
                     @csrf
                     <table>
