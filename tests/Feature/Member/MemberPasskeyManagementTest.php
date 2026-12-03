@@ -349,6 +349,7 @@ class MemberPasskeyManagementTest extends TestCase
     {
         $authenticator = FakeAuthenticator::forApp();
         $this->register(Member::factory()->create(), $authenticator);
+        $this->flushSession();
 
         $other = Member::factory()->create();
         $this->reauth($other);
@@ -425,6 +426,7 @@ class MemberPasskeyManagementTest extends TestCase
 
     public function test_deleting_needs_the_password_and_revokes_other_sessions(): void
     {
+        config(['session.driver' => 'database']);
         $member = Member::factory()->create();
         $passkey = $this->register($member);
 

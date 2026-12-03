@@ -94,6 +94,9 @@ Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
   back. A caller that keeps the current device passes its session, which is handed the new value once
   the transaction commits, so a rollback leaves it unchanged. Deleting the member's `database` rows
   is housekeeping, done on the session connection.
+- **Rechecked under the lock.** An action that mints a credential or keeps the current device runs
+  `SessionCredential::stillHolds()` on the member row it locked, before it changes anything, so a
+  request that passed the door before a revocation committed persists nothing after it.
 - **A revoked session is answered as a guest's.** It keeps its CSRF token, for the reason an over-age
   one does, and loses the rest; `CurrentDeviceLogout` lets the image cookie go
   ([images.md](images.md#the-fast-path)).

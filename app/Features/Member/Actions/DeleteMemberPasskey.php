@@ -2,8 +2,10 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Auth\SessionCredential;
 use App\Auth\SessionRevocation;
 use App\Models\Member;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Laravel\Passkeys\Actions\DeletePasskey;
@@ -23,6 +25,9 @@ class DeleteMemberPasskey
     {
         [$passkey, $fresh] = DB::transaction(function () use ($viewer, $passkeyId, $keep): array {
             $fresh = Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail();
+            if (! SessionCredential::stillHolds($keep, $fresh)) {
+                throw new AuthenticationException;
+            }
 
             $passkey = $fresh->passkeys()->whereKey($passkeyId)->lockForUpdate()->first();
             if ($passkey === null) {

@@ -4,8 +4,10 @@ namespace App\Features\Member\Actions;
 
 use App\Auth\Reauth\ReauthProof;
 use App\Auth\Reauth\VerifiesReauthProof;
+use App\Auth\SessionCredential;
 use App\Auth\SessionRevocation;
 use App\Models\Member;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
@@ -24,6 +26,9 @@ class DisableMemberMfa
     {
         [$fresh, $wasEnabled] = DB::transaction(function () use ($viewer, $proof, $keep): array {
             $fresh = Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail();
+            if (! SessionCredential::stillHolds($keep, $fresh)) {
+                throw new AuthenticationException;
+            }
 
             // Nothing to disable — don't revoke sessions over a no-op (stale tab double-submit).
             if (blank($fresh->two_factor_secret)) {

@@ -27,8 +27,8 @@ class IssueMcpToken
     /**
      * A caller that found the member itself passes a {@see MemberSelector}, so how it was named is
      * re-asked inside this transaction rather than trusted from a lookup that ran before it. A
-     * caller acting on a signed-in session passes it, and the mint is refused when that session's
-     * password is no longer the owner's on the locked row.
+     * caller acting on a signed-in session passes it, and the mint is refused when that session no
+     * longer holds the owner's locked row.
      *
      * @throws AiAccountActionException
      * @throws AuthenticationException

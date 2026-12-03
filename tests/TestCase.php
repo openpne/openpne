@@ -8,6 +8,7 @@ use App\Files\ImageCache;
 use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\SnsSettingKey;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
@@ -164,6 +165,17 @@ abstract class TestCase extends BaseTestCase
         $this->app->forgetInstance('session.store');
         $this->app->forgetInstance('redirect');
         $this->app->forgetScopedInstances();
+    }
+
+    /** The session as the door leaves it for the member: what SessionCredential compares on the locked row. */
+    protected function sessionHolding(Member $member): Session
+    {
+        $session = $this->app['session.store'];
+        $guard = Auth::guard('member');
+        $session->put($guard->generationKey(), (int) $member->fresh()?->session_generation);
+        $session->put('password_hash_member', $guard->hashPasswordForCookie((string) $member->fresh()?->getAuthPassword()));
+
+        return $session;
     }
 
     /** The framework's login writes it, so a session no request checked before a password change still fails auth.session. */

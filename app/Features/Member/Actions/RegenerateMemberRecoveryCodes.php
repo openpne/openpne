@@ -4,7 +4,10 @@ namespace App\Features\Member\Actions;
 
 use App\Auth\Reauth\ReauthProof;
 use App\Auth\Reauth\VerifiesReauthProof;
+use App\Auth\SessionCredential;
 use App\Models\Member;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -18,10 +21,13 @@ class RegenerateMemberRecoveryCodes
     use MintsRecoveryCodes, SyncsCallerInstance, VerifiesReauthProof;
 
     /** Returns the fingerprint of the codes it minted. */
-    public function __invoke(Member $viewer, ReauthProof $proof): string
+    public function __invoke(Member $viewer, ReauthProof $proof, Session $session): string
     {
-        [$fresh, $fingerprint] = DB::transaction(function () use ($viewer, $proof): array {
+        [$fresh, $fingerprint] = DB::transaction(function () use ($viewer, $proof, $session): array {
             $fresh = Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail();
+            if (! SessionCredential::stillHolds($session, $fresh)) {
+                throw new AuthenticationException;
+            }
 
             abort_unless($fresh->holdsSecondFactor(), 403);
 

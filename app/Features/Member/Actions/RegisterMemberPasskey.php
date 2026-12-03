@@ -2,8 +2,10 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Auth\SessionCredential;
 use App\Auth\SessionRevocation;
 use App\Models\Member;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -42,6 +44,10 @@ class RegisterMemberPasskey
             // An AI account has no session to reach here; the refusal is defense in depth, so a
             // credential-less row never gains a credential.
             abort_if($fresh->isAiAccount(), 403);
+
+            if (! SessionCredential::stillHolds($keep, $fresh)) {
+                throw new AuthenticationException;
+            }
 
             $firstFactor = ! $fresh->holdsSecondFactor();
             $passkey = ($this->store)($fresh, $name, $credential, $options);

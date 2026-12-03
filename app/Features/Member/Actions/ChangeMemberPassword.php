@@ -2,11 +2,13 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Auth\SessionCredential;
 use App\Auth\SessionRevocation;
 use App\Features\AiAccount\AiAccountTokens;
 use App\Features\AiAccount\MemberTokens;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -27,6 +29,9 @@ class ChangeMemberPassword
         $fresh = DB::transaction(function () use ($member, $hash, $keep): Member {
             // The member's row before the pending email change, the order an email-change request and confirmation take them in.
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
+            if ($keep !== null && ! SessionCredential::stillHolds($keep, $locked)) {
+                throw new AuthenticationException;
+            }
             $locked->forceFill(['password' => $hash])->save();
 
             SessionRevocation::revokeMember($locked, $keep);

@@ -2,8 +2,10 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Auth\SessionCredential;
 use App\Auth\SessionRevocation;
 use App\Models\Member;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -20,6 +22,9 @@ class ConfirmMemberMfa
     {
         [$fresh, $fingerprint] = DB::transaction(function () use ($viewer, $code, $keep): array {
             $fresh = Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail();
+            if (! SessionCredential::stillHolds($keep, $fresh)) {
+                throw new AuthenticationException;
+            }
             abort_if($fresh->hasEnabledTwoFactorAuthentication(), 403);
             abort_if(blank($fresh->two_factor_secret), 403);
 
