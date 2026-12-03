@@ -23,9 +23,10 @@ class ConfirmEmailChange
     public function __invoke(EmailChangeRequest $pending): ?Member
     {
         return DB::transaction(function () use ($pending): ?Member {
-            // The member's row before the pending one, the order a password change takes them in.
+            // The member's row before the pending one, the order a password change and an email-change request take them in.
             $member = Member::whereKey($pending->member_id)->lockForUpdate()->first();
-            $locked = $member === null ? null : EmailChangeRequest::where('token', $pending->token)->lockForUpdate()->first();
+            $locked = $member === null ? null : EmailChangeRequest::where('token', $pending->token)
+                ->where('member_id', $member->getKey())->lockForUpdate()->first();
             if ($locked === null) {
                 return null;
             }

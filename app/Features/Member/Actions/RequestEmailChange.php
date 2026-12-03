@@ -2,12 +2,16 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Auth\SessionCredential;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use App\Notifications\Member\EmailChangeConfirmationNotification;
 use App\Notifications\Member\EmailChangeNoticeNotification;
 use App\Rules\NewEmailAddress;
 use App\Support\SecurityLog;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Contracts\Session\Session;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -19,7 +23,8 @@ use InvalidArgumentException;
  */
 class RequestEmailChange
 {
-    public function __invoke(Member $member, string $newEmail): void
+    /** @throws AuthenticationException when the session no longer holds the locked member's credential */
+    public function __invoke(Member $member, string $newEmail, Session $session): void
     {
         $newEmail = Str::lower(Str::trim($newEmail));
         if (! NewEmailAddress::accepts($newEmail)) {
@@ -30,17 +35,25 @@ class RequestEmailChange
         // concurrent requests cannot race the unique index.
         $raw = Str::random(40);
         $rawCancel = Str::random(40);
-        EmailChangeRequest::upsert(
-            [[
-                'member_id' => $member->getKey(),
-                'new_email' => $newEmail,
-                'token' => hash('sha256', $raw),
-                'cancel_token' => hash('sha256', $rawCancel),
-                'created_at' => now(),
-            ]],
-            ['member_id'],
-            ['new_email', 'token', 'cancel_token', 'created_at'],
-        );
+        DB::transaction(function () use ($member, $newEmail, $session, $raw, $rawCancel): void {
+            // The link outlives the session, so a password change committed since the reauth refuses it here.
+            $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
+            if ($locked === null || $locked->is_login_rejected || ! SessionCredential::stillHolds($session, $locked)) {
+                throw new AuthenticationException;
+            }
+
+            EmailChangeRequest::upsert(
+                [[
+                    'member_id' => $locked->getKey(),
+                    'new_email' => $newEmail,
+                    'token' => hash('sha256', $raw),
+                    'cancel_token' => hash('sha256', $rawCancel),
+                    'created_at' => now(),
+                ]],
+                ['member_id'],
+                ['new_email', 'token', 'cancel_token', 'created_at'],
+            );
+        });
 
         // Logged before the fallible sends, and with the new address, which is the change's subject.
         SecurityLog::event('email.change_requested', [

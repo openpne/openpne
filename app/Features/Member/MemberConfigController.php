@@ -40,6 +40,7 @@ use App\Support\SecurityLog;
 use App\Support\Surface;
 use App\Support\SurfaceResolver;
 use App\Support\Visibility;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -249,7 +250,16 @@ class MemberConfigController extends Controller
     {
         $viewer = $this->viewer();
         $newEmail = (string) $request->validated('new_email');
-        $requestChange($viewer, $newEmail);
+
+        try {
+            $requestChange($viewer, $newEmail, $request->session());
+        } catch (AuthenticationException $e) {
+            // The session's password is not the member's any more: end it here, not on the next request.
+            Auth::guard('member')->logout();
+            $request->session()->invalidate();
+
+            throw $e;
+        }
 
         $params = SurfaceResolver::resolve($request, 'member') === SurfaceResolver::CLASSIC
             ? ['category' => MemberConfigCategory::Email->value]

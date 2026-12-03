@@ -22,12 +22,16 @@ final class SessionCredential
         $guard = Auth::getDefaultDriver();
         $signedInWith = $session->get('password_hash_'.$guard);
         $current = (string) $locked->getAuthPassword();
-
-        try {
-            $current = Auth::guard($guard)->hashPasswordForCookie($current);
-        } catch (BadMethodCallException) {
+        if (! is_string($signedInWith)) {
+            return false;
         }
 
-        return is_string($signedInWith) && hash_equals($signedInWith, $current);
+        // auth.session also takes the raw hash an older framework stored.
+        try {
+            return hash_equals(Auth::guard($guard)->hashPasswordForCookie($current), $signedInWith)
+                || hash_equals($current, $signedInWith);
+        } catch (BadMethodCallException) {
+            return hash_equals($current, $signedInWith);
+        }
     }
 }
