@@ -31,6 +31,8 @@ class LinkUrlTest extends TestCase
             'fragment' => ['https://example.com/a#section', 'https://example.com/a'],
             'idn host' => ['https://例え.テスト/a', 'https://xn--r8jz45g.xn--zckzah/a'],
             'percent-encoded idn host' => ['https://%E4%BE%8B.jp/a', 'https://xn--fsq.jp/a'],
+            // The raw branch's options, whose missing STD3 rules let the underscore through.
+            'percent-encoded idn host with an underscore' => ['https://%E4%BE%8B_a.jp/a', 'https://xn--_a-pt3c.jp/a'],
             // The same form resolve() returns, so a pasted literal and a page reference share a card.
             'ipv6 literal' => ['https://[2606:2800:0220:0001:0248:1893:25C8:1946]/a', 'https://[2606:2800:220:1:248:1893:25c8:1946]/a'],
 
@@ -77,7 +79,6 @@ class LinkUrlTest extends TestCase
             // Ports SafeHttpFetcher will not dial, so a card here could never be fetched.
             'non-default port' => ['https://example.com:8443/a'],
             'plain wrong port' => ['http://example.com:8080/a'],
-            // SafeHttpFetcher refuses a host still carrying a percent escape, so no card for it.
             'escaped letter in host' => ['https://%61.example/a'],
             'raw non-ascii beside an escaped letter' => ['https://例%61.jp/a'],
             'fullwidth percent sign in host' => ['https://％６１.example/a'],

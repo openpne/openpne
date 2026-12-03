@@ -481,6 +481,16 @@ class SafeHttpFetcherTest extends TestCase
         $this->assertSame(['xn--fsq.jp:443:93.184.216.34:443'], $this->sent[0]['options']['curl'][CURLOPT_CONNECT_TO]);
     }
 
+    public function test_a_percent_encoded_host_is_converted_with_the_options_the_raw_host_uses(): void
+    {
+        $this->resolves('xn--_a-pt3c.jp', ['93.184.216.34']);
+        $this->respondsWith(new Response(200, [], 'ok'));
+
+        $this->fetcher()->get('https://%E4%BE%8B_a.jp/', 1024);
+
+        $this->assertSame(['xn--_a-pt3c.jp'], $this->resolved);
+    }
+
     public function test_a_host_mixing_raw_and_percent_encoded_non_ascii_is_read_as_one_name(): void
     {
         $this->resolves('xn--fsqa.jp', ['93.184.216.34']);
