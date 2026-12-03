@@ -222,7 +222,7 @@ class FileBinMigrationTest extends TestCase
         $this->assertStringContainsString('file has 9 rows but file_bin has 2', $error);
         $this->assertStringContainsString('7 `file` row(s) have no `file_bin` row (id 1, 3, 4, 6, 7 and 2 more).', $error);
         $this->assertStringNotContainsString('have no `file` row', $error);
-        $this->assertStringContainsString('If OpenPNE 4 was used after an earlier run, it changed these rows: start again from a fresh database', $error);
+        $this->assertStringContainsString('If OpenPNE 4 was used since an earlier run on these same tables, it changed these rows: start again from a fresh database', $error);
         $this->assertStringContainsString('Otherwise restore a complete dump', $error);
     }
 
@@ -277,10 +277,23 @@ class FileBinMigrationTest extends TestCase
 
         $this->assertStringContainsString('file has 3 rows but file_bin has 2', $error);
         $this->assertStringContainsString('1 `op_file` row(s) have no `file_bin` row (id 99).', $error);
-        $this->assertStringContainsString('already moved into this database', $error);
-        $this->assertStringContainsString('start again from a fresh database (stages 1 and 2 of docs/upgrading-from-openpne3.md) instead of deleting rows.', $error);
+        $this->assertStringContainsString('The source has no file_bin, so this database\'s file_bin was checked', $error);
+        $this->assertStringContainsString('Start again from a fresh database (stages 1 and 2 of docs/upgrading-from-openpne3.md), with a dump that includes file_bin, instead of deleting rows.', $error);
         $this->assertStringNotContainsString('restore a complete dump', $error);
         $this->assertStringNotContainsString('delete the unpaired', $error);
+    }
+
+    public function test_preflight_on_a_prefixed_source_without_file_bin_asks_for_a_dump_that_has_it(): void
+    {
+        // migrate leaves an empty app file_bin, so this lands in the arm for already-moved bytes, not the one for no table.
+        $this->createOp3File('`op_file`');
+        $this->seedFile('`op_file`', 1, 'a');
+
+        $error = (new FileBinMigration)->preflight('op_', null)[0] ?? null;
+
+        $this->assertStringContainsString('file has 1 rows but file_bin has 0', $error);
+        $this->assertStringContainsString('The source has no file_bin', $error);
+        $this->assertStringContainsString('with a dump that includes file_bin', $error);
     }
 
     public function test_preflight_without_any_file_bin_table_says_so(): void

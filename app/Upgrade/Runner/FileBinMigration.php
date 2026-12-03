@@ -77,8 +77,8 @@ final class FileBinMigration implements Phase
 
             $errors[] = $error.match (true) {
                 $binTable === null => ' No file_bin table holds the bytes: restore the dump\'s file_bin and re-run.',
-                $sourcePresent => ' If OpenPNE 4 was used after an earlier run, it changed these rows: start again from a fresh database (stages 1 and 2 of docs/upgrading-from-openpne3.md) instead of deleting any. Otherwise restore a complete dump (one cut short inside file_bin looks like this), or delete the unpaired rows in the source and re-run.',
-                default => ' The bytes were already moved into this database\'s file_bin, where OpenPNE 4 adds and deletes files too: start again from a fresh database (stages 1 and 2 of docs/upgrading-from-openpne3.md) instead of deleting rows.',
+                $sourcePresent => ' If OpenPNE 4 was used since an earlier run on these same tables, it changed these rows: start again from a fresh database (stages 1 and 2 of docs/upgrading-from-openpne3.md) instead of deleting any. Otherwise restore a complete dump (one cut short inside file_bin looks like this), or delete the unpaired rows in the source and re-run.',
+                default => ' The source has no file_bin, so this database\'s file_bin was checked: an earlier run moves the bytes there, and OpenPNE 4 adds and deletes files in it. Start again from a fresh database (stages 1 and 2 of docs/upgrading-from-openpne3.md), with a dump that includes file_bin, instead of deleting rows.',
             };
         }
 
