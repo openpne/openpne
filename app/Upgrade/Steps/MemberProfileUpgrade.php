@@ -79,7 +79,7 @@ class MemberProfileUpgrade extends UpgradeStep
         $root = '`member_profile`.`tree_key` = `member_profile`.`id`';
         $rootOrLegacy = '(`member_profile`.`tree_key` IS NULL OR '.$root.')';
         $shownSingle = $this->isShownOrNoneShown('(`o`.`tree_key` IS NULL OR `o`.`tree_key` = `o`.`id`)');
-        $shownDate = $this->isShownOrNoneShown('`o`.`tree_key` = `o`.`id`');
+        $shownAmongRoots = $this->isShownOrNoneShown('`o`.`tree_key` = `o`.`id`');
         $shownRoot = $this->isShownOrNoneShown(
             '`o`.`tree_key` = `o`.`id`',
             '`member_profile`.`tree_key`',
@@ -93,9 +93,9 @@ class MemberProfileUpgrade extends UpgradeStep
             // checkbox child (carries the chosen option)
             "OR (`member_profile`.`tree_key` IS NOT NULL AND NOT ($root) AND `member_profile`.`profile_option_id` IS NOT NULL AND $shownRoot AND $ft = 'checkbox')",
             // checkbox root with no choice: a row carrying only the visibility
-            "OR ($root AND `member_profile`.`level` = 0 AND `member_profile`.`profile_option_id` IS NULL AND $ft = 'checkbox' AND {$this->profileEditsVisibility()} = 1 AND $shownDate AND {$this->hasNoChoice()})",
+            "OR ($root AND `member_profile`.`level` = 0 AND `member_profile`.`profile_option_id` IS NULL AND $ft = 'checkbox' AND {$this->profileEditsVisibility()} = 1 AND $shownAmongRoots AND {$this->hasNoChoice()})",
             // custom (non-preset) date root — value composed from its children
-            "OR ($root AND $shownDate AND $ft = 'date' AND $name NOT LIKE 'op_preset_%')",
+            "OR ($root AND $shownAmongRoots AND $ft = 'date' AND $name NOT LIKE 'op_preset_%')",
             ')',
         ]);
     }

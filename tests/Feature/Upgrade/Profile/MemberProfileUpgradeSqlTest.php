@@ -83,17 +83,17 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
 
     public function test_checkbox_keeps_children_drops_root_and_inherits_root_flag(): void
     {
-        $this->seedProfile(4, 'custom_cb', 'checkbox');
+        $this->seedProfile(4, 'custom_cb', 'checkbox', ['is_edit_public_flag' => 1]);
         $this->seedProfileOption(60, 4);
         $this->seedProfileOption(61, 4);
         // Root: no option, empty value, flag set (OpenPNE 3 stores the flag on the root only).
-        $this->seedMemberProfile(400, 4, ['value' => '', 'public_flag' => 2, 'tree_key' => 400, 'lft' => 1]);
-        $this->seedMemberProfile(401, 4, ['value' => '', 'profile_option_id' => 60, 'public_flag' => null, 'tree_key' => 400, 'lft' => 2]);
-        $this->seedMemberProfile(402, 4, ['value' => '', 'profile_option_id' => 61, 'public_flag' => null, 'tree_key' => 400, 'lft' => 3]);
+        $this->seedMemberProfile(400, 4, ['value' => '', 'public_flag' => 2, 'tree_key' => 400, 'lft' => 1, 'level' => 0]);
+        $this->seedMemberProfile(401, 4, ['value' => '', 'profile_option_id' => 60, 'public_flag' => null, 'tree_key' => 400, 'lft' => 2, 'level' => 1]);
+        $this->seedMemberProfile(402, 4, ['value' => '', 'profile_option_id' => 61, 'public_flag' => null, 'tree_key' => 400, 'lft' => 3, 'level' => 1]);
 
         $this->runUpgrade();
 
-        $this->assertDatabaseMissing('member_profiles', ['id' => 400]); // structural root dropped
+        $this->assertDatabaseMissing('member_profiles', ['id' => 400]); // a root with choices is dropped
         $this->assertDatabaseHas('member_profiles', ['id' => 401, 'profile_option_id' => 60, 'visibility' => 2]); // friend → Friends, inherited from root
         $this->assertDatabaseHas('member_profiles', ['id' => 402, 'profile_option_id' => 61, 'visibility' => 2]);
     }
@@ -415,6 +415,27 @@ class MemberProfileUpgradeSqlTest extends UpgradeSqlTestCase
         $this->runUpgrade();
 
         $this->assertSame([[3502, 350, Visibility::Private]], $this->movedRows(35));
+    }
+
+    public function test_a_child_without_a_choice_does_not_keep_its_root_behind(): void
+    {
+        $this->seedCheckboxRoots(37, [3700 => 3], level: 0);
+        $this->seedMemberProfile(3701, 37, ['tree_key' => 3700, 'lft' => 2, 'level' => 1]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([[3700, null, Visibility::Private]], $this->movedRows(37));
+    }
+
+    public function test_a_legacy_row_no_arm_moves_does_not_displace_a_childless_checkbox_root(): void
+    {
+        $this->seedCheckboxRoots(38, [], level: 0);
+        $this->seedMemberProfile(3800, 38, ['level' => 0]);
+        $this->seedMemberProfile(3801, 38, ['public_flag' => 3, 'tree_key' => 3801, 'lft' => 1, 'level' => 0]);
+
+        $this->runUpgrade();
+
+        $this->assertSame([[3801, null, Visibility::Private]], $this->movedRows(38));
     }
 
     /** @return array<string, array{array<string, mixed>}> */
