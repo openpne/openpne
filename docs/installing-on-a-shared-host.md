@@ -313,8 +313,8 @@ php artisan up
   in the control panel.
 - **A command stops with `Killed`**: the host limits how long one may run. Run it again with `nice`
   in front (`nice php artisan openpne:setup`); setup goes on from where it stopped.
-- **Setup says creating the tables failed**: put right the cause it shows first and run it again.
-  Only where it stops at the same place again, do as it says to start over.
+- **Setup says setting up the database failed**: put right the cause it shows first and run it
+  again. Only where it stops at the same place again, do as it says to start over.
 - **Memory or upload sizes too small**: set them in the host's PHP settings (the `php.ini` settings
   of its control panel, where it has them). Where `memory_limit` cannot go above 128M, keep
   `OPENPNE_IMAGE_MAX_SOURCE_PIXELS` at most what `openpne:check` states. Setup runs itself again after writing `.env`, which a
