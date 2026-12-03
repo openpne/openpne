@@ -26,11 +26,15 @@ final class InternalUrl
         public ?int $groupId = null,
     ) {}
 
-    /** How $normalizedUrl relates to this site. Takes the output of {@see LinkUrl::normalize()}. */
+    /**
+     * How $normalizedUrl relates to this site, normalised again here because a row stored before a
+     * change to {@see LinkUrl::normalize()} carries the older spelling
+     * (docs/internals/link-cards.md, "Rows written before this existed").
+     */
     public static function of(string $normalizedUrl): self
     {
         $base = self::selfBase();
-        $parts = parse_url($normalizedUrl);
+        $parts = parse_url(LinkUrl::normalize($normalizedUrl) ?? $normalizedUrl);
 
         if ($base === null || $parts === false || ! isset($parts['host'])) {
             return new self(false, null, null);

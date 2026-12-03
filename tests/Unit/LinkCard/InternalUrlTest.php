@@ -59,6 +59,17 @@ class InternalUrlTest extends TestCase
         }
     }
 
+    public function test_a_stored_percent_encoded_spelling_of_our_host_is_ours(): void
+    {
+        config(['app.url' => 'https://例.jp']);
+
+        $link = InternalUrl::of('https://%e4%be%8b.jp/diary/7');
+
+        $this->assertTrue($link->isSelfHosted);
+        $this->assertSame(InternalCardTarget::Diary, $link->target);
+        $this->assertSame(7, $link->recordId);
+    }
+
     public function test_the_scheme_does_not_decide_whose_host_it_is(): void
     {
         // http and https of this site are the same server, and requesting one because the other is

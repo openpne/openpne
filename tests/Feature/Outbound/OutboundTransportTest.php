@@ -171,13 +171,15 @@ class OutboundTransportTest extends TestCase
         ];
     }
 
-    /** The pin to a closed loopback port keeps the request off the network if an update stops refusing it. */
+    /** The pin to a closed loopback port and the empty proxy keep the request off the network if an update stops refusing it. */
     public function test_the_curl_handler_refuses_a_host_carrying_a_percent_escape(): void
     {
         $this->expectException(RequestException::class);
+        $this->expectExceptionMessage('percent escape');
 
         (new CurlHandler)(new Request('GET', 'http://%61.invalid/'), [
             'curl' => [CURLOPT_CONNECT_TO => ['::127.0.0.1:9']],
+            RequestOptions::PROXY => '',
             RequestOptions::CONNECT_TIMEOUT => 1,
             RequestOptions::TIMEOUT => 1,
         ]);

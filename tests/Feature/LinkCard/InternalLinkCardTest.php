@@ -288,6 +288,36 @@ class InternalLinkCardTest extends TestCase
         $this->assertSame([], $this->outboundRequests, 'The app requested one of its own pages.');
     }
 
+    public function test_the_fetch_job_converts_a_row_of_ours_stored_under_a_percent_encoded_host(): void
+    {
+        // The spelling LinkUrl::normalize() stored before it converted a percent-encoded host.
+        config(['app.url' => 'https://例.jp']);
+        $this->resolvesTo('xn--fsq.jp', ['93.184.216.34']);
+        $card = $this->fetchedCard('https://%e4%be%8b.jp/diary/'.$this->target->id);
+
+        $this->runFetch($card);
+
+        $this->assertSame(LinkCardStatus::Internal, $card->fresh()->status);
+        $this->assertSame($this->target->id, $card->fresh()->internal_record_id);
+        $this->assertSame([], $this->outboundRequests, 'The app requested one of its own pages.');
+    }
+
+    public function test_opening_a_page_repairs_a_row_of_ours_stored_under_a_percent_encoded_host(): void
+    {
+        config(['app.url' => 'https://例.jp']);
+        $this->app->instance(SafeHttpFetcher::class, $this->fakeFetcher());
+        $this->resolvesTo('xn--fsq.jp', ['93.184.216.34']);
+        $url = 'https://%e4%be%8b.jp/diary/'.$this->target->id;
+        $card = $this->fetchedCard($url);
+        $diary = $this->bodyLinking($url);
+        $diary->forceFill(['link_card_id' => $card->id, 'link_card_synced_at' => CarbonImmutable::now()])->save();
+
+        $this->actingAs($this->author)->get("/diary/{$diary->id}")->assertOk()->assertSee('The diary being linked');
+
+        $this->assertSame(LinkCardStatus::Internal, $card->fresh()->status);
+        $this->assertSame([], $this->outboundRequests);
+    }
+
     public function test_a_url_of_ours_that_resolves_to_nothing_is_converted_without_a_pointer(): void
     {
         $card = $this->fetchedCard('https://sns.example.com/diary');
