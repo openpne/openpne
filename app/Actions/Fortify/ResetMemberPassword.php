@@ -2,13 +2,9 @@
 
 namespace App\Actions\Fortify;
 
-use App\Auth\SessionRevocation;
-use App\Features\AiAccount\AiAccountTokens;
-use App\Features\AiAccount\MemberTokens;
-use App\Models\EmailChangeRequest;
+use App\Features\Member\Actions\ChangeMemberPassword;
 use App\Models\Member;
 use App\Notifications\Member\PasswordChangedNotification;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\ResetsUserPasswords;
@@ -16,6 +12,8 @@ use Laravel\Fortify\Contracts\ResetsUserPasswords;
 class ResetMemberPassword implements ResetsUserPasswords
 {
     use PasswordValidationRules;
+
+    public function __construct(private readonly ChangeMemberPassword $change) {}
 
     /**
      * Validate and reset the member's forgotten password.
@@ -33,18 +31,7 @@ class ResetMemberPassword implements ResetsUserPasswords
         ])->validate();
 
         // A reset answers a possible compromise, so every session is purged with none exempted.
-        $member->forceFill(['password' => Hash::make($input['password'])])->save();
-
-        SessionRevocation::purgeMemberSessions((int) $member->getAuthIdentifier());
-
-        // An owned AI account's tokens are a foothold this member minted, so a reset revokes them too
-        // rather than leaving them for the owner to notice.
-        AiAccountTokens::revokeOwnedBy($member);
-        MemberTokens::revokeOAuth($member);
-
-        // A reset answers a possible compromise, so void any pending email change too: otherwise an
-        // attacker who requested one before the reset still holds a live confirmation token.
-        EmailChangeRequest::where('member_id', $member->getKey())->delete();
+        ($this->change)($member, $input['password'], purgeSessions: true);
 
         // Security alert to the member's own address (takeover detection), the same as an in-session change.
         $member->notify(new PasswordChangedNotification($member->locale ?? app()->getLocale()));

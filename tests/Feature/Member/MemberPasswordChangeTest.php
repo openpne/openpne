@@ -79,8 +79,6 @@ class MemberPasswordChangeTest extends TestCase
 
     public function test_the_current_session_survives_a_password_change(): void
     {
-        // logoutOtherDevices re-syncs the current session's stored hash, so the acting session stays
-        // authenticated.
         $member = Member::factory()->create();
         $this->actingAs($member);
 
@@ -90,6 +88,8 @@ class MemberPasswordChangeTest extends TestCase
             'password_confirmation' => 'new-secret-pass',
         ])->assertRedirect(route('member.config', ['category' => 'password']));
 
+        // The next request reads the row afresh, which the acting instance would otherwise mask.
+        $member->refresh();
         $this->get('/member/config')->assertOk();
     }
 

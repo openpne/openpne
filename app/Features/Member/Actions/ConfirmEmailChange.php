@@ -2,10 +2,11 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Auth\SessionRevocation;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use App\Rules\NewEmailAddress;
-use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 
@@ -15,14 +16,17 @@ use Illuminate\Support\Facades\Password;
  *
  * @return Member|null null when the pending change was voided before commit
  *
- * @throws QueryException
+ * @throws UniqueConstraintViolationException
  */
 class ConfirmEmailChange
 {
     public function __invoke(EmailChangeRequest $pending): ?Member
     {
         return DB::transaction(function () use ($pending): ?Member {
-            $locked = EmailChangeRequest::where('token', $pending->token)->lockForUpdate()->first();
+            // The member's row before the pending one, the order a password change and an email-change request take them in.
+            $member = Member::whereKey($pending->member_id)->lockForUpdate()->first();
+            $locked = $member === null ? null : EmailChangeRequest::where('token', $pending->token)
+                ->where('member_id', $member->getKey())->lockForUpdate()->first();
             if ($locked === null) {
                 return null;
             }
@@ -33,14 +37,16 @@ class ConfirmEmailChange
                 return null;
             }
 
-            $member = Member::whereKey($locked->member_id)->lockForUpdate()->firstOrFail();
-
             // Keyed by the address, so it is voided before the swap (docs/internals/text-comparison.md, "Identifiers").
             Password::broker(config('fortify.passwords'))->deleteToken($member);
 
             $member->forceFill(['email' => $locked->new_email])->save();
 
             $locked->delete();
+
+            // An email change does not rotate the password hash, so evicting the member's other
+            // sessions assumes the database session driver.
+            SessionRevocation::revokeMember($member);
 
             return $member;
         });

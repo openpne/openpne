@@ -195,7 +195,7 @@ class NewEmailAddressTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         try {
-            app(RequestEmailChange::class)(Member::factory()->create(), 'たろう@example.com');
+            app(RequestEmailChange::class)(Member::factory()->create(), 'たろう@example.com', session()->driver());
         } finally {
             $this->assertDatabaseCount('email_change_requests', 0);
             Notification::assertNothingSent();

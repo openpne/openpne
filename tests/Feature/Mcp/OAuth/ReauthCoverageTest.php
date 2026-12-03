@@ -268,8 +268,14 @@ class ReauthCoverageTest extends OAuthTestCase
 
         [$method, $uri, $form] = $this->operation($key, $member);
         PasskeyProof::issue(app('session.store'), $member, $purpose);
-        $this->{$method}($uri, $form + $code)->assertSessionHasNoErrors()->assertRedirect();
+        $response = $this->{$method}($uri, $form + $code)->assertSessionHasNoErrors()->assertRedirect();
         $this->assertNull(session(PasskeyProof::SLOT));
+        // The Action rechecks the session's credential after the form request passed.
+        if ($key === 'email change') {
+            $response->assertRedirectContains('/member/config');
+            $this->assertDatabaseHas('email_change_requests', ['member_id' => $member->getKey()]);
+            $this->assertAuthenticatedAs($member, 'member');
+        }
     }
 
     #[DataProvider('windowedOperations')]

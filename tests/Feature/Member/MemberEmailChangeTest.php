@@ -2,14 +2,19 @@
 
 namespace Tests\Feature\Member;
 
+use App\Auth\Reauth\PasskeyProof;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Features\Member\Actions\ConfirmEmailChange;
+use App\Features\Member\Actions\RequestEmailChange;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use App\Notifications\Member\EmailChangeConfirmationNotification;
 use App\Notifications\Member\EmailChangeNoticeNotification;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\TestCase;
 
@@ -58,6 +63,146 @@ class MemberEmailChangeTest extends TestCase
             fn (EmailChangeNoticeNotification $n, $channels, $notifiable): bool => ($notifiable->routes['mail'] ?? null) === $old
                 && hash('sha256', $n->rawCancelToken) === $row->cancel_token,
         );
+    }
+
+    /** @return array<string, array{array<string, mixed>}> */
+    public static function changesSinceTheDoor(): array
+    {
+        return [
+            'password changed' => [['password' => 'changed-elsewhere']],
+            'login rejected' => [['is_login_rejected' => true]],
+        ];
+    }
+
+    /** @param  array<string, mixed>  $change */
+    #[DataProvider('changesSinceTheDoor')]
+    public function test_a_request_that_passed_the_door_before_a_credential_change_stores_nothing(array $change): void
+    {
+        Notification::fake();
+        $member = Member::factory()->create();
+        // Lands after auth.session and the reauth let the request in, and before the row is locked.
+        $this->app->bind(RequestEmailChange::class, fn () => new class($change) extends RequestEmailChange
+        {
+            /** @param  array<string, mixed>  $change */
+            public function __construct(private readonly array $change) {}
+
+            public function __invoke(Member $member, string $newEmail, Session $session): void
+            {
+                $values = $this->change;
+                if (isset($values['password'])) {
+                    $values['password'] = bcrypt($values['password']);
+                }
+                Member::whereKey($member->getKey())->update($values);
+
+                parent::__invoke($member, $newEmail, $session);
+            }
+        });
+
+        $this->actingAs($member)->post('/member/config/email', [
+            'current_password' => 'password',
+            'new_email' => 'new@example.com',
+        ])->assertRedirect(route('login'));
+
+        $this->assertDatabaseCount('email_change_requests', 0);
+        $this->assertGuest('member');
+        Notification::assertNothingSent();
+    }
+
+    public function test_a_request_with_the_new_password_after_a_change_is_stored(): void
+    {
+        Notification::fake();
+        $member = Member::factory()->create();
+        $this->actingAs($member)->post('/member/config/password', [
+            'current_password' => 'password',
+            'password' => 'a-fresh-strong-password',
+            'password_confirmation' => 'a-fresh-strong-password',
+        ])->assertRedirect();
+
+        $this->post('/member/config/email', [
+            'current_password' => 'a-fresh-strong-password',
+            'new_email' => 'new@example.com',
+        ])->assertRedirect(route('member.config', ['category' => 'email']));
+
+        $this->assertDatabaseHas('email_change_requests', ['member_id' => $member->id, 'new_email' => 'new@example.com']);
+    }
+
+    public function test_a_passwordless_member_requests_after_a_passkey_proof(): void
+    {
+        Notification::fake();
+        $member = Member::factory()->create();
+        DB::table('members')->where('id', $member->getKey())->update(['password' => null]);
+        $member = $member->fresh();
+
+        $this->actingAs($member);
+        PasskeyProof::issue(app('session.store'), $member, ReauthPurpose::EmailChange);
+        $this->post('/member/config/email', ['new_email' => 'new@example.com'])
+            ->assertRedirect(route('member.config', ['category' => 'email']));
+
+        $this->assertDatabaseHas('email_change_requests', ['member_id' => $member->id, 'new_email' => 'new@example.com']);
+        $this->assertAuthenticatedAs($member, 'member');
+        Notification::assertSentOnDemand(EmailChangeNoticeNotification::class);
+    }
+
+    public function test_a_passwordless_member_given_a_password_since_the_door_stores_nothing(): void
+    {
+        Notification::fake();
+        $member = Member::factory()->create();
+        DB::table('members')->where('id', $member->getKey())->update(['password' => null]);
+        $member = $member->fresh();
+        $this->app->bind(RequestEmailChange::class, fn () => new class extends RequestEmailChange
+        {
+            public function __invoke(Member $member, string $newEmail, Session $session): void
+            {
+                Member::whereKey($member->getKey())->update(['password' => bcrypt('set-elsewhere')]);
+
+                parent::__invoke($member, $newEmail, $session);
+            }
+        });
+
+        $this->actingAs($member);
+        PasskeyProof::issue(app('session.store'), $member, ReauthPurpose::EmailChange);
+        $this->post('/member/config/email', ['new_email' => 'new@example.com'])->assertRedirect(route('login'));
+
+        $this->assertDatabaseCount('email_change_requests', 0);
+        $this->assertGuest('member');
+    }
+
+    public function test_the_notice_goes_to_the_address_on_the_locked_row(): void
+    {
+        Notification::fake();
+        $member = Member::factory()->create(['email' => 'before@example.com']);
+        // A confirmation committed between the door and the lock moved the address.
+        $this->app->bind(RequestEmailChange::class, fn () => new class extends RequestEmailChange
+        {
+            public function __invoke(Member $member, string $newEmail, Session $session): void
+            {
+                Member::whereKey($member->getKey())->update(['email' => 'moved@example.com']);
+
+                parent::__invoke($member, $newEmail, $session);
+            }
+        });
+
+        $this->actingAs($member)->post('/member/config/email', [
+            'current_password' => 'password',
+            'new_email' => 'new@example.com',
+        ])->assertRedirect(route('member.config', ['category' => 'email']));
+
+        Notification::assertSentOnDemand(
+            EmailChangeNoticeNotification::class,
+            fn ($n, $channels, $notifiable): bool => ($notifiable->routes['mail'] ?? null) === 'moved@example.com',
+        );
+    }
+
+    public function test_a_session_holding_the_raw_password_hash_still_requests(): void
+    {
+        Notification::fake();
+        $member = Member::factory()->create();
+
+        $this->actingAs($member)->withSession(['password_hash_member' => (string) $member->getAuthPassword()])
+            ->post('/member/config/email', ['current_password' => 'password', 'new_email' => 'new@example.com'])
+            ->assertRedirect(route('member.config', ['category' => 'email']));
+
+        $this->assertDatabaseHas('email_change_requests', ['member_id' => $member->id]);
     }
 
     public function test_requesting_an_email_change_rejects_a_wrong_password(): void
