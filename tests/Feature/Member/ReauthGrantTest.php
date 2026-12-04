@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Member;
 
+use App\Auth\Reauth\ReauthGrantRefused;
 use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthLogin;
 use App\Auth\Reauth\ReauthPurpose;
@@ -230,6 +231,19 @@ class ReauthGrantTest extends TestCase
 
         $this->assertFalse(DB::transaction(fn (): bool => ReauthLogin::holds($session, Member::whereKey($member->getKey())->lockForUpdate()->sole())));
         $this->assertSame(0, ReauthGrant::whereKey($grant)->count());
+    }
+
+    public function test_the_claim_refuses_a_login_past_its_absolute_lifetime_where_nothing_else_stopped_the_request(): void
+    {
+        $member = Member::factory()->create();
+        $this->logInMember($member);
+        $session = session()->driver();
+        $session->put(Auth::guard('member')->signedInAtKey(), now()->getTimestamp() - (int) Auth::guard('member')->absoluteMinutes() * 60 + 30);
+        $grant = $this->grantFor($member, ReauthPurpose::EmailChange);
+        $this->travel(31)->seconds();
+
+        $this->expectException(ReauthGrantRefused::class);
+        DB::transaction(fn () => ReauthGrants::claim($session, Member::whereKey($member->getKey())->lockForUpdate()->sole(), ReauthPurpose::EmailChange, null, $grant));
     }
 
     public function test_housekeeping_prunes_only_what_has_expired(): void

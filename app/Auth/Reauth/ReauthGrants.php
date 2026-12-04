@@ -113,7 +113,7 @@ final class ReauthGrants
 
         $now = now()->getTimestamp();
         $query = ReauthGrant::query()
-            ->where('id', $held)->where('id', (string) $formId)
+            ->where('id', $held)
             ->where('member_id', $locked->getKey())
             ->where('purpose', $purpose->value)
             ->where('login_key', ReauthLogin::digest($identifier))
