@@ -37,8 +37,8 @@ final class ReauthGrants
     }
 
     /**
-     * Call inside the transaction that locked `$locked` and verified the proof. Revokes the purpose's
-     * earlier unused grants, so only the latest check counts.
+     * Call inside the transaction that locked `$locked` and verified the proof. That lock must precede
+     * the transaction's first plain read: on MySQL an earlier snapshot hides a grant issued meanwhile, which then stays live.
      */
     public static function issue(Session $session, Member $locked, ReauthPurpose $purpose, ?string $subject): ReauthGrant
     {
