@@ -59,7 +59,7 @@ class ReauthGrantPasskeyTest extends TestCase
         $this->logInMember($this->member);
         $options = $this->ceremonyOptions('email-change');
         $this->assertNull(session(ReauthPasskeyController::OPTIONS_SLOT));
-        $this->assertSame(ReauthPasskeyController::GRANT_SHAPE, session(ReauthPasskeyController::GRANT_SLOT.'.v'));
+        $this->assertSame(ReauthPasskeyController::SLOT_SHAPE, session(ReauthPasskeyController::GRANT_SLOT.'.v'));
         $id = str_repeat('a', 40);
         $login = ReauthLogin::identifier(session()->driver());
 
@@ -93,7 +93,7 @@ class ReauthGrantPasskeyTest extends TestCase
     public function test_options_from_the_proof_slot_never_issue_a_grant_for_a_purpose_on_grants(): void
     {
         $this->logInMember($this->member);
-        $options = $this->ceremonyOptions('ai-account-delete');
+        $options = $this->ceremonyOptions('mfa-recovery-codes');
         $this->withSession([ReauthPasskeyController::OPTIONS_SLOT => ['purpose' => 'email-change'] + session(ReauthPasskeyController::OPTIONS_SLOT)]);
 
         $this->verify($options)->assertUnprocessable();
@@ -106,22 +106,32 @@ class ReauthGrantPasskeyTest extends TestCase
     {
         $this->logInMember($this->member);
         $options = $this->ceremonyOptions('email-change');
-        $this->withSession([ReauthPasskeyController::GRANT_SLOT => ['v' => ReauthPasskeyController::GRANT_SHAPE + 1] + session(ReauthPasskeyController::GRANT_SLOT)]);
+        $this->withSession([ReauthPasskeyController::GRANT_SLOT => ['v' => ReauthPasskeyController::SLOT_SHAPE + 1] + session(ReauthPasskeyController::GRANT_SLOT)]);
 
         $this->verify($options)->assertUnprocessable();
         $this->assertSame(0, ReauthGrant::count());
     }
 
+    public function test_an_operation_slot_from_before_its_shape_proves_nothing(): void
+    {
+        $this->logInMember($this->member);
+        $options = $this->ceremonyOptions('mfa-recovery-codes');
+        $this->withSession([ReauthPasskeyController::OPTIONS_SLOT => array_diff_key(session(ReauthPasskeyController::OPTIONS_SLOT), array_flip(['v', 'member', 'login', 'subject']))]);
+
+        $this->verify($options)->assertUnprocessable();
+        $this->assertNull(session(PasskeyProof::SLOT));
+    }
+
     public function test_the_slot_answered_is_the_one_whose_challenge_was_signed(): void
     {
         $this->logInMember($this->member);
-        $proofOptions = $this->ceremonyOptions('ai-account-delete');
+        $proofOptions = $this->ceremonyOptions('mfa-recovery-codes');
         $proofSlot = session(ReauthPasskeyController::OPTIONS_SLOT);
         $this->ceremonyOptions('email-change');
         // A request that began before the second options wrote the first slot back.
         $this->withSession([ReauthPasskeyController::OPTIONS_SLOT => $proofSlot]);
 
-        $this->verify($proofOptions)->assertOk()->assertJsonPath('purpose', 'ai-account-delete');
+        $this->verify($proofOptions)->assertOk()->assertJsonPath('purpose', 'mfa-recovery-codes');
 
         $this->assertSame(0, ReauthGrant::count());
         $this->assertNull(session(ReauthPasskeyController::GRANT_SLOT));

@@ -1,11 +1,10 @@
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { type ReactNode, useState } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { Avatar } from '@/components/avatar';
 import { Card } from '@/components/card';
 import { useConfirm } from '@/components/confirm-dialog';
 import { ActionLink } from '@/components/ui/action-link';
-import { REAUTH_DATA, ReauthFields } from '@/components/reauth-fields';
 import { Button } from '@/components/ui/button';
 import { DangerLink } from '@/components/ui/danger-link';
 import { FormActions, FormSection, RadioCardGroup } from '@/components/ui/field';
@@ -43,7 +42,7 @@ interface ConfigForm {
     // Absent for a member the site neither offers AI accounts to nor has given one already.
     ai?: { count: number };
     // Absent while nothing is connected over OAuth.
-    connections?: { items: Connection[]; requiresPassword: boolean };
+    connections?: { items: Connection[] };
     // Absent under modern_only and classic_only — the picker is only served while both surfaces are.
     surface?: { value: string; description: string; options: Option[] };
     // Absent while the image processor drops frames (GD): nothing animates for the switch to stop.
@@ -121,7 +120,6 @@ export default function MemberConfig() {
     const locale = useForm({ locale: form.locale.value });
     const surface = useForm({ preferred_surface: form.surface?.value ?? '' });
     const autoplay = useForm({ autoplay_animations: form.autoplayAnimations?.value ?? '' });
-    const connection = useForm(REAUTH_DATA);
     const confirm = useConfirm();
     const { absolute } = useDateFormat();
     const [ending, setEnding] = useState<string | null>(null);
@@ -134,10 +132,9 @@ export default function MemberConfig() {
                 danger: true,
             })
         ) {
-            connection.post(`/member/config/connections/${c.client}/${c.subject}/delete`, {
+            router.post(`/member/config/connections/${c.client}/${c.subject}/delete`, {}, {
                 preserveScroll: true,
                 onStart: () => setEnding(`${c.client}:${c.subject}`),
-                onSuccess: () => connection.reset(),
                 onFinish: () => setEnding(null),
             });
         }
@@ -444,22 +441,6 @@ export default function MemberConfig() {
                             />
                         </GroupItem>
                     ))}
-                    {form.connections.requiresPassword && (
-                        <GroupItem>
-                            <div className="space-y-4">
-                                <ReauthFields
-                                    idPrefix="connection"
-                                    purpose="oauth-connection-revoke"
-                                    data={connection.data}
-                                    errors={connection.errors}
-                                    onChange={(field, value) => connection.setData(field, value)}
-                                    onResetSecondFactor={() => connection.resetAndClearErrors('code', 'recovery_code')}
-                                    onProved={() => connection.clearErrors('current_password')}
-                                    passwordHelp={t('Ending a connection asks for your password.')}
-                                />
-                            </div>
-                        </GroupItem>
-                    )}
                 </SettingsGroup>
             )}
 

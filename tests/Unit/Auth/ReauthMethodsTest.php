@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Auth;
 
 use App\Auth\Reauth\ReauthMethods;
+use App\Auth\Reauth\ReauthPurpose;
 use PHPUnit\Framework\TestCase;
 
 class ReauthMethodsTest extends TestCase
@@ -14,9 +15,10 @@ class ReauthMethodsTest extends TestCase
     {
         $table = json_decode((string) file_get_contents(dirname(__DIR__, 3).'/resources/js/lib/reauth-methods.table.json'), true, flags: JSON_THROW_ON_ERROR);
 
-        $this->assertCount(24, $table);
-        foreach ($table as ['state' => $state, 'methods' => $methods]) {
-            $this->assertSame($methods, ReauthMethods::usable($state), json_encode($state, JSON_THROW_ON_ERROR));
+        $this->assertCount(48, $table);
+        foreach ($table as $row) {
+            $purpose = isset($row['purpose']) ? ReauthPurpose::from($row['purpose']) : null;
+            $this->assertSame($row['methods'], ReauthMethods::usable($row['state'], $purpose), json_encode($row, JSON_THROW_ON_ERROR));
         }
     }
 }

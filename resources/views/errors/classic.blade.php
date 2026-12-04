@@ -12,7 +12,11 @@
      and no plugin CSS even when the URL that failed belongs to a plugin's module. --}}
 @php($layout = 'C')
 @php($suppressPluginCss = true)
-@php($message = $status === 419 ? __('CSRF attack detected.') : __("You can't access this page."))
+@php($message = match (true) {
+    $status === 419 => __('CSRF attack detected.'),
+    $gone ?? false => __('This has already been deleted.'),
+    default => __("You can't access this page."),
+})
 
 @section('title', $message)
 

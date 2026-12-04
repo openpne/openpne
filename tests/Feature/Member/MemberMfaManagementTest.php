@@ -102,24 +102,20 @@ class MemberMfaManagementTest extends TestCase
         $this->assertSame($secret, $member->fresh()->two_factor_secret);
     }
 
-    public function test_classic_shows_the_password_error_beside_the_form_that_was_submitted(): void
+    public function test_classic_shows_the_password_error_on_the_check_that_was_submitted(): void
     {
         // No assertSessionHasErrors between the POST and the GET: reading the session ages the flash
         // and would blank the render under test.
         $member = $this->memberWithTwoFactor();
 
-        $this->actingAs($member)
-            ->from('/member/config?category=mfa')
-            ->post('/member/config/mfa/disable', ['current_password' => 'wrong-password'])
-            ->assertRedirect('/member/config?category=mfa');
-        $this->get('/member/config?category=mfa')
-            ->assertSeeInOrder(['id="mfa_disable_password"', 'The password is incorrect.'], false);
-
-        $this->from('/member/config?category=recoveryCodes')
-            ->post('/member/config/mfa/recovery-codes', ['current_password' => 'wrong-password'])
-            ->assertRedirect('/member/config?category=recoveryCodes');
-        $this->get('/member/config?category=recoveryCodes')
-            ->assertSeeInOrder(['id="recovery_codes_password"', 'The password is incorrect.'], false);
+        foreach (['mfa-disable' => '/member/config/mfa/disable', 'mfa-recovery-codes' => '/member/config/mfa/recovery-codes'] as $purpose => $operation) {
+            $this->actingAs($member)
+                ->from("/member/reauth/{$purpose}")
+                ->post($operation, ['current_password' => 'wrong-password'])
+                ->assertRedirect("/member/reauth/{$purpose}");
+            $this->get("/member/reauth/{$purpose}")
+                ->assertSeeInOrder(['id="reauth_password"', 'The password is incorrect.'], false);
+        }
     }
 
     public function test_disabling_a_live_factor_lands_on_the_modern_settings_hub(): void
@@ -209,8 +205,9 @@ class MemberMfaManagementTest extends TestCase
         $member->fresh()->forceFill(['two_factor_confirmed_at' => now()])->save();
         $this->actingAs($member->fresh())->get('/member/config?category=mfa')
             ->assertOk()
-            ->assertSee(route('member.config.mfa.disable'), false)
-            ->assertDontSee(route('member.config.mfa.recovery'), false)
+            ->assertSee(route('member.reauth.show', ['purpose' => 'mfa-disable']), false)
+            ->assertDontSee('name="current_password"', false)
+            ->assertDontSee(route('member.reauth.show', ['purpose' => 'mfa-recovery-codes']), false)
             ->assertDontSee($member->fresh()->recoveryCodes()[0], false)
             ->assertDontSee('data:image/svg+xml;base64,', false);
     }
@@ -564,17 +561,17 @@ class MemberMfaManagementTest extends TestCase
         $this->actingAs($member)->get('/member/config/mfa')->assertOk();
     }
 
-    public function test_classic_shows_the_code_error_in_the_disable_box(): void
+    public function test_classic_shows_the_code_error_on_the_check(): void
     {
         $member = $this->memberWithTwoFactor();
 
         $this->actingAs($member)
-            ->from('/member/config?category=mfa')
+            ->from('/member/reauth/mfa-disable')
             ->post('/member/config/mfa/disable', ['current_password' => 'password', 'code' => 'not-a-code'])
-            ->assertRedirect('/member/config?category=mfa');
+            ->assertRedirect('/member/reauth/mfa-disable');
 
-        $this->get('/member/config?category=mfa')
-            ->assertSeeInOrder(['id="mfa_disable_code"', 'The authenticator app code is incorrect.'], false);
+        $this->get('/member/reauth/mfa-disable')
+            ->assertSeeInOrder(['id="reauth_code"', 'The authenticator app code is incorrect.'], false);
     }
 
     public function test_a_disable_racing_a_confirm_fails_closed(): void

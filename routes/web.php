@@ -707,11 +707,12 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/member/reauth/passkey', 'store')->middleware('throttle:reauth-passkey')->block()->name('member.reauth.passkey.store');
     });
 
-    // The identity check that issues a grant (docs/internals/security.md, "Grants"); Classic's page and the password method.
+    // Classic's check page, and the password method of the check that issues a grant (docs/internals/security.md, "Grants").
     Route::controller(ReauthController::class)->group(function () {
-        $purposes = array_column(array_filter(ReauthPurpose::cases(), fn (ReauthPurpose $p) => $p->grantSeconds() !== null), 'value');
-        Route::get('/member/reauth/{purpose}', 'show')->whereIn('purpose', $purposes)->name('member.reauth.show');
-        Route::post('/member/reauth/{purpose}', 'store')->whereIn('purpose', $purposes)
+        $paged = array_column(array_filter(ReauthPurpose::cases(), fn (ReauthPurpose $p) => $p->hasCheckPage()), 'value');
+        $granted = array_column(array_filter(ReauthPurpose::cases(), fn (ReauthPurpose $p) => $p->grantSeconds() !== null), 'value');
+        Route::get('/member/reauth/{purpose}', 'show')->whereIn('purpose', $paged)->name('member.reauth.show');
+        Route::post('/member/reauth/{purpose}', 'store')->whereIn('purpose', $granted)
             ->middleware(['throttle:member-reauth', RequireReauthLogin::class])->name('member.reauth.store');
     });
 

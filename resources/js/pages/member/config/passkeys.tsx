@@ -2,6 +2,7 @@ import { router, useForm } from '@inertiajs/react';
 import { usePasskeyRegister } from '@laravel/passkeys/react';
 import { KeyRound, TriangleAlert } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { ReauthDialog } from '@/components/reauth-dialog';
 import { REAUTH_DATA, ReauthFields } from '@/components/reauth-fields';
 import { RecoveryCodesNotice } from '@/components/recovery-codes-notice';
 import { SettingsSubpage } from '@/components/settings-subpage';
@@ -10,6 +11,7 @@ import { FormActions, FormSection } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { useT } from '@/lib/i18n';
 import { PASSKEY_ROUTES, passkeyErrorKey } from '@/lib/passkeys';
+import type { ReauthState } from '@/lib/reauth-methods';
 import { useDateFormat } from '@/lib/use-date-format';
 
 interface PasskeyRow {
@@ -28,6 +30,7 @@ interface Props {
     deviceBoundOnly: boolean;
     /** Right after the member removed a passkey while another factor and some recovery codes remain. */
     remakeRecoveryCodes: boolean;
+    reauth: ReauthState;
 }
 
 function Explanation() {
@@ -130,17 +133,17 @@ function Register() {
     );
 }
 
-function PasskeyCard({ passkey, last }: { passkey: PasskeyRow; last: boolean }) {
+function PasskeyCard({ passkey, last, reauth }: { passkey: PasskeyRow; last: boolean; reauth: ReauthState }) {
     const t = useT();
     const { absolute } = useDateFormat();
-    const form = useForm(REAUTH_DATA);
-    const [confirming, setConfirming] = useState(false);
+    const [checking, setChecking] = useState(false);
+    const name = passkey.name ?? t('Passkey');
 
     return (
         <li className="space-y-3 py-4 first:pt-0 last:pb-0">
             <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                 <div className="space-y-0.5">
-                    <h3 className="text-base text-foreground">{passkey.name ?? t('Passkey')}</h3>
+                    <h3 className="text-base text-foreground">{name}</h3>
                     {(passkey.synced || passkey.deviceBound) && (
                         <p className="text-sm text-muted-foreground">
                             {passkey.synced ? t('Works on your other devices too') : t('Works on this device only')}
@@ -152,49 +155,28 @@ function PasskeyCard({ passkey, last }: { passkey: PasskeyRow; last: boolean }) 
                         {passkey.lastUsedAt ? t('Last used :date', { date: absolute(passkey.lastUsedAt) }) : t('Never used')}
                     </p>
                 </div>
-                {!confirming && (
-                    <Button type="button" variant="outline" size="sm" onClick={() => setConfirming(true)}>
-                        {t('Remove')}
-                    </Button>
-                )}
+                <Button type="button" variant="outline" size="sm" onClick={() => setChecking(true)}>
+                    {t('Remove')}
+                </Button>
             </div>
-            {confirming && (
-                <form
-                    onSubmit={(e: FormEvent<HTMLFormElement>) => {
-                        e.preventDefault();
-                        form.delete(`/member/config/passkeys/${passkey.id}`);
-                    }}
-                    className="space-y-3 rounded-md border border-border p-3"
-                >
-                    <p className="text-sm text-foreground">
-                        {last
-                            ? t('Remove this passkey? You will sign in with your password from now on.')
-                            : t('Remove this passkey? It will no longer sign you in; your other passkeys and your password still will.')}
-                    </p>
-                    <ReauthFields
-                        idPrefix={`passkey_delete_${passkey.id}`}
-                        purpose="passkey-remove"
-                        data={form.data}
-                        errors={form.errors}
-                        onChange={form.setData}
-                        onResetSecondFactor={() => form.resetAndClearErrors('code', 'recovery_code')}
-                        onProved={() => form.clearErrors('current_password')}
-                    />
-                    <FormActions>
-                        <Button type="submit" variant="destructive" size="sm" loading={form.processing}>
-                            {t('Remove')}
-                        </Button>
-                        <Button type="button" variant="outline" size="sm" disabled={form.processing} onClick={() => setConfirming(false)}>
-                            {t('Cancel')}
-                        </Button>
-                    </FormActions>
-                </form>
-            )}
+            <ReauthDialog
+                open={checking}
+                onOpenChange={setChecking}
+                purpose="passkey-remove"
+                subject={String(passkey.id)}
+                lead={
+                    last
+                        ? t('You are removing the passkey ":name". You will sign in with your password from now on.', { name })
+                        : t('You are removing the passkey ":name". It will no longer sign you in; your other passkeys and your password still will.', { name })
+                }
+                state={reauth}
+                action={{ url: `/member/config/passkeys/${passkey.id}`, method: 'delete' }}
+            />
         </li>
     );
 }
 
-export default function ConfigPasskeys({ passkeys, requiresPassword, deviceBoundOnly, remakeRecoveryCodes }: Props) {
+export default function ConfigPasskeys({ passkeys, requiresPassword, deviceBoundOnly, remakeRecoveryCodes, reauth }: Props) {
     const t = useT();
 
     return (
@@ -217,7 +199,7 @@ export default function ConfigPasskeys({ passkeys, requiresPassword, deviceBound
                     ) : (
                         <ul className="divide-y divide-border">
                             {passkeys.map((passkey) => (
-                                <PasskeyCard key={passkey.id} passkey={passkey} last={passkeys.length === 1} />
+                                <PasskeyCard key={passkey.id} passkey={passkey} last={passkeys.length === 1} reauth={reauth} />
                             ))}
                         </ul>
                     )}

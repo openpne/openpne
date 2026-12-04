@@ -101,9 +101,10 @@ class MemberRecoveryCodesTest extends TestCase
     private function removePasskeyWithPasskey(Member $member): TestResponse
     {
         $this->actingAs($member);
-        PasskeyProof::issue(app('session.store'), $member, ReauthPurpose::PasskeyRemove);
+        $id = (string) $member->passkeys()->first()->getKey();
+        PasskeyProof::issue(app('session.store'), $member, ReauthPurpose::PasskeyRemove, $id);
 
-        return $this->delete('/member/config/passkeys/'.$member->passkeys()->first()->getKey());
+        return $this->delete('/member/config/passkeys/'.$id);
     }
 
     private function registerPasskey(Member $member): void
@@ -248,7 +249,9 @@ class MemberRecoveryCodesTest extends TestCase
 
         $response = $this->get($this->recoveryPage($surface))->assertOk();
         if ($surface === 'classic') {
-            $response->assertSee(__('Create recovery codes'))->assertSee(__('Enter the next code your authenticator app shows.'));
+            $response->assertSee(__('Create recovery codes'))->assertSee('name="from" value="mfa"', false);
+            $this->get('/member/reauth/mfa-recovery-codes?from=mfa')->assertSee(__('Enter the next code your authenticator app shows.'))
+                ->assertSee('method=totp&amp;from=mfa', false);
         } else {
             $response->assertInertia(fn (Assert $page) => $page
                 ->where('count', 0)->where('hasTotp', true)->where('hasPasskey', true)->where('arrivedFrom', 'mfa')
@@ -335,7 +338,7 @@ class MemberRecoveryCodesTest extends TestCase
         $this->proveWithPasskey($member);
 
         if ($surface === 'classic') {
-            $this->get($this->recoveryPage($surface))->assertSee('data-passkey-submit hidden', false);
+            $this->get('/member/reauth/mfa-recovery-codes')->assertSee('data-passkey-act', false)->assertDontSee('name="current_password"', false);
         }
 
         $this->post('/member/config/mfa/recovery-codes')->assertRedirect($this->recoveryPage($surface));

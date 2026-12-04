@@ -28,11 +28,8 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
         $pages = [
             'auth/admin-entry',
             'auth/oauth-authorize',
-            'member/config',
-            'member/config/ai/show',
             'member/config/mfa',
             'member/config/passkeys',
-            'member/config/recovery-codes',
         ];
 
         return array_combine($pages, array_map(fn (string $page): array => [$page], $pages));
@@ -43,7 +40,6 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
         return match ($page) {
             'auth/admin-entry' => route('member.admin_entry'),
             'auth/oauth-authorize' => $this->authorizeUrl($this->registerClient()['client_id'], $this->pkce()[1]),
-            'member/config/ai/show' => route('member.config.ai.show', Member::factory()->aiAccount($viewer)->create()),
             default => '/'.$page,
         };
     }

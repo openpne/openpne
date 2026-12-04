@@ -19,6 +19,8 @@ final readonly class ReauthProof
         public ?bool $totpLive,
         public ?string $code,
         public ?string $recoveryCode,
+        public ?ReauthPurpose $unspentPurpose = null,
+        public ?string $subject = null,
     ) {}
 
     /** A request that was not asked to prove anything (a fresh window, an inert target). */
@@ -33,12 +35,13 @@ final readonly class ReauthProof
     }
 
     /**
-     * Verified only once the request has consumed its passkey proof. It stands for the second factor too,
-     * so `$totpLive` is null unless the operation itself asks for a TOTP code.
+     * It stands for the second factor too, so `$totpLive` is null unless the operation itself asks for a
+     * TOTP code. With `$unspentPurpose` the verifier consumes the proof bound to `$subject` under the
+     * lock; without it the request already did.
      */
-    public static function passkey(?bool $totpLive, ?string $code): self
+    public static function passkey(?bool $totpLive, ?string $code, ?ReauthPurpose $unspentPurpose = null, ?string $subject = null): self
     {
-        return new self(true, true, '', null, $totpLive, $code, null);
+        return new self(true, true, '', null, $totpLive, $code, null, $unspentPurpose, $subject);
     }
 
     public function comparesCode(): bool

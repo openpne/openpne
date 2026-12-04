@@ -273,17 +273,11 @@
                                     <form method="POST" action="{{ route('member.config.connections.destroy', ['client' => $c['client'], 'subject' => $c['subject']]) }}">
                                         @csrf
                                         {{ $c['host'] ?: $c['clientName'] }}「{{ $c['clientName'] }}」 — {{ $c['actor'] ? __('As :name', ['name' => $c['actor']['name']]) : __('As yourself') }}@if ($c['readOnly']) · {{ __('Read-only') }}@endif
-                                        @if ($connections['requiresPassword'])
-                                            @include('member.partials.reauth-fields', ['part' => 'inline', 'idPrefix' => 'connection_'.$loop->index, 'purpose' => 'oauth-connection-revoke'])
-                                        @endif
                                         <input type="submit" class="input_submit" value="{{ __('End') }}">
                                     </form>
                                 </li>
                             @endforeach
                         </ul>
-                        @foreach (['current_password', 'code', 'recovery_code'] as $field)
-                            @error($field)<p class="error" role="alert">{{ $message }}</p>@enderror
-                        @endforeach
                     </div>
                 </x-classic.parts>
             @endif
@@ -326,28 +320,9 @@
                                         @endif
                                         {{ $passkey['lastUsedAt'] ? __('Last used :date', ['date' => LocalizedDate::dateTime(Carbon::parse($passkey['lastUsedAt']))]) : __('Never used') }}
                                     </p>
-                                    <form method="POST" action="{{ route('member.config.passkeys.destroy', ['id' => $passkey['id']]) }}">
-                                        @csrf
-                                        @method('DELETE')
-                                        <input type="hidden" name="_passkey_form" value="destroy-{{ $passkey['id'] }}">
-                                        @php($reauth = ['idPrefix' => 'passkey_delete_'.$passkey['id'], 'purpose' => 'passkey-remove', 'showErrors' => old('_passkey_form') === 'destroy-'.$passkey['id']])
-                                        <details @if ($reauth['showErrors'] && $errors->hasAny(['current_password', 'code', 'recovery_code'])) open @endif>
-                                            <summary>{{ __('Remove') }}</summary>
-                                            <p>
-                                                {{ count($passkeys['passkeys']) === 1
-                                                    ? __('Remove this passkey? You will sign in with your password from now on.')
-                                                    : __('Remove this passkey? It will no longer sign you in; your other passkeys and your password still will.') }}
-                                            </p>
-                                            <table>
-                                                @include('member.partials.reauth-fields', ['part' => 'rows'] + $reauth)
-                                            </table>
-                                            @include('member.partials.reauth-fields', ['part' => 'recovery'] + $reauth)
-                                            <div class="operation">
-                                                <ul class="moreInfo button">
-                                                    <li><input type="submit" class="input_submit" value="{{ __('Remove') }}"></li>
-                                                </ul>
-                                            </div>
-                                        </details>
+                                    <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'passkey-remove']) }}">
+                                        <input type="hidden" name="subject" value="{{ $passkey['id'] }}">
+                                        <input type="submit" class="input_submit" value="{{ __('Remove') }}">
                                     </form>
                                 </li>
                             @endforeach
@@ -511,13 +486,7 @@
                 </x-classic.parts>
                 <x-classic.parts id="member_config_mfa_disable" name="form" :title="__('Remove the authenticator app')">
                     <p>{{ $mfa['hasPasskey'] ? __('Signing in with your password will still ask for your passkey. Your recovery codes will stop working.') : __('Your password alone will sign you in again. Your recovery codes will stop working too.') }}</p>
-                    <form method="POST" action="{{ route('member.config.mfa.disable') }}">
-                        @csrf
-                        @php($reauth = ['idPrefix' => 'mfa_disable', 'purpose' => 'mfa-disable'])
-                        <table>
-                            @include('member.partials.reauth-fields', ['part' => 'rows'] + $reauth)
-                        </table>
-                        @include('member.partials.reauth-fields', ['part' => 'recovery'] + $reauth)
+                    <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'mfa-disable']) }}">
                         <div class="operation">
                             <ul class="moreInfo button">
                                 <li><input type="submit" class="input_submit" value="{{ __('Remove the authenticator app') }}"></li>
@@ -579,19 +548,11 @@
                     @unless ($first)
                         <p>{{ __('Creating new codes stops every current one from working.') }}</p>
                     @endunless
-                    <form method="POST" action="{{ route('member.config.mfa.recovery') }}">
-                        @csrf
-                        <table>
-                            @include('member.partials.reauth-fields', [
-                                'part' => 'rows',
-                                'idPrefix' => 'recovery_codes',
-                                'purpose' => 'mfa-recovery-codes',
-                                'codeBesidePasskey' => $recoveryCodes['hasTotp'],
-                                'passkeyOnly' => ! $recoveryCodes['hasTotp'],
-                            ] + ($recoveryCodes['arrivedFrom'] === 'mfa' ? ['codeHelp' => __('Enter the next code your authenticator app shows.')] : []))
-                        </table>
-                        {{-- Without TOTP only a passkey proves, so the submit waits for the script to confirm support. --}}
-                        <div class="operation" @if (! $recoveryCodes['hasTotp']) data-passkey-submit hidden @endif>
+                    <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'mfa-recovery-codes']) }}">
+                        @if (($recoveryCodes['arrivedFrom'] ?? null) === 'mfa')
+                            <input type="hidden" name="from" value="mfa">
+                        @endif
+                        <div class="operation">
                             <ul class="moreInfo button">
                                 <li><input type="submit" class="input_submit" value="{{ $first ? __('Create codes') : __('Create new codes') }}"></li>
                             </ul>

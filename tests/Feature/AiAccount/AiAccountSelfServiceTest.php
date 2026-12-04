@@ -124,6 +124,18 @@ class AiAccountSelfServiceTest extends TestCase
         $this->assertNotNull($theirs->fresh());
     }
 
+    public function test_an_account_already_being_deleted_answers_gone_before_any_password_is_read(): void
+    {
+        $owner = Member::factory()->create();
+        $aiAccount = Member::factory()->aiAccount($owner)->create();
+        $aiAccount->forceFill(['withdrawal_started_at' => now()])->save();
+
+        $this->actingAs($owner)->post("/member/config/ai/{$aiAccount->getKey()}/delete", ['current_password' => 'not-the-password'])
+            ->assertNotFound()
+            ->assertSessionHasNoErrors();
+        $this->assertNotNull($aiAccount->fresh());
+    }
+
     public function test_a_human_member_is_not_reachable_as_an_ai_account(): void
     {
         $viewer = Member::factory()->create();

@@ -6,7 +6,7 @@ namespace App\Auth\Reauth;
 
 use App\Models\Member;
 
-/** The ways a member can pass an identity check that issues a grant, as both surfaces offer them. */
+/** The ways a member can pass an identity check, as both surfaces offer them. */
 final class ReauthMethods
 {
     /** @return array{password: bool, totp: bool, totpPaused: bool, passkey: bool, recoveryCodes: bool} */
@@ -24,13 +24,21 @@ final class ReauthMethods
     }
 
     /**
-     * Strongest first, for a device that can use passkeys.
+     * Strongest first, for a device that can use passkeys. New recovery codes take two factors, so a
+     * TOTP member's passkey comes with an authenticator code and no recovery code proves anything.
      *
      * @param  array{password: bool, totp: bool, totpPaused: bool, passkey: bool, recoveryCodes: bool}  $state
      * @return list<'passkey'|'totp'|'recovery'|'password'>
      */
-    public static function usable(array $state): array
+    public static function usable(array $state, ?ReauthPurpose $purpose = null): array
     {
+        if ($purpose === ReauthPurpose::MfaRecoveryCodes) {
+            return $state['totp'] ? ($state['totpPaused'] ? [] : array_values(array_filter([
+                $state['passkey'] ? 'passkey' : null,
+                $state['password'] ? 'totp' : null,
+            ]))) : ($state['passkey'] ? ['passkey'] : []);
+        }
+
         $secondFactor = $state['totp'] || $state['passkey'];
 
         return array_values(array_filter([

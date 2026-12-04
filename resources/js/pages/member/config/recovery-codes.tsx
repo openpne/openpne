@@ -1,9 +1,8 @@
-import { useForm, usePage } from '@inertiajs/react';
-import { Passkeys } from '@laravel/passkeys';
+import { usePage } from '@inertiajs/react';
 import { TriangleAlert } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { REAUTH_DATA, ReauthFields } from '@/components/reauth-fields';
+import { ReauthDialog } from '@/components/reauth-dialog';
 import { RECOVERY_CODES_PAGE, RecoveryCodesNotice } from '@/components/recovery-codes-notice';
 import { SettingsSubpage } from '@/components/settings-subpage';
 import { ActionLink } from '@/components/ui/action-link';
@@ -13,12 +12,14 @@ import { Heading } from '@/components/ui/heading';
 import { recoveryCodesLeftPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 import { wipeOnPageCache } from '@/lib/page-cache-wipe';
+import type { ReauthState } from '@/lib/reauth-methods';
 
 interface Props {
     hasTotp: boolean;
     hasPasskey: boolean;
     count: number;
     arrivedFrom: 'passkey' | 'mfa' | null;
+    reauth: ReauthState;
 }
 
 /**
@@ -42,7 +43,7 @@ function useOnceShownCodes(): string[] | null {
 }
 
 /** Shown on the one render the codes exist, so it reads as a moment to act on rather than page furniture. */
-function FreshCodes({ codes, hasTotp, hasPasskey, arrivedFrom }: Omit<Props, 'count'> & { codes: string[] }) {
+function FreshCodes({ codes, hasTotp, hasPasskey, arrivedFrom }: Omit<Props, 'count' | 'reauth'> & { codes: string[] }) {
     const t = useT();
     const savePrompt =
         hasTotp && hasPasskey
@@ -81,9 +82,9 @@ function FreshCodes({ codes, hasTotp, hasPasskey, arrivedFrom }: Omit<Props, 'co
     );
 }
 
-function MakeCodes({ hasTotp, count, arrivedFrom }: Pick<Props, 'hasTotp' | 'count' | 'arrivedFrom'>) {
+function MakeCodes({ count, arrivedFrom, reauth }: Pick<Props, 'count' | 'arrivedFrom' | 'reauth'>) {
     const t = useT();
-    const form = useForm(REAUTH_DATA);
+    const [checking, setChecking] = useState(false);
     const first = count === 0;
 
     return (
@@ -91,40 +92,26 @@ function MakeCodes({ hasTotp, count, arrivedFrom }: Pick<Props, 'hasTotp' | 'cou
             title={first ? t('Create recovery codes') : t('Create new recovery codes')}
             description={first ? undefined : t('Creating new codes stops every current one from working.')}
         >
-            <form
-                onSubmit={(e: FormEvent<HTMLFormElement>) => {
-                    e.preventDefault();
-                    form.post('/member/config/mfa/recovery-codes');
-                }}
-                className="space-y-4"
-            >
-                <ReauthFields
-                    idPrefix="recovery_codes"
-                    purpose="mfa-recovery-codes"
-                    data={form.data}
-                    errors={form.errors}
-                    onChange={form.setData}
-                    onResetSecondFactor={() => form.resetAndClearErrors('code', 'recovery_code')}
-                    onProved={() => form.clearErrors('current_password')}
-                    allowRecoveryCode={false}
-                    codeBesidePasskey={hasTotp}
-                    passkeyOnly={!hasTotp}
-                    // Fortify refuses the code that just confirmed the factor until its time step passes.
-                    codeHelp={arrivedFrom === 'mfa' ? t('Enter the next code your authenticator app shows.') : undefined}
-                />
-                {(hasTotp || Passkeys.isSupported()) && (
-                    <FormActions>
-                        <Button type="submit" variant={first ? 'default' : 'outline'} loading={form.processing}>
-                            {first ? t('Create codes') : t('Create new codes')}
-                        </Button>
-                    </FormActions>
-                )}
-            </form>
+            <FormActions>
+                <Button variant={first ? 'default' : 'outline'} onClick={() => setChecking(true)}>
+                    {first ? t('Create codes') : t('Create new codes')}
+                </Button>
+            </FormActions>
+            <ReauthDialog
+                open={checking}
+                onOpenChange={setChecking}
+                purpose="mfa-recovery-codes"
+                lead={t('You are creating recovery codes.')}
+                state={reauth}
+                action={{ url: '/member/config/mfa/recovery-codes', method: 'post' }}
+                // Fortify refuses the code that just confirmed the factor until its time step passes.
+                codeHelp={arrivedFrom === 'mfa' ? t('Enter the next code your authenticator app shows.') : undefined}
+            />
         </FormSection>
     );
 }
 
-export default function ConfigRecoveryCodes({ hasTotp, hasPasskey, count, arrivedFrom }: Props) {
+export default function ConfigRecoveryCodes({ hasTotp, hasPasskey, count, arrivedFrom, reauth }: Props) {
     const t = useT();
     const codes = useOnceShownCodes();
 
@@ -168,7 +155,7 @@ export default function ConfigRecoveryCodes({ hasTotp, hasPasskey, count, arrive
                         </p>
                     </div>
                     <div className="border-t border-border pt-5">
-                        <MakeCodes hasTotp={hasTotp} count={count} arrivedFrom={arrivedFrom} />
+                        <MakeCodes count={count} arrivedFrom={arrivedFrom} reauth={reauth} />
                     </div>
                 </div>
             )}

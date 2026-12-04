@@ -1,5 +1,5 @@
 // Classic surface lane: the passkey ceremonies behind `[data-passkey-register]`, `[data-passkey-login]`,
-// `[data-passkey-reauth]` and `[data-passkey-grant]`, which the Blade views render with their route URLs in data attributes.
+// `[data-passkey-reauth]`, `[data-passkey-grant]` and `[data-passkey-act]`, which the Blade views render with their route URLs in data attributes.
 import { Passkeys, ServerError } from '@laravel/passkeys';
 import { passkeyErrorKey } from '@/lib/passkeys';
 
@@ -103,6 +103,43 @@ function bindGrant(button: HTMLButtonElement): void {
     });
 }
 
+/** A check that runs the operation: the proof the ceremony leaves is spent by submitting the button's form. */
+function bindAct(button: HTMLButtonElement): void {
+    const routes = { options: button.dataset.optionsUrl ?? '', submit: button.dataset.submitUrl ?? '' };
+    // Enter in the code beside the passkey would send the form with no proof; `form.submit()` below fires no submit event.
+    button.form?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (!button.disabled) {
+            button.click();
+        }
+    });
+
+    button.addEventListener('click', async () => {
+        report(button, '');
+        button.disabled = true;
+        try {
+            await Passkeys.verify({ routes });
+        } catch (error) {
+            if (error instanceof ServerError && error.status === 401) {
+                window.location.assign(button.dataset.reloginUrl ?? '/');
+
+                return;
+            }
+            // The target went while the page was open; reloading shows that it is gone.
+            if (error instanceof ServerError && error.status === 404) {
+                window.location.reload();
+
+                return;
+            }
+            report(button, translate(button, error));
+            button.disabled = false;
+
+            return;
+        }
+        button.form?.submit();
+    });
+}
+
 function boot(): void {
     const supported = Passkeys.isSupported();
     // Both buttons render hidden, since a no-JS or unsupported browser must never show a dead one.
@@ -130,6 +167,12 @@ function boot(): void {
             bindGrant(button);
         }
     }
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-passkey-act]')) {
+        if (supported) {
+            button.closest<HTMLElement>('[data-passkey-grant-row]')?.removeAttribute('hidden');
+            bindAct(button);
+        }
+    }
     if (!supported) {
         for (const note of document.querySelectorAll<HTMLElement>('[data-passkey-unsupported]')) {
             note.hidden = false;
@@ -138,9 +181,6 @@ function boot(): void {
         // Shown by default, since without the script a passkey-only proof cannot be given either.
         for (const note of document.querySelectorAll<HTMLElement>('[data-passkey-required]')) {
             note.hidden = true;
-        }
-        for (const submit of document.querySelectorAll<HTMLElement>('[data-passkey-submit]')) {
-            submit.hidden = false;
         }
     }
 }

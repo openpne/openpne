@@ -117,7 +117,7 @@ class PasskeyCredentialLengthTest extends TestCase
         $member = Member::factory()->create();
         $authenticator = $this->registeredPasskey($member);
         $this->actingAs($member, 'member');
-        $options = $this->getJson('/member/reauth/passkey/options?purpose=ai-account-delete')->assertOk()->json('options');
+        $options = $this->getJson('/member/reauth/passkey/options?purpose=mfa-recovery-codes')->assertOk()->json('options');
 
         $field = 'credential.response.authenticatorData';
         $this->assertRefusedBeforeDecoding($this->postJson('/member/reauth/passkey', ['credential' => $this->withField($authenticator->assert($options), $field, self::MAX + 1)]), $field);

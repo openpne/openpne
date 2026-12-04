@@ -1,5 +1,6 @@
 import { useForm } from '@inertiajs/react';
-import { type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
+import { ReauthDialog } from '@/components/reauth-dialog';
 import { REAUTH_DATA, ReauthFields } from '@/components/reauth-fields';
 import { RecoveryCodesNotice } from '@/components/recovery-codes-notice';
 import { SettingsSubpage } from '@/components/settings-subpage';
@@ -7,11 +8,12 @@ import { Button } from '@/components/ui/button';
 import { Field, FormActions, FormSection } from '@/components/ui/field';
 import { OtpInput } from '@/components/ui/otp-input';
 import { useT } from '@/lib/i18n';
+import type { ReauthState } from '@/lib/reauth-methods';
 
 type Props =
     | { state: 'disabled'; recoveryCodesWentWithIt: boolean }
     | { state: 'pending'; qrCode: string; secret: string; requiresPassword: boolean }
-    | { state: 'enabled'; hasPasskey: boolean };
+    | { state: 'enabled'; hasPasskey: boolean; reauth: ReauthState };
 
 function Disabled({ recoveryCodesWentWithIt }: { recoveryCodesWentWithIt: boolean }) {
     const t = useT();
@@ -127,9 +129,9 @@ function Pending({ qrCode, secret, requiresPassword }: { qrCode: string; secret:
     );
 }
 
-function Enabled({ hasPasskey }: { hasPasskey: boolean }) {
+function Enabled({ hasPasskey, reauth }: { hasPasskey: boolean; reauth: ReauthState }) {
     const t = useT();
-    const disable = useForm(REAUTH_DATA);
+    const [checking, setChecking] = useState(false);
 
     return (
         <div className="space-y-6">
@@ -145,29 +147,20 @@ function Enabled({ hasPasskey }: { hasPasskey: boolean }) {
                             : t('Your password alone will sign you in again. Your recovery codes will stop working too.')
                     }
                 >
-                    <form
-                        onSubmit={(e: FormEvent<HTMLFormElement>) => {
-                            e.preventDefault();
-                            disable.post('/member/config/mfa/disable');
-                        }}
-                        className="space-y-4"
-                    >
-                        <ReauthFields
-                            idPrefix="mfa_disable"
-                            purpose="mfa-disable"
-                            data={disable.data}
-                            errors={disable.errors}
-                            onChange={disable.setData}
-                            onResetSecondFactor={() => disable.resetAndClearErrors('code', 'recovery_code')}
-                            onProved={() => disable.clearErrors('current_password')}
-                        />
-                        <FormActions>
-                            <Button type="submit" variant="destructive" loading={disable.processing}>
-                                {t('Remove the authenticator app')}
-                            </Button>
-                        </FormActions>
-                    </form>
+                    <FormActions>
+                        <Button variant="destructive" onClick={() => setChecking(true)}>
+                            {t('Remove the authenticator app')}
+                        </Button>
+                    </FormActions>
                 </FormSection>
+                <ReauthDialog
+                    open={checking}
+                    onOpenChange={setChecking}
+                    purpose="mfa-disable"
+                    lead={t('You are removing the authenticator app.')}
+                    state={reauth}
+                    action={{ url: '/member/config/mfa/disable', method: 'post' }}
+                />
             </div>
         </div>
     );
@@ -182,7 +175,7 @@ export default function ConfigMfa(props: Props) {
                 <p className="text-sm text-muted-foreground">{t('Once set up, signing in with your password also asks for a code from your authenticator app.')}</p>
                 {props.state === 'disabled' && <Disabled recoveryCodesWentWithIt={props.recoveryCodesWentWithIt} />}
                 {props.state === 'pending' && <Pending qrCode={props.qrCode} secret={props.secret} requiresPassword={props.requiresPassword} />}
-                {props.state === 'enabled' && <Enabled hasPasskey={props.hasPasskey} />}
+                {props.state === 'enabled' && <Enabled hasPasskey={props.hasPasskey} reauth={props.reauth} />}
             </div>
         </SettingsSubpage>
     );

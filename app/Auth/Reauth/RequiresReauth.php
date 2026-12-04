@@ -51,7 +51,10 @@ trait RequiresReauth
         }
 
         if ($this->reauthPath() === 'passkey') {
-            return ReauthProof::passkey($this->asksCodeBesidePasskey() ? $this->holdsLiveTotp() : null, $this->input('code'));
+            $bound = $this->reauthPurpose()->takesSubject();
+
+            return ReauthProof::passkey($this->asksCodeBesidePasskey() ? $this->holdsLiveTotp() : null, $this->input('code'),
+                $bound ? $this->reauthPurpose() : null, $bound ? $this->reauthSubject() : null);
         }
 
         return ReauthProof::password(
@@ -85,6 +88,15 @@ trait RequiresReauth
     protected function verifiesReauthInAction(): bool
     {
         return false;
+    }
+
+    /**
+     * The target a purpose that takes one acts on, whose passkey proof the Action consumes after it
+     * found the target, so a check for a target already gone spends nothing.
+     */
+    protected function reauthSubject(): ?string
+    {
+        return null;
     }
 
     /** @return array<string, mixed> */
@@ -135,7 +147,8 @@ trait RequiresReauth
             app(ReauthCodeBudget::class)->reserve($viewer, $this->session());
         }
 
-        if ($this->reauthPath() === 'passkey' && ! PasskeyProof::consume($this->session(), $viewer, $this->reauthPurpose())) {
+        if ($this->reauthPath() === 'passkey' && ! $this->reauthPurpose()->takesSubject()
+            && ! PasskeyProof::consume($this->session(), $viewer, $this->reauthPurpose())) {
             throw ValidationException::withMessages(['current_password' => __('Please confirm it is you again.')]);
         }
 
@@ -165,7 +178,7 @@ trait RequiresReauth
         return $this->reauthPath = match (true) {
             $this->filled('current_password') => 'password',
             ! $this->reauthRequired() => 'none',
-            PasskeyProof::stands($this->session(), $viewer, $this->reauthPurpose()) => 'passkey',
+            PasskeyProof::stands($this->session(), $viewer, $this->reauthPurpose(), $this->reauthSubject()) => 'passkey',
             default => 'password',
         };
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Auth;
 
 use App\Actions\Fortify\ResetMemberPassword;
+use App\Auth\Reauth\ReauthProof;
 use App\Auth\TwoFactorLoginRequest;
 use App\Features\Auth\PasskeyChallenge;
 use App\Features\Member\Actions\AllowMemberLogin;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
+use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Fortify\Events\ValidTwoFactorAuthenticationCodeProvided;
 use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
 use Laravel\Passkeys\Actions\StorePasskey;
@@ -284,7 +286,8 @@ class SessionGenerationLoginTest extends TestCase
         $other = $this->sessionHolding($member, new Store('other-device', new ArraySessionHandler(120), Str::random(40)));
 
         $second = Passkey::where('credential_id', '!=', $this->authenticator->credentialId())->firstOrFail();
-        app(DeleteMemberPasskey::class)($member->fresh(), (int) $second->getKey(), $other);
+        app(GenerateNewRecoveryCodes::class)($member);
+        app(DeleteMemberPasskey::class)($member->fresh(), (int) $second->getKey(), ReauthProof::password('password', true, false, null, $member->fresh()->recoveryCodes()[0]), $other);
 
         $this->postJson('/login/passkey', ['credential' => $assertion])->assertUnprocessable();
         $this->assertSame('guest', $this->me());

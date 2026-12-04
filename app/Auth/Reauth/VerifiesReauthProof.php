@@ -24,6 +24,10 @@ trait VerifiesReauthProof
             throw ValidationException::withMessages(['current_password' => __('validation.current_password')]);
         }
 
+        if ($proof->unspentPurpose !== null && ! PasskeyProof::consume(session()->driver(), $locked, $proof->unspentPurpose, $proof->subject)) {
+            throw ValidationException::withMessages(['current_password' => __('Please confirm it is you again.')]);
+        }
+
         // A request that was asked for nothing reaches here only because the state it was validated
         // against has since changed.
         if (! $proof->offered

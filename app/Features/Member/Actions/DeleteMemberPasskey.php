@@ -2,6 +2,8 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Auth\Reauth\ReauthProof;
+use App\Auth\Reauth\VerifiesReauthProof;
 use App\Auth\SessionCredential;
 use App\Auth\SessionRevocation;
 use App\Models\Member;
@@ -13,17 +15,18 @@ use Laravel\Passkeys\Passkey;
 
 /**
  * Returns the removed passkey, or null when the member no longer holds that id — a concurrent double
- * delete must revoke, log and mail once.
+ * delete must revoke, log and mail once. The proof is verified only once the passkey is found, so a
+ * check for one already gone spends nothing.
  */
 class DeleteMemberPasskey
 {
-    use SyncsCallerInstance;
+    use SyncsCallerInstance, VerifiesReauthProof;
 
     public function __construct(private readonly DeletePasskey $delete) {}
 
-    public function __invoke(Member $viewer, int $passkeyId, Session $keep): ?Passkey
+    public function __invoke(Member $viewer, int $passkeyId, ReauthProof $proof, Session $keep): ?Passkey
     {
-        [$passkey, $fresh] = DB::transaction(function () use ($viewer, $passkeyId, $keep): array {
+        [$passkey, $fresh] = DB::transaction(function () use ($viewer, $passkeyId, $proof, $keep): array {
             $fresh = Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail();
             if (! SessionCredential::stillHolds($keep, $fresh)) {
                 throw new AuthenticationException;
@@ -33,6 +36,8 @@ class DeleteMemberPasskey
             if ($passkey === null) {
                 return [null, $fresh];
             }
+
+            $this->verifyReauthProof($fresh, $proof);
 
             ($this->delete)($fresh, $passkey);
 

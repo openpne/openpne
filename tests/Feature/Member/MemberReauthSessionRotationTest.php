@@ -4,7 +4,7 @@ namespace Tests\Feature\Member;
 
 use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthPurpose;
-use App\Features\Member\Actions\DeleteMemberPasskey;
+use App\Features\Member\Actions\WithdrawMember;
 use App\Models\Member;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
-use Laravel\Passkeys\Passkey;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
@@ -146,27 +145,21 @@ class MemberReauthSessionRotationTest extends TestCase
         $this->assertSame($codes, $member->fresh()->recoveryCodes());
     }
 
-    public function test_a_proof_committed_before_the_controller_failed_stays_spent_under_the_new_id(): void
+    public function test_a_proof_committed_before_the_purge_failed_stays_spent_under_the_new_id(): void
     {
         $member = $this->withPasskey(Member::factory()->create());
+        $ai = Member::factory()->aiAccount($member)->create();
         $codes = $member->recoveryCodes();
-        $this->app->instance(DeleteMemberPasskey::class, new class extends DeleteMemberPasskey
-        {
-            public function __construct() {}
-
-            public function __invoke(Member $viewer, int $passkeyId, Session $keep): ?Passkey
-            {
-                throw new \RuntimeException('Removing failed.');
-            }
-        });
+        $this->mock(WithdrawMember::class, fn ($mock) => $mock->shouldReceive('purge')->andThrow(new \RuntimeException('Purging failed.')));
         $before = $this->pinSession();
 
         $this->actingAs($member)
-            ->delete('/member/config/passkeys/'.$member->passkeys()->value('id'), ['current_password' => 'password', 'recovery_code' => $codes[0]])
+            ->post(route('member.config.ai.destroy', $ai), ['current_password' => 'password', 'recovery_code' => $codes[0]])
             ->assertServerError();
 
         $this->assertNotSame($before, session()->getId());
         $this->assertNotContains($codes[0], $member->fresh()->recoveryCodes());
+        $this->assertNotNull($ai->fresh()->withdrawal_started_at);
     }
 
     public function test_on_the_database_driver_the_move_deletes_the_old_id(): void

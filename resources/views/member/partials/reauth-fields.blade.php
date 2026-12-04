@@ -1,13 +1,11 @@
 {{-- part=rows goes inside the caller's <table>; part=recovery after it, since a disclosure cannot wrap a table row.
-     part=inline is the whole proof for a one-line form in a list, whose errors the list shows once.
-     passkeyOnly (rows only) drops the password and the code, for a proof only a passkey can give. --}}
+     part=inline is the whole proof for a one-line form in a list, whose errors the list shows once. --}}
 @php
     $showErrors ??= true;
-    $allowRecoveryCode ??= true;
     $holdsPasskey = once(fn (): bool => auth('member')->user()?->passkeys()->exists() ?? false);
     $holdsTotp = auth('member')->user()?->hasEnabledTwoFactorAuthentication() ?? false;
     // Without TOTP a passkey holder's second factor on the password path is a recovery code alone.
-    $asksRecoveryCode = ! $holdsTotp && $holdsPasskey && $allowRecoveryCode;
+    $asksRecoveryCode = ! $holdsTotp && $holdsPasskey;
     // A caller that names no purpose offers the password alone.
     $offersPasskey = isset($purpose) && $part !== 'recovery' && $holdsPasskey;
     $passkeyMessages = $offersPasskey ? json_encode([
@@ -27,28 +25,7 @@
         @vite('resources/js/reauth-submit-once-classic.ts')
     @endonce
 @endif
-@if ($part === 'rows' && ($passkeyOnly ?? false))
-    {{-- The password would prove one factor only, so the passkey is the whole proof; the note shows
-         until the script confirms WebAuthn support. --}}
-    <tr data-reauth-once>
-        <th>{{ __('Passkey') }}</th>
-        <td>
-            <p data-passkey-required>{{ __('This device cannot use passkeys. Please use a device that can.') }}</p>
-            <div data-passkey-reauth-row hidden>
-                <button type="button" class="input_submit"
-                        data-passkey-reauth
-                        data-options-url="{{ route('member.reauth.passkey.options', ['purpose' => $purpose]) }}"
-                        data-submit-url="{{ route('member.reauth.passkey.store') }}"
-                        data-messages="{{ $passkeyMessages }}">{{ __('Confirm with a passkey') }}</button>
-                <p role="status" data-passkey-proved hidden>{{ __('Confirmed with your passkey. Please finish within two minutes.') }}</p>
-                <p class="error" role="alert" data-passkey-error hidden></p>
-            </div>
-            @if ($showErrors)
-                @error('current_password')<p class="error" role="alert">{{ $message }}</p>@enderror
-            @endif
-        </td>
-    </tr>
-@elseif ($part === 'rows')
+@if ($part === 'rows')
     <tr data-reauth-once>
         <th><label for="{{ $idPrefix }}_password">{{ __('Current password') }}</label></th>
         <td>
@@ -124,7 +101,7 @@
         <label for="{{ $idPrefix }}_recovery_code">{{ __('Recovery code') }}</label>
         <input type="text" id="{{ $idPrefix }}_recovery_code" name="recovery_code" class="input_text" autocomplete="off">
     @endif
-@elseif ($holdsTotp && $allowRecoveryCode)
+@elseif ($holdsTotp)
     <details @if ($showErrors && $errors->has('recovery_code')) open @endif>
         <summary>{{ __('Use a recovery code instead') }}</summary>
         <table>

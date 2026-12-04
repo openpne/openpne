@@ -23,10 +23,19 @@ test('paused authenticator codes leave nothing without recovery codes, and say w
 });
 
 test('a device that can use passkeys is offered what the server table lists', () => {
-    const table: { state: ReauthState; methods: ReauthMethod[] }[] = JSON.parse(readFileSync(new URL('./reauth-methods.table.json', import.meta.url), 'utf8'));
+    const table: { state: ReauthState; purpose?: 'mfa-recovery-codes'; methods: ReauthMethod[] }[] = JSON.parse(
+        readFileSync(new URL('./reauth-methods.table.json', import.meta.url), 'utf8'),
+    );
 
-    assert.equal(table.length, 24);
-    for (const { state, methods } of table) {
-        assert.deepEqual(usableMethods(state, true), methods, JSON.stringify(state));
+    assert.equal(table.length, 48);
+    for (const { state, purpose, methods } of table) {
+        assert.deepEqual(usableMethods(state, true, purpose), methods, JSON.stringify({ state, purpose }));
     }
+});
+
+test('new recovery codes take no recovery code, and a passkey-only member needs a device that can use one', () => {
+    const passkeyOnly = { ...base, passkey: true, recoveryCodes: true };
+    assert.deepEqual(usableMethods(passkeyOnly, false, 'mfa-recovery-codes'), []);
+    assert.equal(noMethodReason(passkeyOnly, false, 'mfa-recovery-codes'), 'passkey-needed');
+    assert.equal(noMethodReason({ ...base, totp: true, totpPaused: true, passkey: true }, true, 'mfa-recovery-codes'), 'codes-paused');
 });

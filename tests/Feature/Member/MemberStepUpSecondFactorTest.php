@@ -180,9 +180,8 @@ class MemberStepUpSecondFactorTest extends TestCase
             : $page->assertDontSee(__('Enter one of the recovery codes you saved. Each code works once.'));
     }
 
-    /** A passkey holder's recovery-code form renders the passkey-only row alone. */
     #[TestWith(['passkey', false])]
-    #[TestWith(['recoveryCodes', true])]
+    #[TestWith(['mfa', true])]
     public function test_a_classic_step_up_form_loads_the_script_that_posts_it_once(string $category, bool $holdsPasskey): void
     {
         config(['openpne.surface_mode' => 'classic_only']);

@@ -1,3 +1,4 @@
+import { router } from '@inertiajs/react';
 import { Passkeys, ServerError } from '@laravel/passkeys';
 import { ChevronRight, CircleAlert, KeyRound, Lock, Smartphone, Ticket } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
@@ -19,6 +20,12 @@ export interface ReauthGrant {
     expiresAt: number;
 }
 
+/** The operation a check with no grant runs: confirming sends it, with the proof, as an Inertia visit. */
+export interface ReauthAction {
+    url: string;
+    method: 'post' | 'delete';
+}
+
 interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -30,13 +37,19 @@ interface Props {
     state: ReauthState;
     /** Why it opened again, such as a grant that ran out. */
     notice?: string | null;
-    onConfirmed: (grant: ReauthGrant) => void;
+    /** For a purpose that takes grants. */
+    onConfirmed?: (grant: ReauthGrant) => void;
+    /** For a purpose with no grant, which `onConfirmed` is then not called for. */
+    action?: ReauthAction;
+    codeHelp?: string;
+    /** Where closing goes once the target was found gone, for a page that went with it; the page reloads otherwise. */
+    goneHref?: string;
     /** Where focus goes on closing when the button that opened the dialog is gone, as a confirmed check replaces it with the form. */
     focusAfter?: RefObject<HTMLElement | null>;
 }
 
 type FieldName = 'current_password' | 'code' | 'recovery_code';
-type View = ReauthMethod | 'chooser' | 'none';
+type View = ReauthMethod | 'chooser' | 'none' | 'gone';
 
 const EMPTY: Record<FieldName, string> = { current_password: '', code: '', recovery_code: '' };
 
@@ -44,22 +57,24 @@ const EMPTY: Record<FieldName, string> = { current_password: '', code: '', recov
 const RELOGIN_URL = '/login';
 
 /** One method at a time, the strongest this device can use first (docs/internals/security.md, "Grants"). */
-export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state, notice, onConfirmed, focusAfter }: Props) {
+export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state, notice, onConfirmed, action, codeHelp, goneHref, focusAfter }: Props) {
     const t = useT();
     const supported = useMemo(() => Passkeys.isSupported(), []);
-    const usable = usableMethods(state, supported);
+    const usable = usableMethods(state, supported, purpose);
+    // New recovery codes take an authenticator code whichever way the member proves themselves.
+    const codeBesidePasskey = purpose === 'mfa-recovery-codes' && state.totp;
     const [view, setView] = useState<View>(usable[0] ?? 'none');
     const [fields, setFields] = useState(EMPTY);
     const [errors, setErrors] = useState<Partial<Record<FieldName | 'form', string>>>({});
     // Opened by a press rather than a Radix trigger, which is the only place Radix returns focus to on close.
     const opener = useRef<HTMLElement | null>(null);
     const [busy, setBusy] = useState(false);
-    // A check still on its way when the dialog opens again answers the earlier opening, not this one.
+    // Moved on by every close, opening and unmount, so a check still on its way (a passkey confirmed late) sends no operation.
     const opening = useRef(0);
 
     useEffect(() => {
+        opening.current += 1;
         if (open) {
-            opening.current += 1;
             setView(usable[0] ?? 'none');
             setFields(EMPTY);
             setErrors({});
@@ -69,8 +84,86 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open]);
 
+    useEffect(
+        () => () => {
+            opening.current += 1;
+        },
+        [],
+    );
+
     const confirmed = (body: { grant: string; expiresIn: number }) => {
-        onConfirmed({ id: body.grant, expiresAt: Date.now() + body.expiresIn * 1000 });
+        onConfirmed?.({ id: body.grant, expiresAt: Date.now() + body.expiresIn * 1000 });
+    };
+
+    const run = (target: ReauthAction, data: Partial<Record<FieldName, string>>) => {
+        const mine = opening.current;
+        router.visit(target.url, {
+            method: target.method,
+            data,
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: () => {
+                if (mine === opening.current) {
+                    onOpenChange(false);
+                }
+            },
+            onError: (invalid) => {
+                if (mine !== opening.current) {
+                    return;
+                }
+                // A spent or lapsed passkey proof comes back on the password field, which the passkey view does not show.
+                setErrors(
+                    view === 'passkey'
+                        ? { form: invalid.current_password, code: invalid.code }
+                        : { current_password: invalid.current_password, code: invalid.code, recovery_code: invalid.recovery_code },
+                );
+            },
+            onHttpException: (response) => {
+                if (mine !== opening.current) {
+                    return false;
+                }
+                if (response.status === 401) {
+                    window.location.assign(RELOGIN_URL);
+
+                    return false;
+                }
+                if (response.status === 404 && subject !== undefined) {
+                    setView('gone');
+
+                    return false;
+                }
+                setErrors({ form: t(response.status === 429 ? 'Too many attempts. Please wait a moment and try again.' : 'Something went wrong. Please try again.') });
+
+                return false;
+            },
+            onNetworkError: () => {
+                if (mine === opening.current) {
+                    setErrors({ form: t('Something went wrong. Please try again.') });
+                }
+
+                return false;
+            },
+            onFinish: () => {
+                if (mine === opening.current) {
+                    setBusy(false);
+                }
+            },
+        });
+    };
+
+    // However it closes, a dialog that found its target gone leaves the page showing what is left.
+    const changeOpen = (next: boolean) => {
+        if (!next) {
+            opening.current += 1;
+        }
+        if (!next && view === 'gone') {
+            if (goneHref === undefined) {
+                router.reload();
+            } else {
+                router.visit(goneHref);
+            }
+        }
+        onOpenChange(next);
     };
 
     const switchTo = (next: View) => {
@@ -93,6 +186,12 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
         }
         if (view === 'recovery') {
             body.recovery_code = fields.recovery_code;
+        }
+        if (action) {
+            delete body.subject;
+            run(action, body);
+
+            return;
         }
         try {
             const response = await fetch(`/member/reauth/${purpose}`, {
@@ -140,6 +239,11 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
             if (mine !== opening.current) {
                 return;
             }
+            if (action) {
+                run(action, codeBesidePasskey ? { code: fields.code } : {});
+
+                return;
+            }
             confirmed(reply as unknown as { grant: string; expiresIn: number });
         } catch (error) {
             if (error instanceof ServerError && error.status === 401) {
@@ -150,6 +254,12 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
             if (mine !== opening.current) {
                 return;
             }
+            if (action && subject !== undefined && error instanceof ServerError && error.status === 404) {
+                setView('gone');
+                setBusy(false);
+
+                return;
+            }
             setErrors({ form: t(passkeyErrorKey(error)) });
         }
         setBusy(false);
@@ -157,7 +267,7 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
 
     const others = usable.filter((method) => method !== view);
     const switcher =
-        others.length > 0 && view !== 'chooser' && view !== 'none' ? (
+        others.length > 0 && view !== 'chooser' && view !== 'none' && view !== 'gone' ? (
             <p className="text-sm">
                 <button type="button" className="text-link hover:underline" onClick={() => switchTo(others.length === 1 ? (others[0] ?? 'chooser') : 'chooser')}>
                     {t('Confirm another way')}
@@ -182,10 +292,33 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
         </Field>
     );
 
+    const code = (
+        <Field label={t('Authenticator app code')} htmlFor="reauth_code" help={codeHelp ?? t('The six-digit code shown in your authenticator app')} error={errors.code}>
+            <OtpInput id="reauth_code" label={t('Authenticator app code')} value={fields.code} onChange={(next) => setFields({ ...fields, code: next })} />
+        </Field>
+    );
+
     let body: ReactNode;
-    if (view === 'passkey') {
+    if (view === 'gone') {
+        body = (
+            <div className="space-y-4">
+                <p className="text-sm text-foreground" role="status">
+                    {t('This has already been deleted.')}
+                </p>
+                <Button variant="outline" className="w-full" onClick={() => changeOpen(false)}>
+                    {t('Close')}
+                </Button>
+            </div>
+        );
+    } else if (view === 'passkey') {
         body = (
             <div className="space-y-3">
+                {codeBesidePasskey && (
+                    <>
+                        <p className="text-sm text-foreground">{t('New recovery codes also need a code from your authenticator app.')}</p>
+                        {code}
+                    </>
+                )}
                 <Button className="w-full" loading={busy} onClick={() => void proveWithPasskey()}>
                     <KeyRound className="size-4" aria-hidden />
                     {t('Confirm with a passkey')}
@@ -225,7 +358,7 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
             </div>
         );
     } else if (view === 'none') {
-        const reason = noMethodReason(state, supported);
+        const reason = noMethodReason(state, supported, purpose);
         body = (
             <div className="space-y-4">
                 <div className="flex gap-2">
@@ -240,6 +373,12 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
                         {reason === 'totp-paused' && (
                             <p className="text-sm text-muted-foreground">{t('Authenticator app codes are paused after too many wrong ones, and no recovery codes are left.')}</p>
                         )}
+                        {reason === 'codes-paused' && (
+                            <p className="text-sm text-muted-foreground">
+                                {t('New recovery codes need an authenticator app code, which is paused after too many wrong ones. Try again tomorrow.')}
+                            </p>
+                        )}
+                        {reason === 'passkey-needed' && <p className="text-sm text-muted-foreground">{t('This device cannot use passkeys. Please use a device that can.')}</p>}
                         <p className="text-sm text-muted-foreground">{t('If none of these work, ask the site administrator.')}</p>
                     </div>
                 </div>
@@ -255,11 +394,7 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
                     <p className="text-sm text-foreground">{t('This device cannot use passkeys, so confirm with your password and a recovery code.')}</p>
                 )}
                 {password}
-                {view === 'totp' && (
-                    <Field label={t('Authenticator app code')} htmlFor="reauth_code" help={t('The six-digit code shown in your authenticator app')} error={errors.code}>
-                        <OtpInput id="reauth_code" label={t('Authenticator app code')} value={fields.code} onChange={(code) => setFields({ ...fields, code })} />
-                    </Field>
-                )}
+                {view === 'totp' && code}
                 {view === 'recovery' && (
                     <Field label={t('Recovery code')} htmlFor="reauth_recovery_code" help={t('One of the codes you saved. Each code works once.')} error={errors.recovery_code}>
                         <Input
@@ -281,7 +416,7 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
     }
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        <Dialog open={open} onOpenChange={changeOpen}>
             <DialogContent
                 closeLabel={t('Close')}
                 onOpenAutoFocus={() => {
