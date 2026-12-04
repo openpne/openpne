@@ -84,7 +84,8 @@ class RequestEmailChange
 
     public function pendingTo(Member $member, string $newEmail): bool
     {
-        return EmailChangeRequest::where('member_id', $member->getKey())->where('new_email', self::normalize($newEmail))->exists();
+        return EmailChangeRequest::where('member_id', $member->getKey())->where('new_email', self::normalize($newEmail))
+            ->where('created_at', '>', now()->subMinutes((int) config('openpne.email_change.token_ttl_minutes')))->exists();
     }
 
     private static function normalize(string $newEmail): string

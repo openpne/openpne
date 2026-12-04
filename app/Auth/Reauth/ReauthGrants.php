@@ -50,9 +50,12 @@ final class ReauthGrants
 
         $now = now()->getTimestamp();
 
-        ReauthGrant::where('member_id', $locked->getKey())->where('purpose', $purpose->value)
-            ->whereNull('used_at')->whereNull('revoked_at')
-            ->update(['revoked_at' => $now]);
+        // Read without a lock, under the member's: an UPDATE matching no row holds the index gap, where two members' issues deadlock on MySQL.
+        $live = ReauthGrant::where('member_id', $locked->getKey())->where('purpose', $purpose->value)
+            ->whereNull('used_at')->whereNull('revoked_at')->pluck('id')->all();
+        if ($live !== []) {
+            ReauthGrant::whereKey($live)->whereNull('used_at')->whereNull('revoked_at')->update(['revoked_at' => $now]);
+        }
 
         return ReauthGrant::create([
             'id' => bin2hex(random_bytes(20)),

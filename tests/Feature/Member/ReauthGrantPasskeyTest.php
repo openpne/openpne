@@ -55,6 +55,7 @@ class ReauthGrantPasskeyTest extends TestCase
 
     public function test_a_passkey_check_issues_a_grant_the_save_spends(): void
     {
+        $this->freezeSecond();
         $this->logInMember($this->member);
         $options = $this->ceremonyOptions('email-change');
         $this->assertNull(session(ReauthPasskeyController::OPTIONS_SLOT));

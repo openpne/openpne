@@ -77,6 +77,7 @@ class ReauthGrantTest extends TestCase
 
     public function test_the_identity_check_issues_a_grant_that_one_save_spends(): void
     {
+        $this->freezeSecond();
         $member = Member::factory()->create();
         $this->logInMember($member);
 
@@ -101,6 +102,11 @@ class ReauthGrantTest extends TestCase
         $this->assertSame(['new@example.com'], EmailChangeRequest::pluck('new_email')->all());
         $this->assertSame($token, EmailChangeRequest::value('token'));
         Notification::assertSentOnDemandTimes(EmailChangeConfirmationNotification::class, 1);
+
+        // Once the link it sent has lapsed, there is no success left to repeat.
+        EmailChangeRequest::query()->update(['created_at' => now()->subMinutes((int) config('openpne.email_change.token_ttl_minutes') + 1)]);
+        $this->save($grant, 'new@example.com')
+            ->assertRedirect(route('member.reauth.show', ['purpose' => 'email-change']))->assertSessionMissing('status');
     }
 
     public function test_a_guard_without_an_absolute_lifetime_still_issues_grants(): void
