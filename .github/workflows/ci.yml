@@ -118,6 +118,36 @@ jobs:
       - run: php artisan migrate --force
       - run: php artisan test --parallel
 
+  # test-sqlite on the newest PHP a site may run. composer.json's platform pin keeps the install from
+  # weighing the lock against this PHP, so check-platform-reqs does.
+  test-sqlite-php86:
+    name: Test (PHP 8.6, sqlite)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    env:
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ':memory:'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.6'
+          coverage: none
+      - name: Check the PHP under test
+        run: php -r 'echo PHP_VERSION, PHP_EOL; if (PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION !== "8.6") { echo "::error::this lane is meant to run on PHP 8.6\n"; exit(1); }'
+      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+      - run: composer check-platform-reqs
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          touch database/database.sqlite
+      - run: php artisan migrate --force
+      - run: php artisan test --parallel
+
   # Not a required check, though a release waits on it as on every lane: each run installs unpinned
   # from Docker Hub, the AlmaLinux mirrors, EPEL and Remi, so an outage at any of them turns it red.
   test-sqlite-floor:
@@ -488,8 +518,9 @@ jobs:
     with:
       onto: ${{ github.base_ref }}
 
-  # .github/scripts/release-archive.sh on PHP 8.5, the oldest a site may run; the update is walked
-  # from the archive to itself, there being no earlier one to start from. Not a required check.
+  # .github/scripts/release-archive.sh on PHP 8.5, the oldest a site may run, then the archive installed
+  # on 8.6, the newest; the update is walked from the archive to itself, there being no earlier one to
+  # start from. Not a required check.
   release-archive:
     name: Release archive (build + install)
     needs: changes
@@ -556,6 +587,14 @@ jobs:
           DB_USERNAME: root
           DB_PASSWORD: secret
         run: .github/scripts/release-archive.sh shared-update "$RUNNER_TEMP/archive" 0.0.0-ci "$RUNNER_TEMP/archive" 0.0.0-ci
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.6'
+          coverage: none
+      - name: Install the archive on PHP 8.6
+        run: |
+          php -r 'echo PHP_VERSION, PHP_EOL; if (PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION !== "8.6") { echo "::error::this step is meant to run on PHP 8.6\n"; exit(1); }'
+          .github/scripts/release-archive.sh verify "$RUNNER_TEMP/archive" 0.0.0-ci HEAD
 
   lint:
     name: Lint (Pint)
