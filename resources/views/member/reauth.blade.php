@@ -85,6 +85,9 @@
             </form>
         @else
             <p>{{ __('There is no way to confirm it is you right now.') }}</p>
+            @if ($codesPaused)
+                <p>{{ __('Authenticator app codes are paused after too many wrong ones, and no recovery codes are left.') }}</p>
+            @endif
             <p>{{ __('If none of these work, ask the site administrator.') }}</p>
         @endif
         @if ($alternatives !== [])

@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Tests\Feature\Member;
 
 use App\Auth\Reauth\PasskeyProof;
+use App\Auth\Reauth\ReauthCodeBudget;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use App\Models\ReauthGrant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
@@ -71,6 +73,19 @@ class ReauthConfirmPageTest extends TestCase
             $link = 'method='.$method.'"';
             in_array($method, $alternatives, true) ? $response->assertSee($link, false) : $response->assertDontSee($link, false);
         }
+    }
+
+    public function test_with_codes_paused_and_none_left_the_page_says_why_there_is_no_method(): void
+    {
+        $member = $this->withTotp(Member::factory()->create());
+        $member->forceFill(['two_factor_recovery_codes' => encrypt(json_encode([]))])->save();
+        Cache::put('reauth-code-failures|'.$member->getKey(), ReauthCodeBudget::MAX_CONSECUTIVE + 1, 60);
+        $this->logInMember($member);
+
+        $this->get('/member/reauth/email-change')->assertOk()
+            ->assertSee(__('There is no way to confirm it is you right now.'))
+            ->assertSee(__('Authenticator app codes are paused after too many wrong ones, and no recovery codes are left.'))
+            ->assertDontSee('name="current_password"', false);
     }
 
     public function test_a_method_the_member_cannot_use_falls_back_to_the_strongest(): void

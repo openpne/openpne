@@ -34,13 +34,15 @@ class ReauthController extends Controller
             return redirect()->to($purpose->modernUrl());
         }
 
-        $usable = ReauthMethods::usable(ReauthMethods::of($viewer));
+        $state = ReauthMethods::of($viewer);
+        $usable = ReauthMethods::usable($state);
         $asked = $request->query('method');
         $method = is_string($asked) && in_array($asked, $usable, true) ? $asked : ($usable[0] ?? null);
 
         return view('member.reauth', [
             'purpose' => $purpose,
             'method' => $method,
+            'codesPaused' => $method === null && $state['totpPaused'],
             'alternatives' => array_values(array_diff($usable, [$method])),
             'back' => $purpose->classicReturnUrl(),
         ]);
