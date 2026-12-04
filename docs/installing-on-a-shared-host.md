@@ -37,8 +37,8 @@ Cron, a process kept running and `sudo` are not needed.
 php -v
 ```
 
-At 8.5, go on. Where it is another version, or not found, the host's guide names the 8.5, by a
-name such as `php8.5` or by its full path: write that wherever this guide says `php`.
+At 8.5, go on. Where it is another version, or not found, look in the host's guide for PHP 8.5,
+by a name such as `php8.5` or by its full path: write that wherever this guide says `php`.
 
 ## 2. Put the release in place
 
@@ -171,8 +171,8 @@ prints a new link.
   for a step of its own.
 - **Check the PHP**: the release you move to names the PHP it runs on in
   [What the host needs](#what-the-host-needs). From v4.0.0-alpha.2 that is 8.5: a site on 8.3 or
-  8.4 moves to 8.5 first, for the web, on the command line and in the cron jobs, which
-  v4.0.0-alpha.1 also runs on.
+  8.4 moves to 8.5 first, for the web, on the command line and in the cron jobs, whose lines name
+  the PHP by its path. v4.0.0-alpha.1 also runs on 8.5.
 - **Make room**: the update needs space for a second release, a copy of `site/storage` and a copy of
   the database.
 - **Stop the cron jobs** in the control panel before step 2, the scheduler's and the backup's, so
