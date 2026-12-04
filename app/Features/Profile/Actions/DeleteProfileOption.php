@@ -2,7 +2,6 @@
 
 namespace App\Features\Profile\Actions;
 
-use App\Models\MemberProfile;
 use App\Models\ProfileOption;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -35,10 +34,12 @@ class DeleteProfileOption
 
     /**
      * The rows are read from the snapshot taken under the option lock and rewritten by id: a save that
-     * committed since replaced its member's rows, and the id of a replaced row matches nothing.
+     * committed since replaced its member's rows, so a replaced row's id matches nothing (or, on MariaDB, fails the transaction for the retry).
      */
     private function keepVisibilities(int $optionId, int $profileId): void
     {
+        // On a small table MySQL and MariaDB plan a long list of ids as a scan of the whole primary key, which locks every row until commit.
+        $table = in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true) ? DB::raw('`member_profiles` force index (primary)') : 'member_profiles';
         $after = 0;
         do {
             $ids = DB::table('member_profiles as last')
@@ -61,7 +62,7 @@ class DeleteProfileOption
                 break;
             }
 
-            MemberProfile::query()->whereIntegerInRaw('id', $ids)->update(['profile_option_id' => null, 'value' => null, 'value_datetime' => null]);
+            DB::table($table)->whereIntegerInRaw('id', $ids)->update(['profile_option_id' => null, 'value' => null, 'value_datetime' => null, 'updated_at' => now()]);
             $after = end($ids);
         } while (count($ids) === self::CHUNK);
     }

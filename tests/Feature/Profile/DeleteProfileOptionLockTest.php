@@ -95,6 +95,29 @@ class DeleteProfileOptionLockTest extends TestCase
             ->map(fn (MemberProfile $row): array => [$row->profile_option_id, $row->visibility])->all());
     }
 
+    /** On a table this small MySQL rewrites a list of ids by scanning the whole primary key, which locks every row until the delete commits. */
+    public function test_a_save_of_a_member_who_never_chose_the_option_does_not_wait_on_the_rewrite(): void
+    {
+        $text = Profile::factory()->create(['form_type' => 'input']);
+        $profile = Profile::factory()->create(['form_type' => 'select']);
+        $option = ProfileOption::factory()->create(['profile_id' => $profile->getKey()]);
+        $bystander = Member::factory()->create();
+        MemberProfile::query()->create(['member_id' => $bystander->getKey(), 'profile_id' => $text->getKey(), 'value' => 'before', 'visibility' => Visibility::Private]);
+        foreach (Member::factory()->count(120)->create() as $member) {
+            MemberProfile::query()->create(['member_id' => $member->getKey(), 'profile_id' => $profile->getKey(), 'profile_option_id' => $option->getKey(), 'visibility' => Visibility::Friends]);
+        }
+
+        $outcome = $this->racedAfter('/^update `member_profiles`/i', fn () => app(SaveMemberProfile::class)(Member::findOrFail($bystander->getKey()), new ProfileFormData(
+            name: $bystander->name,
+            values: [$text->getKey() => 'after'],
+            visibilities: [$text->getKey() => Visibility::Private->value],
+        )), fn () => app(DeleteProfileOption::class)($option));
+
+        $this->assertSame('done', $outcome);
+        $this->assertSame(120, MemberProfile::query()->where('profile_id', $profile->getKey())->whereNull('profile_option_id')->count());
+        $this->assertSame('after', MemberProfile::query()->where('member_id', $bystander->getKey())->where('profile_id', $text->getKey())->value('value'));
+    }
+
     /**
      * @param  callable(): void  $race  run on the second connection once the first statement matching $pattern ran
      * @return ?string null when no statement matched, else 'done' | 'waited:<the statement that timed out>'
