@@ -125,8 +125,8 @@ class ImageSourceLimitTest extends TestCase
 
     public function test_an_unreadable_header_passes_only_for_a_container_only_the_sidecar_reads(): void
     {
-        // A HEIC whose header this PHP cannot read is the sidecar's to measure; a
-        // container PHP does read, or none at all, is refused under both, so a 500 never loops.
+        // A HEIC whose header this PHP cannot read is the sidecar's to measure; a container PHP
+        // does read, or none at all, is refused under both, so a 500 never loops.
         $heicWithoutADeclaredSize = "\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic".str_repeat("\x00", 64);
         $headerOnlyWebp = 'RIFF'.pack('V', 4).'WEBP';
 
