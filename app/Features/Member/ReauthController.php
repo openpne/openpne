@@ -7,6 +7,7 @@ use App\Auth\Reauth\ReauthCodeBudget;
 use App\Auth\Reauth\ReauthLogin;
 use App\Auth\Reauth\ReauthMethods;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Compat\RouteParityRegistry;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Member\ReauthConfirmRequest;
@@ -43,6 +44,8 @@ class ReauthController extends Controller
             'purpose' => $purpose,
             'method' => $method,
             'codesPaused' => $method === null && $state['totpPaused'],
+            // Under the settings sidemenu the check takes the settings page's column layout.
+            'layout' => $purpose->configCategory() !== null ? RouteParityRegistry::layout('member.config') : null,
             'alternatives' => array_values(array_diff($usable, [$method])),
             'back' => $purpose->classicReturnUrl(),
         ]);

@@ -82,6 +82,7 @@ class ReauthConfirmPageTest extends TestCase
 
         $html = $this->get('/member/reauth/email-change')->assertOk()
             ->assertSee(route('member.config', ['category' => 'password']), false)
+            ->assertSee('id="LayoutB"', false)
             ->getContent();
 
         $this->assertSame(1, preg_match('/<li class="current">\s*(.*?)\s*<\/li>/s', (string) $html, $current));
