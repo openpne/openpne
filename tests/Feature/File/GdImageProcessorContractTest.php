@@ -114,7 +114,7 @@ class GdImageProcessorContractTest extends ImageProcessorContractTestCase
             .$chunk('fcTL', pack('NNNNNnnCC', 0, $width, $height, 0, 0, 1, 1, 0, 0)).substr($png, $idat);
     }
 
-    /** The inflated IDAT, as the deflate stream itself differs between libgd builds. */
+    /** The inflated IDAT, as the deflate stream itself differs between PHP 8.5 and 8.6. */
     private function pixelData(string $png): string
     {
         $data = '';
