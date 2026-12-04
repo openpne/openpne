@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Member;
 
 use App\Actions\Fortify\ResetMemberPassword;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Models\Member;
 use App\Notifications\Member\MfaDisabledNotification;
 use App\Notifications\Member\MfaEnabledNotification;
@@ -51,7 +52,7 @@ class SecurityChangeNotificationTest extends TestCase
         $member = Member::factory()->create();
 
         $this->actingAs($member)->post('/member/config/password', [
-            'current_password' => 'password',
+            'reauth_grant' => $this->grantFor($member, ReauthPurpose::PasswordChange),
             'password' => 'a-fresh-strong-password',
             'password_confirmation' => 'a-fresh-strong-password',
         ])->assertSessionHasNoErrors();

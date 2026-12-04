@@ -37,8 +37,8 @@ log it — a lost one is replaced, not recovered:
 - **From the server**, by `php artisan openpne:mcp:token`, naming the member by address or by id (an
   AI account has no address). Server access is the trust boundary.
 - **By an owner**, from `/member/config/ai/{id}` — and only for the AI accounts they own, never for
-  a person's account by hand. The POST re-authenticates the owner
-  ([security.md](security.md), "Member re-authentication").
+  a person's account by hand. The POST spends the owner's identity check for that account
+  ([security.md](security.md), "Grants").
 
 Both go through the same [`IssueMcpToken`](../../app/Features/AiAccount/Actions/IssueMcpToken.php),
 which holds what the two must not answer differently: the abilities are named, and the mint is

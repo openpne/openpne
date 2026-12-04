@@ -23,7 +23,7 @@ class ReauthConfirmRequest extends FormRequest
     public function authorize(): bool
     {
         $purpose = $this->purpose();
-        abort_unless($purpose->grantSeconds() !== null && $purpose->admits($this->viewer(), null), 404);
+        abort_unless($purpose->grantSeconds() !== null && $purpose->admits($this->viewer(), $this->subject()), 404);
 
         return true;
     }
@@ -45,6 +45,14 @@ class ReauthConfirmRequest extends FormRequest
             ],
             'method' => ['nullable', Rule::in(self::METHODS)],
         ];
+    }
+
+    /** What the purpose acts on, such as the AI account a token is for; admitted in authorize(). */
+    public function subject(): ?string
+    {
+        $subject = $this->input('subject');
+
+        return is_string($subject) ? $subject : null;
     }
 
     public function purpose(): ReauthPurpose
@@ -80,6 +88,7 @@ class ReauthConfirmRequest extends FormRequest
         return route('member.reauth.show', array_filter([
             'purpose' => $this->purpose()->value,
             'method' => is_string($method) && in_array($method, self::METHODS, true) ? $method : null,
+            'subject' => $this->subject(),
         ]));
     }
 

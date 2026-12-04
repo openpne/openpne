@@ -204,7 +204,7 @@ class SessionCredentialTest extends TestCase
 
         $this->assertOnlyACurrentSessionGetsThrough(
             $member,
-            fn (Session $session) => app(IssueMcpToken::class)($ai, false, $session),
+            fn (Session $session) => app(IssueMcpToken::class)($ai, false, $session, $this->grantFor($member, ReauthPurpose::AiToken, $session, (string) $ai->getKey())),
             fn () => $ai->tokens()->count(),
         );
     }
@@ -252,7 +252,7 @@ class SessionCredentialTest extends TestCase
 
         $this->assertOnlyACurrentSessionGetsThrough(
             $member,
-            fn (Session $session) => app(ChangeMemberPassword::class)($member->fresh(), 'new-secret-pass', $session),
+            fn (Session $session) => app(ChangeMemberPassword::class)($member->fresh(), 'new-secret-pass', $session, $this->grantFor($member, ReauthPurpose::PasswordChange, $session)),
             fn () => $member->fresh()->password,
         );
     }

@@ -144,6 +144,13 @@ class MemberConfigController extends Controller
                     'emailGrant' => $category === MemberConfigCategory::Email
                         ? ReauthGrants::pending($request->session(), $viewer, ReauthPurpose::EmailChange)?->id
                         : null,
+                    'passwordGrant' => $category === MemberConfigCategory::Password
+                        ? ReauthGrants::pending($request->session(), $viewer, ReauthPurpose::PasswordChange)?->id
+                        : null,
+                    'withdrawalGrant' => $category === MemberConfigCategory::Withdrawal
+                        ? ReauthGrants::pending($request->session(), $viewer, ReauthPurpose::Withdrawal)?->id
+                        : null,
+                    'withdrawable' => ReauthPurpose::Withdrawal->admits($viewer, null),
                     // Computed only for its own category: the pending branch decrypts the secret,
                     // which no other page needs in scope.
                     'mfa' => $category === MemberConfigCategory::Mfa
@@ -186,12 +193,19 @@ class MemberConfigController extends Controller
 
     public function editPassword(): InertiaResponse
     {
-        return Inertia::render('member/config/password');
+        $viewer = $this->viewer();
+
+        return Inertia::render('member/config/password', ['email' => $viewer->email, 'reauth' => ReauthMethods::of($viewer)]);
     }
 
     public function editWithdrawal(): InertiaResponse
     {
-        return Inertia::render('member/config/withdrawal');
+        $viewer = $this->viewer();
+
+        return Inertia::render('member/config/withdrawal', [
+            'reauth' => ReauthMethods::of($viewer),
+            'withdrawable' => ReauthPurpose::Withdrawal->admits($viewer, null),
+        ]);
     }
 
     public function updateDiary(UpdateDiaryDefaultRequest $request): RedirectResponse
@@ -243,8 +257,20 @@ class MemberConfigController extends Controller
     {
         $viewer = $this->viewer();
 
-        // This device keeps its session: auth.session reads the committed hash synced onto $viewer.
-        $change($viewer, $request->validated('password'), keep: $request->session());
+        try {
+            // This device keeps its session: auth.session reads the committed hash synced onto $viewer.
+            $change($viewer, $request->validated('password'), $request->session(), $request->reauthGrant());
+        } catch (ReauthGrantRefused $e) {
+            if (! ReauthGrants::wasUsed($viewer, ReauthPurpose::PasswordChange, $e->grantId)) {
+                throw $request->reauthAgain();
+            }
+
+            // Which save used it is not told: comparing the password sent would answer guesses without a check.
+            $isClassic = SurfaceResolver::resolve($request, 'member') === SurfaceResolver::CLASSIC;
+
+            return redirect()->route('member.config', $isClassic ? ['category' => MemberConfigCategory::Password->value] : [])
+                ->with('status', __('Your password was already changed with this identity check.'));
+        }
 
         // Logged before the fallible enqueue, which must not suppress the audit record.
         SecurityLog::event('password.changed', ['guard' => 'member', 'member_id' => $viewer->getKey()]);
@@ -285,17 +311,34 @@ class MemberConfigController extends Controller
     public function withdraw(WithdrawalRequest $request, WithdrawMember $withdraw): Response
     {
         $member = $this->viewer();
-
-        Auth::guard('member')->logout();
+        $startedEarlier = false;
 
         try {
-            $withdraw($member);
+            $withdraw->start($member, $request->session(), $request->reauthGrant());
+        } catch (AuthenticationException $e) {
+            Auth::guard('member')->logout();
+            $request->session()->invalidate();
+
+            throw $e;
         } catch (AdministratorRoleHeld) {
             abort(403); // granted after the request was authorized
+        } catch (ReauthGrantRefused $e) {
+            if (! ReauthGrants::wasUsed($member, ReauthPurpose::Withdrawal, $e->grantId)) {
+                throw $request->reauthAgain();
+            }
+            // The save that used it started this withdrawal and purges it.
+            $startedEarlier = true;
         }
 
-        // `sessions.user_id` carries no FK to members, so the delete leaves its session rows behind.
-        SessionRevocation::purgeMemberSessions((int) $member->getKey());
+        // After the claim, so the logout's revocation of unused grants cannot refuse it.
+        Auth::guard('member')->logout();
+
+        if (! $startedEarlier) {
+            $withdraw->purge($member);
+            // `sessions.user_id` carries no FK to members, so the delete leaves its session rows behind.
+            SessionRevocation::purgeMemberSessions((int) $member->getKey());
+        }
+
         $request->session()->invalidate();
         $request->session()->regenerateToken();
         $request->session()->flash('status', __('Your account has been deleted.'));

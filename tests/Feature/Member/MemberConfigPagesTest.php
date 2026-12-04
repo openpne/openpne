@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Member;
 
+use App\Auth\Reauth\ReauthPurpose;
 use App\Models\Member;
 use App\Models\Profile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -148,11 +149,11 @@ class MemberConfigPagesTest extends TestCase
         $this->actingAs($member)
             ->from('/member/config/password')
             ->post('/member/config/password', [
-                'current_password' => 'not-the-password',
+                'reauth_grant' => $this->grantFor($member, ReauthPurpose::PasswordChange),
                 'password' => 'new-secret-pass',
-                'password_confirmation' => 'new-secret-pass',
+                'password_confirmation' => 'another-secret-pass',
             ])
             ->assertRedirect('/member/config/password')
-            ->assertSessionHasErrors('current_password');
+            ->assertSessionHasErrors('password');
     }
 }

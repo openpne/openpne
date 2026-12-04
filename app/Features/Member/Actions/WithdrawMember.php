@@ -2,6 +2,9 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Auth\Reauth\ReauthGrants;
+use App\Auth\Reauth\ReauthPurpose;
+use App\Auth\SessionCredential;
 use App\Features\Diary\Actions\DeleteDiary;
 use App\Features\Diary\DiaryThreadLock;
 use App\Features\Group\Actions\DeleteGroup;
@@ -18,6 +21,8 @@ use App\Models\Reaction;
 use App\Models\TimelinePost;
 use App\Support\SecurityLog;
 use App\Support\ViewerRelations;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -37,13 +42,51 @@ class WithdrawMember
     /** @param  Member|null  $actor  the administrator withdrawing the member from the admin panel; null for the member themselves */
     public function __invoke(Member $member, ?Member $actor = null): void
     {
+        $this->start($member);
+        $this->purge($member, $actor);
+    }
+
+    /**
+     * Committed before the first purge, so an administrator loses no content, and kept if the
+     * withdrawal stops part-way, so GrantAdministrator refuses the half-purged member. A member
+     * withdrawing themselves passes their session and grant, claimed in the same commit, so a refusal
+     * (`ReauthGrantRefused`, `AdministratorRoleHeld`) leaves both the grant and the login.
+     *
+     * @throws AdministratorRoleHeld
+     */
+    public function start(Member $member, ?Session $session = null, mixed $grant = null): void
+    {
         // Defensive: the admin UI hides the action for id 1, so reaching here is a programming error.
         if ((int) $member->getKey() === 1) {
             throw new RuntimeException('The primary member cannot be withdrawn.');
         }
 
-        $this->markWithdrawing($member);
+        DB::transaction(function () use ($member, $session, $grant): void {
+            $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
+            if ($session !== null && ($locked === null || ! SessionCredential::stillHolds($session, $locked))) {
+                throw new AuthenticationException;
+            }
+            if ($locked === null) {
+                return; // already gone; purge() finds nothing
+            }
 
+            if ($locked->isAdministrator()) {
+                throw new AdministratorRoleHeld;
+            }
+
+            if ($session !== null) {
+                ReauthGrants::claim($session, $locked, ReauthPurpose::Withdrawal, null, $grant);
+            }
+
+            if ($locked->withdrawal_started_at === null) {
+                $locked->forceFill(['withdrawal_started_at' => now()])->save();
+            }
+        }, attempts: 3);
+    }
+
+    /** Once start() committed, also to finish a withdrawal that stopped part-way. */
+    public function purge(Member $member, ?Member $actor = null): void
+    {
         // Read before the row is gone: the event, dispatched after the delete, carries only these scalars.
         $memberId = (int) $member->getKey();
         $name = (string) $member->name;
@@ -85,30 +128,6 @@ class WithdrawMember
         ]);
 
         MemberWithdrawn::dispatch($memberId, $name, $email, $locale, $wasAiAccount);
-    }
-
-    /**
-     * Committed before the first purge, so an administrator loses no content, and kept if the
-     * withdrawal stops part-way, so GrantAdministrator refuses the half-purged member.
-     *
-     * @throws AdministratorRoleHeld
-     */
-    private function markWithdrawing(Member $member): void
-    {
-        DB::transaction(function () use ($member): void {
-            $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
-            if ($locked === null) {
-                return; // already gone; the drain below finds nothing
-            }
-
-            if ($locked->isAdministrator()) {
-                throw new AdministratorRoleHeld;
-            }
-
-            if ($locked->withdrawal_started_at === null) {
-                $locked->forceFill(['withdrawal_started_at' => now()])->save();
-            }
-        }, attempts: 3);
     }
 
     /**

@@ -171,9 +171,9 @@ class MemberStepUpSecondFactorTest extends TestCase
             'totp' => $this->withTotp(Member::factory()->create()),
         };
 
-        $page = $this->actingAs($member)->get('/member/config?category=password')->assertOk();
+        $page = $this->actingAs($member)->get('/member/config?category=passkey')->assertOk();
 
-        $asksCode ? $page->assertSee('id="password_change_code"', false) : $page->assertDontSee('id="password_change_code"', false);
+        $asksCode ? $page->assertSee('id="passkey_add_code"', false) : $page->assertDontSee('id="passkey_add_code"', false);
         // A TOTP holder's recovery code sits behind the disclosure, a passkey holder's in the rows.
         $asksRecoveryCode
             ? $page->assertSee(__('Enter one of the recovery codes you saved. Each code works once.'))
@@ -181,7 +181,7 @@ class MemberStepUpSecondFactorTest extends TestCase
     }
 
     /** A passkey holder's recovery-code form renders the passkey-only row alone. */
-    #[TestWith(['password', false])]
+    #[TestWith(['passkey', false])]
     #[TestWith(['recoveryCodes', true])]
     public function test_a_classic_step_up_form_loads_the_script_that_posts_it_once(string $category, bool $holdsPasskey): void
     {

@@ -32,9 +32,7 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
             'member/config/ai/show',
             'member/config/mfa',
             'member/config/passkeys',
-            'member/config/password',
             'member/config/recovery-codes',
-            'member/config/withdrawal',
         ];
 
         return array_combine($pages, array_map(fn (string $page): array => [$page], $pages));

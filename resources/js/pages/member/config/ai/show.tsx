@@ -1,12 +1,13 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { TriangleAlert } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { Avatar } from '@/components/avatar';
 import { CommunityImage } from '@/components/community-image';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Pagination, type PaginationMeta } from '@/components/pagination';
 import { SearchSubmitButton } from '@/components/search-submit-button';
+import { ReauthDialog, type ReauthGrant } from '@/components/reauth-dialog';
 import { REAUTH_DATA, ReauthFields } from '@/components/reauth-fields';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -19,6 +20,7 @@ import { membersPhrase } from '@/lib/count-phrase';
 import { useShrunkPick } from '@/components/images-field';
 import { SingleImageInput } from '@/components/single-image-input';
 import { useT } from '@/lib/i18n';
+import type { ReauthState } from '@/lib/reauth-methods';
 import { useDateFormat } from '@/lib/use-date-format';
 import type { MemberRef } from '@/pages/community/types';
 import type { PageProps } from '@/types';
@@ -50,8 +52,6 @@ interface TokenRow {
 
 interface Tokens {
     tokens: TokenRow[];
-    /** Whether the account password is due again (the re-auth window has lapsed). */
-    requiresPassword: boolean;
     /** False while an administrator has the MCP endpoint switched off; tokens stay manageable. */
     mcpEnabled: boolean;
     /** The credential just minted, on this render only. */
@@ -74,6 +74,7 @@ interface AiShowProps extends PageProps {
     /** Absent while the %community% unit is switched off — there is nothing to join or leave. */
     groups?: Groups;
     tokens: Tokens;
+    reauth: ReauthState;
 }
 
 function GroupRowItem({ group, action }: { group: GroupRow; action: React.ReactNode }) {
@@ -231,29 +232,48 @@ function IdentityPanel({ account, selfIntroduction }: { account: MemberRef; self
     );
 }
 
-/**
- * The issue button and every revoke button post the same form, so the password is asked for once per
- * panel rather than once per row, and its error has one place to appear.
- */
-function TokenPanel({ account, tokens }: { account: MemberRef; tokens: Tokens }) {
+/** Revoking asks for nothing; issuing asks for the identity check first, then offers the read-only choice. */
+function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: Tokens; reauth: ReauthState }) {
     const t = useT();
     const confirm = useConfirm();
     const { absolute } = useDateFormat();
-    const form = useForm({ ...REAUTH_DATA, read_only: false });
-    const [busy, setBusy] = useState<string | null>(null);
+    const form = useForm({ read_only: false, reauth_grant: '' });
+    const [revoking, setRevoking] = useState<number | null>(null);
+    const [grant, setGrant] = useState<ReauthGrant | null>(null);
+    const [formShown, setFormShown] = useState(false);
+    const [dialog, setDialog] = useState<{ open: boolean; notice: string | null }>({ open: false, notice: null });
+    const resend = useRef(false);
+    const firstField = useRef<HTMLInputElement>(null);
+    const expired = t('Some time has passed, so please confirm it is you again.');
 
-    // No onSuccess reset of the password: useForm's callbacks close over the data as it was at
-    // submit time, so resetting from one would quietly undo a choice made after it.
-    const submit = (url: string, key: string) => {
-        // Inside the window the proof fields are not shown, and a code left in them from the request
-        // that opened it would be verified again and refused as already used.
-        form.transform((data) => (tokens.requiresPassword ? data : { read_only: data.read_only }));
-
-        return form.post(url, {
+    const send = (held: ReauthGrant) => {
+        form.transform((data) => ({ read_only: data.read_only, reauth_grant: held.id }));
+        form.post(`/member/config/ai/${account.id}/tokens`, {
             preserveScroll: true,
-            onStart: () => setBusy(key),
-            onFinish: () => setBusy(null),
+            onSuccess: () => {
+                setGrant(null);
+                setFormShown(false);
+                form.reset();
+            },
+            onError: (errors) => {
+                if (errors.reauth) {
+                    setGrant(null);
+                    resend.current = true;
+                    setDialog({ open: true, notice: errors.reauth });
+                }
+            },
         });
+    };
+
+    const issue = () => {
+        if (grant === null || Date.now() >= grant.expiresAt) {
+            setGrant(null);
+            resend.current = true;
+            setDialog({ open: true, notice: expired });
+
+            return;
+        }
+        send(grant);
     };
 
     const revoke = async (id: number) => {
@@ -265,19 +285,17 @@ function TokenPanel({ account, tokens }: { account: MemberRef; tokens: Tokens })
                 danger: true,
             })
         ) {
-            submit(`/member/config/ai/${account.id}/tokens/${id}/delete`, `revoke-${id}`);
+            router.post(`/member/config/ai/${account.id}/tokens/${id}/delete`, {}, {
+                preserveScroll: true,
+                onStart: () => setRevoking(id),
+                onFinish: () => setRevoking(null),
+            });
         }
     };
 
     return (
         <Panel title={t('Access tokens')}>
-            <form
-                onSubmit={(e: FormEvent<HTMLFormElement>) => {
-                    e.preventDefault();
-                    submit(`/member/config/ai/${account.id}/tokens`, 'issue');
-                }}
-                className="space-y-5"
-            >
+            <div className="space-y-5">
                 {tokens.newToken && <NewToken value={tokens.newToken} />}
 
                 <p className="text-sm text-muted-foreground">
@@ -313,7 +331,7 @@ function TokenPanel({ account, tokens }: { account: MemberRef; tokens: Tokens })
                                     type="button"
                                     variant="outline"
                                     size="sm"
-                                    loading={busy === `revoke-${token.id}`}
+                                    loading={revoking === token.id}
                                     onClick={() => revoke(token.id)}
                                 >
                                     {t('Revoke')}
@@ -323,32 +341,59 @@ function TokenPanel({ account, tokens }: { account: MemberRef; tokens: Tokens })
                     </ul>
                 )}
 
-                {/* The password sits with the controls it guards; its help names revoking too, since
-                    the buttons above post this same field. */}
                 <div className="space-y-4 border-t border-border pt-5">
-                    {tokens.requiresPassword && (
-                        <ReauthFields
-                            idPrefix="ai_token"
-                            purpose="ai-token"
-                            data={form.data}
-                            errors={form.errors}
-                            onChange={(field, value) => form.setData(field, value)}
-                            onResetSecondFactor={() => form.resetAndClearErrors('code', 'recovery_code')}
-                            onProved={() => form.clearErrors('current_password')}
-                            passwordHelp={t('Issuing or revoking a token asks for your password.')}
-                        />
+                    {!formShown ? (
+                        <FormActions>
+                            <Button type="button" onClick={() => setDialog({ open: true, notice: null })}>
+                                {t('Issue a token')}
+                            </Button>
+                        </FormActions>
+                    ) : (
+                        <form
+                            onSubmit={(e: FormEvent<HTMLFormElement>) => {
+                                e.preventDefault();
+                                issue();
+                            }}
+                            className="space-y-4"
+                        >
+                            <label className="flex items-center gap-2 text-sm text-foreground">
+                                <Checkbox ref={firstField} checked={form.data.read_only} onChange={(e) => form.setData('read_only', e.target.checked)} />
+                                {t('Read-only: it can read but not post')}
+                            </label>
+                            <FormActions>
+                                <Button type="submit" loading={form.processing}>
+                                    {t('Issue a token')}
+                                </Button>
+                            </FormActions>
+                        </form>
                     )}
-                    <label className="flex items-center gap-2 text-sm text-foreground">
-                        <Checkbox checked={form.data.read_only} onChange={(e) => form.setData('read_only', e.target.checked)} />
-                        {t('Read-only: it can read but not post')}
-                    </label>
-                    <FormActions>
-                        <Button type="submit" loading={busy === 'issue'}>
-                            {t('Issue a token')}
-                        </Button>
-                    </FormActions>
                 </div>
-            </form>
+            </div>
+            <ReauthDialog
+                open={dialog.open}
+                focusAfter={firstField}
+                onOpenChange={(open) => {
+                    // Closed by the member, so a check still on its way only shows the form.
+                    if (!open) {
+                        resend.current = false;
+                    }
+                    setDialog({ open, notice: open ? dialog.notice : null });
+                }}
+                purpose="ai-token"
+                subject={String(account.id)}
+                lead={t('Before you issue an access token for :name, we will confirm it is you.', { name: account.name })}
+                state={reauth}
+                notice={dialog.notice}
+                onConfirmed={(issued) => {
+                    setGrant(issued);
+                    setFormShown(true);
+                    setDialog({ open: false, notice: null });
+                    if (resend.current) {
+                        resend.current = false;
+                        send(issued);
+                    }
+                }}
+            />
         </Panel>
     );
 }
@@ -356,7 +401,7 @@ function TokenPanel({ account, tokens }: { account: MemberRef; tokens: Tokens })
 export default function AiAccountShow() {
     const t = useT();
     const confirm = useConfirm();
-    const { account, selfIntroduction, groups, tokens } = usePage<AiShowProps>().props;
+    const { account, selfIntroduction, groups, tokens, reauth } = usePage<AiShowProps>().props;
     const [keyword, setKeyword] = useState(groups?.keyword ?? '');
     const [searching, setSearching] = useState(false);
     const [busy, setBusy] = useState<string | null>(null);
@@ -516,7 +561,7 @@ export default function AiAccountShow() {
                 </>
             )}
 
-            <TokenPanel account={account} tokens={tokens} />
+            <TokenPanel account={account} tokens={tokens} reauth={reauth} />
 
             <Panel tone="destructive" title={t('Delete this AI account')}>
                 <form onSubmit={destroy} className="space-y-4">

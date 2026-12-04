@@ -29,10 +29,12 @@ class ReauthController extends Controller
     public function show(Request $request, ReauthPurpose $purpose): View|InertiaResponse|RedirectResponse
     {
         $viewer = $this->viewer();
-        abort_unless($purpose->grantSeconds() !== null && $purpose->admits($viewer, null), 404);
+        $raw = $request->query('subject');
+        $subject = is_string($raw) ? $raw : null;
+        abort_unless($purpose->grantSeconds() !== null && $purpose->admits($viewer, $subject), 404);
 
         if (SurfaceResolver::resolve($request, 'member') !== SurfaceResolver::CLASSIC) {
-            return redirect()->to($purpose->modernUrl());
+            return redirect()->to($purpose->modernUrl($subject));
         }
 
         $state = ReauthMethods::of($viewer);
@@ -42,11 +44,13 @@ class ReauthController extends Controller
 
         return view('member.reauth', [
             'purpose' => $purpose,
+            'subject' => $subject,
+            'lead' => $purpose->confirmLead($subject),
             'method' => $method,
             'codesPaused' => $method === null && $state['totpPaused'],
             'layout' => $purpose->configCategory() !== null ? RouteParityRegistry::layout('member.config') : null,
             'alternatives' => array_values(array_diff($usable, [$method])),
-            'back' => $purpose->classicReturnUrl(),
+            'back' => $purpose->classicReturnUrl($subject),
         ]);
     }
 
@@ -61,7 +65,7 @@ class ReauthController extends Controller
                 $budget->reserve($viewer, $request->session());
             }
 
-            $grant = $issue->withPassword($request->session(), $viewer, $purpose, null, $proof);
+            $grant = $issue->withPassword($request->session(), $viewer, $purpose, $request->subject(), $proof);
         } catch (AuthenticationException) {
             return ReauthLogin::relogin($request);
         } catch (ValidationException $e) {
@@ -72,6 +76,6 @@ class ReauthController extends Controller
             return response()->json(['grant' => $grant->id, 'expiresIn' => $grant->expires_at - now()->getTimestamp()], 201);
         }
 
-        return redirect()->to($purpose->classicReturnUrl());
+        return redirect()->to($purpose->classicReturnUrl($request->subject()));
     }
 }

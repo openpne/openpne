@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\AiAccount;
 
-use App\Auth\Reauth\PasskeyProof;
+use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Features\AiAccount\Actions\IssueMcpToken;
 use App\Features\AiAccount\MemberSelector;
@@ -12,9 +12,11 @@ use App\Mcp\McpAbilities;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\Member;
+use App\Models\ReauthGrant;
 use App\Support\SnsSettingKey;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
@@ -48,34 +50,41 @@ class AiTokenSelfServiceTest extends TestCase
         return "/member/config/ai/{$aiAccount->getKey()}/tokens";
     }
 
-    public function test_minting_without_the_password_is_refused(): void
+    private function grant(Member $owner, Member $aiAccount): string
+    {
+        return $this->grantFor($owner, ReauthPurpose::AiToken, null, (string) $aiAccount->getKey());
+    }
+
+    public function test_minting_without_a_grant_starts_the_identity_check_again(): void
     {
         [$owner, $aiAccount] = $this->ownerWithAccount();
 
         $this->actingAs($owner)->post($this->tokensUrl($aiAccount))
-            ->assertSessionHasErrors('current_password');
+            ->assertRedirect(route('member.reauth.show', ['purpose' => 'ai-token', 'subject' => $aiAccount->getKey()]))
+            ->assertSessionHasErrors('reauth');
+        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['current_password' => 'password'])
+            ->assertSessionHasErrors('reauth');
 
         $this->assertSame(0, PersonalAccessToken::count());
     }
 
-    public function test_a_wrong_password_is_refused_on_both_token_posts(): void
+    public function test_revoking_a_token_asks_for_no_identity_check(): void
     {
         [$owner, $aiAccount] = $this->ownerWithAccount();
         $token = $aiAccount->createToken(McpAbilities::TOKEN_NAME, [McpAbilities::READ])->accessToken;
 
-        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['current_password' => 'wrong-password'])
-            ->assertSessionHasErrors('current_password');
-        $this->actingAs($owner)->post($this->tokensUrl($aiAccount)."/{$token->getKey()}/delete", ['current_password' => 'wrong-password'])
-            ->assertSessionHasErrors('current_password');
+        $this->actingAs($owner)->post($this->tokensUrl($aiAccount)."/{$token->getKey()}/delete")
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('status', __('Access token revoked.'));
 
-        $this->assertSame([$token->getKey()], PersonalAccessToken::pluck('id')->all());
+        $this->assertSame(0, PersonalAccessToken::count());
     }
 
     public function test_the_owner_mints_a_token_and_sees_it_once(): void
     {
         [$owner, $aiAccount] = $this->ownerWithAccount();
 
-        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['current_password' => 'password'])
+        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['reauth_grant' => $this->grant($owner, $aiAccount)])
             ->assertRedirect(route('member.config.ai.show', ['member' => $aiAccount->getKey()]));
 
         $minted = PersonalAccessToken::sole();
@@ -94,6 +103,81 @@ class AiTokenSelfServiceTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->where('tokens.newToken', null));
     }
 
+    public function test_the_identity_check_issues_a_grant_for_the_account_it_names(): void
+    {
+        [$owner, $aiAccount] = $this->ownerWithAccount();
+
+        $grant = $this->logInMember($owner)
+            ->postJson('/member/reauth/ai-token', ['current_password' => 'password', 'subject' => (string) $aiAccount->getKey()])
+            ->assertCreated()
+            ->json('grant');
+
+        $this->post($this->tokensUrl($aiAccount), ['reauth_grant' => $grant])->assertSessionHasNoErrors();
+        $this->assertSame(1, $aiAccount->tokens()->count());
+    }
+
+    public function test_the_identity_check_refuses_a_subject_that_is_not_the_viewers_ai_account(): void
+    {
+        [$owner, $aiAccount] = $this->ownerWithAccount();
+        [, $theirs] = $this->ownerWithAccount();
+        $id = (string) $aiAccount->getKey();
+
+        foreach ([null, (string) $theirs->getKey(), (string) $owner->getKey(), '0'.$id, '+'.$id, '999999'] as $subject) {
+            Cache::flush(); // the probes outnumber the identity check's per-minute limit
+            $body = ['current_password' => 'password'] + ($subject === null ? [] : ['subject' => $subject]);
+            $this->logInMember($owner)->postJson('/member/reauth/ai-token', $body)->assertNotFound();
+            $this->get(route('member.reauth.show', ['purpose' => 'ai-token', 'subject' => $subject]))->assertNotFound();
+        }
+
+        $this->assertDatabaseCount('reauth_grants', 0);
+    }
+
+    public function test_another_accounts_grant_mints_nothing(): void
+    {
+        [$owner, $aiAccount] = $this->ownerWithAccount();
+        $other = Member::factory()->aiAccount($owner)->create();
+        $grant = $this->grant($owner, $other);
+
+        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['reauth_grant' => $grant])
+            ->assertSessionHasErrors('reauth');
+
+        $this->assertSame(0, PersonalAccessToken::count());
+        $this->assertNull(ReauthGrant::findOrFail($grant)->used_at);
+    }
+
+    public function test_a_resend_whose_answer_was_lost_shows_the_token_the_first_save_minted(): void
+    {
+        [$owner, $aiAccount] = $this->ownerWithAccount();
+        $grant = $this->grant($owner, $aiAccount);
+
+        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['reauth_grant' => $grant, 'read_only' => '1']);
+        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['reauth_grant' => $grant, 'read_only' => '1'])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('status', __('Access token issued.'));
+
+        $minted = PersonalAccessToken::sole();
+        $this->actingAs($owner)->get("/member/config/ai/{$aiAccount->getKey()}")
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('tokens.newToken', fn ($shown) => PersonalAccessToken::findToken((string) $shown)?->is($minted) === true));
+    }
+
+    public function test_a_used_grant_says_its_token_was_issued_without_showing_one(): void
+    {
+        [$owner, $aiAccount] = $this->ownerWithAccount();
+        $grant = $this->grant($owner, $aiAccount);
+        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['reauth_grant' => $grant]);
+        $already = __('A token was already issued with this identity check. If it was not shown to you, revoke it and issue a new one.');
+
+        // Another choice of reach is another save, and a token already shown is not shown again.
+        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['reauth_grant' => $grant, 'read_only' => '1'])
+            ->assertSessionHas('status', $already);
+        $this->actingAs($owner)->get("/member/config/ai/{$aiAccount->getKey()}")
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('tokens.newToken', null));
+        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['reauth_grant' => $grant])
+            ->assertSessionHas('status', $already);
+
+        $this->assertSame(1, PersonalAccessToken::count());
+    }
+
     public function test_a_minted_credential_is_shown_only_on_the_account_it_was_minted_for(): void
     {
         // The flash is one key for the whole session, and the page read from it need not be the
@@ -101,11 +185,11 @@ class AiTokenSelfServiceTest extends TestCase
         [$owner, $aiAccount] = $this->ownerWithAccount();
         $other = Member::factory()->aiAccount($owner)->create();
 
-        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['current_password' => 'password']);
+        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['reauth_grant' => $this->grant($owner, $aiAccount)]);
         $this->actingAs($owner)->get("/member/config/ai/{$other->getKey()}")
             ->assertInertia(fn (AssertableInertia $page) => $page->where('tokens.newToken', null));
 
-        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['current_password' => 'password']);
+        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['reauth_grant' => $this->grant($owner, $aiAccount)]);
         $this->actingAs($owner)->get("/member/config/ai/{$aiAccount->getKey()}")
             ->assertInertia(fn (AssertableInertia $page) => $page->whereNot('tokens.newToken', null));
     }
@@ -114,28 +198,12 @@ class AiTokenSelfServiceTest extends TestCase
     {
         [$owner, $aiAccount] = $this->ownerWithAccount();
 
-        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['current_password' => 'password', 'read_only' => '1'])
+        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['reauth_grant' => $this->grant($owner, $aiAccount), 'read_only' => '1'])
             ->assertRedirect();
 
         $this->assertSame([McpAbilities::READ], PersonalAccessToken::sole()->abilities);
         $this->actingAs($owner)->get("/member/config/ai/{$aiAccount->getKey()}")
             ->assertInertia(fn (AssertableInertia $page) => $page->where('tokens.tokens.0.readOnly', true));
-    }
-
-    public function test_the_password_is_asked_once_per_sitting(): void
-    {
-        [$owner, $aiAccount] = $this->ownerWithAccount();
-
-        $this->actingAs($owner)->get("/member/config/ai/{$aiAccount->getKey()}")
-            ->assertInertia(fn (AssertableInertia $page) => $page->where('tokens.requiresPassword', true));
-
-        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['current_password' => 'password']);
-
-        $this->actingAs($owner)->get("/member/config/ai/{$aiAccount->getKey()}")
-            ->assertInertia(fn (AssertableInertia $page) => $page->where('tokens.requiresPassword', false));
-        $this->actingAs($owner)->post($this->tokensUrl($aiAccount))->assertSessionHasNoErrors();
-
-        $this->assertSame(2, PersonalAccessToken::count());
     }
 
     public function test_the_owner_revokes_one_token_and_leaves_the_others(): void
@@ -145,7 +213,7 @@ class AiTokenSelfServiceTest extends TestCase
         $survivor = $aiAccount->createToken(McpAbilities::TOKEN_NAME, [McpAbilities::READ])->accessToken;
 
         $this->actingAs($owner)
-            ->post($this->tokensUrl($aiAccount)."/{$doomed->getKey()}/delete", ['current_password' => 'password'])
+            ->post($this->tokensUrl($aiAccount)."/{$doomed->getKey()}/delete")
             ->assertRedirect(route('member.config.ai.show', ['member' => $aiAccount->getKey()]));
 
         $this->assertSame([$survivor->getKey()], PersonalAccessToken::pluck('id')->all());
@@ -160,7 +228,7 @@ class AiTokenSelfServiceTest extends TestCase
 
         foreach ([$theirs->getKey(), $otherPurpose->getKey(), 999999] as $id) {
             $this->actingAs($owner)
-                ->post($this->tokensUrl($aiAccount)."/{$id}/delete", ['current_password' => 'password'])
+                ->post($this->tokensUrl($aiAccount)."/{$id}/delete")
                 ->assertNotFound();
         }
 
@@ -173,13 +241,13 @@ class AiTokenSelfServiceTest extends TestCase
         [, $theirs] = $this->ownerWithAccount();
         $token = $theirs->createToken(McpAbilities::TOKEN_NAME, [McpAbilities::READ])->accessToken;
 
-        $this->actingAs($viewer)->post($this->tokensUrl($theirs), ['current_password' => 'password'])
+        $this->actingAs($viewer)->post($this->tokensUrl($theirs), ['reauth_grant' => $this->grantFor($viewer, ReauthPurpose::AiToken)])
             ->assertNotFound();
-        $this->actingAs($viewer)->post($this->tokensUrl($theirs)."/{$token->getKey()}/delete", ['current_password' => 'password'])
+        $this->actingAs($viewer)->post($this->tokensUrl($theirs)."/{$token->getKey()}/delete")
             ->assertNotFound();
 
         // A human member's own account is not mintable from this screen either.
-        $this->actingAs($viewer)->post("/member/config/ai/{$viewer->getKey()}/tokens", ['current_password' => 'password'])
+        $this->actingAs($viewer)->post("/member/config/ai/{$viewer->getKey()}/tokens")
             ->assertNotFound();
 
         $this->assertSame([$token->getKey()], PersonalAccessToken::pluck('id')->all());
@@ -205,13 +273,13 @@ class AiTokenSelfServiceTest extends TestCase
 
     public function test_a_refused_mint_reads_the_same_whatever_the_id_names(): void
     {
-        // A password error where the other answers 404 would say "this id is an AI account", for
-        // any id the sender cares to try.
+        // A grant error where the other answers 404 would say "this id is an AI account", for any
+        // id the sender cares to try.
         $viewer = Member::factory()->create();
         [, $theirs] = $this->ownerWithAccount();
 
         $probes = [];
-        foreach ([[], ['current_password' => 'wrong-password']] as $payload) {
+        foreach ([[], ['reauth_grant' => 'not-a-grant']] as $payload) {
             foreach ([$theirs->getKey(), 999999] as $id) {
                 $probes[] = $this->actingAs($viewer)->post("/member/config/ai/{$id}/tokens", $payload);
             }
@@ -231,7 +299,7 @@ class AiTokenSelfServiceTest extends TestCase
 
         $probes = [
             $this->actingAs($viewer)->post("/member/config/ai/{$theirs->getKey()}/tokens/{$id}/delete"),
-            $this->actingAs($viewer)->post("/member/config/ai/{$theirs->getKey()}/tokens/{$id}/delete", ['current_password' => 'wrong-password']),
+            $this->actingAs($viewer)->post("/member/config/ai/{$theirs->getKey()}/tokens/{$id}/delete", ['confirm' => '1']),
             $this->actingAs($viewer)->post("/member/config/ai/999999/tokens/{$id}/delete"),
             $this->actingAs($viewer)->post("/member/config/ai/{$viewer->getKey()}/tokens/{$id}/delete"),
         ];
@@ -248,10 +316,12 @@ class AiTokenSelfServiceTest extends TestCase
         $this->actingAs($owner);
         $owner->forceFill(['is_login_rejected' => true])->save();
 
-        $this->post($this->tokensUrl($aiAccount), ['current_password' => 'password'])
+        $grant = $this->grant($owner, $aiAccount);
+        $this->post($this->tokensUrl($aiAccount), ['reauth_grant' => $grant])
             ->assertSessionHas('error', __('This AI account cannot be given a token right now.'));
 
         $this->assertSame(0, PersonalAccessToken::count());
+        $this->assertNull(ReauthGrant::findOrFail($grant)->used_at);
     }
 
     public function test_a_token_minted_here_works_at_the_endpoint_until_it_is_revoked(): void
@@ -262,7 +332,7 @@ class AiTokenSelfServiceTest extends TestCase
         $group = Group::factory()->create();
         GroupMember::factory()->create(['group_id' => $group->getKey(), 'member_id' => $aiAccount->getKey()]);
 
-        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['current_password' => 'password']);
+        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['reauth_grant' => $this->grant($owner, $aiAccount)]);
         $plainText = (string) session('ai_account.new_token')['token'];
         $token = PersonalAccessToken::sole();
 
@@ -285,7 +355,7 @@ class AiTokenSelfServiceTest extends TestCase
         // unqualified actingAs would hand the owner to that guard rather than to the session.
         $this->freshRequestState();
         $this->actingAs($owner, 'member')
-            ->post($this->tokensUrl($aiAccount)."/{$token->getKey()}/delete", ['current_password' => 'password'])
+            ->post($this->tokensUrl($aiAccount)."/{$token->getKey()}/delete")
             ->assertRedirect(route('member.config.ai.show', ['member' => $aiAccount->getKey()]));
 
         $this->freshRequestState();
@@ -293,14 +363,14 @@ class AiTokenSelfServiceTest extends TestCase
         $this->assertSame(1, $group->messages()->count());
     }
 
-    public function test_the_panel_says_when_the_endpoint_is_switched_off(): void
+    public function test_a_token_is_minted_while_the_endpoint_is_switched_off(): void
     {
         [$owner, $aiAccount] = $this->ownerWithAccount();
         $this->setSnsSetting(SnsSettingKey::FeatureMcpEnabled, false);
 
         $this->actingAs($owner)->get("/member/config/ai/{$aiAccount->getKey()}")
             ->assertInertia(fn (AssertableInertia $page) => $page->where('tokens.mcpEnabled', false));
-        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['current_password' => 'password'])
+        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['reauth_grant' => $this->grant($owner, $aiAccount)])
             ->assertRedirect();
 
         $this->assertSame(1, PersonalAccessToken::count());
@@ -319,7 +389,7 @@ class AiTokenSelfServiceTest extends TestCase
         [$owner, $aiAccount] = $this->ownerWithAccount();
 
         for ($i = 0; $i < 5; $i++) {
-            $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['current_password' => 'password'])->assertRedirect();
+            $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['reauth_grant' => $this->grant($owner, $aiAccount)])->assertRedirect();
         }
 
         $this->actingAs($owner)->post($this->tokensUrl($aiAccount))->assertStatus(429);
@@ -340,17 +410,17 @@ class AiTokenSelfServiceTest extends TestCase
         // The password changes after auth.session let the request in and before the rows are locked.
         $this->app->bind(IssueMcpToken::class, fn () => new class extends IssueMcpToken
         {
-            public function __invoke(Member|MemberSelector $member, bool $readOnly = false, ?Session $session = null): NewAccessToken
+            public function __invoke(Member|MemberSelector $member, bool $readOnly = false, ?Session $session = null, mixed $grant = null): NewAccessToken
             {
                 $owner = ($member instanceof Member ? $member : $member->member())->owner;
                 Member::whereKey($owner->getKey())->update(['password' => bcrypt('changed-elsewhere')]);
 
-                return parent::__invoke($member, $readOnly, $session);
+                return parent::__invoke($member, $readOnly, $session, $grant);
             }
         });
 
         $this->actingAs($owner, 'member')
-            ->post("/member/config/ai/{$account->getKey()}/tokens", ['current_password' => 'password'])
+            ->post("/member/config/ai/{$account->getKey()}/tokens", ['reauth_grant' => $this->grant($owner, $account)])
             ->assertRedirect(route('login'));
 
         $this->assertSame(0, $account->tokens()->count());
@@ -363,37 +433,53 @@ class AiTokenSelfServiceTest extends TestCase
         [$owner, $account] = $this->ownerWithAccount();
         DB::table('members')->where('id', $owner->getKey())->update(['password' => null]);
         $owner = $owner->fresh();
-        $this->actingAs($owner, 'member')->withSession([]);
-        PasskeyProof::issue(app('session.store'), $owner, ReauthPurpose::AiToken);
+        $this->actingAs($owner, 'member');
 
         return [$owner, $account];
     }
 
-    public function test_an_owner_without_a_password_mints_on_a_passkey_proof(): void
+    public function test_an_owner_without_a_password_mints_on_a_grant(): void
     {
-        [, $account] = $this->passwordlessOwnerWithAccount();
+        [$owner, $account] = $this->passwordlessOwnerWithAccount();
 
-        $this->post($this->tokensUrl($account))->assertRedirect(route('member.config.ai.show', ['member' => $account->getKey()]));
+        $this->post($this->tokensUrl($account), ['reauth_grant' => $this->grant($owner, $account)])
+            ->assertRedirect(route('member.config.ai.show', ['member' => $account->getKey()]));
 
         $this->assertSame(1, $account->tokens()->count());
     }
 
     public function test_a_mint_that_passed_the_door_before_a_revocation_issues_nothing_for_an_owner_without_a_password(): void
     {
-        [, $account] = $this->passwordlessOwnerWithAccount();
+        [$owner, $account] = $this->passwordlessOwnerWithAccount();
         $this->app->bind(IssueMcpToken::class, fn () => new class extends IssueMcpToken
         {
-            public function __invoke(Member|MemberSelector $member, bool $readOnly = false, ?Session $session = null): NewAccessToken
+            public function __invoke(Member|MemberSelector $member, bool $readOnly = false, ?Session $session = null, mixed $grant = null): NewAccessToken
             {
                 Member::whereKey(($member instanceof Member ? $member : $member->member())->owner->getKey())->increment('session_generation');
 
-                return parent::__invoke($member, $readOnly, $session);
+                return parent::__invoke($member, $readOnly, $session, $grant);
             }
         });
 
-        $this->post($this->tokensUrl($account))->assertRedirect(route('login'));
+        $this->post($this->tokensUrl($account), ['reauth_grant' => $this->grant($owner, $account)])->assertRedirect(route('login'));
 
         $this->assertSame(0, $account->tokens()->count());
         $this->assertGuest('member');
+    }
+
+    public function test_the_classic_check_names_the_account_and_returns_to_it(): void
+    {
+        config(['openpne.surface_mode' => 'classic_only']);
+        $owner = Member::factory()->create();
+        $aiAccount = Member::factory()->aiAccount($owner)->create(['name' => 'Helper']);
+        $this->logInMember($owner);
+
+        $this->get(route('member.reauth.show', ['purpose' => 'ai-token', 'subject' => (string) $aiAccount->getKey()]))->assertOk()
+            ->assertSee(__('Before you issue an access token for :name, we will confirm it is you.', ['name' => 'Helper']))
+            ->assertSee('name="subject" value="'.$aiAccount->getKey().'"', false);
+
+        $this->post('/member/reauth/ai-token', ['current_password' => 'password', 'subject' => (string) $aiAccount->getKey()])
+            ->assertRedirect(route('member.config.ai.show', ['member' => $aiAccount->getKey()]));
+        $this->assertSame(ReauthGrants::digest('subject', (string) $aiAccount->getKey()), ReauthGrant::sole()->subject);
     }
 }

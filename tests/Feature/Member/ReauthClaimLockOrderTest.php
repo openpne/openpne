@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Member;
+
+use App\Auth\Reauth\ReauthPurpose;
+use App\Models\Member;
+use Illuminate\Database\Events\TransactionBeginning;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+/** MariaDB's snapshot isolation fails a claim whose transaction read anything before the member lock with an error, not a refusal. */
+class ReauthClaimLockOrderTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /** @return array<string, array{string}> */
+    public static function saves(): array
+    {
+        return ['email change' => ['email change'], 'password change' => ['password change'], 'withdrawal' => ['withdrawal'], 'ai token' => ['ai token']];
+    }
+
+    #[DataProvider('saves')]
+    public function test_the_transaction_that_claims_locks_the_member_first(string $save): void
+    {
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            $this->markTestSkipped('SQLite compiles no FOR UPDATE.');
+        }
+        Notification::fake();
+        Member::factory()->create();
+        $member = Member::factory()->create();
+        $this->logInMember($member);
+        [$uri, $form] = match ($save) {
+            'email change' => ['/member/config/email', ['reauth_grant' => $this->grantFor($member, ReauthPurpose::EmailChange), 'new_email' => 'new@example.com']],
+            'password change' => ['/member/config/password', ['reauth_grant' => $this->grantFor($member, ReauthPurpose::PasswordChange), 'password' => 'a-fresh-password', 'password_confirmation' => 'a-fresh-password']],
+            'withdrawal' => ['/member/config/withdrawal', ['reauth_grant' => $this->grantFor($member, ReauthPurpose::Withdrawal), 'confirm' => '1']],
+            'ai token' => (function () use ($member): array {
+                $ai = Member::factory()->aiAccount($member)->create();
+
+                return ["/member/config/ai/{$ai->getKey()}/tokens", ['reauth_grant' => $this->grantFor($member, ReauthPurpose::AiToken, null, (string) $ai->getKey())]];
+            })(),
+        };
+
+        $baseline = DB::transactionLevel();
+        $transactions = [];
+        Event::listen(TransactionBeginning::class, function () use ($baseline, &$transactions): void {
+            if (DB::transactionLevel() === $baseline + 1) {
+                $transactions[] = [];
+            }
+        });
+        DB::beforeExecuting(function (string $sql) use ($baseline, &$transactions): void {
+            if (DB::transactionLevel() > $baseline && $transactions !== []) {
+                $transactions[array_key_last($transactions)][] = $sql;
+            }
+        });
+
+        $this->post($uri, $form)->assertSessionHasNoErrors();
+
+        $claiming = array_values(array_filter($transactions, fn (array $statements): bool => preg_grep('/^update [`"]reauth_grants[`"] set [`"]used_at[`"]/i', $statements) !== []));
+        $this->assertCount(1, $claiming);
+        $this->assertMatchesRegularExpression('/^select .* from [`"]members[`"] where .* for update$/i', $claiming[0][0]);
+    }
+}

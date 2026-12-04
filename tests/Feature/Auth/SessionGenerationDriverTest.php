@@ -91,7 +91,7 @@ class SessionGenerationDriverTest extends TestCase
     }
 
     /** @param array<string, string> $jar */
-    private function send(array &$jar, string $method, string $uri, array $data = []): TestResponse
+    private function send(array &$jar, string $method, string $uri, array $data = [], array $server = []): TestResponse
     {
         $this->freshRequestState();
         // The database handler writes `user_id` from this singleton, which would keep an earlier request's guard.
@@ -104,7 +104,7 @@ class SessionGenerationDriverTest extends TestCase
                 : encrypt(CookieValuePrefix::create($name, app('encrypter')->getKey()).$value, false);
         }
 
-        $response = $this->call($method, $uri, $data, $cookies);
+        $response = $this->call($method, $uri, $data, $cookies, [], $server);
 
         foreach ($response->headers->getCookies() as $cookie) {
             $name = $cookie->getName();
@@ -128,6 +128,13 @@ class SessionGenerationDriverTest extends TestCase
         $this->assertSame((string) $member->getKey(), $this->me($jar));
 
         return $jar;
+    }
+
+    /** @param array<string, string> $jar */
+    private function passwordChangeGrant(array &$jar): string
+    {
+        return (string) $this->send($jar, 'POST', '/member/reauth/password-change', ['current_password' => 'password'], ['HTTP_ACCEPT' => 'application/json'])
+            ->assertCreated()->json('grant');
     }
 
     /** @param array<string, string> $jar */
@@ -276,7 +283,7 @@ class SessionGenerationDriverTest extends TestCase
         $other = $this->signIn($member);
 
         $this->send($changer, 'POST', '/member/config/password', [
-            'current_password' => 'password',
+            'reauth_grant' => $this->passwordChangeGrant($changer),
             'password' => 'new-secret-pass',
             'password_confirmation' => 'new-secret-pass',
         ])->assertSessionHasNoErrors();
@@ -332,10 +339,11 @@ class SessionGenerationDriverTest extends TestCase
         $this->useDriver('file');
         $member = Member::factory()->create();
         $device = $this->signIn($member);
+        $grant = $this->passwordChangeGrant($device);
         $this->send($device, 'POST', '/_probe/forget-credential-marks')->assertOk();
 
         $this->send($device, 'POST', '/member/config/password', [
-            'current_password' => 'password',
+            'reauth_grant' => $grant,
             'password' => 'new-secret-pass',
             'password_confirmation' => 'new-secret-pass',
         ])->assertSessionHasNoErrors();

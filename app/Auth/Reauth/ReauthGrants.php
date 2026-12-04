@@ -52,7 +52,9 @@ final class ReauthGrants
 
         // Read without a lock, under the member's: an UPDATE matching no row holds the index gap, where two members' issues deadlock on MySQL.
         $live = ReauthGrant::where('member_id', $locked->getKey())->where('purpose', $purpose->value)
-            ->whereNull('used_at')->whereNull('revoked_at')->pluck('id')->all();
+            ->whereNull('used_at')->whereNull('revoked_at')
+            // An expired grant is left alone: the claim refuses it anyway, and the daily prune may be deleting it.
+            ->where('expires_at', '>', $now)->pluck('id')->all();
         if ($live !== []) {
             ReauthGrant::whereKey($live)->whereNull('used_at')->whereNull('revoked_at')->update(['revoked_at' => $now]);
         }
@@ -75,12 +77,13 @@ final class ReauthGrants
     }
 
     /** The grant this session holds for the purpose while it can still be claimed, for showing the form it opens. */
-    public static function pending(Session $session, Member $member, ReauthPurpose $purpose): ?ReauthGrant
+    public static function pending(Session $session, Member $member, ReauthPurpose $purpose, ?string $subject = null): ?ReauthGrant
     {
         $held = $session->get(self::SLOT.'.'.$purpose->value);
 
         return is_string($held) ? ReauthGrant::whereKey($held)
             ->where('member_id', $member->getKey())->where('purpose', $purpose->value)
+            ->where(fn ($query) => $subject === null ? $query->whereNull('subject') : $query->where('subject', self::digest('subject', $subject)))
             ->whereNull('used_at')->whereNull('revoked_at')
             ->where('expires_at', '>', now()->getTimestamp())
             ->first() : null;
@@ -96,7 +99,8 @@ final class ReauthGrants
 
     /**
      * Call inside the save's transaction, after locking `$locked`, before writing: a refusal throws, so
-     * the transaction rolls back whatever it already wrote.
+     * the transaction rolls back whatever it already wrote. Take that lock before the transaction's first
+     * plain read: under MariaDB's snapshot isolation a grant changed after that read fails the update with an error, not a refusal.
      *
      * @throws ReauthGrantRefused
      */

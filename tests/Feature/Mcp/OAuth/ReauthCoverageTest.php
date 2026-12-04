@@ -6,8 +6,6 @@ namespace Tests\Feature\Mcp\OAuth;
 
 use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthPurpose;
-use App\Features\AiAccount\AiTokenReauth;
-use App\Mcp\McpAbilities;
 use App\Mcp\OAuth\ConnectionReauth;
 use App\Mcp\OAuth\ConsentReauth;
 use App\Models\Member;
@@ -71,7 +69,7 @@ class ReauthCoverageTest extends OAuthTestCase
     private function operation(string $key, Member $member): array
     {
         // The identity check needs a login that login() named.
-        $key === 'email change' ? $this->logInMember($member) : $this->actingAs($member, 'member');
+        in_array($key, ['email change', 'password change', 'withdrawal', 'ai token'], true) ? $this->logInMember($member) : $this->actingAs($member, 'member');
         $ai = fn (): Member => Member::factory()->aiAccount($member)->create();
 
         return match ($key) {
@@ -81,17 +79,11 @@ class ReauthCoverageTest extends OAuthTestCase
             'recovery codes' => ['post', '/member/config/mfa/recovery-codes', []],
             'passkey add' => ['post', '/member/config/passkeys/reauth', []],
             'passkey remove' => ['delete', '/member/config/passkeys/'.Passkey::forceCreate(['user_id' => $member->getKey(), 'name' => 'Test', 'credential_id' => Str::random(20), 'credential' => []])->getKey(), []],
-            'password change' => ['post', '/member/config/password', ['password' => 'new-secret-pass', 'password_confirmation' => 'new-secret-pass']],
+            'password change' => ['post', '/member/reauth/password-change', []],
             'email change' => ['post', '/member/reauth/email-change', []],
-            'withdrawal' => ['post', '/member/config/withdrawal', ['confirm' => '1']],
+            'withdrawal' => ['post', '/member/reauth/withdrawal', []],
             'ai account delete' => ['post', "/member/config/ai/{$ai()->getKey()}/delete", []],
-            'ai token mint' => ['post', "/member/config/ai/{$ai()->getKey()}/tokens", []],
-            'ai token revoke' => (function () use ($ai): array {
-                $account = $ai();
-                $token = $account->createToken(McpAbilities::TOKEN_NAME, [McpAbilities::READ])->accessToken;
-
-                return ['post', "/member/config/ai/{$account->getKey()}/tokens/{$token->getKey()}/delete", []];
-            })(),
+            'ai token' => ['post', '/member/reauth/ai-token', ['subject' => (string) $ai()->getKey()]],
             'oauth consent' => (function (): array {
                 $client = $this->registerClient();
                 [, $challenge] = $this->pkce();
@@ -131,8 +123,7 @@ class ReauthCoverageTest extends OAuthTestCase
             'email change' => ['email change', 'none'],
             'withdrawal' => ['withdrawal', 'none'],
             'ai account delete' => ['ai account delete', 'none'],
-            'ai token mint' => ['ai token mint', 'none'],
-            'ai token revoke' => ['ai token revoke', 'none'],
+            'ai token' => ['ai token', 'none'],
             'oauth consent' => ['oauth consent', 'none'],
             'connection end' => ['connection end', 'none'],
             'admin entry' => ['admin entry', 'none'],
@@ -153,8 +144,7 @@ class ReauthCoverageTest extends OAuthTestCase
             'email change' => ReauthPurpose::EmailChange,
             'withdrawal' => ReauthPurpose::Withdrawal,
             'ai account delete' => ReauthPurpose::AiAccountDelete,
-            'ai token mint' => ReauthPurpose::AiToken,
-            'ai token revoke' => ReauthPurpose::AiToken,
+            'ai token' => ReauthPurpose::AiToken,
             'oauth consent' => ReauthPurpose::OAuthConsent,
             'connection end' => ReauthPurpose::OAuthConnectionRevoke,
             'admin entry' => ReauthPurpose::AdminEntry,
@@ -189,7 +179,6 @@ class ReauthCoverageTest extends OAuthTestCase
     public static function windowedOperations(): array
     {
         return [
-            'ai token mint' => ['ai token mint', AiTokenReauth::class],
             'oauth consent' => ['oauth consent', ConsentReauth::class],
             'connection end' => ['connection end', ConnectionReauth::class],
         ];
@@ -231,8 +220,7 @@ class ReauthCoverageTest extends OAuthTestCase
 
         [$method, $uri, $form] = $this->operation($key, $member);
         $this->{$method}($uri, $form + ['current_password' => 'password', 'recovery_code' => $codes[0]])->assertSessionHasNoErrors()->assertRedirect();
-        // A withdrawal takes the member row, and the codes with it.
-        $this->assertNotContains($codes[0], $member->fresh()?->recoveryCodes() ?? []);
+        $this->assertNotContains($codes[0], $member->fresh()->recoveryCodes());
     }
 
     #[DataProvider('secondFactorOperations')]
@@ -320,7 +308,7 @@ class ReauthCoverageTest extends OAuthTestCase
         $this->{$method}($uri, $form + ['current_password' => 'password'])->assertSessionHasNoErrors();
 
         foreach (array_keys(self::operations()) as $other) {
-            if ($other === $key || in_array($other, ['mfa confirm', 'mfa disable', 'recovery codes', 'ai token revoke'], true)) {
+            if ($other === $key || in_array($other, ['mfa confirm', 'mfa disable', 'recovery codes'], true)) {
                 continue;
             }
             [$method, $uri, $form] = $this->operation($other, $member);

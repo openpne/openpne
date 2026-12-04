@@ -45,7 +45,9 @@ class ReauthPasskeyController extends Controller
         abort_if($purpose === null || ! $viewer->passkeys()->exists(), 404);
 
         $grant = $purpose->grantSeconds() !== null;
-        abort_if($grant && ! $purpose->admits($viewer, null), 404);
+        $raw = $request->query('subject');
+        $subject = $grant && is_string($raw) ? $raw : null;
+        abort_if($grant && ! $purpose->admits($viewer, $subject), 404);
 
         $options = $generate($viewer);
         $slot = ['options' => WebAuthn::toJson($options), 'purpose' => $purpose->value, 'at' => now()->getTimestamp()];
@@ -56,7 +58,7 @@ class ReauthPasskeyController extends Controller
         $request->session()->put(
             $grant ? self::GRANT_SLOT : self::OPTIONS_SLOT,
             $grant ? $slot + [
-                'subject' => null,
+                'subject' => $subject,
                 'member' => $viewer->getKey(),
                 'login' => $login === null ? null : ReauthLogin::digest($login),
                 'v' => self::GRANT_SHAPE,

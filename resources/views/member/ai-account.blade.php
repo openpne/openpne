@@ -151,8 +151,6 @@
         </x-classic.parts>
     @endif
 
-    {{-- Access tokens. The password error is shown once for the whole box: every form here posts the
-         same field, and a per-form marker would be machinery for a page with one message to give. --}}
     <x-classic.parts id="member_ai_account_tokens" name="form" :title="__('Access tokens')">
         @if ($tokens['newToken'])
             <div class="body">
@@ -166,11 +164,6 @@
             @unless ($tokens['mcpEnabled'])
                 <p>{{ __('This site has the MCP endpoint switched off, so a token cannot be used until an administrator turns it back on.') }}</p>
             @endunless
-            @if (old('_ai_form') !== 'delete')
-                @foreach (['current_password', 'code', 'recovery_code'] as $field)
-                    @error($field)<p class="error" role="alert">{{ $message }}</p>@enderror
-                @endforeach
-            @endif
             @if (count($tokens['tokens']) === 0)
                 <p>{{ __('This AI account has no tokens.') }}</p>
             @else
@@ -182,9 +175,6 @@
                             — {{ $token['lastUsedAt'] ? __('Last used :date', ['date' => LocalizedDate::dateTime(Carbon::parse($token['lastUsedAt']))]) : __('Never used') }}
                             <form method="POST" action="{{ route('member.config.ai.tokens.destroy', ['member' => $aiAccount->getKey(), 'token' => $token['id']]) }}">
                                 @csrf
-                                @if ($tokens['requiresPassword'])
-                                    @include('member.partials.reauth-fields', ['part' => 'inline', 'idPrefix' => 'ai_token_revoke_'.$token['id'], 'purpose' => 'ai-token'])
-                                @endif
                                 <input type="submit" class="input_submit" value="{{ __('Revoke') }}">
                             </form>
                         </li>
@@ -192,26 +182,32 @@
                 </ul>
             @endif
         </div>
-        <form method="POST" action="{{ route('member.config.ai.tokens.store', ['member' => $aiAccount->getKey()]) }}">
-            @csrf
-            <table>
-                @if ($tokens['requiresPassword'])
-                    @include('member.partials.reauth-fields', ['part' => 'rows', 'idPrefix' => 'ai_token', 'purpose' => 'ai-token', 'showErrors' => false, 'passwordHelp' => __('Issuing or revoking a token asks for your password.')])
-                @endif
-                <tr>
-                    <th><label for="ai_token_read_only">{{ __('Read-only: it can read but not post') }}</label></th>
-                    <td><input type="checkbox" id="ai_token_read_only" name="read_only" value="1" @checked(old('read_only'))></td>
-                </tr>
-            </table>
-            @if ($tokens['requiresPassword'])
-                @include('member.partials.reauth-fields', ['part' => 'recovery', 'idPrefix' => 'ai_token', 'showErrors' => false])
-            @endif
-            <div class="operation">
-                <ul class="moreInfo button">
-                    <li><input type="submit" class="input_submit" value="{{ __('Issue a token') }}"></li>
-                </ul>
-            </div>
-        </form>
+        @if ($tokenGrant !== null)
+            <form method="POST" action="{{ route('member.config.ai.tokens.store', ['member' => $aiAccount->getKey()]) }}">
+                @csrf
+                <input type="hidden" name="reauth_grant" value="{{ $tokenGrant->id }}">
+                <table>
+                    <tr>
+                        <th><label for="ai_token_read_only">{{ __('Read-only: it can read but not post') }}</label></th>
+                        <td><input type="checkbox" id="ai_token_read_only" name="read_only" value="1" @checked(old('read_only'))></td>
+                    </tr>
+                </table>
+                <div class="operation">
+                    <ul class="moreInfo button">
+                        <li><input type="submit" class="input_submit" value="{{ __('Issue a token') }}"></li>
+                    </ul>
+                </div>
+            </form>
+        @else
+            <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'ai-token']) }}">
+                <input type="hidden" name="subject" value="{{ $aiAccount->getKey() }}">
+                <div class="operation">
+                    <ul class="moreInfo button">
+                        <li><input type="submit" class="input_submit" value="{{ __('Issue a token') }}"></li>
+                    </ul>
+                </div>
+            </form>
+        @endif
     </x-classic.parts>
 
     {{-- Re-authenticated like account withdrawal: the same WithdrawMember runs, on a second row. --}}

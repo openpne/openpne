@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Features\AiAccount\Serializers;
 
 use App\Features\AiAccount\AiAccountSettings;
-use App\Features\AiAccount\AiTokenReauth;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Mcp\McpAbilities;
 use App\Mcp\OAuth\Connections;
@@ -22,8 +21,8 @@ use Laravel\Sanctum\PersonalAccessToken;
 class AiAccountSerializer
 {
     /**
-     * Flash payload `{member_id: int, token: string}`: the id is what keeps one account's credential
-     * from being rendered on another's page.
+     * Flash payload `{member_id: int, read_only: bool, token: string}`: the id is what keeps one
+     * account's credential from being rendered on another's page.
      */
     public const NEW_TOKEN = 'ai_account.new_token';
 
@@ -49,7 +48,7 @@ class AiAccountSerializer
     }
 
     /**
-     * @return array{tokens: list<array{id: int, readOnly: bool, createdAt: string, lastUsedAt: string|null}>, requiresPassword: bool, mcpEnabled: bool, newToken: string|null, connections: int}
+     * @return array{tokens: list<array{id: int, readOnly: bool, createdAt: string, lastUsedAt: string|null}>, mcpEnabled: bool, newToken: string|null, connections: int}
      */
     public static function tokens(Member $aiAccount, Session $session): array
     {
@@ -57,9 +56,6 @@ class AiAccountSerializer
 
         return [
             'tokens' => array_map(self::token(...), $tokens->all()),
-            // Lockstep with AiTokenRequest: the form offers the password field exactly when the
-            // request will demand it.
-            'requiresPassword' => ! AiTokenReauth::isFresh($session),
             // Reported, not a gate: the unit is the endpoint's kill switch and a token outlives it
             // being thrown.
             'mcpEnabled' => Feature::Mcp->enabled(),

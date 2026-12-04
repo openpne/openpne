@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\AiAccount;
 
+use App\Auth\Reauth\ReauthPurpose;
 use App\Features\Group\GroupMembership;
 use App\Features\Group\JoinPolicy;
 use App\Models\Group;
@@ -122,12 +123,22 @@ class AiAccountClassicTest extends TestCase
         $aiAccount = Member::factory()->aiAccount($owner)->create();
         $page = route('member.config.ai.show', ['member' => $aiAccount->getKey()]);
 
+        $check = route('member.reauth.show', ['purpose' => 'ai-token']);
         $this->actingAs($owner)->get($page)
             ->assertOk()
             ->assertSee('id="member_ai_account_tokens"', false)
-            ->assertSee('This AI account has no tokens.');
+            ->assertSee('This AI account has no tokens.')
+            ->assertSee('action="'.$check.'"', false)
+            ->assertSee('name="subject" value="'.$aiAccount->getKey().'"', false)
+            ->assertDontSee('name="reauth_grant"', false);
 
-        $this->actingAs($owner)->post("/member/config/ai/{$aiAccount->getKey()}/tokens", ['current_password' => 'password'])
+        $this->grantFor($owner, ReauthPurpose::AiToken, null, (string) Member::factory()->aiAccount($owner)->create()->getKey());
+        $this->get($page)->assertSee('action="'.$check.'"', false)->assertDontSee('name="reauth_grant"', false);
+
+        $grant = $this->grantFor($owner, ReauthPurpose::AiToken, null, (string) $aiAccount->getKey());
+        $this->get($page)->assertSee('name="reauth_grant" value="'.$grant.'"', false)->assertDontSee('action="'.$check.'"', false);
+
+        $this->post("/member/config/ai/{$aiAccount->getKey()}/tokens", ['reauth_grant' => $grant])
             ->assertRedirect($page);
 
         $token = $aiAccount->tokens()->sole();

@@ -237,11 +237,15 @@ transaction.
   confirmation time, and the passkey ids read with a locking read, so a change of password, TOTP or
   passkeys between the check and the save refuses the grant. A secret still being set up and the
   recovery codes are left out.
-- **A refused save answers by why**: a grant already used answers as the success it was when the save
-  names what that one wrote and what it wrote still stands, for an email change a live link to the
-  same address (the reply to the first save was lost); anything else asks for the identity check
-  again. Modern keeps the input in the page; Classic starts over without it, and
-  neither flashes it into the session.
+- **A refused save answers by why**: a grant already used answers with what its save did, since the
+  reply to that save may have been lost. An email change answers as the success it was while a live
+  link to the same address stands; a password change says the password was changed, without
+  comparing the one sent, which would answer password guesses without a check; a withdrawal signs
+  out and says the account was deleted, since the save that used the grant purges it; a token issue
+  shows the token again while the session still holds that save's flash for the same account and
+  reach (the route takes one request per session at a time), and otherwise says one was issued.
+  Anything else asks for the identity check again. Modern keeps the input in the page; Classic
+  starts over without it, and neither flashes it into the session.
 - **The grant belongs to one login**, named by an identifier `SessionGuard::login()` writes and an id
   regeneration keeps. A logout (`EndReauthLogin`), or a login replacing another in the same session,
   revokes that login's unused grants and writes a `reauth_endings` row the issue and the claim read
@@ -254,8 +258,9 @@ transaction.
   takes the slot whose challenge the assertion answers, and a slot from a login since replaced in
   the session answers for nothing. Options from the proof slot are refused for a purpose on grants,
   so a challenge issued before the purpose moved never issues one.
-- **Limiters**: the identity check counts on `member-reauth`; the saves that change the password or
-  withdraw count on `member-credential-write`, so one change does not spend the step-up budget twice.
+- **Limiters**: the identity check counts on `member-reauth`; the saves count on limiters of their
+  own (`member-credential-write`, `email-change`, `ai-manage`), so one change does not spend the step-up
+  budget twice.
 
 ### The passkey proof
 
@@ -308,8 +313,9 @@ neither a passkey nor a recovery code then waits it out.
 
 ## AI account access tokens
 
-Minting or revoking an AI account's MCP token ([mcp.md](mcp.md)) and the OAuth consent screen each
-re-authenticate through a window of their own (`AiTokenReauth`, `ConsentReauth`): a grant is a
+Issuing an AI account's MCP token ([mcp.md](mcp.md)) spends a grant whose subject is that account
+([Grants](#grants)); revoking one asks for nothing, since it only takes access away. The OAuth consent
+screen re-authenticates through a window of its own (`ConsentReauth`): an OAuth grant is a
 credential like a minted token, and a signed-in session alone does not make one. The raw token is
 flashed for one render, and a browser may re-show it from its own history. A password change or
 reset ends every OAuth grant of the member in the transaction that writes the new password

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\AiAccount;
 
 use App\Actions\Fortify\ResetMemberPassword;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Features\AiAccount\Actions\RevokeMcpTokens;
 use App\Features\Member\Actions\RejectMemberLogin;
 use App\Features\Member\Actions\WithdrawMember;
@@ -92,7 +93,7 @@ class OAuthTokenSweepTest extends TestCase
         $this->grant($owner);
 
         $this->actingAs($owner)->post('/member/config/password', [
-            'current_password' => 'password',
+            'reauth_grant' => $this->grantFor($owner, ReauthPurpose::PasswordChange),
             'password' => 'a-fresh-strong-password',
             'password_confirmation' => 'a-fresh-strong-password',
         ])->assertRedirect();

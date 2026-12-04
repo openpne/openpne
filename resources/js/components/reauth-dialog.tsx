@@ -1,6 +1,6 @@
 import { Passkeys, ServerError } from '@laravel/passkeys';
 import { ChevronRight, CircleAlert, KeyRound, Lock, Smartphone, Ticket } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import type { ReauthPurpose } from '@/components/reauth-fields';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -23,12 +23,16 @@ interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     purpose: ReauthPurpose;
+    /** What the purpose acts on, such as the AI account a token is for. */
+    subject?: string;
     /** What the check is for, under the title. */
     lead: string;
     state: ReauthState;
     /** Why it opened again, such as a grant that ran out. */
     notice?: string | null;
     onConfirmed: (grant: ReauthGrant) => void;
+    /** Where focus goes on closing when the button that opened the dialog is gone, as a confirmed check replaces it with the form. */
+    focusAfter?: RefObject<HTMLElement | null>;
 }
 
 type FieldName = 'current_password' | 'code' | 'recovery_code';
@@ -40,7 +44,7 @@ const EMPTY: Record<FieldName, string> = { current_password: '', code: '', recov
 const RELOGIN_URL = '/login';
 
 /** One method at a time, the strongest this device can use first (docs/internals/security.md, "Grants"). */
-export function ReauthDialog({ open, onOpenChange, purpose, lead, state, notice, onConfirmed }: Props) {
+export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state, notice, onConfirmed, focusAfter }: Props) {
     const t = useT();
     const supported = useMemo(() => Passkeys.isSupported(), []);
     const usable = usableMethods(state, supported);
@@ -50,12 +54,16 @@ export function ReauthDialog({ open, onOpenChange, purpose, lead, state, notice,
     // Opened by a press rather than a Radix trigger, which is the only place Radix returns focus to on close.
     const opener = useRef<HTMLElement | null>(null);
     const [busy, setBusy] = useState(false);
+    // A check still on its way when the dialog opens again answers the earlier opening, not this one.
+    const opening = useRef(0);
 
     useEffect(() => {
         if (open) {
+            opening.current += 1;
             setView(usable[0] ?? 'none');
             setFields(EMPTY);
             setErrors({});
+            setBusy(false);
         }
         // Reset only on opening: `usable` is rebuilt every render.
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -73,9 +81,13 @@ export function ReauthDialog({ open, onOpenChange, purpose, lead, state, notice,
 
     const submitPassword = async (event: FormEvent) => {
         event.preventDefault();
+        const mine = opening.current;
         setBusy(true);
         setErrors({});
-        const body: Partial<Record<FieldName, string>> = { current_password: fields.current_password };
+        const body: Partial<Record<FieldName | 'subject', string>> = { current_password: fields.current_password };
+        if (subject !== undefined) {
+            body.subject = subject;
+        }
         if (view === 'totp') {
             body.code = fields.code;
         }
@@ -89,37 +101,53 @@ export function ReauthDialog({ open, onOpenChange, purpose, lead, state, notice,
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...xsrfHeader() },
                 body: JSON.stringify(body),
             });
-            if (response.status === 201) {
-                confirmed(await response.json());
-            } else if (response.status === 401) {
+            if (response.status === 401) {
                 window.location.assign(RELOGIN_URL);
 
                 return;
+            }
+            const reply: unknown = response.status === 201 || response.status === 422 ? await response.json() : null;
+            if (mine !== opening.current) {
+                return;
+            }
+            if (response.status === 201) {
+                confirmed(reply as { grant: string; expiresIn: number });
             } else if (response.status === 422) {
-                const reply = (await response.json()) as { errors?: Record<string, string[]> };
-                const first = (key: string) => reply.errors?.[key]?.[0];
+                const { errors: invalid } = reply as { errors?: Record<string, string[]> };
+                const first = (key: string) => invalid?.[key]?.[0];
                 setErrors({ current_password: first('current_password'), code: first('code'), recovery_code: first('recovery_code') });
             } else {
                 setErrors({ form: t(response.status === 429 ? 'Too many attempts. Please wait a moment and try again.' : 'Something went wrong. Please try again.') });
             }
         } catch {
+            if (mine !== opening.current) {
+                return;
+            }
             setErrors({ form: t('Something went wrong. Please try again.') });
         }
         setBusy(false);
     };
 
     const proveWithPasskey = async () => {
+        const mine = opening.current;
         setBusy(true);
         setErrors({});
+        const query = new URLSearchParams(subject === undefined ? { purpose } : { purpose, subject });
         try {
             const reply = await Passkeys.verify({
-                routes: { options: `${PASSKEY_ROUTES.reauth.options}?purpose=${purpose}`, submit: PASSKEY_ROUTES.reauth.submit },
+                routes: { options: `${PASSKEY_ROUTES.reauth.options}?${query.toString()}`, submit: PASSKEY_ROUTES.reauth.submit },
             });
+            if (mine !== opening.current) {
+                return;
+            }
             confirmed(reply as unknown as { grant: string; expiresIn: number });
         } catch (error) {
             if (error instanceof ServerError && error.status === 401) {
                 window.location.assign(RELOGIN_URL);
 
+                return;
+            }
+            if (mine !== opening.current) {
                 return;
             }
             setErrors({ form: t(passkeyErrorKey(error)) });
@@ -263,6 +291,9 @@ export function ReauthDialog({ open, onOpenChange, purpose, lead, state, notice,
                     if (opener.current?.isConnected) {
                         event.preventDefault();
                         opener.current.focus({ preventScroll: true });
+                    } else if (focusAfter?.current) {
+                        event.preventDefault();
+                        focusAfter.current.focus();
                     }
                 }}
             >

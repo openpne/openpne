@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ReauthDialog } from './reauth-dialog';
 import { fakeT } from '@/lib/test-i18n';
@@ -186,4 +186,105 @@ test('closing hands focus back to the control that opened the dialog', async () 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     await waitFor(() => expect(document.activeElement).toBe(button));
+});
+
+function ReplacedOpener() {
+    const [open, setOpen] = useState(false);
+    const [confirmed, setConfirmed] = useState(false);
+    const field = useRef<HTMLInputElement>(null);
+
+    return (
+        <>
+            {confirmed ? (
+                <input ref={field} aria-label="New value" />
+            ) : (
+                <button type="button" onClick={() => setOpen(true)}>
+                    Change
+                </button>
+            )}
+            <ReauthDialog
+                open={open}
+                onOpenChange={setOpen}
+                purpose="email-change"
+                lead="Lead"
+                state={PASSWORD_ONLY}
+                notice={null}
+                focusAfter={field}
+                onConfirmed={() => {
+                    setConfirmed(true);
+                    setOpen(false);
+                }}
+            />
+        </>
+    );
+}
+
+test('a confirmed check that replaces the opening button hands focus to the form', async () => {
+    fetchMock.mockResolvedValueOnce(reply(201, { grant: 'g1', expiresIn: 600 }));
+    renderWithProviders(<ReplacedOpener />);
+    const button = screen.getByRole('button', { name: 'Change' });
+    button.focus();
+    fireEvent.click(button);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Password')));
+
+    await submitPassword();
+
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('New value')));
+});
+
+test('a subject is sent with the password and in the passkey options', async () => {
+    fetchMock.mockResolvedValue(reply(201, { grant: 'g1', expiresIn: 300 }));
+    let asked: unknown = null;
+    env.verify = async (options) => {
+        asked = options;
+
+        return { grant: 'g2', expiresIn: 300 };
+    };
+    renderWithProviders(<ReauthDialog open onOpenChange={() => {}} purpose="ai-token" subject="7" lead="Lead" state={EVERYTHING} notice={null} onConfirmed={() => {}} />);
+
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm with a passkey' }));
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm another way' }));
+    fireEvent.click(screen.getByRole('button', { name: /Password and authenticator app code/ }));
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } });
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    });
+
+    expect(asked).toMatchObject({ routes: { options: '/member/reauth/passkey/options?purpose=ai-token&subject=7' } });
+    expect(JSON.parse(String(fetchMock.mock.calls[0]![1].body))).toMatchObject({ current_password: 'secret', subject: '7' });
+});
+
+function Reopener({ onConfirmed }: { onConfirmed: () => void }) {
+    const [open, setOpen] = useState(false);
+
+    return (
+        <>
+            <button type="button" onClick={() => setOpen(true)}>
+                Change
+            </button>
+            <ReauthDialog open={open} onOpenChange={setOpen} purpose="email-change" lead="Lead" state={PASSWORD_ONLY} notice={null} onConfirmed={onConfirmed} />
+        </>
+    );
+}
+
+test('a check still on its way when the dialog opens again answers nothing in the new opening', async () => {
+    let answer: (response: Response) => void = () => {};
+    fetchMock.mockReturnValueOnce(
+        new Promise((resolve) => {
+            answer = resolve;
+        }),
+    );
+    const onConfirmed = vi.fn();
+    renderWithProviders(<Reopener onConfirmed={onConfirmed} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    await submitPassword();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    await act(async () => answer(reply(201, { grant: 'g1', expiresIn: 600 })));
+
+    expect(onConfirmed).not.toHaveBeenCalled();
+    expect((screen.getByRole('button', { name: 'Confirm' }) as HTMLButtonElement).disabled).toBe(false);
 });

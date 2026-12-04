@@ -13,16 +13,14 @@ class OldInputSecretsTest extends TestCase
 
     public function test_a_step_up_that_fails_on_the_password_flashes_the_other_fields_but_not_the_second_factor(): void
     {
-        // Withdrawal refuses member id 1.
-        Member::factory()->create();
         $member = Member::factory()->create();
 
-        $this->actingAs($member)->from(route('member.config', ['category' => 'withdrawal']))->post('/member/config/withdrawal', [
+        $this->actingAs($member)->from(route('member.config', ['category' => 'passkey']))->post('/member/config/passkeys/reauth', [
             'current_password' => 'wrong-password',
-            'confirm' => '1',
+            '_passkey_form' => 'reauth',
             'code' => '123456',
             'recovery_code' => 'abcdefghij-klmnopqrst',
-        ])->assertSessionHasErrors('current_password')->assertSessionHasInput('confirm', '1');
+        ])->assertSessionHasErrors('current_password')->assertSessionHasInput('_passkey_form', 'reauth');
 
         $this->assertFalse(session()->hasOldInput('code'));
         $this->assertFalse(session()->hasOldInput('recovery_code'));

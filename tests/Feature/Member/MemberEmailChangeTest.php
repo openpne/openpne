@@ -113,7 +113,7 @@ class MemberEmailChangeTest extends TestCase
         Notification::fake();
         $member = Member::factory()->create();
         $this->actingAs($member)->post('/member/config/password', [
-            'current_password' => 'password',
+            'reauth_grant' => $this->grantFor($member, ReauthPurpose::PasswordChange),
             'password' => 'a-fresh-strong-password',
             'password_confirmation' => 'a-fresh-strong-password',
         ])->assertRedirect();
@@ -534,7 +534,7 @@ class MemberEmailChangeTest extends TestCase
         ]);
 
         $this->actingAs($member)->post('/member/config/password', [
-            'current_password' => 'password',
+            'reauth_grant' => $this->grantFor($member, ReauthPurpose::PasswordChange),
             'password' => 'new-secret-pass',
             'password_confirmation' => 'new-secret-pass',
         ])->assertRedirect(route('member.config', ['category' => 'password']));
