@@ -40,8 +40,8 @@ of an empty field. A checkbox has that row in place of option rows while none is
 upgrade moves a checkbox root with no choice on such a field as such a row; an empty single-value
 root it moves keeps `value` `''`. Deleting a custom option
 ([`DeleteProfileOption`](../../app/Features/Profile/Actions/DeleteProfileOption.php)) leaves such a
-row on such a field where a member's last row on the field held the option and a visibility;
-OpenPNE 3's foreign key cascade dropped a select or radio row with its public_flag.
+row on such a field where the option was a member's only choice there and its row carries a
+visibility; OpenPNE 3's foreign key cascade dropped a select or radio row with its public_flag.
 
 OpenPNE 3.8.14 and later clear a birthday by emptying `value` and keeping the old datetime; the
 upgrade drops that datetime, so every reader of `value_datetime` sees only a birthday the member left

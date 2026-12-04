@@ -134,7 +134,7 @@ class DeleteProfileOptionTest extends TestCase
         $this->assertSame([[$elsewhere->getKey(), null, null, Visibility::Open]], $this->rows($elsewhere->profile));
     }
 
-    public function test_a_choice_stored_twice_leaves_one_row_at_the_visibility_the_editor_showed(): void
+    public function test_a_choice_stored_twice_leaves_the_first_row(): void
     {
         $member = Member::factory()->create();
         $profile = Profile::factory()->create(['form_type' => 'checkbox']);
@@ -145,6 +145,19 @@ class DeleteProfileOptionTest extends TestCase
         app(DeleteProfileOption::class)($chosen);
 
         $this->assertSame([[null, null, null, Visibility::Private]], $this->rows($profile));
+    }
+
+    public function test_a_row_on_another_field_naming_the_option_is_not_kept(): void
+    {
+        $member = Member::factory()->create();
+        $profile = Profile::factory()->create(['form_type' => 'select']);
+        $other = Profile::factory()->create(['form_type' => 'select']);
+        $chosen = ProfileOption::factory()->create(['profile_id' => $profile->getKey()]);
+        MemberProfile::query()->create(['member_id' => $member->getKey(), 'profile_id' => $other->getKey(), 'profile_option_id' => $chosen->getKey(), 'visibility' => Visibility::Private]);
+
+        app(DeleteProfileOption::class)($chosen);
+
+        $this->assertSame([], $this->rows($other));
     }
 
     public function test_every_member_is_reached_past_the_first_thousand(): void
@@ -174,10 +187,15 @@ class DeleteProfileOptionTest extends TestCase
         $viewer = Member::factory()->create();
         $select = Profile::factory()->create(['form_type' => 'select', 'is_public_web' => true]);
         $checkbox = Profile::factory()->create(['form_type' => 'checkbox', 'is_public_web' => true]);
-        [$a, $b] = ProfileOption::factory()->count(2)->create(['profile_id' => $select->getKey()]);
-        [$x, $y] = ProfileOption::factory()->count(2)->create(['profile_id' => $checkbox->getKey()]);
+        $a = ProfileOption::factory()->create(['profile_id' => $select->getKey()]);
+        $x = ProfileOption::factory()->create(['profile_id' => $checkbox->getKey()]);
         $this->row($owner, $a, Visibility::Open);
         $this->row($owner, $x, Visibility::Open);
+        $searches = [[$select, (string) $a->getKey()], [$checkbox, [(string) $x->getKey()]]];
+        $found = fn (Profile $field, string|array $filter): array => app(SearchMembers::class)($viewer, '', [$field->getKey() => $filter], [])->pluck('id')->all();
+        foreach ($searches as [$field, $filter]) {
+            $this->assertContains($owner->getKey(), $found($field, $filter));
+        }
 
         app(DeleteProfileOption::class)($a);
         app(DeleteProfileOption::class)($x);
@@ -185,9 +203,8 @@ class DeleteProfileOptionTest extends TestCase
         $this->assertSame(2, MemberProfile::query()->where('member_id', $owner->getKey())->whereNull('profile_option_id')->count());
         $this->assertSame([], app(ShowProfile::class)(null, $owner, 'ja_JP')->all());
         $this->assertSame([], app(ShowProfile::class)($owner, $owner, 'ja_JP')->all());
-        foreach ([[$select, (string) $b->getKey()], [$checkbox, [(string) $y->getKey()]]] as [$field, $filter]) {
-            $found = app(SearchMembers::class)($viewer, '', [$field->getKey() => $filter], []);
-            $this->assertNotContains($owner->getKey(), $found->pluck('id')->all());
+        foreach ($searches as [$field, $filter]) {
+            $this->assertNotContains($owner->getKey(), $found($field, $filter));
         }
     }
 

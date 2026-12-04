@@ -15,6 +15,7 @@ class DeleteProfileOption
 {
     private const CHUNK = 1000;
 
+    /** Retried on the concurrency errors Laravel retries, as MariaDB's `innodb_snapshot_isolation` refuses the rewrite of a row a save replaced after the read. */
     public function __invoke(ProfileOption $option): void
     {
         DB::transaction(function () use ($option): void {
@@ -25,23 +26,24 @@ class DeleteProfileOption
             }
 
             if ($locked->profile?->is_edit_public_flag) {
-                $this->keepVisibilities((int) $locked->getKey());
+                $this->keepVisibilities((int) $locked->getKey(), (int) $locked->profile_id);
             }
 
             $locked->delete();
-        });
+        }, attempts: 3);
     }
 
     /**
      * The rows are read from the snapshot taken under the option lock and rewritten by id: a save that
      * committed since replaced its member's rows, and the id of a replaced row matches nothing.
      */
-    private function keepVisibilities(int $optionId): void
+    private function keepVisibilities(int $optionId, int $profileId): void
     {
         $after = 0;
         do {
             $ids = DB::table('member_profiles as last')
                 ->where('last.profile_option_id', $optionId)
+                ->where('last.profile_id', $profileId)
                 ->whereNotNull('last.visibility')
                 ->where('last.id', '>', $after)
                 ->whereNotExists(fn (Builder $other) => $other->from('member_profiles as other')

@@ -24,12 +24,20 @@ class DeleteProfileOptionLockTest extends TestCase
 
     private const LOCK_WAIT = 1205;
 
+    private ?string $snapshotIsolation = null;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         if (! in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
             $this->markTestSkipped('Two connections need a server; sqlite :memory: has one.');
+        }
+
+        // MariaDB turned it on by default only in 11.6.2, so the lane on an older one sets it.
+        $this->snapshotIsolation = DB::selectOne("SHOW VARIABLES LIKE 'innodb_snapshot_isolation'")?->Value;
+        if ($this->snapshotIsolation !== null) {
+            DB::statement('SET SESSION innodb_snapshot_isolation = ON');
         }
 
         $this->openSecondConnection();
@@ -39,6 +47,9 @@ class DeleteProfileOptionLockTest extends TestCase
     {
         if (in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
             $this->closeSecondConnection();
+        }
+        if ($this->snapshotIsolation !== null) {
+            DB::statement("SET SESSION innodb_snapshot_isolation = {$this->snapshotIsolation}");
         }
 
         parent::tearDown();
@@ -86,7 +97,7 @@ class DeleteProfileOptionLockTest extends TestCase
 
     /**
      * @param  callable(): void  $race  run on the second connection once the first statement matching $pattern ran
-     * @return string 'done' | 'waited:<the statement that timed out>'
+     * @return ?string null when no statement matched, else 'done' | 'waited:<the statement that timed out>'
      */
     private function racedAfter(string $pattern, callable $race, callable $delete): ?string
     {
