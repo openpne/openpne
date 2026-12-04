@@ -68,7 +68,7 @@ class PasskeyProof
             && ! self::ended($proof['login'] ?? null) ? (string) $proof['nonce'] : null;
     }
 
-    /** A locking read, so under the caller's member lock it sees a logout that committed after the caller's first plain read. */
+    /** A locking read: inside a target-bound Action's member lock it sees a logout that committed after the request began; a proof spent before that lock is ordered by this read alone. */
     private static function ended(mixed $login): bool
     {
         return is_string($login) && ReauthEnding::query()->whereKey($login)->sharedLock()->exists();

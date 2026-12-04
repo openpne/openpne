@@ -112,6 +112,16 @@ class ReauthGrantPasskeyTest extends TestCase
         $this->assertSame(0, ReauthGrant::count());
     }
 
+    public function test_an_operation_slot_from_before_its_shape_proves_nothing(): void
+    {
+        $this->logInMember($this->member);
+        $options = $this->ceremonyOptions('mfa-recovery-codes');
+        $this->withSession([ReauthPasskeyController::OPTIONS_SLOT => array_diff_key(session(ReauthPasskeyController::OPTIONS_SLOT), array_flip(['v', 'member', 'login', 'subject']))]);
+
+        $this->verify($options)->assertUnprocessable();
+        $this->assertNull(session(PasskeyProof::SLOT));
+    }
+
     public function test_the_slot_answered_is_the_one_whose_challenge_was_signed(): void
     {
         $this->logInMember($this->member);
