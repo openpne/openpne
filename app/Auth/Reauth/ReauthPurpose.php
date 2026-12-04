@@ -156,8 +156,8 @@ enum ReauthPurpose: string
             self::Withdrawal => __('Before you withdraw, we will confirm it is you.'),
             self::AiToken => __('Before you issue an access token for :name, we will confirm it is you.', ['name' => (string) self::aiAccount($subject)?->name]),
             self::MfaDisable => __('You are removing the authenticator app.'),
-            self::MfaRecoveryCodes => __('You are creating new recovery codes.'),
-            self::PasskeyRemove => __('You are removing the passkey ":name".', ['name' => self::passkeyName($subject)]),
+            self::MfaRecoveryCodes => __('You are creating recovery codes.'),
+            self::PasskeyRemove => self::passkeyLead($subject),
             self::AiAccountDelete => __('You are deleting :name. This cannot be undone.', ['name' => (string) self::aiAccount($subject)?->name]),
             default => __('Please confirm it is you.'),
         };
@@ -176,12 +176,16 @@ enum ReauthPurpose: string
         return $id === null ? null : Member::find($id);
     }
 
-    private static function passkeyName(?string $subject): string
+    private static function passkeyLead(?string $subject): string
     {
         $id = self::canonicalId($subject);
-        $name = $id === null ? null : Passkey::query()->whereKey($id)->value('name');
+        $passkey = $id === null ? null : Passkey::query()->find($id);
+        $name = $passkey !== null && $passkey->name !== '' ? $passkey->name : __('Passkey');
+        $last = $passkey === null || ! Passkey::query()->where('user_id', $passkey->user_id)->whereKeyNot($id)->exists();
 
-        return is_string($name) && $name !== '' ? $name : __('Passkey');
+        return $last
+            ? __('You are removing the passkey ":name". You will sign in with your password from now on.', ['name' => $name])
+            : __('You are removing the passkey ":name". It will no longer sign you in; your other passkeys and your password still will.', ['name' => $name]);
     }
 
     /** @return class-string<ReauthWindow>|null */

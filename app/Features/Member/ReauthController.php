@@ -52,11 +52,17 @@ class ReauthController extends Controller
             'subject' => $subject,
             'lead' => $purpose->confirmLead($subject),
             'method' => $method,
-            'codesPaused' => $method === null && $state['totpPaused'],
+            'pausedNote' => $method !== null || ! $state['totpPaused'] ? null : ($purpose === ReauthPurpose::MfaRecoveryCodes
+                ? __('New recovery codes need an authenticator app code, which is paused after too many wrong ones. Try again tomorrow.')
+                : __('Authenticator app codes are paused after too many wrong ones, and no recovery codes are left.')),
             'layout' => $purpose->configCategory() !== null ? RouteParityRegistry::layout('member.config') : null,
             'alternatives' => array_values(array_diff($usable, [$method])),
             'back' => $purpose->classicReturnUrl($subject),
             'operation' => $purpose->operation($subject),
+            'codeBesidePasskey' => $purpose === ReauthPurpose::MfaRecoveryCodes && $state['totp'],
+            // Fortify refuses the code that just confirmed the factor until its time step passes; the recovery codes page says it came from there.
+            'codeHelp' => $purpose === ReauthPurpose::MfaRecoveryCodes && $request->query('from') === 'mfa'
+                ? __('Enter the next code your authenticator app shows.') : null,
         ]);
     }
 

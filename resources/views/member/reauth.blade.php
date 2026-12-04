@@ -23,38 +23,81 @@
         @error('reauth')<p class="error" role="alert">{{ $message }}</p>@enderror
         @if ($method === 'passkey')
             @vite('resources/js/passkeys-classic.ts')
+            @php($passkeyMessages = json_encode([
+                'The passkey prompt was cancelled.' => __('The passkey prompt was cancelled.'),
+                'This browser does not support passkeys.' => __('This browser does not support passkeys.'),
+                'Too many attempts. Please wait a moment and try again.' => __('Too many attempts. Please wait a moment and try again.'),
+                'The passkey could not be used. Please try again.' => __('The passkey could not be used. Please try again.'),
+            ]))
             <p data-passkey-required>{{ __('This device cannot use passkeys.') }}</p>
-            <div data-passkey-grant-row hidden>
-                <div class="operation">
-                    <ul class="moreInfo button">
-                        <li>
-                            <button type="button" class="input_submit"
-                                    data-passkey-grant
-                                    data-options-url="{{ route('member.reauth.passkey.options', ['purpose' => $purpose->value, 'subject' => $subject]) }}"
-                                    data-submit-url="{{ route('member.reauth.passkey.store') }}"
-                                    data-next-url="{{ $back }}"
-                                    data-relogin-url="{{ route('login') }}"
-                                    data-messages="{{ json_encode([
-                                        'The passkey prompt was cancelled.' => __('The passkey prompt was cancelled.'),
-                                        'This browser does not support passkeys.' => __('This browser does not support passkeys.'),
-                                        'Too many attempts. Please wait a moment and try again.' => __('Too many attempts. Please wait a moment and try again.'),
-                                        'The passkey could not be used. Please try again.' => __('The passkey could not be used. Please try again.'),
-                                    ]) }}">{{ __('Confirm with a passkey') }}</button>
-                        </li>
-                    </ul>
+            @if ($operation !== null)
+                {{-- The ceremony leaves a proof for this target, which submitting the form spends on the operation. --}}
+                <form method="POST" action="{{ $operation['url'] }}" data-passkey-grant-row hidden>
+                    @csrf
+                    @if ($operation['method'] === 'delete')
+                        @method('DELETE')
+                    @endif
+                    @if ($codeBesidePasskey)
+                        <table>
+                            <tr>
+                                <th><label for="reauth_code">{{ __('Authenticator app code') }}</label></th>
+                                <td>
+                                    <input type="text" id="reauth_code" name="code" class="input_text" inputmode="numeric" autocomplete="one-time-code" size="8" autofocus>
+                                    <p>{{ __('New recovery codes also need a code from your authenticator app.') }}</p>
+                                    @if ($codeHelp !== null)<p>{{ $codeHelp }}</p>@endif
+                                    @error('code')<p class="error" role="alert">{{ $message }}</p>@enderror
+                                </td>
+                            </tr>
+                        </table>
+                    @endif
+                    <div class="operation">
+                        <ul class="moreInfo button">
+                            <li>
+                                <button type="button" class="input_submit"
+                                        data-passkey-act
+                                        data-options-url="{{ route('member.reauth.passkey.options', ['purpose' => $purpose->value, 'subject' => $subject]) }}"
+                                        data-submit-url="{{ route('member.reauth.passkey.store') }}"
+                                        data-relogin-url="{{ route('login') }}"
+                                        data-messages="{{ $passkeyMessages }}">{{ __('Confirm with a passkey') }}</button>
+                            </li>
+                        </ul>
+                    </div>
+                    <p>{{ __('Confirm with the screen lock on this device (fingerprint, face or PIN).') }}</p>
+                    @error('current_password')<p class="error" role="alert">{{ $message }}</p>@enderror
+                    <p class="error" role="alert" data-passkey-error hidden></p>
+                </form>
+            @else
+                <div data-passkey-grant-row hidden>
+                    <div class="operation">
+                        <ul class="moreInfo button">
+                            <li>
+                                <button type="button" class="input_submit"
+                                        data-passkey-grant
+                                        data-options-url="{{ route('member.reauth.passkey.options', ['purpose' => $purpose->value, 'subject' => $subject]) }}"
+                                        data-submit-url="{{ route('member.reauth.passkey.store') }}"
+                                        data-next-url="{{ $back }}"
+                                        data-relogin-url="{{ route('login') }}"
+                                        data-messages="{{ $passkeyMessages }}">{{ __('Confirm with a passkey') }}</button>
+                            </li>
+                        </ul>
+                    </div>
+                    <p>{{ __('Confirm with the screen lock on this device (fingerprint, face or PIN).') }}</p>
+                    <p class="error" role="alert" data-passkey-error hidden></p>
                 </div>
-                <p>{{ __('Confirm with the screen lock on this device (fingerprint, face or PIN).') }}</p>
-                <p class="error" role="alert" data-passkey-error hidden></p>
-            </div>
+            @endif
         @elseif ($method !== null)
             @once
                 @vite('resources/js/reauth-submit-once-classic.ts')
             @endonce
-            <form method="POST" action="{{ route('member.reauth.store', ['purpose' => $purpose->value]) }}">
+            <form method="POST" action="{{ $operation['url'] ?? route('member.reauth.store', ['purpose' => $purpose->value]) }}">
                 @csrf
-                <input type="hidden" name="method" value="{{ $method }}">
-                @if ($subject !== null)
-                    <input type="hidden" name="subject" value="{{ $subject }}">
+                @if ($operation === null)
+                    <input type="hidden" name="method" value="{{ $method }}">
+                    @if ($subject !== null)
+                        <input type="hidden" name="subject" value="{{ $subject }}">
+                    @endif
+                @elseif ($operation['method'] === 'delete')
+                    @method('DELETE')
                 @endif
                 <table>
                     <tr data-reauth-once>
@@ -69,7 +112,7 @@
                             <th><label for="reauth_code">{{ __('Authenticator app code') }}</label></th>
                             <td>
                                 <input type="text" id="reauth_code" name="code" class="input_text" inputmode="numeric" autocomplete="one-time-code" size="8">
-                                <p>{{ __('Enter the six-digit code shown in your authenticator app.') }}</p>
+                                <p>{{ $codeHelp ?? __('Enter the six-digit code shown in your authenticator app.') }}</p>
                                 @error('code')<p class="error" role="alert">{{ $message }}</p>@enderror
                             </td>
                         </tr>
@@ -92,8 +135,8 @@
             </form>
         @else
             <p>{{ __('There is no way to confirm it is you right now.') }}</p>
-            @if ($codesPaused)
-                <p>{{ __('Authenticator app codes are paused after too many wrong ones, and no recovery codes are left.') }}</p>
+            @if ($pausedNote !== null)
+                <p>{{ $pausedNote }}</p>
             @endif
             <p>{{ __('If none of these work, ask the site administrator.') }}</p>
         @endif

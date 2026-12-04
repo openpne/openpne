@@ -1,3 +1,5 @@
+import type { ReauthPurpose } from '@/components/reauth-fields';
+
 /** What the server's `ReauthMethods::of()` reports about the member. */
 export interface ReauthState {
     password: boolean;
@@ -10,7 +12,21 @@ export interface ReauthState {
 export type ReauthMethod = 'passkey' | 'totp' | 'recovery' | 'password';
 
 /** Strongest first, as `ReauthMethods::usable()` orders them, less a passkey this device cannot use. */
-export function usableMethods(state: ReauthState, passkeySupported: boolean): ReauthMethod[] {
+export function usableMethods(state: ReauthState, passkeySupported: boolean, purpose?: ReauthPurpose): ReauthMethod[] {
+    if (purpose === 'mfa-recovery-codes') {
+        const methods: ReauthMethod[] = [];
+        if (state.totp && state.totpPaused) {
+            return methods;
+        }
+        if (state.passkey && passkeySupported) {
+            methods.push('passkey');
+        }
+        if (state.totp && state.password) {
+            methods.push('totp');
+        }
+
+        return methods;
+    }
     const secondFactor = state.totp || state.passkey;
     const methods: ReauthMethod[] = [];
     if (state.passkey && passkeySupported) {
@@ -30,7 +46,18 @@ export function usableMethods(state: ReauthState, passkeySupported: boolean): Re
 }
 
 /** Why no method is left, for the one panel that says so. */
-export function noMethodReason(state: ReauthState, passkeySupported: boolean): 'passkey-unsupported' | 'totp-paused' | 'other' {
+export function noMethodReason(
+    state: ReauthState,
+    passkeySupported: boolean,
+    purpose?: ReauthPurpose,
+): 'passkey-unsupported' | 'totp-paused' | 'codes-paused' | 'passkey-needed' | 'other' {
+    if (purpose === 'mfa-recovery-codes') {
+        if (state.totp && state.totpPaused) {
+            return 'codes-paused';
+        }
+
+        return state.passkey && !passkeySupported ? 'passkey-needed' : 'other';
+    }
     if (state.passkey && !passkeySupported) {
         return 'passkey-unsupported';
     }

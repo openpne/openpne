@@ -93,7 +93,7 @@ class ReauthGrantPasskeyTest extends TestCase
     public function test_options_from_the_proof_slot_never_issue_a_grant_for_a_purpose_on_grants(): void
     {
         $this->logInMember($this->member);
-        $options = $this->ceremonyOptions('ai-account-delete');
+        $options = $this->ceremonyOptions('mfa-recovery-codes');
         $this->withSession([ReauthPasskeyController::OPTIONS_SLOT => ['purpose' => 'email-change'] + session(ReauthPasskeyController::OPTIONS_SLOT)]);
 
         $this->verify($options)->assertUnprocessable();
@@ -115,13 +115,13 @@ class ReauthGrantPasskeyTest extends TestCase
     public function test_the_slot_answered_is_the_one_whose_challenge_was_signed(): void
     {
         $this->logInMember($this->member);
-        $proofOptions = $this->ceremonyOptions('ai-account-delete');
+        $proofOptions = $this->ceremonyOptions('mfa-recovery-codes');
         $proofSlot = session(ReauthPasskeyController::OPTIONS_SLOT);
         $this->ceremonyOptions('email-change');
         // A request that began before the second options wrote the first slot back.
         $this->withSession([ReauthPasskeyController::OPTIONS_SLOT => $proofSlot]);
 
-        $this->verify($proofOptions)->assertOk()->assertJsonPath('purpose', 'ai-account-delete');
+        $this->verify($proofOptions)->assertOk()->assertJsonPath('purpose', 'mfa-recovery-codes');
 
         $this->assertSame(0, ReauthGrant::count());
         $this->assertNull(session(ReauthPasskeyController::GRANT_SLOT));

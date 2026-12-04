@@ -31,7 +31,6 @@ export type ReauthPurpose =
     | 'ai-account-delete'
     | 'ai-token'
     | 'oauth-consent'
-    | 'oauth-connection-revoke'
     | 'admin-entry';
 
 interface Props {
@@ -45,11 +44,8 @@ interface Props {
     onResetSecondFactor: () => void;
     /** Must clear the `current_password` error: a later one then means the server no longer holds the proof. */
     onProved: () => void;
-    allowRecoveryCode?: boolean;
     /** Where the operation's own demand is a TOTP code, which stays asked for after a passkey. */
     codeBesidePasskey?: boolean;
-    /** Where the password would prove only one factor, so a passkey is the whole proof and no password field is shown. */
-    passkeyOnly?: boolean;
     /** For a form the browser submits itself: the fields carry their names. */
     native?: boolean;
     passwordHelp?: string;
@@ -65,9 +61,7 @@ export function ReauthFields({
     onChange,
     onResetSecondFactor,
     onProved,
-    allowRecoveryCode = true,
     codeBesidePasskey = false,
-    passkeyOnly = false,
     native = false,
     passwordHelp,
     codeHelp,
@@ -79,7 +73,7 @@ export function ReauthFields({
     const holdsPasskey = viewer?.hasPasskey ?? false;
     const offersPasskey = holdsPasskey && Passkeys.isSupported();
     // Without TOTP a passkey holder's second factor on the password path is a recovery code alone.
-    const asksRecoveryCode = !holdsTotp && holdsPasskey && allowRecoveryCode;
+    const asksRecoveryCode = !holdsTotp && holdsPasskey;
     const [proving, setProving] = useState(false);
     const [proved, setProved] = useState(false);
     const [passkeyFailure, setPasskeyFailure] = useState<string | null>(null);
@@ -129,26 +123,6 @@ export function ReauthFields({
                     </Field>
                 )}
             </>
-        );
-    }
-
-    if (passkeyOnly) {
-        if (!Passkeys.isSupported()) {
-            return <p className="text-sm text-foreground">{t('This device cannot use passkeys. Please use a device that can.')}</p>;
-        }
-
-        return (
-            <div className="space-y-2">
-                <Button type="button" variant="outline" loading={proving} onClick={() => void proveWithPasskey()}>
-                    <KeyRound className="size-4" aria-hidden />
-                    {t('Confirm with a passkey')}
-                </Button>
-                {(passkeyFailure ?? errors.current_password) && (
-                    <p className="text-sm text-destructive" role="alert">
-                        {passkeyFailure ?? errors.current_password}
-                    </p>
-                )}
-            </div>
         );
     }
 
@@ -223,7 +197,7 @@ export function ReauthFields({
                     )}
                 </div>
             )}
-            {holdsTotp && allowRecoveryCode && (
+            {holdsTotp && (
                 <p className="text-sm">
                     <button
                         type="button"

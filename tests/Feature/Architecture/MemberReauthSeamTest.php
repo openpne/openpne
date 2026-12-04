@@ -9,6 +9,7 @@ use App\Auth\Reauth\RequiresReauth;
 use App\Http\Requests\Concerns\ClaimsReauthGrant;
 use App\Http\Requests\Member\ReauthConfirmRequest;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use ReflectionMethod;
 use ReflectionNamedType;
@@ -73,6 +74,28 @@ class MemberReauthSeamTest extends TestCase
             $this->assertSame($granted ? [] : [$purpose->value], array_values(array_unique(array_intersect($asked, [$purpose->value]))), "{$purpose->value} on the proof path");
             $this->assertSame($granted ? [$purpose->value] : [], array_values(array_unique(array_intersect($claimed, [$purpose->value]))), "{$purpose->value} carrying a grant");
             $this->assertSame($granted, in_array($purpose->value, $spent, true), "{$purpose->value} claimed by an action");
+        }
+    }
+
+    public function test_the_check_that_runs_an_operation_sends_it_to_a_request_asking_for_that_purpose(): void
+    {
+        foreach (array_filter(ReauthPurpose::cases(), fn (ReauthPurpose $purpose): bool => $purpose->runsOnCheck()) as $purpose) {
+            $operation = $purpose->operation('1');
+            $this->assertNotNull($operation, $purpose->value);
+            $route = Route::getRoutes()->match(Request::create($operation['url'], strtoupper($operation['method'])));
+            [$class, $method] = explode('@', (string) $route->getAction('uses'));
+
+            $requests = array_values(array_filter(
+                array_map(fn ($parameter): ?string => $parameter->getType() instanceof ReflectionNamedType ? $parameter->getType()->getName() : null, (new ReflectionMethod($class, $method))->getParameters()),
+                fn (?string $type): bool => $type !== null && class_exists($type) && in_array(RequiresReauth::class, class_uses_recursive($type), true),
+            ));
+            $this->assertCount(1, $requests, $purpose->value);
+            $request = new $requests[0];
+            $this->assertSame($purpose, $request->reauthPurpose());
+            // The Action verifies a target-bound proof after it found the target.
+            if ($purpose->takesSubject()) {
+                $this->assertTrue((new ReflectionMethod($request, 'verifiesReauthInAction'))->invoke($request), $purpose->value);
+            }
         }
     }
 

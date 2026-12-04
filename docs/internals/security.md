@@ -59,7 +59,7 @@ without this app's re-authentication and revocation contract:
 - **Re-authentication is per flow** ([Member re-authentication](#member-re-authentication)).
   Set-up runs across several requests, so enabling opens a short window (`MfaSetupReauth`);
   confirming inside it needs only the pending factor's code. Disabling a live factor and
-  regenerating recovery codes ask inline every time. Cancelling an inert pending set-up demands
+  regenerating recovery codes ask every time, in the identity check that runs them. Cancelling an inert pending set-up demands
   nothing, since it gates nothing, and so must change nothing else either.
 - **State is re-derived, and mutated, under a row lock.** Each state-dependent action re-reads the
   member `FOR UPDATE` inside its transaction, re-checks the state the FormRequest validated against
@@ -176,7 +176,11 @@ path and the member password rule and a raw password check out of every other fi
 
 - **The proof rides on the operation's request**: `App\Auth\Reauth\RequiresReauth`, a trait on the
   operation's FormRequest. The rest of this section is that path's, and the identity check's
-  password method reuses it.
+  password method reuses it. Where the operation needs no other input, the identity check sends it
+  (`ReauthPurpose::runsOnCheck()`; Classic's check page posts its form to the operation).
+- **An operation on one target** (a passkey, an AI account) verifies the proof in its Action after
+  locking the member, then the target: a target gone by then answers 404 (`ReauthTargetGone`)
+  without comparing a code or spending a proof, and a deletion already started counts as gone.
 - **The identity check issues a grant** that the save spends ([Grants](#grants)), so the form asks
   for one method at a time and the proof is spent with the write it was given for.
 
@@ -274,8 +278,9 @@ at once.
 
 - **The purpose is fixed when the challenge is issued**, stored beside it in a session key the login
   ceremony never writes; the verify request cannot name another.
-- **A verified assertion leaves a proof in the session** (`PasskeyProof`), accepted for that member
-  and purpose for a short while. A purpose may bind it to more (`ReauthPurpose::binding()`): the
+- **A verified assertion leaves a proof in the session** (`PasskeyProof`), accepted for that member,
+  login and purpose for a short while, and for the target of a purpose that takes one; that
+  purpose's Action spends it once it found the target. A purpose may bind it to more (`ReauthPurpose::binding()`): the
   admin panel's entry binds the role generation and the password hash.
 - **A proof opens one request.** The session is not locked, so parallel requests read the same
   proof; the one whose `Cache::add` of the nonce succeeds passes. The challenge is spent the same

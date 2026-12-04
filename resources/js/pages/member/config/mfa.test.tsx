@@ -56,7 +56,7 @@ test.each([
     { hasPasskey: true, said: WITH_PASSKEY, unsaid: WITHOUT },
     { hasPasskey: false, said: WITHOUT, unsaid: WITH_PASSKEY },
 ])('removing the app says what a password sign-in still asks (passkey $hasPasskey)', ({ hasPasskey, said, unsaid }) => {
-    renderWithProviders(<ConfigMfa state="enabled" hasPasskey={hasPasskey} />);
+    renderWithProviders(<ConfigMfa state="enabled" hasPasskey={hasPasskey} reauth={{ password: true, totp: true, totpPaused: false, passkey: hasPasskey, recoveryCodes: true }} />);
 
     expect(screen.getByText(said)).toBeTruthy();
     expect(screen.queryByText(unsaid)).toBeNull();

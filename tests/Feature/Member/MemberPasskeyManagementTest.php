@@ -665,7 +665,8 @@ class MemberPasskeyManagementTest extends TestCase
             ->assertSee('id="member_config_passkeys"', false)
             ->assertSee('<strong>Google Password Manager</strong>', false)
             ->assertSee(route('member.config.passkeys.reauth'), false)
-            ->assertSee(route('member.config.passkeys.destroy', ['id' => $passkey->getKey()]), false)
+            ->assertSee(route('member.reauth.show', ['purpose' => 'passkey-remove']), false)
+            ->assertSee('name="subject" value="'.$passkey->getKey().'"', false)
             ->assertDontSee($passkey->credential_id, false);
     }
 

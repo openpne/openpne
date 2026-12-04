@@ -211,14 +211,9 @@
     </x-classic.parts>
 
     <x-classic.parts id="member_ai_account_delete" name="form" :title="__('Delete this AI account')">
-        <form method="POST" action="{{ route('member.config.ai.destroy', ['member' => $aiAccount->getKey()]) }}">
-            @csrf
-            <input type="hidden" name="_ai_form" value="delete">
+        <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'ai-account-delete']) }}">
+            <input type="hidden" name="subject" value="{{ $aiAccount->getKey() }}">
             <p>{{ __('Deleting is permanent. What it posted stays on the site, shown as by "%Withdrawn_member%".') }}</p>
-            <table>
-                @include('member.partials.reauth-fields', ['part' => 'rows', 'idPrefix' => 'ai_delete', 'purpose' => 'ai-account-delete', 'showErrors' => old('_ai_form') === 'delete'])
-            </table>
-            @include('member.partials.reauth-fields', ['part' => 'recovery', 'idPrefix' => 'ai_delete', 'showErrors' => old('_ai_form') === 'delete'])
             <div class="operation">
                 <ul class="moreInfo button">
                     <li><input type="submit" class="input_submit" value="{{ __('Delete') }}"></li>

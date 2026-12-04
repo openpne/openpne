@@ -8,7 +8,6 @@ import { useConfirm } from '@/components/confirm-dialog';
 import { Pagination, type PaginationMeta } from '@/components/pagination';
 import { SearchSubmitButton } from '@/components/search-submit-button';
 import { ReauthDialog, type ReauthGrant } from '@/components/reauth-dialog';
-import { REAUTH_DATA, ReauthFields } from '@/components/reauth-fields';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FormActions } from '@/components/ui/field';
@@ -400,12 +399,11 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
 
 export default function AiAccountShow() {
     const t = useT();
-    const confirm = useConfirm();
     const { account, selfIntroduction, groups, tokens, reauth } = usePage<AiShowProps>().props;
     const [keyword, setKeyword] = useState(groups?.keyword ?? '');
     const [searching, setSearching] = useState(false);
     const [busy, setBusy] = useState<string | null>(null);
-    const deleteForm = useForm(REAUTH_DATA);
+    const [deleting, setDeleting] = useState(false);
 
     const post = (url: string, key: string) =>
         router.post(url, {}, { preserveScroll: true, onStart: () => setBusy(key), onFinish: () => setBusy(null) });
@@ -419,23 +417,6 @@ export default function AiAccountShow() {
             onStart: () => setSearching(true),
             onFinish: () => setSearching(false),
         });
-    };
-
-    const destroy = async (e: FormEvent) => {
-        e.preventDefault();
-
-        if (
-            await confirm({
-                title: t('Delete :name?', { name: account.name }),
-                description: t('This cannot be undone. What it posted stays on the site, shown as by "%Withdrawn_member%".'),
-                confirmLabel: t('Delete'),
-                danger: true,
-            })
-        ) {
-            // Nothing to clear on success — that response leaves this page — so the reset is for the
-            // refusals, which re-render the form with whatever was typed still in it.
-            deleteForm.post(`/member/config/ai/${account.id}/delete`, { onError: () => deleteForm.reset() });
-        }
     };
 
     return (
@@ -564,25 +545,25 @@ export default function AiAccountShow() {
             <TokenPanel account={account} tokens={tokens} reauth={reauth} />
 
             <Panel tone="destructive" title={t('Delete this AI account')}>
-                <form onSubmit={destroy} className="space-y-4">
+                <div className="space-y-4">
                     <p className="text-sm text-muted-foreground">
                         {t('Deleting is permanent. What it posted stays on the site, shown as by "%Withdrawn_member%".')}
                     </p>
-                    <ReauthFields
-                        idPrefix="ai_delete"
-                        purpose="ai-account-delete"
-                        data={deleteForm.data}
-                        errors={deleteForm.errors}
-                        onChange={(field, value) => deleteForm.setData(field, value)}
-                        onResetSecondFactor={() => deleteForm.resetAndClearErrors('code', 'recovery_code')}
-                        onProved={() => deleteForm.clearErrors('current_password')}
-                    />
                     <FormActions>
-                        <Button type="submit" variant="destructive" loading={deleteForm.processing}>
+                        <Button variant="destructive" onClick={() => setDeleting(true)}>
                             {t('Delete')}
                         </Button>
                     </FormActions>
-                </form>
+                </div>
+                <ReauthDialog
+                    open={deleting}
+                    onOpenChange={setDeleting}
+                    purpose="ai-account-delete"
+                    subject={String(account.id)}
+                    lead={t('You are deleting :name. This cannot be undone.', { name: account.name })}
+                    state={reauth}
+                    action={{ url: `/member/config/ai/${account.id}/delete`, method: 'post' }}
+                />
             </Panel>
         </>
     );

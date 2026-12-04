@@ -2,6 +2,7 @@
 
 namespace App\Features\Member\Serializers;
 
+use App\Auth\Reauth\ReauthMethods;
 use App\Features\Member\MfaSetupReauth;
 use App\Features\Member\RecoveryCodesPage;
 use App\Models\Member;
@@ -30,6 +31,6 @@ class MemberMfaSerializer
             ];
         }
 
-        return ['state' => 'enabled', 'hasPasskey' => $member->passkeys()->exists()];
+        return ['state' => 'enabled', 'hasPasskey' => $member->passkeys()->exists(), 'reauth' => ReauthMethods::of($member)];
     }
 }

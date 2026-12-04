@@ -3,6 +3,7 @@
 namespace Tests\Feature\Member;
 
 use App\Auth\Reauth\VerifyReauthProof;
+use App\Features\Member\Actions\DeleteMemberPasskey;
 use App\Features\Member\Actions\DisableMemberMfa;
 use App\Features\Member\Actions\RegenerateMemberRecoveryCodes;
 use App\Features\Member\PasskeyReauth;
@@ -203,12 +204,11 @@ class MemberReauthTest extends TestCase
         $member = Member::factory()->create();
         $passkey = $this->passkeyFor($member);
 
-        $this->app->bind(VerifyReauthProof::class, function () use ($member) {
+        // Resolved after the request's rules ran and before the Action locks the member.
+        $this->app->resolving(DeleteMemberPasskey::class, function () use ($member): void {
             $row = $member->fresh();
             app(EnableTwoFactorAuthentication::class)($row, force: true);
             $row->forceFill(['two_factor_confirmed_at' => now()])->save();
-
-            return new VerifyReauthProof;
         });
 
         app(GenerateNewRecoveryCodes::class)($member);
@@ -270,37 +270,36 @@ class MemberReauthTest extends TestCase
         $this->assertSame($codes, $member->fresh()->recoveryCodes());
     }
 
-    public function test_the_classic_remove_form_asks_a_totp_member_for_the_code(): void
+    public function test_the_classic_remove_check_asks_a_totp_member_for_the_code(): void
     {
         $member = $this->memberWithTwoFactor();
         $passkey = $this->passkeyFor($member);
 
-        $this->actingAs($member)->get('/member/config?category=passkey')
+        $this->actingAs($member)->get("/member/reauth/passkey-remove?subject={$passkey->getKey()}&method=totp")
             ->assertOk()
-            ->assertSee('id="passkey_delete_'.$passkey->getKey().'_code"', false)
-            ->assertSee('id="passkey_delete_'.$passkey->getKey().'_recovery_code"', false);
+            ->assertSee('id="reauth_code"', false);
 
         $plain = Member::factory()->create();
         $other = $this->passkeyFor($plain);
-        $this->actingAs($plain)->get('/member/config?category=passkey')
+        app(GenerateNewRecoveryCodes::class)($plain);
+        $this->actingAs($plain)->get("/member/reauth/passkey-remove?subject={$other->getKey()}&method=recovery")
             ->assertOk()
-            ->assertSee('id="passkey_delete_'.$other->getKey().'_password"', false)
-            ->assertDontSee('id="passkey_delete_'.$other->getKey().'_code"', false);
+            ->assertSee('id="reauth_recovery_code"', false)
+            ->assertDontSee('id="reauth_code"', false);
     }
 
-    public function test_a_classic_code_error_reopens_the_remove_form_it_was_sent_from(): void
+    public function test_a_classic_code_error_returns_to_the_check_it_was_sent_from(): void
     {
         $member = $this->memberWithTwoFactor();
-        $passkey = $this->passkeyFor($member);
-        $id = $passkey->getKey();
+        $id = $this->passkeyFor($member)->getKey();
+        $check = "/member/reauth/passkey-remove?subject={$id}&method=totp";
 
         $this->actingAs($member)
-            ->from('/member/config?category=passkey')
-            ->delete("/member/config/passkeys/{$id}", ['current_password' => 'password', 'code' => '000000', '_passkey_form' => "destroy-{$id}"])
-            ->assertRedirect('/member/config?category=passkey');
+            ->from($check)
+            ->delete("/member/config/passkeys/{$id}", ['current_password' => 'password', 'code' => '000000'])
+            ->assertRedirect($check);
 
-        $this->get('/member/config?category=passkey')
-            ->assertSee('<details  open >', false)
-            ->assertSeeInOrder(['id="passkey_delete_'.$id.'_code"', 'The authenticator app code is incorrect.', 'id="passkey_add_password"'], false);
+        $this->get($check)
+            ->assertSeeInOrder(['id="reauth_code"', 'The authenticator app code is incorrect.'], false);
     }
 }

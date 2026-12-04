@@ -249,7 +249,8 @@ class MemberRecoveryCodesTest extends TestCase
 
         $response = $this->get($this->recoveryPage($surface))->assertOk();
         if ($surface === 'classic') {
-            $response->assertSee(__('Create recovery codes'))->assertSee(__('Enter the next code your authenticator app shows.'));
+            $response->assertSee(__('Create recovery codes'))->assertSee('name="from" value="mfa"', false);
+            $this->get('/member/reauth/mfa-recovery-codes?from=mfa')->assertSee(__('Enter the next code your authenticator app shows.'));
         } else {
             $response->assertInertia(fn (Assert $page) => $page
                 ->where('count', 0)->where('hasTotp', true)->where('hasPasskey', true)->where('arrivedFrom', 'mfa')
@@ -336,7 +337,7 @@ class MemberRecoveryCodesTest extends TestCase
         $this->proveWithPasskey($member);
 
         if ($surface === 'classic') {
-            $this->get($this->recoveryPage($surface))->assertSee('data-passkey-submit hidden', false);
+            $this->get('/member/reauth/mfa-recovery-codes')->assertSee('data-passkey-act', false)->assertDontSee('name="current_password"', false);
         }
 
         $this->post('/member/config/mfa/recovery-codes')->assertRedirect($this->recoveryPage($surface));

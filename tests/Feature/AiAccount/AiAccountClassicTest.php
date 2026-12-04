@@ -98,20 +98,22 @@ class AiAccountClassicTest extends TestCase
             ->assertSee('id="member_ai_account_groups"', false)
             ->assertSee('id="member_ai_account_join"', false)
             ->assertSee('id="member_ai_account_delete"', false)
-            ->assertSee('name="current_password"', false)
+            ->assertSee('action="'.route('member.reauth.show', ['purpose' => 'ai-account-delete']).'"', false)
+            ->assertDontSee('name="current_password"', false)
             ->assertSee('Open group');
     }
 
-    public function test_the_delete_form_re_authenticates(): void
+    public function test_the_delete_check_re_authenticates(): void
     {
         $owner = Member::factory()->create();
         $aiAccount = Member::factory()->aiAccount($owner)->create();
-        $page = route('member.config.ai.show', ['member' => $aiAccount->getKey()]);
+        $check = route('member.reauth.show', ['purpose' => 'ai-account-delete', 'subject' => $aiAccount->getKey()]);
 
-        // Back to the page the form is on, where @error('password') is waiting for the message.
-        $this->actingAs($owner)->from($page)
+        $this->actingAs($owner)->get($check)->assertOk()
+            ->assertSee(__('You are deleting :name. This cannot be undone.', ['name' => $aiAccount->name]));
+        $this->from($check)
             ->post("/member/config/ai/{$aiAccount->getKey()}/delete", ['current_password' => 'not-the-password'])
-            ->assertRedirect($page)
+            ->assertRedirect($check)
             ->assertSessionHasErrors('current_password');
 
         $this->assertNotNull($aiAccount->fresh());

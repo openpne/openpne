@@ -7,8 +7,10 @@ import { renderWithProviders } from '@/lib/test-render';
 import type { ReauthState } from '@/lib/reauth-methods';
 
 const env = vi.hoisted(() => ({ supported: true, verify: null as null | ((options: unknown) => Promise<unknown>) }));
+const inertia = vi.hoisted(() => ({ visit: vi.fn(), reload: vi.fn() }));
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
+vi.mock('@inertiajs/react', () => ({ router: inertia }));
 vi.mock('@laravel/passkeys', async (original) => ({
     ...(await original<typeof import('@laravel/passkeys')>()),
     Passkeys: { isSupported: () => env.supported, verify: (options: unknown) => env.verify?.(options) },
@@ -22,6 +24,8 @@ const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
 beforeEach(() => {
     env.supported = true;
     env.verify = null;
+    inertia.visit.mockReset();
+    inertia.reload.mockReset();
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
 });
@@ -287,4 +291,98 @@ test('a check still on its way when the dialog opens again answers nothing in th
 
     expect(onConfirmed).not.toHaveBeenCalled();
     expect((screen.getByRole('button', { name: 'Confirm' }) as HTMLButtonElement).disabled).toBe(false);
+});
+
+type VisitOptions = {
+    method: string;
+    data: Record<string, string>;
+    onSuccess: () => void;
+    onError: (errors: Record<string, string>) => void;
+    onHttpException: (response: { status: number }) => boolean | void;
+    onFinish: () => void;
+};
+
+function openAction(state: ReauthState, purpose: 'passkey-remove' | 'mfa-recovery-codes', subject?: string) {
+    const onOpenChange = vi.fn();
+    renderWithProviders(
+        <ReauthDialog
+            open
+            onOpenChange={onOpenChange}
+            purpose={purpose}
+            subject={subject}
+            lead="You are removing the passkey."
+            state={state}
+            action={{ url: '/member/config/passkeys/7', method: 'delete' }}
+        />,
+    );
+
+    return onOpenChange;
+}
+
+function lastVisit(): [string, VisitOptions] {
+    return inertia.visit.mock.calls.at(-1) as [string, VisitOptions];
+}
+
+test('an operation check sends the proof to the operation itself, and closes once it ran', async () => {
+    const onOpenChange = openAction(PASSWORD_ONLY, 'passkey-remove', '7');
+
+    await submitPassword();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    const [url, options] = lastVisit();
+    expect(url).toBe('/member/config/passkeys/7');
+    expect(options.method).toBe('delete');
+    expect(options.data).toEqual({ current_password: 'secret' });
+    act(() => options.onError({ current_password: 'The password is incorrect.' }));
+    expect(screen.getByText('The password is incorrect.')).toBeTruthy();
+    act(() => options.onSuccess());
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+});
+
+test('a target gone before the check says so and reloads the page on closing', async () => {
+    const onOpenChange = openAction(PASSWORD_ONLY, 'passkey-remove', '7');
+
+    await submitPassword();
+    let handled: boolean | void = true;
+    act(() => {
+        handled = lastVisit()[1].onHttpException({ status: 404 });
+        lastVisit()[1].onFinish();
+    });
+
+    expect(handled).toBe(false);
+    expect(screen.getByRole('status').textContent).toBe('This has already been deleted.');
+    expect(screen.queryByLabelText('Password')).toBeNull();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(inertia.reload).toHaveBeenCalledOnce();
+});
+
+test('a passkey proof for one target is asked for with that target, then the operation is sent', async () => {
+    let asked: unknown = null;
+    env.verify = async (options) => {
+        asked = options;
+
+        return { purpose: 'passkey-remove' };
+    };
+    openAction({ ...PASSWORD_ONLY, passkey: true }, 'passkey-remove', '7');
+
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm with a passkey' }));
+    });
+
+    expect(JSON.stringify(asked)).toContain('purpose=passkey-remove&subject=7');
+    expect(lastVisit()[1].data).toEqual({});
+    act(() => lastVisit()[1].onError({ current_password: 'Please confirm it is you again.' }));
+    expect(screen.getByRole('alert').textContent).toBe('Please confirm it is you again.');
+});
+
+test('new recovery codes take the authenticator code beside the passkey and never a recovery code', async () => {
+    env.verify = async () => ({ purpose: 'mfa-recovery-codes' });
+    openAction(EVERYTHING, 'mfa-recovery-codes');
+
+    expect(screen.getByText('New recovery codes also need a code from your authenticator app.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm another way' }));
+    expect(screen.getByLabelText('Password')).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Authenticator app code' })).toBeTruthy();
+    expect(screen.queryByLabelText('Recovery code')).toBeNull();
 });

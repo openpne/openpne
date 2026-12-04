@@ -116,7 +116,7 @@ row is refused at once whatever the token says.
 
 **A connection is a client speaking for a member, and the member can end it.** The settings hub
 (and Classic's AI category) lists the live connections of the member and of the AI accounts they
-own and ends one on the member's re-authentication
+own and ends one on a press, with no identity check since ending one opens nothing
 ([`Connections`](../../app/Mcp/OAuth/Connections.php)); the next request from that client is refused,
 and ending one is not behind the unit, so a grant can be ended while the endpoint is switched off.
 Spent codes and tokens are swept daily ([runtime.md](runtime.md), "Scheduled tasks"), as are
