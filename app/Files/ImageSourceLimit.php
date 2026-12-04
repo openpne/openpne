@@ -84,8 +84,8 @@ final class ImageSourceLimit
         $info = @getimagesizefromstring($bytes);
 
         if ($info === false || ($info[0] ?? 0) < 1 || ($info[1] ?? 0) < 1) {
-            // Only a container this PHP is known not to read (a HEIC before PHP 8.5) is left to the
-            // sidecar's own budget; anything else unmeasured is a refusal, as a 500 there would loop.
+            // Only a format the sidecar alone decodes (HEIC, HEIF, AVIF) is left to the sidecar's own
+            // budget; anything else unmeasured is a refusal, as a 500 there would loop.
             $sniffed = (new \finfo(FILEINFO_MIME_TYPE))->buffer(substr($bytes, 0, self::SNIFF_BYTES));
 
             if (! is_string($sniffed) || ! $intake->readsOnlyOutOfProcess($sniffed)) {
