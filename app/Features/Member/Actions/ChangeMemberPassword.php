@@ -2,6 +2,7 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Auth\Reauth\ReauthGrantRefused;
 use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\SessionCredential;
@@ -16,14 +17,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * The caller mails and logs once this returns; a member changing it while signed in passes `$keep`,
- * the one session not revoked, and the grant this claims (a refusal throws `ReauthGrantRefused`).
- * Without `$keep` the caller has verified the right itself, as a reset link does.
+ * The caller mails and logs once this returns. A member changing it while signed in passes `$keep`,
+ * the one session not revoked, and the grant this claims; without `$keep` the caller has verified
+ * the right itself, as a reset link does.
  */
 class ChangeMemberPassword
 {
     use SyncsCallerInstance;
 
+    /** @throws ReauthGrantRefused */
     public function __invoke(Member $member, string $password, ?Session $keep, mixed $grant = null): void
     {
         // Hashed before the transaction, which takes SQLite's write lock at BEGIN.

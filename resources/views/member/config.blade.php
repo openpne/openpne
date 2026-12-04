@@ -649,7 +649,9 @@
         @case(MemberConfigCategory::Withdrawal)
             <x-classic.parts id="member_config_withdrawal" name="form" :title="__('Account withdrawal')">
                 <p>{{ __('Withdrawing permanently deletes your account and cannot be undone.') }}</p>
-                @if (! $withdrawable)
+                @if ($withdrawalStarted)
+                    <p>{{ __('The withdrawal of this account has already started. If it does not finish, ask the site administrator.') }}</p>
+                @elseif (! $withdrawable)
                     <p>{{ __('This account cannot withdraw: it is an administrator or the site\'s first member.') }}</p>
                 @elseif ($withdrawalGrant !== null)
                     <form method="POST" action="{{ route('member.config.withdrawal') }}">

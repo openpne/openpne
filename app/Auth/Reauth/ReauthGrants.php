@@ -133,11 +133,19 @@ final class ReauthGrants
         }
     }
 
-    /** Read after the refused claim rolled back: true only for a grant a successful save already used. */
-    public static function wasUsed(Member $member, ReauthPurpose $purpose, ?string $id): bool
+    /** Read after the refused claim rolled back: true only for a grant a successful save of this login already used on the same subject. */
+    public static function wasUsed(Session $session, Member $member, ReauthPurpose $purpose, ?string $subject, ?string $id): bool
     {
-        return $id !== null && ReauthGrant::whereKey($id)
+        $identifier = ReauthLogin::identifier($session);
+        if ($id === null || $identifier === null) {
+            return false;
+        }
+        $query = ReauthGrant::whereKey($id)
             ->where('member_id', $member->getKey())->where('purpose', $purpose->value)
-            ->whereNotNull('used_at')->exists();
+            ->where('login_key', ReauthLogin::digest($identifier))
+            ->whereNotNull('used_at');
+        $subject === null ? $query->whereNull('subject') : $query->where('subject', self::digest('subject', $subject));
+
+        return $query->exists();
     }
 }

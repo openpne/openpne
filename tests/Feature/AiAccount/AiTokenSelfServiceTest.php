@@ -8,6 +8,7 @@ use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Features\AiAccount\Actions\IssueMcpToken;
 use App\Features\AiAccount\MemberSelector;
+use App\Features\AiAccount\Serializers\AiAccountSerializer;
 use App\Mcp\McpAbilities;
 use App\Models\Group;
 use App\Models\GroupMember;
@@ -176,6 +177,39 @@ class AiTokenSelfServiceTest extends TestCase
             ->assertSessionHas('status', $already);
 
         $this->assertSame(1, PersonalAccessToken::count());
+    }
+
+    public function test_minting_is_serialised_per_session(): void
+    {
+        $this->assertNotNull(Route::getRoutes()->getByName('member.config.ai.tokens.store')->locksFor());
+    }
+
+    public function test_a_grant_used_on_another_ai_account_asks_again(): void
+    {
+        [$owner, $aiAccount] = $this->ownerWithAccount();
+        $other = Member::factory()->aiAccount($owner)->create();
+        $grant = $this->grant($owner, $aiAccount);
+        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['reauth_grant' => $grant]);
+
+        $this->actingAs($owner)->post($this->tokensUrl($other), ['reauth_grant' => $grant])
+            ->assertRedirect(route('member.reauth.show', ['purpose' => 'ai-token', 'subject' => $other->getKey()]))
+            ->assertSessionHasErrors('reauth')
+            ->assertSessionMissing('status');
+
+        $this->assertSame(0, $other->tokens()->count());
+    }
+
+    public function test_a_resend_shows_only_the_token_its_own_grant_minted(): void
+    {
+        [$owner, $aiAccount] = $this->ownerWithAccount();
+        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['reauth_grant' => $this->grant($owner, $aiAccount)]);
+        // Used by a save whose answer this session never kept, while the first token's flash is still here.
+        $later = $this->grant($owner, $aiAccount);
+        ReauthGrant::whereKey($later)->update(['used_at' => now()->getTimestamp()]);
+
+        $this->actingAs($owner)->post($this->tokensUrl($aiAccount), ['reauth_grant' => $later])
+            ->assertSessionHas('status', __('A token was already issued with this identity check. If it was not shown to you, revoke it and issue a new one.'))
+            ->assertSessionMissing(AiAccountSerializer::NEW_TOKEN);
     }
 
     public function test_a_minted_credential_is_shown_only_on_the_account_it_was_minted_for(): void

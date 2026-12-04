@@ -7,7 +7,9 @@ use App\Mcp\McpAbilities;
 use App\Models\Member;
 use App\Models\ReauthGrant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\TestCase;
 
@@ -65,6 +67,25 @@ class MemberPasswordChangeTest extends TestCase
             ->assertSessionHas('status', __('Your password was already changed with this identity check.'));
 
         $this->assertTrue(Hash::check('new-secret-pass', $member->fresh()->password));
+    }
+
+    public function test_a_grant_another_login_used_asks_again(): void
+    {
+        $member = Member::factory()->create();
+        $grant = $this->grantFor($member, ReauthPurpose::PasswordChange);
+        $this->actingAs($member)->post('/member/config/password', ['reauth_grant' => $grant, 'password' => 'new-secret-pass', 'password_confirmation' => 'new-secret-pass']);
+        session()->put(Auth::guard('member')->loginKeyName(), bin2hex(random_bytes(16)));
+
+        $this->post('/member/config/password', ['reauth_grant' => $grant, 'password' => 'another-secret', 'password_confirmation' => 'another-secret'])
+            ->assertSessionHasErrors('reauth')
+            ->assertSessionMissing('status');
+
+        $this->assertTrue(Hash::check('new-secret-pass', $member->fresh()->password));
+    }
+
+    public function test_the_save_is_serialised_per_session(): void
+    {
+        $this->assertNotNull(Route::getRoutes()->getByName('member.config.password')->locksFor());
     }
 
     public function test_a_refused_grant_changes_nothing_the_save_would_have(): void

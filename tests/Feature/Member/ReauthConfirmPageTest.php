@@ -139,6 +139,19 @@ class ReauthConfirmPageTest extends TestCase
             ->assertSessionHasErrors('current_password');
     }
 
+    public function test_a_wrong_password_keeps_what_the_check_is_for(): void
+    {
+        $owner = Member::factory()->create();
+        $aiAccount = Member::factory()->aiAccount($owner)->create();
+        $this->logInMember($owner);
+        $back = route('member.reauth.show', ['purpose' => 'ai-token', 'method' => 'password', 'subject' => $aiAccount->getKey()]);
+
+        $this->from($back)
+            ->post('/member/reauth/ai-token', ['method' => 'password', 'subject' => (string) $aiAccount->getKey(), 'current_password' => 'wrong-password'])
+            ->assertRedirect($back)
+            ->assertSessionHasErrors('current_password');
+    }
+
     public function test_an_expired_grant_asks_again_without_the_address_typed(): void
     {
         $member = Member::factory()->create();

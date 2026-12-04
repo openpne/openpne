@@ -215,13 +215,13 @@ class AiAccountController extends Controller
         try {
             $token = $issue($member, $readOnly, $request->session(), $request->reauthGrant());
         } catch (ReauthGrantRefused $e) {
-            if (! ReauthGrants::wasUsed($this->viewer(), ReauthPurpose::AiToken, $e->grantId)) {
+            if (! ReauthGrants::wasUsed($request->session(), $this->viewer(), ReauthPurpose::AiToken, (string) $member->getKey(), $e->grantId)) {
                 throw $request->reauthAgain();
             }
 
             // A resend whose first answer was lost: the token that save flashed is still this request's to show.
             $minted = $request->session()->get(AiAccountSerializer::NEW_TOKEN);
-            if (is_array($minted) && ($minted['member_id'] ?? null) === (int) $member->getKey() && ($minted['read_only'] ?? null) === $readOnly) {
+            if (is_array($minted) && ($minted['grant'] ?? null) === $e->grantId && ($minted['member_id'] ?? null) === (int) $member->getKey() && ($minted['read_only'] ?? null) === $readOnly) {
                 $request->session()->keep([AiAccountSerializer::NEW_TOKEN, 'status']);
 
                 return $back;
@@ -249,6 +249,7 @@ class AiAccountController extends Controller
         ]);
 
         return $back->with(AiAccountSerializer::NEW_TOKEN, [
+            'grant' => $request->reauthGrant(),
             'member_id' => (int) $member->getKey(),
             'read_only' => $readOnly,
             'token' => $token->plainTextToken,

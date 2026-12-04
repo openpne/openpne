@@ -3,10 +3,15 @@
 namespace Tests\Feature\Member;
 
 use App\Auth\Reauth\ReauthPurpose;
+use App\Events\MemberWithdrawn;
+use App\Features\Member\Actions\WithdrawMember;
 use App\Models\Member;
 use App\Models\ReauthGrant;
+use App\Support\Surface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\Concerns\GrantsAdministratorMidway;
 use Tests\TestCase;
@@ -50,22 +55,60 @@ class MemberWithdrawalTest extends TestCase
         $this->assertNull($member->fresh()->withdrawal_started_at);
     }
 
-    public function test_a_used_grant_answers_that_the_account_was_deleted(): void
+    public function test_a_resent_grant_answers_that_the_withdrawal_is_under_way(): void
     {
-        // The save that used the grant has started the withdrawal and is still purging.
+        Event::fake([MemberWithdrawn::class]);
         Member::factory()->create(['id' => 1]);
         $member = Member::factory()->create();
         $this->actingAs($member);
         $grant = $this->grantFor($member, ReauthPurpose::Withdrawal);
+        // The first press has committed its start and is still purging.
         ReauthGrant::whereKey($grant)->update(['used_at' => now()->getTimestamp()]);
         $member->forceFill(['withdrawal_started_at' => now()])->save();
 
         $this->post('/member/config/withdrawal', ['reauth_grant' => $grant, 'confirm' => '1'])
             ->assertRedirect(route('login'))
-            ->assertSessionHas('status', __('Your account has been deleted.'));
+            ->assertSessionHas('status', __('The withdrawal of this account has already started. If it does not finish, ask the site administrator.'));
 
         $this->assertGuest('member');
         $this->assertModelExists($member);
+        Event::assertNotDispatched(MemberWithdrawn::class);
+    }
+
+    public function test_another_login_cannot_start_the_withdrawal_again(): void
+    {
+        Event::fake([MemberWithdrawn::class]);
+        Member::factory()->create(['id' => 1]);
+        $member = Member::factory()->create();
+        $this->actingAs($member);
+        $grant = $this->grantFor($member, ReauthPurpose::Withdrawal);
+        $member->forceFill(['withdrawal_started_at' => now()])->save();
+
+        $this->post('/member/config/withdrawal', ['reauth_grant' => $grant, 'confirm' => '1'])
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('status', __('The withdrawal of this account has already started. If it does not finish, ask the site administrator.'));
+
+        $this->assertNull(ReauthGrant::findOrFail($grant)->used_at);
+        $this->assertModelExists($member);
+        Event::assertNotDispatched(MemberWithdrawn::class);
+    }
+
+    public function test_a_withdrawal_that_stopped_part_way_is_left_to_the_admin_panel(): void
+    {
+        Member::factory()->create(['id' => 1]);
+        $member = Member::factory()->create(['withdrawal_started_at' => now()]);
+        $started = 'The withdrawal of this account has already started. If it does not finish, ask the site administrator.';
+
+        $this->logInMember($member)->get('/member/config/withdrawal')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('withdrawalStarted', true)->where('withdrawable', false));
+        $this->postJson('/member/reauth/withdrawal', ['current_password' => 'password'])->assertNotFound();
+        $member->setPreferredSurface(Surface::Classic);
+        $this->get('/member/config?category=withdrawal')->assertSee($started)->assertDontSee('Proceed to withdrawal');
+        $this->assertDatabaseCount('reauth_grants', 0);
+
+        app(WithdrawMember::class)($member->fresh());
+
+        $this->assertModelMissing($member);
     }
 
     public function test_the_identity_check_refuses_who_cannot_withdraw(): void
@@ -106,6 +149,8 @@ class MemberWithdrawalTest extends TestCase
         ])->assertForbidden();
 
         $this->assertModelExists($primary);
+        $this->assertAuthenticatedAs($primary, 'member');
+        $this->assertNull(ReauthGrant::sole()->used_at);
     }
 
     public function test_an_administrator_cannot_withdraw(): void
@@ -121,6 +166,7 @@ class MemberWithdrawalTest extends TestCase
 
         $this->assertModelExists($admin);
         $this->assertAuthenticatedAs($admin, 'member');
+        $this->assertNull(ReauthGrant::sole()->used_at);
     }
 
     public function test_a_grant_landing_after_the_request_was_authorized_withdraws_nothing(): void

@@ -210,7 +210,6 @@
         @endif
     </x-classic.parts>
 
-    {{-- Re-authenticated like account withdrawal: the same WithdrawMember runs, on a second row. --}}
     <x-classic.parts id="member_ai_account_delete" name="form" :title="__('Delete this AI account')">
         <form method="POST" action="{{ route('member.config.ai.destroy', ['member' => $aiAccount->getKey()]) }}">
             @csrf

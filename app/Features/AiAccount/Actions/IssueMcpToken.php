@@ -42,7 +42,7 @@ class IssueMcpToken
 
         return DB::transaction(function () use ($selector, $abilities, $session, $grant): NewAccessToken {
             if ($session !== null) {
-                // The owner first, ahead of ActorLock's plain read, as the claim requires.
+                // The owner first, ahead of ActorLock's plain read, as the claim requires; `owner_member_id` never changes, so the unlocked read names the right row.
                 $named = $selector->member();
                 Member::whereKey($named->owner_member_id ?? $named->getKey())->lockForUpdate()->first();
             }

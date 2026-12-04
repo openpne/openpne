@@ -606,7 +606,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('/member/config/connections/{client}/{subject}/delete', [MemberConfigController::class, 'destroyConnection'])
         ->whereUuid('client')->whereNumber('subject')->middleware('throttle:ai-manage')->name('member.config.connections.destroy');
     Route::post('/member/config/password', [MemberConfigController::class, 'updatePassword'])
-        ->middleware('throttle:member-credential-write')->name('member.config.password');
+        ->middleware('throttle:member-credential-write')
+        // One at a time per session, so a second press reads the session the first one bound to the new password.
+        ->block()->name('member.config.password');
     Route::post('/member/config/withdrawal', [MemberConfigController::class, 'withdraw'])
         ->middleware('throttle:member-credential-write')->name('member.config.withdrawal');
     Route::post('/member/config/email', [MemberConfigController::class, 'updateEmail'])

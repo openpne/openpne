@@ -57,7 +57,7 @@ enum ReauthPurpose: string
         return match ($this) {
             self::EmailChange, self::PasswordChange => $subject === null,
             // WithdrawalRequest's refusal, asked again before the check so it never issues a grant nothing can spend.
-            self::Withdrawal => $subject === null && (int) $member->getKey() !== 1 && ! $member->isAdministrator(),
+            self::Withdrawal => $subject === null && (int) $member->getKey() !== 1 && ! $member->isAdministrator() && $member->withdrawal_started_at === null,
             self::AiToken => ($account = self::aiAccount($subject)) !== null && Gate::forUser($member)->allows('manageAiAccount', $account),
             default => false,
         };

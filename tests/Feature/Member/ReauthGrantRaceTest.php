@@ -95,7 +95,7 @@ class ReauthGrantRaceTest extends TestCase
 
             return 'saved';
         } catch (ReauthGrantRefused) {
-            return $this->onSecondConnection(fn () => ReauthGrants::wasUsed($this->member, ReauthPurpose::EmailChange, $this->grant)) ? 'used' : 'refused';
+            return $this->onSecondConnection(fn () => ReauthGrants::wasUsed($this->session, $this->member, ReauthPurpose::EmailChange, null, $this->grant)) ? 'used' : 'refused';
         } catch (QueryException $e) {
             return ($e->errorInfo[1] ?? null) === self::LOCK_WAIT ? 'waited:'.$e->getSql() : throw $e;
         }

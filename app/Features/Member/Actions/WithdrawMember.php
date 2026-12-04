@@ -49,10 +49,11 @@ class WithdrawMember
     /**
      * Committed before the first purge, so an administrator loses no content, and kept if the
      * withdrawal stops part-way, so GrantAdministrator refuses the half-purged member. A member
-     * withdrawing themselves passes their session and grant, claimed in the same commit, so a refusal
-     * (`ReauthGrantRefused`, `AdministratorRoleHeld`) leaves both the grant and the login.
+     * withdrawing themselves passes their session and grant, claimed in the same commit and only for
+     * a withdrawal not yet started, and every refusal leaves the grant unused.
      *
      * @throws AdministratorRoleHeld
+     * @throws WithdrawalStarted
      */
     public function start(Member $member, ?Session $session = null, mixed $grant = null): void
     {
@@ -72,6 +73,10 @@ class WithdrawMember
 
             if ($locked->isAdministrator()) {
                 throw new AdministratorRoleHeld;
+            }
+
+            if ($session !== null && $locked->withdrawal_started_at !== null) {
+                throw new WithdrawalStarted;
             }
 
             if ($session !== null) {

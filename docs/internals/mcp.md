@@ -358,8 +358,8 @@ Ownership is the whole authorization story: [`MemberPolicy::manageAiAccount`](..
 answers `404` for anyone else's account and for a member who is not one, and the link is written once
 at creation with no path to re-parent it.
 
-Deleting one re-authenticates the owner, the way account withdrawal does —
-it is the same `WithdrawMember`, and it takes the account's tokens and group seats with it. The
+Deleting one re-authenticates the owner and runs the same `WithdrawMember` as account withdrawal,
+which takes the account's tokens and group seats with it. The
 ownership gate is route middleware, so it runs ahead of that password check: a wrong password
 against someone else's account id has to read like an id naming nothing.
 

@@ -64,14 +64,22 @@ async function confirmWithPasskey() {
 }
 
 test('an account the check refuses is told so and offered nothing to press', () => {
-    renderWithProviders(<ConfigWithdrawal reauth={STATE} withdrawable={false} />);
+    renderWithProviders(<ConfigWithdrawal reauth={STATE} withdrawable={false} withdrawalStarted={false} />);
 
     expect(screen.getByText("This account cannot withdraw: it is an administrator or the site's first member.")).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Proceed to withdrawal' })).toBeNull();
 });
 
+test('a withdrawal already started says so rather than why the account cannot withdraw', () => {
+    renderWithProviders(<ConfigWithdrawal reauth={STATE} withdrawable={false} withdrawalStarted />);
+
+    expect(screen.getByText('The withdrawal of this account has already started. If it does not finish, ask the site administrator.')).toBeTruthy();
+    expect(screen.queryByText("This account cannot withdraw: it is an administrator or the site's first member.")).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Proceed to withdrawal' })).toBeNull();
+});
+
 test('the confirmation opens after the check and is sent with the grant', async () => {
-    renderWithProviders(<ConfigWithdrawal reauth={STATE} withdrawable />);
+    renderWithProviders(<ConfigWithdrawal reauth={STATE} withdrawable withdrawalStarted={false} />);
     expect(screen.queryByLabelText('Yes, delete my account.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Proceed to withdrawal' }));
     expect(screen.getByText('Before you withdraw, we will confirm it is you.')).toBeTruthy();
