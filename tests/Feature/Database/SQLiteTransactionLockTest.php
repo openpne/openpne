@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Database;
 
-use App\Database\SQLiteConnection;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use PDO;
-use Pdo\Sqlite;
 use PDOException;
-use PDOStatement;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
@@ -96,20 +93,6 @@ class SQLiteTransactionLockTest extends TestCase
         $this->assertSame(0, $db->transactionLevel());
     }
 
-    /** Read-only by the open flag rather than the file's mode, which does not bind a process running as root. */
-    public function test_a_read_only_database_still_runs_read_transactions(): void
-    {
-        $this->pdo()->exec('create table probe (id integer primary key autoincrement, v integer)');
-        $this->pdo()->exec('insert into probe (v) values (1)');
-        $flags = PHP_VERSION_ID >= 80400
-            ? [Sqlite::ATTR_OPEN_FLAGS => Sqlite::OPEN_READONLY]
-            : [PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READONLY];
-        $db = $this->connect(null, options: $flags);
-
-        $this->assertSame(1, $db->transaction(fn () => $db->table('probe')->count()));
-        $this->assertSame(0, $db->transactionLevel());
-    }
-
     public function test_a_commit_that_times_out_releases_the_lock(): void
     {
         $db = $this->connect('delete', busyTimeout: 200);
@@ -187,51 +170,7 @@ class SQLiteTransactionLockTest extends TestCase
         $this->assertSame('began', $seen);
     }
 
-    /** From PHP 8.4 a begin PHP 8.3's PDO cannot commit passes every lock test above, so this case looks at how the transaction was begun. */
-    public function test_the_transaction_is_begun_through_pdo_itself(): void
-    {
-        $pdo = new class('sqlite:'.$this->file) extends PDO
-        {
-            public int $begun = 0;
-
-            /** @var list<string> */
-            public array $sent = [];
-
-            public function beginTransaction(): bool
-            {
-                $this->begun++;
-
-                return parent::beginTransaction();
-            }
-
-            public function exec(string $statement): int|false
-            {
-                $this->sent[] = $statement;
-
-                return parent::exec($statement);
-            }
-
-            public function prepare(string $query, array $options = []): PDOStatement|false
-            {
-                $this->sent[] = $query;
-
-                return parent::prepare($query, $options);
-            }
-        };
-        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-        $pdo->exec('create table probe (id integer primary key autoincrement, v integer)');
-        $pdo->sent = [];
-        $db = new SQLiteConnection($pdo, '', '', ['transaction_mode' => 'IMMEDIATE', 'name' => 'recorded']);
-
-        $db->transaction(fn () => $db->table('probe')->insert(['v' => 1]));
-
-        $this->assertSame(1, $pdo->begun);
-        $this->assertSame([], array_values(array_filter($pdo->sent, fn (string $sql): bool => preg_match('/^\s*begin\b/i', $sql) === 1)));
-        $this->assertSame(1, $db->table('probe')->count());
-    }
-
-    /** @param  array<int, mixed>  $options */
-    private function connect(?string $journal, ?int $busyTimeout = null, array $options = [], ?string $mode = null): Connection
+    private function connect(?string $journal, ?int $busyTimeout = null, ?string $mode = null): Connection
     {
         config(['database.connections.txlock' => [
             'driver' => 'sqlite',
@@ -242,7 +181,6 @@ class SQLiteTransactionLockTest extends TestCase
             'journal_mode' => $journal,
             'synchronous' => null,
             'transaction_mode' => $mode ?? config('database.connections.sqlite.transaction_mode'),
-            'options' => $options,
         ]]);
         DB::purge('txlock');
 

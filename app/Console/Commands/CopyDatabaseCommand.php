@@ -11,6 +11,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use PDO;
+use Pdo\Mysql;
 
 /**
  * See docs/changing-database-engine.md, "Copying the database".
@@ -484,11 +485,7 @@ class CopyDatabaseCommand extends Command
             return static fn () => null;
         }
 
-        // PDO::MYSQL_ATTR_USE_BUFFERED_QUERY is deprecated from PHP 8.5; Pdo\Mysql arrived in 8.4 and
-        // the package supports 8.3, so take whichever this runtime has.
-        $attribute = defined('Pdo\Mysql::ATTR_USE_BUFFERED_QUERY')
-            ? constant('Pdo\Mysql::ATTR_USE_BUFFERED_QUERY')
-            : PDO::MYSQL_ATTR_USE_BUFFERED_QUERY;
+        $attribute = Mysql::ATTR_USE_BUFFERED_QUERY;
 
         $pdo = $source->getPdo();
         $buffered = $pdo->getAttribute($attribute);
