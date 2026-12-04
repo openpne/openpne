@@ -24,7 +24,7 @@ class AiAccountLoginTest extends TestCase
 
     private const TRIGGERS = 'chk_members_ai_account_has_no_credentials';
 
-    private function attempt(string $email, string $password): ?Member
+    private function attemptLogin(string $email, string $password): ?Member
     {
         return app(AuthenticateMember::class)(Request::create('/login', 'POST', [
             'email' => $email,
@@ -64,7 +64,7 @@ class AiAccountLoginTest extends TestCase
             'password' => Hash::make('a-fresh-strong-password'),
         ])->save();
 
-        $this->assertNull($this->attempt('helper@example.test', 'a-fresh-strong-password'));
+        $this->assertNull($this->attemptLogin('helper@example.test', 'a-fresh-strong-password'));
 
         // And through the real form, where the same row is a live account with a live password.
         $this->post('/login', ['email' => 'helper@example.test', 'password' => 'a-fresh-strong-password']);
@@ -77,7 +77,7 @@ class AiAccountLoginTest extends TestCase
         $member = Member::factory()->create(['email' => 'human@example.test']);
         $member->forceFill(['password' => Hash::make('a-fresh-strong-password')])->save();
 
-        $this->assertTrue($this->attempt('human@example.test', 'a-fresh-strong-password')?->is($member));
+        $this->assertTrue($this->attemptLogin('human@example.test', 'a-fresh-strong-password')?->is($member));
     }
 
     public function test_a_session_carrying_an_ai_accounts_id_signs_nobody_in(): void
