@@ -196,11 +196,7 @@ class AiAccountController extends Controller
     {
         Gate::authorize('manageAiAccount', $member);
 
-        try {
-            $delete($this->viewer(), $member);
-        } catch (AiAccountActionException $e) {
-            return $this->listRedirect($request)->with('error', $e->reason->message());
-        }
+        $delete($this->viewer(), $member, $request->reauthProof(), $request->session());
 
         return $this->listRedirect($request)->with('status', __('AI account deleted.'));
     }

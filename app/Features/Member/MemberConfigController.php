@@ -35,8 +35,6 @@ use App\Http\Requests\Member\UpdatePasswordRequest;
 use App\Http\Requests\Member\UpdatePreferredSurfaceRequest;
 use App\Http\Requests\Member\UpdateProfileVisibilityRequest;
 use App\Http\Requests\Member\WithdrawalRequest;
-use App\Http\Requests\OAuth\ConnectionRevokeRequest;
-use App\Mcp\OAuth\ConnectionReauth;
 use App\Mcp\OAuth\Connections;
 use App\Notifications\Member\PasswordChangedNotification;
 use App\Support\Feature;
@@ -133,7 +131,7 @@ class MemberConfigController extends Controller
                         ? AiAccountSerializer::list($viewer, $this->aiSettings)
                         : null,
                     'connections' => $category === MemberConfigCategory::Ai
-                        ? ['items' => $connections, 'requiresPassword' => ! ConnectionReauth::isFresh($request->session())]
+                        ? ['items' => $connections]
                         : null,
                     'diaryDefault' => DiaryVisibility::defaultFor($viewer),
                     'diaryOptions' => DiaryVisibility::options(),
@@ -378,7 +376,8 @@ class MemberConfigController extends Controller
         return $request->hasHeader('X-Inertia') ? Inertia::location($target) : redirect($target);
     }
 
-    public function destroyConnection(ConnectionRevokeRequest $request, string $client, int $subject): RedirectResponse
+    /** Ending a connection asks for no identity check; the route's CSRF check and budget, the ownership test and the log remain. */
+    public function destroyConnection(Request $request, string $client, int $subject): RedirectResponse
     {
         $viewer = $this->viewer();
 

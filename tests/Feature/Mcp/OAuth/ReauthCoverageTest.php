@@ -6,7 +6,6 @@ namespace Tests\Feature\Mcp\OAuth;
 
 use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthPurpose;
-use App\Mcp\OAuth\ConnectionReauth;
 use App\Mcp\OAuth\ConsentReauth;
 use App\Models\Member;
 use App\Models\ReauthGrant;
@@ -17,8 +16,6 @@ use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Passkeys\Passkey;
-use Laravel\Passport\Client;
-use Laravel\Passport\Passport;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
 
@@ -91,22 +88,18 @@ class ReauthCoverageTest extends OAuthTestCase
 
                 return ['post', '/oauth/authorize', ['auth_token' => $screen->inertiaPage()['props']['authToken'], 'actor' => 'self']];
             })(),
-            'connection end' => (function () use ($member): array {
-                $client = Client::factory()->asPublic()->create(['name' => 'Claude', 'redirect_uris' => [self::REDIRECT]]);
-                $access = Passport::token()->forceFill([
-                    'id' => Str::random(80), 'user_id' => $member->getKey(), 'client_id' => $client->getKey(),
-                    'scopes' => ['mcp:use'], 'revoked' => false, 'expires_at' => now()->addHour(),
-                ]);
-                $access->save();
-
-                return ['post', "/member/config/connections/{$client->getKey()}/{$member->getKey()}/delete", []];
-            })(),
             'admin entry' => (function () use ($member): array {
                 $member->forceFill(['admin_granted_at' => now(), 'admin_generation' => 1])->save();
 
                 return ['post', '/member/admin-entry', []];
             })(),
         };
+    }
+
+    /** The target a target-bound operation's URI names, as its request reads it. */
+    private function subjectOf(ReauthPurpose $purpose, string $uri): ?string
+    {
+        return $purpose->takesSubject() && $purpose->grantSeconds() === null && preg_match('#/(\d+)(?:/delete)?$#', $uri, $m) === 1 ? $m[1] : null;
     }
 
     /** @return array<string, array{string, string}> the operation and the factor state it needs */
@@ -125,7 +118,6 @@ class ReauthCoverageTest extends OAuthTestCase
             'ai account delete' => ['ai account delete', 'none'],
             'ai token' => ['ai token', 'none'],
             'oauth consent' => ['oauth consent', 'none'],
-            'connection end' => ['connection end', 'none'],
             'admin entry' => ['admin entry', 'none'],
         ];
     }
@@ -146,7 +138,6 @@ class ReauthCoverageTest extends OAuthTestCase
             'ai account delete' => ReauthPurpose::AiAccountDelete,
             'ai token' => ReauthPurpose::AiToken,
             'oauth consent' => ReauthPurpose::OAuthConsent,
-            'connection end' => ReauthPurpose::OAuthConnectionRevoke,
             'admin entry' => ReauthPurpose::AdminEntry,
         ];
 
@@ -180,7 +171,6 @@ class ReauthCoverageTest extends OAuthTestCase
     {
         return [
             'oauth consent' => ['oauth consent', ConsentReauth::class],
-            'connection end' => ['connection end', ConnectionReauth::class],
         ];
     }
 
@@ -252,12 +242,19 @@ class ReauthCoverageTest extends OAuthTestCase
                 continue;
             }
             [$method, $uri, $form] = $this->operation($key, $member);
-            PasskeyProof::issue(app('session.store'), $member, $other);
+            PasskeyProof::issue(app('session.store'), $member, $other, $this->subjectOf($purpose, $uri));
+            $this->{$method}($uri, $form)->assertSessionHasErrors('current_password');
+        }
+
+        if ($purpose->takesSubject() && $purpose->grantSeconds() === null) {
+            // Bound to one target, the proof opens no other.
+            [$method, $uri, $form] = $this->operation($key, $member);
+            PasskeyProof::issue(app('session.store'), $member, $purpose);
             $this->{$method}($uri, $form)->assertSessionHasErrors('current_password');
         }
 
         [$method, $uri, $form] = $this->operation($key, $member);
-        PasskeyProof::issue(app('session.store'), $member, $purpose);
+        PasskeyProof::issue(app('session.store'), $member, $purpose, $this->subjectOf($purpose, $uri));
         if ($purpose->grantSeconds() !== null) {
             // A purpose moved onto grants takes no proof from the path it left.
             $this->{$method}($uri, $form + $code)->assertSessionHasErrors('current_password');

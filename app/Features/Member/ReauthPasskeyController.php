@@ -6,6 +6,7 @@ use App\Auth\Reauth\IssueReauthGrant;
 use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthLogin;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Auth\Reauth\ReauthTargetGone;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Member\PasskeyProofRequest;
 use App\Support\SecurityLog;
@@ -19,6 +20,7 @@ use Laravel\Passkeys\Actions\GenerateVerificationOptions;
 use Laravel\Passkeys\Actions\VerifyPasskey;
 use Laravel\Passkeys\Support\WebAuthn;
 use ParagonIE\ConstantTime\Base64UrlSafe;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Webauthn\Exception\WebauthnException;
 
 /** See docs/internals/security.md, "Member re-authentication" and "Grants". */
@@ -46,8 +48,10 @@ class ReauthPasskeyController extends Controller
 
         $grant = $purpose->grantSeconds() !== null;
         $raw = $request->query('subject');
-        $subject = $grant && is_string($raw) ? $raw : null;
-        abort_if($grant && ! $purpose->admits($viewer, $subject), 404);
+        $subject = ($grant || $purpose->runsOnCheck()) && is_string($raw) ? $raw : null;
+        if (($grant || $purpose->runsOnCheck()) && ! $purpose->admits($viewer, $subject)) {
+            throw $purpose->takesSubject() && ! $grant ? new ReauthTargetGone : new NotFoundHttpException;
+        }
 
         $options = $generate($viewer);
         $slot = ['options' => WebAuthn::toJson($options), 'purpose' => $purpose->value, 'at' => now()->getTimestamp()];
@@ -62,7 +66,7 @@ class ReauthPasskeyController extends Controller
                 'member' => $viewer->getKey(),
                 'login' => $login === null ? null : ReauthLogin::digest($login),
                 'v' => self::GRANT_SHAPE,
-            ] : $slot,
+            ] : $slot + ['subject' => $subject],
         );
 
         return response()->json(['options' => WebAuthn::toBrowserArray($options)]);
@@ -122,7 +126,7 @@ class ReauthPasskeyController extends Controller
             ]);
         }
 
-        PasskeyProof::issue($request->session(), $viewer, $purpose);
+        PasskeyProof::issue($request->session(), $viewer, $purpose, $subject);
 
         return response()->json(['purpose' => $purpose->value]);
     }

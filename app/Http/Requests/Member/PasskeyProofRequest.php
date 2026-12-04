@@ -64,7 +64,7 @@ class PasskeyProofRequest extends PasskeyVerificationRequest
             'options' => WebAuthn::fromJson($slot['options'], PublicKeyCredentialRequestOptions::class),
             'purpose' => $purpose,
             'grant' => $grant,
-            'subject' => $grant && is_string($slot['subject']) ? $slot['subject'] : null,
+            'subject' => is_string($slot['subject'] ?? null) ? $slot['subject'] : null,
             'member' => $grant ? $slot['member'] : null,
             'login' => $grant && is_string($slot['login']) ? $slot['login'] : null,
         ];

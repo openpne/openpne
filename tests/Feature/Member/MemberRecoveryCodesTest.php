@@ -101,9 +101,10 @@ class MemberRecoveryCodesTest extends TestCase
     private function removePasskeyWithPasskey(Member $member): TestResponse
     {
         $this->actingAs($member);
-        PasskeyProof::issue(app('session.store'), $member, ReauthPurpose::PasskeyRemove);
+        $id = (string) $member->passkeys()->first()->getKey();
+        PasskeyProof::issue(app('session.store'), $member, ReauthPurpose::PasskeyRemove, $id);
 
-        return $this->delete('/member/config/passkeys/'.$member->passkeys()->first()->getKey());
+        return $this->delete('/member/config/passkeys/'.$id);
     }
 
     private function registerPasskey(Member $member): void

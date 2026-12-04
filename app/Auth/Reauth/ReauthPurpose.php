@@ -7,10 +7,10 @@ use App\Auth\ReauthWindow;
 use App\Features\Member\MemberConfigCategory;
 use App\Features\Member\MfaSetupReauth;
 use App\Features\Member\PasskeyReauth;
-use App\Mcp\OAuth\ConnectionReauth;
 use App\Mcp\OAuth\ConsentReauth;
 use App\Models\Member;
 use Illuminate\Support\Facades\Gate;
+use Laravel\Passkeys\Passkey;
 
 /**
  * One case per step-up, so a proof given for one never opens another
@@ -29,7 +29,6 @@ enum ReauthPurpose: string
     case AiAccountDelete = 'ai-account-delete';
     case AiToken = 'ai-token';
     case OAuthConsent = 'oauth-consent';
-    case OAuthConnectionRevoke = 'oauth-connection-revoke';
     case AdminEntry = 'admin-entry';
 
     /** What a passkey proof for this purpose must still match when it is spent, beyond its member. */
@@ -51,11 +50,36 @@ enum ReauthPurpose: string
         };
     }
 
-    /** Passed where a grant is offered, issued and claimed, so a check never outlives the purpose's own gate. */
+    public function hasCheckPage(): bool
+    {
+        return $this->grantSeconds() !== null || $this->runsOnCheck();
+    }
+
+    /** True where submitting the check is the operation itself (docs/internals/security.md, "Member re-authentication"). */
+    public function runsOnCheck(): bool
+    {
+        return in_array($this, [self::MfaDisable, self::MfaRecoveryCodes, self::PasskeyRemove, self::AiAccountDelete], true);
+    }
+
+    /** True where a proof is bound to one target, which a proof for another never stands in for. */
+    public function takesSubject(): bool
+    {
+        return in_array($this, [self::PasskeyRemove, self::AiAccountDelete, self::AiToken], true);
+    }
+
+    /**
+     * Passed where a check is offered, a grant issued and claimed, and a passkey ceremony begun, so a
+     * check never outlives the purpose's own gate.
+     */
     public function admits(Member $member, ?string $subject): bool
     {
         return match ($this) {
             self::EmailChange, self::PasswordChange => $subject === null,
+            self::MfaDisable => $subject === null && $member->hasEnabledTwoFactorAuthentication(),
+            self::MfaRecoveryCodes => $subject === null && $member->holdsSecondFactor(),
+            self::PasskeyRemove => self::canonicalId($subject) !== null && $member->passkeys()->whereKey(self::canonicalId($subject))->exists(),
+            self::AiAccountDelete => ($account = self::aiAccount($subject)) !== null && $account->withdrawal_started_at === null
+                && Gate::forUser($member)->allows('manageAiAccount', $account),
             // WithdrawalRequest's refusal, asked again before the check so it never issues a grant nothing can spend.
             self::Withdrawal => $subject === null && (int) $member->getKey() !== 1 && ! $member->isAdministrator() && $member->withdrawal_started_at === null,
             self::AiToken => ($account = self::aiAccount($subject)) !== null && Gate::forUser($member)->allows('manageAiAccount', $account),
@@ -70,7 +94,10 @@ enum ReauthPurpose: string
             self::EmailChange => route('member.config', ['category' => 'email']),
             self::PasswordChange => route('member.config', ['category' => 'password']),
             self::Withdrawal => route('member.config', ['category' => 'withdrawal']),
-            self::AiToken => route('member.config.ai.show', ['member' => $subject]),
+            self::MfaDisable => route('member.config', ['category' => 'mfa']),
+            self::MfaRecoveryCodes => route('member.config', ['category' => 'recoveryCodes']),
+            self::PasskeyRemove => route('member.config', ['category' => 'passkey']),
+            self::AiToken, self::AiAccountDelete => route('member.config.ai.show', ['member' => $subject]),
             default => route('member.config'),
         };
     }
@@ -82,7 +109,10 @@ enum ReauthPurpose: string
             self::EmailChange => MemberConfigCategory::Email,
             self::PasswordChange => MemberConfigCategory::Password,
             self::Withdrawal => MemberConfigCategory::Withdrawal,
-            self::AiToken => MemberConfigCategory::Ai,
+            self::MfaDisable => MemberConfigCategory::Mfa,
+            self::MfaRecoveryCodes => MemberConfigCategory::RecoveryCodes,
+            self::PasskeyRemove => MemberConfigCategory::Passkey,
+            self::AiToken, self::AiAccountDelete => MemberConfigCategory::Ai,
             default => null,
         };
     }
@@ -94,8 +124,27 @@ enum ReauthPurpose: string
             self::EmailChange => route('member.config.email.edit'),
             self::PasswordChange => route('member.config.password.edit'),
             self::Withdrawal => route('member.config.withdrawal.edit'),
-            self::AiToken => route('member.config.ai.show', ['member' => $subject]),
+            self::MfaDisable => route('member.config.mfa.edit'),
+            self::MfaRecoveryCodes => route('member.config.recovery-codes.edit'),
+            self::PasskeyRemove => route('member.config.passkeys.edit'),
+            self::AiToken, self::AiAccountDelete => route('member.config.ai.show', ['member' => $subject]),
             default => route('member.config'),
+        };
+    }
+
+    /**
+     * The request a check that runs the operation submits; null for the purposes it does not.
+     *
+     * @return array{url: string, method: 'post'|'delete'}|null
+     */
+    public function operation(?string $subject = null): ?array
+    {
+        return match ($this) {
+            self::MfaDisable => ['url' => route('member.config.mfa.disable'), 'method' => 'post'],
+            self::MfaRecoveryCodes => ['url' => route('member.config.mfa.recovery'), 'method' => 'post'],
+            self::PasskeyRemove => ['url' => route('member.config.passkeys.destroy', ['id' => $subject]), 'method' => 'delete'],
+            self::AiAccountDelete => ['url' => route('member.config.ai.destroy', ['member' => $subject]), 'method' => 'post'],
+            default => null,
         };
     }
 
@@ -106,14 +155,33 @@ enum ReauthPurpose: string
             self::PasswordChange => __('Before you change your password, we will confirm it is you.'),
             self::Withdrawal => __('Before you withdraw, we will confirm it is you.'),
             self::AiToken => __('Before you issue an access token for :name, we will confirm it is you.', ['name' => (string) self::aiAccount($subject)?->name]),
+            self::MfaDisable => __('You are removing the authenticator app.'),
+            self::MfaRecoveryCodes => __('You are creating new recovery codes.'),
+            self::PasskeyRemove => __('You are removing the passkey ":name".', ['name' => self::passkeyName($subject)]),
+            self::AiAccountDelete => __('You are deleting :name. This cannot be undone.', ['name' => (string) self::aiAccount($subject)?->name]),
             default => __('Please confirm it is you.'),
         };
     }
 
-    /** The AI account an ai-token subject names, read only in its canonical form so one account has one subject. */
+    /** A subject id read only in its canonical form, so one target has one subject. */
+    public static function canonicalId(?string $subject): ?int
+    {
+        return $subject !== null && preg_match('/^[1-9][0-9]{0,18}$/', $subject) === 1 ? (int) $subject : null;
+    }
+
     private static function aiAccount(?string $subject): ?Member
     {
-        return $subject !== null && preg_match('/^[1-9][0-9]{0,18}$/', $subject) === 1 ? Member::find((int) $subject) : null;
+        $id = self::canonicalId($subject);
+
+        return $id === null ? null : Member::find($id);
+    }
+
+    private static function passkeyName(?string $subject): string
+    {
+        $id = self::canonicalId($subject);
+        $name = $id === null ? null : Passkey::query()->whereKey($id)->value('name');
+
+        return is_string($name) && $name !== '' ? $name : __('Passkey');
     }
 
     /** @return class-string<ReauthWindow>|null */
@@ -123,7 +191,6 @@ enum ReauthPurpose: string
             self::MfaSetup => MfaSetupReauth::class,
             self::PasskeyAdd => PasskeyReauth::class,
             self::OAuthConsent => ConsentReauth::class,
-            self::OAuthConnectionRevoke => ConnectionReauth::class,
             default => null,
         };
     }

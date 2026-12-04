@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
+use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
 use Laravel\Passkeys\Actions\StorePasskey;
 use Laravel\Passkeys\Passkey;
@@ -238,10 +239,12 @@ class SessionCredentialTest extends TestCase
     {
         $member = $this->withPasskey(Member::factory()->create());
         $passkeyId = (int) Passkey::firstOrFail()->getKey();
+        app(GenerateNewRecoveryCodes::class)($member);
+        $code = $member->fresh()->recoveryCodes()[0];
 
         $this->assertOnlyACurrentSessionGetsThrough(
             $member,
-            fn (Session $session) => app(DeleteMemberPasskey::class)($member->fresh(), $passkeyId, $session),
+            fn (Session $session) => app(DeleteMemberPasskey::class)($member->fresh(), $passkeyId, ReauthProof::password('password', true, false, null, $code), $session),
             fn () => Passkey::count(),
         );
     }

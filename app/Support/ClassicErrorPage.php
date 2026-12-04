@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Auth\Reauth\ReauthTargetGone;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
@@ -48,7 +49,10 @@ final class ClassicErrorPage
 
         // The exception's own status and headers carry through: a 419 stays a 419, and headers an
         // abort() attached (Allow, Retry-After) are part of the error, not of the rendering.
-        return response()->view('errors.classic', ['status' => $status], $status, $e->getHeaders());
+        return response()->view('errors.classic', [
+            'status' => $status,
+            'gone' => $e instanceof ReauthTargetGone,
+        ], $status, $e->getHeaders());
     }
 
     /**

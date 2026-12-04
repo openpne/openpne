@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature\AiAccount;
 
+use App\Auth\Reauth\ReauthProof;
+use App\Auth\Reauth\ReauthTargetGone;
 use App\Features\AiAccount\Actions\DeleteAiAccount;
-use App\Features\AiAccount\Exceptions\AiAccountActionException;
-use App\Features\AiAccount\Exceptions\AiAccountActionFailure;
 use App\Models\File;
 use App\Models\Member;
 use App\Models\MemberImage;
@@ -32,7 +32,8 @@ class DeleteAiAccountTest extends TestCase
 
     private function retire(Member $owner, Member $aiAccount): void
     {
-        app(DeleteAiAccount::class)($owner, $aiAccount);
+        $this->logInMember($owner);
+        app(DeleteAiAccount::class)($owner, $aiAccount, ReauthProof::password('password', false, false, null, null), app('session.store'));
     }
 
     public function test_the_account_is_withdrawn_and_leaves_nothing_behind(): void
@@ -81,8 +82,7 @@ class DeleteAiAccountTest extends TestCase
         try {
             $this->retire($stranger, $aiAccount);
             $this->fail('expected a stranger to be refused');
-        } catch (AiAccountActionException $e) {
-            $this->assertSame(AiAccountActionFailure::NotOwned, $e->reason);
+        } catch (ReauthTargetGone) {
         }
 
         $this->assertModelExists($aiAccount);
@@ -96,8 +96,7 @@ class DeleteAiAccountTest extends TestCase
         try {
             $this->retire($owner, $human);
             $this->fail('expected an unowned member to be refused');
-        } catch (AiAccountActionException $e) {
-            $this->assertSame(AiAccountActionFailure::NotOwned, $e->reason);
+        } catch (ReauthTargetGone) {
         }
 
         $this->assertModelExists($human);

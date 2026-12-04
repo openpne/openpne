@@ -273,17 +273,11 @@
                                     <form method="POST" action="{{ route('member.config.connections.destroy', ['client' => $c['client'], 'subject' => $c['subject']]) }}">
                                         @csrf
                                         {{ $c['host'] ?: $c['clientName'] }}「{{ $c['clientName'] }}」 — {{ $c['actor'] ? __('As :name', ['name' => $c['actor']['name']]) : __('As yourself') }}@if ($c['readOnly']) · {{ __('Read-only') }}@endif
-                                        @if ($connections['requiresPassword'])
-                                            @include('member.partials.reauth-fields', ['part' => 'inline', 'idPrefix' => 'connection_'.$loop->index, 'purpose' => 'oauth-connection-revoke'])
-                                        @endif
                                         <input type="submit" class="input_submit" value="{{ __('End') }}">
                                     </form>
                                 </li>
                             @endforeach
                         </ul>
-                        @foreach (['current_password', 'code', 'recovery_code'] as $field)
-                            @error($field)<p class="error" role="alert">{{ $message }}</p>@enderror
-                        @endforeach
                     </div>
                 </x-classic.parts>
             @endif

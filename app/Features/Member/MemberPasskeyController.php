@@ -2,6 +2,7 @@
 
 namespace App\Features\Member;
 
+use App\Auth\Reauth\ReauthTargetGone;
 use App\Features\Member\Actions\DeleteMemberPasskey;
 use App\Features\Member\Actions\RegisterMemberPasskey;
 use App\Features\Member\Serializers\MemberPasskeySerializer;
@@ -78,8 +79,10 @@ class MemberPasskeyController extends Controller
     {
         $viewer = $this->viewer();
 
-        $passkey = $delete($viewer, $id, $request->session());
-        abort_if($passkey === null, 404);
+        $passkey = $delete($viewer, $id, $request->reauthProof(), $request->session());
+        if ($passkey === null) {
+            throw new ReauthTargetGone;
+        }
 
         SecurityLog::event('passkey.removed', ['guard' => 'member', 'member_id' => $viewer->getKey(), 'passkey_id' => $passkey->getKey()]);
         $viewer->notify(new PasskeyRemovedNotification($viewer->locale ?? app()->getLocale()));

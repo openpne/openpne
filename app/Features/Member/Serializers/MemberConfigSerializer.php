@@ -6,7 +6,6 @@ use App\Features\AiAccount\AiAccountSettings;
 use App\Features\Diary\DiaryVisibility;
 use App\Features\Profile\ProfilePageVisibility;
 use App\Files\ImageProcessor;
-use App\Mcp\OAuth\ConnectionReauth;
 use App\Mcp\OAuth\Connections;
 use App\Models\Member;
 use App\Support\Autoplay;
@@ -78,10 +77,7 @@ class MemberConfigSerializer
         // Offered only while something is connected; the section is a list, not a setting.
         $connections = Connections::listFor($member);
         if ($connections !== []) {
-            $form['connections'] = [
-                'items' => $connections,
-                'requiresPassword' => ! ConnectionReauth::isFresh(request()->session()),
-            ];
+            $form['connections'] = ['items' => $connections];
         }
 
         // Offered only while the processor keeps frames, since under GD nothing animates for the

@@ -7,6 +7,7 @@ use App\Auth\Reauth\ReauthCodeBudget;
 use App\Auth\Reauth\ReauthLogin;
 use App\Auth\Reauth\ReauthMethods;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Auth\Reauth\ReauthTargetGone;
 use App\Compat\RouteParityRegistry;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
@@ -19,8 +20,9 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Inertia\Response as InertiaResponse;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-/** See docs/internals/security.md, "Grants". */
+/** See docs/internals/security.md, "Member re-authentication" and "Grants". */
 class ReauthController extends Controller
 {
     use RespondsWithSurface;
@@ -31,14 +33,17 @@ class ReauthController extends Controller
         $viewer = $this->viewer();
         $raw = $request->query('subject');
         $subject = is_string($raw) ? $raw : null;
-        abort_unless($purpose->grantSeconds() !== null && $purpose->admits($viewer, $subject), 404);
+        abort_unless($purpose->hasCheckPage(), 404);
+        if (! $purpose->admits($viewer, $subject)) {
+            throw $purpose->runsOnCheck() && $purpose->takesSubject() ? new ReauthTargetGone : new NotFoundHttpException;
+        }
 
         if (SurfaceResolver::resolve($request, 'member') !== SurfaceResolver::CLASSIC) {
             return redirect()->to($purpose->modernUrl($subject));
         }
 
         $state = ReauthMethods::of($viewer);
-        $usable = ReauthMethods::usable($state);
+        $usable = ReauthMethods::usable($state, $purpose);
         $asked = $request->query('method');
         $method = is_string($asked) && in_array($asked, $usable, true) ? $asked : ($usable[0] ?? null);
 
@@ -51,6 +56,7 @@ class ReauthController extends Controller
             'layout' => $purpose->configCategory() !== null ? RouteParityRegistry::layout('member.config') : null,
             'alternatives' => array_values(array_diff($usable, [$method])),
             'back' => $purpose->classicReturnUrl($subject),
+            'operation' => $purpose->operation($subject),
         ]);
     }
 

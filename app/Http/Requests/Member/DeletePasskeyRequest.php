@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Member;
 
 use App\Auth\Reauth\ReauthPurpose;
+use App\Auth\Reauth\ReauthTargetGone;
 use App\Auth\Reauth\RequiresReauth;
 use App\Models\Member;
 use Illuminate\Foundation\Http\FormRequest;
@@ -19,9 +20,21 @@ class DeletePasskeyRequest extends FormRequest
             return false;
         }
 
-        abort_unless($viewer->passkeys()->whereKey($this->route('id'))->exists(), 404);
+        if (! $viewer->passkeys()->whereKey($this->route('id'))->exists()) {
+            throw new ReauthTargetGone;
+        }
 
         return true;
+    }
+
+    protected function verifiesReauthInAction(): bool
+    {
+        return true;
+    }
+
+    protected function reauthSubject(): ?string
+    {
+        return (string) $this->route('id');
     }
 
     public function reauthPurpose(): ReauthPurpose

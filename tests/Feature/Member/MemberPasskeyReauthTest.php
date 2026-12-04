@@ -54,29 +54,33 @@ class MemberPasskeyReauthTest extends TestCase
     }
 
     /** @return array<string, mixed> */
-    private function ceremonyOptions(string $purpose): array
+    private function ceremonyOptions(string $purpose, ?string $subject = null): array
     {
-        return $this->getJson('/member/reauth/passkey/options?purpose='.$purpose)->assertOk()->json('options');
+        return $this->getJson('/member/reauth/passkey/options?'.http_build_query(['purpose' => $purpose, 'subject' => $subject]))->assertOk()->json('options');
     }
 
-    private function prove(Member $member, ReauthPurpose $purpose): void
+    private function prove(Member $member, ReauthPurpose $purpose, ?Member $target = null): void
     {
         $this->actingAs($member, 'member')->withSession([]);
-        PasskeyProof::issue(app('session.store'), $member, $purpose);
+        PasskeyProof::issue(app('session.store'), $member, $purpose, $target === null ? null : (string) $target->getKey());
     }
 
     public function test_the_ceremony_issues_a_proof_for_the_purpose_it_was_started_for(): void
     {
         $member = Member::factory()->create();
         $authenticator = $this->registeredPasskey($member);
+        [$ai, $other] = Member::factory()->aiAccount($member)->count(2)->create();
         $this->actingAs($member, 'member');
+        $subject = (string) $ai->getKey();
 
-        $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($this->ceremonyOptions('ai-account-delete')), 'purpose' => 'passkey-remove'])
+        $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($this->ceremonyOptions('ai-account-delete', $subject)), 'purpose' => 'passkey-remove', 'subject' => (string) $other->getKey()])
             ->assertOk()
             ->assertJsonPath('purpose', 'ai-account-delete');
 
-        $this->assertTrue(PasskeyProof::stands(app('session.store'), $member, ReauthPurpose::AiAccountDelete));
-        $this->assertFalse(PasskeyProof::stands(app('session.store'), $member, ReauthPurpose::PasskeyRemove));
+        $this->assertTrue(PasskeyProof::stands(app('session.store'), $member, ReauthPurpose::AiAccountDelete, $subject));
+        $this->assertFalse(PasskeyProof::stands(app('session.store'), $member, ReauthPurpose::AiAccountDelete, (string) $other->getKey()));
+        $this->assertFalse(PasskeyProof::stands(app('session.store'), $member, ReauthPurpose::AiAccountDelete));
+        $this->assertFalse(PasskeyProof::stands(app('session.store'), $member, ReauthPurpose::PasskeyRemove, $subject));
         $this->assertNotNull(Passkey::where('credential_id', $authenticator->credentialId())->value('last_used_at'));
 
         $logged = $this->assertOneSecurityEvent('passkey.verified');
@@ -89,7 +93,7 @@ class MemberPasskeyReauthTest extends TestCase
         $member = Member::factory()->create();
         $authenticator = $this->registeredPasskey($member);
         $this->actingAs($member, 'member');
-        $options = $this->ceremonyOptions('ai-account-delete');
+        $options = $this->ceremonyOptions('mfa-recovery-codes');
 
         $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($options)])->assertOk();
         $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($options)])
@@ -102,7 +106,7 @@ class MemberPasskeyReauthTest extends TestCase
         $member = Member::factory()->create();
         $authenticator = $this->registeredPasskey($member);
         $this->actingAs($member, 'member');
-        $options = $this->ceremonyOptions('ai-account-delete');
+        $options = $this->ceremonyOptions('mfa-recovery-codes');
         $slot = session(ReauthPasskeyController::OPTIONS_SLOT);
 
         $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($options)])->assertOk();
@@ -110,7 +114,7 @@ class MemberPasskeyReauthTest extends TestCase
         $this->withSession([ReauthPasskeyController::OPTIONS_SLOT => $slot, PasskeyProof::SLOT => null]);
         $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($options)])
             ->assertUnprocessable()->assertJsonValidationErrors('credential');
-        $this->assertFalse(PasskeyProof::stands(app('session.store'), $member, ReauthPurpose::AiAccountDelete));
+        $this->assertFalse(PasskeyProof::stands(app('session.store'), $member, ReauthPurpose::MfaRecoveryCodes));
     }
 
     public function test_another_members_passkey_is_refused(): void
@@ -120,10 +124,10 @@ class MemberPasskeyReauthTest extends TestCase
         $theirs = $this->registeredPasskey(Member::factory()->create());
         $this->actingAs($member, 'member');
 
-        $this->postJson('/member/reauth/passkey', ['credential' => $theirs->assert($this->ceremonyOptions('ai-account-delete'))])
+        $this->postJson('/member/reauth/passkey', ['credential' => $theirs->assert($this->ceremonyOptions('mfa-recovery-codes'))])
             ->assertUnprocessable();
 
-        $this->assertFalse(PasskeyProof::stands(app('session.store'), $member, ReauthPurpose::AiAccountDelete));
+        $this->assertFalse(PasskeyProof::stands(app('session.store'), $member, ReauthPurpose::MfaRecoveryCodes));
         $failed = $this->assertOneSecurityEvent('passkey.failed');
         $this->assertSame('reauth', $failed['via']);
     }
@@ -135,10 +139,10 @@ class MemberPasskeyReauthTest extends TestCase
         $authenticator->userVerified = false;
         $this->actingAs($member, 'member');
 
-        $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($this->ceremonyOptions('ai-account-delete'))])
+        $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($this->ceremonyOptions('mfa-recovery-codes'))])
             ->assertUnprocessable();
 
-        $this->assertFalse(PasskeyProof::stands(app('session.store'), $member, ReauthPurpose::AiAccountDelete));
+        $this->assertFalse(PasskeyProof::stands(app('session.store'), $member, ReauthPurpose::MfaRecoveryCodes));
     }
 
     public function test_the_login_challenge_is_a_different_slot(): void
@@ -153,7 +157,7 @@ class MemberPasskeyReauthTest extends TestCase
         $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($login)])
             ->assertUnprocessable()->assertJsonValidationErrors('credential');
 
-        $this->ceremonyOptions('ai-account-delete');
+        $this->ceremonyOptions('mfa-recovery-codes');
         $this->assertNotNull(session('passkey.verification_options'));
         $this->assertNotNull(session(ReauthPasskeyController::OPTIONS_SLOT));
     }
@@ -174,7 +178,7 @@ class MemberPasskeyReauthTest extends TestCase
     {
         $member = Member::factory()->create();
         $ai = Member::factory()->aiAccount($member)->create();
-        $this->prove($member, ReauthPurpose::AiAccountDelete);
+        $this->prove($member, ReauthPurpose::AiAccountDelete, $ai);
 
         $this->post(route('member.config.ai.destroy', $ai))->assertSessionHasNoErrors()->assertRedirect();
 
@@ -187,7 +191,7 @@ class MemberPasskeyReauthTest extends TestCase
     {
         $member = Member::factory()->create();
         [$first, $second] = Member::factory()->aiAccount($member)->count(2)->create();
-        $this->prove($member, ReauthPurpose::AiAccountDelete);
+        $this->prove($member, ReauthPurpose::AiAccountDelete, $first);
 
         $this->postJson(route('member.config.ai.destroy', $first), ['current_password' => ''])->assertRedirect();
         $this->assertNull(session(PasskeyProof::SLOT));
@@ -199,12 +203,18 @@ class MemberPasskeyReauthTest extends TestCase
     public function test_a_proof_for_another_purpose_or_an_old_one_is_refused(): void
     {
         $member = Member::factory()->create();
-        $ai = Member::factory()->aiAccount($member)->create();
+        [$ai, $other] = Member::factory()->aiAccount($member)->count(2)->create();
 
-        $this->prove($member, ReauthPurpose::PasskeyRemove);
+        $this->prove($member, ReauthPurpose::PasskeyRemove, $ai);
+        $this->post(route('member.config.ai.destroy', $ai))->assertSessionHasErrors('current_password');
+
+        $this->prove($member, ReauthPurpose::AiAccountDelete, $other);
         $this->post(route('member.config.ai.destroy', $ai))->assertSessionHasErrors('current_password');
 
         $this->prove($member, ReauthPurpose::AiAccountDelete);
+        $this->post(route('member.config.ai.destroy', $ai))->assertSessionHasErrors('current_password');
+
+        $this->prove($member, ReauthPurpose::AiAccountDelete, $ai);
         $this->travel(121)->seconds();
         $this->post(route('member.config.ai.destroy', $ai))->assertSessionHasErrors('current_password');
 
@@ -216,7 +226,7 @@ class MemberPasskeyReauthTest extends TestCase
         $member = Member::factory()->create();
         $ai = Member::factory()->aiAccount($member)->create();
         $other = Member::factory()->create();
-        $this->prove($other, ReauthPurpose::AiAccountDelete);
+        $this->prove($other, ReauthPurpose::AiAccountDelete, $ai);
         $this->actingAs($member, 'member');
 
         $this->post(route('member.config.ai.destroy', $ai))->assertSessionHasErrors('current_password');
@@ -227,15 +237,16 @@ class MemberPasskeyReauthTest extends TestCase
     public function test_a_proof_is_spent_by_the_first_request_even_when_the_session_is_rewound(): void
     {
         $member = Member::factory()->create();
-        [$first, $second] = Member::factory()->aiAccount($member)->count(2)->create();
-        $this->prove($member, ReauthPurpose::AiAccountDelete);
+        $this->registeredPasskey($member);
+        $this->prove($member, ReauthPurpose::MfaRecoveryCodes);
         $issued = session(PasskeyProof::SLOT);
 
-        $this->post(route('member.config.ai.destroy', $first))->assertSessionHasNoErrors();
+        $this->post('/member/config/mfa/recovery-codes')->assertSessionHasNoErrors();
+        $codes = $member->fresh()->two_factor_recovery_codes;
 
         $this->withSession([PasskeyProof::SLOT => $issued]);
-        $this->post(route('member.config.ai.destroy', $second))->assertSessionHasErrors('current_password');
-        $this->assertModelExists($second);
+        $this->post('/member/config/mfa/recovery-codes')->assertSessionHasErrors('current_password');
+        $this->assertSame($codes, $member->fresh()->two_factor_recovery_codes);
     }
 
     /** The database store drops an entry in the very second it expires, which is the last second the proof's age allows. */
@@ -244,15 +255,15 @@ class MemberPasskeyReauthTest extends TestCase
         config(['cache.default' => 'database']);
         $this->freezeSecond();
         $member = Member::factory()->create();
-        [$first, $second] = Member::factory()->aiAccount($member)->count(2)->create();
-        $this->prove($member, ReauthPurpose::AiAccountDelete);
+        $this->registeredPasskey($member);
+        $this->prove($member, ReauthPurpose::MfaRecoveryCodes);
         $issued = session(PasskeyProof::SLOT);
 
-        $this->post(route('member.config.ai.destroy', $first))->assertSessionHasNoErrors();
+        $this->post('/member/config/mfa/recovery-codes')->assertSessionHasNoErrors();
 
         $this->travel(120)->seconds();
         $this->withSession([PasskeyProof::SLOT => $issued]);
-        $this->post(route('member.config.ai.destroy', $second))->assertSessionHasErrors('current_password');
+        $this->post('/member/config/mfa/recovery-codes')->assertSessionHasErrors('current_password');
     }
 
     public function test_a_used_challenge_stays_used_through_its_last_second(): void
@@ -262,7 +273,7 @@ class MemberPasskeyReauthTest extends TestCase
         $member = Member::factory()->create();
         $authenticator = $this->registeredPasskey($member);
         $this->actingAs($member, 'member');
-        $options = $this->ceremonyOptions('ai-account-delete');
+        $options = $this->ceremonyOptions('mfa-recovery-codes');
         $slot = session(ReauthPasskeyController::OPTIONS_SLOT);
 
         $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($options)])->assertOk();
@@ -276,13 +287,13 @@ class MemberPasskeyReauthTest extends TestCase
     {
         $member = Member::factory()->create();
         $ai = Member::factory()->aiAccount($member)->create();
-        $this->prove($member, ReauthPurpose::AiAccountDelete);
+        $this->prove($member, ReauthPurpose::AiAccountDelete, $ai);
 
         $this->post(route('member.config.ai.destroy', $ai), ['current_password' => 'wrong-password'])->assertSessionHasErrors('current_password');
         $this->assertModelExists($ai);
         $this->post(route('member.config.ai.destroy', $ai), ['current_password' => 'password'])->assertSessionHasNoErrors();
 
-        $this->assertTrue(PasskeyProof::stands(app('session.store'), $member, ReauthPurpose::AiAccountDelete));
+        $this->assertTrue(PasskeyProof::stands(app('session.store'), $member, ReauthPurpose::AiAccountDelete, (string) $ai->getKey()));
     }
 
     public function test_a_proof_opens_a_window_like_a_password_does(): void
@@ -347,7 +358,7 @@ class MemberPasskeyReauthTest extends TestCase
 
         // The challenge GET is exempt, since a cancelled browser prompt refetches it.
         for ($i = 0; $i < 12; $i++) {
-            $this->ceremonyOptions('ai-account-delete');
+            $this->ceremonyOptions('mfa-recovery-codes');
         }
 
         for ($i = 0; $i < 10; $i++) {

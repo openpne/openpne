@@ -4,21 +4,20 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Mcp\OAuth;
 
-use App\Mcp\OAuth\ConnectionReauth;
 use App\Mcp\OAuth\ConsentReauth;
 use App\Models\Member;
 use App\Support\PruneOAuth;
 use App\Support\SnsSettingKey;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laravel\Passport\Client;
 use Laravel\Passport\Passport;
 use Laravel\Passport\Token;
-use PHPUnit\Framework\Attributes\TestWith;
-use Tests\Concerns\RecordsViteEntries;
+use Tests\Concerns\CapturesSecurityLog;
 
 class ConnectionsTest extends OAuthTestCase
 {
-    use RecordsViteEntries;
+    use CapturesSecurityLog;
 
     protected function setUp(): void
     {
@@ -57,7 +56,7 @@ class ConnectionsTest extends OAuthTestCase
         $this->actingAs($viewer, 'member')->get('/member/config')
             ->assertInertia(fn ($page) => $page
                 ->has('form.connections.items', 2)
-                ->where('form.connections.requiresPassword', true)
+                ->missing('form.connections.requiresPassword')
                 ->where('form.connections.items.0.client', $theirs->client_id)
                 ->where('form.connections.items.0.subject', $aiAccount->getKey())
                 ->where('form.connections.items.0.actor.name', 'Scout')
@@ -84,8 +83,9 @@ class ConnectionsTest extends OAuthTestCase
             ->assertInertia(fn ($page) => $page->has('form.connections.items', 1));
     }
 
-    public function test_ending_a_connection_takes_the_password_and_every_row_of_the_pair(): void
+    public function test_ending_a_connection_asks_no_identity_check_and_takes_every_row_of_the_pair(): void
     {
+        $this->captureSecurityLog();
         $viewer = Member::factory()->create();
         $access = $this->grant($viewer);
         // A rotation that happened after the page was rendered: the pair, not the row, is what ends.
@@ -93,17 +93,15 @@ class ConnectionsTest extends OAuthTestCase
         $access->forceFill(['revoked' => true])->save();
         $url = "/member/config/connections/{$access->client_id}/{$viewer->getKey()}/delete";
 
-        $this->actingAs($viewer, 'member')->post($url)->assertSessionHasErrors('current_password');
-        $this->assertDatabaseHas('oauth_access_tokens', ['id' => $rotated->getKey()]);
-
-        $this->post($url, ['current_password' => 'password'])
+        $this->actingAs($viewer, 'member')->post($url)
             ->assertRedirect(route('member.config'))
             ->assertSessionHas('status');
 
         $this->assertDatabaseMissing('oauth_access_tokens', ['client_id' => $access->client_id]);
         $this->assertDatabaseMissing('oauth_refresh_tokens', ['access_token_id' => $rotated->getKey()]);
-        $this->assertTrue(ConnectionReauth::isFresh($this->app->make('session.store')));
         $this->assertFalse(ConsentReauth::isFresh($this->app->make('session.store')));
+        $this->assertSame('connections', $this->assertOneSecurityEvent('token.revoked')['via']);
+        $this->assertContains('throttle:ai-manage', Route::getRoutes()->getByName('member.config.connections.destroy')->gatherMiddleware());
     }
 
     public function test_one_connection_per_client_however_many_rows_rotation_left(): void
@@ -125,7 +123,7 @@ class ConnectionsTest extends OAuthTestCase
         $stranger = Member::factory()->create();
         $access = $this->grant($stranger);
 
-        $this->actingAs($viewer, 'member')->post("/member/config/connections/{$access->client_id}/{$stranger->getKey()}/delete", ['current_password' => 'password'])
+        $this->actingAs($viewer, 'member')->post("/member/config/connections/{$access->client_id}/{$stranger->getKey()}/delete")
             ->assertNotFound();
         $this->assertDatabaseHas('oauth_access_tokens', ['id' => $access->getKey()]);
     }
@@ -136,7 +134,7 @@ class ConnectionsTest extends OAuthTestCase
         $viewer = Member::factory()->create();
         $access = $this->grant($viewer);
 
-        $this->actingAs($viewer, 'member')->post("/member/config/connections/{$access->client_id}/{$viewer->getKey()}/delete", ['current_password' => 'password'])
+        $this->actingAs($viewer, 'member')->post("/member/config/connections/{$access->client_id}/{$viewer->getKey()}/delete")
             ->assertRedirect(route('member.config'));
         $this->assertDatabaseMissing('oauth_access_tokens', ['id' => $access->getKey()]);
     }
@@ -164,29 +162,21 @@ class ConnectionsTest extends OAuthTestCase
             ->assertSee('member_config_connections')
             ->assertSee('claude.ai');
 
-        $this->post("/member/config/connections/{$access->client_id}/{$viewer->getKey()}/delete", ['current_password' => 'password'])->assertRedirect();
+        $this->post("/member/config/connections/{$access->client_id}/{$viewer->getKey()}/delete")->assertRedirect();
         $this->assertDatabaseMissing('oauth_access_tokens', ['id' => $access->getKey()]);
     }
 
-    #[TestWith([true])]
-    #[TestWith([false])]
-    public function test_the_classic_end_button_asks_a_passkey_holder_alone_for_a_recovery_code_beside_the_password(bool $holdsPasskey): void
+    public function test_the_classic_end_button_asks_for_nothing_but_the_press(): void
     {
         config(['openpne.surface_mode' => 'classic_default']);
         $viewer = Member::factory()->create();
-        if ($holdsPasskey) {
-            $viewer->passkeys()->create(['name' => 'phone', 'credential_id' => Str::random(20), 'credential' => []]);
-        }
+        $viewer->passkeys()->create(['name' => 'phone', 'credential_id' => Str::random(20), 'credential' => []]);
         $this->grant($viewer);
-        $vite = $this->recordViteEntries();
 
-        $page = $this->actingAs($viewer, 'member')->get('/member/config?category=ai')
-            ->assertSee('autocomplete="current-password" data-reauth-once>', false);
-
-        $this->assertContains('resources/js/reauth-submit-once-classic.ts', $vite->entries);
-        $holdsPasskey
-            ? $page->assertSee('id="connection_0_recovery_code"', false)
-            : $page->assertDontSee('id="connection_0_recovery_code"', false);
+        $this->actingAs($viewer, 'member')->get('/member/config?category=ai')
+            ->assertSee('member_config_connections')
+            ->assertDontSee('name="current_password"', false)
+            ->assertDontSee('name="recovery_code"', false);
     }
 
     public function test_classic_reaches_the_list_with_ai_accounts_switched_off(): void

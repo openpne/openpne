@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Member;
 
+use App\Auth\Reauth\ReauthProof;
 use App\Auth\Reauth\VerifyReauthProof;
 use App\Features\Member\Actions\DeleteMemberPasskey;
 use App\Features\Member\Actions\RegisterMemberPasskey;
@@ -459,7 +460,7 @@ class MemberPasskeyManagementTest extends TestCase
         $session = app('session.store');
         $session->setId($thisDevice);
 
-        app(DeleteMemberPasskey::class)($member, $passkey->getKey(), $session);
+        app(DeleteMemberPasskey::class)($member, $passkey->getKey(), ReauthProof::password('password', true, false, null, $member->fresh()->recoveryCodes()[0]), $session);
 
         $this->assertSame([$thisDevice], DB::table('sessions')->pluck('id')->all());
     }
@@ -472,11 +473,11 @@ class MemberPasskeyManagementTest extends TestCase
         {
             public ?Session $kept = null;
 
-            public function __invoke(Member $viewer, int $passkeyId, Session $keep): ?Passkey
+            public function __invoke(Member $viewer, int $passkeyId, ReauthProof $proof, Session $keep): ?Passkey
             {
                 $this->kept = $keep;
 
-                return parent::__invoke($viewer, $passkeyId, $keep);
+                return parent::__invoke($viewer, $passkeyId, $proof, $keep);
             }
         };
         $this->app->instance(DeleteMemberPasskey::class, $spy);
