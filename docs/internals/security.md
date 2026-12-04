@@ -238,8 +238,9 @@ transaction.
   passkeys between the check and the save refuses the grant. A secret still being set up and the
   recovery codes are left out.
 - **A refused save answers by why**: a grant already used answers as the success it was when the save
-  names what that one wrote (the reply to the first save was lost); anything else asks for the
-  identity check again. Modern keeps the input in the page; Classic starts over without it, and
+  names what that one wrote and what it wrote still stands, for an email change a live link to the
+  same address (the reply to the first save was lost); anything else asks for the identity check
+  again. Modern keeps the input in the page; Classic starts over without it, and
   neither flashes it into the session.
 - **The grant belongs to one login**, named by an identifier `SessionGuard::login()` writes and an id
   regeneration keeps. A logout (`EndReauthLogin`), or a login replacing another in the same session,
