@@ -20,7 +20,7 @@ export default function ConfigEmail({ email, reauth }: Props) {
     // The form appears after the first check and stays, keeping what was typed when a check is asked again.
     const [formShown, setFormShown] = useState(false);
     const [dialog, setDialog] = useState<{ open: boolean; notice: string | null }>({ open: false, notice: null });
-    // Set while the dialog reopened for a save that is to be sent once the check passes.
+    // Set by every path that reopens the dialog for a save, which is sent once the check passes.
     const resend = useRef(false);
     const expired = t('Some time has passed, so please confirm it is you again.');
 
@@ -90,12 +90,7 @@ export default function ConfigEmail({ email, reauth }: Props) {
             </div>
             <ReauthDialog
                 open={dialog.open}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        resend.current = false;
-                    }
-                    setDialog({ open, notice: open ? dialog.notice : null });
-                }}
+                onOpenChange={(open) => setDialog({ open, notice: open ? dialog.notice : null })}
                 purpose="email-change"
                 lead={t('Before you change your email address, we will confirm it is you.')}
                 state={reauth}
