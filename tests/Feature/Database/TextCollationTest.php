@@ -63,6 +63,8 @@ class TextCollationTest extends TestCase
         'profiles(name)' => 'name',
         'push_subscriptions(endpoint)' => 'machine',
         'reactions(reactable_type,reactable_id,member_id,emoji)' => 'machine',
+        'reauth_endings(login_key)' => 'machine',
+        'reauth_grants(id)' => 'machine',
         'registration_tokens(email)' => 'identifier',
         'registration_tokens(token)' => 'machine',
         'sessions(id)' => 'machine',
