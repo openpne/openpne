@@ -131,6 +131,17 @@ class ReauthGrantTest extends TestCase
         $this->withHeader('X-Inertia', 'true')->save('x')->assertSessionHasErrors(['reauth' => __('Some time has passed, so please confirm it is you again.')]);
     }
 
+    public function test_a_later_check_leaves_an_expired_grant_as_it_was(): void
+    {
+        $this->logInMember(Member::factory()->create());
+        $first = $this->issued();
+        $this->travel(601)->seconds();
+
+        $this->issued();
+
+        $this->assertNull(ReauthGrant::findOrFail($first)->revoked_at);
+    }
+
     public function test_a_later_check_revokes_the_earlier_grant(): void
     {
         $this->logInMember(Member::factory()->create());
@@ -338,8 +349,8 @@ class ReauthGrantTest extends TestCase
     {
         $this->logInMember(Member::factory()->create());
 
-        $this->postJson('/member/reauth/withdrawal', ['current_password' => 'password'])->assertMethodNotAllowed();
-        $this->get('/member/reauth/withdrawal')->assertNotFound();
+        $this->postJson('/member/reauth/ai-account-delete', ['current_password' => 'password'])->assertMethodNotAllowed();
+        $this->get('/member/reauth/ai-account-delete')->assertNotFound();
         $this->get('/member/reauth/unknown')->assertNotFound();
         $this->assertSame(0, ReauthGrant::count());
     }
@@ -348,7 +359,7 @@ class ReauthGrantTest extends TestCase
     {
         $this->actingAs(Member::factory()->create(), 'member');
 
-        $this->postJson('/member/reauth/withdrawal', ['current_password' => 'password'])->assertMethodNotAllowed();
+        $this->postJson('/member/reauth/ai-account-delete', ['current_password' => 'password'])->assertMethodNotAllowed();
         $this->assertAuthenticated('member');
     }
 
@@ -389,7 +400,7 @@ class ReauthGrantTest extends TestCase
         foreach (['member.config.password', 'member.config.withdrawal'] as $name) {
             $this->assertContains('throttle:member-credential-write', Route::getRoutes()->getByName($name)?->gatherMiddleware() ?? [], $name);
         }
-        $this->post('/member/config/password', ['current_password' => 'wrong-password', 'password' => 'new-secret-pass', 'password_confirmation' => 'new-secret-pass'])
-            ->assertSessionHasErrors('current_password');
+        $this->post('/member/config/password', ['reauth_grant' => $this->grantFor($member, ReauthPurpose::PasswordChange), 'password' => 'new-secret-pass', 'password_confirmation' => 'new-secret-pass'])
+            ->assertSessionHasNoErrors();
     }
 }

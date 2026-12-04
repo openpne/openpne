@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Auth;
 
 use App\Actions\Fortify\ResetMemberPassword;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\CommonPasswordList;
@@ -165,7 +166,7 @@ class PasswordBlocklistTest extends TestCase
         $this->actingAs($member, 'member')
             ->from('/member/config/password')
             ->post('/member/config/password', [
-                'current_password' => 'password',
+                'reauth_grant' => $this->grantFor($member, ReauthPurpose::PasswordChange),
                 'password' => 'password123',
                 'password_confirmation' => 'password123',
             ])

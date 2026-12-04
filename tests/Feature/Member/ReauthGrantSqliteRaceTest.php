@@ -91,7 +91,7 @@ class ReauthGrantSqliteRaceTest extends TestCase
 
             return 'saved';
         } catch (ReauthGrantRefused) {
-            return ReauthGrants::wasUsed($this->member, ReauthPurpose::EmailChange, $this->grant) ? 'used' : 'refused';
+            return ReauthGrants::wasUsed($this->session, $this->member, ReauthPurpose::EmailChange, null, $this->grant) ? 'used' : 'refused';
         } catch (PDOException $e) {
             return str_contains($e->getMessage(), 'database is locked') ? 'busy' : throw $e;
         } finally {

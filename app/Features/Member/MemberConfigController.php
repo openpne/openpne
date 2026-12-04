@@ -14,6 +14,7 @@ use App\Features\GroupTalk\Queries\MutedTalkRooms;
 use App\Features\Member\Actions\AdministratorRoleHeld;
 use App\Features\Member\Actions\ChangeMemberPassword;
 use App\Features\Member\Actions\RequestEmailChange;
+use App\Features\Member\Actions\WithdrawalStarted;
 use App\Features\Member\Actions\WithdrawMember;
 use App\Features\Member\Serializers\MemberConfigSerializer;
 use App\Features\Member\Serializers\MemberMfaSerializer;
@@ -144,6 +145,14 @@ class MemberConfigController extends Controller
                     'emailGrant' => $category === MemberConfigCategory::Email
                         ? ReauthGrants::pending($request->session(), $viewer, ReauthPurpose::EmailChange)?->id
                         : null,
+                    'passwordGrant' => $category === MemberConfigCategory::Password
+                        ? ReauthGrants::pending($request->session(), $viewer, ReauthPurpose::PasswordChange)?->id
+                        : null,
+                    'withdrawalGrant' => $category === MemberConfigCategory::Withdrawal
+                        ? ReauthGrants::pending($request->session(), $viewer, ReauthPurpose::Withdrawal)?->id
+                        : null,
+                    'withdrawable' => ReauthPurpose::Withdrawal->admits($viewer, null),
+                    'withdrawalStarted' => $viewer->withdrawal_started_at !== null,
                     // Computed only for its own category: the pending branch decrypts the secret,
                     // which no other page needs in scope.
                     'mfa' => $category === MemberConfigCategory::Mfa
@@ -186,12 +195,20 @@ class MemberConfigController extends Controller
 
     public function editPassword(): InertiaResponse
     {
-        return Inertia::render('member/config/password');
+        $viewer = $this->viewer();
+
+        return Inertia::render('member/config/password', ['email' => $viewer->email, 'reauth' => ReauthMethods::of($viewer)]);
     }
 
     public function editWithdrawal(): InertiaResponse
     {
-        return Inertia::render('member/config/withdrawal');
+        $viewer = $this->viewer();
+
+        return Inertia::render('member/config/withdrawal', [
+            'reauth' => ReauthMethods::of($viewer),
+            'withdrawable' => ReauthPurpose::Withdrawal->admits($viewer, null),
+            'withdrawalStarted' => $viewer->withdrawal_started_at !== null,
+        ]);
     }
 
     public function updateDiary(UpdateDiaryDefaultRequest $request): RedirectResponse
@@ -243,8 +260,20 @@ class MemberConfigController extends Controller
     {
         $viewer = $this->viewer();
 
-        // This device keeps its session: auth.session reads the committed hash synced onto $viewer.
-        $change($viewer, $request->validated('password'), keep: $request->session());
+        try {
+            // This device keeps its session: auth.session reads the committed hash synced onto $viewer.
+            $change($viewer, $request->validated('password'), $request->session(), $request->reauthGrant());
+        } catch (ReauthGrantRefused $e) {
+            if (! ReauthGrants::wasUsed($request->session(), $viewer, ReauthPurpose::PasswordChange, null, $e->grantId)) {
+                throw $request->reauthAgain();
+            }
+
+            // Which save used it is not told: comparing the password sent would answer guesses without a check.
+            $isClassic = SurfaceResolver::resolve($request, 'member') === SurfaceResolver::CLASSIC;
+
+            return redirect()->route('member.config', $isClassic ? ['category' => MemberConfigCategory::Password->value] : [])
+                ->with('status', __('Your password was already changed with this identity check.'));
+        }
 
         // Logged before the fallible enqueue, which must not suppress the audit record.
         SecurityLog::event('password.changed', ['guard' => 'member', 'member_id' => $viewer->getKey()]);
@@ -269,7 +298,7 @@ class MemberConfigController extends Controller
             throw $e;
         } catch (ReauthGrantRefused $e) {
             // Only a resend of the save that used the grant, whose answer was lost, answers as that success.
-            if (! ReauthGrants::wasUsed($viewer, ReauthPurpose::EmailChange, $e->grantId) || ! $requestChange->pendingTo($viewer, $newEmail)) {
+            if (! ReauthGrants::wasUsed($request->session(), $viewer, ReauthPurpose::EmailChange, null, $e->grantId) || ! $requestChange->pendingTo($viewer, $newEmail)) {
                 throw $request->reauthAgain();
             }
         }
@@ -286,19 +315,38 @@ class MemberConfigController extends Controller
     {
         $member = $this->viewer();
 
-        Auth::guard('member')->logout();
-
         try {
-            $withdraw($member);
+            $withdraw->start($member, $request->session(), $request->reauthGrant());
+        } catch (AuthenticationException $e) {
+            Auth::guard('member')->logout();
+            $request->session()->invalidate();
+
+            throw $e;
         } catch (AdministratorRoleHeld) {
             abort(403); // granted after the request was authorized
+        } catch (WithdrawalStarted) {
+            // Also the resend of the grant that started it, whose purge has not finished while this row is here.
+            Auth::guard('member')->logout();
+
+            return $this->signedOutTo($request, __('The withdrawal of this account has already started. If it does not finish, ask the site administrator.'));
+        } catch (ReauthGrantRefused) {
+            throw $request->reauthAgain();
         }
 
+        // After the claim, so the logout's revocation of unused grants cannot refuse it.
+        Auth::guard('member')->logout();
+        $withdraw->purge($member);
         // `sessions.user_id` carries no FK to members, so the delete leaves its session rows behind.
         SessionRevocation::purgeMemberSessions((int) $member->getKey());
+
+        return $this->signedOutTo($request, __('Your account has been deleted.'));
+    }
+
+    private function signedOutTo(Request $request, string $status): Response
+    {
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        $request->session()->flash('status', __('Your account has been deleted.'));
+        $request->session()->flash('status', $status);
 
         $target = route('login');
 

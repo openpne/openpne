@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Features\AiAccount;
 
+use App\Auth\Reauth\ReauthGrantRefused;
+use App\Auth\Reauth\ReauthGrants;
+use App\Auth\Reauth\ReauthMethods;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Features\AiAccount\Actions\CreateAiAccount;
 use App\Features\AiAccount\Actions\DeleteAiAccount;
 use App\Features\AiAccount\Actions\IssueMcpToken;
@@ -28,9 +32,9 @@ use App\Files\ImageProcessingException;
 use App\Files\ImageProcessorUnavailableException;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\AiAccount\AiTokenRequest;
 use App\Http\Requests\AiAccount\CreateAiAccountRequest;
 use App\Http\Requests\AiAccount\DeleteAiAccountRequest;
+use App\Http\Requests\AiAccount\IssueAiTokenRequest;
 use App\Http\Requests\AiAccount\UpdateAiAccountRequest;
 use App\Http\Requests\Member\AvatarRequest;
 use App\Mcp\McpAbilities;
@@ -105,6 +109,7 @@ class AiAccountController extends Controller
                 'aiAccount' => $member,
                 'selfIntroduction' => $selfIntroduction,
                 'tokens' => $tokens,
+                'tokenGrant' => ReauthGrants::pending($request->session(), $this->viewer(), ReauthPurpose::AiToken, (string) $member->getKey()),
                 'groupsOn' => $groupsOn,
                 'joined' => $joined,
                 'pending' => $pending,
@@ -118,6 +123,7 @@ class AiAccountController extends Controller
                     'account' => MemberRefSerializer::ref($member),
                     'selfIntroduction' => $selfIntroduction,
                     'tokens' => $tokens,
+                    'reauth' => ReauthMethods::of($this->viewer()),
                 ];
 
                 if ($groupsOn) {
@@ -199,14 +205,29 @@ class AiAccountController extends Controller
         return $this->listRedirect($request)->with('status', __('AI account deleted.'));
     }
 
-    public function storeToken(AiTokenRequest $request, Member $member, IssueMcpToken $issue): RedirectResponse
+    public function storeToken(IssueAiTokenRequest $request, Member $member, IssueMcpToken $issue): RedirectResponse
     {
         Gate::authorize('manageAiAccount', $member);
 
         $back = $this->accountRedirect($member);
+        $readOnly = $request->boolean('read_only');
 
         try {
-            $token = $issue($member, $request->boolean('read_only'), $request->session());
+            $token = $issue($member, $readOnly, $request->session(), $request->reauthGrant());
+        } catch (ReauthGrantRefused $e) {
+            if (! ReauthGrants::wasUsed($request->session(), $this->viewer(), ReauthPurpose::AiToken, (string) $member->getKey(), $e->grantId)) {
+                throw $request->reauthAgain();
+            }
+
+            // A resend whose first answer was lost: the token that save flashed is still this request's to show.
+            $minted = $request->session()->get(AiAccountSerializer::NEW_TOKEN);
+            if (is_array($minted) && ($minted['grant'] ?? null) === $e->grantId && ($minted['member_id'] ?? null) === (int) $member->getKey() && ($minted['read_only'] ?? null) === $readOnly) {
+                $request->session()->keep([AiAccountSerializer::NEW_TOKEN, 'status']);
+
+                return $back;
+            }
+
+            return $back->with('status', __('A token was already issued with this identity check. If it was not shown to you, revoke it and issue a new one.'));
         } catch (AiAccountActionException $e) {
             return $back->with('error', $e->reason->message());
         } catch (AuthenticationException $e) {
@@ -228,12 +249,14 @@ class AiAccountController extends Controller
         ]);
 
         return $back->with(AiAccountSerializer::NEW_TOKEN, [
+            'grant' => $request->reauthGrant(),
             'member_id' => (int) $member->getKey(),
+            'read_only' => $readOnly,
             'token' => $token->plainTextToken,
         ])->with('status', __('Access token issued.'));
     }
 
-    public function destroyToken(AiTokenRequest $request, Member $member, int $token, RevokeMcpToken $revoke): RedirectResponse
+    public function destroyToken(Member $member, int $token, RevokeMcpToken $revoke): RedirectResponse
     {
         Gate::authorize('manageAiAccount', $member);
 

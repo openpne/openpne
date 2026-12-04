@@ -15,6 +15,12 @@ trait ClaimsReauthGrant
 {
     abstract public function reauthPurpose(): ReauthPurpose;
 
+    /** What the grant was issued for, such as the AI account a token is for; null for a purpose without one. */
+    public function reauthSubject(): ?string
+    {
+        return null;
+    }
+
     public function reauthGrant(): ?string
     {
         $id = $this->input('reauth_grant');
@@ -43,7 +49,7 @@ trait ClaimsReauthGrant
         $exception = ValidationException::withMessages(['reauth' => self::reauthAgainMessage()]);
         $to = $this->hasHeader('X-Inertia')
             ? url()->previous()
-            : route('member.reauth.show', ['purpose' => $this->reauthPurpose()->value]);
+            : route('member.reauth.show', ['purpose' => $this->reauthPurpose()->value, 'subject' => $this->reauthSubject()]);
 
         // Answered here, not by the exception handler, which would flash the input into the session.
         $exception->response = redirect($to)->withErrors($exception->errors());

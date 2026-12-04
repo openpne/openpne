@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\AiAccount\Actions;
 
+use App\Auth\Reauth\ReauthGrants;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\SessionCredential;
 use App\Features\AiAccount\ActorLock;
 use App\Features\AiAccount\Exceptions\AiAccountActionException;
@@ -27,26 +29,36 @@ class IssueMcpToken
     /**
      * A caller that found the member itself passes a {@see MemberSelector}, so how it was named is
      * re-asked inside this transaction rather than trusted from a lookup that ran before it. A
-     * caller acting on a signed-in session passes it, and the mint is refused when that session no
-     * longer holds the owner's locked row.
+     * caller acting on a session passes it with the owner's grant for this account, and the mint
+     * needs both to still hold on the owner's locked row.
      *
      * @throws AiAccountActionException
      * @throws AuthenticationException
      */
-    public function __invoke(Member|MemberSelector $member, bool $readOnly = false, ?Session $session = null): NewAccessToken
+    public function __invoke(Member|MemberSelector $member, bool $readOnly = false, ?Session $session = null, mixed $grant = null): NewAccessToken
     {
         $selector = $member instanceof Member ? MemberSelector::of($member) : $member;
         $abilities = $readOnly ? [McpAbilities::READ] : [McpAbilities::READ, McpAbilities::WRITE];
 
-        return DB::transaction(function () use ($selector, $abilities, $session): NewAccessToken {
+        return DB::transaction(function () use ($selector, $abilities, $session, $grant): NewAccessToken {
+            if ($session !== null) {
+                // The owner first, ahead of ActorLock's plain read, as the claim requires; `owner_member_id` never changes, so the unlocked read names the right row.
+                $named = $selector->member();
+                Member::whereKey($named->owner_member_id ?? $named->getKey())->lockForUpdate()->first();
+            }
+
             $actor = $this->lockActor($selector);
 
             if (! TokenActorEligibility::permits($actor)) {
                 throw new AiAccountActionException(AiAccountActionFailure::ActorFrozen);
             }
 
-            if ($session !== null && ! SessionCredential::stillHolds($session, $actor->owner ?? $actor)) {
-                throw new AuthenticationException;
+            if ($session !== null) {
+                $owner = $actor->owner ?? $actor;
+                if (! SessionCredential::stillHolds($session, $owner)) {
+                    throw new AuthenticationException;
+                }
+                ReauthGrants::claim($session, $owner, ReauthPurpose::AiToken, (string) $actor->getKey(), $grant);
             }
 
             return $actor->createToken(McpAbilities::TOKEN_NAME, $abilities);

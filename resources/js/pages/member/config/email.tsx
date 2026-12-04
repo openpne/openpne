@@ -20,6 +20,7 @@ export default function ConfigEmail({ email, reauth }: Props) {
     const [formShown, setFormShown] = useState(false);
     const [dialog, setDialog] = useState<{ open: boolean; notice: string | null }>({ open: false, notice: null });
     const resend = useRef(false);
+    const firstField = useRef<HTMLInputElement>(null);
     const expired = t('Some time has passed, so please confirm it is you again.');
 
     const send = (held: ReauthGrant) => {
@@ -72,7 +73,7 @@ export default function ConfigEmail({ email, reauth }: Props) {
                                     id="new_email"
                                     type="email"
                                     autoComplete="email"
-                                    autoFocus
+                                    ref={firstField}
                                     value={form.data.new_email}
                                     onChange={(e) => form.setData('new_email', e.target.value)}
                                 />
@@ -88,6 +89,7 @@ export default function ConfigEmail({ email, reauth }: Props) {
             </div>
             <ReauthDialog
                 open={dialog.open}
+                focusAfter={firstField}
                 onOpenChange={(open) => {
                     // Closed by the member, so a check still on its way only shows the form.
                     if (!open) {

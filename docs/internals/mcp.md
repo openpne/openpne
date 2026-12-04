@@ -37,8 +37,8 @@ log it — a lost one is replaced, not recovered:
 - **From the server**, by `php artisan openpne:mcp:token`, naming the member by address or by id (an
   AI account has no address). Server access is the trust boundary.
 - **By an owner**, from `/member/config/ai/{id}` — and only for the AI accounts they own, never for
-  a person's account by hand. The POST re-authenticates the owner
-  ([security.md](security.md), "Member re-authentication").
+  a person's account by hand. The POST spends the owner's identity check for that account
+  ([security.md](security.md), "Grants").
 
 Both go through the same [`IssueMcpToken`](../../app/Features/AiAccount/Actions/IssueMcpToken.php),
 which holds what the two must not answer differently: the abilities are named, and the mint is
@@ -358,8 +358,8 @@ Ownership is the whole authorization story: [`MemberPolicy::manageAiAccount`](..
 answers `404` for anyone else's account and for a member who is not one, and the link is written once
 at creation with no path to re-parent it.
 
-Deleting one re-authenticates the owner, the way account withdrawal does —
-it is the same `WithdrawMember`, and it takes the account's tokens and group seats with it. The
+Deleting one re-authenticates the owner and runs the same `WithdrawMember` as account withdrawal,
+which takes the account's tokens and group seats with it. The
 ownership gate is route middleware, so it runs ahead of that password check: a wrong password
 against someone else's account id has to read like an id naming nothing.
 

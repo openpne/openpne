@@ -400,33 +400,43 @@
             @break
 
         @case(MemberConfigCategory::Password)
-            {{-- In-session password change: re-auth with the current password, new password entered twice. --}}
             <x-classic.parts id="passwordForm" name="form" :title="__('Password')">
-                <form method="POST" action="{{ route('member.config.password') }}">
-                    @csrf
-                    <table>
-                        @include('member.partials.reauth-fields', ['part' => 'rows', 'idPrefix' => 'password_change', 'purpose' => 'password-change'])
-                        <tr>
-                            <th><label for="password">{{ __('New password') }}</label></th>
-                            <td>
-                                <input type="password" id="password" name="password" autocomplete="new-password">
-                                @error('password')<p class="error">{{ $message }}</p>@enderror
-                            </td>
-                        </tr>
-                        <tr>
-                            <th><label for="password_confirmation">{{ __('New password (confirm)') }}</label></th>
-                            <td>
-                                <input type="password" id="password_confirmation" name="password_confirmation" autocomplete="new-password">
-                            </td>
-                        </tr>
-                    </table>
-                    @include('member.partials.reauth-fields', ['part' => 'recovery', 'idPrefix' => 'password_change'])
-                    <div class="operation">
-                        <ul class="moreInfo button">
-                            <li><input type="submit" class="input_submit" value="{{ __('Save') }}"></li>
-                        </ul>
-                    </div>
-                </form>
+                @if ($passwordGrant !== null)
+                    <form method="POST" action="{{ route('member.config.password') }}">
+                        @csrf
+                        <input type="hidden" name="reauth_grant" value="{{ $passwordGrant }}">
+                        {{-- Not sent: it tells a password manager which saved account the new password updates. --}}
+                        <input type="email" id="password_change_username" autocomplete="username" value="{{ $email }}" hidden>
+                        <table>
+                            <tr>
+                                <th><label for="password">{{ __('New password') }}</label></th>
+                                <td>
+                                    <input type="password" id="password" name="password" autocomplete="new-password" autofocus>
+                                    @error('password')<p class="error">{{ $message }}</p>@enderror
+                                </td>
+                            </tr>
+                            <tr>
+                                <th><label for="password_confirmation">{{ __('New password (confirm)') }}</label></th>
+                                <td>
+                                    <input type="password" id="password_confirmation" name="password_confirmation" autocomplete="new-password">
+                                </td>
+                            </tr>
+                        </table>
+                        <div class="operation">
+                            <ul class="moreInfo button">
+                                <li><input type="submit" class="input_submit" value="{{ __('Save') }}"></li>
+                            </ul>
+                        </div>
+                    </form>
+                @else
+                    <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'password-change']) }}">
+                        <div class="operation">
+                            <ul class="moreInfo button">
+                                <li><input type="submit" class="input_submit" value="{{ __('Change your password') }}"></li>
+                            </ul>
+                        </div>
+                    </form>
+                @endif
             </x-classic.parts>
             @break
 
@@ -637,31 +647,43 @@
             @break
 
         @case(MemberConfigCategory::Withdrawal)
-            {{-- Permanent account deletion: re-auth with the current password + an explicit confirm. --}}
             <x-classic.parts id="member_config_withdrawal" name="form" :title="__('Account withdrawal')">
-                <form method="POST" action="{{ route('member.config.withdrawal') }}">
-                    @csrf
-                    <p>{{ __('Withdrawing permanently deletes your account and cannot be undone.') }}</p>
-                    <table>
-                        @include('member.partials.reauth-fields', ['part' => 'rows', 'idPrefix' => 'withdrawal', 'purpose' => 'withdrawal'])
-                        <tr>
-                            <th></th>
-                            <td>
-                                <label>
-                                    <input type="checkbox" name="confirm" value="1">
-                                    {{ __('Yes, delete my account.') }}
-                                </label>
-                                @error('confirm')<p class="error">{{ $message }}</p>@enderror
-                            </td>
-                        </tr>
-                    </table>
-                    @include('member.partials.reauth-fields', ['part' => 'recovery', 'idPrefix' => 'withdrawal'])
-                    <div class="operation">
-                        <ul class="moreInfo button">
-                            <li><input type="submit" class="input_submit" value="{{ __('Withdraw from this site') }}"></li>
-                        </ul>
-                    </div>
-                </form>
+                <p>{{ __('Withdrawing permanently deletes your account and cannot be undone.') }}</p>
+                @if ($withdrawalStarted)
+                    <p>{{ __('The withdrawal of this account has already started. If it does not finish, ask the site administrator.') }}</p>
+                @elseif (! $withdrawable)
+                    <p>{{ __('This account cannot withdraw: it is an administrator or the site\'s first member.') }}</p>
+                @elseif ($withdrawalGrant !== null)
+                    <form method="POST" action="{{ route('member.config.withdrawal') }}">
+                        @csrf
+                        <input type="hidden" name="reauth_grant" value="{{ $withdrawalGrant }}">
+                        <table>
+                            <tr>
+                                <th></th>
+                                <td>
+                                    <label>
+                                        <input type="checkbox" name="confirm" value="1">
+                                        {{ __('Yes, delete my account.') }}
+                                    </label>
+                                    @error('confirm')<p class="error">{{ $message }}</p>@enderror
+                                </td>
+                            </tr>
+                        </table>
+                        <div class="operation">
+                            <ul class="moreInfo button">
+                                <li><input type="submit" class="input_submit" value="{{ __('Withdraw from this site') }}"></li>
+                            </ul>
+                        </div>
+                    </form>
+                @else
+                    <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'withdrawal']) }}">
+                        <div class="operation">
+                            <ul class="moreInfo button">
+                                <li><input type="submit" class="input_submit" value="{{ __('Proceed to withdrawal') }}"></li>
+                            </ul>
+                        </div>
+                    </form>
+                @endif
             </x-classic.parts>
             @break
 

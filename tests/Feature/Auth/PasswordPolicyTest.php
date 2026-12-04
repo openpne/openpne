@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Auth;
 
+use App\Auth\Reauth\ReauthPurpose;
 use App\Models\Member;
 use App\Rules\MaxBytes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -63,7 +64,7 @@ class PasswordPolicyTest extends TestCase
         $response = $this->actingAs($member, 'member')
             ->from('/member/config')
             ->post('/member/config/password', [
-                'current_password' => 'password',
+                'reauth_grant' => $this->grantFor($member, ReauthPurpose::PasswordChange),
                 'password' => str_repeat('あ', 25),
                 'password_confirmation' => str_repeat('あ', 25),
             ]);

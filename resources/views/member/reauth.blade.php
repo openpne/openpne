@@ -19,7 +19,7 @@
 
 @section('content')
     <x-classic.parts id="member_reauth" name="form" :title="__('Identity check')">
-        <p>{{ $purpose->confirmLead() }}</p>
+        <p>{{ $lead }}</p>
         @error('reauth')<p class="error" role="alert">{{ $message }}</p>@enderror
         @if ($method === 'passkey')
             @vite('resources/js/passkeys-classic.ts')
@@ -30,9 +30,9 @@
                         <li>
                             <button type="button" class="input_submit"
                                     data-passkey-grant
-                                    data-options-url="{{ route('member.reauth.passkey.options', ['purpose' => $purpose->value]) }}"
+                                    data-options-url="{{ route('member.reauth.passkey.options', ['purpose' => $purpose->value, 'subject' => $subject]) }}"
                                     data-submit-url="{{ route('member.reauth.passkey.store') }}"
-                                    data-next-url="{{ $purpose->classicReturnUrl() }}"
+                                    data-next-url="{{ $back }}"
                                     data-relogin-url="{{ route('login') }}"
                                     data-messages="{{ json_encode([
                                         'The passkey prompt was cancelled.' => __('The passkey prompt was cancelled.'),
@@ -53,6 +53,9 @@
             <form method="POST" action="{{ route('member.reauth.store', ['purpose' => $purpose->value]) }}">
                 @csrf
                 <input type="hidden" name="method" value="{{ $method }}">
+                @if ($subject !== null)
+                    <input type="hidden" name="subject" value="{{ $subject }}">
+                @endif
                 <table>
                     <tr data-reauth-once>
                         <th><label for="reauth_password">{{ __('Password') }}</label></th>
@@ -97,7 +100,7 @@
         @if ($alternatives !== [])
             <p>{{ __('Confirm another way') }}:
                 @foreach ($alternatives as $alternative)
-                    <a href="{{ route('member.reauth.show', ['purpose' => $purpose->value, 'method' => $alternative]) }}">{{ $methodLabels[$alternative] }}</a>@if (! $loop->last) | @endif
+                    <a href="{{ route('member.reauth.show', ['purpose' => $purpose->value, 'method' => $alternative, 'subject' => $subject]) }}">{{ $methodLabels[$alternative] }}</a>@if (! $loop->last) | @endif
                 @endforeach
             </p>
         @elseif ($method === 'passkey')

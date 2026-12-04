@@ -74,10 +74,26 @@ class ReauthGrantPasskeyTest extends TestCase
             ->assertRedirect(route('member.config', ['category' => 'email']));
     }
 
+    public function test_options_are_refused_for_what_the_purpose_does_not_admit(): void
+    {
+        $theirs = Member::factory()->aiAccount(Member::factory()->create())->create();
+        $mine = Member::factory()->aiAccount($this->member)->create();
+        $this->logInMember($this->member);
+
+        $this->getJson('/member/reauth/passkey/options?purpose=ai-token&subject='.$theirs->getKey())->assertNotFound();
+        $this->getJson('/member/reauth/passkey/options?purpose=ai-token')->assertNotFound();
+        $this->getJson('/member/reauth/passkey/options?purpose=email-change&subject='.$mine->getKey())->assertNotFound();
+        $this->getJson('/member/reauth/passkey/options?purpose=ai-token&subject='.$mine->getKey())->assertOk();
+        $this->assertSame((string) $mine->getKey(), session(ReauthPasskeyController::GRANT_SLOT)['subject']);
+
+        $this->member->forceFill(['admin_granted_at' => now(), 'admin_generation' => 1])->save();
+        $this->getJson('/member/reauth/passkey/options?purpose=withdrawal')->assertNotFound();
+    }
+
     public function test_options_from_the_proof_slot_never_issue_a_grant_for_a_purpose_on_grants(): void
     {
         $this->logInMember($this->member);
-        $options = $this->ceremonyOptions('withdrawal');
+        $options = $this->ceremonyOptions('ai-account-delete');
         $this->withSession([ReauthPasskeyController::OPTIONS_SLOT => ['purpose' => 'email-change'] + session(ReauthPasskeyController::OPTIONS_SLOT)]);
 
         $this->verify($options)->assertUnprocessable();
@@ -99,13 +115,13 @@ class ReauthGrantPasskeyTest extends TestCase
     public function test_the_slot_answered_is_the_one_whose_challenge_was_signed(): void
     {
         $this->logInMember($this->member);
-        $proofOptions = $this->ceremonyOptions('withdrawal');
+        $proofOptions = $this->ceremonyOptions('ai-account-delete');
         $proofSlot = session(ReauthPasskeyController::OPTIONS_SLOT);
         $this->ceremonyOptions('email-change');
         // A request that began before the second options wrote the first slot back.
         $this->withSession([ReauthPasskeyController::OPTIONS_SLOT => $proofSlot]);
 
-        $this->verify($proofOptions)->assertOk()->assertJsonPath('purpose', 'withdrawal');
+        $this->verify($proofOptions)->assertOk()->assertJsonPath('purpose', 'ai-account-delete');
 
         $this->assertSame(0, ReauthGrant::count());
         $this->assertNull(session(ReauthPasskeyController::GRANT_SLOT));

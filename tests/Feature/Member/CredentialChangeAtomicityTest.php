@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Member;
 
+use App\Auth\Reauth\ReauthPurpose;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use Illuminate\Database\QueryException;
@@ -62,8 +63,10 @@ class CredentialChangeAtomicityTest extends TestCase
         [$owner, $aiAccount] = $this->memberWithFootholds();
         $this->failOnDelete($table, $whose === 'owner' ? $owner : $aiAccount);
 
-        $this->actingAs($owner)->post('/member/config/password', [
-            'current_password' => 'password',
+        $this->actingAs($owner);
+        $grant = $this->grantFor($owner, ReauthPurpose::PasswordChange);
+        $this->post('/member/config/password', [
+            'reauth_grant' => $grant,
             'password' => 'a-fresh-strong-password',
             'password_confirmation' => 'a-fresh-strong-password',
         ])->assertStatus(500);
@@ -72,10 +75,10 @@ class CredentialChangeAtomicityTest extends TestCase
         $this->assertSame(0, (int) $owner->fresh()->session_generation);
         $this->assertFalse(session()->has(Auth::guard('member')->generationKey()));
 
-        // Nothing committed, so the same old password goes through on the retry.
+        // Nothing committed, so the same grant goes through on the retry.
         $this->failing = false;
         $this->post('/member/config/password', [
-            'current_password' => 'password',
+            'reauth_grant' => $grant,
             'password' => 'a-fresh-strong-password',
             'password_confirmation' => 'a-fresh-strong-password',
         ])->assertRedirect();

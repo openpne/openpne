@@ -4,13 +4,13 @@ namespace App\Auth\Reauth;
 
 use App\Auth\AdminEntry;
 use App\Auth\ReauthWindow;
-use App\Features\AiAccount\AiTokenReauth;
 use App\Features\Member\MemberConfigCategory;
 use App\Features\Member\MfaSetupReauth;
 use App\Features\Member\PasskeyReauth;
 use App\Mcp\OAuth\ConnectionReauth;
 use App\Mcp\OAuth\ConsentReauth;
 use App\Models\Member;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * One case per step-up, so a proof given for one never opens another
@@ -45,7 +45,8 @@ enum ReauthPurpose: string
     public function grantSeconds(): ?int
     {
         return match ($this) {
-            self::EmailChange => 600,
+            self::EmailChange, self::PasswordChange => 600,
+            self::Withdrawal, self::AiToken => 300,
             default => null,
         };
     }
@@ -54,16 +55,22 @@ enum ReauthPurpose: string
     public function admits(Member $member, ?string $subject): bool
     {
         return match ($this) {
-            self::EmailChange => $subject === null,
+            self::EmailChange, self::PasswordChange => $subject === null,
+            // WithdrawalRequest's refusal, asked again before the check so it never issues a grant nothing can spend.
+            self::Withdrawal => $subject === null && (int) $member->getKey() !== 1 && ! $member->isAdministrator() && $member->withdrawal_started_at === null,
+            self::AiToken => ($account = self::aiAccount($subject)) !== null && Gate::forUser($member)->allows('manageAiAccount', $account),
             default => false,
         };
     }
 
     /** Where a Classic check returns to: fixed per purpose, never taken from the request. */
-    public function classicReturnUrl(): string
+    public function classicReturnUrl(?string $subject = null): string
     {
         return match ($this) {
             self::EmailChange => route('member.config', ['category' => 'email']),
+            self::PasswordChange => route('member.config', ['category' => 'password']),
+            self::Withdrawal => route('member.config', ['category' => 'withdrawal']),
+            self::AiToken => route('member.config.ai.show', ['member' => $subject]),
             default => route('member.config'),
         };
     }
@@ -73,25 +80,40 @@ enum ReauthPurpose: string
     {
         return match ($this) {
             self::EmailChange => MemberConfigCategory::Email,
+            self::PasswordChange => MemberConfigCategory::Password,
+            self::Withdrawal => MemberConfigCategory::Withdrawal,
+            self::AiToken => MemberConfigCategory::Ai,
             default => null,
         };
     }
 
     /** The Modern page whose dialog does this check. */
-    public function modernUrl(): string
+    public function modernUrl(?string $subject = null): string
     {
         return match ($this) {
             self::EmailChange => route('member.config.email.edit'),
+            self::PasswordChange => route('member.config.password.edit'),
+            self::Withdrawal => route('member.config.withdrawal.edit'),
+            self::AiToken => route('member.config.ai.show', ['member' => $subject]),
             default => route('member.config'),
         };
     }
 
-    public function confirmLead(): string
+    public function confirmLead(?string $subject = null): string
     {
         return match ($this) {
             self::EmailChange => __('Before you change your email address, we will confirm it is you.'),
+            self::PasswordChange => __('Before you change your password, we will confirm it is you.'),
+            self::Withdrawal => __('Before you withdraw, we will confirm it is you.'),
+            self::AiToken => __('Before you issue an access token for :name, we will confirm it is you.', ['name' => (string) self::aiAccount($subject)?->name]),
             default => __('Please confirm it is you.'),
         };
+    }
+
+    /** The AI account an ai-token subject names, read only in its canonical form so one account has one subject. */
+    private static function aiAccount(?string $subject): ?Member
+    {
+        return $subject !== null && preg_match('/^[1-9][0-9]{0,18}$/', $subject) === 1 ? Member::find((int) $subject) : null;
     }
 
     /** @return class-string<ReauthWindow>|null */
@@ -100,7 +122,6 @@ enum ReauthPurpose: string
         return match ($this) {
             self::MfaSetup => MfaSetupReauth::class,
             self::PasskeyAdd => PasskeyReauth::class,
-            self::AiToken => AiTokenReauth::class,
             self::OAuthConsent => ConsentReauth::class,
             self::OAuthConnectionRevoke => ConnectionReauth::class,
             default => null,
