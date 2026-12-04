@@ -19,7 +19,7 @@ final class GdImageProcessor implements ImageProcessor
     /** EXIF orientation => [clockwise degrees, then a horizontal flip], intervention/image's OrientModifier table. */
     private const ORIENTATIONS = [2 => [0, true], 3 => [180, false], 4 => [180, true], 5 => [90, true], 6 => [90, false], 7 => [270, true], 8 => [270, false]];
 
-    /** decodeAnimation off, so a decode allocates one frame whatever the source holds; an animated WebP libgd does not read at all. */
+    /** decodeAnimation off, so a decode allocates one frame whatever the source holds. */
     private readonly ImageManager $manager;
 
     public function __construct()
@@ -41,6 +41,11 @@ final class GdImageProcessor implements ImageProcessor
     public function process(string $bytes, string $mime, ImageSpec $spec): ProcessedImage
     {
         ImageSourceLimit::preflight($bytes, $this->intake());
+
+        // Refused by the app, not left to the decode: the libgd of PHP 8.6 reads an animated WebP's first frame where 8.5's reads none.
+        if (AnimationProbe::of($bytes, 'image/webp') === true) {
+            throw new ImageProcessingException('An animated WebP is not taken by the GD processor.');
+        }
 
         try {
             $image = $this->manager->decode($bytes);

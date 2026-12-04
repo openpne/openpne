@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\BannerImages\Schemas;
 
 use App\Filament\Resources\BannerImages\BannerImageResource;
+use App\Files\SniffedType;
 use App\Files\UploadLimit;
 use App\Models\BannerImage;
 use App\Support\OperatorLink;
@@ -58,7 +59,7 @@ class BannerImageForm
                     ->label(__('Image'))
                     ->image()
                 // Raster types only (no SVG), matching the avatar upload rules.
-                    ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
+                    ->acceptedFileTypes(SniffedType::withRawNames(['image/jpeg', 'image/png', 'image/gif', 'image/webp']))
                     ->maxSize(UploadLimit::kilobytes())
                     ->rules(["dimensions:max_width={$maxDimension},max_height={$maxDimension}"])
                     ->storeFiles(false)

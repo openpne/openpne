@@ -13,6 +13,7 @@ use App\Features\GroupTalk\GroupTalkNotifyDefault;
 use App\Features\Home\UnreadCounts;
 use App\Features\Notifications\NotificationCenterWindow;
 use App\Files\FileOwners;
+use App\Files\SniffedType;
 use App\Http\Middleware\PrefixSessionCookie;
 use App\Http\Middleware\StartSession;
 use App\LinkCard\InternalCardResolver;
@@ -89,6 +90,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Registered before any connection is made, so migrations get it too (docs/internals/runtime.md, "Row ids").
         Connection::resolverFor('sqlite', fn ($pdo, $database, $prefix, $config) => new SQLiteConnection($pdo, $database, $prefix, $config));
+        SniffedType::install();
 
         $this->app->singleton(TermService::class);
         // Rebinds the package singleton: app providers register after package ones.

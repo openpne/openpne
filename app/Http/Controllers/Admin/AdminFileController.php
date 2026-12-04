@@ -6,6 +6,7 @@ use App\Files\FileResponse;
 use App\Files\FileStorage;
 use App\Files\ImageIntake;
 use App\Files\ImageSourceLimit;
+use App\Files\SniffedType;
 use App\Http\Controllers\Controller;
 use App\Models\File;
 use Illuminate\Http\Request;
@@ -36,7 +37,7 @@ class AdminFileController extends Controller
 
         // Labelled by what the bytes are, not by `type` (the canonical's): a raster container the app
         // reads is inline, anything else an attachment, so a stored file is never a same-origin document.
-        $sniffed = (new \finfo(FILEINFO_MIME_TYPE))->buffer($head);
+        $sniffed = SniffedType::ofBytes($head);
         // The sidecar's list whatever the processor is, so a HEIC stored under it stays inline after a switch to GD.
         $raster = FileResponse::isRaster($file) && is_string($sniffed) && in_array($sniffed, ImageIntake::imgproxy()->mimes(), true);
         $inline = $raster && ! $request->boolean('download');

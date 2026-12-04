@@ -46,6 +46,21 @@ class GdImageProcessorContractTest extends ImageProcessorContractTestCase
         $this->processor()->process($this->fixture('heic-gps-orientation.heic'), 'image/jpeg', ImageSpec::canonical('jpg'));
     }
 
+    public function test_an_animated_webp_is_refused_whatever_it_is_labelled(): void
+    {
+        // Labelled as the canonical's type, as a row stored under the sidecar is; the GD contract keeps every PHP refusing it alike.
+        foreach (['image/webp', 'image/gif'] as $mime) {
+            try {
+                $this->processor()->process($this->fixture('webp-animated-3frames.webp'), $mime, ImageSpec::canonical('webp'));
+                $this->fail("An animated WebP labelled {$mime} was taken.");
+            } catch (ImageProcessingException $e) {
+                $this->assertStringContainsString('animated WebP', $e->getMessage());
+            }
+        }
+
+        $this->assertSame('image/webp', $this->processor()->process($this->fixture('webp-vp8x-meta.webp'), 'image/webp', ImageSpec::canonical('webp'))->mime);
+    }
+
     public function test_a_body_that_does_not_decode_fails_deterministically(): void
     {
         // A sound header over pixels that are not PNG data: past the preflight, refused by GD (libvips

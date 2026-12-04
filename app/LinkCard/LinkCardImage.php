@@ -6,6 +6,7 @@ namespace App\LinkCard;
 
 use App\Files\FileUploader;
 use App\Files\ImageProcessorUnavailableException;
+use App\Files\SniffedType;
 use App\Files\UploadLimit;
 use App\Models\File;
 use App\Outbound\OutboundException;
@@ -125,7 +126,7 @@ final class LinkCardImage
      */
     private function mediaTypeOf(string $bytes): ?string
     {
-        $mime = (new \finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
+        $mime = SniffedType::ofBytes($bytes);
 
         return is_string($mime) && isset(self::ACCEPTED[$mime]) ? $mime : null;
     }
