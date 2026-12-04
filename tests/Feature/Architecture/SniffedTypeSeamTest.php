@@ -7,7 +7,7 @@ namespace Tests\Feature\Architecture;
 use Symfony\Component\Finder\Finder;
 use Tests\TestCase;
 
-/** Pins how app/ reads a type off the bytes today, through App\Files\SniffedType; a vendor reading one inside a rule or a Storage call is not seen here. */
+/** Pins how app/ reads a type off the bytes, through App\Files\SniffedType; a vendor reading one inside a rule, a Storage call or a decoder is not seen here. */
 class SniffedTypeSeamTest extends TestCase
 {
     public function test_finfo_is_asked_only_by_sniffed_type(): void
