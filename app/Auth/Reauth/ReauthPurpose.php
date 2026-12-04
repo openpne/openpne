@@ -5,6 +5,7 @@ namespace App\Auth\Reauth;
 use App\Auth\AdminEntry;
 use App\Auth\ReauthWindow;
 use App\Features\AiAccount\AiTokenReauth;
+use App\Features\Member\MemberConfigCategory;
 use App\Features\Member\MfaSetupReauth;
 use App\Features\Member\PasskeyReauth;
 use App\Mcp\OAuth\ConnectionReauth;
@@ -64,6 +65,15 @@ enum ReauthPurpose: string
         return match ($this) {
             self::EmailChange => route('member.config', ['category' => 'email']),
             default => route('member.config'),
+        };
+    }
+
+    /** The settings category a Classic check is shown under, for the purposes started from one. */
+    public function configCategory(): ?MemberConfigCategory
+    {
+        return match ($this) {
+            self::EmailChange => MemberConfigCategory::Email,
+            default => null,
         };
     }
 

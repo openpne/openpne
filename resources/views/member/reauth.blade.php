@@ -11,6 +11,12 @@
     ];
 @endphp
 
+@if ($purpose->configCategory() !== null)
+    @section('sidemenu')
+        <x-member.config-sidemenu :current="$purpose->configCategory()" />
+    @endsection
+@endif
+
 @section('content')
     {{-- One method at a time, switched by plain links, so it works without JavaScript; the form posts
          only the identity check, and success returns to the purpose's own page. --}}

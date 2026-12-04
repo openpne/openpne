@@ -7,6 +7,7 @@ namespace Tests\Feature\Member;
 use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthCodeBudget;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Features\Member\MemberConfigCategory;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use App\Models\ReauthGrant;
@@ -73,6 +74,18 @@ class ReauthConfirmPageTest extends TestCase
             $link = 'method='.$method.'"';
             in_array($method, $alternatives, true) ? $response->assertSee($link, false) : $response->assertDontSee($link, false);
         }
+    }
+
+    public function test_the_check_sits_under_the_settings_menu_with_its_category_current(): void
+    {
+        $this->logInMember(Member::factory()->create());
+
+        $html = $this->get('/member/reauth/email-change')->assertOk()
+            ->assertSee(route('member.config', ['category' => 'password']), false)
+            ->getContent();
+
+        $this->assertSame(1, preg_match('/<li class="current">\s*(.*?)\s*<\/li>/s', (string) $html, $current));
+        $this->assertSame(e(MemberConfigCategory::Email->caption()), $current[1]);
     }
 
     public function test_with_codes_paused_and_none_left_the_page_says_why_there_is_no_method(): void
