@@ -16,17 +16,20 @@ class DeleteProfileOption
 
     public function __invoke(ProfileOption $option): void
     {
+        $connection = DB::connection();
         // MariaDB's `innodb_snapshot_isolation` refuses the rewrite of a row a save replaced after the read, which keepVisibilities() means to match nothing.
-        $isolation = DB::connection()->getDriverName() === 'sqlite' ? null : DB::selectOne("SHOW SESSION VARIABLES LIKE 'innodb_snapshot_isolation'")?->Value;
-        if ($isolation !== null) {
-            DB::statement('SET SESSION innodb_snapshot_isolation = OFF');
-        }
+        $isolation = in_array($connection->getDriverName(), ['mysql', 'mariadb'], true)
+            ? $connection->selectOne("SHOW SESSION VARIABLES WHERE Variable_name = 'innodb_snapshot_isolation'", [], false)?->Value
+            : null;
 
         try {
+            if ($isolation === 'ON') {
+                $connection->statement('SET SESSION innodb_snapshot_isolation = OFF');
+            }
             $this->delete($option);
         } finally {
-            if ($isolation !== null) {
-                DB::statement('SET SESSION innodb_snapshot_isolation = '.($isolation === 'ON' ? 'ON' : 'OFF'));
+            if ($isolation === 'ON') {
+                $connection->statement('SET SESSION innodb_snapshot_isolation = ON');
             }
         }
     }
