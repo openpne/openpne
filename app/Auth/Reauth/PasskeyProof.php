@@ -3,6 +3,7 @@
 namespace App\Auth\Reauth;
 
 use App\Models\Member;
+use App\Models\ReauthEnding;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -35,7 +36,7 @@ class PasskeyProof
 
     /**
      * True for exactly one request: the session is not locked, so parallel requests read the same
-     * proof and the cache's atomic add picks the winner. Inside a transaction the add rolls back with it.
+     * proof and the cache's atomic add picks the winner. The add rolls back with a transaction only on the database cache store over the same connection.
      */
     public static function consume(Session $session, Member $member, ReauthPurpose $purpose, ?string $subject = null): bool
     {
@@ -63,7 +64,14 @@ class PasskeyProof
 
         return $proof['member_id'] === $member->getKey() && $proof['purpose'] === $purpose->value
             && ($proof['subject'] ?? null) === $subject && ($proof['login'] ?? null) === self::login($session)
-            && hash_equals($purpose->binding($member), (string) ($proof['binding'] ?? '')) && $age >= 0 && $age <= self::TTL_SECONDS ? (string) $proof['nonce'] : null;
+            && hash_equals($purpose->binding($member), (string) ($proof['binding'] ?? '')) && $age >= 0 && $age <= self::TTL_SECONDS
+            && ! self::ended($proof['login'] ?? null) ? (string) $proof['nonce'] : null;
+    }
+
+    /** A locking read, so under the caller's member lock it sees a logout that committed after the caller's first plain read. */
+    private static function ended(mixed $login): bool
+    {
+        return is_string($login) && ReauthEnding::query()->whereKey($login)->sharedLock()->exists();
     }
 
     /** Null for a login made before logins carried an identifier, which then binds nothing beyond the member. */

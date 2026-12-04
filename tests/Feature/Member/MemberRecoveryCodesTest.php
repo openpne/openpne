@@ -250,7 +250,8 @@ class MemberRecoveryCodesTest extends TestCase
         $response = $this->get($this->recoveryPage($surface))->assertOk();
         if ($surface === 'classic') {
             $response->assertSee(__('Create recovery codes'))->assertSee('name="from" value="mfa"', false);
-            $this->get('/member/reauth/mfa-recovery-codes?from=mfa')->assertSee(__('Enter the next code your authenticator app shows.'));
+            $this->get('/member/reauth/mfa-recovery-codes?from=mfa')->assertSee(__('Enter the next code your authenticator app shows.'))
+                ->assertSee('method=totp&amp;from=mfa', false);
         } else {
             $response->assertInertia(fn (Assert $page) => $page
                 ->where('count', 0)->where('hasTotp', true)->where('hasPasskey', true)->where('arrivedFrom', 'mfa')

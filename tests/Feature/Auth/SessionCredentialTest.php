@@ -7,6 +7,7 @@ namespace Tests\Feature\Auth;
 use App\Auth\Reauth\ReauthProof;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\SessionCredential;
+use App\Features\AiAccount\Actions\DeleteAiAccount;
 use App\Features\AiAccount\Actions\IssueMcpToken;
 use App\Features\Member\Actions\ChangeMemberPassword;
 use App\Features\Member\Actions\ConfirmMemberMfa;
@@ -246,6 +247,18 @@ class SessionCredentialTest extends TestCase
             $member,
             fn (Session $session) => app(DeleteMemberPasskey::class)($member->fresh(), $passkeyId, ReauthProof::password('password', true, false, null, $code), $session),
             fn () => Passkey::count(),
+        );
+    }
+
+    public function test_deleting_an_ai_account(): void
+    {
+        $member = Member::factory()->create();
+        $ai = Member::factory()->aiAccount($member)->create();
+
+        $this->assertOnlyACurrentSessionGetsThrough(
+            $member,
+            fn (Session $session) => app(DeleteAiAccount::class)($member->fresh(), $ai, ReauthProof::password('password', false, false, null, null), $session),
+            fn () => Member::whereKey($ai->getKey())->exists(),
         );
     }
 

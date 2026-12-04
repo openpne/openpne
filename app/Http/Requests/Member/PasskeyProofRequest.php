@@ -21,7 +21,7 @@ class PasskeyProofRequest extends PasskeyVerificationRequest
      * The purpose and slot are the ones whose challenge the assertion signed, never this request's body
      * (docs/internals/security.md, "Grants"). A slot older than the controller's replay marker is refused, since nothing would stop its second use.
      *
-     * @return array{options: PublicKeyCredentialRequestOptions, purpose: ReauthPurpose, grant: bool, subject: ?string, member: ?int, login: ?string}
+     * @return array{options: PublicKeyCredentialRequestOptions, purpose: ReauthPurpose, grant: bool, subject: ?string, member: int, login: ?string}
      */
     public function ceremony(): array
     {
@@ -44,7 +44,7 @@ class PasskeyProofRequest extends PasskeyVerificationRequest
         ]);
     }
 
-    /** @return array{options: PublicKeyCredentialRequestOptions, purpose: ReauthPurpose, grant: bool, subject: ?string, member: ?int, login: ?string}|null */
+    /** @return array{options: PublicKeyCredentialRequestOptions, purpose: ReauthPurpose, grant: bool, subject: ?string, member: int, login: ?string}|null */
     private function readSlot(mixed $slot, bool $grant): ?array
     {
         if (! is_array($slot) || ! is_string($slot['options'] ?? null) || ! is_int($slot['at'] ?? null)) {
@@ -53,8 +53,8 @@ class PasskeyProofRequest extends PasskeyVerificationRequest
 
         $purpose = is_string($slot['purpose'] ?? null) ? ReauthPurpose::tryFrom($slot['purpose']) : null;
         $age = now()->getTimestamp() - $slot['at'];
-        $shaped = ! $grant || (($slot['v'] ?? null) === ReauthPasskeyController::GRANT_SHAPE
-            && array_key_exists('subject', $slot) && is_int($slot['member'] ?? null) && array_key_exists('login', $slot));
+        $shaped = ($slot['v'] ?? null) === ReauthPasskeyController::SLOT_SHAPE
+            && array_key_exists('subject', $slot) && is_int($slot['member'] ?? null) && array_key_exists('login', $slot);
 
         if ($purpose === null || $age < 0 || $age > ReauthPasskeyController::CEREMONY_SECONDS || ! $shaped) {
             return null;
@@ -65,8 +65,8 @@ class PasskeyProofRequest extends PasskeyVerificationRequest
             'purpose' => $purpose,
             'grant' => $grant,
             'subject' => is_string($slot['subject'] ?? null) ? $slot['subject'] : null,
-            'member' => $grant ? $slot['member'] : null,
-            'login' => $grant && is_string($slot['login']) ? $slot['login'] : null,
+            'member' => $slot['member'],
+            'login' => is_string($slot['login']) ? $slot['login'] : null,
         ];
     }
 }

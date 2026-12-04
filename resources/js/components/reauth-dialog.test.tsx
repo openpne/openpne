@@ -304,7 +304,7 @@ type VisitOptions = {
 
 function openAction(state: ReauthState, purpose: 'passkey-remove' | 'mfa-recovery-codes', subject?: string) {
     const onOpenChange = vi.fn();
-    renderWithProviders(
+    const view = renderWithProviders(
         <ReauthDialog
             open
             onOpenChange={onOpenChange}
@@ -316,7 +316,7 @@ function openAction(state: ReauthState, purpose: 'passkey-remove' | 'mfa-recover
         />,
     );
 
-    return onOpenChange;
+    return Object.assign(onOpenChange, { unmount: view.unmount });
 }
 
 function lastVisit(): [string, VisitOptions] {
@@ -357,6 +357,30 @@ test('a target gone before the check says so and reloads the page on closing', a
     expect(inertia.reload).toHaveBeenCalledOnce();
 });
 
+test('a target gone with its page goes where the page says on closing', async () => {
+    renderWithProviders(
+        <ReauthDialog
+            open
+            onOpenChange={() => {}}
+            purpose="ai-account-delete"
+            subject="9"
+            lead="You are deleting Helper."
+            state={PASSWORD_ONLY}
+            action={{ url: '/member/config/ai/9/delete', method: 'post' }}
+            goneHref="/member/config/ai"
+        />,
+    );
+
+    await submitPassword();
+    act(() => {
+        lastVisit()[1].onHttpException({ status: 404 });
+    });
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+
+    expect(inertia.reload).not.toHaveBeenCalled();
+    expect(inertia.visit).toHaveBeenLastCalledWith('/member/config/ai');
+});
+
 test('a passkey proof for one target is asked for with that target, then the operation is sent', async () => {
     let asked: unknown = null;
     env.verify = async (options) => {
@@ -385,4 +409,26 @@ test('new recovery codes take the authenticator code beside the passkey and neve
     expect(screen.getByLabelText('Password')).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Authenticator app code' })).toBeTruthy();
     expect(screen.queryByLabelText('Recovery code')).toBeNull();
+});
+
+test.each(['closed', 'left'])('a passkey that confirms after the dialog was %s sends no operation', async (how) => {
+    let finish: (value: unknown) => void = () => {};
+    env.verify = () =>
+        new Promise((resolve) => {
+            finish = resolve;
+        });
+    const dialog = openAction({ ...PASSWORD_ONLY, passkey: true }, 'passkey-remove', '7');
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm with a passkey' }));
+    });
+
+    if (how === 'closed') {
+        fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+        expect(dialog).toHaveBeenCalledWith(false);
+    } else {
+        dialog.unmount();
+    }
+    await act(async () => finish({ purpose: 'passkey-remove' }));
+
+    expect(inertia.visit).not.toHaveBeenCalled();
 });

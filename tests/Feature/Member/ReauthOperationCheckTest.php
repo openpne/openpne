@@ -6,14 +6,17 @@ namespace Tests\Feature\Member;
 
 use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthCodeBudget;
+use App\Auth\Reauth\ReauthLogin;
 use App\Auth\Reauth\ReauthProof;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\Reauth\ReauthTargetGone;
 use App\Features\AiAccount\Actions\DeleteAiAccount;
 use App\Features\Member\Actions\DeleteMemberPasskey;
+use App\Features\Member\ReauthPasskeyController;
 use App\Models\Member;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -174,7 +177,7 @@ class ReauthOperationCheckTest extends TestCase
 
         $this->assertNull(app(DeleteMemberPasskey::class)($owner, $id, ReauthProof::password('password', true, true, null, $codes[0]), app('session.store')));
 
-        // A TOTP code's replay mark sits in the cache, which the transaction's rollback does not undo.
+        // A TOTP code's replay mark sits in the test's array cache, which no transaction rolls back.
         $otp = $this->otp($owner);
         $aiAccount->forceFill(['withdrawal_started_at' => now()])->save();
         try {
@@ -281,5 +284,62 @@ class ReauthOperationCheckTest extends TestCase
         $this->get('/member/reauth/mfa-recovery-codes')->assertOk()
             ->assertSee(__('New recovery codes need an authenticator app code, which is paused after too many wrong ones. Try again tomorrow.'))
             ->assertDontSee('data-passkey-act', false);
+    }
+
+    /** A session written back after its logout keeps the login, which the ending still marks as over. */
+    public function test_a_passkey_proof_from_a_login_that_has_ended_is_not_spent(): void
+    {
+        $member = Member::factory()->create();
+        $passkey = $this->passkey($member);
+        $this->logInMember($member);
+        $session = app('session.store');
+        PasskeyProof::issue($session, $member, ReauthPurpose::PasskeyRemove, (string) $passkey->getKey());
+        $guard = Auth::guard('member');
+        ReauthLogin::end((int) $member->getKey(), (string) ReauthLogin::identifier($session), $session->get($guard->signedInAtKey()));
+
+        $this->delete("/member/config/passkeys/{$passkey->getKey()}")->assertSessionHasErrors('current_password');
+
+        $this->assertTrue($passkey->exists());
+        $this->assertFalse(PasskeyProof::stands($session, $member, ReauthPurpose::PasskeyRemove, (string) $passkey->getKey()));
+    }
+
+    public function test_a_passkey_proof_from_a_login_since_replaced_is_not_spent(): void
+    {
+        $member = Member::factory()->create();
+        $passkey = $this->passkey($member);
+        $this->logInMember($member);
+        $session = app('session.store');
+        PasskeyProof::issue($session, $member, ReauthPurpose::PasskeyRemove, (string) $passkey->getKey());
+        $session->put(Auth::guard('member')->loginKeyName(), 'a-later-login');
+
+        $this->delete("/member/config/passkeys/{$passkey->getKey()}")->assertSessionHasErrors('current_password');
+
+        $this->assertTrue($passkey->exists());
+    }
+
+    public function test_someone_elses_ai_account_is_named_nowhere_and_starts_no_ceremony(): void
+    {
+        $member = Member::factory()->create();
+        $this->passkey($member);
+        $theirs = Member::factory()->aiAccount()->create(['name' => 'Their helper']);
+        $this->logInMember($member);
+
+        $this->get("/member/reauth/ai-account-delete?subject={$theirs->getKey()}")->assertNotFound()->assertDontSee('Their helper');
+        $this->getJson("/member/reauth/passkey/options?purpose=ai-account-delete&subject={$theirs->getKey()}")->assertNotFound();
+
+        $this->assertFalse(session()->has(ReauthPasskeyController::OPTIONS_SLOT));
+    }
+
+    public function test_both_classic_passkey_removal_forms_send_a_delete(): void
+    {
+        $member = Member::factory()->create();
+        $passkey = $this->passkey($member);
+        $this->recoveryCodes($member);
+        $this->logInMember($member);
+
+        foreach (['passkey', 'recovery'] as $method) {
+            $this->get("/member/reauth/passkey-remove?subject={$passkey->getKey()}&method={$method}")->assertOk()
+                ->assertSee('<input type="hidden" name="_method" value="DELETE">', false);
+        }
     }
 }

@@ -206,8 +206,8 @@ path and the member password rule and a raw password check out of every other fi
   failing closed on a difference. Both are compared: whether a second factor is held and whether
   it is TOTP, since each changes what the proof must contain.
 - **A TOTP code is verified once per request**, since the replay cache refuses a second check. An
-  operation that changes the factor itself verifies the proof inside the lock it mutates under;
-  every other operation is verified by the seam before its controller runs.
+  operation that changes the factor itself, or acts on one target, verifies the proof inside the
+  lock it mutates under; every other operation is verified by the seam before its controller runs.
 - **Starting a TOTP set-up, or confirming one after its window lapsed, asks for the second factor
   too**, or a passkey holder's session and password alone would add a factor. The code a
   confirmation sends is the pending factor's own and never counts as the step-up's.
@@ -262,10 +262,13 @@ transaction.
   sign-in time, and a guard without `absolute_lifetime` is judged by the member session's. A session
   signed in before logins carried an identifier signs in again at the identity check.
 - **The passkey ceremony for a grant** keeps its options in `ReauthPasskeyController::GRANT_SLOT`,
-  versioned and carrying the subject, the member and the login that began it; the verify request
-  takes the slot whose challenge the assertion answers, and a slot from a login since replaced in
-  the session answers for nothing. Options from the proof slot are refused for a purpose on grants,
-  so a challenge issued before the purpose moved never issues one.
+  the proof's in `OPTIONS_SLOT`, both versioned and carrying the subject, the member and the login
+  that began it; the verify request takes the slot whose challenge the assertion answers, and a slot
+  from a login since replaced in the session answers for nothing. A ceremony for a grant or for a
+  purpose whose check runs the operation signs in again when the login carries no identifier, and
+  the latter is answered as gone, before the assertion is verified, when its target went after the
+  options. Options from the proof slot are refused for a purpose on grants, so a challenge issued
+  before the purpose moved never issues one.
 - **Limiters**: the identity check counts on `member-reauth`; the saves count on limiters of their
   own (`member-credential-write`, `email-change`, `ai-manage`), so one change does not spend the step-up
   budget twice.
@@ -279,8 +282,8 @@ at once.
 - **The purpose is fixed when the challenge is issued**, stored beside it in a session key the login
   ceremony never writes; the verify request cannot name another.
 - **A verified assertion leaves a proof in the session** (`PasskeyProof`), accepted for that member,
-  login and purpose for a short while, and for the target of a purpose that takes one; that
-  purpose's Action spends it once it found the target. A purpose may bind it to more (`ReauthPurpose::binding()`): the
+  login and purpose for a short while, as long as that login has no `reauth_endings` row, and for the
+  target of a purpose that takes one; that purpose's Action spends it once it found the target. A purpose may bind it to more (`ReauthPurpose::binding()`): the
   admin panel's entry binds the role generation and the password hash.
 - **A proof opens one request.** The session is not locked, so parallel requests read the same
   proof; the one whose `Cache::add` of the nonce succeeds passes. The challenge is spent the same

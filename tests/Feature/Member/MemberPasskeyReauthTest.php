@@ -70,7 +70,7 @@ class MemberPasskeyReauthTest extends TestCase
         $member = Member::factory()->create();
         $authenticator = $this->registeredPasskey($member);
         [$ai, $other] = Member::factory()->aiAccount($member)->count(2)->create();
-        $this->actingAs($member, 'member');
+        $this->logInMember($member);
         $subject = (string) $ai->getKey();
 
         $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($this->ceremonyOptions('ai-account-delete', $subject)), 'purpose' => 'passkey-remove', 'subject' => (string) $other->getKey()])
@@ -92,7 +92,7 @@ class MemberPasskeyReauthTest extends TestCase
     {
         $member = Member::factory()->create();
         $authenticator = $this->registeredPasskey($member);
-        $this->actingAs($member, 'member');
+        $this->logInMember($member);
         $options = $this->ceremonyOptions('mfa-recovery-codes');
 
         $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($options)])->assertOk();
@@ -105,7 +105,7 @@ class MemberPasskeyReauthTest extends TestCase
     {
         $member = Member::factory()->create();
         $authenticator = $this->registeredPasskey($member);
-        $this->actingAs($member, 'member');
+        $this->logInMember($member);
         $options = $this->ceremonyOptions('mfa-recovery-codes');
         $slot = session(ReauthPasskeyController::OPTIONS_SLOT);
 
@@ -122,7 +122,7 @@ class MemberPasskeyReauthTest extends TestCase
         $member = Member::factory()->create();
         $this->registeredPasskey($member);
         $theirs = $this->registeredPasskey(Member::factory()->create());
-        $this->actingAs($member, 'member');
+        $this->logInMember($member);
 
         $this->postJson('/member/reauth/passkey', ['credential' => $theirs->assert($this->ceremonyOptions('mfa-recovery-codes'))])
             ->assertUnprocessable();
@@ -137,7 +137,7 @@ class MemberPasskeyReauthTest extends TestCase
         $member = Member::factory()->create();
         $authenticator = $this->registeredPasskey($member);
         $authenticator->userVerified = false;
-        $this->actingAs($member, 'member');
+        $this->logInMember($member);
 
         $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($this->ceremonyOptions('mfa-recovery-codes'))])
             ->assertUnprocessable();
@@ -272,7 +272,7 @@ class MemberPasskeyReauthTest extends TestCase
         $this->freezeSecond();
         $member = Member::factory()->create();
         $authenticator = $this->registeredPasskey($member);
-        $this->actingAs($member, 'member');
+        $this->logInMember($member);
         $options = $this->ceremonyOptions('mfa-recovery-codes');
         $slot = session(ReauthPasskeyController::OPTIONS_SLOT);
 
@@ -366,5 +366,50 @@ class MemberPasskeyReauthTest extends TestCase
         }
 
         $this->postJson('/member/reauth/passkey', [])->assertTooManyRequests();
+    }
+
+    public function test_an_operation_ceremony_begun_under_a_login_since_replaced_proves_nothing(): void
+    {
+        $member = Member::factory()->create();
+        $authenticator = $this->registeredPasskey($member);
+        $this->logInMember($member);
+        $options = $this->ceremonyOptions('mfa-recovery-codes');
+        $this->logInMember($member);
+
+        $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($options)])->assertUnprocessable();
+
+        $this->assertNull(session(PasskeyProof::SLOT));
+        $this->assertNull(Passkey::where('credential_id', $authenticator->credentialId())->value('last_used_at'));
+    }
+
+    public function test_an_operation_ceremony_from_a_login_without_an_identifier_signs_in_again_before_verifying(): void
+    {
+        $member = Member::factory()->create();
+        $authenticator = $this->registeredPasskey($member);
+        $this->actingAs($member, 'member');
+
+        $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($this->ceremonyOptions('mfa-recovery-codes'))])
+            ->assertUnauthorized()->assertJsonPath('reason', 'relogin');
+
+        $this->assertGuest('member');
+        $this->assertNull(Passkey::where('credential_id', $authenticator->credentialId())->value('last_used_at'));
+    }
+
+    public function test_a_target_gone_after_the_options_is_answered_before_the_assertion_is_verified(): void
+    {
+        $member = Member::factory()->create();
+        $authenticator = $this->registeredPasskey($member);
+        $this->registeredPasskey($member);
+        $other = $member->passkeys()->latest('id')->firstOrFail();
+        $this->logInMember($member);
+        $options = $this->ceremonyOptions('passkey-remove', (string) $other->getKey());
+        $other->delete();
+
+        $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($options)])->assertNotFound();
+
+        $this->assertNull(session(PasskeyProof::SLOT));
+        $this->assertNull(Passkey::where('credential_id', $authenticator->credentialId())->value('last_used_at'));
+        $this->assertSame([], $this->securityRecords('passkey.verified'));
+        $this->assertSame([], $this->securityRecords('passkey.failed'));
     }
 }

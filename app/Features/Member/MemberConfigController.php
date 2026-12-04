@@ -376,7 +376,7 @@ class MemberConfigController extends Controller
         return $request->hasHeader('X-Inertia') ? Inertia::location($target) : redirect($target);
     }
 
-    /** Ending a connection asks for no identity check; the route's CSRF check and budget, the ownership test and the log remain. */
+    /** Ending a connection asks for no identity check, since ending one opens nothing. */
     public function destroyConnection(Request $request, string $client, int $subject): RedirectResponse
     {
         $viewer = $this->viewer();

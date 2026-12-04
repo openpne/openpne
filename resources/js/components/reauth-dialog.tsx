@@ -41,8 +41,9 @@ interface Props {
     onConfirmed?: (grant: ReauthGrant) => void;
     /** For a purpose with no grant, which `onConfirmed` is then not called for. */
     action?: ReauthAction;
-    /** Replaces the authenticator code field's help. */
     codeHelp?: string;
+    /** Where closing goes once the target was found gone, for a page that went with it; the page reloads otherwise. */
+    goneHref?: string;
     /** Where focus goes on closing when the button that opened the dialog is gone, as a confirmed check replaces it with the form. */
     focusAfter?: RefObject<HTMLElement | null>;
 }
@@ -56,7 +57,7 @@ const EMPTY: Record<FieldName, string> = { current_password: '', code: '', recov
 const RELOGIN_URL = '/login';
 
 /** One method at a time, the strongest this device can use first (docs/internals/security.md, "Grants"). */
-export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state, notice, onConfirmed, action, codeHelp, focusAfter }: Props) {
+export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state, notice, onConfirmed, action, codeHelp, goneHref, focusAfter }: Props) {
     const t = useT();
     const supported = useMemo(() => Passkeys.isSupported(), []);
     const usable = usableMethods(state, supported, purpose);
@@ -68,12 +69,12 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
     // Opened by a press rather than a Radix trigger, which is the only place Radix returns focus to on close.
     const opener = useRef<HTMLElement | null>(null);
     const [busy, setBusy] = useState(false);
-    // A check still on its way when the dialog opens again answers the earlier opening, not this one.
+    // Moved on by every close, opening and unmount, so a check still on its way (a passkey confirmed late) sends no operation.
     const opening = useRef(0);
 
     useEffect(() => {
+        opening.current += 1;
         if (open) {
-            opening.current += 1;
             setView(usable[0] ?? 'none');
             setFields(EMPTY);
             setErrors({});
@@ -82,6 +83,13 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
         // Reset only on opening: `usable` is rebuilt every render.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open]);
+
+    useEffect(
+        () => () => {
+            opening.current += 1;
+        },
+        [],
+    );
 
     const confirmed = (body: { grant: string; expiresIn: number }) => {
         onConfirmed?.({ id: body.grant, expiresAt: Date.now() + body.expiresIn * 1000 });
@@ -145,8 +153,15 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
 
     // However it closes, a dialog that found its target gone leaves the page showing what is left.
     const changeOpen = (next: boolean) => {
+        if (!next) {
+            opening.current += 1;
+        }
         if (!next && view === 'gone') {
-            router.reload();
+            if (goneHref === undefined) {
+                router.reload();
+            } else {
+                router.visit(goneHref);
+            }
         }
         onOpenChange(next);
     };

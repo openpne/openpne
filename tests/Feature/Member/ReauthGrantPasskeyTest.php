@@ -59,7 +59,7 @@ class ReauthGrantPasskeyTest extends TestCase
         $this->logInMember($this->member);
         $options = $this->ceremonyOptions('email-change');
         $this->assertNull(session(ReauthPasskeyController::OPTIONS_SLOT));
-        $this->assertSame(ReauthPasskeyController::GRANT_SHAPE, session(ReauthPasskeyController::GRANT_SLOT.'.v'));
+        $this->assertSame(ReauthPasskeyController::SLOT_SHAPE, session(ReauthPasskeyController::GRANT_SLOT.'.v'));
         $id = str_repeat('a', 40);
         $login = ReauthLogin::identifier(session()->driver());
 
@@ -106,7 +106,7 @@ class ReauthGrantPasskeyTest extends TestCase
     {
         $this->logInMember($this->member);
         $options = $this->ceremonyOptions('email-change');
-        $this->withSession([ReauthPasskeyController::GRANT_SLOT => ['v' => ReauthPasskeyController::GRANT_SHAPE + 1] + session(ReauthPasskeyController::GRANT_SLOT)]);
+        $this->withSession([ReauthPasskeyController::GRANT_SLOT => ['v' => ReauthPasskeyController::SLOT_SHAPE + 1] + session(ReauthPasskeyController::GRANT_SLOT)]);
 
         $this->verify($options)->assertUnprocessable();
         $this->assertSame(0, ReauthGrant::count());

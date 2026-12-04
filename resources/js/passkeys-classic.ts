@@ -106,6 +106,13 @@ function bindGrant(button: HTMLButtonElement): void {
 /** A check that runs the operation: the proof the ceremony leaves is spent by submitting the button's form. */
 function bindAct(button: HTMLButtonElement): void {
     const routes = { options: button.dataset.optionsUrl ?? '', submit: button.dataset.submitUrl ?? '' };
+    // Enter in the code beside the passkey would send the form with no proof; `form.submit()` below fires no submit event.
+    button.form?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (!button.disabled) {
+            button.click();
+        }
+    });
 
     button.addEventListener('click', async () => {
         report(button, '');

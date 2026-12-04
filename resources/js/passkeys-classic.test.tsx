@@ -72,3 +72,17 @@ test('a target gone while the page was open reloads it instead of submitting', a
     expect(reload).toHaveBeenCalledOnce();
     expect(submit).not.toHaveBeenCalled();
 });
+
+test('enter in the code beside the passkey starts the passkey instead of sending the form bare', async () => {
+    const form = await boot(true);
+    const submit = vi.spyOn(form, 'submit').mockImplementation(() => {});
+    passkeys.verify.mockResolvedValueOnce({});
+
+    const event = new Event('submit', { cancelable: true });
+    form.dispatchEvent(event);
+    await settle();
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(passkeys.verify).toHaveBeenCalledOnce();
+    expect(submit).toHaveBeenCalledOnce();
+});

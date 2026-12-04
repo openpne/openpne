@@ -563,6 +563,7 @@ export default function AiAccountShow() {
                     lead={t('You are deleting :name. This cannot be undone.', { name: account.name })}
                     state={reauth}
                     action={{ url: `/member/config/ai/${account.id}/delete`, method: 'post' }}
+                    goneHref="/member/config/ai"
                 />
             </Panel>
         </>

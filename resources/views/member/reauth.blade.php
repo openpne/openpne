@@ -143,7 +143,7 @@
         @if ($alternatives !== [])
             <p>{{ __('Confirm another way') }}:
                 @foreach ($alternatives as $alternative)
-                    <a href="{{ route('member.reauth.show', ['purpose' => $purpose->value, 'method' => $alternative, 'subject' => $subject]) }}">{{ $methodLabels[$alternative] }}</a>@if (! $loop->last) | @endif
+                    <a href="{{ route('member.reauth.show', ['purpose' => $purpose->value, 'method' => $alternative, 'subject' => $subject, 'from' => $from]) }}">{{ $methodLabels[$alternative] }}</a>@if (! $loop->last) | @endif
                 @endforeach
             </p>
         @elseif ($method === 'passkey')
