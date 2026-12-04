@@ -48,6 +48,14 @@ class ReauthCodeBudget
         ]);
     }
 
+    /** Whether the member's authenticator codes are paused, so an identity check offers another method. */
+    public function paused(Member $member): bool
+    {
+        $failures = Cache::get(self::pauseKey($member));
+
+        return is_int($failures) && $failures > self::MAX_CONSECUTIVE;
+    }
+
     public function clear(Member $member): void
     {
         Cache::forget(self::pauseKey($member));

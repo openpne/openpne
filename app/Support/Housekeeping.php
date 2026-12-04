@@ -6,6 +6,8 @@ namespace App\Support;
 
 use App\Models\AdminRoleInvite;
 use App\Models\EmailChangeRequest;
+use App\Models\ReauthEnding;
+use App\Models\ReauthGrant;
 use App\Models\RegistrationToken;
 
 /**
@@ -16,7 +18,7 @@ use App\Models\RegistrationToken;
 class Housekeeping
 {
     /** The scheduler's daily `model:prune` sweeps the same list. */
-    public const PRUNED = [RegistrationToken::class, EmailChangeRequest::class, AdminRoleInvite::class];
+    public const PRUNED = [RegistrationToken::class, EmailChangeRequest::class, AdminRoleInvite::class, ReauthGrant::class, ReauthEnding::class];
 
     /** @return int rows pruned */
     public function run(): int

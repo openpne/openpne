@@ -39,7 +39,7 @@ class MemberReauthCodeBudgetTest extends TestCase
         app(EnableTwoFactorAuthentication::class)($member, force: true);
         $member->forceFill(['two_factor_confirmed_at' => now()])->save();
         $this->member = $member->fresh();
-        $this->actingAs($this->member, 'member');
+        $this->logInMember($this->member);
         $this->useSession(str_repeat('a', 40));
     }
 
@@ -119,7 +119,7 @@ class MemberReauthCodeBudgetTest extends TestCase
     {
         $this->wrongCodes(3);
         $this->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => '000000'])->assertSessionHasErrors('code');
-        $this->post('/member/config/email', ['new_email' => 'new@example.com', 'current_password' => 'password', 'code' => '000000'])->assertSessionHasErrors('code');
+        $this->post('/member/reauth/email-change', ['current_password' => 'password', 'code' => '000000'])->assertSessionHasErrors('code');
 
         $this->post('/member/config/mfa/disable', ['current_password' => 'password', 'code' => $this->otp()])
             ->assertSessionHasErrors(['code' => __('Too many authenticator app codes were tried. Please wait a minute and try again.')]);
@@ -155,7 +155,7 @@ class MemberReauthCodeBudgetTest extends TestCase
     {
         $this->wrongCodes(ReauthCodeBudget::MAX_CONSECUTIVE + 1, secondsApart: 13);
 
-        $this->post('/member/config/email', ['new_email' => 'new@example.com', 'current_password' => 'password', 'recovery_code' => $this->member->recoveryCodes()[0]])
+        $this->post('/member/reauth/email-change', ['current_password' => 'password', 'recovery_code' => $this->member->recoveryCodes()[0]])
             ->assertSessionHasNoErrors();
 
         PasskeyProof::issue(app('session.store'), $this->member, ReauthPurpose::MfaDisable);
@@ -190,13 +190,13 @@ class MemberReauthCodeBudgetTest extends TestCase
         $this->wrongCodes(60, secondsApart: 13);
 
         $this->travel(61)->seconds();
-        $this->post('/member/config/email', ['new_email' => 'new@example.com', 'current_password' => 'password', 'code' => $this->otp()])
+        $this->post('/member/reauth/email-change', ['current_password' => 'password', 'code' => $this->otp()])
             ->assertSessionHasNoErrors();
 
         $this->wrongCodes(60, secondsApart: 13);
 
         $this->travel(61)->seconds();
-        $this->post('/member/config/email', ['new_email' => 'newer@example.com', 'current_password' => 'password', 'code' => $this->otp()])
+        $this->post('/member/reauth/email-change', ['current_password' => 'password', 'code' => $this->otp()])
             ->assertSessionHasNoErrors();
         Notification::assertNotSentTo($this->member, MfaCodesPausedNotification::class);
     }

@@ -37,6 +37,53 @@ enum ReauthPurpose: string
         return $this === self::AdminEntry ? AdminEntry::binding($member) : '';
     }
 
+    /**
+     * Seconds a grant lasts, for the purposes whose check issues one (docs/internals/security.md,
+     * "Grants"); null where the proof still rides on the operation's own request.
+     */
+    public function grantSeconds(): ?int
+    {
+        return match ($this) {
+            self::EmailChange => 600,
+            default => null,
+        };
+    }
+
+    /** Passed where a grant is offered, issued and claimed, so a check never outlives the purpose's own gate. */
+    public function admits(Member $member, ?string $subject): bool
+    {
+        return match ($this) {
+            self::EmailChange => $subject === null,
+            default => false,
+        };
+    }
+
+    /** Where a Classic check returns to: fixed per purpose, never taken from the request. */
+    public function classicReturnUrl(): string
+    {
+        return match ($this) {
+            self::EmailChange => route('member.config', ['category' => 'email']),
+            default => route('member.config'),
+        };
+    }
+
+    /** The Modern page whose dialog does this check. */
+    public function modernUrl(): string
+    {
+        return match ($this) {
+            self::EmailChange => route('member.config.email.edit'),
+            default => route('member.config'),
+        };
+    }
+
+    public function confirmLead(): string
+    {
+        return match ($this) {
+            self::EmailChange => __('Before you change your email address, we will confirm it is you.'),
+            default => __('Please confirm it is you.'),
+        };
+    }
+
     /** @return class-string<ReauthWindow>|null */
     public function window(): ?string
     {

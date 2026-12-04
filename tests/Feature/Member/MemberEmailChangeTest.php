@@ -2,12 +2,12 @@
 
 namespace Tests\Feature\Member;
 
-use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Features\Member\Actions\ConfirmEmailChange;
 use App\Features\Member\Actions\RequestEmailChange;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
+use App\Models\ReauthGrant;
 use App\Notifications\Member\EmailChangeConfirmationNotification;
 use App\Notifications\Member\EmailChangeNoticeNotification;
 use Illuminate\Contracts\Session\Session;
@@ -25,7 +25,7 @@ class MemberEmailChangeTest extends TestCase
 
     public function test_a_guest_cannot_request_an_email_change(): void
     {
-        $this->post('/member/config/email', ['current_password' => 'password', 'new_email' => 'new@example.com'])
+        $this->post('/member/config/email', ['reauth_grant' => str_repeat('a', 40), 'new_email' => 'new@example.com'])
             ->assertRedirect('/login');
     }
 
@@ -37,7 +37,7 @@ class MemberEmailChangeTest extends TestCase
         $old = $member->email;
 
         $this->actingAs($member)->post('/member/config/email', [
-            'current_password' => 'password',
+            'reauth_grant' => $this->grantFor($member, ReauthPurpose::EmailChange),
             'new_email' => 'new@example.com',
         ])->assertRedirect(route('member.config', ['category' => 'email']));
 
@@ -86,7 +86,7 @@ class MemberEmailChangeTest extends TestCase
             /** @param  array<string, mixed>  $change */
             public function __construct(private readonly array $change) {}
 
-            public function __invoke(Member $member, string $newEmail, Session $session): void
+            public function __invoke(Member $member, string $newEmail, Session $session, ?string $grant): void
             {
                 $values = $this->change;
                 if (isset($values['password'])) {
@@ -94,12 +94,12 @@ class MemberEmailChangeTest extends TestCase
                 }
                 Member::whereKey($member->getKey())->update($values);
 
-                parent::__invoke($member, $newEmail, $session);
+                parent::__invoke($member, $newEmail, $session, $grant);
             }
         });
 
         $this->actingAs($member)->post('/member/config/email', [
-            'current_password' => 'password',
+            'reauth_grant' => $this->grantFor($member, ReauthPurpose::EmailChange),
             'new_email' => 'new@example.com',
         ])->assertRedirect(route('login'));
 
@@ -108,7 +108,7 @@ class MemberEmailChangeTest extends TestCase
         Notification::assertNothingSent();
     }
 
-    public function test_a_request_with_the_new_password_after_a_change_is_stored(): void
+    public function test_a_grant_issued_after_a_password_change_is_spent(): void
     {
         Notification::fake();
         $member = Member::factory()->create();
@@ -119,14 +119,14 @@ class MemberEmailChangeTest extends TestCase
         ])->assertRedirect();
 
         $this->post('/member/config/email', [
-            'current_password' => 'a-fresh-strong-password',
+            'reauth_grant' => $this->grantFor($member->fresh(), ReauthPurpose::EmailChange),
             'new_email' => 'new@example.com',
         ])->assertRedirect(route('member.config', ['category' => 'email']));
 
         $this->assertDatabaseHas('email_change_requests', ['member_id' => $member->id, 'new_email' => 'new@example.com']);
     }
 
-    public function test_a_passwordless_member_requests_after_a_passkey_proof(): void
+    public function test_a_passwordless_member_requests_on_a_grant(): void
     {
         Notification::fake();
         $member = Member::factory()->create();
@@ -134,8 +134,7 @@ class MemberEmailChangeTest extends TestCase
         $member = $member->fresh();
 
         $this->actingAs($member);
-        PasskeyProof::issue(app('session.store'), $member, ReauthPurpose::EmailChange);
-        $this->post('/member/config/email', ['new_email' => 'new@example.com'])
+        $this->post('/member/config/email', ['reauth_grant' => $this->grantFor($member, ReauthPurpose::EmailChange), 'new_email' => 'new@example.com'])
             ->assertRedirect(route('member.config', ['category' => 'email']));
 
         $this->assertDatabaseHas('email_change_requests', ['member_id' => $member->id, 'new_email' => 'new@example.com']);
@@ -151,17 +150,16 @@ class MemberEmailChangeTest extends TestCase
         $member = $member->fresh();
         $this->app->bind(RequestEmailChange::class, fn () => new class extends RequestEmailChange
         {
-            public function __invoke(Member $member, string $newEmail, Session $session): void
+            public function __invoke(Member $member, string $newEmail, Session $session, ?string $grant): void
             {
                 Member::whereKey($member->getKey())->update(['password' => bcrypt('set-elsewhere')]);
 
-                parent::__invoke($member, $newEmail, $session);
+                parent::__invoke($member, $newEmail, $session, $grant);
             }
         });
 
         $this->actingAs($member);
-        PasskeyProof::issue(app('session.store'), $member, ReauthPurpose::EmailChange);
-        $this->post('/member/config/email', ['new_email' => 'new@example.com'])->assertRedirect(route('login'));
+        $this->post('/member/config/email', ['reauth_grant' => $this->grantFor($member, ReauthPurpose::EmailChange), 'new_email' => 'new@example.com'])->assertRedirect(route('login'));
 
         $this->assertDatabaseCount('email_change_requests', 0);
         $this->assertGuest('member');
@@ -174,16 +172,16 @@ class MemberEmailChangeTest extends TestCase
         // A confirmation committed between the door and the lock moved the address.
         $this->app->bind(RequestEmailChange::class, fn () => new class extends RequestEmailChange
         {
-            public function __invoke(Member $member, string $newEmail, Session $session): void
+            public function __invoke(Member $member, string $newEmail, Session $session, ?string $grant): void
             {
                 Member::whereKey($member->getKey())->update(['email' => 'moved@example.com']);
 
-                parent::__invoke($member, $newEmail, $session);
+                parent::__invoke($member, $newEmail, $session, $grant);
             }
         });
 
         $this->actingAs($member)->post('/member/config/email', [
-            'current_password' => 'password',
+            'reauth_grant' => $this->grantFor($member, ReauthPurpose::EmailChange),
             'new_email' => 'new@example.com',
         ])->assertRedirect(route('member.config', ['category' => 'email']));
 
@@ -199,21 +197,21 @@ class MemberEmailChangeTest extends TestCase
         $member = Member::factory()->create();
 
         $this->actingAs($member)->withSession(['password_hash_member' => (string) $member->getAuthPassword()])
-            ->post('/member/config/email', ['current_password' => 'password', 'new_email' => 'new@example.com'])
+            ->post('/member/config/email', ['reauth_grant' => $this->grantFor($member, ReauthPurpose::EmailChange), 'new_email' => 'new@example.com'])
             ->assertRedirect(route('member.config', ['category' => 'email']));
 
         $this->assertDatabaseHas('email_change_requests', ['member_id' => $member->id]);
     }
 
-    public function test_requesting_an_email_change_rejects_a_wrong_password(): void
+    public function test_a_wrong_password_issues_no_grant(): void
     {
         $member = Member::factory()->create();
 
-        $this->actingAs($member)->post('/member/config/email', [
-            'current_password' => 'not-the-password',
-            'new_email' => 'new@example.com',
-        ])->assertSessionHasErrors('current_password');
+        $this->logInMember($member)->post('/member/reauth/email-change', ['current_password' => 'not-the-password'])
+            ->assertSessionHasErrors('current_password');
 
+        $this->assertSame(0, ReauthGrant::count());
+        $this->post('/member/config/email', ['new_email' => 'new@example.com'])->assertSessionHasErrors('reauth');
         $this->assertDatabaseMissing('email_change_requests', ['member_id' => $member->id]);
     }
 
@@ -222,10 +220,11 @@ class MemberEmailChangeTest extends TestCase
         $member = Member::factory()->create(['email' => 'me@example.com']);
 
         $this->actingAs($member)->post('/member/config/email', [
-            'current_password' => 'password',
+            'reauth_grant' => $this->grantFor($member, ReauthPurpose::EmailChange),
             'new_email' => 'ME@example.com', // case-insensitive match to the current address
         ])->assertSessionHasErrors('new_email');
 
+        $this->assertSame(1, ReauthGrant::whereNull('used_at')->whereNull('revoked_at')->count());
         $this->assertDatabaseMissing('email_change_requests', ['member_id' => $member->id]);
     }
 
@@ -235,10 +234,11 @@ class MemberEmailChangeTest extends TestCase
         $member = Member::factory()->create();
 
         $this->actingAs($member)->post('/member/config/email', [
-            'current_password' => 'password',
+            'reauth_grant' => $this->grantFor($member, ReauthPurpose::EmailChange),
             'new_email' => 'TAKEN@example.com', // case-insensitive collision
         ])->assertSessionHasErrors('new_email');
 
+        $this->assertSame(1, ReauthGrant::whereNull('used_at')->whereNull('revoked_at')->count());
         $this->assertDatabaseMissing('email_change_requests', ['member_id' => $member->id]);
     }
 
@@ -376,7 +376,7 @@ class MemberEmailChangeTest extends TestCase
         $member = Member::factory()->create();
 
         $this->actingAs($member)->post('/member/config/email', [
-            'current_password' => 'password',
+            'reauth_grant' => $this->grantFor($member, ReauthPurpose::EmailChange),
             'new_email' => 'new@example.com',
         ])->assertRedirect(route('member.config'));
 

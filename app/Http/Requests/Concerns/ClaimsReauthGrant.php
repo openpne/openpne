@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Http\Requests\Concerns;
+
+use App\Auth\Reauth\ReauthGrants;
+use App\Auth\Reauth\ReauthPurpose;
+use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * A save that spends a grant (docs/internals/security.md, "Grants"). The check here only refuses
+ * early; the Action claims the grant inside its own transaction.
+ */
+trait ClaimsReauthGrant
+{
+    abstract public function reauthPurpose(): ReauthPurpose;
+
+    public function reauthGrant(): ?string
+    {
+        $id = $this->input('reauth_grant');
+
+        return is_string($id) ? $id : null;
+    }
+
+    /** @return array<int, callable(Validator): void> */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            if (! ReauthGrants::carried($this->session(), $this->reauthPurpose(), $this->input('reauth_grant'))) {
+                $validator->errors()->add('reauth', self::reauthAgainMessage());
+            }
+        }];
+    }
+
+    public static function reauthAgainMessage(): string
+    {
+        return __('Some time has passed, so please confirm it is you again.');
+    }
+
+    /** Classic starts the check again with nothing carried over; Modern keeps its form and reopens the dialog. */
+    public function reauthAgain(): ValidationException
+    {
+        $exception = ValidationException::withMessages(['reauth' => self::reauthAgainMessage()]);
+
+        return $this->hasHeader('X-Inertia')
+            ? $exception
+            : $exception->redirectTo(route('member.reauth.show', ['purpose' => $this->reauthPurpose()->value]));
+    }
+
+    protected function failedValidation(Validator $validator): void
+    {
+        if ($validator->errors()->has('reauth')) {
+            throw $this->reauthAgain();
+        }
+
+        parent::failedValidation($validator);
+    }
+}

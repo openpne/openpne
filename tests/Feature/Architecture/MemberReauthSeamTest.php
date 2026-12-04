@@ -6,6 +6,8 @@ namespace Tests\Feature\Architecture;
 
 use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\Reauth\RequiresReauth;
+use App\Http\Requests\Concerns\ClaimsReauthGrant;
+use App\Http\Requests\Member\ReauthConfirmRequest;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Route;
 use ReflectionMethod;
@@ -20,7 +22,10 @@ use Tests\TestCase;
  */
 class MemberReauthSeamTest extends TestCase
 {
-    private const PASSWORD_RULE = ['app/Auth/Reauth/RequiresReauth.php'];
+    private const PASSWORD_RULE = [
+        'app/Auth/Reauth/RequiresReauth.php',
+        'app/Http/Requests/Member/ReauthConfirmRequest.php',
+    ];
 
     private const HASH_CHECK = [
         'app/Actions/Fortify/AuthenticateMember.php',
@@ -38,18 +43,37 @@ class MemberReauthSeamTest extends TestCase
         $this->assertSame(self::HASH_CHECK, $this->filesMatching('/Hash::(driver\([^)]*\)->)?check\(|password_verify\(|->check\(\$[a-zA-Z>-]*[pP]assword/'));
     }
 
-    public function test_every_purpose_is_asked_by_a_request(): void
+    public function test_every_purpose_is_asked_on_one_path(): void
     {
-        $asked = [];
+        $asked = $claimed = [];
         foreach ((new Finder)->files()->in(app_path('Http/Requests'))->name('*.php') as $file) {
             $class = 'App\\Http\\Requests\\'.str_replace(['/', '.php'], ['\\', ''], $file->getRelativePathname());
-            if (is_subclass_of($class, FormRequest::class) && in_array(RequiresReauth::class, class_uses_recursive($class), true)) {
-                $asked[] = (new $class)->reauthPurpose();
+            if (! is_subclass_of($class, FormRequest::class)) {
+                continue;
+            }
+            $traits = class_uses_recursive($class);
+            if (in_array(RequiresReauth::class, $traits, true)) {
+                $asked[] = (new $class)->reauthPurpose()->value;
+            }
+            if (in_array(ClaimsReauthGrant::class, $traits, true)) {
+                $claimed[] = (new $class)->reauthPurpose()->value;
             }
         }
 
-        $missing = array_udiff(ReauthPurpose::cases(), $asked, fn (ReauthPurpose $a, ReauthPurpose $b): int => $a->value <=> $b->value);
-        $this->assertSame([], array_map(fn (ReauthPurpose $p): string => $p->value, array_values($missing)));
+        $spent = [];
+        foreach ((new Finder)->files()->in(base_path('app'))->name('*.php') as $file) {
+            preg_match_all('/ReauthGrants::claim\([^;]*?ReauthPurpose::(\w+)/', $file->getContents(), $matches);
+            foreach ($matches[1] as $case) {
+                $spent[] = constant(ReauthPurpose::class.'::'.$case)->value;
+            }
+        }
+
+        foreach (ReauthPurpose::cases() as $purpose) {
+            $granted = $purpose->grantSeconds() !== null;
+            $this->assertSame($granted ? [] : [$purpose->value], array_values(array_unique(array_intersect($asked, [$purpose->value]))), "{$purpose->value} on the proof path");
+            $this->assertSame($granted ? [$purpose->value] : [], array_values(array_unique(array_intersect($claimed, [$purpose->value]))), "{$purpose->value} carrying a grant");
+            $this->assertSame($granted, in_array($purpose->value, $spent, true), "{$purpose->value} claimed by an action");
+        }
     }
 
     public function test_every_route_that_asks_for_a_proof_is_throttled(): void
@@ -64,7 +88,7 @@ class MemberReauthSeamTest extends TestCase
             foreach ((new ReflectionMethod($class, $method))->getParameters() as $parameter) {
                 $type = $parameter->getType();
                 if ($type instanceof ReflectionNamedType && ! $type->isBuiltin()
-                    && in_array(RequiresReauth::class, class_uses_recursive($type->getName()), true)
+                    && ($type->getName() === ReauthConfirmRequest::class || in_array(RequiresReauth::class, class_uses_recursive($type->getName()), true))
                     && ! collect($route->gatherMiddleware())->contains(fn ($m): bool => is_string($m) && str_starts_with($m, 'throttle:'))) {
                     $unthrottled[] = $route->uri();
                 }

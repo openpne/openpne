@@ -593,33 +593,48 @@
             @break
 
         @case(MemberConfigCategory::Email)
-            {{-- Email-address change: re-auth with the current password; a confirmation link is mailed
-                 to the new address and the change commits only when that link is confirmed. --}}
+            {{-- The identity check comes first, on its own page; it returns here with a grant that this
+                 form spends, and a confirmation link mailed to the new address commits the change. --}}
             <x-classic.parts id="member_config_email" name="form" :title="__('Email address')">
-                <form method="POST" action="{{ route('member.config.email') }}">
-                    @csrf
+                @if ($emailGrant !== null)
+                    <form method="POST" action="{{ route('member.config.email') }}">
+                        @csrf
+                        <input type="hidden" name="reauth_grant" value="{{ $emailGrant }}">
+                        <table>
+                            <tr>
+                                <th>{{ __('Current email address') }}</th>
+                                <td>{{ $email }}</td>
+                            </tr>
+                            <tr>
+                                <th><label for="new_email">{{ __('New email address') }}</label></th>
+                                <td>
+                                    <input type="email" id="new_email" name="new_email" value="{{ old('new_email') }}" autocomplete="email" autofocus>
+                                    @error('new_email')<p class="error">{{ $message }}</p>@enderror
+                                </td>
+                            </tr>
+                        </table>
+                        <p>{{ __('A confirmation link will be sent to the new address. The change takes effect once you open it.') }}</p>
+                        <div class="operation">
+                            <ul class="moreInfo button">
+                                <li><input type="submit" class="input_submit" value="{{ __('Send a confirmation email') }}"></li>
+                            </ul>
+                        </div>
+                    </form>
+                @else
                     <table>
                         <tr>
                             <th>{{ __('Current email address') }}</th>
                             <td>{{ $email }}</td>
                         </tr>
-                        <tr>
-                            <th><label for="new_email">{{ __('New email address') }}</label></th>
-                            <td>
-                                <input type="email" id="new_email" name="new_email" value="{{ old('new_email') }}">
-                                @error('new_email')<p class="error">{{ $message }}</p>@enderror
-                            </td>
-                        </tr>
-                        @include('member.partials.reauth-fields', ['part' => 'rows', 'idPrefix' => 'email_change', 'purpose' => 'email-change'])
                     </table>
-                    @include('member.partials.reauth-fields', ['part' => 'recovery', 'idPrefix' => 'email_change'])
-                    <p>{{ __('A confirmation link will be sent to the new address. The change takes effect once you open it.') }}</p>
-                    <div class="operation">
-                        <ul class="moreInfo button">
-                            <li><input type="submit" class="input_submit" value="{{ __('Send a confirmation email') }}"></li>
-                        </ul>
-                    </div>
-                </form>
+                    <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'email-change']) }}">
+                        <div class="operation">
+                            <ul class="moreInfo button">
+                                <li><input type="submit" class="input_submit" value="{{ __('Change your email address') }}"></li>
+                            </ul>
+                        </div>
+                    </form>
+                @endif
             </x-classic.parts>
             @break
 

@@ -170,9 +170,15 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
 
 ## Member re-authentication
 
-A signed-in member proves who they are again before a sensitive change, through one seam:
-`App\Auth\Reauth\RequiresReauth`, a trait on the operation's FormRequest. `MemberReauthSeamTest`
-keeps the member password rule and a raw password check out of every other file.
+A signed-in member proves who they are again before a sensitive change, on one of two paths that
+`ReauthPurpose::grantSeconds()` picks per purpose; `MemberReauthSeamTest` keeps each purpose on one
+path and the member password rule and a raw password check out of every other file.
+
+- **The proof rides on the operation's request**: `App\Auth\Reauth\RequiresReauth`, a trait on the
+  operation's FormRequest. The rest of this section is that path's, and the identity check's
+  password method reuses it.
+- **The identity check issues a grant** that the save spends ([Grants](#grants)), so the form asks
+  for one method at a time and the proof is spent with the write it was given for.
 
 - **The proof is the account password, plus the second factor when the member holds one**: with a
   confirmed TOTP factor, a current code or an unused recovery code; with passkeys alone, an unused
@@ -211,6 +217,40 @@ keeps the member password rule and a raw password check out of every other file.
   member out or keep the session under that id.
 - **Every route that asks is throttled** per member, since the second factor is a six-digit code;
   `MemberReauthSeamTest` refuses a route without a limiter.
+
+### Grants
+
+`ReauthController` (the password method) and `ReauthPasskeyController` (the passkey method) issue
+through `IssueReauthGrant`; a save's Action spends it with `ReauthGrants::claim()` inside its own
+transaction.
+
+- **Issued under the member row lock**, after the login still holds (`ReauthLogin::holds()`) and the
+  purpose admits the member, and before the proof is verified on the locked row, so an ended login
+  runs no WebAuthn verification and compares no code. The purpose's earlier unused grants are
+  revoked: only the latest is live. The session moves to a new id once, after the commit.
+- **Spent by a conditional `UPDATE`** that names the member, purpose, subject, login, factors and
+  expiry, and the id both in the session and in the form, so a stale tab's form cannot spend the
+  latest grant. It runs in the write's transaction: a failed write leaves the grant unused, and two
+  parallel saves serialise on the member row (on SQLite, on the repo's immediate transactions), so
+  the second's update matches no row.
+- **Factors** are a keyed HMAC over the password hash, the confirmed TOTP secret and its
+  confirmation time, and the passkey ids read with a locking read, so any credential change between
+  the check and the save refuses the grant. A secret still being set up is left out.
+- **A refused save answers by why**: a grant already used answers as the success it was (the reply
+  to the first save was lost); anything else asks for the identity check again, keeping the input.
+- **The grant belongs to one login**, named by an identifier `SessionGuard::login()` writes and an id
+  regeneration keeps. A logout (`EndReauthLogin`), or a login replacing another in the same session,
+  revokes that login's unused grants and writes a `reauth_endings` row the issue and the claim read
+  with a locking read; the row outlives the login's absolute lifetime plus the longest grant, and a
+  login past its absolute lifetime is refused before the row could be pruned. This holds only on a
+  guard with `absolute_lifetime`, which the member guard sets. A session signed in before logins
+  carried an identifier signs in again at the identity check (`RequireReauthLogin`).
+- **The passkey ceremony for a grant** keeps its options in `ReauthPasskeyController::GRANT_SLOT`,
+  versioned and carrying the subject; the verify request takes the slot whose challenge the
+  assertion answers. Options from the proof slot are refused for a purpose on grants, so a challenge
+  issued before the purpose moved never issues one.
+- **Limiters**: the identity check counts on `member-reauth`; the saves that change the password or
+  withdraw count on `member-credential-write`, so one change does not spend the step-up budget twice.
 
 ### The passkey proof
 

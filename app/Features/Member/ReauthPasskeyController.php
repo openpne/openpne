@@ -2,12 +2,16 @@
 
 namespace App\Features\Member;
 
+use App\Auth\Reauth\IssueReauthGrant;
 use App\Auth\Reauth\PasskeyProof;
+use App\Auth\Reauth\ReauthLogin;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Member\PasskeyProofRequest;
 use App\Support\SecurityLog;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
@@ -17,11 +21,16 @@ use Laravel\Passkeys\Support\WebAuthn;
 use ParagonIE\ConstantTime\Base64UrlSafe;
 use Webauthn\Exception\WebauthnException;
 
-/** See docs/internals/security.md, "Member re-authentication". */
+/** See docs/internals/security.md, "Member re-authentication" and "Grants". */
 class ReauthPasskeyController extends Controller
 {
     /** Not the package's `passkey.verification_options`, which the login screen rewrites on every render. */
     public const OPTIONS_SLOT = 'reauth.passkey_options';
+
+    /** A ceremony for a purpose that takes grants, which the proof slot above never issues one from. */
+    public const GRANT_SLOT = 'reauth.grant_ceremony';
+
+    public const GRANT_SHAPE = 1;
 
     public const PURPOSE_ATTRIBUTE = 'reauth.purpose';
 
@@ -35,23 +44,37 @@ class ReauthPasskeyController extends Controller
         // With no passkey the options would list no credential, which asks the browser for any one.
         abort_if($purpose === null || ! $viewer->passkeys()->exists(), 404);
 
-        $options = $generate($viewer);
+        $grant = $purpose->grantSeconds() !== null;
+        abort_if($grant && ! $purpose->admits($viewer, null), 404);
 
-        $request->session()->put(self::OPTIONS_SLOT, [
-            'options' => WebAuthn::toJson($options),
-            'purpose' => $purpose->value,
-            'at' => now()->getTimestamp(),
-        ]);
+        $options = $generate($viewer);
+        $slot = ['options' => WebAuthn::toJson($options), 'purpose' => $purpose->value, 'at' => now()->getTimestamp()];
+
+        // One ceremony per session, as before: starting one abandons the other.
+        $request->session()->forget($grant ? self::OPTIONS_SLOT : self::GRANT_SLOT);
+        $request->session()->put(
+            $grant ? self::GRANT_SLOT : self::OPTIONS_SLOT,
+            $grant ? $slot + ['subject' => null, 'v' => self::GRANT_SHAPE] : $slot,
+        );
 
         return response()->json(['options' => WebAuthn::toBrowserArray($options)]);
     }
 
-    public function store(PasskeyProofRequest $request, VerifyPasskey $verify): JsonResponse
+    public function store(PasskeyProofRequest $request, VerifyPasskey $verify, IssueReauthGrant $issue): JsonResponse|RedirectResponse
     {
         $viewer = $this->viewer();
 
         try {
-            [$options, $purpose] = $request->ceremony();
+            ['options' => $options, 'purpose' => $purpose, 'grant' => $grant, 'subject' => $subject] = $request->ceremony();
+
+            if ($grant && ReauthLogin::identifier($request->session()) === null) {
+                return ReauthLogin::relogin($request);
+            }
+
+            // Options stored before a purpose moved to grants prove nothing for it.
+            if (! $grant && $purpose->grantSeconds() !== null) {
+                throw ValidationException::withMessages(['credential' => __('Passkey verification session expired. Please try again.')]);
+            }
 
             // Read by LogPasskeyVerified off the container's request, since the package's event
             // carries only the member and the passkey.
@@ -63,7 +86,15 @@ class ReauthPasskeyController extends Controller
                 throw ValidationException::withMessages(['credential' => __('Passkey verification session expired. Please try again.')]);
             }
 
+            if ($grant) {
+                $issued = $issue->withPasskey($request->session(), $viewer, $purpose, $subject, $request->credential(), $options);
+
+                return response()->json(['grant' => $issued->id, 'expiresIn' => $issued->expires_at - now()->getTimestamp()], 201);
+            }
+
             $verify($request->credential(), $options, $viewer);
+        } catch (AuthenticationException) {
+            return ReauthLogin::relogin($request);
         } catch (ValidationException|WebauthnException $e) {
             SecurityLog::event('passkey.failed', [
                 'guard' => 'member',

@@ -3,7 +3,7 @@
 namespace App\Http\Requests\Member;
 
 use App\Auth\Reauth\ReauthPurpose;
-use App\Auth\Reauth\RequiresReauth;
+use App\Http\Requests\Concerns\ClaimsReauthGrant;
 use App\Models\Member;
 use App\Rules\NewEmailAddress;
 use Illuminate\Contracts\Validation\Validator;
@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
  */
 class RequestEmailChangeRequest extends FormRequest
 {
-    use RequiresReauth;
+    use ClaimsReauthGrant;
 
     public function authorize(): bool
     {
@@ -31,7 +31,7 @@ class RequestEmailChangeRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return ['new_email' => NewEmailAddress::rules()] + $this->reauthRules();
+        return ['new_email' => NewEmailAddress::rules(), 'reauth_grant' => ['nullable', 'string', 'max:64']];
     }
 
     public function withValidator(Validator $validator): void

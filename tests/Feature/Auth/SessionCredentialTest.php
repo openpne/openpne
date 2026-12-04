@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Auth;
 
 use App\Auth\Reauth\ReauthProof;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\SessionCredential;
 use App\Features\AiAccount\Actions\IssueMcpToken;
 use App\Features\Member\Actions\ChangeMemberPassword;
@@ -191,7 +192,7 @@ class SessionCredentialTest extends TestCase
 
         $this->assertOnlyACurrentSessionGetsThrough(
             $member,
-            fn (Session $session) => app(RequestEmailChange::class)($member->fresh(), 'new@example.com', $session),
+            fn (Session $session) => app(RequestEmailChange::class)($member->fresh(), 'new@example.com', $session, $this->grantFor($member, ReauthPurpose::EmailChange, $session)),
             fn () => EmailChangeRequest::count(),
         );
     }
@@ -263,7 +264,7 @@ class SessionCredentialTest extends TestCase
 
         app(RegisterMemberPasskey::class)($member, $credential, $options, $this->store());
         $codes = app(RegenerateMemberRecoveryCodes::class)($member->fresh(), ReauthProof::passkey(false, null), $this->store());
-        app(RequestEmailChange::class)($member->fresh(), 'new@example.com', $this->store());
+        app(RequestEmailChange::class)($member->fresh(), 'new@example.com', $this->store(), $this->grantFor($member, ReauthPurpose::EmailChange));
         $this->assertSame(2, Passkey::count());
         $this->assertIsString($codes);
         $this->assertSame(1, EmailChangeRequest::where('member_id', $member->getKey())->count());

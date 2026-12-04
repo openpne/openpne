@@ -9,6 +9,7 @@ use App\Http\Requests\Concerns\RewordsUnreadableCredential;
 use Illuminate\Validation\ValidationException;
 use Laravel\Passkeys\Http\Requests\PasskeyVerificationRequest;
 use Laravel\Passkeys\Support\WebAuthn;
+use Webauthn\AuthenticatorAssertionResponse;
 use Webauthn\PublicKeyCredentialRequestOptions;
 
 class PasskeyProofRequest extends PasskeyVerificationRequest
@@ -17,24 +18,52 @@ class PasskeyProofRequest extends PasskeyVerificationRequest
     use RewordsUnreadableCredential;
 
     /**
-     * The purpose comes from what the options request stored, never from this request's body. A slot
-     * older than the controller's replay marker is refused, since nothing would stop its second use.
+     * The purpose and slot are the ones whose challenge the assertion signed, never this request's body
+     * (docs/internals/security.md, "Grants"). A slot older than the controller's replay marker is refused, since nothing would stop its second use.
      *
-     * @return array{PublicKeyCredentialRequestOptions, ReauthPurpose}
+     * @return array{options: PublicKeyCredentialRequestOptions, purpose: ReauthPurpose, grant: bool, subject: ?string}
      */
     public function ceremony(): array
     {
-        $slot = $this->session()->pull(ReauthPasskeyController::OPTIONS_SLOT);
-        $purpose = is_array($slot) && is_string($slot['purpose'] ?? null) ? ReauthPurpose::tryFrom($slot['purpose']) : null;
+        $slots = [
+            [$this->session()->pull(ReauthPasskeyController::GRANT_SLOT), true],
+            [$this->session()->pull(ReauthPasskeyController::OPTIONS_SLOT), false],
+        ];
+        $response = $this->credential()->response;
+        $challenge = $response instanceof AuthenticatorAssertionResponse ? $response->clientDataJSON->challenge : '';
 
-        $fresh = is_array($slot) && is_int($slot['at'] ?? null) && $slot['at'] <= now()->getTimestamp() && now()->getTimestamp() - $slot['at'] <= ReauthPasskeyController::CEREMONY_SECONDS;
-
-        if ($purpose === null || ! $fresh || ! is_string($slot['options'] ?? null)) {
-            throw ValidationException::withMessages([
-                'credential' => __('Passkey verification session expired. Please try again.'),
-            ]);
+        foreach ($slots as [$slot, $grant]) {
+            $ceremony = $this->readSlot($slot, $grant);
+            if ($ceremony !== null && $challenge !== '' && hash_equals($ceremony['options']->challenge, $challenge)) {
+                return $ceremony;
+            }
         }
 
-        return [WebAuthn::fromJson($slot['options'], PublicKeyCredentialRequestOptions::class), $purpose];
+        throw ValidationException::withMessages([
+            'credential' => __('Passkey verification session expired. Please try again.'),
+        ]);
+    }
+
+    /** @return array{options: PublicKeyCredentialRequestOptions, purpose: ReauthPurpose, grant: bool, subject: ?string}|null */
+    private function readSlot(mixed $slot, bool $grant): ?array
+    {
+        if (! is_array($slot) || ! is_string($slot['options'] ?? null) || ! is_int($slot['at'] ?? null)) {
+            return null;
+        }
+
+        $purpose = is_string($slot['purpose'] ?? null) ? ReauthPurpose::tryFrom($slot['purpose']) : null;
+        $age = now()->getTimestamp() - $slot['at'];
+        $shaped = ! $grant || (($slot['v'] ?? null) === ReauthPasskeyController::GRANT_SHAPE && array_key_exists('subject', $slot));
+
+        if ($purpose === null || $age < 0 || $age > ReauthPasskeyController::CEREMONY_SECONDS || ! $shaped) {
+            return null;
+        }
+
+        return [
+            'options' => WebAuthn::fromJson($slot['options'], PublicKeyCredentialRequestOptions::class),
+            'purpose' => $purpose,
+            'grant' => $grant,
+            'subject' => $grant && is_string($slot['subject']) ? $slot['subject'] : null,
+        ];
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Auth;
 
 use App\Actions\Fortify\CreateNewMember;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Features\Auth\Actions\IssueRegistrationToken;
 use App\Features\Auth\RegistrationTokenSource;
 use App\Features\Member\Actions\RequestEmailChange;
@@ -120,7 +121,7 @@ class NewEmailAddressTest extends TestCase
         Notification::fake();
         $member = Member::factory()->create();
 
-        $this->actingAs($member)->post('/member/config/email', ['current_password' => 'password', 'new_email' => self::PUNYCODE])
+        $this->actingAs($member)->post('/member/config/email', ['reauth_grant' => $this->grantFor($member, ReauthPurpose::EmailChange), 'new_email' => self::PUNYCODE])
             ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('email_change_requests', ['member_id' => $member->getKey(), 'new_email' => self::PUNYCODE]);
@@ -141,7 +142,7 @@ class NewEmailAddressTest extends TestCase
         Notification::fake();
         $member = Member::factory()->create();
 
-        $this->actingAs($member)->post('/member/config/email', ['current_password' => 'password', 'new_email' => $email])
+        $this->actingAs($member)->post('/member/config/email', ['reauth_grant' => $this->grantFor($member, ReauthPurpose::EmailChange), 'new_email' => $email])
             ->assertSessionHasErrors('new_email');
 
         $this->assertDatabaseCount('email_change_requests', 0);
@@ -195,7 +196,7 @@ class NewEmailAddressTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         try {
-            app(RequestEmailChange::class)(Member::factory()->create(), 'たろう@example.com', session()->driver());
+            app(RequestEmailChange::class)(Member::factory()->create(), 'たろう@example.com', session()->driver(), null);
         } finally {
             $this->assertDatabaseCount('email_change_requests', 0);
             Notification::assertNothingSent();
@@ -267,7 +268,7 @@ class NewEmailAddressTest extends TestCase
         Notification::fake();
         $member = $this->legacyMember('ｕｓｅｒ@example.com');
 
-        $this->actingAs($member)->post('/member/config/email', ['current_password' => 'password', 'new_email' => 'user@example.com'])
+        $this->actingAs($member)->post('/member/config/email', ['reauth_grant' => $this->grantFor($member, ReauthPurpose::EmailChange), 'new_email' => 'user@example.com'])
             ->assertSessionHasNoErrors();
         $raw = Str::random(40);
         EmailChangeRequest::where('member_id', $member->getKey())->update(['token' => hash('sha256', $raw)]);
