@@ -29,6 +29,10 @@ follows [From a release archive](#from-a-release-archive), which says where it d
   site was cloned from). The site's database may then hold migrations the release's code does not
   have, which `migrate` does not report. Wait for a release that contains your commit.
 
+- **Check the PHP**: the release you move to names the PHP it runs on in
+  [What the server needs](installing.md#what-the-server-needs). From v4.0.0-alpha.2 that is 8.5: a
+  site on 8.3 or 8.4 moves to 8.5 first, for the web server, on the command line and for the queue
+  worker, which v4.0.0-alpha.1 also runs on.
 - **A SQLite site needs the `sqlite3` extension on the command line**, for the copy step 2 takes.
 
 ## Steps

@@ -206,7 +206,7 @@ final class WebCheck
         $ini = is_array($data['ini'] ?? null) ? $data['ini'] : [];
 
         return array_values(array_filter([
-            version_compare($version, '8.3.0', '<')
+            version_compare($version, '8.5.0', '<')
                 ? Finding::fail('web.php', 'web_php_old', ['version' => $version, 'cli' => PHP_VERSION])
                 : Finding::ok('web.php', 'web_php', ['version' => $version, 'sapi' => $sapi, 'cli' => PHP_VERSION]),
             $this->extensions(is_array($data['extensions'] ?? null) ? $data['extensions'] : []),

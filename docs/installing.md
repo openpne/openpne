@@ -11,7 +11,7 @@ system is the example, not a requirement: whatever meets
 [What the server needs](#what-the-server-needs) runs a site, and other systems differ in package
 names and in where the web server keeps its configuration, not in the steps. Where a path or a
 service name below carries `8.5`, it is the version of PHP the system packages. Ubuntu 24.04 LTS
-packages PHP 8.3: the same packages install by the same lines, and those names carry `8.3`.
+packages PHP 8.3, which the site does not run on.
 
 **Not every command below is for you.** Where a step can be done in more than one way, the ways
 are headed **Either** and **Or**: do one of them and skip the others. The **Either** is the way
@@ -27,7 +27,7 @@ A server you administer is what the steps assume. A host where you cannot is cov
 
 ## What the server needs
 
-- **PHP 8.3, 8.4 or 8.5**, for the web server and on the command line, with the extensions `ctype`,
+- **PHP 8.5**, for the web server and on the command line, with the extensions `ctype`,
   `curl`, `dom`, `exif`, `fileinfo`, `filter`, `gd`, `hash`, `iconv`, `intl`, `libxml`, `mbstring`,
   `openssl`, `pcre`, `session`, `tokenizer`, `xml`, `xmlreader`, `zip`, `zlib`, and
   `pdo_sqlite` or `pdo_mysql` for the database. `bcmath` or `gmp` makes
