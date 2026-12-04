@@ -8,6 +8,8 @@ use App\Filament\Resources\Profiles\Pages\CreateProfile;
 use App\Filament\Resources\Profiles\Pages\EditProfile;
 use App\Filament\Resources\Profiles\Pages\ListProfiles;
 use App\Filament\Resources\Profiles\RelationManagers\ProfileOptionsRelationManager;
+use App\Models\Member;
+use App\Models\MemberProfile;
 use App\Models\Profile;
 use App\Models\ProfileOption;
 use App\Support\Visibility;
@@ -130,6 +132,37 @@ class ProfileResourceTest extends TestCase
             ->callAction(DeleteAction::class);
 
         $this->assertModelMissing($profile);
+    }
+
+    public function test_deleting_a_field_leaves_no_member_row_on_it(): void
+    {
+        $profile = Profile::factory()->create(['form_type' => 'select']);
+        $option = ProfileOption::factory()->create(['profile_id' => $profile->getKey()]);
+        MemberProfile::query()->create(['member_id' => Member::factory()->create()->getKey(), 'profile_id' => $profile->getKey(), 'profile_option_id' => $option->getKey(), 'visibility' => Visibility::Private]);
+
+        Livewire::test(EditProfile::class, ['record' => $profile->getKey()])
+            ->callAction(DeleteAction::class);
+
+        $this->assertSame(0, MemberProfile::query()->count());
+    }
+
+    public function test_deleting_an_option_keeps_the_visibility_of_a_member_whose_last_choice_it_was(): void
+    {
+        $profile = Profile::factory()->create(['form_type' => 'select']);
+        $option = ProfileOption::factory()->create(['profile_id' => $profile->getKey()]);
+        MemberProfile::query()->create(['member_id' => Member::factory()->create()->getKey(), 'profile_id' => $profile->getKey(), 'profile_option_id' => $option->getKey(), 'visibility' => Visibility::Private]);
+
+        Livewire::test(ProfileOptionsRelationManager::class, [
+            'ownerRecord' => $profile,
+            'pageClass' => EditProfile::class,
+        ])
+            ->callTableAction('delete', $option)
+            ->assertHasNoTableActionErrors();
+
+        $this->assertModelMissing($option);
+        $row = MemberProfile::query()->sole();
+        $this->assertNull($row->profile_option_id);
+        $this->assertSame(Visibility::Private, $row->visibility);
     }
 
     public function test_options_relation_manager_adds_a_custom_option_with_labels(): void
