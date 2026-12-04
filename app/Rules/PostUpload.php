@@ -5,6 +5,7 @@ namespace App\Rules;
 use App\Files\AttachmentLimit;
 use App\Files\ImageIntake;
 use App\Files\ImageProcessor;
+use App\Files\SniffedType;
 use App\Http\Requests\Concerns\PostImageRules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -27,7 +28,7 @@ class PostUpload implements ValidationRule
             return;
         }
 
-        $mime = (string) $value->getMimeType();
+        $mime = SniffedType::readAs((string) $value->getMimeType());
         $rules = app(ImageProcessor::class)->intake()->canonicalFormat($mime) !== null || ImageIntake::isSidecarOnly($mime)
             ? PostImageRules::imageRule()
             : ['file', 'max:'.AttachmentLimit::kilobytes()];

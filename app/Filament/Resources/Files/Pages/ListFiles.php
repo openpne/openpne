@@ -8,6 +8,7 @@ use App\Files\FileUploader;
 use App\Files\FormUpload;
 use App\Files\ImageProcessingException;
 use App\Files\ImageProcessorUnavailableException;
+use App\Files\SniffedType;
 use App\Files\UploadLimit;
 use App\Models\File;
 use Filament\Actions\Action;
@@ -38,7 +39,7 @@ class ListFiles extends ListPage
                     FileUpload::make('image')
                         ->label(__('Image'))
                         ->image()
-                        ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
+                        ->acceptedFileTypes(SniffedType::withRawNames(['image/jpeg', 'image/png', 'image/gif', 'image/webp']))
                         ->maxSize(UploadLimit::kilobytes())
                         ->rules(["dimensions:max_width={$maxDimension},max_height={$maxDimension}"])
                         ->storeFiles(false)

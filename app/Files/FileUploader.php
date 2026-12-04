@@ -29,7 +29,7 @@ class FileUploader
      */
     public function store(UploadedFile $upload, ?string $relatedType = null, ?int $relatedId = null, ?string $explicitVisibility = null): File
     {
-        $type = $upload->getMimeType() ?? 'application/octet-stream';
+        $type = SniffedType::readAs($upload->getMimeType() ?? 'application/octet-stream');
         $format = $this->processor->intake()->canonicalFormat($type);
 
         // Only a raster is held in memory; anything else streams from the temp file.

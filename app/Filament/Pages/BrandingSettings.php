@@ -8,6 +8,7 @@ use App\Features\Branding\Actions\SaveBrandingSettings;
 use App\Files\FormUpload;
 use App\Files\ImageProcessingException;
 use App\Files\ImageProcessorUnavailableException;
+use App\Files\SniffedType;
 use App\Files\UploadLimit;
 use App\Services\SnsSettingService;
 use App\Support\BrandColor;
@@ -111,7 +112,7 @@ class BrandingSettings extends Page
                     FileUpload::make(SnsSettingKey::BrandLogoFile->value)
                         ->label(__('Upload a new logo'))
                         ->image()
-                        ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/gif', 'image/webp'])
+                        ->acceptedFileTypes(SniffedType::withRawNames(['image/jpeg', 'image/png', 'image/gif', 'image/webp']))
                         ->maxSize(UploadLimit::kilobytes())
                         ->rules(['dimensions:max_width='.self::maxDimension().',max_height='.self::maxDimension()])
                         ->storeFiles(false),
@@ -131,7 +132,7 @@ class BrandingSettings extends Page
                         ->image()
                         // PNG only: App\Http\Controllers\PublicFileController serves .ico / .svg as an
                         // attachment, which a <link rel="icon"> cannot use.
-                        ->acceptedFileTypes(['image/png'])
+                        ->acceptedFileTypes(SniffedType::withRawNames(['image/png']))
                         ->maxSize(min(1024, UploadLimit::kilobytes()))
                         ->rules(['dimensions:ratio=1,max_width='.self::maxDimension().',max_height='.self::maxDimension()])
                         ->storeFiles(false),

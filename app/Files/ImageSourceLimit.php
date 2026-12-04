@@ -86,7 +86,7 @@ final class ImageSourceLimit
         if ($info === false || ($info[0] ?? 0) < 1 || ($info[1] ?? 0) < 1) {
             // Only a format the sidecar alone decodes (HEIC, HEIF, AVIF) is left to the sidecar's own
             // budget; anything else unmeasured is a refusal, as a 500 there would loop.
-            $sniffed = (new \finfo(FILEINFO_MIME_TYPE))->buffer(substr($bytes, 0, self::SNIFF_BYTES));
+            $sniffed = SniffedType::ofBytes(substr($bytes, 0, self::SNIFF_BYTES));
 
             if (! is_string($sniffed) || ! $intake->readsOnlyOutOfProcess($sniffed)) {
                 throw new ImageProcessingException('The image header does not declare a size.');
