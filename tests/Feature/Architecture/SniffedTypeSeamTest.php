@@ -7,12 +7,12 @@ namespace Tests\Feature\Architecture;
 use Symfony\Component\Finder\Finder;
 use Tests\TestCase;
 
-/** A type read off the bytes goes through App\Files\SniffedType, so an APNG reads alike on every PHP. */
+/** Pins how app/ reads a type off the bytes today, through App\Files\SniffedType; a vendor reading one inside a rule or a Storage call is not seen here. */
 class SniffedTypeSeamTest extends TestCase
 {
     public function test_finfo_is_asked_only_by_sniffed_type(): void
     {
-        $this->assertSame(['app/Files/SniffedType.php'], $this->filesContaining('/new \\\\?finfo\b|finfo_(open|buffer|file)\(|FinfoMimeTypeDetector|FileinfoMimeTypeGuesser|mime_content_type\(/'));
+        $this->assertSame(['app/Files/SniffedType.php'], $this->filesContaining('/new \\\\?finfo\b|finfo_(open|buffer|file)\(|FinfoMimeTypeDetector|FileinfoMimeTypeGuesser|mime_content_type\(|(->|::)mimeType\(/i'));
     }
 
     public function test_an_uploads_own_type_is_read_through_sniffed_type(): void

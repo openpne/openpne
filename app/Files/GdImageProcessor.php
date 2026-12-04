@@ -80,7 +80,7 @@ final class GdImageProcessor implements ImageProcessor
         $media = ImageSpec::mimeFor($spec->format);
 
         // The decoded content's own type, as an OpenPNE 3 row's stored type may name another.
-        if ($spec->isCanonical() && in_array($spec->format, ['jpg', 'png', 'gif'], true) && (string) $image->origin()->mediaType() === $media) {
+        if ($spec->isCanonical() && in_array($spec->format, ['jpg', 'png', 'gif'], true) && SniffedType::readAs((string) $image->origin()->mediaType()) === $media) {
             // The JPEG encoder's own range, which imagejpeg() would answer with a ValueError or, for -1, its default.
             if ($spec->format === 'jpg' && ($quality < 0 || $quality > 100)) {
                 throw new ImageProcessingException("The quality {$quality} is outside 0 to 100.");

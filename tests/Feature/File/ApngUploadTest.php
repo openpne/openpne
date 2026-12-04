@@ -56,13 +56,14 @@ class ApngUploadTest extends TestCase
         config(['openpne.images.processor' => 'gd']);
         Storage::fake('image_cache');
         Storage::fake(FileUploadConfiguration::disk());
-        Storage::disk(FileUploadConfiguration::disk())->put(FileUploadConfiguration::path('sticker.png', false), $this->bytes());
+        $this->livewireUpload();
 
         foreach ([$this->upload(), TemporaryUploadedFile::createFromLivewire('sticker.png')] as $upload) {
             $file = app(FileUploader::class)->store($upload);
 
             $this->assertSame('image/png', $file->type, $upload::class);
             $this->assertSame([4, 4], [$file->width, $file->height], $upload::class);
+            $this->assertSame('sticker.png', $file->original_filename, $upload::class);
         }
     }
 
@@ -70,7 +71,7 @@ class ApngUploadTest extends TestCase
     {
         // Pins why Filament's accepted types carry SniffedType::withRawNames(): a Livewire upload asks finfo itself.
         Storage::fake(FileUploadConfiguration::disk());
-        Storage::disk(FileUploadConfiguration::disk())->put(FileUploadConfiguration::path('sticker.png', false), $this->bytes());
+        $this->livewireUpload();
         $sentinel = new MimeTypes;
         $sentinel->registerGuesser(new class implements MimeTypeGuesserInterface
         {
@@ -112,6 +113,14 @@ class ApngUploadTest extends TestCase
         $response->assertOk();
         $response->assertHeader('Content-Type', 'image/png');
         $this->assertStringStartsWith('inline', (string) $response->headers->get('Content-Disposition'));
+    }
+
+    /** The meta file names the upload as Livewire's own does, and leaves out the type so Livewire sniffs it as in production. */
+    private function livewireUpload(): void
+    {
+        $disk = Storage::disk(FileUploadConfiguration::disk());
+        $disk->put(FileUploadConfiguration::path('sticker.png', false), $this->bytes());
+        $disk->put(FileUploadConfiguration::path('sticker.png.json', false), (string) json_encode(['name' => 'sticker.png']));
     }
 
     private function upload(): UploadedFile

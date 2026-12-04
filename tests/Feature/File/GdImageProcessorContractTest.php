@@ -48,7 +48,7 @@ class GdImageProcessorContractTest extends ImageProcessorContractTestCase
 
     public function test_an_animated_webp_is_refused_whatever_it_is_labelled(): void
     {
-        // Labelled as the canonical's type, as a row stored under the sidecar is; the GD contract keeps every PHP refusing it alike.
+        // Labelled as a stored row may be: the canonical's type under the sidecar, or an OpenPNE 3 row's wrong one.
         foreach (['image/webp', 'image/gif'] as $mime) {
             try {
                 $this->processor()->process($this->fixture('webp-animated-3frames.webp'), $mime, ImageSpec::canonical('webp'));

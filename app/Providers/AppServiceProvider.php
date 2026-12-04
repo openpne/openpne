@@ -90,6 +90,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Registered before any connection is made, so migrations get it too (docs/internals/runtime.md, "Row ids").
         Connection::resolverFor('sqlite', fn ($pdo, $database, $prefix, $config) => new SQLiteConnection($pdo, $database, $prefix, $config));
+
         SniffedType::install();
 
         $this->app->singleton(TermService::class);

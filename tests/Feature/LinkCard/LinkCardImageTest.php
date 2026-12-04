@@ -169,6 +169,8 @@ class LinkCardImageTest extends TestCase
 
         $this->assertNotNull($result);
         $this->assertSame('image/png', $result['file']->type);
+        $this->assertFalse($result['file']->animated);
+        $this->assertSame([4, 4], [$result['width'], $result['height']]);
     }
 
     public function test_a_still_gif_is_still_accepted(): void
