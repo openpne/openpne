@@ -88,11 +88,29 @@ class ReauthGrantTest extends TestCase
         $this->assertDatabaseHas('email_change_requests', ['member_id' => $member->getKey(), 'new_email' => 'new@example.com']);
         $this->assertNotNull(ReauthGrant::find($grant)?->used_at);
 
+        $token = EmailChangeRequest::value('token');
+
         // A resend after the answer was lost: answered as the success it was, writing nothing more.
-        $this->save($grant, 'other@example.com')
+        $this->save($grant, ' NEW@example.com ')
             ->assertRedirect(route('member.config', ['category' => 'email']))->assertSessionHas('status');
+        $this->assertSame($token, EmailChangeRequest::value('token'));
+
+        // Another address on the used grant is a second change, not a resend: it asks again.
+        $this->save($grant, 'other@example.com')
+            ->assertRedirect(route('member.reauth.show', ['purpose' => 'email-change']))->assertSessionMissing('status');
         $this->assertSame(['new@example.com'], EmailChangeRequest::pluck('new_email')->all());
+        $this->assertSame($token, EmailChangeRequest::value('token'));
         Notification::assertSentOnDemandTimes(EmailChangeConfirmationNotification::class, 1);
+    }
+
+    public function test_a_guard_without_an_absolute_lifetime_still_issues_grants(): void
+    {
+        config(['auth.guards.member.absolute_lifetime' => false]);
+        Auth::forgetGuards();
+        $member = Member::factory()->create();
+        $this->logInMember($member);
+
+        $this->confirm()->assertCreated();
     }
 
     public function test_a_wrong_proof_issues_nothing_and_a_save_without_a_grant_asks_again(): void
@@ -314,10 +332,18 @@ class ReauthGrantTest extends TestCase
     {
         $this->logInMember(Member::factory()->create());
 
-        $this->postJson('/member/reauth/withdrawal', ['current_password' => 'password'])->assertNotFound();
+        $this->postJson('/member/reauth/withdrawal', ['current_password' => 'password'])->assertMethodNotAllowed();
         $this->get('/member/reauth/withdrawal')->assertNotFound();
         $this->get('/member/reauth/unknown')->assertNotFound();
         $this->assertSame(0, ReauthGrant::count());
+    }
+
+    public function test_a_session_from_before_login_identifiers_finds_no_identity_check_for_a_purpose_on_proofs(): void
+    {
+        $this->actingAs(Member::factory()->create(), 'member');
+
+        $this->postJson('/member/reauth/withdrawal', ['current_password' => 'password'])->assertMethodNotAllowed();
+        $this->assertAuthenticated('member');
     }
 
     public function test_a_session_from_before_login_identifiers_signs_in_again_before_anything_is_verified(): void

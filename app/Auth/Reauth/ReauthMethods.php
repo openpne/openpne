@@ -24,7 +24,7 @@ final class ReauthMethods
     }
 
     /**
-     * Strongest first, for a device that can use passkeys; resources/js/lib/reauth-methods.ts must agree.
+     * Strongest first, for a device that can use passkeys.
      *
      * @param  array{password: bool, totp: bool, totpPaused: bool, passkey: bool, recoveryCodes: bool}  $state
      * @return list<'passkey'|'totp'|'recovery'|'password'>

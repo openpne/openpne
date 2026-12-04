@@ -18,8 +18,6 @@
 @endif
 
 @section('content')
-    {{-- One method at a time, switched by plain links, so it works without JavaScript; the form posts
-         only the identity check, and success returns to the purpose's own page. --}}
     <x-classic.parts id="member_reauth" name="form" :title="__('Identity check')">
         <p>{{ $purpose->confirmLead() }}</p>
         @error('reauth')<p class="error" role="alert">{{ $message }}</p>@enderror

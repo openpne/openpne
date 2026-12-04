@@ -705,7 +705,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     // The identity check that issues a grant (docs/internals/security.md, "Grants"); Classic's page and the password method.
     Route::controller(ReauthController::class)->group(function () {
-        $purposes = array_column(ReauthPurpose::cases(), 'value');
+        $purposes = array_column(array_filter(ReauthPurpose::cases(), fn (ReauthPurpose $p) => $p->grantSeconds() !== null), 'value');
         Route::get('/member/reauth/{purpose}', 'show')->whereIn('purpose', $purposes)->name('member.reauth.show');
         Route::post('/member/reauth/{purpose}', 'store')->whereIn('purpose', $purposes)
             ->middleware(['throttle:member-reauth', RequireReauthLogin::class])->name('member.reauth.store');

@@ -115,11 +115,25 @@ class ReauthGrantPasskeyTest extends TestCase
         $this->actingAs($this->member, 'member');
         $options = $this->ceremonyOptions('email-change');
 
-        $this->verify($options)->assertUnauthorized()->assertJsonPath('reason', 'relogin');
+        $this->verify($options)->assertUnauthorized()->assertJsonPath('reason', 'relogin')
+            ->assertSessionHas('status', __('Please sign in again to continue.'));
 
         $this->assertGuest('member');
         $this->assertSame(0, ReauthGrant::count());
         $this->assertNull(Passkey::where('credential_id', $this->authenticator->credentialId())->value('last_used_at'));
+    }
+
+    public function test_a_ceremony_begun_under_a_login_since_replaced_issues_nothing(): void
+    {
+        $this->logInMember($this->member);
+        $options = $this->ceremonyOptions('email-change');
+        $this->logInMember($this->member);
+
+        $this->verify($options)->assertUnprocessable();
+
+        $this->assertSame(0, ReauthGrant::count());
+        $this->assertNull(Passkey::where('credential_id', $this->authenticator->credentialId())->value('last_used_at'));
+        $this->verify($this->ceremonyOptions('email-change'))->assertCreated();
     }
 
     public function test_one_assertion_issues_one_grant(): void

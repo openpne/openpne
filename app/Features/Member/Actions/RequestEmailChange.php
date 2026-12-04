@@ -32,7 +32,7 @@ class RequestEmailChange
      */
     public function __invoke(Member $member, string $newEmail, Session $session, ?string $grant): void
     {
-        $newEmail = Str::lower(Str::trim($newEmail));
+        $newEmail = self::normalize($newEmail);
         if (! NewEmailAddress::accepts($newEmail)) {
             throw new InvalidArgumentException('An email change is only requested for an address NewEmailAddress accepts.');
         }
@@ -80,5 +80,15 @@ class RequestEmailChange
         Notification::route('mail', $currentEmail)->notify(
             new EmailChangeNoticeNotification($newEmail, $rawCancel, app()->getLocale()),
         );
+    }
+
+    public function pendingTo(Member $member, string $newEmail): bool
+    {
+        return EmailChangeRequest::where('member_id', $member->getKey())->where('new_email', self::normalize($newEmail))->exists();
+    }
+
+    private static function normalize(string $newEmail): string
+    {
+        return Str::lower(Str::trim($newEmail));
     }
 }

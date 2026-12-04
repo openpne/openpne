@@ -148,10 +148,28 @@ class ReauthConfirmPageTest extends TestCase
 
         $this->post('/member/config/email', ['reauth_grant' => $grant, 'new_email' => 'typed@example.com'])
             ->assertRedirect(route('member.reauth.show', ['purpose' => 'email-change']));
+        // Read off the store: the response's session assertions start it again, which drops the flash.
+        $this->assertFalse(session()->has('_old_input'));
 
         $this->followingRedirects()->get(route('member.reauth.show', ['purpose' => 'email-change']))
             ->assertSee(__('Some time has passed, so please confirm it is you again.'))
             ->assertDontSee('typed@example.com');
+
+        // Modern keeps the address in the page, never in the session.
+        $this->from(route('member.config.email.edit'))->withHeader('X-Inertia', 'true')
+            ->post('/member/config/email', ['reauth_grant' => $grant, 'new_email' => 'typed@example.com'])
+            ->assertRedirect(route('member.config.email.edit'))
+            ->assertSessionHasErrors('reauth')->assertSessionMissing('_old_input');
+    }
+
+    public function test_a_field_error_on_a_live_grant_keeps_the_address_typed(): void
+    {
+        $member = Member::factory()->create();
+        $this->logInMember($member);
+        $grant = $this->grantFor($member, ReauthPurpose::EmailChange);
+
+        $this->post('/member/config/email', ['reauth_grant' => $grant, 'new_email' => 'not-an-address'])
+            ->assertSessionHasErrors('new_email')->assertSessionHasInput('new_email', 'not-an-address');
     }
 
     public function test_the_modern_page_carries_the_methods_the_dialog_offers(): void

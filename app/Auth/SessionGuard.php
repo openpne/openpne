@@ -115,9 +115,8 @@ class SessionGuard extends BaseSessionGuard
 
         // Before the parent's Login event: a listener that reads the guard would otherwise judge the new login by the old values.
         $this->recordGeneration($user);
-        if ($this->absoluteMinutes !== null) {
-            $this->session->put($this->signedInAtKey(), now()->getTimestamp());
-        }
+        // Stamped even with no absolute lifetime here: ReauthLogin::holds() judges a grant's login by it.
+        $this->session->put($this->signedInAtKey(), now()->getTimestamp());
         $this->session->put($this->loginKeyName(), bin2hex(random_bytes(16)));
         $this->session->forget(ReauthGrants::SLOT);
 

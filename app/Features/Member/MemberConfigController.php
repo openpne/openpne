@@ -268,8 +268,8 @@ class MemberConfigController extends Controller
 
             throw $e;
         } catch (ReauthGrantRefused $e) {
-            // A grant a save already used means this is a resend of that save, whose answer was lost.
-            if (! ReauthGrants::wasUsed($viewer, ReauthPurpose::EmailChange, $e->grantId)) {
+            // Only a resend of the save that used the grant, whose answer was lost, answers as that success.
+            if (! ReauthGrants::wasUsed($viewer, ReauthPurpose::EmailChange, $e->grantId) || ! $requestChange->pendingTo($viewer, $newEmail)) {
                 throw $request->reauthAgain();
             }
         }

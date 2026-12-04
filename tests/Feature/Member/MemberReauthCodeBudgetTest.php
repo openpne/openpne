@@ -173,6 +173,16 @@ class MemberReauthCodeBudgetTest extends TestCase
         $this->assertTrue(PasskeyProof::stands(app('session.store'), $this->member, ReauthPurpose::MfaRecoveryCodes));
     }
 
+    public function test_a_count_handed_back_as_a_string_still_reads_as_paused(): void
+    {
+        $key = 'reauth-code-failures|'.$this->member->getKey();
+        Cache::put($key, (string) ReauthCodeBudget::MAX_CONSECUTIVE, 60);
+        $this->assertFalse(app(ReauthCodeBudget::class)->paused($this->member));
+
+        Cache::put($key, (string) (ReauthCodeBudget::MAX_CONSECUTIVE + 1), 60);
+        $this->assertTrue(app(ReauthCodeBudget::class)->paused($this->member));
+    }
+
     public function test_the_pause_lifts_a_day_after_the_first_wrong_code(): void
     {
         $this->wrongCodes(ReauthCodeBudget::MAX_CONSECUTIVE + 1, secondsApart: 13);

@@ -49,12 +49,18 @@ class ReauthPasskeyController extends Controller
 
         $options = $generate($viewer);
         $slot = ['options' => WebAuthn::toJson($options), 'purpose' => $purpose->value, 'at' => now()->getTimestamp()];
+        $login = ReauthLogin::identifier($request->session());
 
         // One ceremony per session, as before: starting one abandons the other.
         $request->session()->forget($grant ? self::OPTIONS_SLOT : self::GRANT_SLOT);
         $request->session()->put(
             $grant ? self::GRANT_SLOT : self::OPTIONS_SLOT,
-            $grant ? $slot + ['subject' => null, 'v' => self::GRANT_SHAPE] : $slot,
+            $grant ? $slot + [
+                'subject' => null,
+                'member' => $viewer->getKey(),
+                'login' => $login === null ? null : ReauthLogin::digest($login),
+                'v' => self::GRANT_SHAPE,
+            ] : $slot,
         );
 
         return response()->json(['options' => WebAuthn::toBrowserArray($options)]);
@@ -65,10 +71,16 @@ class ReauthPasskeyController extends Controller
         $viewer = $this->viewer();
 
         try {
-            ['options' => $options, 'purpose' => $purpose, 'grant' => $grant, 'subject' => $subject] = $request->ceremony();
+            ['options' => $options, 'purpose' => $purpose, 'grant' => $grant, 'subject' => $subject, 'member' => $member, 'login' => $login] = $request->ceremony();
 
-            if ($grant && ReauthLogin::identifier($request->session()) === null) {
+            $identifier = ReauthLogin::identifier($request->session());
+            if ($grant && $identifier === null) {
                 return ReauthLogin::relogin($request);
+            }
+
+            // A ceremony begun under a login this session has since replaced answers for nothing.
+            if ($grant && ($member !== $viewer->getKey() || $login === null || ! hash_equals($login, ReauthLogin::digest((string) $identifier)))) {
+                throw ValidationException::withMessages(['credential' => __('Passkey verification session expired. Please try again.')]);
             }
 
             // Options stored before a purpose moved to grants prove nothing for it.

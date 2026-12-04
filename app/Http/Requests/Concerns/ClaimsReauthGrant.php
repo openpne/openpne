@@ -41,10 +41,14 @@ trait ClaimsReauthGrant
     public function reauthAgain(): ValidationException
     {
         $exception = ValidationException::withMessages(['reauth' => self::reauthAgainMessage()]);
+        $to = $this->hasHeader('X-Inertia')
+            ? url()->previous()
+            : route('member.reauth.show', ['purpose' => $this->reauthPurpose()->value]);
 
-        return $this->hasHeader('X-Inertia')
-            ? $exception
-            : $exception->redirectTo(route('member.reauth.show', ['purpose' => $this->reauthPurpose()->value]));
+        // Answered here, not by the exception handler, which would flash the input into the session.
+        $exception->response = redirect($to)->withErrors($exception->errors());
+
+        return $exception;
     }
 
     protected function failedValidation(Validator $validator): void

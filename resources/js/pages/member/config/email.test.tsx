@@ -13,14 +13,14 @@ interface Sent {
 }
 
 const inertia = vi.hoisted(() => ({ sent: [] as Sent[] }));
-const passkeys = vi.hoisted(() => ({ grants: [] as string[] }));
+const passkeys = vi.hoisted(() => ({ grants: [] as string[], pending: null as null | Promise<unknown> }));
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 vi.mock('@laravel/passkeys', async (original) => ({
     ...(await original<typeof import('@laravel/passkeys')>()),
     Passkeys: {
         isSupported: () => true,
-        verify: async () => ({ grant: passkeys.grants.shift(), expiresIn: 600 }),
+        verify: () => passkeys.pending ?? Promise.resolve({ grant: passkeys.grants.shift(), expiresIn: 600 }),
     },
 }));
 vi.mock('@inertiajs/react', () => ({
@@ -47,6 +47,7 @@ vi.mock('@inertiajs/react', () => ({
 beforeEach(() => {
     inertia.sent = [];
     passkeys.grants = ['g1', 'g2'];
+    passkeys.pending = null;
 });
 
 afterEach(() => {
@@ -123,6 +124,22 @@ test('closing the reopened dialog sends nothing until the next save', async () =
     await confirmWithPasskey();
 
     expect(inertia.sent).toHaveLength(2);
+});
+
+test('closing the dialog while its check is on the way sends nothing when the check passes', async () => {
+    await startAndType('new@example.com');
+    submit();
+    act(() => inertia.sent[0]?.onError?.({ reauth: 'Some time has passed, so please confirm it is you again.' }));
+    let pass: (reply: unknown) => void = () => {};
+    passkeys.pending = new Promise((resolve) => {
+        pass = resolve;
+    });
+
+    await confirmWithPasskey();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await act(async () => pass({ grant: 'g2', expiresIn: 600 }));
+
+    expect(inertia.sent).toHaveLength(1);
 });
 
 test('a field error leaves the form as it was', async () => {

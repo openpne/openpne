@@ -234,21 +234,25 @@ transaction.
   parallel saves serialise on the member row (on SQLite, on the repo's immediate transactions), so
   the second's update matches no row.
 - **Factors** are a keyed HMAC over the password hash, the confirmed TOTP secret and its
-  confirmation time, and the passkey ids read with a locking read, so any credential change between
-  the check and the save refuses the grant. A secret still being set up is left out.
-- **A refused save answers by why**: a grant already used answers as the success it was (the reply
-  to the first save was lost); anything else asks for the identity check again, keeping the input.
+  confirmation time, and the passkey ids read with a locking read, so a change of password, TOTP or
+  passkeys between the check and the save refuses the grant. A secret still being set up and the
+  recovery codes are left out.
+- **A refused save answers by why**: a grant already used answers as the success it was when the save
+  names what that one wrote (the reply to the first save was lost); anything else asks for the
+  identity check again. Modern keeps the input in the page; Classic starts over without it, and
+  neither flashes it into the session.
 - **The grant belongs to one login**, named by an identifier `SessionGuard::login()` writes and an id
   regeneration keeps. A logout (`EndReauthLogin`), or a login replacing another in the same session,
   revokes that login's unused grants and writes a `reauth_endings` row the issue and the claim read
   with a locking read; the row outlives the login's absolute lifetime plus the longest grant, and a
-  login past its absolute lifetime is refused before the row could be pruned. This holds only on a
-  guard with `absolute_lifetime`, which the member guard sets. A session signed in before logins
-  carried an identifier signs in again at the identity check (`RequireReauthLogin`).
+  login past its absolute lifetime is refused before the row could be pruned; every login stamps its
+  sign-in time, and a guard without `absolute_lifetime` is judged by the member session's. A session
+  signed in before logins carried an identifier signs in again at the identity check.
 - **The passkey ceremony for a grant** keeps its options in `ReauthPasskeyController::GRANT_SLOT`,
-  versioned and carrying the subject; the verify request takes the slot whose challenge the
-  assertion answers. Options from the proof slot are refused for a purpose on grants, so a challenge
-  issued before the purpose moved never issues one.
+  versioned and carrying the subject, the member and the login that began it; the verify request
+  takes the slot whose challenge the assertion answers, and a slot from a login since replaced in
+  the session answers for nothing. Options from the proof slot are refused for a purpose on grants,
+  so a challenge issued before the purpose moved never issues one.
 - **Limiters**: the identity check counts on `member-reauth`; the saves that change the password or
   withdraw count on `member-credential-write`, so one change does not spend the step-up budget twice.
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { noMethodReason, usableMethods, type ReauthState } from './reauth-methods.ts';
+import { noMethodReason, usableMethods, type ReauthMethod, type ReauthState } from './reauth-methods.ts';
 
 const base: ReauthState = { password: true, totp: false, totpPaused: false, passkey: false, recoveryCodes: false };
 
@@ -19,4 +20,13 @@ test('paused authenticator codes leave nothing without recovery codes, and say w
     assert.deepEqual(usableMethods(paused, true), []);
     assert.equal(noMethodReason(paused, true), 'totp-paused');
     assert.equal(noMethodReason({ ...base, passkey: true }, false), 'passkey-unsupported');
+});
+
+test('a device that can use passkeys is offered what the server table lists', () => {
+    const table: { state: ReauthState; methods: ReauthMethod[] }[] = JSON.parse(readFileSync(new URL('./reauth-methods.table.json', import.meta.url), 'utf8'));
+
+    assert.equal(table.length, 24);
+    for (const { state, methods } of table) {
+        assert.deepEqual(usableMethods(state, true), methods, JSON.stringify(state));
+    }
 });

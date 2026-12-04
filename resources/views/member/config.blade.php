@@ -593,8 +593,6 @@
             @break
 
         @case(MemberConfigCategory::Email)
-            {{-- The identity check comes first, on its own page; it returns here with a grant that this
-                 form spends, and a confirmation link mailed to the new address commits the change. --}}
             <x-classic.parts id="member_config_email" name="form" :title="__('Email address')">
                 @if ($emailGrant !== null)
                     <form method="POST" action="{{ route('member.config.email') }}">

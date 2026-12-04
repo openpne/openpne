@@ -11,7 +11,6 @@ use Illuminate\Contracts\Session\Session;
 /** See docs/internals/security.md, "Grants". */
 final class ReauthGrants
 {
-    /** Holds one grant id per purpose, under `reauth.grant.<purpose>`. */
     public const SLOT = 'reauth.grant';
 
     /** The longest any purpose's grant lasts; a login's end is remembered this much past its absolute lifetime. */

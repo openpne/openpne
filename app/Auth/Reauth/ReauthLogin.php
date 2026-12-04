@@ -69,15 +69,16 @@ final class ReauthLogin
                 return;
             }
 
-            ReauthGrant::where('member_id', $memberId)->where('login_key', $digest)
-                ->whereNull('used_at')->whereNull('revoked_at')
-                ->update(['revoked_at' => $now]);
-
+            // Endings before grants, the order an issue locks them in: the reverse deadlocks with another member's issue on MySQL.
             ReauthEnding::insertOrIgnore([
                 'login_key' => $digest,
                 'member_id' => $memberId,
                 'expires_at' => ($signedInAt ?? $now) + $absolute * 60 + ReauthGrants::LONGEST_SECONDS,
             ]);
+
+            ReauthGrant::where('member_id', $memberId)->where('login_key', $digest)
+                ->whereNull('used_at')->whereNull('revoked_at')
+                ->update(['revoked_at' => $now]);
         });
     }
 
@@ -87,12 +88,14 @@ final class ReauthLogin
         Auth::guard('member')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        // For the login page either way: the dialog follows a JSON answer there itself.
+        $request->session()->flash('status', __('Please sign in again to continue.'));
 
         if ($request->expectsJson()) {
             return response()->json(['reason' => 'relogin', 'message' => __('Please sign in again to continue.')], 401);
         }
 
-        return redirect()->route('login')->with('status', __('Please sign in again to continue.'));
+        return redirect()->route('login');
     }
 
     private static function guard(): SessionGuard
