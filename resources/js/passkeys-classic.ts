@@ -1,10 +1,11 @@
-// Classic surface lane: the passkey ceremonies behind `[data-passkey-register]`, `[data-passkey-login]`
-// and `[data-passkey-reauth]`, which the Blade views render with their route URLs in data attributes.
-import { Passkeys } from '@laravel/passkeys';
+// Classic surface lane: the passkey ceremonies behind `[data-passkey-register]`, `[data-passkey-login]`,
+// `[data-passkey-reauth]` and `[data-passkey-grant]`, which the Blade views render with their route URLs in data attributes.
+import { Passkeys, ServerError } from '@laravel/passkeys';
 import { passkeyErrorKey } from '@/lib/passkeys';
 
 function report(button: HTMLElement, message: string): void {
-    const target = button.parentElement?.querySelector<HTMLElement>('[data-passkey-error]');
+    const scope = button.closest<HTMLElement>('[data-passkey-grant-row]') ?? button.parentElement;
+    const target = scope?.querySelector<HTMLElement>('[data-passkey-error]');
     if (target) {
         target.textContent = message;
         target.hidden = message === '';
@@ -80,6 +81,28 @@ function bindReauth(button: HTMLButtonElement): void {
     });
 }
 
+/** An identity check that issues a grant: the server fixed where it returns to, and a login it ended has to sign in again. */
+function bindGrant(button: HTMLButtonElement): void {
+    const routes = { options: button.dataset.optionsUrl ?? '', submit: button.dataset.submitUrl ?? '' };
+
+    button.addEventListener('click', async () => {
+        report(button, '');
+        button.disabled = true;
+        try {
+            await Passkeys.verify({ routes });
+            window.location.assign(button.dataset.nextUrl ?? '/');
+        } catch (error) {
+            if (error instanceof ServerError && error.status === 401) {
+                window.location.assign(button.dataset.reloginUrl ?? '/');
+
+                return;
+            }
+            report(button, translate(button, error));
+            button.disabled = false;
+        }
+    });
+}
+
 function boot(): void {
     const supported = Passkeys.isSupported();
     // Both buttons render hidden, since a no-JS or unsupported browser must never show a dead one.
@@ -99,6 +122,12 @@ function boot(): void {
         if (supported) {
             button.closest<HTMLElement>('[data-passkey-reauth-row]')?.removeAttribute('hidden');
             bindReauth(button);
+        }
+    }
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-passkey-grant]')) {
+        if (supported) {
+            button.closest<HTMLElement>('[data-passkey-grant-row]')?.removeAttribute('hidden');
+            bindGrant(button);
         }
     }
     if (!supported) {

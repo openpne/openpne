@@ -48,6 +48,15 @@ class ReauthCodeBudget
         ]);
     }
 
+    /** Whether the member's authenticator codes are paused, so an identity check offers another method. */
+    public function paused(Member $member): bool
+    {
+        $failures = Cache::get(self::pauseKey($member));
+
+        // Redis and memcached hand an incremented count back as a numeric string.
+        return is_numeric($failures) && (int) $failures > self::MAX_CONSECUTIVE;
+    }
+
     public function clear(Member $member): void
     {
         Cache::forget(self::pauseKey($member));

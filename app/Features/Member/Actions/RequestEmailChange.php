@@ -2,6 +2,9 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Auth\Reauth\ReauthGrantRefused;
+use App\Auth\Reauth\ReauthGrants;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\SessionCredential;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
@@ -23,10 +26,13 @@ use InvalidArgumentException;
  */
 class RequestEmailChange
 {
-    /** @throws AuthenticationException when the locked member is gone or the session no longer holds it */
-    public function __invoke(Member $member, string $newEmail, Session $session): void
+    /**
+     * @throws AuthenticationException when the locked member is gone or the session no longer holds it
+     * @throws ReauthGrantRefused when the grant is not usable, with nothing written
+     */
+    public function __invoke(Member $member, string $newEmail, Session $session, ?string $grant): void
     {
-        $newEmail = Str::lower(Str::trim($newEmail));
+        $newEmail = self::normalize($newEmail);
         if (! NewEmailAddress::accepts($newEmail)) {
             throw new InvalidArgumentException('An email change is only requested for an address NewEmailAddress accepts.');
         }
@@ -35,13 +41,15 @@ class RequestEmailChange
         // concurrent requests cannot race the unique index.
         $raw = Str::random(40);
         $rawCancel = Str::random(40);
-        $currentEmail = DB::transaction(function () use ($member, $newEmail, $session, $raw, $rawCancel): string {
+        $currentEmail = DB::transaction(function () use ($member, $newEmail, $session, $grant, $raw, $rawCancel): string {
             // Locked so a password change in flight commits first: the link outlives the session, so a change
             // committed since the reauth refuses it here.
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
             if ($locked === null || ! SessionCredential::stillHolds($session, $locked)) {
                 throw new AuthenticationException;
             }
+
+            ReauthGrants::claim($session, $locked, ReauthPurpose::EmailChange, null, $grant);
 
             EmailChangeRequest::upsert(
                 [[
@@ -72,5 +80,16 @@ class RequestEmailChange
         Notification::route('mail', $currentEmail)->notify(
             new EmailChangeNoticeNotification($newEmail, $rawCancel, app()->getLocale()),
         );
+    }
+
+    public function pendingTo(Member $member, string $newEmail): bool
+    {
+        return EmailChangeRequest::where('member_id', $member->getKey())->where('new_email', self::normalize($newEmail))
+            ->where('created_at', '>', now()->subMinutes((int) config('openpne.email_change.token_ttl_minutes')))->exists();
+    }
+
+    private static function normalize(string $newEmail): string
+    {
+        return Str::lower(Str::trim($newEmail));
     }
 }

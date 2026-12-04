@@ -1,6 +1,7 @@
 <?php
 
 use App\Auth\PassportKeys;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Captcha\Captcha;
 use App\Features\AiAccount\AiAccountController;
 use App\Features\Auth\AdminEntryController;
@@ -37,6 +38,7 @@ use App\Features\Member\MemberMfaController;
 use App\Features\Member\MemberPasskeyController;
 use App\Features\Member\MemberRecoveryCodesController;
 use App\Features\Member\MemberSearchController;
+use App\Features\Member\ReauthController;
 use App\Features\Member\ReauthPasskeyController;
 use App\Features\Member\RowActionsHintController;
 use App\Features\Notifications\NotificationCenterController;
@@ -68,6 +70,7 @@ use App\Http\Middleware\EnsureTimelinePostingEnabled;
 use App\Http\Middleware\EnsureWebPublicDiaryEnabled;
 use App\Http\Middleware\NoReferrer;
 use App\Http\Middleware\NoStore;
+use App\Http\Middleware\RequireReauthLogin;
 use App\Http\Middleware\SetLocale;
 use App\Mcp\OAuth\ApproveController;
 use App\Mcp\OAuth\AuthorizeController;
@@ -603,9 +606,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('/member/config/connections/{client}/{subject}/delete', [MemberConfigController::class, 'destroyConnection'])
         ->whereUuid('client')->whereNumber('subject')->middleware('throttle:ai-manage')->name('member.config.connections.destroy');
     Route::post('/member/config/password', [MemberConfigController::class, 'updatePassword'])
-        ->middleware('throttle:member-reauth')->name('member.config.password');
+        ->middleware('throttle:member-credential-write')->name('member.config.password');
     Route::post('/member/config/withdrawal', [MemberConfigController::class, 'withdraw'])
-        ->middleware('throttle:member-reauth')->name('member.config.withdrawal');
+        ->middleware('throttle:member-credential-write')->name('member.config.withdrawal');
     Route::post('/member/config/email', [MemberConfigController::class, 'updateEmail'])
         ->middleware('throttle:email-change')->name('member.config.email');
 
@@ -698,6 +701,14 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::controller(ReauthPasskeyController::class)->group(function () {
         Route::get('/member/reauth/passkey/options', 'options')->block()->name('member.reauth.passkey.options');
         Route::post('/member/reauth/passkey', 'store')->middleware('throttle:reauth-passkey')->block()->name('member.reauth.passkey.store');
+    });
+
+    // The identity check that issues a grant (docs/internals/security.md, "Grants"); Classic's page and the password method.
+    Route::controller(ReauthController::class)->group(function () {
+        $purposes = array_column(array_filter(ReauthPurpose::cases(), fn (ReauthPurpose $p) => $p->grantSeconds() !== null), 'value');
+        Route::get('/member/reauth/{purpose}', 'show')->whereIn('purpose', $purposes)->name('member.reauth.show');
+        Route::post('/member/reauth/{purpose}', 'store')->whereIn('purpose', $purposes)
+            ->middleware(['throttle:member-reauth', RequireReauthLogin::class])->name('member.reauth.store');
     });
 
     Route::prefix('member')->controller(MemberAvatarController::class)->group(function () {

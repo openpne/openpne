@@ -187,12 +187,12 @@ class MemberPasskeyReauthTest extends TestCase
     public function test_an_empty_password_in_a_json_body_is_no_password(): void
     {
         $member = Member::factory()->create();
-        $this->prove($member, ReauthPurpose::EmailChange);
+        $this->prove($member, ReauthPurpose::PasswordChange);
 
-        $this->postJson('/member/config/email', ['new_email' => 'first@example.com', 'current_password' => ''])->assertRedirect();
+        $this->postJson('/member/config/password', ['password' => 'new-secret-pass', 'password_confirmation' => 'new-secret-pass', 'current_password' => ''])->assertRedirect();
         $this->assertNull(session(PasskeyProof::SLOT));
 
-        $this->postJson('/member/config/email', ['new_email' => 'second@example.com', 'current_password' => ''])
+        $this->postJson('/member/config/password', ['password' => 'new-secret-pass', 'password_confirmation' => 'new-secret-pass', 'current_password' => ''])
             ->assertUnprocessable()->assertJsonValidationErrors(['current_password' => __('validation.required', ['attribute' => __('validation.attributes.current_password')])]);
     }
 
@@ -202,7 +202,7 @@ class MemberPasskeyReauthTest extends TestCase
         Member::factory()->create();
         $member = Member::factory()->create();
 
-        $this->prove($member, ReauthPurpose::EmailChange);
+        $this->prove($member, ReauthPurpose::PasswordChange);
         $this->post('/member/config/withdrawal', ['confirm' => '1'])->assertSessionHasErrors('current_password');
 
         $this->prove($member, ReauthPurpose::Withdrawal);
@@ -227,13 +227,13 @@ class MemberPasskeyReauthTest extends TestCase
     public function test_a_proof_is_spent_by_the_first_request_even_when_the_session_is_rewound(): void
     {
         $member = Member::factory()->create();
-        $this->prove($member, ReauthPurpose::EmailChange);
+        $this->prove($member, ReauthPurpose::PasswordChange);
         $issued = session(PasskeyProof::SLOT);
 
-        $this->post('/member/config/email', ['new_email' => 'first@example.com'])->assertSessionHasNoErrors();
+        $this->post('/member/config/password', ['password' => 'new-secret-pass', 'password_confirmation' => 'new-secret-pass'])->assertSessionHasNoErrors();
 
         $this->withSession([PasskeyProof::SLOT => $issued]);
-        $this->post('/member/config/email', ['new_email' => 'second@example.com'])->assertSessionHasErrors('current_password');
+        $this->post('/member/config/password', ['password' => 'new-secret-pass', 'password_confirmation' => 'new-secret-pass'])->assertSessionHasErrors('current_password');
     }
 
     /** The database store drops an entry in the very second it expires, which is the last second the proof's age allows. */
@@ -242,14 +242,14 @@ class MemberPasskeyReauthTest extends TestCase
         config(['cache.default' => 'database']);
         $this->freezeSecond();
         $member = Member::factory()->create();
-        $this->prove($member, ReauthPurpose::EmailChange);
+        $this->prove($member, ReauthPurpose::PasswordChange);
         $issued = session(PasskeyProof::SLOT);
 
-        $this->post('/member/config/email', ['new_email' => 'first@example.com'])->assertSessionHasNoErrors();
+        $this->post('/member/config/password', ['password' => 'new-secret-pass', 'password_confirmation' => 'new-secret-pass'])->assertSessionHasNoErrors();
 
         $this->travel(120)->seconds();
         $this->withSession([PasskeyProof::SLOT => $issued]);
-        $this->post('/member/config/email', ['new_email' => 'second@example.com'])->assertSessionHasErrors('current_password');
+        $this->post('/member/config/password', ['password' => 'new-secret-pass', 'password_confirmation' => 'new-secret-pass'])->assertSessionHasErrors('current_password');
     }
 
     public function test_a_used_challenge_stays_used_through_its_last_second(): void
@@ -272,14 +272,14 @@ class MemberPasskeyReauthTest extends TestCase
     public function test_a_password_that_was_sent_is_verified_and_leaves_the_proof_alone(): void
     {
         $member = Member::factory()->create();
-        $this->prove($member, ReauthPurpose::EmailChange);
+        $this->prove($member, ReauthPurpose::PasswordChange);
 
-        $this->post('/member/config/email', ['new_email' => 'first@example.com', 'current_password' => 'wrong-password'])
+        $this->post('/member/config/password', ['password' => 'new-secret-pass', 'password_confirmation' => 'new-secret-pass', 'current_password' => 'wrong-password'])
             ->assertSessionHasErrors('current_password');
-        $this->post('/member/config/email', ['new_email' => 'first@example.com', 'current_password' => 'password'])
+        $this->post('/member/config/password', ['password' => 'new-secret-pass', 'password_confirmation' => 'new-secret-pass', 'current_password' => 'password'])
             ->assertSessionHasNoErrors();
 
-        $this->assertTrue(PasskeyProof::stands(app('session.store'), $member, ReauthPurpose::EmailChange));
+        $this->assertTrue(PasskeyProof::stands(app('session.store'), $member, ReauthPurpose::PasswordChange));
     }
 
     public function test_a_proof_opens_a_window_like_a_password_does(): void

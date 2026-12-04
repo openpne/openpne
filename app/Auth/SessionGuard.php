@@ -2,6 +2,8 @@
 
 namespace App\Auth;
 
+use App\Auth\Reauth\ReauthGrants;
+use App\Auth\Reauth\ReauthLogin;
 use App\Models\Member;
 use App\Session\MemberSessionLifetime;
 use App\Support\CookiePrefix;
@@ -109,11 +111,14 @@ class SessionGuard extends BaseSessionGuard
     /** The generation recorded is the one on the instance whose credentials were checked, not a fresh read. */
     public function login(Authenticatable $user, $remember = false)
     {
+        $this->endReplacedLogin();
+
         // Before the parent's Login event: a listener that reads the guard would otherwise judge the new login by the old values.
         $this->recordGeneration($user);
-        if ($this->absoluteMinutes !== null) {
-            $this->session->put($this->signedInAtKey(), now()->getTimestamp());
-        }
+        // Stamped even with no absolute lifetime here: ReauthLogin::holds() judges a grant's login by it.
+        $this->session->put($this->signedInAtKey(), now()->getTimestamp());
+        $this->session->put($this->loginKeyName(), bin2hex(random_bytes(16)));
+        $this->session->forget(ReauthGrants::SLOT);
 
         parent::login($user, $remember && $this->recallerEnabled);
     }
@@ -121,6 +126,22 @@ class SessionGuard extends BaseSessionGuard
     public function generationKey(): string
     {
         return $this->getName().'_generation';
+    }
+
+    /** Names this login, not this session: it survives an id regeneration and changes with each sign-in (docs/internals/security.md, "Grants"). */
+    public function loginKeyName(): string
+    {
+        return $this->getName().'_login';
+    }
+
+    public function signedInAtKey(): string
+    {
+        return $this->getName().'_at';
+    }
+
+    public function absoluteMinutes(): ?int
+    {
+        return $this->absoluteMinutes;
     }
 
     protected function recaller()
@@ -155,9 +176,23 @@ class SessionGuard extends BaseSessionGuard
         $this->events?->dispatch(new CurrentDeviceLogout($this->name, $user));
     }
 
-    private function signedInAtKey(): string
+    /**
+     * A login still named in this session when another begins ends as a logout would, so nothing its
+     * session copies still carry stays usable; the login routes are guest-only, so this is rare.
+     */
+    private function endReplacedLogin(): void
     {
-        return $this->getName().'_at';
+        $previous = $this->session->get($this->getName());
+        $identifier = $this->session->get($this->loginKeyName());
+
+        if ($this->name === 'member' && $previous !== null && is_string($identifier) && $identifier !== '') {
+            $signedInAt = $this->session->get($this->signedInAtKey());
+            ReauthLogin::end((int) $previous, $identifier, is_int($signedInAt) ? $signedInAt : null);
+        }
+
+        if ($previous !== null) {
+            $this->session->forget(['authToken', 'authRequest']);
+        }
     }
 
     /**

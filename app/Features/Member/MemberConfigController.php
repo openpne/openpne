@@ -2,6 +2,10 @@
 
 namespace App\Features\Member;
 
+use App\Auth\Reauth\ReauthGrantRefused;
+use App\Auth\Reauth\ReauthGrants;
+use App\Auth\Reauth\ReauthMethods;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\SessionRevocation;
 use App\Features\AiAccount\AiAccountSettings;
 use App\Features\AiAccount\Serializers\AiAccountSerializer;
@@ -137,6 +141,9 @@ class MemberConfigController extends Controller
                     'locale' => app()->getLocale(),
                     'currentSurface' => $currentSurface,
                     'email' => $viewer->email,
+                    'emailGrant' => $category === MemberConfigCategory::Email
+                        ? ReauthGrants::pending($request->session(), $viewer, ReauthPurpose::EmailChange)?->id
+                        : null,
                     // Computed only for its own category: the pending branch decrypts the secret,
                     // which no other page needs in scope.
                     'mfa' => $category === MemberConfigCategory::Mfa
@@ -172,7 +179,9 @@ class MemberConfigController extends Controller
 
     public function editEmail(): InertiaResponse
     {
-        return Inertia::render('member/config/email', ['email' => $this->viewer()->email]);
+        $viewer = $this->viewer();
+
+        return Inertia::render('member/config/email', ['email' => $viewer->email, 'reauth' => ReauthMethods::of($viewer)]);
     }
 
     public function editPassword(): InertiaResponse
@@ -251,13 +260,18 @@ class MemberConfigController extends Controller
         $newEmail = (string) $request->validated('new_email');
 
         try {
-            $requestChange($viewer, $newEmail, $request->session());
+            $requestChange($viewer, $newEmail, $request->session(), $request->reauthGrant());
         } catch (AuthenticationException $e) {
             // The session's credential no longer holds: end it here, not on the next request.
             Auth::guard('member')->logout();
             $request->session()->invalidate();
 
             throw $e;
+        } catch (ReauthGrantRefused $e) {
+            // Only a resend of the save that used the grant, whose answer was lost, answers as that success.
+            if (! ReauthGrants::wasUsed($viewer, ReauthPurpose::EmailChange, $e->grantId) || ! $requestChange->pendingTo($viewer, $newEmail)) {
+                throw $request->reauthAgain();
+            }
         }
 
         $params = SurfaceResolver::resolve($request, 'member') === SurfaceResolver::CLASSIC

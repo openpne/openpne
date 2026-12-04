@@ -11,6 +11,7 @@ use App\Mcp\McpAbilities;
 use App\Mcp\OAuth\ConnectionReauth;
 use App\Mcp\OAuth\ConsentReauth;
 use App\Models\Member;
+use App\Models\ReauthGrant;
 use App\Support\SnsSettingKey;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Notification;
@@ -69,7 +70,8 @@ class ReauthCoverageTest extends OAuthTestCase
      */
     private function operation(string $key, Member $member): array
     {
-        $this->actingAs($member, 'member');
+        // The identity check needs a login that login() named.
+        $key === 'email change' ? $this->logInMember($member) : $this->actingAs($member, 'member');
         $ai = fn (): Member => Member::factory()->aiAccount($member)->create();
 
         return match ($key) {
@@ -80,7 +82,7 @@ class ReauthCoverageTest extends OAuthTestCase
             'passkey add' => ['post', '/member/config/passkeys/reauth', []],
             'passkey remove' => ['delete', '/member/config/passkeys/'.Passkey::forceCreate(['user_id' => $member->getKey(), 'name' => 'Test', 'credential_id' => Str::random(20), 'credential' => []])->getKey(), []],
             'password change' => ['post', '/member/config/password', ['password' => 'new-secret-pass', 'password_confirmation' => 'new-secret-pass']],
-            'email change' => ['post', '/member/config/email', ['new_email' => Str::random(8).'@example.com']],
+            'email change' => ['post', '/member/reauth/email-change', []],
             'withdrawal' => ['post', '/member/config/withdrawal', ['confirm' => '1']],
             'ai account delete' => ['post', "/member/config/ai/{$ai()->getKey()}/delete", []],
             'ai token mint' => ['post', "/member/config/ai/{$ai()->getKey()}/tokens", []],
@@ -268,14 +270,15 @@ class ReauthCoverageTest extends OAuthTestCase
 
         [$method, $uri, $form] = $this->operation($key, $member);
         PasskeyProof::issue(app('session.store'), $member, $purpose);
-        $response = $this->{$method}($uri, $form + $code)->assertSessionHasNoErrors()->assertRedirect();
-        $this->assertNull(session(PasskeyProof::SLOT));
-        // The Action rechecks the session's credential after the form request passed.
-        if ($key === 'email change') {
-            $response->assertRedirectContains('/member/config');
-            $this->assertDatabaseHas('email_change_requests', ['member_id' => $member->getKey()]);
-            $this->assertAuthenticatedAs($member, 'member');
+        if ($purpose->grantSeconds() !== null) {
+            // A purpose moved onto grants takes no proof from the path it left.
+            $this->{$method}($uri, $form + $code)->assertSessionHasErrors('current_password');
+            $this->assertSame(0, ReauthGrant::count());
+
+            return;
         }
+        $this->{$method}($uri, $form + $code)->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertNull(session(PasskeyProof::SLOT));
     }
 
     #[DataProvider('windowedOperations')]

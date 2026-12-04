@@ -148,6 +148,12 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by('member-reauth|'.($request->user()?->getKey() ?? $request->ip()));
         });
 
+        // The saves that write a credential, apart from the identity check before them, which would
+        // otherwise spend the same budget twice for one change.
+        RateLimiter::for('member-credential-write', function (Request $request) {
+            return Limit::perMinute(5)->by('member-credential-write|'.($request->user()?->getKey() ?? $request->ip()));
+        });
+
         RateLimiter::for('reauth-passkey', function (Request $request) {
             return Limit::perMinute(10)->by('reauth-passkey|'.($request->user()?->getKey() ?? $request->ip()));
         });

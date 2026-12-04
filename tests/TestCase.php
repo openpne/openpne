@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use App\Auth\Reauth\ReauthGrants;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Features\Profile\ProfileVisibilityPolicy;
 use App\Files\FileOwners;
 use App\Files\ImageCache;
@@ -123,6 +125,7 @@ abstract class TestCase extends BaseTestCase
                 fn (array $query): bool => preg_match('/["`]cache(_locks)?["`]/', $query['query']) !== 1
                     && preg_match('/^delete from ["`](registration_tokens|email_change_requests)["`] where ["`]created_at["`] < \?$/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]admin_role_invites["`] where ["`]expires_at["`] < \?$/', $query['query']) !== 1
+                    && preg_match('/^delete from ["`]reauth_(grants|endings)["`] where ["`]expires_at["`] <= \?$/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]oauth_(auth_codes|refresh_tokens|access_tokens)["`] where \(["`]revoked["`] = \? or ["`]expires_at["`] < \?\)/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]oauth_clients["`] where ["`]used_at["`] is null/', $query['query']) !== 1,
             ));
@@ -176,6 +179,29 @@ abstract class TestCase extends BaseTestCase
         $session->put('password_hash_member', $guard->hashPasswordForCookie((string) $member->fresh()?->getAuthPassword()));
 
         return $session;
+    }
+
+    /** Through the guard's login(), which names the login a grant belongs to; actingAs() does not. */
+    protected function logInMember(Member $member): static
+    {
+        Auth::guard('member')->login($member);
+
+        return $this;
+    }
+
+    /** A grant as the identity check leaves it, held by a session that login() named. */
+    protected function grantFor(Member $member, ReauthPurpose $purpose, ?Session $session = null, ?string $subject = null): string
+    {
+        $session ??= $this->app['session.store'];
+        $guard = Auth::guard('member');
+        if (! $session->has($guard->loginKeyName())) {
+            $session->put($guard->loginKeyName(), bin2hex(random_bytes(16)));
+            $session->put($guard->signedInAtKey(), now()->getTimestamp());
+        }
+        $grant = ReauthGrants::issue($session, $member->fresh(), $purpose, $subject);
+        ReauthGrants::remember($session, $grant);
+
+        return $grant->id;
     }
 
     /** The framework's login writes it, so a session no request checked before a password change still fails auth.session. */
