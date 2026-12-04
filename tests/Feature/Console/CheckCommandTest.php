@@ -618,7 +618,7 @@ class CheckCommandTest extends TestCase
         $this->artisan('openpne:check', ['--only' => 'web', '--lang' => 'en'])
             ->expectsOutputToContain('[ OK ] The document root is '.$this->layout->public.'.')
             ->expectsOutputToContain('[ OK ] The site\'s own files cannot be read from the web.')
-            ->expectsOutputToContain('[ OK ] The web runs PHP 8.3.30 (fpm-fcgi)')
+            ->expectsOutputToContain('[ OK ] The web runs PHP 8.5.0 (fpm-fcgi)')
             ->expectsOutputToContain('[ OK ] The web runs PHP as this account.')
             ->expectsOutputToContain('[ OK ] No header that a proxy in front adds reached the site')
             ->doesntExpectOutputToContain('[FAIL]')
@@ -688,11 +688,11 @@ class CheckCommandTest extends TestCase
     public function test_what_the_web_php_answers_is_judged(): void
     {
         $this->installEnv();
-        $this->fakeHost(['php' => ['version' => '8.2.29', 'sapi' => 'cgi-fcgi', 'missing' => ['intl', 'pdo_sqlite', 'pdo_mysql'],
+        $this->fakeHost(['php' => ['version' => '8.4.28', 'sapi' => 'cgi-fcgi', 'missing' => ['intl', 'pdo_sqlite', 'pdo_mysql'],
             'ini' => ['memory_limit' => '128M', 'upload_max_filesize' => '2M', 'post_max_size' => '8M', 'opcache.file_cache' => '']]]);
 
         $this->artisan('openpne:check', ['--only' => 'web', '--lang' => 'en'])
-            ->expectsOutputToContain('[FAIL] The web runs PHP 8.2.29 (the command line runs '.PHP_VERSION.')')
+            ->expectsOutputToContain('[FAIL] The web runs PHP 8.4.28 (the command line runs '.PHP_VERSION.'): choose 8.5 or later')
             ->expectsOutputToContain('[FAIL] PHP extensions missing on the web: intl, pdo_')
             ->expectsOutputToContain('[ OK ] memory_limit on the web: 128M. An upload of up to 12,713,984 pixels fits in it and this site takes up to 12,600,000')
             ->expectsOutputToContain('[WARN] Upload sizes on the web are too small (upload_max_filesize 2M, post_max_size 8M): set them to at least 10M and 31M')
@@ -862,7 +862,7 @@ class CheckCommandTest extends TestCase
             ->expectsOutputToContain('[FAIL] The web\'s PHP could not be asked (200)')
             ->assertFailed();
 
-        $this->fakeHost(['up' => [500, 'Composer detected issues in your platform: Your Composer dependencies require a PHP version ">= 8.3.0".']]);
+        $this->fakeHost(['up' => [500, 'Composer detected issues in your platform: Your Composer dependencies require a PHP version ">= 8.5.0".']]);
         $this->artisan('openpne:check', ['--only' => 'web', '--lang' => 'en'])
             ->expectsOutputToContain('[FAIL] The site stops at Composer\'s check of the PHP version')
             ->assertFailed();
@@ -1217,7 +1217,7 @@ class CheckCommandTest extends TestCase
             return Http::response('', 404);
         }
 
-        $php += ['version' => '8.3.30', 'sapi' => 'fpm-fcgi', 'missing' => [], 'ini' => [], 'gd_bundled' => true, 'wrote' => true, 'proxy_headers' => [], 'peer' => '127.0.0.1', 'prefix' => ''];
+        $php += ['version' => '8.5.0', 'sapi' => 'fpm-fcgi', 'missing' => [], 'ini' => [], 'gd_bundled' => true, 'wrote' => true, 'proxy_headers' => [], 'peer' => '127.0.0.1', 'prefix' => ''];
         if ($php['wrote'] === 'another user') {
             // fileowner() follows the link to root's directory, and unlink() removes the link alone.
             symlink('/', $owner[1]);

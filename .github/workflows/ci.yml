@@ -88,22 +88,6 @@ jobs:
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
 
-  smoke-php-8-3:
-    name: Smoke (PHP 8.3)
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-        with:
-          php-version: '8.3'
-          coverage: none
-      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
-      - run: php artisan --version
-
   # The sqlite lane and the mysql and mariadb aggregators (below) are standalone jobs, not
   # matrix combinations, so their checks exist by name on a docs-only PR too (skipped or passing).
   # A job-level `if` on a matrix job is evaluated before the matrix expands, so the per-combination
@@ -504,7 +488,7 @@ jobs:
     with:
       onto: ${{ github.base_ref }}
 
-  # .github/scripts/release-archive.sh on PHP 8.3, the oldest a site may run; the update is walked
+  # .github/scripts/release-archive.sh on PHP 8.5, the oldest a site may run; the update is walked
   # from the archive to itself, there being no earlier one to start from. Not a required check.
   release-archive:
     name: Release archive (build + install)
@@ -519,7 +503,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: '8.3'
+          php-version: '8.5'
           coverage: none
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

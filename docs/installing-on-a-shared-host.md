@@ -13,7 +13,7 @@ Compare these with the host's own pages, or ask the host. On a host with a trial
 anything, and the web's once the document root is set.
 
 - SSH, to run commands.
-- PHP 8.3, 8.4 or 8.5, for the web and on the command line, with the extensions
+- PHP 8.5, for the web and on the command line, with the extensions
   [installing.md](installing.md#what-the-server-needs) lists.
 - A database: SQLite, or a MySQL or MariaDB database the host makes for you, each from the version
   [installing.md](installing.md#what-the-server-needs) names. MySQL and MariaDB need `mysqldump` or
@@ -37,8 +37,8 @@ Cron, a process kept running and `sudo` are not needed.
 php -v
 ```
 
-At 8.3, 8.4 or 8.5, go on. Where it is another version, or not found, the host's guide names one
-of these, by a name such as `php8.3` or by its full path: write that wherever this guide says `php`.
+At 8.5, go on. Where it is another version, or not found, the host's guide names the 8.5, by a
+name such as `php8.5` or by its full path: write that wherever this guide says `php`.
 
 ## 2. Put the release in place
 
@@ -129,7 +129,7 @@ Then it shows what to set in the control panel, and waits:
 
 1. the domain's document root: the full path of `~/openpne/site/public`, as setup prints it, which a
    [link in the host's folder](#where-the-host-fixes-the-document-root) has already seen to;
-2. PHP 8.3, 8.4 or 8.5 for the web;
+2. PHP 8.5 for the web;
 3. HTTPS for the domain.
 
 A change there can take tens of minutes to show. Setup can be stopped while you wait: the same two
@@ -169,6 +169,10 @@ prints a new link.
 
 - **Read the notes of the release** you are moving to, and of each release in between: one may ask
   for a step of its own.
+- **Check the PHP**: the release you move to names the PHP it runs on in
+  [What the host needs](#what-the-host-needs). From v4.0.0-alpha.2 that is 8.5: a site on 8.3 or
+  8.4 moves to 8.5 first, for the web, on the command line and in the cron jobs, which
+  v4.0.0-alpha.1 also runs on.
 - **Make room**: the update needs space for a second release, a copy of `site/storage` and a copy of
   the database.
 - **Stop the cron jobs** in the control panel before step 2, the scheduler's and the backup's, so
@@ -304,13 +308,13 @@ php artisan up
 
 ## When something goes wrong
 
-- **`Composer detected issues in your platform`**: the command ran on a PHP older than 8.3. Use 8.3,
-  8.4 or 8.5, as [step 1](#1-check-the-php-of-the-command-line) says.
+- **`Composer detected issues in your platform`**: the command ran on a PHP older than 8.5. Use 8.5,
+  as [step 1](#1-check-the-php-of-the-command-line) says.
 - **Every page answers 403**: the document root is `site`, not `site/public`, or the web server does
   not follow a [link in its place](#where-the-host-fixes-the-document-root).
 - **Every page answers 500**: `php artisan openpne:check` says why where it can, and
-  `site/storage/logs/` holds the error. A web PHP older than 8.3 is one cause: choose 8.3, 8.4 or 8.5
-  in the control panel.
+  `site/storage/logs/` holds the error. A web PHP older than 8.5 is one cause: choose 8.5 in the
+  control panel.
 - **A command stops with `Killed`**: the host limits how long one may run. Run it again with `nice`
   in front (`nice php artisan openpne:setup`); setup goes on from where it stopped.
 - **Setup says setting up the database failed**: put right the cause it shows first and run it
