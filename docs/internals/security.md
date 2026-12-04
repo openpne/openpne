@@ -246,8 +246,8 @@ transaction.
   save left for the same account and reach, and otherwise says one was issued. The password change
   and token issue routes take one request per session at a time, so a second press reads the session
   the first one left. A withdrawal starts once per member, checked under the member lock before the
-  claim: any save after that signs out and says it is under way, and the identity check refuses the
-  member, so one that stopped part way is finished from the admin panel. Anything else asks for the
+  claim: a save carrying a grant after that signs out and says it is under way, and the identity
+  check refuses the member, so one that stopped part way is finished from the admin panel. Anything else asks for the
   identity check again. Modern keeps the input in the page; Classic starts over without it, and
   neither flashes it into the session.
 - **The grant belongs to one login**, named by an identifier `SessionGuard::login()` writes and an id

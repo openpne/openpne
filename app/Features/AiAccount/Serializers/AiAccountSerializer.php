@@ -21,7 +21,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 class AiAccountSerializer
 {
     /**
-     * Flash payload `{member_id: int, read_only: bool, token: string}`: the id is what keeps one
+     * Flash payload `{grant: ?string, member_id: int, read_only: bool, token: string}`: the id is what keeps one
      * account's credential from being rendered on another's page.
      */
     public const NEW_TOKEN = 'ai_account.new_token';
