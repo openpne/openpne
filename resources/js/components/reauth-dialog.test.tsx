@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ReauthDialog } from './reauth-dialog';
 import { fakeT } from '@/lib/test-i18n';
@@ -160,4 +161,29 @@ test('the passkey is asked for this purpose through the identity-check routes', 
 
     expect(asked).toMatchObject({ routes: { options: '/member/reauth/passkey/options?purpose=email-change', submit: '/member/reauth/passkey' } });
     expect(onConfirmed).toHaveBeenCalledWith(expect.objectContaining({ id: 'g2' }));
+});
+
+function Opener() {
+    const [open, setOpen] = useState(false);
+
+    return (
+        <>
+            <button type="button" onClick={() => setOpen(true)}>
+                Change
+            </button>
+            <ReauthDialog open={open} onOpenChange={setOpen} purpose="email-change" lead="Lead" state={PASSWORD_ONLY} notice={null} onConfirmed={() => {}} />
+        </>
+    );
+}
+
+test('closing hands focus back to the control that opened the dialog', async () => {
+    renderWithProviders(<Opener />);
+    const button = screen.getByRole('button', { name: 'Change' });
+    button.focus();
+    fireEvent.click(button);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Password')));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    await waitFor(() => expect(document.activeElement).toBe(button));
 });

@@ -1,6 +1,6 @@
 import { Passkeys, ServerError } from '@laravel/passkeys';
 import { ChevronRight, CircleAlert, KeyRound, Lock, Smartphone, Ticket } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { ReauthPurpose } from '@/components/reauth-fields';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -47,6 +47,8 @@ export function ReauthDialog({ open, onOpenChange, purpose, lead, state, notice,
     const [view, setView] = useState<View>(usable[0] ?? 'none');
     const [fields, setFields] = useState(EMPTY);
     const [errors, setErrors] = useState<Partial<Record<FieldName | 'form', string>>>({});
+    // Opened by a press rather than a Radix trigger, which is the only place Radix returns focus to on close.
+    const opener = useRef<HTMLElement | null>(null);
     const [busy, setBusy] = useState(false);
 
     useEffect(() => {
@@ -252,7 +254,18 @@ export function ReauthDialog({ open, onOpenChange, purpose, lead, state, notice,
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent closeLabel={t('Close')}>
+            <DialogContent
+                closeLabel={t('Close')}
+                onOpenAutoFocus={() => {
+                    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                }}
+                onCloseAutoFocus={(event) => {
+                    if (opener.current?.isConnected) {
+                        event.preventDefault();
+                        opener.current.focus({ preventScroll: true });
+                    }
+                }}
+            >
                 <div className="space-y-4">
                     <div className="space-y-1 pr-8">
                         <DialogTitle asChild>
