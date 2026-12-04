@@ -95,6 +95,51 @@ class DeleteProfileOptionLockTest extends TestCase
             ->map(fn (MemberProfile $row): array => [$row->profile_option_id, $row->visibility])->all());
     }
 
+    /** A different member saves after each step, so a delete refused for a replaced row would meet another on its next attempt. */
+    public function test_saves_by_other_members_at_every_step_leave_the_delete_one_attempt(): void
+    {
+        $profile = Profile::factory()->create(['form_type' => 'select']);
+        $option = ProfileOption::factory()->create(['profile_id' => $profile->getKey()]);
+        $members = Member::factory()->count(5)->create()->all();
+        foreach ($members as $member) {
+            MemberProfile::query()->create(['member_id' => $member->getKey(), 'profile_id' => $profile->getKey(), 'profile_option_id' => $option->getKey(), 'visibility' => Visibility::Friends]);
+        }
+        $steps = [
+            '/^select \* from `profile_options`.*for update$/is',
+            '/^select `last`\.`id` from `member_profiles` as `last`/i',
+            '/^update `member_profiles` force index/i',
+        ];
+        $outcomes = [];
+        $attempts = 0;
+        $racing = false;
+        DB::listen(function (QueryExecuted $query) use (&$outcomes, &$attempts, &$racing, $steps, $members, $profile): void {
+            if ($racing || $query->connectionName !== DB::getDefaultConnection()) {
+                return;
+            }
+            $attempts += preg_match($steps[0], $query->sql);
+            $step = count($outcomes);
+            if ($step < count($steps) && preg_match($steps[$step], $query->sql)) {
+                $racing = true;
+                $outcomes[] = $this->onSecondConnection(fn (): string => $this->race(fn () => $this->save($members[$step], $profile, '')));
+                $racing = false;
+            }
+        });
+
+        app(DeleteProfileOption::class)($option);
+
+        $this->assertSame(1, $attempts);
+        if ($this->snapshotIsolation !== null) {
+            $this->assertSame('ON', DB::selectOne("SHOW SESSION VARIABLES LIKE 'innodb_snapshot_isolation'")->Value);
+        }
+        $this->assertSame(['done', 'done'], array_slice($outcomes, 0, 2));
+        $this->assertStringStartsWith('waited:delete from `member_profiles`', (string) ($outcomes[2] ?? null));
+        $this->assertSame(
+            [[null, Visibility::Private], [null, Visibility::Private], [null, Visibility::Friends], [null, Visibility::Friends], [null, Visibility::Friends]],
+            array_map(fn (Member $member): array => MemberProfile::query()->where('member_id', $member->getKey())->get()
+                ->map(fn (MemberProfile $row): array => [$row->profile_option_id, $row->visibility])->sole(), $members),
+        );
+    }
+
     /** On a table this small MySQL rewrites a list of ids by scanning the whole primary key, which locks every row until the delete commits. */
     public function test_a_save_of_a_member_who_never_chose_the_option_does_not_wait_on_the_rewrite(): void
     {
@@ -130,19 +175,7 @@ class DeleteProfileOptionLockTest extends TestCase
                 return;
             }
             $outcome = 'running';
-            $outcome = $this->onSecondConnection(function () use ($race): string {
-                try {
-                    $race();
-
-                    return 'done';
-                } catch (QueryException $e) {
-                    if ((int) ($e->errorInfo[1] ?? 0) !== self::LOCK_WAIT) {
-                        throw $e;
-                    }
-
-                    return 'waited:'.$e->getSql();
-                }
-            });
+            $outcome = $this->onSecondConnection(fn (): string => $this->race($race));
         });
 
         $delete();
@@ -150,8 +183,24 @@ class DeleteProfileOptionLockTest extends TestCase
         return $outcome;
     }
 
-    /** @param list<string> $ticked */
-    private function save(Member $member, Profile $profile, array $ticked): void
+    /** @return string 'done' | 'waited:<the statement that timed out>' */
+    private function race(callable $race): string
+    {
+        try {
+            $race();
+
+            return 'done';
+        } catch (QueryException $e) {
+            if ((int) ($e->errorInfo[1] ?? 0) !== self::LOCK_WAIT) {
+                throw $e;
+            }
+
+            return 'waited:'.$e->getSql();
+        }
+    }
+
+    /** @param list<string>|string $ticked */
+    private function save(Member $member, Profile $profile, array|string $ticked): void
     {
         app(SaveMemberProfile::class)(Member::findOrFail($member->getKey()), new ProfileFormData(
             name: $member->name,

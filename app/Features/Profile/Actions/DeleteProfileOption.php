@@ -14,8 +14,25 @@ class DeleteProfileOption
 {
     private const CHUNK = 1000;
 
-    /** Retried on the concurrency errors Laravel retries, as MariaDB's `innodb_snapshot_isolation` refuses the rewrite of a row a save replaced after the read. */
     public function __invoke(ProfileOption $option): void
+    {
+        // MariaDB's `innodb_snapshot_isolation` refuses the rewrite of a row a save replaced after the read, which keepVisibilities() means to match nothing.
+        $isolation = DB::connection()->getDriverName() === 'sqlite' ? null : DB::selectOne("SHOW SESSION VARIABLES LIKE 'innodb_snapshot_isolation'")?->Value;
+        if ($isolation !== null) {
+            DB::statement('SET SESSION innodb_snapshot_isolation = OFF');
+        }
+
+        try {
+            $this->delete($option);
+        } finally {
+            if ($isolation !== null) {
+                DB::statement('SET SESSION innodb_snapshot_isolation = '.($isolation === 'ON' ? 'ON' : 'OFF'));
+            }
+        }
+    }
+
+    /** Retried on the concurrency errors Laravel retries: a save choosing the option again can deadlock with the option lock. */
+    private function delete(ProfileOption $option): void
     {
         DB::transaction(function () use ($option): void {
             // InnoDB checks a new row's foreign key under a shared lock on this row, so a save choosing the option waits here.
@@ -34,7 +51,7 @@ class DeleteProfileOption
 
     /**
      * The rows are read from the snapshot taken under the option lock and rewritten by id: a save that
-     * committed since replaced its member's rows, so a replaced row's id matches nothing (or, on MariaDB, fails the transaction for the retry).
+     * committed since replaced its member's rows, so a replaced row's id matches nothing.
      */
     private function keepVisibilities(int $optionId, int $profileId): void
     {
