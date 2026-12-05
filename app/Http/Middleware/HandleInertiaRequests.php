@@ -53,12 +53,9 @@ class HandleInertiaRequests extends Middleware
                     // Always false in practice — an AI account cannot sign in — but the shape is a
                     // member reference, and one shape means one Avatar call everywhere.
                     'isAi' => $user->isAiAccount(),
-                    'hasTwoFactor' => $user->hasEnabledTwoFactorAuthentication(),
                     // Shown only to the member it describes, so no member page tells one member another
                     // is an administrator (docs/internals/administrators.md, "Links between the realms").
                     'canAccessAdmin' => $user->canAccessPanel(Filament::getPanel('admin')),
-                    // Read only by the step-up screens, so no other page pays the query.
-                    'hasPasskey' => $request->routeIs('member.config', 'member.config.*', 'member.admin_entry', 'passport.authorizations.authorize') && $user->passkeys()->exists(),
                 ] : null,
             ],
             // A guest gets a constant all-false map in the same shape, so this prop discloses no toggle

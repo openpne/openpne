@@ -183,7 +183,8 @@ abstract class TestCase extends BaseTestCase
 
     /**
      * For a test that travels past an expiry and asks again: the first signed-in request of a new date
-     * runs the daily housekeeping (TickHousekeeping), which prunes what the test still reads.
+     * runs the daily housekeeping (TickHousekeeping), which prunes what the test still reads. Not for a
+     * file session, which compares file times with this clock, up to 12 hours off the wall clock.
      */
     protected function stayWithinTheDay(): void
     {

@@ -12,7 +12,7 @@ use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Mcp\OAuth\OAuthTestCase;
 
-/** Keyed on the pages that draw ReauthDialog, so a new step-up page cannot arrive without its passkey offer in its `reauth` state. */
+/** Every page that imports ReauthDialog must be listed, so its `reauth` state is checked for the passkey offer. */
 class ReauthPasskeyOfferTest extends OAuthTestCase
 {
     protected function setUp(): void
@@ -72,7 +72,7 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
             ->where('reauth.passkey', true));
     }
 
-    public function test_every_page_that_draws_the_reauth_dialog_is_listed(): void
+    public function test_every_page_that_imports_the_reauth_dialog_is_listed(): void
     {
         $root = resource_path('js');
         $drawing = [];
@@ -82,7 +82,7 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
             $source = $file->getContents();
 
             if (preg_match('/\.tsx?$/', $path) && ! preg_match('/\.test\.tsx?$/', $path) && $path !== 'components/reauth-dialog.tsx'
-                && str_contains($source, '<ReauthDialog')) {
+                && preg_match('/import\s*\{[^}]*\bReauthDialog\b[^}]*\}\s*from\s*[\'"][^\'"]*\/reauth-dialog[\'"]/', $source)) {
                 $drawing[] = $path;
             }
         }
