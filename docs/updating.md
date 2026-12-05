@@ -33,6 +33,21 @@ follows [From a release archive](#from-a-release-archive), which says where it d
   [What the server needs](installing.md#what-the-server-needs). From v4.0.0-alpha.2 that is 8.5 or
   8.6: a site on 8.3 or 8.4 moves to 8.5 first, for the web server, on the command line and for the
   queue worker, which v4.0.0-alpha.1 also runs on.
+
+  PHP keeps its settings under the version, in `/etc/php/<version>/`: the new version reads neither
+  the site's PHP-FPM pool nor a setting changed in the old one's `php.ini`. Copy the pool across,
+  stop the old version's PHP-FPM if it still runs (the new one does not start while the old one
+  holds the pool's socket), then restart the new one:
+
+  ```bash
+  sudo cp /etc/php/8.3/fpm/pool.d/openpne.conf /etc/php/8.5/fpm/pool.d/
+  sudo systemctl disable --now php8.3-fpm
+  sudo systemctl restart php8.5-fpm
+  ```
+
+  The pool's socket, `/run/php/openpne.sock` ([installing.md](installing.md#either-nginx-with-php-fpm)),
+  carries no version, so the web server's configuration stays as it is. A web server that hands PHP
+  to a version's own socket, such as `/run/php/php8.3-fpm.sock`, is pointed at the new version's.
 - **A SQLite site needs the `sqlite3` extension on the command line**, for the copy step 2 takes.
 
 ## Steps
