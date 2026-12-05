@@ -32,7 +32,39 @@ follows [From a release archive](#from-a-release-archive), which says where it d
 - **Check the PHP**: the release you move to names the PHP it runs on in
   [What the server needs](installing.md#what-the-server-needs). From v4.0.0-alpha.2 that is 8.5 or
   8.6: a site on 8.3 or 8.4 moves to 8.5 first, for the web server, on the command line and for the
-  queue worker, which v4.0.0-alpha.1 also runs on.
+  queue worker, which v4.0.0-alpha.1 also runs on. Below, `8.3` stands for the version the site
+  is on. First check that the new version has the extensions that section lists (`php8.5 -m`).
+  Ubuntu's packages keep PHP's settings under the version, in `/etc/php/<version>/`: the new version
+  reads neither the site's PHP-FPM pool nor a setting changed in the old one's `php.ini`.
+
+  With PHP-FPM ([nginx](installing.md#either-nginx-with-php-fpm), or
+  [Apache](installing.md#or-apache-with-php-fpm)), move the pool across, reload the old version's
+  PHP-FPM if it is still installed, so it lets go of the pool's socket (the new one does not start
+  while the old one holds it), then restart the new one:
+
+  ```bash
+  sudo mv /etc/php/8.3/fpm/pool.d/openpne.conf /etc/php/8.5/fpm/pool.d/
+  sudo systemctl reload php8.3-fpm
+  sudo systemctl restart php8.5-fpm
+  ```
+
+  The pool's socket, `/run/php/openpne.sock`, carries no version, so the web server's configuration
+  stays as it is. The same lines with the versions swapped go back. A site served by a version's own
+  pool (`www.conf`, on `/run/php/php8.3-fpm.sock`) has no pool to move: its changes go into the new
+  version's `www.conf`, and the web server is pointed at `/run/php/php8.5-fpm.sock`.
+
+  With [Apache's `mod_php`](installing.md#or-apache-with-mod_php), Apache loads one version's
+  module. Once 8.5's (`libapache2-mod-php8.5`) is installed, turn the old one off before turning the
+  new one on:
+
+  ```bash
+  sudo a2dismod php8.3
+  sudo a2enmod php8.5
+  sudo systemctl restart apache2
+  ```
+
+  Either way, check that `php -v` on the command line names 8.5: the queue worker and Composer run
+  that `php`.
 - **A SQLite site needs the `sqlite3` extension on the command line**, for the copy step 2 takes.
 
 ## Steps
