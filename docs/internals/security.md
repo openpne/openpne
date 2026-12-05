@@ -247,7 +247,7 @@ transaction.
   the second's update matches no row.
 - **A purpose may bind its grant to what the check makes** (`ReauthPurpose::grantBinding()`). Under
   the same lock, before the proof is verified, the binding refuses a check whose page was drawn for
-  an earlier state (`ReauthStale`: 409 to a script, the page it came from on Classic); after it, the
+  an earlier state (`ReauthStale`: 409 to a script, the purpose's own page on Classic); after it, the
   binding writes what the purpose makes and names it as the grant's subject, and the answer carries
   it.
 - **Factors** are a keyed HMAC over the password hash, the confirmed TOTP secret and its
@@ -259,12 +259,13 @@ transaction.
   as the success it was while a live link to the same address stands; a password change says the
   password was changed, without comparing the one sent, which would answer password guesses without
   a check; a token issue shows the token again while the session still holds the flash that grant's
-  save left for the same account and reach, and otherwise says one was issued. The password change
-  and token issue routes take one request per session at a time, so a second press reads the session
+  save left for the same account and reach, and otherwise says one was issued. A save or check that
+  writes the session takes one request per session at a time, so a second press reads the session
   the first one left. A withdrawal starts once per member, checked under the member lock before the
   claim: a save carrying a grant after that signs out and says it is under way, and the identity
   check refuses the member, so one that stopped part way is finished from the admin panel. Anything else asks for the
-  identity check again. Modern keeps the input in the page; Classic starts over without it, and
+  identity check again, except a set-up confirm sent after one succeeded, which the confirmed factor
+  refuses first. Modern keeps the input in the page; Classic starts over without it, and
   neither flashes it into the session.
 - **The grant belongs to one login**, named by an identifier `SessionGuard::login()` writes and an id
   regeneration keeps. A logout (`EndReauthLogin`), or a login replacing another in the same session,

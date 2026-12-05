@@ -669,7 +669,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         // limiter); the GET render is left out so a refresh never spends it.
         Route::middleware('throttle:mfa-manage')->group(function () {
             // A wrong code answers with the set-up again (docs/internals/security.md, "Member two-factor authentication").
-            Route::post('/member/config/mfa/confirm', 'confirm')->middleware([NoStore::class, NoReferrer::class])->name('member.config.mfa.confirm');
+            Route::post('/member/config/mfa/confirm', 'confirm')->middleware([NoStore::class, NoReferrer::class])->block()->name('member.config.mfa.confirm');
             Route::post('/member/config/mfa/disable', 'disable')->name('member.config.mfa.disable');
         });
         // Modern-only detail page, like the email/password/withdrawal ones above; recorded, as a wrong code returns to it.
@@ -686,7 +686,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         // The mutating routes share one per-member budget; the render and the challenge GET are left
         // out so a refresh or a cancelled browser prompt never spends it.
         Route::middleware('throttle:passkey-manage')->group(function () {
-            Route::post('/member/config/passkeys', 'store')->name('member.config.passkeys.store');
+            Route::post('/member/config/passkeys', 'store')->block()->name('member.config.passkeys.store');
             Route::delete('/member/config/passkeys/{id}', 'destroy')->whereNumber('id')->name('member.config.passkeys.destroy');
         });
         Route::get('/member/config/passkeys', 'edit')->name('member.config.passkeys.edit');
@@ -712,7 +712,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         $granted = array_column(array_filter(ReauthPurpose::cases(), fn (ReauthPurpose $p) => $p->grantSeconds() !== null), 'value');
         Route::get('/member/reauth/{purpose}', 'show')->whereIn('purpose', $paged)->name('member.reauth.show');
         Route::post('/member/reauth/{purpose}', 'store')->whereIn('purpose', $granted)
-            ->middleware(['throttle:member-reauth', RequireReauthLogin::class, NoStore::class, NoReferrer::class])->name('member.reauth.store');
+            ->middleware(['throttle:member-reauth', RequireReauthLogin::class, NoStore::class, NoReferrer::class])->block()->name('member.reauth.store');
     });
 
     Route::prefix('member')->controller(MemberAvatarController::class)->group(function () {

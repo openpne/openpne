@@ -8,6 +8,7 @@ use App\Http\Middleware\NoStore;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
@@ -323,5 +324,12 @@ class MemberMfaSetupTest extends TestCase
             ->assertSee('name="version" value="1"', false)
             ->assertDontSee($secret, false)
             ->assertDontSee('data:image/svg+xml;base64,', false);
+    }
+
+    public function test_the_set_up_check_and_save_take_one_request_per_session(): void
+    {
+        foreach (['member.reauth.store', 'member.config.mfa.confirm'] as $name) {
+            $this->assertNotNull(Route::getRoutes()->getByName($name)->locksFor(), "route [{$name}] lost its session block");
+        }
     }
 }
