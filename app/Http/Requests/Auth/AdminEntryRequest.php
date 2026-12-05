@@ -54,6 +54,6 @@ class AdminEntryRequest extends FormRequest
         return route('member.admin_entry', array_filter([
             'method' => is_string($method) && in_array($method, ReauthConfirmRequest::METHODS, true) ? $method : null,
             AdminEntryController::AGAIN => $this->boolean(AdminEntryController::AGAIN) ? '1' : null,
-        ]));
+        ], fn (?string $value) => $value !== null));
     }
 }

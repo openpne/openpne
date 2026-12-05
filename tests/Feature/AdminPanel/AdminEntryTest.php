@@ -6,11 +6,13 @@ namespace Tests\Feature\AdminPanel;
 
 use App\Auth\AdminEntry;
 use App\Auth\Reauth\PasskeyProof;
+use App\Auth\Reauth\ReauthCodeBudget;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Filament\Widgets\RegistrationModeWidget;
 use App\Models\Member;
 use Filament\Widgets\Concerns\CanPoll;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia;
@@ -223,6 +225,19 @@ class AdminEntryTest extends TestCase
             ->assertSee('id="reauth_recovery_code"', false)
             ->assertDontSee('id="reauth_code"', false)
             ->assertSee(e(route('member.admin_entry', ['method' => 'totp', 'again' => 1])), false);
+    }
+
+    public function test_classic_with_codes_paused_and_none_left_says_why_there_is_no_method(): void
+    {
+        config()->set('openpne.surface_mode', 'classic_only');
+        $admin = $this->signedIn($this->withTotp($this->createAdmin()));
+        $admin->forceFill(['two_factor_recovery_codes' => encrypt(json_encode([]))])->save();
+        Cache::put('reauth-code-failures|'.$admin->getKey(), ReauthCodeBudget::MAX_CONSECUTIVE + 1, 60);
+
+        $this->get(route('member.admin_entry'))
+            ->assertOk()
+            ->assertSee(__('There is no way to confirm it is you right now.'))
+            ->assertSee(__('Authenticator app codes are paused after too many wrong ones, and no recovery codes are left.'));
     }
 
     public function test_a_refused_proof_comes_back_to_the_method_it_was_given_with(): void

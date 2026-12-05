@@ -45,7 +45,8 @@ class MemberMfaSetupTest extends TestCase
         $reply = $this->start($member)
             ->assertCreated()
             ->assertHeader('Cache-Control', NoStore::HEADER)
-            ->assertHeader('Referrer-Policy', 'no-referrer');
+            ->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertJsonPath('expiresIn', 600);
 
         $fresh = $member->fresh();
         $this->assertSame($this->heldSecret($member), $reply->json('secret'));
@@ -239,6 +240,19 @@ class MemberMfaSetupTest extends TestCase
             ->assertSee((string) $this->heldSecret($member), false);
     }
 
+    /** A wrong code is what draws the set-up again, so only a refused grant before the code keeps the secret off the page. */
+    public function test_a_lapsed_grant_with_a_wrong_code_draws_no_secret(): void
+    {
+        $member = Member::factory()->create();
+        $reply = $this->start($member)->assertCreated();
+
+        $this->travel(11)->minutes();
+        $this->post('/member/config/mfa/confirm', ['code' => '000000', 'reauth_grant' => $reply->json('grant')])
+            ->assertRedirect('/member/reauth/mfa-setup?subject=1')
+            ->assertSessionHasErrors('reauth')
+            ->assertSessionDoesntHaveErrors('code');
+    }
+
     public function test_classic_runs_the_set_up_without_script(): void
     {
         $member = Member::factory()->create();
@@ -267,6 +281,34 @@ class MemberMfaSetupTest extends TestCase
         $this->post('/member/config/mfa/confirm', ['code' => $this->otp($secret), 'reauth_grant' => $grant[1] ?? ''])
             ->assertRedirect('/member/config?category=recoveryCodes');
         $this->assertNotNull($member->fresh()->two_factor_confirmed_at);
+    }
+
+    public function test_classic_a_start_sent_again_returns_to_the_set_up_page_and_rotates_nothing(): void
+    {
+        $member = Member::factory()->create();
+        $start = ['method' => 'password', 'subject' => '0', 'current_password' => 'password'];
+        $this->logInMember($member)->post('/member/reauth/mfa-setup', $start)->assertOk();
+        $secret = $this->heldSecret($member);
+
+        $this->post('/member/reauth/mfa-setup', $start)->assertRedirect('/member/config?category=mfa');
+        $this->assertSame($secret, $this->heldSecret($member));
+        $this->assertSame(1, $member->fresh()->mfa_setup_version);
+    }
+
+    /** The first set-up is version 0, a value a falsy filter drops from the URL. */
+    public function test_classic_retries_a_first_set_up_from_the_page_a_wrong_password_returns_to(): void
+    {
+        $member = Member::factory()->create();
+
+        $back = $this->logInMember($member)->from('/member/reauth/mfa-setup?subject=0')
+            ->post('/member/reauth/mfa-setup', ['method' => 'password', 'subject' => '0', 'current_password' => 'wrong-password'])
+            ->assertRedirect(route('member.reauth.show', ['purpose' => 'mfa-setup', 'method' => 'password', 'subject' => '0']))
+            ->headers->get('Location');
+        $this->get((string) $back)->assertOk()->assertSee('name="subject" value="0"', false);
+
+        $this->post('/member/reauth/mfa-setup', ['method' => 'password', 'subject' => '0', 'current_password' => 'password'])
+            ->assertOk()
+            ->assertSee('name="version" value="1"', false);
     }
 
     public function test_classic_draws_a_pending_set_up_without_its_secret(): void

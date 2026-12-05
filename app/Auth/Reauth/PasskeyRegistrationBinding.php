@@ -25,7 +25,7 @@ final class PasskeyRegistrationBinding implements GrantBinding
         return Base64UrlSafe::encodeUnpadded($options->challenge);
     }
 
-    /** The options this session holds for a registration not yet sent, which a Classic page offers to continue. */
+    /** The options this session holds for a registration not yet sent; ones that no longer parse count as none. */
     public static function held(Session $session): ?PublicKeyCredentialCreationOptions
     {
         $json = $session->get(self::SESSION_KEY);

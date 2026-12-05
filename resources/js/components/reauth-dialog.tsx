@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { Passkeys, ServerError } from '@laravel/passkeys';
 import { ChevronRight, CircleAlert, KeyRound, Lock, Smartphone, Ticket } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type MutableRefObject, type ReactNode, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import type { ReauthPurpose } from '@/components/reauth-fields';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -11,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { OtpInput } from '@/components/ui/otp-input';
 import { xsrfHeader } from '@/lib/csrf';
 import { useT } from '@/lib/i18n';
+import { wipeOnPageCache } from '@/lib/page-cache-wipe';
 import { PASSKEY_ROUTES, passkeyErrorKey } from '@/lib/passkeys';
 import { noMethodReason, usableMethods, type ReauthMethod, type ReauthState } from '@/lib/reauth-methods';
 
@@ -71,26 +73,6 @@ const EMPTY: Record<FieldName, string> = { current_password: '', code: '', recov
 /** The server's own 401 for a login that has to sign in again, which it has already ended. */
 const RELOGIN_URL = '/login';
 
-/** Sends a native form, for an answer that must load as a full page. */
-function submitNative(target: ReauthAction, data: Record<string, string | undefined>): void {
-    const form = document.createElement('form');
-    form.method = 'post';
-    form.action = target.url;
-    const values: Record<string, string | undefined> = { _token: target.native?.csrfToken ?? '', ...target.native?.fields, ...data };
-    for (const [name, value] of Object.entries(values)) {
-        if (value === undefined) {
-            continue;
-        }
-        const input = document.createElement('input');
-        input.type = 'hidden';
-        input.name = name;
-        input.value = value;
-        form.append(input);
-    }
-    document.body.append(form);
-    form.submit();
-}
-
 /** One method at a time, the strongest this device can use first (docs/internals/security.md, "Grants"). */
 export function ReauthPanel({ purpose, subject, state, onConfirmed, onStale, action, codeHelp, opening, onGone, onClose, initialMethod, initialErrors }: PanelProps) {
     const t = useT();
@@ -106,6 +88,21 @@ export function ReauthPanel({ purpose, subject, state, onConfirmed, onStale, act
         firstView === 'passkey' ? { form: initialErrors?.current_password, code: initialErrors?.code } : { ...initialErrors },
     );
     const [busy, setBusy] = useState(false);
+    // The panel's own form, so a native operation sends what is typed without copying it anywhere else.
+    const nativeForm = useRef<HTMLFormElement>(null);
+
+    // A page kept in the back/forward cache holds what was typed and, after a native send, its spinner.
+    useEffect(
+        () =>
+            wipeOnPageCache(window, () => {
+                opening.current += 1;
+                flushSync(() => {
+                    setFields(EMPTY);
+                    setBusy(false);
+                });
+            }),
+        [opening],
+    );
 
     const showGone = () => {
         setView('gone');
@@ -119,8 +116,7 @@ export function ReauthPanel({ purpose, subject, state, onConfirmed, onStale, act
     const run = (target: ReauthAction, data: Partial<Record<FieldName, string>>) => {
         const mine = opening.current;
         if (target.native) {
-            // The method comes back with a refused proof, so the page shows the same one again.
-            submitNative(target, { ...data, method: view });
+            nativeForm.current?.submit();
 
             return;
         }
@@ -321,6 +317,18 @@ export function ReauthPanel({ purpose, subject, state, onConfirmed, onStale, act
         </Field>
     );
 
+    const nativeFields = action?.native ? (
+        <>
+            <input type="hidden" name="_token" value={action.native.csrfToken} />
+            {/* The method comes back with a refused proof, so the page shows the same one again. */}
+            <input type="hidden" name="method" value={view} />
+            {Object.entries(action.native.fields ?? {}).map(([name, value]) => (
+                <input key={name} type="hidden" name={name} value={value} />
+            ))}
+            {(view === 'totp' || codeBesidePasskey) && <input type="hidden" name="code" value={fields.code} />}
+        </>
+    ) : null;
+
     let body: ReactNode;
     if (view === 'gone') {
         body = (
@@ -336,8 +344,8 @@ export function ReauthPanel({ purpose, subject, state, onConfirmed, onStale, act
             </div>
         );
     } else if (view === 'passkey') {
-        body = (
-            <div className="space-y-3">
+        const content = (
+            <>
                 {codeBesidePasskey && (
                     <>
                         <p className="text-sm text-foreground">{t('New recovery codes also need a code from your authenticator app.')}</p>
@@ -351,7 +359,16 @@ export function ReauthPanel({ purpose, subject, state, onConfirmed, onStale, act
                 <p className="text-sm text-muted-foreground">{t('Confirm with the screen lock on this device (fingerprint, face or PIN).')}</p>
                 {formError}
                 {switcher}
-            </div>
+            </>
+        );
+        // Sent only by run() once the passkey is confirmed, never by Enter in a field.
+        body = action?.native ? (
+            <form ref={nativeForm} className="space-y-3" method="post" action={action.url} onSubmit={(e) => e.preventDefault()}>
+                {nativeFields}
+                {content}
+            </form>
+        ) : (
+            <div className="space-y-3">{content}</div>
         );
     } else if (view === 'chooser') {
         const rows: Record<ReauthMethod, [ReactNode, string, string | null]> = {
@@ -417,6 +434,7 @@ export function ReauthPanel({ purpose, subject, state, onConfirmed, onStale, act
     } else {
         body = (
             <form
+                ref={nativeForm}
                 className="space-y-4"
                 {...(action?.native ? { method: 'post', action: action.url } : {})}
                 onSubmit={(e) => {
@@ -428,11 +446,7 @@ export function ReauthPanel({ purpose, subject, state, onConfirmed, onStale, act
                     void submitPassword(e);
                 }}
             >
-                {action?.native && <input type="hidden" name="_token" value={action.native.csrfToken} />}
-                {action?.native && <input type="hidden" name="method" value={view} />}
-                {action?.native &&
-                    Object.entries(action.native.fields ?? {}).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-                {action?.native && view === 'totp' && <input type="hidden" name="code" value={fields.code} />}
+                {nativeFields}
                 {view === 'recovery' && state.passkey && !supported && (
                     <p className="text-sm text-foreground">{t('This device cannot use passkeys, so confirm with your password and a recovery code.')}</p>
                 )}

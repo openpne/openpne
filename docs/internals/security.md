@@ -66,9 +66,9 @@ without this app's re-authentication and revocation contract:
   re-renders against the same grant), never in a GET; those answers are `no-store`, and both surfaces
   wipe it as they do recovery codes. A set-up left unconfirmed shows no QR again: starting over
   rotates the secret.
-- **`members.mfa_setup_version` counts set-ups**: every start, cancel and disable, an
+- **`members.mfa_setup_version` counts set-ups**: a start, confirm, cancel or disable, an
   administrator's included, moves it. The check and a cancel name the version their page was drawn
-  at, so a page from before another tab's change starts or cancels nothing (`ReauthStale`).
+  at, so a page from before another tab's change starts nothing (`ReauthStale`) and cancels nothing.
 - **State is re-derived, and mutated, under a row lock.** Each state-dependent action re-reads the
   member `FOR UPDATE` inside its transaction, re-checks the state the FormRequest validated against
   (decided on a snapshot taken before the controller), and hands that locked row to the Fortify

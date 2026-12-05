@@ -67,7 +67,11 @@ function ceremonyError(error: unknown): Error {
  * Creates the passkey the identity check's answer asked for and sends it with that check's grant; the
  * package's `register()` would fetch options of its own (docs/internals/security.md, "Member passkeys").
  */
-export async function registerPasskey(optionsJSON: PublicKeyCredentialCreationOptionsJSON, grant: string): Promise<{ status: number; body: Record<string, unknown> }> {
+export async function registerPasskey(
+    optionsJSON: PublicKeyCredentialCreationOptionsJSON,
+    grant: string,
+    submit: string = PASSKEY_ROUTES.register.submit,
+): Promise<{ status: number; body: Record<string, unknown> }> {
     if (!Passkeys.isSupported()) {
         throw new NotSupportedError();
     }
@@ -79,7 +83,7 @@ export async function registerPasskey(optionsJSON: PublicKeyCredentialCreationOp
     }
     // The token in the meta tag first, as the package client reads it: Classic pages name no XSRF cookie.
     const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-    const response = await fetch(PASSKEY_ROUTES.register.submit, {
+    const response = await fetch(submit, {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(token ? { 'X-CSRF-TOKEN': token } : xsrfHeader()) },

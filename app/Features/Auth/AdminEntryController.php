@@ -53,7 +53,7 @@ class AdminEntryController extends Controller
                 'purpose' => ReauthPurpose::AdminEntry,
                 'subject' => null,
                 'method' => $method,
-                'pausedNote' => null,
+                'pausedNote' => $method !== null || ! $state['totpPaused'] ? null : __('Authenticator app codes are paused after too many wrong ones, and no recovery codes are left.'),
                 'alternatives' => array_map(
                     fn (string $other) => ['method' => $other, 'url' => route('member.admin_entry', ['method' => $other] + $flags)],
                     array_values(array_diff($usable, [$method])),

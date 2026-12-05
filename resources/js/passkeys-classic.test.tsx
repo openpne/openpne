@@ -91,7 +91,7 @@ test('enter in the code beside the passkey starts the passkey instead of sending
 
 async function bootContinue(): Promise<HTMLButtonElement> {
     document.body.innerHTML = `<meta name="csrf-token" content="t0ken"><div>
-        <button type="button" data-passkey-continue hidden data-options='{"challenge":"c1"}' data-grant="g1" data-restart-url="/member/reauth/passkey-add">Continue</button>
+        <button type="button" data-passkey-continue hidden data-options='{"challenge":"c1"}' data-grant="g1" data-submit-url="/sub/member/config/passkeys" data-restart-url="/member/reauth/passkey-add">Continue</button>
         <a href="/member/reauth/passkey-add" data-passkey-restart hidden>Start again</a>
         <p data-passkey-error hidden></p>
     </div>`;
@@ -125,7 +125,7 @@ test('continuing sends the credential with the grant, and a cancelled prompt kee
     await settle();
     expect(passkeys.create).toHaveBeenLastCalledWith({ optionsJSON: { challenge: 'c1' } });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('/member/config/passkeys');
+    expect(url).toBe('/sub/member/config/passkeys');
     expect(JSON.parse(String(init.body))).toEqual({ credential: { id: 'cred' }, reauth_grant: 'g1' });
     expect((init.headers as Record<string, string>)['X-CSRF-TOKEN']).toBe('t0ken');
     expect(reload).toHaveBeenCalledOnce();

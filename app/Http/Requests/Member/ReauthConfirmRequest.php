@@ -89,7 +89,7 @@ class ReauthConfirmRequest extends FormRequest
             'purpose' => $this->purpose()->value,
             'method' => is_string($method) && in_array($method, self::METHODS, true) ? $method : null,
             'subject' => $this->subject(),
-        ]));
+        ], fn (?string $value) => $value !== null));
     }
 
     private function holdsSecondFactor(): bool

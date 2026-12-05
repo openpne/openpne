@@ -95,7 +95,6 @@ function SetupForm({ setup, lead, onAgain, onDone }: { setup: Setup; lead: RefOb
     );
 }
 
-/** Disabled or pending: starting the set-up makes a new secret, shown once in the check's answer. */
 function SetUp(props: Extract<Props, { state: 'disabled' | 'pending' }>) {
     const t = useT();
     const [setup, setSetup] = useState<Setup | null>(null);

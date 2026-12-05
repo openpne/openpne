@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PragmaRX\Google2FA\Google2FA;
+use Tests\Support\FakeAuthenticator;
 use Tests\TestCase;
 
 /** MariaDB's snapshot isolation fails a claim whose transaction read anything before the member lock with an error, not a refusal. */
@@ -24,7 +26,10 @@ class ReauthClaimLockOrderTest extends TestCase
     /** @return array<string, array{string}> */
     public static function saves(): array
     {
-        return ['email change' => ['email change'], 'password change' => ['password change'], 'withdrawal' => ['withdrawal'], 'ai token' => ['ai token']];
+        return [
+            'email change' => ['email change'], 'password change' => ['password change'], 'withdrawal' => ['withdrawal'], 'ai token' => ['ai token'],
+            'authenticator set-up' => ['authenticator set-up'], 'passkey registration' => ['passkey registration'],
+        ];
     }
 
     #[DataProvider('saves')]
@@ -45,6 +50,16 @@ class ReauthClaimLockOrderTest extends TestCase
                 $ai = Member::factory()->aiAccount($member)->create();
 
                 return ["/member/config/ai/{$ai->getKey()}/tokens", ['reauth_grant' => $this->grantFor($member, ReauthPurpose::AiToken, null, (string) $ai->getKey())]];
+            })(),
+            'authenticator set-up' => (function (): array {
+                $check = $this->postJson('/member/reauth/mfa-setup', ['current_password' => 'password', 'subject' => '0'])->assertCreated();
+
+                return ['/member/config/mfa/confirm', ['reauth_grant' => $check->json('grant'), 'code' => app(Google2FA::class)->getCurrentOtp((string) $check->json('secret'))]];
+            })(),
+            'passkey registration' => (function (): array {
+                $check = $this->postJson('/member/reauth/passkey-add', ['current_password' => 'password'])->assertCreated();
+
+                return ['/member/config/passkeys', ['reauth_grant' => $check->json('grant'), 'credential' => FakeAuthenticator::forApp()->attest((array) $check->json('options'))]];
             })(),
         };
 

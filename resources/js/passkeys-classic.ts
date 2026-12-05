@@ -32,7 +32,7 @@ function bindContinue(button: HTMLButtonElement): void {
         button.disabled = true;
         let answer: Awaited<ReturnType<typeof registerPasskey>>;
         try {
-            answer = await registerPasskey(options, grant);
+            answer = await registerPasskey(options, grant, button.dataset.submitUrl);
         } catch (error) {
             // Nothing reached the server, so the same registration can be tried again.
             report(button, translate(button, error));

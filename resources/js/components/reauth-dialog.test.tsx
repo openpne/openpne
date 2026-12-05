@@ -474,3 +474,45 @@ test('a native operation opens on the method it came back with and sends that me
     expect(form.getAttribute('action')).toBe('/member/admin-entry');
     expect(Object.fromEntries(new FormData(form))).toEqual({ _token: 'tok', again: '1', current_password: 'secret', recovery_code: 'aaaaa-bbbbb', method: 'recovery' });
 });
+
+const ADMIN_ENTRY = { url: '/member/admin-entry', method: 'post', native: { csrfToken: 'tok', fields: { again: '1' } } } as const;
+
+test('a native operation confirmed by a passkey sends the panel form itself and adds no other form', async () => {
+    env.verify = async () => ({ purpose: 'admin-entry' });
+    const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+    renderWithProviders(<ReauthPanel purpose="admin-entry" state={EVERYTHING} opening={{ current: 0 }} action={ADMIN_ENTRY} />);
+    const forms = document.forms.length;
+
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm with a passkey' }));
+    });
+
+    expect(submit).toHaveBeenCalledTimes(1);
+    const form = submit.mock.contexts[0] as HTMLFormElement;
+    expect(form.contains(screen.getByRole('button', { name: 'Confirm with a passkey' }))).toBe(true);
+    expect(Object.fromEntries(new FormData(form))).toEqual({ _token: 'tok', again: '1', method: 'passkey' });
+    expect(document.forms.length).toBe(forms);
+    submit.mockRestore();
+});
+
+test('a page restored from the back/forward cache keeps nothing typed and drops a check still on its way', async () => {
+    let finish: (value: Response) => void = () => {};
+    fetchMock.mockReturnValue(
+        new Promise((resolve) => {
+            finish = resolve;
+        }),
+    );
+    const onConfirmed = vi.fn();
+    renderWithProviders(<ReauthPanel purpose="mfa-setup" subject="0" state={PASSWORD_ONLY} opening={{ current: 0 }} onConfirmed={onConfirmed} />);
+    await submitPassword();
+    expect(screen.getByRole('button', { name: 'Confirm' }).hasAttribute('disabled')).toBe(true);
+
+    act(() => {
+        window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+    });
+    await act(async () => finish(reply(201, { grant: 'g', expiresIn: 600 })));
+
+    expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('');
+    expect(screen.getByRole('button', { name: 'Confirm' }).hasAttribute('disabled')).toBe(false);
+    expect(onConfirmed).not.toHaveBeenCalled();
+});
