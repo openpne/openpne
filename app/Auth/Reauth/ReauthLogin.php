@@ -34,8 +34,8 @@ final class ReauthLogin
     }
 
     /**
-     * `$locked` must be the member row read FOR UPDATE in the caller's transaction. The ending is a
-     * locking read, so it sees a logout that committed after this transaction's first plain read.
+     * Decides only for `$locked` read FOR UPDATE in the caller's transaction; an unlocked call is an early
+     * refusal. The ending is a locking read, so it sees a logout that committed after this transaction's first plain read.
      */
     public static function holds(Session $session, Member $locked): bool
     {

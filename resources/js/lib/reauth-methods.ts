@@ -1,4 +1,17 @@
-import type { ReauthPurpose } from '@/components/reauth-fields';
+/** The server's `ReauthPurpose` values: a proof or grant serves only the purpose it was made for. */
+export type ReauthPurpose =
+    | 'mfa-setup'
+    | 'mfa-disable'
+    | 'mfa-recovery-codes'
+    | 'passkey-add'
+    | 'passkey-remove'
+    | 'password-change'
+    | 'email-change'
+    | 'withdrawal'
+    | 'ai-account-delete'
+    | 'ai-token'
+    | 'oauth-consent'
+    | 'admin-entry';
 
 /** What the server's `ReauthMethods::of()` reports about the member. */
 export interface ReauthState {

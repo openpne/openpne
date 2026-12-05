@@ -16,6 +16,8 @@ final class AdminEntry
     // Every panel request rewrites the mark, so app servers whose clocks disagree by seconds must not void it.
     private const CLOCK_SKEW_SECONDS = 60;
 
+    private const PROVEN_SECONDS = 15 * 60;
+
     /** Call only once the member has just proven who they are. */
     public static function stamp(Session $session, Member $member): void
     {
@@ -48,7 +50,7 @@ final class AdminEntry
 
         $age = now()->getTimestamp() - $provenAt;
 
-        return $age >= -self::CLOCK_SKEW_SECONDS && $age <= ReauthWindow::WINDOW_SECONDS;
+        return $age >= -self::CLOCK_SKEW_SECONDS && $age <= self::PROVEN_SECONDS;
     }
 
     public static function admit(Session $session, Member $member): bool

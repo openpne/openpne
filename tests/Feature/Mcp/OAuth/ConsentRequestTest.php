@@ -154,6 +154,7 @@ class ConsentRequestTest extends OAuthTestCase
 
     public function test_a_lapsed_request_written_back_after_a_newer_authorize_is_not_declined(): void
     {
+        $this->stayWithinTheDay();
         $viewer = Member::factory()->create();
         $first = $this->screen($viewer, $this->url);
         $written = session()->all();
@@ -258,6 +259,7 @@ class ConsentRequestTest extends OAuthTestCase
 
     public function test_a_lapsed_request_can_still_be_declined(): void
     {
+        $this->stayWithinTheDay();
         $viewer = Member::factory()->create();
         $screen = $this->screen($viewer, $this->url);
         $this->travel(ConsentRequests::SECONDS + 1)->seconds();

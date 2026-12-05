@@ -1,5 +1,5 @@
 // Classic surface lane: the passkey ceremonies behind `[data-passkey-continue]`, `[data-passkey-login]`,
-// `[data-passkey-reauth]`, `[data-passkey-grant]` and `[data-passkey-act]`, which the Blade views render with their route URLs in data attributes.
+// `[data-passkey-grant]` and `[data-passkey-act]`, which the Blade views render with their route URLs in data attributes.
 import { Passkeys, ServerError } from '@laravel/passkeys';
 import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/browser';
 import { passkeyErrorKey, registerPasskey, withConsentToken } from '@/lib/passkeys';
@@ -107,34 +107,6 @@ function bindLogin(button: HTMLButtonElement): void {
     });
 }
 
-function bindReauth(button: HTMLButtonElement): void {
-    const routes = { options: button.dataset.optionsUrl ?? '', submit: button.dataset.submitUrl ?? '' };
-
-    button.addEventListener('click', async () => {
-        report(button, '');
-        button.disabled = true;
-        try {
-            await Passkeys.verify({ routes });
-        } catch (error) {
-            report(button, translate(button, error));
-            button.disabled = false;
-
-            return;
-        }
-        // The server verifies a password whenever one is sent, and a disabled field is not sent.
-        const spent = button.dataset.keepsCode === undefined ? 'input[name="current_password"], input[name="code"], input[name="recovery_code"]' : 'input[name="current_password"]';
-        for (const field of button.closest('form')?.querySelectorAll<HTMLInputElement>(spent) ?? []) {
-            field.value = '';
-            field.disabled = true;
-        }
-        button.hidden = true;
-        const proved = button.parentElement?.querySelector<HTMLElement>('[data-passkey-proved]');
-        if (proved) {
-            proved.hidden = false;
-        }
-    });
-}
-
 /** An identity check that issues a grant: the server fixed where it returns to, and a login it ended has to sign in again. */
 function bindGrant(button: HTMLButtonElement): void {
     const routes = { options: button.dataset.optionsUrl ?? '', submit: button.dataset.submitUrl ?? '' };
@@ -218,12 +190,6 @@ function boot(): void {
         button.hidden = !supported;
         if (supported) {
             bindLogin(button);
-        }
-    }
-    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-passkey-reauth]')) {
-        if (supported) {
-            button.closest<HTMLElement>('[data-passkey-reauth-row]')?.removeAttribute('hidden');
-            bindReauth(button);
         }
     }
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-passkey-grant]')) {

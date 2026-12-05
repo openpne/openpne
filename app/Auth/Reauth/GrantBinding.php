@@ -11,7 +11,8 @@ use Illuminate\Contracts\Session\Session;
 interface GrantBinding
 {
     /**
-     * Under the issuing transaction's member lock, before the proof is verified, so a refusal spends no code.
+     * Decides under the issuing transaction's member lock, before the proof is verified, so a refusal spends
+     * no code; called unlocked, it only refuses early.
      *
      * @throws ReauthStale
      */

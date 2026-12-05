@@ -181,6 +181,15 @@ abstract class TestCase extends BaseTestCase
         return $session;
     }
 
+    /**
+     * For a test that travels past an expiry and asks again: the first signed-in request of a new date
+     * runs the daily housekeeping (TickHousekeeping), which prunes what the test still reads.
+     */
+    protected function stayWithinTheDay(): void
+    {
+        $this->travelTo(today()->setTime(12, 0));
+    }
+
     /** Through the guard's login(), which names the login a grant belongs to; actingAs() does not. */
     protected function logInMember(Member $member): static
     {

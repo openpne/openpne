@@ -38,7 +38,7 @@ enum ReauthPurpose: string
 
     /**
      * Seconds a grant lasts, for the purposes whose check issues one (docs/internals/security.md,
-     * "Grants"); null where the proof still rides on the operation's own request.
+     * "Grants"); null where the proof rides on the operation's own request.
      */
     public function grantSeconds(): ?int
     {

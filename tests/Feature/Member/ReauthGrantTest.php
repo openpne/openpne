@@ -133,6 +133,7 @@ class ReauthGrantTest extends TestCase
 
     public function test_a_later_check_leaves_an_expired_grant_as_it_was(): void
     {
+        $this->stayWithinTheDay();
         $this->logInMember(Member::factory()->create());
         $first = $this->issued();
         $this->travel(601)->seconds();

@@ -104,7 +104,7 @@ class ReauthPasskeyController extends Controller
                 throw ValidationException::withMessages(['credential' => __('Passkey verification session expired. Please try again.')]);
             }
 
-            // Options stored before a purpose moved to grants prove nothing for it.
+            // The proof slot proves nothing for a purpose on grants.
             if (! $grant && $purpose->grantSeconds() !== null) {
                 throw ValidationException::withMessages(['credential' => __('Passkey verification session expired. Please try again.')]);
             }

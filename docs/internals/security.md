@@ -283,8 +283,7 @@ transaction.
   from a login since replaced in the session answers for nothing. A ceremony for a grant or for a
   purpose whose check runs the operation signs in again when the login carries no identifier, and
   the latter is answered as gone, before the assertion is verified, when its target went after the
-  options. Options from the proof slot are refused for a purpose on grants, so a challenge issued
-  before the purpose moved never issues one.
+  options.
 - **Limiters**: the identity check counts on `member-reauth`; the saves count on limiters of their
   own (`member-credential-write`, `email-change`, `ai-manage`), so one change does not spend the step-up
   budget twice.
