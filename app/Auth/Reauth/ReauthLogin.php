@@ -33,6 +33,20 @@ final class ReauthLogin
         return ReauthGrants::digest('login', $identifier);
     }
 
+    /** The digest the session's login is ended under; null as for `identifier()`. */
+    public static function key(Session $session): ?string
+    {
+        $identifier = self::identifier($session);
+
+        return $identifier === null ? null : self::digest($identifier);
+    }
+
+    /** A locking read, so inside the member lock it sees a logout that committed after the transaction's first plain read. */
+    public static function ended(string $key): bool
+    {
+        return ReauthEnding::query()->whereKey($key)->sharedLock()->exists();
+    }
+
     /**
      * Decides only for `$locked` read FOR UPDATE in the caller's transaction; an unlocked call is an early
      * refusal. The ending is a locking read, so it sees a logout that committed after this transaction's first plain read.
@@ -51,7 +65,7 @@ final class ReauthLogin
             return false;
         }
 
-        return ! ReauthEnding::query()->whereKey(self::digest($identifier))->sharedLock()->exists();
+        return ! self::ended(self::digest($identifier));
     }
 
     /**

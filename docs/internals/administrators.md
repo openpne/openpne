@@ -60,8 +60,10 @@ route it gates, and each request it lets through starts the period again.
   passkey. A login stamps it too when `url.intended` is on the admin realm, as for a guest
   sent from the panel to the login and for a registration through an administrator invite, which
   sets it before logging in; any other login does not.
-- **Bound to what it was proven against**: the member, the role generation and the password hash.
-  A revoke followed by a grant, or a new password, voids it; a passkey proof given for the entry but
+- **Bound to what it was proven against**: the member, the role generation, the password hash and
+  the login it was stamped in, which it no longer opens once that login has ended
+  ([security.md](security.md), "Grants"), even in a session saved back by a request still running at
+  the logout. A revoke followed by a grant, or a new password, voids it; a passkey proof given for the entry but
   not yet spent is voided by any grant or revoke, or a new password.
 - **A fresh proof for two actions.** Making an administrator and removing a member's two-factor
   authentication leave a way in that outlives the session, and are rare, so they also need the

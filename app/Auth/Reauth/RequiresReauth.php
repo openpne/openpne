@@ -124,17 +124,17 @@ trait RequiresReauth
             // A JSON body is read from its own bag, which `$this->request` is not.
             $this->getInputSource()->remove('current_password');
         }
+
+        // Before any rule compares the password: without an identifier, an ended login cannot be told apart.
+        if ($this->reauthPath() !== 'none' && ReauthLogin::identifier($this->session()) === null) {
+            throw new HttpResponseException(ReauthLogin::relogin($this));
+        }
     }
 
     protected function passedValidation(): void
     {
         if ($this->reauthPath() === 'none') {
             return;
-        }
-
-        // Before anything is verified or spent: without an identifier, an ended login cannot be told apart.
-        if (ReauthLogin::identifier($this->session()) === null) {
-            throw new HttpResponseException(ReauthLogin::relogin($this));
         }
 
         $viewer = $this->reauthViewer();

@@ -36,12 +36,11 @@ final readonly class ReauthProof
 
     /**
      * It stands for the second factor too, so `$totpLive` is null unless the operation itself asks for a
-     * TOTP code. With `$unspentPurpose` the verifier consumes the proof for it and `$subject` under the
-     * lock; without it the caller already did.
+     * TOTP code. The verifier spends the proof for `$purpose` and `$subject` under the lock.
      */
-    public static function passkey(?bool $totpLive, ?string $code, ?ReauthPurpose $unspentPurpose = null, ?string $subject = null): self
+    public static function passkey(?bool $totpLive, ?string $code, ReauthPurpose $purpose, ?string $subject = null): self
     {
-        return new self(true, true, '', null, $totpLive, $code, null, $unspentPurpose, $subject);
+        return new self(true, true, '', null, $totpLive, $code, null, $purpose, $subject);
     }
 
     public function comparesCode(): bool

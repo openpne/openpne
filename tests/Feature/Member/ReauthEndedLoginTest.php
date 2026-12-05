@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Concerns\ActsAsAdmin;
@@ -58,6 +59,7 @@ class ReauthEndedLoginTest extends TestCase
         [$before, $after] = $this->send($operation, $viaPasskey, end: true);
 
         $this->assertSame($before, $after);
+        $this->assertGuest('member');
     }
 
     #[DataProvider('operations')]
@@ -78,6 +80,7 @@ class ReauthEndedLoginTest extends TestCase
     public function test_the_admin_entry_is_not_opened_for_a_login_that_ended_mid_request(bool $viaPasskey): void
     {
         $this->assertFalse($this->enter($viaPasskey, end: true));
+        $this->assertGuest('member');
     }
 
     #[DataProvider('proofs')]
@@ -86,6 +89,7 @@ class ReauthEndedLoginTest extends TestCase
         $this->assertTrue($this->enter($viaPasskey, end: false));
     }
 
+    /** A wrong password: the relogin comes before any rule compares it. */
     public function test_a_login_without_an_identifier_signs_in_again_before_anything_is_verified(): void
     {
         $member = Member::factory()->create();
@@ -97,11 +101,37 @@ class ReauthEndedLoginTest extends TestCase
         $this->actingAs($member, 'member');
 
         $code = app(Google2FA::class)->getCurrentOtp(decrypt($member->two_factor_secret));
-        $this->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => $code])
+        $this->post('/member/config/mfa/recovery-codes', ['current_password' => 'wrong', 'code' => $code])
             ->assertRedirect(route('login'));
 
         $this->assertGuest('member');
         $this->assertSame($codes, $member->fresh()->recoveryCodes());
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function stamps(): array
+    {
+        return ['stamped by the entry' => [false], 'stamped by the login' => [true]];
+    }
+
+    /** The session keeps the mark, as one saved back by a request that was still running at the logout does. */
+    #[DataProvider('stamps')]
+    public function test_an_admin_entry_stamped_before_the_login_ended_opens_nothing(bool $byLogin): void
+    {
+        $admin = $this->createAdmin();
+        if ($byLogin) {
+            $this->withSession(['url.intended' => url('/admin')]);
+            $this->logInMember($admin);
+        } else {
+            $this->logInMember($admin)->post(route('member.admin_entry.store'), ['current_password' => 'password']);
+        }
+        $session = app('session.store');
+        $this->assertTrue(AdminEntry::provenRecently($session, $admin));
+
+        ReauthLogin::end($admin->id, (string) ReauthLogin::identifier($session), $session->get(Auth::guard('member')->signedInAtKey()));
+
+        $this->assertFalse(AdminEntry::provenRecently($session, $admin));
+        $this->get('/admin')->assertRedirect(route('member.admin_entry'));
     }
 
     private function enter(bool $viaPasskey, bool $end): bool
@@ -162,6 +192,8 @@ class ReauthEndedLoginTest extends TestCase
 
         if ($end) {
             $this->endTheLoginWhenResolving($action, $member);
+            // Fortify's replay cache sits outside the transaction, so a code compared would stay spent.
+            $this->mock(TwoFactorAuthenticationProvider::class)->shouldNotReceive('verify');
         }
 
         $this->{$method}($url, $body);

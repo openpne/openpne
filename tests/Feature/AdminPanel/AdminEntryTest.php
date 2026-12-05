@@ -7,6 +7,7 @@ namespace Tests\Feature\AdminPanel;
 use App\Auth\AdminEntry;
 use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthCodeBudget;
+use App\Auth\Reauth\ReauthLogin;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Filament\Widgets\RegistrationModeWidget;
 use App\Models\Member;
@@ -165,6 +166,7 @@ class AdminEntryTest extends TestCase
     {
         $admin = $this->createAdmin();
         $other = $this->createAdmin();
+        $this->signedIn($admin);
         $session = app('session.store');
 
         AdminEntry::stamp($session, $admin);
@@ -183,7 +185,7 @@ class AdminEntryTest extends TestCase
     {
         $other = $this->createAdmin();
         $this->signedIn();
-        $this->withSession([AdminEntry::SESSION_KEY => AdminEntry::mark($other)]);
+        $this->withSession([AdminEntry::SESSION_KEY => AdminEntry::mark($other) + ['login' => ReauthLogin::key(app('session.store'))]]);
 
         $this->get('/admin')->assertRedirect(route('member.admin_entry'));
     }
@@ -300,7 +302,7 @@ class AdminEntryTest extends TestCase
         config()->set('openpne.surface_mode', $mode);
         $this->freezeSecond();
         $admin = $this->createAdmin();
-        $this->logInMember($admin)->withSession([AdminEntry::SESSION_KEY => AdminEntry::mark($admin), 'url.intended' => url('/admin/members?page=2')]);
+        $this->actingAsAdmin($admin)->withSession(['url.intended' => url('/admin/members?page=2')]);
         $this->travel(20)->minutes();
 
         $form = $this->get(route('member.admin_entry', ['again' => 1]))->assertOk();

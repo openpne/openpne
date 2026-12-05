@@ -279,14 +279,13 @@ transaction.
   the longest grant, and a login past its absolute lifetime is refused before the row could be
   pruned; every login stamps its sign-in time, and a guard without `absolute_lifetime` is judged by
   the member session's. A session signed in before logins carried an identifier signs in again at
-  the identity check and at an operation that asks for a proof.
+  the identity check, and at an operation that asks for a proof before any rule compares the password.
 - **The passkey ceremony for a grant** keeps its options in `ReauthPasskeyController::GRANT_SLOT`,
   the proof's in `OPTIONS_SLOT`, both versioned and carrying the subject, the member and the login
   that began it; the verify request takes the slot whose challenge the assertion answers, and a slot
-  from a login since replaced in the session answers for nothing. A ceremony for a grant or for a
-  purpose whose check runs the operation signs in again when the login carries no identifier, and
-  the latter is answered as gone, before the assertion is verified, when its target went after the
-  options.
+  from a login since replaced in the session answers for nothing. Before the assertion is verified, a
+  ceremony signs in again when the login carries no identifier, and one for a purpose whose check
+  runs the operation is answered as gone when its target went after the options.
 - **Limiters**: the identity check counts on `member-reauth`; the saves count on limiters of their
   own (`member-credential-write`, `email-change`, `ai-manage`), so one change does not spend the step-up
   budget twice.
@@ -308,7 +307,9 @@ at once.
   proof; the one whose `Cache::add` of the nonce succeeds passes. The challenge is spent the same
   way, since a request that began before the verify can save its stale session back over the pulled
   slot. Both rely on a cache store shared by every process serving the site (`database`, the
-  default, is one; `array` is not).
+  default, is one; `array` is not). Unlike a grant's claim, spending a proof is not undone when the
+  operation's transaction rolls back: the session slot stays cleared, and the nonce stays added
+  unless the store is `database` on the same connection.
 - A proof is not tied to the passkey that made it: removing that passkey from another session
   revokes this session, and the proof with it.
 

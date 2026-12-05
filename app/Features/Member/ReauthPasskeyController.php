@@ -94,7 +94,7 @@ class ReauthPasskeyController extends Controller
             ['options' => $options, 'purpose' => $purpose, 'grant' => $grant, 'subject' => $subject, 'token' => $token, 'member' => $member, 'login' => $login] = $request->ceremony();
 
             $identifier = ReauthLogin::identifier($request->session());
-            if (($grant || $purpose->runsOnCheck()) && $identifier === null) {
+            if ($identifier === null) {
                 return ReauthLogin::relogin($request);
             }
 

@@ -3,7 +3,6 @@
 namespace App\Auth\Reauth;
 
 use App\Models\Member;
-use App\Models\ReauthEnding;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -22,7 +21,7 @@ class PasskeyProof
             'member_id' => $member->getKey(),
             'purpose' => $purpose->value,
             'subject' => $subject,
-            'login' => self::login($session),
+            'login' => ReauthLogin::key($session),
             'binding' => $purpose->binding($member),
             'nonce' => Str::random(40),
             'at' => now()->getTimestamp(),
@@ -63,22 +62,8 @@ class PasskeyProof
         $age = now()->getTimestamp() - (int) $proof['at'];
 
         return $proof['member_id'] === $member->getKey() && $proof['purpose'] === $purpose->value
-            && ($proof['subject'] ?? null) === $subject && ($proof['login'] ?? null) === self::login($session)
+            && ($proof['subject'] ?? null) === $subject && ($proof['login'] ?? null) === ReauthLogin::key($session)
             && hash_equals($purpose->binding($member), (string) ($proof['binding'] ?? '')) && $age >= 0 && $age <= self::TTL_SECONDS
-            && ! self::ended($proof['login'] ?? null) ? (string) $proof['nonce'] : null;
-    }
-
-    /** A locking read: inside a target-bound Action's member lock it sees a logout that committed after the request began; a proof spent before that lock is ordered by this read alone. */
-    private static function ended(mixed $login): bool
-    {
-        return is_string($login) && ReauthEnding::query()->whereKey($login)->sharedLock()->exists();
-    }
-
-    /** Null for a login made before logins carried an identifier, which then binds nothing beyond the member. */
-    private static function login(Session $session): ?string
-    {
-        $identifier = ReauthLogin::identifier($session);
-
-        return $identifier === null ? null : ReauthLogin::digest($identifier);
+            && ! (is_string($proof['login'] ?? null) && ReauthLogin::ended($proof['login'])) ? (string) $proof['nonce'] : null;
     }
 }

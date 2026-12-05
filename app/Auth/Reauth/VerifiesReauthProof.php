@@ -3,7 +3,6 @@
 namespace App\Auth\Reauth;
 
 use App\Models\Member;
-use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -22,7 +21,7 @@ trait VerifiesReauthProof
     {
         // Under the lock, so a logout that committed after the rules passed proves nothing.
         if (! ReauthLogin::holds($session, $locked)) {
-            throw new AuthenticationException;
+            throw new ReauthLoginEnded;
         }
 
         // The request-boundary rule read the member as loaded when the request began; a password
@@ -31,7 +30,7 @@ trait VerifiesReauthProof
             throw ValidationException::withMessages(['current_password' => __('validation.current_password')]);
         }
 
-        if ($proof->unspentPurpose !== null && ! PasskeyProof::consume($session, $locked, $proof->unspentPurpose, $proof->subject)) {
+        if ($proof->viaPasskey && ($proof->unspentPurpose === null || ! PasskeyProof::consume($session, $locked, $proof->unspentPurpose, $proof->subject))) {
             throw ValidationException::withMessages(['current_password' => __('Please confirm it is you again.')]);
         }
 
