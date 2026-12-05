@@ -98,7 +98,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(PreventRequestForgery::class, NoReferrer::class);
         $middleware->prependToPriorityList(PreventRequestForgery::class, NoStore::class);
 
-        // The feature gate runs after auth, so a guest never learns the toggle state, and before
+        // The feature gate runs after auth, so a guest at a signed-in route never learns the toggle state, and before
         // ThrottleRequests and SubstituteBindings, so a disabled unit consumes no limiter and reaches no
         // missing() handler.
         $middleware->appendToPriorityList(AuthenticatesRequests::class, EnsureFeatureEnabled::class);

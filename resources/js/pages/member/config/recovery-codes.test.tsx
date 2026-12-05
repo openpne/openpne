@@ -9,9 +9,9 @@ vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
 const CODES = ['aaaaa-11111', 'bbbbb-22222'];
 
-const page = vi.hoisted(() => ({ flash: {} as Record<string, unknown>, user: { hasTwoFactor: false, hasPasskey: true } }));
+const page = vi.hoisted(() => ({ flash: {} as Record<string, unknown> }));
 vi.mock('@inertiajs/react', () => ({
-    usePage: () => ({ flash: page.flash, props: { auth: { user: page.user } } }),
+    usePage: () => ({ flash: page.flash, props: {} }),
     useForm: <T extends object>(data: T) => ({
         data,
         errors: {},
@@ -129,14 +129,12 @@ test('a flash-less update to this same page keeps the shown set', () => {
 });
 
 test('a totp holder is asked for the password and the next code after a confirm', () => {
-    page.user = { hasTwoFactor: true, hasPasskey: false };
     renderWithProviders(<ConfigRecoveryCodes hasTotp hasPasskey={false} count={0} arrivedFrom="mfa" reauth={{ ...PASSKEY_ONLY, totp: true, passkey: false }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Create codes' }));
 
     expect(screen.getByLabelText('Password')).toBeTruthy();
     expect(screen.queryByLabelText('Recovery code')).toBeNull();
     expect(screen.getByText('Enter the next code your authenticator app shows.')).toBeTruthy();
-    page.user = { hasTwoFactor: false, hasPasskey: true };
 });
 
 test('the page suggests a second device and keeping the codes safe', () => {

@@ -7,7 +7,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * The one place a member request demands a step-up
+ * The step-up a member operation's own request carries
  * (docs/internals/security.md, "Member re-authentication"). Whenever `current_password` is present
  * it is verified as the account password, whether or not this request had to send it.
  */

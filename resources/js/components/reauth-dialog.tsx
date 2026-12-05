@@ -3,7 +3,6 @@ import { Passkeys, ServerError } from '@laravel/passkeys';
 import { ChevronRight, CircleAlert, KeyRound, Lock, Smartphone, Ticket } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MutableRefObject, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import type { ReauthPurpose } from '@/components/reauth-fields';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
@@ -14,7 +13,7 @@ import { xsrfHeader } from '@/lib/csrf';
 import { useT } from '@/lib/i18n';
 import { wipeOnPageCache } from '@/lib/page-cache-wipe';
 import { PASSKEY_ROUTES, passkeyErrorKey, withConsentToken } from '@/lib/passkeys';
-import { noMethodReason, usableMethods, type ReauthMethod, type ReauthState } from '@/lib/reauth-methods';
+import { noMethodReason, usableMethods, type ReauthMethod, type ReauthPurpose, type ReauthState } from '@/lib/reauth-methods';
 
 /** A grant the server issued; `expiresAt` is this browser's clock, so a form can ask again before it sends. */
 export interface ReauthGrant {

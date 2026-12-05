@@ -65,7 +65,7 @@ route it gates, and each request it lets through starts the period again.
   not yet spent is voided by any grant or revoke, or a new password.
 - **A fresh proof for two actions.** Making an administrator and removing a member's two-factor
   authentication leave a way in that outlives the session, and are rare, so they also need the
-  mark's `proven_at` to be within `ReauthWindow`'s 15 minutes. Only a stamp sets `proven_at`; the
+  mark's `proven_at` to be within 15 minutes (`AdminEntry::provenRecently()`). Only a stamp sets `proven_at`; the
   requests that keep the mark alive do not move it, and a mark stamped before it existed has none.
   `FreshAdminEntry` checks it when the action opens and again when it runs, since a modal can stay
   open past the window. A stale proof changes nothing and moves the window to the entry with

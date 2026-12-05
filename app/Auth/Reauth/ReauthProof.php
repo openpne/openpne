@@ -23,7 +23,7 @@ final readonly class ReauthProof
         public ?string $subject = null,
     ) {}
 
-    /** A request that was not asked to prove anything (a fresh window, an inert target). */
+    /** A request that was not asked to prove anything (an inert target). */
     public static function none(): self
     {
         return new self(false, false, '', null, null, null, null);

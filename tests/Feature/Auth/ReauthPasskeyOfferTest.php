@@ -12,7 +12,7 @@ use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Mcp\OAuth\OAuthTestCase;
 
-/** Keyed on the files that draw ReauthFields, so a new step-up page cannot arrive without its passkey offer; a page on the identity check offers it through its `reauth` state. */
+/** Every page that imports ReauthDialog must be listed, so its `reauth` state is checked for the passkey offer. */
 class ReauthPasskeyOfferTest extends OAuthTestCase
 {
     protected function setUp(): void
@@ -22,18 +22,27 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
         $this->setSnsSetting(SnsSettingKey::AiAccountsEnabled, true);
     }
 
-    /** @var list<string> */
-    private const FIELDS_PAGES = [];
+    /** The admin panel's entry draws its own form, not the dialog. */
+    private const DIALOG_PAGES = [
+        'auth/oauth-authorize',
+        'member/config/ai/show',
+        'member/config/email',
+        'member/config/mfa',
+        'member/config/passkeys',
+        'member/config/password',
+        'member/config/recovery-codes',
+        'member/config/withdrawal',
+    ];
 
-    /** @return array<string, array{0: string, 1: string}> */
+    /** @return array<string, array{string}> */
     public static function stepUpPages(): array
     {
-        return [
-            'auth/admin-entry' => ['auth/admin-entry', 'reauth.passkey'],
-            'auth/oauth-authorize' => ['auth/oauth-authorize', 'reauth.passkey'],
-            'member/config/mfa' => ['member/config/mfa', 'reauth.passkey'],
-            'member/config/passkeys' => ['member/config/passkeys', 'reauth.passkey'],
-        ];
+        $pages = ['auth/admin-entry' => ['auth/admin-entry']];
+        foreach (self::DIALOG_PAGES as $page) {
+            $pages[$page] = [$page];
+        }
+
+        return $pages;
     }
 
     private function url(string $page, Member $viewer): string
@@ -41,28 +50,29 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
         return match ($page) {
             'auth/admin-entry' => route('member.admin_entry'),
             'auth/oauth-authorize' => $this->authorizeUrl($this->registerClient()['client_id'], $this->pkce()[1]),
+            'member/config/ai/show' => route('member.config.ai.show', Member::factory()->aiAccount($viewer)->create()),
             default => '/'.$page,
         };
     }
 
     #[DataProvider('stepUpPages')]
-    public function test_the_page_offers_a_passkey_to_a_member_who_has_one(string $page, string $offer): void
+    public function test_the_page_offers_a_passkey_to_a_member_who_has_one(string $page): void
     {
         $viewer = $this->createAdmin();
         $this->logInMember($viewer);
 
         $this->get($this->url($page, $viewer))->assertOk()->assertInertia(fn (AssertableInertia $p) => $p
             ->component($page)
-            ->where($offer, false));
+            ->where('reauth.passkey', false));
 
         $viewer->passkeys()->create(['name' => 'phone', 'credential_id' => Str::random(20), 'credential' => []]);
 
         $this->get($this->url($page, $viewer))->assertOk()->assertInertia(fn (AssertableInertia $p) => $p
             ->component($page)
-            ->where($offer, true));
+            ->where('reauth.passkey', true));
     }
 
-    public function test_every_file_that_draws_the_reauth_fields_is_a_listed_page(): void
+    public function test_every_page_that_imports_the_reauth_dialog_is_listed(): void
     {
         $root = resource_path('js');
         $drawing = [];
@@ -71,13 +81,13 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
             $path = str_replace('\\', '/', $file->getRelativePathname());
             $source = $file->getContents();
 
-            if (preg_match('/\.tsx?$/', $path) && ! preg_match('/\.test\.tsx?$/', $path) && $path !== 'components/reauth-fields.tsx'
-                && preg_match('/from\s+[\'"][^\'"]*\/reauth-fields[\'"]/', $source) && str_contains($source, '<ReauthFields')) {
+            if (preg_match('/\.tsx?$/', $path) && ! preg_match('/\.test\.tsx?$/', $path) && $path !== 'components/reauth-dialog.tsx'
+                && preg_match('/import\s*\{[^}]*\bReauthDialog\b[^}]*\}\s*from\s*[\'"][^\'"]*\/reauth-dialog[\'"]/', $source)) {
                 $drawing[] = $path;
             }
         }
 
         sort($drawing);
-        $this->assertSame(array_map(fn (string $page): string => "pages/{$page}.tsx", self::FIELDS_PAGES), $drawing);
+        $this->assertSame(array_map(fn (string $page): string => "pages/{$page}.tsx", self::DIALOG_PAGES), $drawing);
     }
 }

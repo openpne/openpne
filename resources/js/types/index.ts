@@ -6,10 +6,6 @@ export interface AuthUser {
     avatarColor: string | null;
     /** Always false — an AI account has no credentials — but the shape is a member reference. */
     isAi: boolean;
-    /** Whether a confirmed two-factor factor exists, which a step-up then asks for. */
-    hasTwoFactor?: boolean;
-    /** Whether a passkey is registered, which a step-up then offers in place of the password. */
-    hasPasskey?: boolean;
     /** `Member::canAccessPanel()`; never sent about a member other than the viewer. */
     canAccessAdmin?: boolean;
 }
