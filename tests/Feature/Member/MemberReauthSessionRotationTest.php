@@ -76,7 +76,7 @@ class MemberReauthSessionRotationTest extends TestCase
             'password and totp code', 'password and recovery code beside totp', 'proof verified inside the action' => $this->withTotp($this->createAdmin()),
             'password and recovery code beside a passkey', 'passkey' => $this->withPasskey($this->createAdmin()),
         };
-        $this->actingAs($member)->get('/member/config')->assertOk();
+        $this->logInMember($member)->get('/member/config')->assertOk();
         $token = session()->token();
         $before = $this->pinSession();
 
@@ -109,7 +109,7 @@ class MemberReauthSessionRotationTest extends TestCase
             ['current_password' => 'password', 'code' => '000000'],
             ['current_password' => 'password', 'recovery_code' => 'aaaaa-bbbbb'],
         ] as $proof) {
-            $this->actingAs($member)->post(route('member.admin_entry.store'), $proof)->assertSessionHasErrors();
+            $this->logInMember($member)->post(route('member.admin_entry.store'), $proof)->assertSessionHasErrors();
             $this->assertSame($before, session()->getId());
         }
     }
@@ -139,7 +139,7 @@ class MemberReauthSessionRotationTest extends TestCase
         });
         $before = $this->pinSession();
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => $this->otp($member)])
             ->assertServerError();
 
@@ -155,7 +155,7 @@ class MemberReauthSessionRotationTest extends TestCase
         $this->mock(WithdrawMember::class, fn ($mock) => $mock->shouldReceive('purge')->andThrow(new \RuntimeException('Purging failed.')));
         $before = $this->pinSession();
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post(route('member.config.ai.destroy', $ai), ['current_password' => 'password', 'recovery_code' => $codes[0]])
             ->assertServerError();
 
@@ -171,7 +171,7 @@ class MemberReauthSessionRotationTest extends TestCase
         $before = Str::random(40);
         DB::table('sessions')->insert(['id' => $before, 'user_id' => $member->getKey(), 'payload' => base64_encode(serialize([])), 'last_activity' => time()]);
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->withCookie(config('session.cookie'), $before)
             ->post(route('member.admin_entry.store'), ['current_password' => 'password'])
             ->assertSessionHasNoErrors();
@@ -189,7 +189,7 @@ class MemberReauthSessionRotationTest extends TestCase
             DB::table('sessions')->insert(['id' => $id, 'user_id' => $member->getKey(), 'payload' => base64_encode(serialize([])), 'last_activity' => time()]);
         }
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->withCookie(config('session.cookie'), $before)
             ->delete('/member/config/passkeys/'.$member->passkeys()->value('id'), ['current_password' => 'password', 'recovery_code' => $member->recoveryCodes()[0]])
             ->assertRedirect();
@@ -209,7 +209,7 @@ class MemberReauthSessionRotationTest extends TestCase
             DB::table('sessions')->insert(['id' => $id, 'user_id' => $member->getKey(), 'payload' => base64_encode(serialize([])), 'last_activity' => time()]);
         }
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->withCookie(config('session.cookie'), $before)
             ->post('/member/config/mfa/disable', ['current_password' => 'password', 'code' => $this->otp($member)])
             ->assertSessionHasNoErrors();

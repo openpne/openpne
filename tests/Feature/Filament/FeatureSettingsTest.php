@@ -167,7 +167,7 @@ class FeatureSettingsTest extends TestCase
     {
         $url = FeatureSettings::getUrl();
 
-        $this->app['auth']->forgetGuards();
+        $this->signOutAdmin();
         $this->get($url)->assertRedirect(route('login'));
 
         $this->actingAs(Member::factory()->create(), 'member')

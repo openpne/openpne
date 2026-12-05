@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Auth;
 
+use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\PasskeyRegistrationBinding;
 use App\Auth\Reauth\ReauthProof;
 use App\Auth\Reauth\ReauthPurpose;
@@ -280,7 +281,8 @@ class SessionCredentialTest extends TestCase
         [$credential, $options] = $this->attestation($member);
 
         app(RegisterMemberPasskey::class)($member, $credential, $options, $this->store(), $this->grantFor($member, ReauthPurpose::PasskeyAdd, null, PasskeyRegistrationBinding::subject($options)));
-        $codes = app(RegenerateMemberRecoveryCodes::class)($member->fresh(), ReauthProof::passkey(false, null), $this->store());
+        PasskeyProof::issue($this->store(), $member->fresh(), ReauthPurpose::MfaRecoveryCodes);
+        $codes = app(RegenerateMemberRecoveryCodes::class)($member->fresh(), ReauthProof::passkey(false, null, ReauthPurpose::MfaRecoveryCodes), $this->store());
         app(RequestEmailChange::class)($member->fresh(), 'new@example.com', $this->store(), $this->grantFor($member, ReauthPurpose::EmailChange));
         $this->assertSame(2, Passkey::count());
         $this->assertIsString($codes);

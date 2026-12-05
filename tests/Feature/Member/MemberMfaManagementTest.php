@@ -60,7 +60,7 @@ class MemberMfaManagementTest extends TestCase
         $member = Member::factory()->create();
 
         foreach (['disable', 'recovery-codes'] as $action) {
-            $this->actingAs($member)
+            $this->logInMember($member)
                 ->post("/member/config/mfa/{$action}", ['current_password' => 'wrong-password', 'code' => '000000'])
                 ->assertSessionHasErrors('current_password');
         }
@@ -75,7 +75,7 @@ class MemberMfaManagementTest extends TestCase
         $member = $this->memberWithTwoFactor();
 
         foreach (['mfa-disable' => '/member/config/mfa/disable', 'mfa-recovery-codes' => '/member/config/mfa/recovery-codes'] as $purpose => $operation) {
-            $this->actingAs($member)
+            $this->logInMember($member)
                 ->from("/member/reauth/{$purpose}")
                 ->post($operation, ['current_password' => 'wrong-password'])
                 ->assertRedirect("/member/reauth/{$purpose}");
@@ -89,7 +89,7 @@ class MemberMfaManagementTest extends TestCase
         config(['openpne.surface_mode' => 'modern_default']);
         $member = $this->memberWithTwoFactor();
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/disable', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
             ->assertRedirect('/member/config')
             ->assertSessionHas('status');
@@ -102,7 +102,7 @@ class MemberMfaManagementTest extends TestCase
         // With neither a password nor a second-factor proof, both required errors flash together
         // (the FormRequest collects them; the controller's value checks never run), so the page
         // shows what is missing rather than just the first field.
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/disable')
             ->assertSessionHasErrors(['current_password', 'code']);
 
@@ -113,20 +113,20 @@ class MemberMfaManagementTest extends TestCase
     {
         $member = Member::factory()->create();
 
-        $this->actingAs($member)->get('/member/config?category=mfa')
+        $this->logInMember($member)->get('/member/config?category=mfa')
             ->assertOk()
             ->assertSee('id="member_config_mfa"', false)
             ->assertSee(route('member.reauth.show', ['purpose' => 'mfa-setup']), false);
 
         app(EnableTwoFactorAuthentication::class)($member, force: true);
-        $this->actingAs($member->fresh())->get('/member/config?category=mfa')
+        $this->logInMember($member->fresh())->get('/member/config?category=mfa')
             ->assertOk()
             ->assertSee(__('Start the set-up again'))
             ->assertDontSee('data:image/svg+xml;base64,', false)
             ->assertDontSee(route('member.config.mfa.confirm'), false);
 
         $member->fresh()->forceFill(['two_factor_confirmed_at' => now()])->save();
-        $this->actingAs($member->fresh())->get('/member/config?category=mfa')
+        $this->logInMember($member->fresh())->get('/member/config?category=mfa')
             ->assertOk()
             ->assertSee(route('member.reauth.show', ['purpose' => 'mfa-disable']), false)
             ->assertDontSee('name="current_password"', false)
@@ -139,7 +139,7 @@ class MemberMfaManagementTest extends TestCase
     {
         $member = Member::factory()->create();
 
-        $this->actingAs($member)->get('/member/config/mfa')
+        $this->logInMember($member)->get('/member/config/mfa')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('member/config/mfa')
@@ -147,7 +147,7 @@ class MemberMfaManagementTest extends TestCase
                 ->missing('secret'));
 
         app(EnableTwoFactorAuthentication::class)($member, force: true);
-        $this->actingAs($member->fresh())->get('/member/config/mfa')
+        $this->logInMember($member->fresh())->get('/member/config/mfa')
             ->assertInertia(fn (Assert $page) => $page
                 ->component('member/config/mfa')
                 ->where('state', 'pending')
@@ -156,7 +156,7 @@ class MemberMfaManagementTest extends TestCase
                 ->missing('secret'));
 
         $member->fresh()->forceFill(['two_factor_confirmed_at' => now()])->save();
-        $this->actingAs($member->fresh())->get('/member/config/mfa')
+        $this->logInMember($member->fresh())->get('/member/config/mfa')
             ->assertInertia(fn (Assert $page) => $page
                 ->component('member/config/mfa')
                 ->where('state', 'enabled')
@@ -170,7 +170,7 @@ class MemberMfaManagementTest extends TestCase
         config(['openpne.surface_mode' => 'modern_default']);
         $member = $this->memberWithTwoFactor();
 
-        $response = $this->actingAs($member)->get('/member/config');
+        $response = $this->logInMember($member)->get('/member/config');
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('member/config')
@@ -229,7 +229,7 @@ class MemberMfaManagementTest extends TestCase
         $member = $this->memberWithTwoFactor();
         $this->insertOtherDeviceSession($member);
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/disable', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
             ->assertRedirect('/member/config?category=mfa');
 
@@ -245,7 +245,7 @@ class MemberMfaManagementTest extends TestCase
         $member = Member::factory()->create();
         $this->insertOtherDeviceSession($member);
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/disable', ['current_password' => 'password'])
             ->assertRedirect('/member/config?category=mfa');
 
@@ -258,7 +258,7 @@ class MemberMfaManagementTest extends TestCase
         $member = $this->memberWithPendingSetup();
         $this->insertOtherDeviceSession($member);
 
-        $this->actingAs($member)->post('/member/config/mfa/disable', ['version' => '0']);
+        $this->logInMember($member)->post('/member/config/mfa/disable', ['version' => '0']);
 
         $fresh = $member->fresh();
         $this->assertNull($fresh->two_factor_secret);
@@ -271,7 +271,7 @@ class MemberMfaManagementTest extends TestCase
         $this->insertOtherDeviceSession($member);
         $oldCodes = $member->recoveryCodes();
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
             ->assertRedirect('/member/config?category=recoveryCodes');
 
@@ -287,7 +287,7 @@ class MemberMfaManagementTest extends TestCase
         // controller re-checks the confirmed state under the lock before minting codes.
         $member = $this->memberWithPendingSetup();
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
             ->assertForbidden();
     }
@@ -297,7 +297,7 @@ class MemberMfaManagementTest extends TestCase
         config(['openpne.surface_mode' => 'modern_default']);
         $member = $this->memberWithPendingSetup();
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/disable', ['version' => '0'])
             ->assertRedirect('/member/config/mfa');
     }
@@ -321,7 +321,7 @@ class MemberMfaManagementTest extends TestCase
         $member = $this->memberWithTwoFactor();
         $codes = $member->recoveryCodes();
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password'])
             ->assertSessionHasErrors('code');
 
@@ -333,7 +333,7 @@ class MemberMfaManagementTest extends TestCase
         $member = $this->memberWithTwoFactor();
         $codes = $member->recoveryCodes();
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => 'not-a-code'])
             ->assertSessionHasErrors('code');
 
@@ -344,7 +344,7 @@ class MemberMfaManagementTest extends TestCase
     {
         $member = $this->memberWithTwoFactor();
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/disable', ['current_password' => 'password'])
             ->assertSessionHasErrors('code');
 
@@ -356,7 +356,7 @@ class MemberMfaManagementTest extends TestCase
         $member = $this->memberWithTwoFactor();
         $this->insertOtherDeviceSession($member);
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/disable', ['current_password' => 'password', 'code' => 'not-a-code'])
             ->assertSessionHasErrors('code');
 
@@ -369,7 +369,7 @@ class MemberMfaManagementTest extends TestCase
     {
         $member = $this->memberWithTwoFactor();
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/disable', ['current_password' => 'password', 'recovery_code' => 'not-a-real-code'])
             ->assertSessionHasErrors('recovery_code');
 
@@ -384,7 +384,7 @@ class MemberMfaManagementTest extends TestCase
         $this->insertOtherDeviceSession($member);
         $recovery = $member->recoveryCodes()[0];
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/disable', ['current_password' => 'password', 'recovery_code' => $recovery])
             ->assertRedirect('/member/config?category=mfa');
 
@@ -403,7 +403,7 @@ class MemberMfaManagementTest extends TestCase
         $oldCodes = $member->recoveryCodes();
         $code = $this->currentOtp($member);
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/recovery-codes', ['current_password' => 'wrong-password', 'code' => $code])
             ->assertSessionHasErrors('current_password')
             ->assertSessionDoesntHaveErrors('code');
@@ -419,7 +419,7 @@ class MemberMfaManagementTest extends TestCase
         $member = $this->memberWithTwoFactor();
         $code = $this->currentOtp($member);
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/disable', ['current_password' => 'wrong-password', 'code' => $code])
             ->assertSessionHasErrors('current_password')
             ->assertSessionDoesntHaveErrors('code');
@@ -437,7 +437,7 @@ class MemberMfaManagementTest extends TestCase
 
         // No password: the recovery code's presence passes, but the password rule fails before the
         // controller scans (and would consume) it.
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/disable', ['recovery_code' => $recovery])
             ->assertSessionHasErrors('current_password');
 
@@ -455,7 +455,7 @@ class MemberMfaManagementTest extends TestCase
         $member = $this->memberWithTwoFactor();
         $recovery = $member->recoveryCodes()[0];
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/disable', [
                 'current_password' => 'password',
                 'code' => 'not-a-code',
@@ -471,24 +471,24 @@ class MemberMfaManagementTest extends TestCase
         $member = $this->memberWithTwoFactor();
 
         foreach (range(1, 5) as $i) {
-            $this->actingAs($member)
+            $this->logInMember($member)
                 ->post('/member/config/mfa/disable', ['current_password' => 'wrong-password'])
                 ->assertSessionHasErrors('current_password');
         }
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/disable', ['current_password' => 'wrong-password'])
             ->assertStatus(429);
 
         // The GET render is not throttled — a refresh must not spend the budget.
-        $this->actingAs($member)->get('/member/config/mfa')->assertOk();
+        $this->logInMember($member)->get('/member/config/mfa')->assertOk();
     }
 
     public function test_classic_shows_the_code_error_on_the_check(): void
     {
         $member = $this->memberWithTwoFactor();
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->from('/member/reauth/mfa-disable')
             ->post('/member/config/mfa/disable', ['current_password' => 'password', 'code' => 'not-a-code'])
             ->assertRedirect('/member/reauth/mfa-disable');
@@ -504,7 +504,7 @@ class MemberMfaManagementTest extends TestCase
         $member = $this->memberWithPendingSetup();
         $member->fresh()->forceFill(['two_factor_confirmed_at' => now()])->save();
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/disable')
             ->assertSessionHasErrors([
                 'current_password' => __('Your two-factor settings changed while this page was open. Please try again.'),
@@ -526,7 +526,7 @@ class MemberMfaManagementTest extends TestCase
             'two_factor_confirmed_at' => null,
         ])->save();
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
             ->assertForbidden();
 
@@ -556,7 +556,7 @@ class MemberMfaManagementTest extends TestCase
         $member = Member::factory()->create();
         app(EnableTwoFactorAuthentication::class)($member->fresh(), force: true);
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/disable', ['version' => '0'])
             ->assertRedirect();
 
@@ -580,7 +580,7 @@ class MemberMfaManagementTest extends TestCase
         $member = $this->memberWithTwoFactor();
         $recovery = $member->recoveryCodes()[0];
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/disable', ['current_password' => 'password', 'recovery_code' => $recovery])
             ->assertStatus(500);
 

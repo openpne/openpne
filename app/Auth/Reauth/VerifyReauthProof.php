@@ -3,18 +3,19 @@
 namespace App\Auth\Reauth;
 
 use App\Models\Member;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 
 class VerifyReauthProof
 {
     use VerifiesReauthProof;
 
-    public function __invoke(Member $viewer, ReauthProof $proof): void
+    public function __invoke(Member $viewer, ReauthProof $proof, Session $session): void
     {
-        $fresh = DB::transaction(function () use ($viewer, $proof): Member {
+        $fresh = DB::transaction(function () use ($viewer, $proof, $session): Member {
             $fresh = Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail();
 
-            $this->verifyReauthProof($fresh, $proof);
+            $this->verifyReauthProof($fresh, $proof, $session);
 
             return $fresh;
         });

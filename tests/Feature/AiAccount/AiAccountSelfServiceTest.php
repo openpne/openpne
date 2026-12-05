@@ -34,7 +34,7 @@ class AiAccountSelfServiceTest extends TestCase
         // Someone else's, to prove the list is scoped by ownership and not by "is an AI account".
         Member::factory()->aiAccount()->create();
 
-        $this->actingAs($owner)->get('/member/config/ai')
+        $this->logInMember($owner)->get('/member/config/ai')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('member/config/ai/index')
@@ -50,7 +50,7 @@ class AiAccountSelfServiceTest extends TestCase
     {
         $owner = Member::factory()->create();
 
-        $response = $this->actingAs($owner)->post('/member/config/ai', ['name' => 'Research helper']);
+        $response = $this->logInMember($owner)->post('/member/config/ai', ['name' => 'Research helper']);
 
         $created = $owner->aiAccounts()->sole();
         $this->assertSame('Research helper', $created->name);
@@ -61,7 +61,7 @@ class AiAccountSelfServiceTest extends TestCase
     {
         $owner = Member::factory()->create();
 
-        $this->actingAs($owner)->post('/member/config/ai', ['name' => ''])
+        $this->logInMember($owner)->post('/member/config/ai', ['name' => ''])
             ->assertSessionHasErrors('name');
 
         $this->assertSame(0, $owner->aiAccounts()->count());
@@ -73,13 +73,13 @@ class AiAccountSelfServiceTest extends TestCase
         $owner = Member::factory()->create();
         Member::factory()->aiAccount($owner)->create();
 
-        $this->actingAs($owner)->post('/member/config/ai', ['name' => 'Second'])
+        $this->logInMember($owner)->post('/member/config/ai', ['name' => 'Second'])
             ->assertRedirect(route('member.config.ai'))
             ->assertSessionHas('error', __('You already have as many AI accounts as this site allows.'));
 
         $this->assertSame(1, $owner->aiAccounts()->count());
         // The form is not offered either, so the refusal is the backstop, not the only signal.
-        $this->actingAs($owner)->get('/member/config/ai')
+        $this->logInMember($owner)->get('/member/config/ai')
             ->assertInertia(fn (AssertableInertia $page) => $page->where('canCreate', false)->where('enabled', true));
     }
 
@@ -88,15 +88,15 @@ class AiAccountSelfServiceTest extends TestCase
         $viewer = Member::factory()->create();
         $theirs = Member::factory()->aiAccount()->create();
 
-        $this->actingAs($viewer)->get("/member/config/ai/{$theirs->getKey()}")->assertNotFound();
-        $this->actingAs($viewer)->post("/member/config/ai/{$theirs->getKey()}/delete")->assertNotFound();
+        $this->logInMember($viewer)->get("/member/config/ai/{$theirs->getKey()}")->assertNotFound();
+        $this->logInMember($viewer)->post("/member/config/ai/{$theirs->getKey()}/delete")->assertNotFound();
         // The identity POSTs answer the same way, and ahead of their own validation: a rename that
         // came back with a field error would report that the account is there.
-        $this->actingAs($viewer)->post("/member/config/ai/{$theirs->getKey()}", ['name' => 'Renamed'])
+        $this->logInMember($viewer)->post("/member/config/ai/{$theirs->getKey()}", ['name' => 'Renamed'])
             ->assertNotFound()->assertSessionHasNoErrors();
-        $this->actingAs($viewer)->post("/member/config/ai/{$theirs->getKey()}/avatar")
+        $this->logInMember($viewer)->post("/member/config/ai/{$theirs->getKey()}/avatar")
             ->assertNotFound()->assertSessionHasNoErrors();
-        $this->actingAs($viewer)->post("/member/config/ai/{$theirs->getKey()}/avatar/delete")->assertNotFound();
+        $this->logInMember($viewer)->post("/member/config/ai/{$theirs->getKey()}/avatar/delete")->assertNotFound();
 
         $this->assertTrue($theirs->exists());
         $this->assertNotNull($theirs->fresh());
@@ -113,10 +113,10 @@ class AiAccountSelfServiceTest extends TestCase
 
         // Four POSTs, inside the ai-manage budget of five: a 429 would hide what is being asserted.
         foreach (['password', 'not-the-password'] as $password) {
-            $this->actingAs($viewer)->post("/member/config/ai/{$theirs->getKey()}/delete", ['current_password' => $password])
+            $this->logInMember($viewer)->post("/member/config/ai/{$theirs->getKey()}/delete", ['current_password' => $password])
                 ->assertNotFound()
                 ->assertSessionHasNoErrors();
-            $this->actingAs($viewer)->post("/member/config/ai/{$unused}/delete", ['current_password' => $password])
+            $this->logInMember($viewer)->post("/member/config/ai/{$unused}/delete", ['current_password' => $password])
                 ->assertNotFound()
                 ->assertSessionHasNoErrors();
         }
@@ -130,7 +130,7 @@ class AiAccountSelfServiceTest extends TestCase
         $aiAccount = Member::factory()->aiAccount($owner)->create();
         $aiAccount->forceFill(['withdrawal_started_at' => now()])->save();
 
-        $this->actingAs($owner)->post("/member/config/ai/{$aiAccount->getKey()}/delete", ['current_password' => 'not-the-password'])
+        $this->logInMember($owner)->post("/member/config/ai/{$aiAccount->getKey()}/delete", ['current_password' => 'not-the-password'])
             ->assertNotFound()
             ->assertSessionHasNoErrors();
         $this->assertNotNull($aiAccount->fresh());
@@ -141,9 +141,9 @@ class AiAccountSelfServiceTest extends TestCase
         $viewer = Member::factory()->create();
         $other = Member::factory()->create();
 
-        $this->actingAs($viewer)->get("/member/config/ai/{$other->getKey()}")->assertNotFound();
-        $this->actingAs($viewer)->get("/member/config/ai/{$viewer->getKey()}")->assertNotFound();
-        $this->actingAs($viewer)->post("/member/config/ai/{$other->getKey()}/delete", ['current_password' => 'password'])
+        $this->logInMember($viewer)->get("/member/config/ai/{$other->getKey()}")->assertNotFound();
+        $this->logInMember($viewer)->get("/member/config/ai/{$viewer->getKey()}")->assertNotFound();
+        $this->logInMember($viewer)->post("/member/config/ai/{$other->getKey()}/delete", ['current_password' => 'password'])
             ->assertNotFound();
     }
 
@@ -152,7 +152,7 @@ class AiAccountSelfServiceTest extends TestCase
         $owner = Member::factory()->create();
         $aiAccount = Member::factory()->aiAccount($owner)->create();
 
-        $this->actingAs($owner)->get("/member/config/ai/{$aiAccount->getKey()}")
+        $this->logInMember($owner)->get("/member/config/ai/{$aiAccount->getKey()}")
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('member/config/ai/show')
@@ -166,7 +166,7 @@ class AiAccountSelfServiceTest extends TestCase
         $owner = Member::factory()->create();
         $aiAccount = Member::factory()->aiAccount($owner)->create();
 
-        $this->actingAs($owner)->post("/member/config/ai/{$aiAccount->getKey()}/delete", ['current_password' => 'password'])
+        $this->logInMember($owner)->post("/member/config/ai/{$aiAccount->getKey()}/delete", ['current_password' => 'password'])
             ->assertRedirect(route('member.config.ai'));
 
         $this->assertNull(Member::find($aiAccount->getKey()));
@@ -178,11 +178,11 @@ class AiAccountSelfServiceTest extends TestCase
         $aiAccount = Member::factory()->aiAccount($owner)->create();
         $url = "/member/config/ai/{$aiAccount->getKey()}/delete";
 
-        $this->actingAs($owner)->post($url)->assertSessionHasErrors('current_password');
-        $this->actingAs($owner)->post($url, ['current_password' => 'not-the-password'])->assertSessionHasErrors('current_password');
+        $this->logInMember($owner)->post($url)->assertSessionHasErrors('current_password');
+        $this->logInMember($owner)->post($url, ['current_password' => 'not-the-password'])->assertSessionHasErrors('current_password');
         $this->assertNotNull($aiAccount->fresh());
 
-        $this->actingAs($owner)->post($url, ['current_password' => 'password'])->assertRedirect(route('member.config.ai'));
+        $this->logInMember($owner)->post($url, ['current_password' => 'password'])->assertRedirect(route('member.config.ai'));
         $this->assertNull(Member::find($aiAccount->getKey()));
     }
 
@@ -192,16 +192,16 @@ class AiAccountSelfServiceTest extends TestCase
         $aiAccount = Member::factory()->aiAccount($owner)->create();
         $this->setSnsSetting(SnsSettingKey::AiAccountsEnabled, false);
 
-        $this->actingAs($owner)->post('/member/config/ai', ['name' => 'Another'])
+        $this->logInMember($owner)->post('/member/config/ai', ['name' => 'Another'])
             ->assertRedirect(route('member.config.ai'))
             ->assertSessionHas('error', __('This site is not offering AI accounts right now.'));
         $this->assertSame(1, $owner->aiAccounts()->count());
 
-        $this->actingAs($owner)->get('/member/config/ai')
+        $this->logInMember($owner)->get('/member/config/ai')
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->where('enabled', false)->where('canCreate', false)->has('accounts', 1));
-        $this->actingAs($owner)->get("/member/config/ai/{$aiAccount->getKey()}")->assertOk();
-        $this->actingAs($owner)->post("/member/config/ai/{$aiAccount->getKey()}/delete", ['current_password' => 'password'])
+        $this->logInMember($owner)->get("/member/config/ai/{$aiAccount->getKey()}")->assertOk();
+        $this->logInMember($owner)->post("/member/config/ai/{$aiAccount->getKey()}/delete", ['current_password' => 'password'])
             ->assertRedirect();
         $this->assertNull(Member::find($aiAccount->getKey()));
     }
@@ -210,17 +210,17 @@ class AiAccountSelfServiceTest extends TestCase
     {
         $withNone = Member::factory()->create();
 
-        $this->actingAs($withNone)->get('/member/config')
+        $this->logInMember($withNone)->get('/member/config')
             ->assertInertia(fn (AssertableInertia $page) => $page->has('form.ai'));
 
         $this->setSnsSetting(SnsSettingKey::AiAccountsEnabled, false);
 
-        $this->actingAs($withNone)->get('/member/config')
+        $this->logInMember($withNone)->get('/member/config')
             ->assertInertia(fn (AssertableInertia $page) => $page->missing('form.ai'));
 
         $owner = Member::factory()->create();
         Member::factory()->aiAccount($owner)->create();
-        $this->actingAs($owner)->get('/member/config')
+        $this->logInMember($owner)->get('/member/config')
             ->assertInertia(fn (AssertableInertia $page) => $page->where('form.ai.count', 1));
     }
 
@@ -281,10 +281,10 @@ class AiAccountSelfServiceTest extends TestCase
         $owner = Member::factory()->create();
 
         for ($i = 0; $i < 5; $i++) {
-            $this->actingAs($owner)->post('/member/config/ai', ['name' => "Helper {$i}"])->assertRedirect();
+            $this->logInMember($owner)->post('/member/config/ai', ['name' => "Helper {$i}"])->assertRedirect();
         }
 
-        $this->actingAs($owner)->post('/member/config/ai', ['name' => 'One too many'])->assertStatus(429);
+        $this->logInMember($owner)->post('/member/config/ai', ['name' => 'One too many'])->assertStatus(429);
         $this->assertSame(5, $owner->aiAccounts()->count());
     }
 

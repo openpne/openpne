@@ -170,11 +170,15 @@ abstract class TestCase extends BaseTestCase
         $this->app->forgetScopedInstances();
     }
 
-    /** The session as the door leaves it for the member: what SessionCredential compares on the locked row. */
+    /** The session as the door leaves it for the member: what SessionCredential and ReauthLogin compare on the locked row. */
     protected function sessionHolding(Member $member, ?Session $session = null): Session
     {
         $session ??= $this->app['session.store'];
         $guard = Auth::guard('member');
+        if (! $session->has($guard->loginKeyName())) {
+            $session->put($guard->loginKeyName(), bin2hex(random_bytes(16)));
+            $session->put($guard->signedInAtKey(), now()->getTimestamp());
+        }
         $session->put($guard->generationKey(), (int) $member->fresh()?->session_generation);
         $session->put('password_hash_member', $guard->hashPasswordForCookie((string) $member->fresh()?->getAuthPassword()));
 

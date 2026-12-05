@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Auth;
 
+use App\Auth\Reauth\ReauthLogin;
 use App\Models\Member;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\Auth;
@@ -21,13 +22,16 @@ final class AdminEntry
     /** Call only once the member has just proven who they are. */
     public static function stamp(Session $session, Member $member): void
     {
-        $session->put(self::SESSION_KEY, self::mark($member));
+        $session->put(self::SESSION_KEY, self::mark($member) + ['login' => ReauthLogin::key($session)]);
     }
 
+    /** Only under the login it was stamped in, until that login ends, so a session saved back after a logout opens nothing. */
     public static function holds(Session $session, Member $member): bool
     {
         $mark = $session->get(self::SESSION_KEY);
-        if (! is_array($mark) || ! is_int($mark['at'] ?? null) || ! is_string($mark['credential'] ?? null)) {
+        $login = ReauthLogin::key($session);
+        if (! is_array($mark) || ! is_int($mark['at'] ?? null) || ! is_string($mark['credential'] ?? null)
+            || ! is_string($mark['login'] ?? null) || $login === null) {
             return false;
         }
 
@@ -37,7 +41,8 @@ final class AdminEntry
         return ($mark['member_id'] ?? null) === $current['member_id']
             && ($mark['generation'] ?? null) === $current['generation']
             && hash_equals($current['credential'], $mark['credential'])
-            && $age >= -self::CLOCK_SKEW_SECONDS && $age <= (int) config('session.lifetime') * 60;
+            && $age >= -self::CLOCK_SKEW_SECONDS && $age <= (int) config('session.lifetime') * 60
+            && hash_equals($login, $mark['login']) && ! ReauthLogin::ended($login);
     }
 
     /** A mark stamped before `proven_at` existed has none, and is never fresh. */

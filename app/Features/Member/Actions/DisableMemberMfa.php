@@ -41,7 +41,7 @@ class DisableMemberMfa
             // A request validated as a pending cancel carries no proof, so a factor that went live
             // under it fails closed here.
             if ($wasEnabled) {
-                $this->verifyReauthProof($fresh, $proof);
+                $this->verifyReauthProof($fresh, $proof, $keep);
             } elseif ($version !== (string) (int) $fresh->mfa_setup_version) {
                 return [$fresh, false];
             }

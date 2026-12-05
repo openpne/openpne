@@ -86,7 +86,7 @@ class MemberStepUpSecondFactorTest extends TestCase
         app(EnableMemberMfa::class)($member);
 
         try {
-            app(VerifyReauthProof::class)($member->fresh(), ReauthProof::password('password', true, false, $this->otp($member), null));
+            app(VerifyReauthProof::class)($member->fresh(), ReauthProof::password('password', true, false, $this->otp($member), null), $this->sessionHolding($member->fresh()));
             $this->fail('A pending code proved the step-up.');
         } catch (ValidationException $e) {
             $this->assertSame(['recovery_code'], array_keys($e->errors()));
@@ -99,7 +99,7 @@ class MemberStepUpSecondFactorTest extends TestCase
         $member = $this->passkeyHolder();
         app(EnableMemberMfa::class)($member);
 
-        $this->actingAs($member)->post('/member/config/mfa/disable', ['version' => (string) $member->fresh()->mfa_setup_version])->assertSessionHasNoErrors();
+        $this->logInMember($member)->post('/member/config/mfa/disable', ['version' => (string) $member->fresh()->mfa_setup_version])->assertSessionHasNoErrors();
 
         $this->assertNull($member->fresh()->two_factor_secret);
     }
@@ -113,7 +113,7 @@ class MemberStepUpSecondFactorTest extends TestCase
             return new VerifyReauthProof;
         });
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post(route('member.admin_entry.store'), ['current_password' => 'password'])
             ->assertSessionHasErrors('current_password');
         $this->assertNull(session(AdminEntry::SESSION_KEY));
@@ -129,7 +129,7 @@ class MemberStepUpSecondFactorTest extends TestCase
             return new VerifyReauthProof;
         });
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post(route('member.admin_entry.store'), ['current_password' => 'password', 'code' => $code])
             ->assertSessionHasErrors('current_password');
         $this->assertNull(session(AdminEntry::SESSION_KEY));

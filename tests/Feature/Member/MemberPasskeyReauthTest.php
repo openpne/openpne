@@ -17,6 +17,7 @@ use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
 use Laravel\Passkeys\Actions\StorePasskey;
 use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\Support\WebAuthn;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\Support\FakeAuthenticator;
@@ -62,7 +63,7 @@ class MemberPasskeyReauthTest extends TestCase
 
     private function prove(Member $member, ReauthPurpose $purpose, ?Member $target = null): void
     {
-        $this->actingAs($member, 'member')->withSession([]);
+        $this->logInMember($member)->withSession([]);
         PasskeyProof::issue(app('session.store'), $member, $purpose, $target === null ? null : (string) $target->getKey());
     }
 
@@ -153,7 +154,7 @@ class MemberPasskeyReauthTest extends TestCase
 
         // A challenge minted for the login screen, as a guest, then carried into the signed-in session.
         $login = $this->getJson('/passkeys/login/options')->assertOk()->json('options');
-        $this->actingAs($member, 'member');
+        $this->logInMember($member);
 
         $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($login)])
             ->assertUnprocessable()->assertJsonValidationErrors('credential');
@@ -166,7 +167,7 @@ class MemberPasskeyReauthTest extends TestCase
     public function test_options_are_refused_for_an_unknown_purpose_or_a_member_without_a_passkey(): void
     {
         $member = Member::factory()->create();
-        $this->actingAs($member, 'member');
+        $this->logInMember($member);
 
         $this->getJson('/member/reauth/passkey/options?purpose=ai-account-delete')->assertNotFound();
 
@@ -228,7 +229,7 @@ class MemberPasskeyReauthTest extends TestCase
         $ai = Member::factory()->aiAccount($member)->create();
         $other = Member::factory()->create();
         $this->prove($other, ReauthPurpose::AiAccountDelete, $ai);
-        $this->actingAs($member, 'member');
+        $this->logInMember($member);
 
         $this->post(route('member.config.ai.destroy', $ai))->assertSessionHasErrors('current_password');
         $this->assertModelExists($ai);
@@ -374,11 +375,14 @@ class MemberPasskeyReauthTest extends TestCase
         $member = $this->memberWithTwoFactor();
         $before = $member->two_factor_recovery_codes;
 
+        $session = $this->sessionHolding($member);
+        PasskeyProof::issue($session, $member, ReauthPurpose::MfaRecoveryCodes);
+
         try {
-            app(RegenerateMemberRecoveryCodes::class)($member, ReauthProof::passkey(false, null), $this->sessionHolding($member));
+            app(RegenerateMemberRecoveryCodes::class)($member, ReauthProof::passkey(false, null, ReauthPurpose::MfaRecoveryCodes), $session);
             $this->fail('The proof was meant to be refused.');
         } catch (ValidationException $e) {
-            $this->assertArrayHasKey('current_password', $e->errors());
+            $this->assertSame([__('Your two-factor settings changed while this page was open. Please try again.')], $e->errors()['current_password']);
         }
 
         $this->assertSame($before, $member->fresh()->two_factor_recovery_codes);
@@ -388,7 +392,7 @@ class MemberPasskeyReauthTest extends TestCase
     {
         $member = Member::factory()->create();
         $this->registeredPasskey($member);
-        $this->actingAs($member, 'member');
+        $this->logInMember($member);
 
         // The challenge GET is exempt, since a cancelled browser prompt refetches it.
         for ($i = 0; $i < 12; $i++) {
@@ -416,13 +420,20 @@ class MemberPasskeyReauthTest extends TestCase
         $this->assertNull(Passkey::where('credential_id', $authenticator->credentialId())->value('last_used_at'));
     }
 
-    public function test_an_operation_ceremony_from_a_login_without_an_identifier_signs_in_again_before_verifying(): void
+    /** @return array<string, array{string}> */
+    public static function proofPurposes(): array
     {
-        $member = Member::factory()->create();
+        return ['run on the check' => ['mfa-recovery-codes'], 'sent with the operation' => ['admin-entry']];
+    }
+
+    #[DataProvider('proofPurposes')]
+    public function test_an_operation_ceremony_from_a_login_without_an_identifier_signs_in_again_before_verifying(string $purpose): void
+    {
+        $member = Member::factory()->administrator()->create();
         $authenticator = $this->registeredPasskey($member);
         $this->actingAs($member, 'member');
 
-        $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($this->ceremonyOptions('mfa-recovery-codes'))])
+        $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($this->ceremonyOptions($purpose))])
             ->assertUnauthorized()->assertJsonPath('reason', 'relogin');
 
         $this->assertGuest('member');

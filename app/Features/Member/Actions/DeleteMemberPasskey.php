@@ -37,7 +37,7 @@ class DeleteMemberPasskey
                 return [null, $fresh];
             }
 
-            $this->verifyReauthProof($fresh, $proof);
+            $this->verifyReauthProof($fresh, $proof, $keep);
 
             ($this->delete)($fresh, $passkey);
 

@@ -41,7 +41,7 @@ class IssueReauthGrant
     public function withPassword(Session $session, Member $viewer, ReauthPurpose $purpose, ?string $subject, ReauthProof $proof, ?GrantBinding $binding = null): ReauthGrant
     {
         // verifyReauthProof regenerates the session id once the transaction commits.
-        $grant = $this->issue($session, $viewer, $purpose, $subject, fn (Member $locked) => $this->verifyReauthProof($locked, $proof), $binding);
+        $grant = $this->issue($session, $viewer, $purpose, $subject, fn (Member $locked) => $this->verifyReauthProof($locked, $proof, $session), $binding);
         ReauthGrants::remember($session, $grant);
         $binding?->committed($session);
 

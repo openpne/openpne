@@ -105,19 +105,19 @@ class MemberReauthTest extends TestCase
         $uri = str_replace('{passkey}', (string) $this->passkeyFor($member)->getKey(), $uri);
         $spy = $this->countTotpVerifications();
 
-        $this->actingAs($member)->{$method}($uri, ['current_password' => 'password'])
+        $this->logInMember($member)->{$method}($uri, ['current_password' => 'password'])
             ->assertSessionHasErrors('code');
-        $this->actingAs($member)->{$method}($uri, ['current_password' => 'password', 'code' => '000000'])
+        $this->logInMember($member)->{$method}($uri, ['current_password' => 'password', 'code' => '000000'])
             ->assertSessionHasErrors('code');
         $this->assertSame(1, $spy->calls);
 
         // A wrong password stops before the code is looked at, so the code stays usable.
         $otp = $this->currentOtp($member);
-        $this->actingAs($member)->{$method}($uri, ['current_password' => 'wrong-password', 'code' => $otp])
+        $this->logInMember($member)->{$method}($uri, ['current_password' => 'wrong-password', 'code' => $otp])
             ->assertSessionHasErrors('current_password');
         $this->assertSame(1, $spy->calls);
 
-        $this->actingAs($member)->{$method}($uri, ['current_password' => 'password', 'code' => $otp])
+        $this->logInMember($member)->{$method}($uri, ['current_password' => 'password', 'code' => $otp])
             ->assertSessionHasNoErrors();
         $this->assertSame(2, $spy->calls);
     }
@@ -129,7 +129,7 @@ class MemberReauthTest extends TestCase
         $uri = str_replace('{passkey}', (string) $this->passkeyFor($member)->getKey(), $uri);
         $recovery = $member->recoveryCodes()[0];
 
-        $response = $this->actingAs($member)->{$method}($uri, ['current_password' => 'password', 'recovery_code' => $recovery]);
+        $response = $this->logInMember($member)->{$method}($uri, ['current_password' => 'password', 'recovery_code' => $recovery]);
 
         if (! $recoveryAllowed) {
             $response->assertSessionHasErrors('code');
@@ -153,7 +153,7 @@ class MemberReauthTest extends TestCase
         $member = $this->memberWithTwoFactor();
         $codes = $member->recoveryCodes();
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => '000000', 'recovery_code' => $codes[0]])
             ->assertSessionHasErrors('code');
 
@@ -168,14 +168,14 @@ class MemberReauthTest extends TestCase
         $codes = $member->fresh()->recoveryCodes();
 
         foreach ([[], ['code' => '123456']] as $without) {
-            $this->actingAs($member)
+            $this->logInMember($member)
                 ->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'] + $without)
                 ->assertSessionHasErrors('recovery_code')
                 ->assertSessionDoesntHaveErrors('code');
         }
         $this->assertSame(1, Passkey::count());
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password', 'recovery_code' => $codes[0]])
             ->assertSessionHasNoErrors();
 
@@ -194,9 +194,10 @@ class MemberReauthTest extends TestCase
             return new VerifyReauthProof;
         });
 
-        $this->actingAs($member, 'member')
+        // As on the member operations: the login it signed in with no longer holds.
+        $this->logInMember($member)
             ->post(route('member.admin_entry.store'), ['current_password' => 'password'])
-            ->assertSessionHasErrors('current_password');
+            ->assertRedirect('/login');
         $this->assertNull(session(AdminEntry::SESSION_KEY));
     }
 
@@ -215,7 +216,7 @@ class MemberReauthTest extends TestCase
         app(GenerateNewRecoveryCodes::class)($member);
         $codes = $member->fresh()->recoveryCodes();
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password', 'recovery_code' => $codes[0]])
             ->assertSessionHasErrors('current_password');
         $this->assertSame(1, Passkey::count());
@@ -226,7 +227,7 @@ class MemberReauthTest extends TestCase
         $member = $this->memberWithTwoFactor();
         $codes = $member->recoveryCodes();
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->delete('/member/config/passkeys/999999', ['current_password' => 'password', 'recovery_code' => $codes[0]])
             ->assertNotFound();
 
@@ -245,7 +246,7 @@ class MemberReauthTest extends TestCase
             return new DisableMemberMfa($app->make(DisableTwoFactorAuthentication::class));
         });
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/disable', ['current_password' => 'password', 'code' => $otp])
             ->assertRedirect('/login');
 
@@ -264,7 +265,7 @@ class MemberReauthTest extends TestCase
             return new RegenerateMemberRecoveryCodes($app->make(GenerateNewRecoveryCodes::class));
         });
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
             ->assertRedirect('/login');
 
@@ -276,14 +277,14 @@ class MemberReauthTest extends TestCase
         $member = $this->memberWithTwoFactor();
         $passkey = $this->passkeyFor($member);
 
-        $this->actingAs($member)->get("/member/reauth/passkey-remove?subject={$passkey->getKey()}&method=totp")
+        $this->logInMember($member)->get("/member/reauth/passkey-remove?subject={$passkey->getKey()}&method=totp")
             ->assertOk()
             ->assertSee('id="reauth_code"', false);
 
         $plain = Member::factory()->create();
         $other = $this->passkeyFor($plain);
         app(GenerateNewRecoveryCodes::class)($plain);
-        $this->actingAs($plain)->get("/member/reauth/passkey-remove?subject={$other->getKey()}&method=recovery")
+        $this->logInMember($plain)->get("/member/reauth/passkey-remove?subject={$other->getKey()}&method=recovery")
             ->assertOk()
             ->assertSee('id="reauth_recovery_code"', false)
             ->assertDontSee('id="reauth_code"', false);
@@ -295,7 +296,7 @@ class MemberReauthTest extends TestCase
         $id = $this->passkeyFor($member)->getKey();
         $check = "/member/reauth/passkey-remove?subject={$id}&method=totp";
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->from($check)
             ->delete("/member/config/passkeys/{$id}", ['current_password' => 'password', 'code' => '000000'])
             ->assertRedirect($check);

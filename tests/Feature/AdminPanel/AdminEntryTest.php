@@ -7,11 +7,13 @@ namespace Tests\Feature\AdminPanel;
 use App\Auth\AdminEntry;
 use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthCodeBudget;
+use App\Auth\Reauth\ReauthLogin;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Filament\Widgets\RegistrationModeWidget;
 use App\Models\Member;
 use Filament\Widgets\Concerns\CanPoll;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
@@ -42,7 +44,7 @@ class AdminEntryTest extends TestCase
     private function signedIn(?Member $admin = null): Member
     {
         $admin ??= $this->createAdmin();
-        $this->actingAs($admin, 'member');
+        $this->logInMember($admin);
 
         return $admin;
     }
@@ -165,6 +167,7 @@ class AdminEntryTest extends TestCase
     {
         $admin = $this->createAdmin();
         $other = $this->createAdmin();
+        $this->signedIn($admin);
         $session = app('session.store');
 
         AdminEntry::stamp($session, $admin);
@@ -183,8 +186,24 @@ class AdminEntryTest extends TestCase
     {
         $other = $this->createAdmin();
         $this->signedIn();
-        $this->withSession([AdminEntry::SESSION_KEY => AdminEntry::mark($other)]);
+        $this->withSession([AdminEntry::SESSION_KEY => AdminEntry::mark($other) + ['login' => ReauthLogin::key(app('session.store'))]]);
 
+        $this->get('/admin')->assertRedirect(route('member.admin_entry'));
+    }
+
+    /** The absolute lifetime drops a login without ending it, so only the login the mark names tells it from the next one. */
+    public function test_an_entry_from_an_earlier_login_in_the_same_session_opens_nothing(): void
+    {
+        $admin = $this->signedIn();
+        $session = app('session.store');
+        AdminEntry::stamp($session, $admin);
+        $this->assertTrue(AdminEntry::holds($session, $admin));
+
+        $guard = Auth::guard('member');
+        $session->forget([$guard->getName(), $guard->signedInAtKey()]);
+        $this->logInMember($admin);
+
+        $this->assertFalse(AdminEntry::holds($session, $admin));
         $this->get('/admin')->assertRedirect(route('member.admin_entry'));
     }
 
@@ -192,7 +211,7 @@ class AdminEntryTest extends TestCase
     {
         $this->get(route('member.admin_entry'))->assertRedirect(route('login'));
 
-        $this->actingAs(Member::factory()->create(), 'member');
+        $this->logInMember(Member::factory()->create());
         $this->get(route('member.admin_entry'))->assertForbidden();
         $this->post(route('member.admin_entry.store'), ['current_password' => 'password'])->assertForbidden();
         $this->assertNull(session(AdminEntry::SESSION_KEY));

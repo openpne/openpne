@@ -18,7 +18,7 @@ class OldInputSecretsTest extends TestCase
         app(EnableTwoFactorAuthentication::class)($member, force: true);
         $member->forceFill(['two_factor_confirmed_at' => now()])->save();
 
-        $this->actingAs($member->fresh())->from(route('member.config', ['category' => 'mfa']))->post('/member/config/mfa/disable', [
+        $this->logInMember($member->fresh())->from(route('member.config', ['category' => 'mfa']))->post('/member/config/mfa/disable', [
             'current_password' => 'wrong-password',
             'version' => '3',
             'code' => '123456',

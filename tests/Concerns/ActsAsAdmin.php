@@ -21,7 +21,10 @@ trait ActsAsAdmin
     {
         $admin ??= $this->createAdmin();
 
-        return $this->actingAs($admin, 'member')->withSession([AdminEntry::SESSION_KEY => AdminEntry::mark($admin)]);
+        $this->logInMember($admin);
+        AdminEntry::stamp($this->app['session.store'], $admin);
+
+        return $this;
     }
 
     protected function signOutAdmin(): void
