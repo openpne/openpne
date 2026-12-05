@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 import { Passkeys, ServerError } from '@laravel/passkeys';
 import { ChevronRight, CircleAlert, KeyRound, Lock, Smartphone, Ticket } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type FormEvent, type MutableRefObject, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MutableRefObject, type ReactNode, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import type { ReauthPurpose } from '@/components/reauth-fields';
 import { Button } from '@/components/ui/button';
@@ -42,7 +42,7 @@ interface PanelProps {
     /** For a purpose with no grant, which `onConfirmed` is then not called for. */
     action?: ReauthAction;
     codeHelp?: string;
-    /** Moved on by whoever hosts the panel whenever an answer still on its way must be dropped. */
+    /** Moved on by the host as it opens, closes or unmounts the panel, and by the panel's own `invalidate`; an answer begun before is dropped. */
     opening: MutableRefObject<number>;
     onGone?: () => void;
     /** Offered where nothing is left to do here; without it the panel shows no close button. */
@@ -91,17 +91,24 @@ export function ReauthPanel({ purpose, subject, state, onConfirmed, onStale, act
     // The panel's own form, so a native operation sends what is typed without copying it anywhere else.
     const nativeForm = useRef<HTMLFormElement>(null);
 
-    // A page kept in the back/forward cache holds what was typed and, after a native send, its spinner.
+    // Whatever changes the panel under a check on its way: another method, a back/forward-cache restore, another purpose or subject, unmounting.
+    const invalidate = useCallback(() => {
+        opening.current += 1;
+        setBusy(false);
+    }, [opening]);
+
+    useEffect(() => invalidate, [invalidate, purpose, subject]);
+
+    // A page kept in the back/forward cache also holds what was typed.
     useEffect(
         () =>
             wipeOnPageCache(window, () => {
-                opening.current += 1;
                 flushSync(() => {
+                    invalidate();
                     setFields(EMPTY);
-                    setBusy(false);
                 });
             }),
-        [opening],
+        [invalidate],
     );
 
     const showGone = () => {
@@ -175,6 +182,7 @@ export function ReauthPanel({ purpose, subject, state, onConfirmed, onStale, act
     };
 
     const switchTo = (next: View) => {
+        invalidate();
         setView(next);
         setFields((current) => ({ ...EMPTY, current_password: current.current_password }));
         setErrors({});
@@ -484,7 +492,7 @@ export function ReauthDialog({ open, onOpenChange, lead, notice, goneHref, focus
     const t = useT();
     // Opened by a press rather than a Radix trigger, which is the only place Radix returns focus to on close.
     const opener = useRef<HTMLElement | null>(null);
-    // Moved on by every close, opening and unmount, so a check still on its way (a passkey confirmed late) sends no operation.
+    // Moved on by every close, opening and unmount here (and by the panel's own invalidate), so a check still on its way sends no operation.
     const opening = useRef(0);
     const gone = useRef(false);
     const [round, setRound] = useState(0);

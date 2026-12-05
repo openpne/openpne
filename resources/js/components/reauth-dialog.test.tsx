@@ -516,3 +516,67 @@ test('a page restored from the back/forward cache keeps nothing typed and drops 
     expect(screen.getByRole('button', { name: 'Confirm' }).hasAttribute('disabled')).toBe(false);
     expect(onConfirmed).not.toHaveBeenCalled();
 });
+
+function delayedPasskey(): () => Promise<void> {
+    let finish: (value: unknown) => void = () => {};
+    env.verify = () =>
+        new Promise((resolve) => {
+            finish = resolve;
+        });
+
+    return async () => act(async () => finish({ purpose: 'admin-entry' }));
+}
+
+test.each([
+    ['the list of methods', EVERYTHING],
+    ['another method', { ...EVERYTHING, recoveryCodes: false }],
+])('switching to %s while a passkey is confirming sends nothing when it answers and leaves the panel usable', async (_, state) => {
+    const answer = delayedPasskey();
+    const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+    renderWithProviders(<ReauthPanel purpose="admin-entry" state={state} opening={{ current: 0 }} action={ADMIN_ENTRY} />);
+
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm with a passkey' }));
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm another way' }));
+    await answer();
+
+    expect(submit).not.toHaveBeenCalled();
+    if (state.recoveryCodes) {
+        fireEvent.click(screen.getByRole('button', { name: /Password and authenticator app code/ }));
+    }
+    expect(screen.getByRole('button', { name: 'Confirm' }).hasAttribute('disabled')).toBe(false);
+    submit.mockRestore();
+});
+
+test('a check whose purpose or subject changes under it answers nothing', async () => {
+    const answer = delayedPasskey();
+    const onConfirmed = vi.fn();
+    const opening = { current: 0 };
+    const panel = (subject: string) => <ReauthPanel purpose="mfa-setup" subject={subject} state={EVERYTHING} opening={opening} onConfirmed={onConfirmed} />;
+    const view = renderWithProviders(panel('0'));
+
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm with a passkey' }));
+    });
+    view.rerender(panel('1'));
+    await answer();
+
+    expect(onConfirmed).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Confirm with a passkey' }).hasAttribute('disabled')).toBe(false);
+});
+
+test('switching method while a passkey is confirming a grant leaves the grant unanswered', async () => {
+    const answer = delayedPasskey();
+    const onConfirmed = vi.fn();
+    renderWithProviders(<ReauthPanel purpose="email-change" state={{ ...EVERYTHING, recoveryCodes: false }} opening={{ current: 0 }} onConfirmed={onConfirmed} />);
+
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm with a passkey' }));
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm another way' }));
+    await answer();
+
+    expect(onConfirmed).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Confirm' }).hasAttribute('disabled')).toBe(false);
+});

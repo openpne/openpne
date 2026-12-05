@@ -58,9 +58,7 @@ class ReauthController extends Controller
             'subject' => $subject,
             'lead' => $purpose->confirmLead($subject),
             'method' => $method,
-            'pausedNote' => $method !== null || ! $state['totpPaused'] ? null : ($purpose === ReauthPurpose::MfaRecoveryCodes
-                ? __('New recovery codes need an authenticator app code, which is paused after too many wrong ones. Try again tomorrow.')
-                : __('Authenticator app codes are paused after too many wrong ones, and no recovery codes are left.')),
+            'pausedNote' => ReauthMethods::pausedNote($state, $purpose),
             'layout' => $purpose->configCategory() !== null ? RouteParityRegistry::layout('member.config') : null,
             'alternatives' => array_map(
                 fn (string $other) => ['method' => $other, 'url' => route('member.reauth.show', ['purpose' => $purpose->value, 'method' => $other, 'subject' => $subject, 'from' => $from])],
