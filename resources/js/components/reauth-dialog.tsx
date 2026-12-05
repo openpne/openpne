@@ -44,7 +44,7 @@ interface PanelProps {
     codeHelp?: string;
     /**
      * Moved on by the host as it opens, closes or unmounts the panel, and by the panel's own `invalidate`; an answer begun before is dropped.
-     * A 401 is the exception: the server has already ended the login, so it goes to sign-in whichever answer it is.
+     * A 401 from the check or the passkey ceremony still goes to sign-in, the server having ended the login; an operation's own answer (`run`) drops it like the rest.
      */
     opening: MutableRefObject<number>;
     onGone?: () => void;
