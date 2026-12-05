@@ -42,7 +42,10 @@ interface PanelProps {
     /** For a purpose with no grant, which `onConfirmed` is then not called for. */
     action?: ReauthAction;
     codeHelp?: string;
-    /** Moved on by the host as it opens, closes or unmounts the panel, and by the panel's own `invalidate`; an answer begun before is dropped. */
+    /**
+     * Moved on by the host as it opens, closes or unmounts the panel, and by the panel's own `invalidate`; an answer begun before is dropped.
+     * A 401 is the exception: the server has already ended the login, so it goes to sign-in whichever answer it is.
+     */
     opening: MutableRefObject<number>;
     onGone?: () => void;
     /** Offered where nothing is left to do here; without it the panel shows no close button. */
@@ -91,7 +94,6 @@ export function ReauthPanel({ purpose, subject, state, onConfirmed, onStale, act
     // The panel's own form, so a native operation sends what is typed without copying it anywhere else.
     const nativeForm = useRef<HTMLFormElement>(null);
 
-    // Whatever changes the panel under a check on its way: another method, a back/forward-cache restore, another purpose or subject, unmounting.
     const invalidate = useCallback(() => {
         opening.current += 1;
         setBusy(false);
