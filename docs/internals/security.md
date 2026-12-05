@@ -199,10 +199,8 @@ path and the member password rule and a raw password check out of every other fi
   since the password alone would prove one factor.
 - **A password that was sent is always the path taken**, so a passkey proof never excuses a wrong
   one and is left unspent.
-- **A proof serves one purpose.** Each request names a `ReauthPurpose`, which either asks every time
-  or opens its own `ReauthWindow`; no window opens another operation. Only a verified proof that was
-  asked for stamps a window, so a `current_password` sent inside a fresh window does not push its
-  end back.
+- **A proof serves one purpose.** Each request names a `ReauthPurpose`, and what it proves opens no
+  other.
 - **Ordering is structural.** The validation rules check the password and only the *presence* of
   the second factor, whose value is checked after every rule passed, so a wrong password never
   marks a TOTP code used in Fortify's replay cache nor spends a recovery code.
@@ -248,14 +246,16 @@ transaction.
 - **A purpose may bind its grant to what the check makes** (`ReauthPurpose::grantBinding()`). Under
   the same lock, before the proof is verified, the binding refuses a check whose page was drawn for
   an earlier state (`ReauthStale`: 409 to a script, the purpose's own page on Classic); after it, the
-  binding writes what the purpose makes and names it as the grant's subject, and the answer carries
-  it.
+  binding names the grant's subject: what it wrote for the purpose, which the answer carries, or the
+  OAuth consent request it compared ([mcp.md](mcp.md), "Signing in from a client").
 - **Factors** are a keyed HMAC over the password hash, the confirmed TOTP secret and its
   confirmation time, and the passkey ids read with a locking read, so a change of password, TOTP or
   passkeys between the check and the save refuses the grant. A secret still being set up and the
   recovery codes are left out.
 - **A refused save answers by why**: a grant this login already used on the same subject answers
-  with what its save did, since the reply to that save may have been lost. An email change answers
+  with what its save did, since the reply to that save may have been lost. An OAuth consent answers
+  before any claim: a second answer no longer matches the session's request and gets the consent's
+  restart page. An email change answers
   as the success it was while a live link to the same address stands; a password change says the
   password was changed, without comparing the one sent, which would answer password guesses without
   a check; a token issue shows the token again while the session still holds the flash that grant's
@@ -268,7 +268,8 @@ transaction.
   check refuses the member, so one that stopped part way is finished from the admin panel. Anything else asks for the
   identity check again, except a set-up confirm sent after one succeeded, which the confirmed factor
   refuses first. Modern keeps the input in the page; Classic starts over without it, and
-  neither flashes it into the session.
+  neither flashes it into the session, except the OAuth consent, which draws its request again at a
+  fixed URL, Modern with the choice made on it.
 - **The grant belongs to one login**, named by an identifier `SessionGuard::login()` writes and an id
   regeneration keeps. A logout (`EndReauthLogin`), or a login replacing another in the same session,
   revokes that login's unused grants and writes a `reauth_endings` row the issue and the claim read
@@ -341,9 +342,10 @@ neither a passkey nor a recovery code then waits it out.
 ## AI account access tokens
 
 Issuing an AI account's MCP token ([mcp.md](mcp.md)) spends a grant whose subject is that account
-([Grants](#grants)); revoking one asks for nothing, since it only takes access away. The OAuth consent
-screen re-authenticates through a window of its own (`ConsentReauth`): an OAuth grant is a
-credential like a minted token, and a signed-in session alone does not make one. The raw token is
+([Grants](#grants)); revoking one asks for nothing, since it only takes access away. Approving an OAuth
+consent spends a grant whose subject is the consent request ([mcp.md](mcp.md), "Signing in from a
+client"): an OAuth grant is a credential like a minted token, and a signed-in session alone does not
+make one. The raw token is
 flashed for one render, and a browser may re-show it from its own history. A password change or
 reset ends every OAuth grant of the member in the transaction that writes the new password
 ([`ChangeMemberPassword`](../../app/Features/Member/Actions/ChangeMemberPassword.php)), which also

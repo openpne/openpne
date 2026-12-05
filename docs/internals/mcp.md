@@ -92,11 +92,14 @@ league matches a `localhost` redirect exactly, port included, and only the two a
 port-agnostically). The screen that follows names the host the code will go to, which league has
 already matched against the registration, and shows the registered name only as the label it is.
 Registration and the token endpoint each have a per-IP budget of their own under
-`openpne.throttle`, so neither spends the `/mcp` bucket of the same address.
+`openpne.throttle`, so neither spends the `/mcp` bucket of the same address. Opening the screen has
+a limiter of its own, `oauth-authorize` — per member, and per address before a guest is sent to log
+in — since each opens a consent request; approving or declining stays on `ai-manage`, so a few
+connections in a row do not use up the answer.
 
 **The person chooses who the connection speaks for, and proves it is them.** The consent screen
 offers the AI accounts they own — or creating one there, under the site's usual offer and cap —
-and, as the other choice, themselves; approving re-authenticates them, once within a window
+and, as the other choice, themselves; approving spends an identity check made for this screen
 ([security.md](security.md), "AI account access tokens"). A token so minted names that member as
 its subject and is, from the endpoint's side, indistinguishable from a personal one: it carries
 `mcp:read` and, unless *read-only* was ticked, `mcp:write`, which is why the gate reads both kinds
@@ -104,6 +107,19 @@ alike ([`ApproveController`](../../app/Mcp/OAuth/ApproveController.php)). `mcp:u
 the client asks for; the two abilities are granted by the screen, so a client naming `mcp:write` in
 its request gains nothing by it. The screen is never skipped for a client the person connected
 before: each connection is a choice.
+
+**Each screen is its own consent request.** Passport keeps one pending request per session, so a
+second tab replaces the first. [`ConsentRequests`](../../app/Mcp/OAuth/ConsentRequests.php) gives each
+authorize a row naming the login, the request and its `auth_token`; the check, approve and decline act
+only while that row, the token the screen carries and the session's own request still agree, so a tab
+whose request was replaced reaches none of them, and the check's grant names the row. A new authorize
+deletes the login's earlier rows still live, and a row a later one of the same login followed matches
+nothing, so a session saved back from before the replacement reaches none of them either; each step
+also needs the login to hold ([security.md](security.md), "Grants"). A row lives ten
+minutes and ends once: approving needs it live, declining ends it even after that so the client still
+hears `access_denied`, and whichever comes second, or finds the row gone, gets a page here instead of
+a redirect to the client. A refused choice draws the same row again at `/oauth/consent/{request}`. A
+login from before grants, which names nothing to bind a row to, or one that has ended signs in again first.
 
 **A grant is persisted under the same lock as a personal mint**: the authorization code inside the
 transaction [`BindConsentActor`](../../app/Features/AiAccount/Actions/BindConsentActor.php) locks,

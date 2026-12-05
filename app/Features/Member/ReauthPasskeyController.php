@@ -39,7 +39,7 @@ class ReauthPasskeyController extends Controller
 
     public const CEREMONY_SECONDS = 600;
 
-    public function options(Request $request, GenerateVerificationOptions $generate): JsonResponse
+    public function options(Request $request, GenerateVerificationOptions $generate, IssueReauthGrant $issue): JsonResponse|RedirectResponse
     {
         $purpose = ReauthPurpose::tryFrom((string) $request->query('purpose'));
         $viewer = $this->viewer();
@@ -54,6 +54,21 @@ class ReauthPasskeyController extends Controller
             throw $purpose->takesSubject() && ! $grant ? new ReauthTargetGone : new NotFoundHttpException;
         }
 
+        // A header rather than the query, so the token stays out of URL logs.
+        $token = $purpose === ReauthPurpose::OAuthConsent ? $request->header('X-Consent-Token') : null;
+        if ($purpose === ReauthPurpose::OAuthConsent) {
+            $binding = $purpose->grantBinding($subject, $token);
+            try {
+                if ($binding !== null) {
+                    $issue->precheck($viewer, $binding);
+                }
+            } catch (AuthenticationException) {
+                return ReauthLogin::relogin($request);
+            } catch (ReauthStale) {
+                return ReauthController::stale();
+            }
+        }
+
         $options = $generate($viewer);
         $slot = ['options' => WebAuthn::toJson($options), 'purpose' => $purpose->value, 'at' => now()->getTimestamp()];
         $login = ReauthLogin::identifier($request->session());
@@ -62,6 +77,7 @@ class ReauthPasskeyController extends Controller
         $request->session()->forget($grant ? self::OPTIONS_SLOT : self::GRANT_SLOT);
         $request->session()->put($grant ? self::GRANT_SLOT : self::OPTIONS_SLOT, $slot + [
             'subject' => $subject,
+            'token' => $token,
             'member' => $viewer->getKey(),
             'login' => $login === null ? null : ReauthLogin::digest($login),
             'v' => self::SLOT_SHAPE,
@@ -75,7 +91,7 @@ class ReauthPasskeyController extends Controller
         $viewer = $this->viewer();
 
         try {
-            ['options' => $options, 'purpose' => $purpose, 'grant' => $grant, 'subject' => $subject, 'member' => $member, 'login' => $login] = $request->ceremony();
+            ['options' => $options, 'purpose' => $purpose, 'grant' => $grant, 'subject' => $subject, 'token' => $token, 'member' => $member, 'login' => $login] = $request->ceremony();
 
             $identifier = ReauthLogin::identifier($request->session());
             if (($grant || $purpose->runsOnCheck()) && $identifier === null) {
@@ -109,7 +125,7 @@ class ReauthPasskeyController extends Controller
             }
 
             if ($grant) {
-                $binding = $purpose->grantBinding($subject);
+                $binding = $purpose->grantBinding($subject, $token);
                 $issued = $issue->withPasskey($request->session(), $viewer, $purpose, $subject, $request->credential(), $options, $binding);
 
                 return response()->json(['grant' => $issued->id, 'expiresIn' => $issued->expires_at - now()->getTimestamp()] + ($binding?->payload() ?? []), 201);

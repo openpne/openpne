@@ -22,14 +22,15 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
         $this->setSnsSetting(SnsSettingKey::AiAccountsEnabled, true);
     }
 
-    private const FIELDS_PAGES = ['auth/oauth-authorize'];
+    /** @var list<string> */
+    private const FIELDS_PAGES = [];
 
     /** @return array<string, array{0: string, 1: string}> */
     public static function stepUpPages(): array
     {
         return [
             'auth/admin-entry' => ['auth/admin-entry', 'reauth.passkey'],
-            'auth/oauth-authorize' => ['auth/oauth-authorize', 'auth.user.hasPasskey'],
+            'auth/oauth-authorize' => ['auth/oauth-authorize', 'reauth.passkey'],
             'member/config/mfa' => ['member/config/mfa', 'reauth.passkey'],
             'member/config/passkeys' => ['member/config/passkeys', 'reauth.passkey'],
         ];
@@ -48,7 +49,7 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
     public function test_the_page_offers_a_passkey_to_a_member_who_has_one(string $page, string $offer): void
     {
         $viewer = $this->createAdmin();
-        $this->actingAs($viewer, 'member');
+        $this->logInMember($viewer);
 
         $this->get($this->url($page, $viewer))->assertOk()->assertInertia(fn (AssertableInertia $p) => $p
             ->component($page)

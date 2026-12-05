@@ -7,14 +7,18 @@ import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 import type { ReauthState } from '@/lib/reauth-methods';
 
-const env = vi.hoisted(() => ({ supported: true, verify: null as null | ((options: unknown) => Promise<unknown>) }));
+const env = vi.hoisted(() => ({ supported: true, verify: null as null | ((options: unknown) => Promise<unknown>), headers: [] as unknown[] }));
 const inertia = vi.hoisted(() => ({ visit: vi.fn(), reload: vi.fn() }));
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 vi.mock('@inertiajs/react', () => ({ router: inertia }));
 vi.mock('@laravel/passkeys', async (original) => ({
     ...(await original<typeof import('@laravel/passkeys')>()),
-    Passkeys: { isSupported: () => env.supported, verify: (options: unknown) => env.verify?.(options) },
+    Passkeys: {
+        isSupported: () => env.supported,
+        verify: (options: unknown) => env.verify?.(options),
+        configure: (config: { fetch?: { headers?: unknown } }) => env.headers.push(config.fetch?.headers),
+    },
 }));
 
 const PASSWORD_ONLY: ReauthState = { password: true, totp: false, totpPaused: false, passkey: false, recoveryCodes: false };
@@ -279,6 +283,34 @@ test('a subject is sent with the password and in the passkey options', async () 
 
     expect(asked).toMatchObject({ routes: { options: '/member/reauth/passkey/options?purpose=ai-token&subject=7' } });
     expect(JSON.parse(String(fetchMock.mock.calls[0]![1].body))).toMatchObject({ current_password: 'secret', subject: '7' });
+});
+
+test('a consent token goes in the password body and, only while the ceremony runs, in a header', async () => {
+    env.headers = [];
+    fetchMock.mockResolvedValue(reply(201, { grant: 'g1', expiresIn: 300 }));
+    let during: unknown[] = [];
+    env.verify = async () => {
+        during = [...env.headers];
+
+        throw new Error('cancelled');
+    };
+    renderWithProviders(
+        <ReauthDialog open onOpenChange={() => {}} purpose="oauth-consent" subject="req" consentToken="tok" lead="Lead" state={EVERYTHING} notice={null} onConfirmed={() => {}} />,
+    );
+
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm with a passkey' }));
+    });
+    expect(during).toEqual([{ 'X-Consent-Token': 'tok' }]);
+    expect(env.headers).toEqual([{ 'X-Consent-Token': 'tok' }, { 'X-Consent-Token': '' }]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm another way' }));
+    fireEvent.click(screen.getByRole('button', { name: /Password and authenticator app code/ }));
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } });
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    });
+    expect(JSON.parse(String(fetchMock.mock.calls[0]![1].body))).toMatchObject({ subject: 'req', auth_token: 'tok' });
 });
 
 function Reopener({ onConfirmed }: { onConfirmed: () => void }) {

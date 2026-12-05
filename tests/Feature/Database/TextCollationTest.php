@@ -50,6 +50,7 @@ class TextCollationTest extends TestCase
         'oauth_access_tokens(id)' => 'machine',
         'oauth_auth_codes(id)' => 'machine',
         'oauth_clients(id)' => 'machine',
+        'oauth_consent_requests(id)' => 'machine',
         // Typed by a person under the device grant, which OpenPNE 4 leaves off by not registering its route.
         'oauth_device_codes(user_code)' => 'machine',
         'oauth_device_codes(id)' => 'machine',

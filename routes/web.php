@@ -74,6 +74,8 @@ use App\Http\Middleware\RequireReauthLogin;
 use App\Http\Middleware\SetLocale;
 use App\Mcp\OAuth\ApproveController;
 use App\Mcp\OAuth\AuthorizeController;
+use App\Mcp\OAuth\ConsentPage;
+use App\Mcp\OAuth\DenyController;
 use App\Models\Group;
 use App\Models\Member;
 use App\Support\BrandColor;
@@ -88,7 +90,6 @@ use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 use Laravel\Fortify\Http\Controllers\NewPasswordController;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
 use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
-use Laravel\Passport\Http\Controllers\DenyAuthorizationController;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 // OpenPNE 3 member/home, guest-reachable, so it carries auth.session itself: a session whose
@@ -373,6 +374,14 @@ Route::middleware(['auth', 'auth.session', EnsureMemberInviteAllowed::class])->c
     Route::post('/invite', 'submit')->middleware('throttle:member-invite')->name('member.invite.submit');
 });
 
+// Outside `auth`, so a guest is counted before the controller sends them to log in
+// (docs/internals/mcp.md, "Signing in from a client").
+if (PassportKeys::present()) {
+    Route::get('/oauth/authorize', [AuthorizeController::class, 'authorize'])
+        ->middleware(['auth.session', EnsureFeatureEnabled::class.':mcp', 'throttle:oauth-authorize'])
+        ->name('passport.authorizations.authorize');
+}
+
 // auth.session (AuthenticateSession) drops a logged-in session on its next protected request once
 // the member's password hash changes.
 Route::middleware(['auth', 'auth.session'])->group(function () {
@@ -406,10 +415,10 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     // (docs/internals/mcp.md, "Signing in from a client"); the rest is in routes/ai.php.
     if (PassportKeys::present()) {
         Route::middleware(EnsureFeatureEnabled::class.':mcp')->group(function () {
-            Route::get('/oauth/authorize', [AuthorizeController::class, 'authorize'])->name('passport.authorizations.authorize');
+            Route::get('/oauth/consent/{request}', [ConsentPage::class, 'show'])->name('mcp.oauth.consent.show');
             Route::post('/oauth/authorize', [ApproveController::class, 'consent'])
                 ->middleware('throttle:ai-manage')->name('passport.authorizations.approve');
-            Route::delete('/oauth/authorize', [DenyAuthorizationController::class, 'deny'])
+            Route::delete('/oauth/authorize', [DenyController::class, 'deny'])
                 ->middleware('throttle:ai-manage')->name('passport.authorizations.deny');
         });
     }

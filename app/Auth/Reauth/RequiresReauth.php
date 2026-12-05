@@ -23,10 +23,7 @@ trait RequiresReauth
 
     abstract public function reauthPurpose(): ReauthPurpose;
 
-    /**
-     * Decided once per request, so a window that lapses mid-request cannot make the rules and the
-     * verification disagree.
-     */
+    /** Decided once per request, so the rules and the verification read the same answer. */
     public function reauthRequired(): bool
     {
         return $this->reauthRequired ??= $this->demandsReauth();
@@ -68,9 +65,7 @@ trait RequiresReauth
 
     protected function demandsReauth(): bool
     {
-        $window = $this->reauthPurpose()->window();
-
-        return $window === null || ! $window::isFresh($this->session());
+        return true;
     }
 
     protected function allowsRecoveryCode(): bool
@@ -154,12 +149,6 @@ trait RequiresReauth
 
         if (! $this->verifiesReauthInAction()) {
             app(VerifyReauthProof::class)($viewer, $proof);
-        }
-
-        // The window runs from the proof that was asked for, not forward with each password sent inside it.
-        $window = $this->reauthPurpose()->window();
-        if ($window !== null && $this->reauthRequired()) {
-            $window::stamp($this->session());
         }
     }
 

@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Mcp\OAuth;
 
+use App\Support\GuestLoginRedirect;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Laravel\Passport\Client;
 use Laravel\Passport\Contracts\AuthorizationViewResponse;
 use Laravel\Passport\Http\Controllers\AuthorizationController;
@@ -25,6 +28,11 @@ class AuthorizeController extends AuthorizationController
         ResponseInterface $psrResponse,
         AuthorizationViewResponse $viewResponse
     ): Response|AuthorizationViewResponse {
+        // As the `auth` middleware would, before Passport reads the request: a guest meets no OAuth error and no redirect to a client.
+        if (! Auth::guard()->check()) {
+            throw new AuthenticationException('Unauthenticated.', [], GuestLoginRedirect::target());
+        }
+
         // With that screen never skipped, `prompt` could only end the session from a link (`login`, which
         // Passport also reads in `0login`) or tell the client whether the visitor is signed in (`none`).
         $request->merge(['prompt' => '']);

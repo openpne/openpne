@@ -1,5 +1,5 @@
-// Classic surface lane: a form holding `[data-reauth-once]` posts once, since a second post would
-// carry the session id the first one's proof retires (docs/internals/security.md, "Member re-authentication").
+// Classic surface lane: a form holding `[data-reauth-once]` posts once, since a second post would only
+// meet what the first one ended (docs/internals/security.md, "Member re-authentication").
 const SENT = 'reauthSent';
 
 document.addEventListener('submit', (event) => {

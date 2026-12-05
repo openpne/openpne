@@ -76,13 +76,16 @@ final class ReauthGrants
         $session->put(self::SLOT.'.'.$grant->purpose, $grant->id);
     }
 
-    /** The grant this session holds for the purpose while it can still be claimed, for showing the form it opens. */
+    /** A candidate for showing the form the purpose opens: what claim() checks, read without its lock, so the claim still decides. */
     public static function pending(Session $session, Member $member, ReauthPurpose $purpose, ?string $subject = null): ?ReauthGrant
     {
         $held = $session->get(self::SLOT.'.'.$purpose->value);
+        $identifier = ReauthLogin::identifier($session);
 
-        return is_string($held) ? ReauthGrant::whereKey($held)
+        return is_string($held) && $identifier !== null ? ReauthGrant::whereKey($held)
             ->where('member_id', $member->getKey())->where('purpose', $purpose->value)
+            ->where('login_key', ReauthLogin::digest($identifier))
+            ->where('factors', self::factors($member))
             ->where(fn ($query) => $subject === null ? $query->whereNull('subject') : $query->where('subject', self::digest('subject', $subject)))
             ->whereNull('used_at')->whereNull('revoked_at')
             ->where('expires_at', '>', now()->getTimestamp())

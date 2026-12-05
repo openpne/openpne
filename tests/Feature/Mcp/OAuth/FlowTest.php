@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Mcp\OAuth;
 
-use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthPurpose;
-use App\Features\AiAccount\Actions\BindConsentActor;
 use App\Features\Member\Actions\RejectMemberLogin;
+use App\Http\Requests\OAuth\ConsentRequest;
 use App\Mcp\McpAbilities;
 use App\Models\Member;
+use App\Models\OAuthConsentRequest;
 use App\Support\SnsSettingKey;
 use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Passport;
@@ -60,7 +60,7 @@ class FlowTest extends OAuthTestCase
         $client = $this->registerClient();
         [, $challenge] = $this->pkce();
 
-        $this->actingAs($viewer, 'member')->get($this->authorizeUrl($client['client_id'], $challenge).'&'.$query)
+        $this->logInMember($viewer)->get($this->authorizeUrl($client['client_id'], $challenge).'&'.$query)
             ->assertOk()
             ->assertInertia(fn ($page) => $page->component('auth/oauth-authorize'));
         $this->assertAuthenticatedAs($viewer, 'member');
@@ -74,7 +74,7 @@ class FlowTest extends OAuthTestCase
         $client = $this->registerClient();
         [, $challenge] = $this->pkce();
 
-        $this->actingAs($viewer, 'member')->get($this->authorizeUrl($client['client_id'], $challenge))
+        $this->logInMember($viewer)->get($this->authorizeUrl($client['client_id'], $challenge))
             ->assertInertia(fn ($page) => $page->where('actors.canCreate', false));
     }
 
@@ -84,6 +84,51 @@ class FlowTest extends OAuthTestCase
         [, $challenge] = $this->pkce();
 
         $this->get($this->authorizeUrl($client['client_id'], $challenge))->assertRedirect(route('login'));
+
+        parse_str((string) parse_url($this->authorizeUrl($client['client_id'], $challenge), PHP_URL_QUERY), $sent);
+        parse_str((string) parse_url((string) session('url.intended'), PHP_URL_QUERY), $kept);
+        $this->assertStringStartsWith(url('/oauth/authorize?'), (string) session('url.intended'));
+        $this->assertEquals($sent, $kept);
+    }
+
+    /** On a registered client, a bad scope would otherwise send the guest to the client's redirect URI. */
+    #[DataProvider('guestRequestsPassportWouldRefuse')]
+    public function test_a_guest_is_sent_to_log_in_before_passport_reads_the_request(string $case): void
+    {
+        $client = $this->registerClient();
+        [, $challenge] = $this->pkce();
+        $url = match ($case) {
+            'unknown client' => $this->authorizeUrl('00000000-0000-4000-8000-000000000000', $challenge),
+            'bad scope' => $this->authorizeUrl($client['client_id'], $challenge, 'admin'),
+            'no parameters' => '/oauth/authorize',
+        };
+
+        $this->get($url)->assertRedirect(route('login'));
+
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $sent);
+        parse_str((string) parse_url((string) session('url.intended'), PHP_URL_QUERY), $kept);
+        $this->assertSame(url('/oauth/authorize'), strtok((string) session('url.intended'), '?'));
+        $this->assertEquals($sent, $kept);
+        $this->assertSame(0, OAuthConsentRequest::count());
+    }
+
+    /** @return array<string, array{string}> */
+    public static function guestRequestsPassportWouldRefuse(): array
+    {
+        return ['unknown client' => ['unknown client'], 'bad scope' => ['bad scope'], 'no parameters' => ['no parameters']];
+    }
+
+    public function test_a_guest_is_counted_by_address_before_the_login_redirect(): void
+    {
+        $client = $this->registerClient();
+        [, $challenge] = $this->pkce();
+        $url = $this->authorizeUrl($client['client_id'], $challenge);
+
+        for ($i = 0; $i < 60; $i++) {
+            $this->get($url)->assertRedirect(route('login'));
+        }
+
+        $this->get($url)->assertStatus(429);
     }
 
     public function test_the_consent_screen_names_the_host_and_offers_the_viewers_ai_accounts(): void
@@ -94,7 +139,7 @@ class FlowTest extends OAuthTestCase
         $client = $this->registerClient(name: 'Claude');
         [, $challenge] = $this->pkce();
 
-        $this->actingAs($viewer, 'member')->get($this->authorizeUrl($client['client_id'], $challenge))
+        $this->logInMember($viewer)->get($this->authorizeUrl($client['client_id'], $challenge))
             ->assertInertia(fn ($page) => $page
                 ->component('auth/oauth-authorize')
                 ->where('client.name', 'Claude')
@@ -174,17 +219,16 @@ class FlowTest extends OAuthTestCase
         $viewer = Member::factory()->create();
         $client = $this->registerClient();
         [, $challenge] = $this->pkce();
-        $url = $this->authorizeUrl($client['client_id'], $challenge);
+        $form = $this->checkedConsent($viewer, $this->authorizeUrl($client['client_id'], $challenge));
 
-        $screen = $this->actingAs($viewer, 'member')->get($url);
-        $authToken = $screen->inertiaPage()['props']['authToken'];
-
-        $this->post('/oauth/authorize', ['auth_token' => $authToken, 'current_password' => 'password', 'actor' => 'new', 'name' => 'Scout'])
-            ->assertRedirect()
+        $this->post('/oauth/authorize', $form + ['actor' => 'new', 'name' => 'Scout'])
+            ->assertRedirect(route('mcp.oauth.consent.show', ['request' => $form['request']]))
             ->assertSessionHas('error');
+        $this->get(route('mcp.oauth.consent.show', ['request' => $form['request']]))
+            ->assertInertia(fn ($page) => $page->where('grant.id', $form['reauth_grant']));
 
-        // The same screen, the same token: the viewer corrects the choice without starting over.
-        $query = $this->redirectQuery($this->post('/oauth/authorize', ['auth_token' => $authToken, 'current_password' => 'password', 'actor' => 'self']));
+        // The same request and the check it passed: the viewer corrects the choice without checking again.
+        $query = $this->redirectQuery($this->post('/oauth/authorize', $form + ['actor' => 'self']));
         $this->assertArrayHasKey('code', $query);
         $this->assertSame('st4te', $query['state']);
     }
@@ -195,51 +239,40 @@ class FlowTest extends OAuthTestCase
         $aiAccount = Member::factory()->aiAccount($viewer)->create();
         $client = $this->registerClient();
         [, $challenge] = $this->pkce();
-        $screen = $this->actingAs($viewer, 'member')->get($this->authorizeUrl($client['client_id'], $challenge));
-        $authToken = $screen->inertiaPage()['props']['authToken'];
+        $form = $this->checkedConsent($viewer, $this->authorizeUrl($client['client_id'], $challenge));
 
         // The password changes after auth.session let the request in and before the rows are locked.
-        $this->app->bind(BindConsentActor::class, fn () => new class extends BindConsentActor
-        {
-            public function __invoke(Member $viewer, string|int $actor): Member
-            {
-                Member::whereKey($viewer->getKey())->update(['password' => bcrypt('changed-elsewhere')]);
+        $this->app->afterResolving(ConsentRequest::class, fn () => Member::whereKey($viewer->getKey())->update(['password' => bcrypt('changed-elsewhere')]));
 
-                return parent::__invoke($viewer, $actor);
-            }
-        });
-
-        $this->post('/oauth/authorize', ['auth_token' => $authToken, 'current_password' => 'password', 'actor' => 'ai:'.$aiAccount->getKey()])
+        $this->post('/oauth/authorize', $form + ['actor' => 'ai:'.$aiAccount->getKey()])
             ->assertRedirect(route('login'));
 
         $this->assertSame(0, Passport::authCode()->newQuery()->count());
         $this->assertGuest('member');
     }
 
-    public function test_approving_asks_for_the_password_once_per_sitting(): void
+    public function test_approving_spends_a_check_made_for_this_request(): void
     {
         $viewer = Member::factory()->create();
         $client = $this->registerClient();
         [, $challenge] = $this->pkce();
         $url = $this->authorizeUrl($client['client_id'], $challenge);
 
-        $screen = $this->actingAs($viewer, 'member')->get($url);
-        $screen->assertInertia(fn ($page) => $page->where('requiresPassword', true));
-        $authToken = $screen->inertiaPage()['props']['authToken'];
-
-        $this->post('/oauth/authorize', ['auth_token' => $authToken, 'actor' => 'self'])
-            ->assertSessionHasErrors('current_password');
-        $this->post('/oauth/authorize', ['auth_token' => $authToken, 'current_password' => 'wrong', 'actor' => 'self'])
-            ->assertSessionHasErrors('current_password');
+        $screen = $this->screen($viewer, $url);
+        $this->post('/oauth/authorize', $screen + ['actor' => 'self'])
+            ->assertRedirect(route('mcp.oauth.consent.show', ['request' => $screen['request']]))
+            ->assertSessionHasErrors('reauth');
         $this->assertSame(0, Passport::authCode()->newQuery()->count());
 
-        $this->redirectQuery($this->post('/oauth/authorize', ['auth_token' => $authToken, 'current_password' => 'password', 'actor' => 'self']));
+        $form = $this->checkedConsent($viewer, $url);
+        $this->redirectQuery($this->post('/oauth/authorize', $form + ['actor' => 'self']));
 
-        // Inside the window the next connection asks no password and the field is not offered.
-        $second = $this->actingAs($viewer, 'member')->get($url);
-        $second->assertInertia(fn ($page) => $page->where('requiresPassword', false));
-        $query = $this->redirectQuery($this->post('/oauth/authorize', ['auth_token' => $second->inertiaPage()['props']['authToken'], 'actor' => 'self']));
-        $this->assertArrayHasKey('code', $query);
+        // The next connection is a new request, which the last one's check does not open.
+        $second = $this->screen($viewer, $url);
+        $this->assertNotSame($form['request'], $second['request']);
+        $this->post('/oauth/authorize', $second + ['reauth_grant' => $form['reauth_grant'], 'actor' => 'self'])
+            ->assertSessionHasErrors('reauth');
+        $this->assertSame(1, Passport::authCode()->newQuery()->count());
     }
 
     public function test_a_stale_auth_token_is_refused(): void
@@ -247,10 +280,10 @@ class FlowTest extends OAuthTestCase
         $viewer = Member::factory()->create();
         $client = $this->registerClient();
         [, $challenge] = $this->pkce();
+        $form = $this->checkedConsent($viewer, $this->authorizeUrl($client['client_id'], $challenge));
 
-        $this->actingAs($viewer, 'member')->get($this->authorizeUrl($client['client_id'], $challenge))->assertOk();
-
-        $this->post('/oauth/authorize', ['auth_token' => 'not-it', 'current_password' => 'password', 'actor' => 'self'])->assertForbidden();
+        $this->post('/oauth/authorize', ['auth_token' => 'not-it', 'actor' => 'self'] + $form)->assertStatus(410);
+        $this->assertTrue(session()->has('authRequest'));
     }
 
     public function test_declining_sends_the_client_access_denied(): void
@@ -258,9 +291,8 @@ class FlowTest extends OAuthTestCase
         $viewer = Member::factory()->create();
         $client = $this->registerClient();
         [, $challenge] = $this->pkce();
-        $screen = $this->actingAs($viewer, 'member')->get($this->authorizeUrl($client['client_id'], $challenge));
 
-        $query = $this->redirectQuery($this->delete('/oauth/authorize', ['auth_token' => $screen->inertiaPage()['props']['authToken']]));
+        $query = $this->redirectQuery($this->delete('/oauth/authorize', $this->screen($viewer, $this->authorizeUrl($client['client_id'], $challenge))));
 
         $this->assertSame('access_denied', $query['error']);
         $this->assertSame('st4te', $query['state']);
@@ -273,7 +305,7 @@ class FlowTest extends OAuthTestCase
         [, $challenge] = $this->pkce();
 
         $this->freshRequestState();
-        $this->actingAs($viewer, 'member')->get($this->authorizeUrl($tokens['client_id'], $challenge))
+        $this->logInMember($viewer)->get($this->authorizeUrl($tokens['client_id'], $challenge))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->component('auth/oauth-authorize'));
     }
@@ -357,11 +389,10 @@ class FlowTest extends OAuthTestCase
         $viewer = Member::factory()->create();
         $client = $this->registerClient();
         [, $challenge] = $this->pkce();
-        $screen = $this->actingAs($viewer, 'member')->get($this->authorizeUrl($client['client_id'], $challenge));
-        $form = ['auth_token' => $screen->inertiaPage()['props']['authToken'], 'current_password' => 'password', 'actor' => 'new', 'name' => 'Scout'];
+        $form = $this->checkedConsent($viewer, $this->authorizeUrl($client['client_id'], $challenge)) + ['actor' => 'new', 'name' => 'Scout'];
 
         $this->redirectQuery($this->post('/oauth/authorize', $form));
-        $this->post('/oauth/authorize', $form)->assertForbidden();
+        $this->post('/oauth/authorize', $form)->assertStatus(410);
 
         $this->assertSame(1, Member::query()->where('owner_member_id', $viewer->getKey())->count());
         $this->assertSame(1, Passport::authCode()->newQuery()->count());
@@ -401,7 +432,7 @@ class FlowTest extends OAuthTestCase
         $this->actingAs(Member::factory()->create(), 'member')->get('/oauth/authorize')->assertNotFound();
     }
 
-    /** @return array{0: Member, 1: string} a viewer with no password on the row, holding a passkey proof, and the consent's auth token */
+    /** @return array{0: Member, 1: array<string, string>} a viewer with no password on the row and the approve form after a passkey check */
     private function passwordlessConsent(): array
     {
         $viewer = Member::factory()->create();
@@ -409,17 +440,16 @@ class FlowTest extends OAuthTestCase
         $viewer = $viewer->fresh();
         $client = $this->registerClient();
         [, $challenge] = $this->pkce();
-        $authToken = $this->actingAs($viewer, 'member')->get($this->authorizeUrl($client['client_id'], $challenge))->inertiaPage()['props']['authToken'];
-        PasskeyProof::issue(app('session.store'), $viewer, ReauthPurpose::OAuthConsent);
+        $screen = $this->screen($viewer, $this->authorizeUrl($client['client_id'], $challenge));
 
-        return [$viewer, $authToken];
+        return [$viewer, $screen + ['reauth_grant' => $this->grantFor($viewer, ReauthPurpose::OAuthConsent, subject: $screen['request'])]];
     }
 
-    public function test_a_viewer_without_a_password_approves_on_a_passkey_proof(): void
+    public function test_a_viewer_without_a_password_approves_on_a_passkey_check(): void
     {
-        [, $authToken] = $this->passwordlessConsent();
+        [, $form] = $this->passwordlessConsent();
 
-        $query = $this->redirectQuery($this->post('/oauth/authorize', ['auth_token' => $authToken, 'actor' => 'self']));
+        $query = $this->redirectQuery($this->post('/oauth/authorize', $form + ['actor' => 'self']));
 
         $this->assertArrayHasKey('code', $query);
         $this->assertSame(1, Passport::authCode()->newQuery()->count());
@@ -427,19 +457,11 @@ class FlowTest extends OAuthTestCase
 
     public function test_a_consent_that_passed_the_door_before_a_revocation_persists_nothing_for_a_viewer_without_a_password(): void
     {
-        [$viewer, $authToken] = $this->passwordlessConsent();
+        [$viewer, $form] = $this->passwordlessConsent();
         $aiAccount = Member::factory()->aiAccount($viewer)->create();
-        $this->app->bind(BindConsentActor::class, fn () => new class extends BindConsentActor
-        {
-            public function __invoke(Member $viewer, string|int $actor): Member
-            {
-                Member::whereKey($viewer->getKey())->increment('session_generation');
+        $this->app->afterResolving(ConsentRequest::class, fn () => Member::whereKey($viewer->getKey())->increment('session_generation'));
 
-                return parent::__invoke($viewer, $actor);
-            }
-        });
-
-        $this->post('/oauth/authorize', ['auth_token' => $authToken, 'actor' => 'ai:'.$aiAccount->getKey()])
+        $this->post('/oauth/authorize', $form + ['actor' => 'ai:'.$aiAccount->getKey()])
             ->assertRedirect(route('login'));
 
         $this->assertSame(0, Passport::authCode()->newQuery()->count());

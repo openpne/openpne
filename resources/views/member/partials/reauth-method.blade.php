@@ -65,6 +65,7 @@
                                 data-passkey-grant
                                 @if ($purpose === App\Auth\Reauth\ReauthPurpose::MfaSetup) data-mfa-setup @endif
                                 data-options-url="{{ route('member.reauth.passkey.options', ['purpose' => $purpose->value, 'subject' => $subject]) }}"
+                                @if (($consentToken ?? null) !== null) data-consent-token="{{ $consentToken }}" @endif
                                 data-submit-url="{{ route('member.reauth.passkey.store') }}"
                                 data-next-url="{{ $back }}"
                                 data-relogin-url="{{ route('login') }}"
@@ -89,6 +90,9 @@
             <input type="hidden" name="method" value="{{ $method }}">
             @if ($subject !== null)
                 <input type="hidden" name="subject" value="{{ $subject }}">
+            @endif
+            @if (($consentToken ?? null) !== null)
+                <input type="hidden" name="auth_token" value="{{ $consentToken }}">
             @endif
         @else
             @if ($operation['method'] === 'delete')

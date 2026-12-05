@@ -129,7 +129,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
 
         // Unspent second factors and reset tokens stay out of the old input a failed form writes to the
         // session (docs/internals/security.md, "Member re-authentication").
-        $exceptions->dontFlash(['code', 'recovery_code', 'token']);
+        $exceptions->dontFlash(['code', 'recovery_code', 'token', 'auth_token', 'reauth_grant']);
 
         // Passport's guard reports every bearer it cannot read, which on `auth:sanctum,oauth` is each
         // refused personal token too; the endpoint already answers these with 401.

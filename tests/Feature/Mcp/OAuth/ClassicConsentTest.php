@@ -10,6 +10,7 @@ use App\Support\Surface;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Passport\Passport;
 
 /** The consent screen is a dual-surface page: the Classic form posts the same fields the Modern one does. */
@@ -22,18 +23,36 @@ class ClassicConsentTest extends OAuthTestCase
         $client = $this->registerClient(name: 'Claude');
         [, $challenge] = $this->pkce();
 
-        return $this->actingAs($viewer, 'member')->get($this->authorizeUrl($client['client_id'], $challenge), $headers)->assertOk();
+        return $this->logInMember($viewer)->get($this->authorizeUrl($client['client_id'], $challenge), $headers)->assertOk();
     }
 
-    private function authTokenOf(TestResponse $screen): string
+    /** The check page the screen's Connect button opens. */
+    private function checkPage(TestResponse $screen): TestResponse
     {
-        return (string) ($this->formFields($screen, 'approve')['auth_token'] ?? '');
+        $dom = new \DOMDocument;
+        @$dom->loadHTML((string) $screen->getContent());
+        $form = (new \DOMXPath($dom))->query('//form[@method="GET"][contains(@action, "/member/reauth/oauth-consent")]')->item(0);
+        $this->assertInstanceOf(\DOMElement::class, $form, 'No form to the identity check rendered');
+        $fields = [];
+        foreach ((new \DOMXPath($dom))->query('.//input[@type="hidden"]', $form) as $input) {
+            $fields[$input->getAttribute('name')] = $input->getAttribute('value');
+        }
+
+        return $this->get($form->getAttribute('action').'?'.http_build_query($fields))->assertOk();
+    }
+
+    /** Passes the check page with the password and returns the screen it sends the member back to. */
+    private function passCheck(TestResponse $screen): TestResponse
+    {
+        $back = $this->post(route('member.reauth.store', ['purpose' => 'oauth-consent']), ['current_password' => 'password'] + $this->formFields($this->checkPage($screen), 'check'))
+            ->assertSessionHasNoErrors()->assertRedirect();
+
+        return $this->get((string) $back->headers->get('Location'))->assertOk();
     }
 
     /**
      * The fields the rendered form would submit (hidden inputs, the checked radio, text inputs), so a
-     * renamed field breaks the test the way it would break ApproveController. `$which` is `approve`
-     * (no method override) or `deny` (the form carrying `_method`).
+     * renamed field breaks the test the way it would break the controller that reads it.
      *
      * @return array<string, string>
      */
@@ -43,11 +62,12 @@ class ClassicConsentTest extends OAuthTestCase
         @$dom->loadHTML((string) $screen->getContent());
         $xpath = new \DOMXPath($dom);
 
-        foreach ($xpath->query('//form[@method="POST"]') as $form) {
-            $hasMethod = $xpath->query('.//input[@name="_method"]', $form)->length > 0;
-            if ($hasMethod !== ($which === 'deny')) {
-                continue;
-            }
+        $query = match ($which) {
+            'approve' => '//form[@method="POST"][contains(@action, "/oauth/authorize")][not(.//input[@name="_method"])]',
+            'deny' => '//form[@method="POST"][.//input[@name="_method"]]',
+            'check' => '//form[@method="POST"][contains(@action, "/member/reauth/oauth-consent")][not(@hidden)]',
+        };
+        foreach ($xpath->query($query) as $form) {
 
             $fields = [];
             foreach ($xpath->query('.//input[@name]', $form) as $input) {
@@ -76,17 +96,19 @@ class ClassicConsentTest extends OAuthTestCase
         $mine = Member::factory()->aiAccount($viewer)->create(['name' => 'Mine']);
 
         $screen = $this->openClassic($viewer);
-
         $screen->assertSee('id="oauthAuthorize"', false)
             ->assertSee('Claude')
             ->assertSee('client.example')
+            ->assertSee('name="_method" value="DELETE"', false)
+            ->assertDontSee('name="actor"', false)
+            ->assertDontSee('data-page', false);
+        $this->checkPage($screen)->assertSee('name="current_password"', false);
+
+        $this->passCheck($screen)
             ->assertSee('value="ai:'.$mine->getKey().'"', false)
             ->assertSee('value="self"', false)
             ->assertSee('name="read_only"', false)
-            ->assertSee('name="current_password"', false)
-            ->assertSee('name="_method" value="DELETE"', false)
-            ->assertDontSee('data-page', false);
-        $this->assertNotSame('', $this->authTokenOf($screen));
+            ->assertDontSee('name="current_password"', false);
     }
 
     public function test_a_passkey_holder_without_totp_is_offered_the_passkey_or_a_recovery_code_beside_the_password(): void
@@ -95,10 +117,19 @@ class ClassicConsentTest extends OAuthTestCase
         $viewer = Member::factory()->create();
         $viewer->passkeys()->create(['name' => 'phone', 'credential_id' => Str::random(20), 'credential' => []]);
 
-        $this->openClassic($viewer)
+        app(GenerateNewRecoveryCodes::class)($viewer);
+
+        $check = $this->checkPage($this->openClassic($viewer))
             ->assertSee(route('member.reauth.passkey.options', ['purpose' => 'oauth-consent']), false)
-            ->assertSee('name="recovery_code"', false)
             ->assertDontSee('name="code"', false);
+
+        $dom = new \DOMDocument;
+        @$dom->loadHTML((string) $check->getContent());
+        $recovery = (new \DOMXPath($dom))->query('//a[contains(@href, "method=recovery")]')->item(0);
+        $this->assertNotNull($recovery);
+        $this->get($recovery->getAttribute('href'))->assertOk()
+            ->assertSee('name="recovery_code"', false)
+            ->assertSee('name="auth_token"', false);
     }
 
     public function test_classic_only_serves_the_classic_form_to_a_phone_and_over_a_modern_choice(): void
@@ -128,12 +159,12 @@ class ClassicConsentTest extends OAuthTestCase
         config(['openpne.surface_mode' => 'classic_only']);
         $viewer = Member::factory()->create();
         $aiAccount = Member::factory()->aiAccount($viewer)->create();
-        $screen = $this->openClassic($viewer);
-
+        $screen = $this->passCheck($this->openClassic($viewer));
         // The rendered form, as is: the first AI account is the preselected actor.
         $fields = $this->formFields($screen, 'approve');
         $this->assertSame('ai:'.$aiAccount->getKey(), $fields['actor']);
-        $query = $this->redirectQuery($this->post('/oauth/authorize', ['current_password' => 'password', 'read_only' => '1'] + $fields));
+
+        $query = $this->redirectQuery($this->post('/oauth/authorize', ['read_only' => '1'] + $fields));
 
         $this->assertArrayHasKey('code', $query);
         $this->assertSame('st4te', $query['state']);
@@ -145,11 +176,11 @@ class ClassicConsentTest extends OAuthTestCase
         config(['openpne.surface_mode' => 'classic_only']);
         $this->setSnsSetting(SnsSettingKey::AiAccountsEnabled, true);
         $viewer = Member::factory()->create();
-        $screen = $this->openClassic($viewer);
-
+        $screen = $this->passCheck($this->openClassic($viewer));
         $fields = $this->formFields($screen, 'approve');
         $this->assertArrayHasKey('name', $fields);
-        $query = $this->redirectQuery($this->post('/oauth/authorize', ['current_password' => 'password', 'actor' => 'new', 'name' => 'Scout'] + $fields));
+
+        $query = $this->redirectQuery($this->post('/oauth/authorize', ['actor' => 'new', 'name' => 'Scout'] + $fields));
 
         $this->assertArrayHasKey('code', $query);
         $this->assertSame('Scout', Member::query()->where('owner_member_id', $viewer->getKey())->sole()->name);
@@ -159,11 +190,11 @@ class ClassicConsentTest extends OAuthTestCase
     {
         config(['openpne.surface_mode' => 'classic_only']);
         $viewer = Member::factory()->create();
-        $screen = $this->openClassic($viewer);
-
+        $screen = $this->passCheck($this->openClassic($viewer));
         $fields = $this->formFields($screen, 'approve');
         $this->assertSame('self', $fields['actor']);
-        $query = $this->redirectQuery($this->post('/oauth/authorize', ['current_password' => 'password'] + $fields));
+
+        $query = $this->redirectQuery($this->post('/oauth/authorize', $fields));
 
         $this->assertArrayHasKey('code', $query);
         $this->assertSame((string) $viewer->getKey(), (string) Passport::authCode()->newQuery()->sole()->user_id);
@@ -172,19 +203,19 @@ class ClassicConsentTest extends OAuthTestCase
     public function test_a_refused_choice_returns_to_the_classic_form_with_the_error(): void
     {
         config(['openpne.surface_mode' => 'classic_only']);
+        $this->setSnsSetting(SnsSettingKey::AiAccountsEnabled, true);
         $viewer = Member::factory()->create();
-        $client = $this->registerClient();
-        [, $challenge] = $this->pkce();
-        $url = $this->authorizeUrl($client['client_id'], $challenge);
-        $screen = $this->actingAs($viewer, 'member')->get($url)->assertOk();
-        $authToken = $this->authTokenOf($screen);
+        $screen = $this->passCheck($this->openClassic($viewer));
+        $fields = $this->formFields($screen, 'approve');
 
-        $this->post('/oauth/authorize', ['auth_token' => $authToken, 'current_password' => 'password', 'actor' => 'new', 'name' => ''])
-            ->assertRedirect()
+        $back = $this->post('/oauth/authorize', ['actor' => 'new', 'name' => ''] + $fields)
+            ->assertRedirect(route('mcp.oauth.consent.show', ['request' => $fields['request']]))
             ->assertSessionHasErrors('name');
 
-        // The same screen, the same token: the viewer corrects the choice without starting over.
-        $query = $this->redirectQuery($this->post('/oauth/authorize', ['auth_token' => $authToken, 'current_password' => 'password', 'actor' => 'self']));
+        // The same request and the check it passed: the viewer corrects the choice without checking again.
+        $again = $this->formFields($this->get((string) $back->headers->get('Location'))->assertOk(), 'approve');
+        $this->assertSame($fields['reauth_grant'], $again['reauth_grant']);
+        $query = $this->redirectQuery($this->post('/oauth/authorize', ['actor' => 'self'] + $again));
         $this->assertArrayHasKey('code', $query);
     }
 

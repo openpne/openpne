@@ -6,7 +6,6 @@ namespace Tests\Feature\Mcp\OAuth;
 
 use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthPurpose;
-use App\Mcp\OAuth\ConsentReauth;
 use App\Models\Member;
 use App\Models\ReauthGrant;
 use App\Support\SnsSettingKey;
@@ -67,7 +66,7 @@ class ReauthCoverageTest extends OAuthTestCase
     private function operation(string $key, Member $member): array
     {
         // The identity check needs a login that login() named.
-        in_array($key, ['mfa setup', 'passkey add', 'email change', 'password change', 'withdrawal', 'ai token'], true) ? $this->logInMember($member) : $this->actingAs($member, 'member');
+        in_array($key, ['mfa setup', 'passkey add', 'email change', 'password change', 'withdrawal', 'ai token', 'oauth consent'], true) ? $this->logInMember($member) : $this->actingAs($member, 'member');
         $ai = fn (): Member => Member::factory()->aiAccount($member)->create();
 
         return match ($key) {
@@ -84,9 +83,9 @@ class ReauthCoverageTest extends OAuthTestCase
             'oauth consent' => (function (): array {
                 $client = $this->registerClient();
                 [, $challenge] = $this->pkce();
-                $screen = $this->get($this->authorizeUrl($client['client_id'], $challenge))->assertOk();
+                $props = $this->get($this->authorizeUrl($client['client_id'], $challenge))->assertOk()->inertiaPage()['props'];
 
-                return ['post', '/oauth/authorize', ['auth_token' => $screen->inertiaPage()['props']['authToken'], 'actor' => 'self']];
+                return ['post', '/member/reauth/oauth-consent', ['subject' => $props['consentRequest'], 'auth_token' => $props['authToken']]];
             })(),
             'admin entry' => (function () use ($member): array {
                 $member->forceFill(['admin_granted_at' => now(), 'admin_generation' => 1])->save();
@@ -162,14 +161,6 @@ class ReauthCoverageTest extends OAuthTestCase
             fn (array $row): array => [$row[0]],
             array_diff_key(self::operations(), ['mfa disable' => 0, 'recovery codes' => 0]),
         );
-    }
-
-    /** @return array<string, array{string, class-string}> */
-    public static function windowedOperations(): array
-    {
-        return [
-            'oauth consent' => ['oauth consent', ConsentReauth::class],
-        ];
     }
 
     #[DataProvider('operations')]
@@ -269,54 +260,5 @@ class ReauthCoverageTest extends OAuthTestCase
         }
         $this->{$method}($uri, $form + $code)->assertSessionHasNoErrors()->assertRedirect();
         $this->assertNull(session(PasskeyProof::SLOT));
-    }
-
-    #[DataProvider('windowedOperations')]
-    public function test_a_window_opens_on_a_verified_proof_alone_and_lapses(string $key, string $window): void
-    {
-        $member = $this->member('confirmed');
-
-        [$method, $uri, $form] = $this->operation($key, $member);
-        $this->{$method}($uri, $form + ['current_password' => 'password', 'code' => '000000'])->assertSessionHasErrors('code');
-        $this->assertFalse($window::isFresh(app('session.store')));
-
-        [$method, $uri, $form] = $this->operation($key, $member);
-        $this->{$method}($uri, $form + ['current_password' => 'password', 'code' => $this->otp($member)])->assertSessionHasNoErrors()->assertRedirect();
-        $this->assertTrue($window::isFresh(app('session.store')));
-
-        [$method, $uri, $form] = $this->operation($key, $member);
-        $this->{$method}($uri, $form)->assertSessionHasNoErrors();
-
-        // Still verified when sent, even though the window no longer asks for it.
-        [$method, $uri, $form] = $this->operation($key, $member);
-        $this->{$method}($uri, $form + ['current_password' => 'wrong-password'])->assertSessionHasErrors('current_password');
-
-        // A proof sent inside the window is verified but does not push the window's end back.
-        $this->travel(10)->minutes();
-        [$method, $uri, $form] = $this->operation($key, $member);
-        $this->{$method}($uri, $form + ['current_password' => 'password', 'code' => $this->otp($member)])->assertSessionHasNoErrors();
-
-        $this->travel(6)->minutes();
-        [$method, $uri, $form] = $this->operation($key, $member);
-        $this->{$method}($uri, $form)->assertSessionHasErrors('current_password');
-    }
-
-    #[DataProvider('windowedOperations')]
-    public function test_one_window_opens_no_other_operation(string $key, string $window): void
-    {
-        // The identity checks share one route limiter, which this many refusals in a row would meet first.
-        $this->withoutMiddleware(ThrottleRequests::class);
-        $member = $this->member('none');
-
-        [$method, $uri, $form] = $this->operation($key, $member);
-        $this->{$method}($uri, $form + ['current_password' => 'password'])->assertSessionHasNoErrors();
-
-        foreach (array_keys(self::operations()) as $other) {
-            if ($other === $key || in_array($other, ['mfa disable', 'recovery codes'], true)) {
-                continue;
-            }
-            [$method, $uri, $form] = $this->operation($other, $member);
-            $this->{$method}($uri, $form)->assertSessionHasErrors('current_password');
-        }
     }
 }

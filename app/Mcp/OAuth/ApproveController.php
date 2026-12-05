@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Mcp\OAuth;
 
+use App\Auth\Reauth\ReauthGrantRefused;
+use App\Auth\Reauth\ReauthGrants;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\SessionCredential;
 use App\Features\AiAccount\Actions\BindConsentActor;
 use App\Features\AiAccount\Actions\CreateAiAccount;
@@ -11,29 +14,24 @@ use App\Features\AiAccount\Exceptions\AiAccountActionException;
 use App\Http\Requests\OAuth\ConsentRequest;
 use App\Mcp\McpAbilities;
 use App\Models\Member;
+use App\Support\CapacityLock;
 use App\Support\SecurityLog;
-use Exception;
+use App\Support\SnsSettingKey;
 use Illuminate\Auth\AuthenticationException;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Laravel\Mcp\Server\Registrar;
-use Laravel\Passport\Bridge\Client;
 use Laravel\Passport\Bridge\Scope;
 use Laravel\Passport\Bridge\User;
-use Laravel\Passport\Exceptions\InvalidAuthTokenException;
 use Laravel\Passport\Http\Controllers\ConvertsPsrResponses;
 use Laravel\Passport\Http\Controllers\HandlesOAuthErrors;
 use League\OAuth2\Server\AuthorizationServer;
-use League\OAuth2\Server\RequestTypes\AuthorizationRequest;
-use League\OAuth2\Server\RequestTypes\AuthorizationRequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Passport's approve, with the subject and the scopes decided here rather than taken from the
- * signed-in user and the client's request. The session's authorization request stays until the
- * code is committed, so a refused choice can be corrected on the same screen.
+ * Passport's approve, with the subject and the scopes decided here rather than taken from the signed-in
+ * user and the client's request (docs/internals/mcp.md, "Signing in from a client").
  */
 class ApproveController
 {
@@ -47,92 +45,87 @@ class ApproveController
 
     public function consent(ConsentRequest $request, ResponseInterface $psrResponse): Response
     {
-        $authRequest = $this->authRequestFromSession($request);
+        $session = $request->session();
+        $token = (string) $request->validated('auth_token');
+        $id = (string) $request->validated('request');
+
+        // Another tab's request is left in the session: only the screen that holds its token ends it.
+        if (! is_string($session->get('authToken')) || ! hash_equals($session->get('authToken'), $token)) {
+            return ConsentPage::ended($request, __('This connection request has expired. Please start again from the app.'));
+        }
+
         /** @var Member $viewer */
         $viewer = $request->user();
         $actor = $request->actor();
         $readOnly = $request->boolean('read_only');
-        // Consumed first and handed back only on a refused choice: a submit arriving after the first
-        // answered is a stale token, while two in flight are held apart only by the screen's submit lock.
-        $authToken = (string) $request->session()->pull('authToken');
 
-        try {
-            if ($actor === 'new') {
-                $actor = (int) ($this->create)($viewer, (string) $request->validated('name'))->getKey();
+        $approve = function () use ($request, $session, $psrResponse, $viewer, $actor, $readOnly, $token, $id): ?array {
+            $locked = Member::whereKey($viewer->getKey())->lockForUpdate()->first();
+            if ($locked === null || ! SessionCredential::stillHolds($session, $locked)) {
+                throw new AuthenticationException;
             }
 
-            [$response, $member] = DB::transaction(function () use ($request, $authRequest, $psrResponse, $viewer, $actor, $readOnly): array {
-                $member = ($this->bind)($viewer, $actor);
+            $row = ConsentRequests::matching($session, $locked, $id, $token);
+            if ($row === null || ! ConsentRequests::isOpen($row)) {
+                return null;
+            }
 
-                // The person behind the grant, on the row this transaction locked.
-                if (! SessionCredential::stillHolds($request->session(), $member->owner ?? $member)) {
-                    throw new AuthenticationException;
-                }
+            ReauthGrants::claim($session, $locked, ReauthPurpose::OAuthConsent, $id, $request->reauthGrant());
+            if (! ConsentRequests::end($row, 'approved')) {
+                throw new ConsentRequestEnded;
+            }
 
-                $authRequest->setUser(new User((string) $member->getKey()));
-                $authRequest->setScopes(array_map(
-                    fn (string $scope): Scope => new Scope($scope),
-                    $readOnly ? [Registrar::OAUTH_SCOPE, McpAbilities::READ] : [Registrar::OAUTH_SCOPE, McpAbilities::READ, McpAbilities::WRITE],
-                ));
-                $authRequest->setAuthorizationApproved(true);
+            $member = ($this->bind)($viewer, $actor === 'new' ? (int) ($this->create)($locked, (string) $request->validated('name'))->getKey() : $actor);
+            $authRequest = ConsentRequests::sessionRequest($session) ?? throw new \LogicException('The row matched the session request.');
+            $authRequest->setUser(new User((string) $member->getKey()));
+            $authRequest->setScopes(array_map(
+                fn (string $scope): Scope => new Scope($scope),
+                $readOnly ? [Registrar::OAUTH_SCOPE, McpAbilities::READ] : [Registrar::OAUTH_SCOPE, McpAbilities::READ, McpAbilities::WRITE],
+            ));
+            $authRequest->setAuthorizationApproved(true);
 
-                return [
-                    $this->withErrorHandling(fn (): Response => $this->convertResponse(
-                        $this->server->completeAuthorizationRequest($authRequest, $psrResponse)
-                    )),
-                    $member,
-                ];
-            });
+            return [
+                $this->withErrorHandling(fn (): Response => $this->convertResponse(
+                    $this->server->completeAuthorizationRequest($authRequest, $psrResponse)
+                )),
+                $member,
+                $authRequest->getClient()->getIdentifier(),
+            ];
+        };
+
+        try {
+            // A new AI account takes the cap row before the transaction's first read, as CreateAiAccount does alone.
+            $done = $actor === 'new'
+                ? CapacityLock::hold(SnsSettingKey::AiAccountCapacity, fn (): ?array => $approve())
+                : DB::transaction($approve);
+        } catch (ConsentRequestEnded) {
+            $done = null;
+        } catch (ReauthGrantRefused) {
+            throw $request->reauthAgain();
         } catch (AiAccountActionException $e) {
-            $request->session()->put('authToken', $authToken);
-
-            return $this->backWith($e->reason->message());
+            return redirect()->route('mcp.oauth.consent.show', ['request' => $id])->withInput($request->choice())->with('error', $e->reason->message());
         } catch (AuthenticationException $e) {
             // The session no longer holds the person's row: end it here, not on the next request.
             Auth::guard('member')->logout();
-            $request->session()->invalidate();
+            $session->invalidate();
 
             throw $e;
         }
 
-        $request->session()->forget('authRequest');
+        if ($done === null) {
+            return ConsentPage::ended($request, __('This connection request has expired. Please start again from the app.'));
+        }
+
+        [$response, $member, $clientId] = $done;
+        $session->forget(['authToken', 'authRequest']);
 
         SecurityLog::event('oauth.consent.approved', [
             'member_id' => (int) $viewer->getKey(),
             'actor_id' => (int) $member->getKey(),
-            'client_id' => $authRequest->getClient()->getIdentifier(),
+            'client_id' => $clientId,
             'read_only' => $readOnly,
         ]);
 
         return $response;
-    }
-
-    private function backWith(string $error): RedirectResponse
-    {
-        return back()->with('error', $error);
-    }
-
-    /**
-     * Passport's RetrievesAuthRequestFromSession, minus the pull: the two keys stay until the code
-     * is committed.
-     */
-    private function authRequestFromSession(ConsentRequest $request): AuthorizationRequestInterface
-    {
-        $session = $request->session();
-
-        if ($session->get('authToken') !== $request->validated('auth_token')) {
-            $session->forget(['authToken', 'authRequest']);
-
-            throw InvalidAuthTokenException::different();
-        }
-
-        $serialized = $session->get('authRequest') ?? throw new Exception('Authorization request was not present in the session.');
-
-        return unserialize($serialized, ['allowed_classes' => [
-            AuthorizationRequest::class,
-            Client::class,
-            Scope::class,
-            User::class,
-        ]]);
     }
 }

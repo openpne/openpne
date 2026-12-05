@@ -190,6 +190,15 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by('ai-manage|'.($request->user()?->getKey() ?? $request->ip()));
         });
 
+        // Apart from ai-manage, so screens opened in a row leave the answer its budget (docs/internals/mcp.md, "Signing in from a client").
+        RateLimiter::for('oauth-authorize', function (Request $request) {
+            $member = $request->user('member');
+
+            return $member !== null
+                ? Limit::perMinute(20)->by('oauth-authorize|'.$member->getKey())
+                : Limit::perMinute(60)->by('oauth-authorize|ip:'.$request->ip());
+        });
+
         // Two limits, whichever trips first: per-(email,ip) caps re-sends to one address; per-ip caps
         // using the endpoint to mail many *different* addresses (a registration-mail relay) — the
         // per-email key alone gives each address its own bucket, so it cannot bound that.

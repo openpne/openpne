@@ -44,7 +44,16 @@ class ReauthConfirmRequest extends FormRequest
                 'string',
             ],
             'method' => ['nullable', Rule::in(self::METHODS)],
+            'auth_token' => ['nullable', 'string'],
         ];
+    }
+
+    /** The consent screen's `auth_token`, which a consent check carries. */
+    public function consentToken(): ?string
+    {
+        $token = $this->input('auth_token');
+
+        return is_string($token) ? $token : null;
     }
 
     /** What the purpose acts on, such as the AI account a token is for; admitted in authorize(). */
