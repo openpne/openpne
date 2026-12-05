@@ -126,14 +126,14 @@ class PasskeyCredentialLengthTest extends TestCase
     public function test_a_registration_past_the_cap_is_refused_before_decoding_and_one_at_it_is_stored(): void
     {
         $member = Member::factory()->create();
-        $this->actingAs($member)->post('/member/config/passkeys/reauth', ['current_password' => 'password'])->assertSessionHasNoErrors();
+        $reply = $this->logInMember($member)->postJson('/member/reauth/passkey-add', ['current_password' => 'password'])->assertCreated();
         $authenticator = FakeAuthenticator::forApp();
-        $options = $this->getJson('/member/config/passkeys/options')->assertOk()->json('options');
+        [$options, $grant] = [(array) $reply->json('options'), $reply->json('grant')];
 
         $field = 'credential.response.attestationObject';
-        $this->assertRefusedBeforeDecoding($this->postJson('/member/config/passkeys', ['credential' => $this->withField($authenticator->attest($options), $field, self::MAX + 1)]), $field);
+        $this->assertRefusedBeforeDecoding($this->postJson('/member/config/passkeys', ['credential' => $this->withField($authenticator->attest($options), $field, self::MAX + 1), 'reauth_grant' => $grant]), $field);
 
-        $this->postJson('/member/config/passkeys', ['credential' => $this->atTheCap($authenticator, fn (): array => $authenticator->attest($options))])
+        $this->postJson('/member/config/passkeys', ['credential' => $this->atTheCap($authenticator, fn (): array => $authenticator->attest($options)), 'reauth_grant' => $grant])
             ->assertOk();
         $this->assertSame(1, $member->passkeys()->count());
     }

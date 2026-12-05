@@ -2,14 +2,20 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Auth\Reauth\MfaSetupBinding;
+use App\Auth\Reauth\ReauthGrantRefused;
+use App\Auth\Reauth\ReauthGrants;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\SessionCredential;
 use App\Auth\SessionRevocation;
+use App\Features\Member\MfaSetupCodeRejected;
 use App\Models\Member;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
+use Laravel\Fortify\Fortify;
 
 class ConfirmMemberMfa
 {
@@ -17,10 +23,15 @@ class ConfirmMemberMfa
 
     public function __construct(private readonly ConfirmTwoFactorAuthentication $confirm) {}
 
-    /** Returns the fingerprint of the recovery codes minted when this is the member's first second factor. */
-    public function __invoke(Member $viewer, string $code, Session $keep): ?string
+    /**
+     * Returns the fingerprint of the recovery codes minted when this is the member's first second factor.
+     *
+     * @throws ReauthGrantRefused
+     * @throws MfaSetupCodeRejected
+     */
+    public function __invoke(Member $viewer, string $code, Session $keep, ?string $grantId): ?string
     {
-        [$fresh, $fingerprint] = DB::transaction(function () use ($viewer, $code, $keep): array {
+        [$fresh, $fingerprint] = DB::transaction(function () use ($viewer, $code, $keep, $grantId): array {
             $fresh = Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail();
             if (! SessionCredential::stillHolds($keep, $fresh)) {
                 throw new AuthenticationException;
@@ -28,17 +39,18 @@ class ConfirmMemberMfa
             abort_if($fresh->hasEnabledTwoFactorAuthentication(), 403);
             abort_if(blank($fresh->two_factor_secret), 403);
 
-            // Fail closed if a concurrent enable rotated the pending secret: the compared ciphertext
-            // is the stored one, stable per row.
-            if ($viewer->two_factor_secret !== $fresh->two_factor_secret) {
-                throw ValidationException::withMessages([
-                    'code' => __('Your two-factor settings changed while this page was open. Please try again.'),
-                ]);
-            }
+            // Bound to the secret the check made, so a set-up started again since then cannot be confirmed with this grant.
+            ReauthGrants::claim($keep, $fresh, ReauthPurpose::MfaSetup, Fortify::currentEncrypter()->decrypt($fresh->two_factor_secret), $grantId);
 
             $firstFactor = ! $fresh->passkeys()->exists();
-            ($this->confirm)($fresh, $code);
+            try {
+                ($this->confirm)($fresh, $code);
+            } catch (ValidationException) {
+                // Thrown after the claim held, so the grant is live for this secret; the rollback leaves it unused.
+                throw new MfaSetupCodeRejected(MfaSetupBinding::present($fresh));
+            }
             $fingerprint = $firstFactor ? $this->mintRecoveryCodes($fresh) : null;
+            $fresh->forceFill(['mfa_setup_version' => (int) $fresh->mfa_setup_version + 1])->save();
             SessionRevocation::revokeMember($fresh, $keep);
 
             return [$fresh, $fingerprint];

@@ -69,6 +69,7 @@ class PasskeyCredentialLengthSeamTest extends TestCase
         }
         $request = $class::create('/', 'POST', ['credential' => $credential]);
         $request->setContainer($this->app)->setRedirector($this->app->make(Redirector::class));
+        $request->setLaravelSession($this->app->make('session.store'));
 
         $validator = (new ReflectionMethod($request, 'getValidatorInstance'))->invoke($request);
         $validator->fails();

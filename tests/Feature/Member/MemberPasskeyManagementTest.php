@@ -3,10 +3,8 @@
 namespace Tests\Feature\Member;
 
 use App\Auth\Reauth\ReauthProof;
-use App\Auth\Reauth\VerifyReauthProof;
 use App\Features\Member\Actions\DeleteMemberPasskey;
 use App\Features\Member\Actions\RegisterMemberPasskey;
-use App\Features\Member\PasskeyReauth;
 use App\Models\Member;
 use App\Notifications\Member\PasskeyRegisteredNotification;
 use App\Notifications\Member\PasskeyRemovedNotification;
@@ -14,13 +12,16 @@ use Illuminate\Contracts\Session\Session;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Passkeys\Actions\DeletePasskey;
+use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
 use Laravel\Passkeys\Actions\StorePasskey;
 use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\Support\WebAuthn;
+use ParagonIE\ConstantTime\Base64UrlSafe;
 use PragmaRX\Google2FA\Google2FA;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Uid\Uuid;
@@ -56,11 +57,18 @@ class MemberPasskeyManagementTest extends TestCase
         return app(Google2FA::class)->getCurrentOtp(decrypt($member->two_factor_secret));
     }
 
-    private function reauth(Member $member): void
+    /**
+     * The identity check for adding one, answered with the registration it made.
+     *
+     * @return array{grant: string, options: array<string, mixed>}
+     */
+    private function startRegistration(Member $member): array
     {
-        $this->actingAs($member)
-            ->post('/member/config/passkeys/reauth', ['current_password' => 'password'] + $this->secondFactor($member))
-            ->assertSessionHasNoErrors();
+        $reply = $this->logInMember($member)
+            ->postJson('/member/reauth/passkey-add', ['current_password' => 'password'] + $this->secondFactor($member))
+            ->assertCreated();
+
+        return ['grant' => (string) $reply->json('grant'), 'options' => (array) $reply->json('options')];
     }
 
     /** @return array<string, string> */
@@ -69,12 +77,6 @@ class MemberPasskeyManagementTest extends TestCase
         $fresh = $member->fresh();
 
         return $fresh->passkeys()->exists() && ! $fresh->hasEnabledTwoFactorAuthentication() ? ['recovery_code' => $fresh->recoveryCodes()[0]] : [];
-    }
-
-    /** @return array<string, mixed> */
-    private function registrationOptions(Member $member): array
-    {
-        return $this->actingAs($member)->getJson('/member/config/passkeys/options')->assertOk()->json('options');
     }
 
     /** An AAGUID the bundled table names, so the stored row takes that name. */
@@ -89,11 +91,9 @@ class MemberPasskeyManagementTest extends TestCase
     private function register(Member $member, ?FakeAuthenticator $authenticator = null): Passkey
     {
         $authenticator ??= FakeAuthenticator::forApp();
-        $this->reauth($member);
-        $credential = $authenticator->attest($this->registrationOptions($member));
+        ['grant' => $grant, 'options' => $options] = $this->startRegistration($member);
 
-        $this->actingAs($member)
-            ->postJson('/member/config/passkeys', ['credential' => $credential])
+        $this->postJson('/member/config/passkeys', ['credential' => $authenticator->attest($options), 'reauth_grant' => $grant])
             ->assertOk();
         // The page reloads after every registration, which spends the move to the recovery codes page.
         $this->get('/member/config/passkeys');
@@ -130,147 +130,132 @@ class MemberPasskeyManagementTest extends TestCase
         $this->assertSame((string) $passkey->getKey(), $event['passkey_id']);
     }
 
-    public function test_options_and_store_need_the_reauth_window(): void
+    public function test_store_needs_the_grant_of_the_check(): void
     {
         $member = Member::factory()->create();
 
-        $this->actingAs($member)->getJson('/member/config/passkeys/options')->assertForbidden();
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->postJson('/member/config/passkeys', ['credential' => ['id' => 'a', 'rawId' => 'a', 'type' => 'public-key', 'response' => []]])
-            ->assertForbidden();
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('reauth');
+        $this->assertFalse(Route::has('member.config.passkeys.options'));
+        $this->assertFalse(Route::has('member.config.passkeys.reauth'));
         $this->assertSame(0, Passkey::count());
     }
 
-    public function test_a_wrong_password_never_opens_the_window(): void
+    public function test_a_wrong_password_makes_no_registration(): void
     {
         $member = Member::factory()->create();
 
-        $this->actingAs($member)
-            ->post('/member/config/passkeys/reauth', ['current_password' => 'wrong-password'])
-            ->assertSessionHasErrors('current_password');
+        $this->logInMember($member)
+            ->postJson('/member/reauth/passkey-add', ['current_password' => 'wrong-password'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('current_password');
 
-        $this->assertFalse(PasskeyReauth::isFresh(app('session.store')));
-        $this->actingAs($member)->getJson('/member/config/passkeys/options')->assertForbidden();
+        $this->assertNull(session('passkey.registration_options'));
+        $this->assertDatabaseCount('reauth_grants', 0);
     }
 
-    public function test_a_confirmed_factor_demands_a_second_factor_to_open_the_window(): void
+    public function test_the_check_answers_options_bound_to_its_grant(): void
+    {
+        $member = Member::factory()->create();
+
+        $reply = $this->logInMember($member)
+            ->postJson('/member/reauth/passkey-add', ['current_password' => 'password'])
+            ->assertCreated()
+            ->assertJsonPath('expiresIn', 120);
+
+        $held = WebAuthn::fromJson((string) session('passkey.registration_options'), PublicKeyCredentialCreationOptions::class);
+        $this->assertSame(Base64UrlSafe::encodeUnpadded($held->challenge), $reply->json('options.challenge'));
+    }
+
+    public function test_a_confirmed_factor_demands_a_second_factor_on_the_check(): void
     {
         $member = $this->memberWithTwoFactor();
 
-        $this->actingAs($member)
-            ->post('/member/config/passkeys/reauth', ['current_password' => 'password'])
-            ->assertSessionHasErrors('code');
-        $this->assertFalse(PasskeyReauth::isFresh(app('session.store')));
+        $this->logInMember($member)
+            ->postJson('/member/reauth/passkey-add', ['current_password' => 'password'])
+            ->assertJsonValidationErrors('code');
+        $this->postJson('/member/reauth/passkey-add', ['current_password' => 'password', 'code' => '000000'])
+            ->assertJsonValidationErrors('code');
+        $this->assertNull(session('passkey.registration_options'));
 
-        $this->actingAs($member)
-            ->post('/member/config/passkeys/reauth', ['current_password' => 'password', 'code' => '000000'])
-            ->assertSessionHasErrors('code');
-        $this->assertFalse(PasskeyReauth::isFresh(app('session.store')));
-
-        $this->actingAs($member)
-            ->post('/member/config/passkeys/reauth', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
-            ->assertSessionHasNoErrors();
-        $this->assertTrue(PasskeyReauth::isFresh(app('session.store')));
+        $this->postJson('/member/reauth/passkey-add', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
+            ->assertCreated();
     }
 
-    public function test_a_recovery_code_opens_the_window_and_is_consumed(): void
+    public function test_a_recovery_code_passes_the_check_and_is_consumed(): void
     {
         $member = $this->memberWithTwoFactor();
         $code = $member->recoveryCodes()[0];
 
-        $this->actingAs($member)
-            ->post('/member/config/passkeys/reauth', ['current_password' => 'password', 'recovery_code' => $code])
-            ->assertSessionHasNoErrors();
+        $this->logInMember($member)
+            ->postJson('/member/reauth/passkey-add', ['current_password' => 'password', 'recovery_code' => $code])
+            ->assertCreated();
 
-        $this->assertTrue(PasskeyReauth::isFresh(app('session.store')));
         $this->assertNotContains($code, $member->fresh()->recoveryCodes());
         $this->assertSame((string) $member->getKey(), $this->assertOneSecurityEvent('mfa.recovery_code_used')['member_id']);
     }
 
-    public function test_a_wrong_password_never_spends_a_recovery_code_nor_burns_a_totp_code(): void
-    {
-        $member = $this->memberWithTwoFactor();
-        $code = $member->recoveryCodes()[0];
-        $otp = $this->currentOtp($member);
-
-        $this->actingAs($member)
-            ->post('/member/config/passkeys/reauth', ['current_password' => 'wrong-password', 'recovery_code' => $code])
-            ->assertSessionHasErrors('current_password');
-        $this->assertContains($code, $member->fresh()->recoveryCodes());
-
-        $this->actingAs($member)
-            ->post('/member/config/passkeys/reauth', ['current_password' => 'wrong-password', 'code' => $otp])
-            ->assertSessionHasErrors('current_password');
-
-        // The same code still opens the window: it was never marked used.
-        $this->actingAs($member)
-            ->post('/member/config/passkeys/reauth', ['current_password' => 'password', 'code' => $otp])
-            ->assertSessionHasNoErrors();
-        $this->assertTrue(PasskeyReauth::isFresh(app('session.store')));
-    }
-
-    public function test_a_reauth_racing_a_factor_change_fails_closed(): void
-    {
-        $member = Member::factory()->create();
-
-        // Validated as "no factor" on the session's instance, then the factor goes live in the row
-        // before the Action re-reads it.
-        $this->app->bind(VerifyReauthProof::class, function () use ($member) {
-            $row = $member->fresh();
-            app(EnableTwoFactorAuthentication::class)($row, force: true);
-            $row->forceFill(['two_factor_confirmed_at' => now()])->save();
-
-            return new VerifyReauthProof;
-        });
-
-        $this->actingAs($member)
-            ->post('/member/config/passkeys/reauth', ['current_password' => 'password'])
-            ->assertSessionHasErrors('current_password');
-        $this->assertFalse(PasskeyReauth::isFresh(app('session.store')));
-    }
-
-    public function test_a_successful_registration_spends_the_window(): void
-    {
-        $member = Member::factory()->create();
-        $this->register($member);
-
-        $this->assertFalse(PasskeyReauth::isFresh(app('session.store')));
-        $this->actingAs($member)->getJson('/member/config/passkeys/options')->assertForbidden();
-    }
-
-    public function test_a_cancelled_ceremony_keeps_the_window_and_a_stale_challenge_is_rejected(): void
+    public function test_a_registration_spends_its_grant_and_a_resend_is_told_so(): void
     {
         $member = Member::factory()->create();
         $authenticator = FakeAuthenticator::forApp();
-        $this->reauth($member);
+        ['grant' => $grant, 'options' => $options] = $this->startRegistration($member);
+        $held = session('passkey.registration_options');
+        $credential = $authenticator->attest($options);
 
-        $first = $this->registrationOptions($member);
-        // The browser prompt was dismissed; the page fetches fresh options for the retry.
-        $second = $this->registrationOptions($member);
-        $this->assertTrue(PasskeyReauth::isFresh(app('session.store')));
+        $this->postJson('/member/config/passkeys', ['credential' => $credential, 'reauth_grant' => $grant])->assertOk();
+        $this->assertNull(session('passkey.registration_options'));
 
-        $this->actingAs($member)
-            ->postJson('/member/config/passkeys', ['credential' => $authenticator->attest($first)])
-            ->assertUnprocessable();
-        $this->assertSame(0, Passkey::count());
-
-        // The challenge was pulled by the failed attempt, so even the fresh one needs a new fetch.
-        $this->actingAs($member)
-            ->postJson('/member/config/passkeys', ['credential' => $authenticator->attest($second)])
-            ->assertUnprocessable();
+        // A second send that read the options before the first pulled them.
+        session()->put('passkey.registration_options', $held);
+        $this->postJson('/member/config/passkeys', ['credential' => $credential, 'reauth_grant' => $grant])
+            ->assertStatus(409)
+            ->assertExactJson(['reason' => 'used']);
+        $this->assertSame(1, Passkey::count());
     }
 
-    public function test_the_window_lapses_after_fifteen_minutes(): void
+    public function test_a_grant_for_another_challenge_registers_nothing(): void
     {
-        $this->freezeTime();
         $member = Member::factory()->create();
-        $this->reauth($member);
+        $authenticator = FakeAuthenticator::forApp();
+        ['grant' => $grant] = $this->startRegistration($member);
+        $other = app(GenerateRegistrationOptions::class)($member);
+        session()->put('passkey.registration_options', WebAuthn::toJson($other));
 
-        $this->travel(15)->minutes();
-        $this->actingAs($member)->getJson('/member/config/passkeys/options')->assertOk();
+        $this->postJson('/member/config/passkeys', ['credential' => $authenticator->attest(WebAuthn::toBrowserArray($other)), 'reauth_grant' => $grant])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('reauth');
 
-        $this->travel(1)->seconds();
-        $this->actingAs($member)->getJson('/member/config/passkeys/options')->assertForbidden();
+        $this->assertSame(0, Passkey::count());
+        $this->assertNull(DB::table('reauth_grants')->where('id', $grant)->value('used_at'));
+    }
+
+    public function test_options_from_before_this_release_register_nothing(): void
+    {
+        // What the removed options route left in a session: no check made them, so no grant names their challenge.
+        $member = Member::factory()->create();
+        $options = app(GenerateRegistrationOptions::class)($member);
+        $this->logInMember($member);
+        session()->put('passkey.registration_options', WebAuthn::toJson($options));
+
+        $this->postJson('/member/config/passkeys', ['credential' => FakeAuthenticator::forApp()->attest(WebAuthn::toBrowserArray($options))])
+            ->assertJsonValidationErrors('reauth');
+        $this->assertSame(0, Passkey::count());
+    }
+
+    public function test_a_registration_left_past_its_two_minutes_registers_nothing(): void
+    {
+        $member = Member::factory()->create();
+        $authenticator = FakeAuthenticator::forApp();
+        ['grant' => $grant, 'options' => $options] = $this->startRegistration($member);
+
+        $this->travel(121)->seconds();
+        $this->postJson('/member/config/passkeys', ['credential' => $authenticator->attest($options), 'reauth_grant' => $grant])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('reauth');
+        $this->assertSame(0, Passkey::count());
     }
 
     public function test_an_attestation_without_user_verification_is_refused(): void
@@ -278,10 +263,9 @@ class MemberPasskeyManagementTest extends TestCase
         $member = Member::factory()->create();
         $authenticator = FakeAuthenticator::forApp();
         $authenticator->userVerified = false;
-        $this->reauth($member);
+        ['grant' => $grant, 'options' => $options] = $this->startRegistration($member);
 
-        $this->actingAs($member)
-            ->postJson('/member/config/passkeys', ['credential' => $authenticator->attest($this->registrationOptions($member))])
+        $this->postJson('/member/config/passkeys', ['credential' => $authenticator->attest($options), 'reauth_grant' => $grant])
             ->assertUnprocessable();
         $this->assertSame(0, Passkey::count());
     }
@@ -290,10 +274,9 @@ class MemberPasskeyManagementTest extends TestCase
     {
         $member = Member::factory()->create();
         $authenticator = new FakeAuthenticator('https://evil.example');
-        $this->reauth($member);
+        ['grant' => $grant, 'options' => $options] = $this->startRegistration($member);
 
-        $this->actingAs($member)
-            ->postJson('/member/config/passkeys', ['credential' => $authenticator->attest($this->registrationOptions($member))])
+        $this->postJson('/member/config/passkeys', ['credential' => $authenticator->attest($options), 'reauth_grant' => $grant])
             ->assertUnprocessable();
         $this->assertSame(0, Passkey::count());
     }
@@ -306,42 +289,26 @@ class MemberPasskeyManagementTest extends TestCase
         // stored value is the attested one, so the short rawId must not get it past the check.
         $authenticator = FakeAuthenticator::forApp();
         $authenticator->attestedCredentialId = random_bytes(400);
-        $this->reauth($member);
-        $this->actingAs($member)
-            ->postJson('/member/config/passkeys', ['credential' => $authenticator->attest($this->registrationOptions($member))])
+        ['grant' => $grant, 'options' => $options] = $this->startRegistration($member);
+        $this->postJson('/member/config/passkeys', ['credential' => $authenticator->attest($options), 'reauth_grant' => $grant])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('credential');
         $this->assertSame(0, Passkey::count());
 
         $honest = FakeAuthenticator::forApp(credentialIdBytes: 400);
-        $this->reauth($member);
-        $this->actingAs($member)
-            ->postJson('/member/config/passkeys', ['credential' => $honest->attest($this->registrationOptions($member))])
+        ['grant' => $grant, 'options' => $options] = $this->startRegistration($member);
+        $this->postJson('/member/config/passkeys', ['credential' => $honest->attest($options), 'reauth_grant' => $grant])
             ->assertUnprocessable();
         $this->assertSame(0, Passkey::count());
-    }
-
-    public function test_a_lapsed_window_answers_with_the_translated_reason(): void
-    {
-        $member = Member::factory()->create();
-        $this->reauth($member);
-        $this->travel(16)->minutes();
-
-        $reason = __('Some time has passed since you confirmed your password. Please confirm it again.');
-        $this->actingAs($member)->getJson('/member/config/passkeys/options')->assertForbidden()->assertJsonPath('message', $reason);
-        $this->actingAs($member)
-            ->postJson('/member/config/passkeys', ['credential' => ['id' => 'a', 'rawId' => 'a', 'type' => 'public-key', 'response' => []]])
-            ->assertForbidden()->assertJsonPath('message', $reason);
     }
 
     public function test_an_unreadable_credential_is_refused_in_the_apps_own_words(): void
     {
         $member = Member::factory()->create();
-        $this->reauth($member);
+        ['grant' => $grant] = $this->startRegistration($member);
 
         // A non-empty response passes the field rules, so the refusal is the deserialiser's, not a required-rule's.
-        $this->actingAs($member)
-            ->postJson('/member/config/passkeys', ['credential' => ['id' => 'a', 'rawId' => 'a', 'type' => 'public-key', 'response' => ['clientDataJSON' => 'x']]])
+        $this->postJson('/member/config/passkeys', ['credential' => ['id' => 'a', 'rawId' => 'a', 'type' => 'public-key', 'response' => ['clientDataJSON' => 'x']], 'reauth_grant' => $grant])
             ->assertUnprocessable()
             ->assertJsonPath('errors.credential.0', __('The passkey could not be read.'));
     }
@@ -353,9 +320,8 @@ class MemberPasskeyManagementTest extends TestCase
         $this->flushSession();
 
         $other = Member::factory()->create();
-        $this->reauth($other);
-        $this->actingAs($other)
-            ->postJson('/member/config/passkeys', ['credential' => $authenticator->attest($this->registrationOptions($other))])
+        ['grant' => $grant, 'options' => $options] = $this->startRegistration($other);
+        $this->postJson('/member/config/passkeys', ['credential' => $authenticator->attest($options), 'reauth_grant' => $grant])
             ->assertUnprocessable();
         $this->assertSame(1, Passkey::count());
     }
@@ -374,13 +340,13 @@ class MemberPasskeyManagementTest extends TestCase
     {
         $member = Member::factory()->create();
         $authenticator = $this->namedAuthenticator();
-        $this->reauth($member);
+        ['grant' => $grant, 'options' => $options] = $this->startRegistration($member);
 
-        $this->actingAs($member)
-            ->postJson('/member/config/passkeys', [
-                'name' => str_repeat('x', 500),
-                'credential' => $authenticator->attest($this->registrationOptions($member)),
-            ])
+        $this->postJson('/member/config/passkeys', [
+            'name' => str_repeat('x', 500),
+            'credential' => $authenticator->attest($options),
+            'reauth_grant' => $grant,
+        ])
             ->assertOk();
 
         $this->assertSame('Google Password Manager', Passkey::firstOrFail()->name);
@@ -391,9 +357,8 @@ class MemberPasskeyManagementTest extends TestCase
         // What stops a second passkey from the same provider: the browser refuses an excluded one.
         $member = Member::factory()->create();
         $passkey = $this->register($member);
-        $this->reauth($member);
 
-        $excluded = collect($this->registrationOptions($member)['excludeCredentials'] ?? [])->pluck('id');
+        $excluded = collect($this->startRegistration($member)['options']['excludeCredentials'] ?? [])->pluck('id');
 
         $this->assertContains($passkey->credential_id, $excluded);
     }
@@ -402,9 +367,8 @@ class MemberPasskeyManagementTest extends TestCase
     public function test_the_options_offer_only_algorithms_verified_without_sodium(): void
     {
         $member = Member::factory()->create();
-        $this->reauth($member);
 
-        $this->assertSame([-7, -257], collect($this->registrationOptions($member)['pubKeyCredParams'])->pluck('alg')->all());
+        $this->assertSame([-7, -257], collect($this->startRegistration($member)['options']['pubKeyCredParams'])->pluck('alg')->all());
     }
 
     public function test_an_ai_account_row_never_gains_a_passkey(): void
@@ -414,14 +378,14 @@ class MemberPasskeyManagementTest extends TestCase
         $authenticator = FakeAuthenticator::forApp();
 
         // No session can belong to an AI account; the Action refuses even if one did.
-        $this->reauth($owner);
-        $options = $this->registrationOptions($owner);
+        ['grant' => $grant, 'options' => $options] = $this->startRegistration($owner);
         $this->expectException(HttpException::class);
         app(RegisterMemberPasskey::class)(
             $ai,
             WebAuthn::fromJson(json_encode($authenticator->attest($options)), PublicKeyCredential::class),
             WebAuthn::fromJson(session('passkey.registration_options'), PublicKeyCredentialCreationOptions::class),
             app('session.store'),
+            $grant,
         );
     }
 
@@ -539,12 +503,12 @@ class MemberPasskeyManagementTest extends TestCase
 
             public ?Session $own = null;
 
-            public function __invoke(Member $viewer, PublicKeyCredential $credential, PublicKeyCredentialCreationOptions $options, Session $keep): array
+            public function __invoke(Member $viewer, PublicKeyCredential $credential, PublicKeyCredentialCreationOptions $options, Session $keep, ?string $grantId): array
             {
                 $this->kept = $keep;
                 $this->own = request()->session();
 
-                return parent::__invoke($viewer, $credential, $options, $keep);
+                return parent::__invoke($viewer, $credential, $options, $keep, $grantId);
             }
         };
         $this->app->instance(RegisterMemberPasskey::class, $spy);
@@ -560,11 +524,10 @@ class MemberPasskeyManagementTest extends TestCase
         $member = $this->memberWithTwoFactor();
         $this->insertOtherDeviceSession($member);
 
-        $this->actingAs($member)
-            ->post('/member/config/passkeys/reauth', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
-            ->assertSessionHasNoErrors();
-        $this->actingAs($member)
-            ->postJson('/member/config/passkeys', ['credential' => FakeAuthenticator::forApp()->attest($this->registrationOptions($member))])
+        $reply = $this->logInMember($member)
+            ->postJson('/member/reauth/passkey-add', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
+            ->assertCreated();
+        $this->postJson('/member/config/passkeys', ['credential' => FakeAuthenticator::forApp()->attest((array) $reply->json('options')), 'reauth_grant' => $reply->json('grant')])
             ->assertOk();
 
         $this->assertSame(1, $member->passkeys()->count());
@@ -576,16 +539,13 @@ class MemberPasskeyManagementTest extends TestCase
         $member = Member::factory()->create();
         $authenticator = FakeAuthenticator::forApp();
 
-        // reauth + store = 2 of 5; the options GET is exempt.
+        // store = 1 of 5; the check counts on its own limiter.
         $this->register($member, $authenticator);
-        foreach (range(1, 3) as $i) {
-            $this->actingAs($member)
-                ->post('/member/config/passkeys/reauth', ['current_password' => 'wrong-password'])
-                ->assertSessionHasErrors('current_password');
+        foreach (range(1, 4) as $i) {
+            $this->postJson('/member/config/passkeys', ['credential' => []])->assertUnprocessable();
         }
         // The client maps this literal, so it is pinned here as well as in resources/js/lib/passkeys.test.ts.
-        $this->actingAs($member)
-            ->postJson('/member/config/passkeys/reauth', ['current_password' => 'wrong-password'])
+        $this->postJson('/member/config/passkeys', ['credential' => []])
             ->assertStatus(429)
             ->assertJsonPath('message', 'Too Many Attempts.');
 
@@ -606,7 +566,7 @@ class MemberPasskeyManagementTest extends TestCase
             ->where('passkeys.0.name', 'Google Password Manager')
             ->where('passkeys.0.synced', true)
             ->where('passkeys.0.deviceBound', false)
-            ->where('requiresPassword', true)
+            ->missing('requiresPassword')
             ->where('deviceBoundOnly', false));
         $this->assertStringNotContainsString($passkey->credential_id, $response->getContent());
         $this->assertStringNotContainsString('publicKey', $response->getContent());
@@ -664,29 +624,41 @@ class MemberPasskeyManagementTest extends TestCase
             ->assertOk()
             ->assertSee('id="member_config_passkeys"', false)
             ->assertSee('<strong>Google Password Manager</strong>', false)
-            ->assertSee(route('member.config.passkeys.reauth'), false)
+            ->assertSee(route('member.reauth.show', ['purpose' => 'passkey-add']), false)
             ->assertSee(route('member.reauth.show', ['purpose' => 'passkey-remove']), false)
             ->assertSee('name="subject" value="'.$passkey->getKey().'"', false)
             ->assertDontSee($passkey->credential_id, false);
     }
 
-    public function test_the_classic_category_offers_the_register_button_only_inside_the_window(): void
+    public function test_classic_continues_a_registration_only_while_its_grant_holds(): void
     {
         $member = Member::factory()->create();
 
-        $this->actingAs($member)->get('/member/config?category=passkey')
-            ->assertDontSee('data-passkey-register', false);
+        $this->logInMember($member)->get('/member/config?category=passkey')
+            ->assertDontSee('data-passkey-continue', false);
 
-        $this->reauth($member);
-        $this->actingAs($member)->get('/member/config?category=passkey')
-            ->assertSee('data-passkey-register', false)
-            ->assertSee(route('member.config.passkeys.options'), false);
+        $this->post('/member/reauth/passkey-add', ['method' => 'password', 'current_password' => 'password'])
+            ->assertRedirect('/member/config?category=passkey');
+        $grant = (string) DB::table('reauth_grants')->value('id');
+        $this->get('/member/config?category=passkey')
+            ->assertSee('data-passkey-continue', false)
+            ->assertSee('data-grant="'.$grant.'"', false)
+            ->assertDontSee('action="'.route('member.reauth.show', ['purpose' => 'passkey-add']).'"', false);
+
+        $this->travel(121)->seconds();
+        $this->get('/member/config?category=passkey')
+            ->assertDontSee('data-passkey-continue', false)
+            ->assertSee('action="'.route('member.reauth.show', ['purpose' => 'passkey-add']).'"', false);
     }
 
     public function test_management_requires_authentication(): void
     {
         $this->get('/member/config/passkeys')->assertRedirect('/login');
-        $this->getJson('/member/config/passkeys/options')->assertUnauthorized();
-        $this->post('/member/config/passkeys/reauth', ['current_password' => 'password'])->assertRedirect('/login');
+        $this->postJson('/member/config/passkeys', ['credential' => []])->assertUnauthorized();
+    }
+
+    public function test_registration_takes_one_request_per_session(): void
+    {
+        $this->assertNotNull(Route::getRoutes()->getByName('member.config.passkeys.store')->locksFor());
     }
 }

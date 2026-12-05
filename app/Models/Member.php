@@ -158,6 +158,7 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
             'admin_granted_at' => 'datetime',
             'admin_generation' => 'integer',
             'session_generation' => 'integer',
+            'mfa_setup_version' => 'integer',
             'withdrawal_started_at' => 'datetime',
         ];
     }

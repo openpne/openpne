@@ -151,13 +151,12 @@ class MemberConfigController extends Controller
                         : null,
                     'withdrawable' => ReauthPurpose::Withdrawal->admits($viewer, null),
                     'withdrawalStarted' => $viewer->withdrawal_started_at !== null,
-                    // Computed only for its own category: the pending branch decrypts the secret,
-                    // which no other page needs in scope.
                     'mfa' => $category === MemberConfigCategory::Mfa
                         ? MemberMfaSerializer::state($viewer, $request->session())
                         : null,
                     'passkeys' => $category === MemberConfigCategory::Passkey
                         ? MemberPasskeySerializer::state($viewer, $request->session())
+                            + ['continuation' => MemberPasskeySerializer::continuation($viewer, $request->session())]
                         : null,
                     'recoveryCodes' => $category === MemberConfigCategory::RecoveryCodes
                         ? MemberRecoveryCodesSerializer::state($viewer, $request->session())

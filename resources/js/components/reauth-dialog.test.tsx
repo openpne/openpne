@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { ServerError } from '@laravel/passkeys';
 import { useRef, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { ReauthDialog } from './reauth-dialog';
+import { ReauthDialog, ReauthPanel } from './reauth-dialog';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 import type { ReauthState } from '@/lib/reauth-methods';
@@ -164,7 +165,27 @@ test('the passkey is asked for this purpose through the identity-check routes', 
     });
 
     expect(asked).toMatchObject({ routes: { options: '/member/reauth/passkey/options?purpose=email-change', submit: '/member/reauth/passkey' } });
-    expect(onConfirmed).toHaveBeenCalledWith(expect.objectContaining({ id: 'g2' }));
+    // The whole answer goes along, since a check that makes something hands it over there.
+    expect(onConfirmed).toHaveBeenCalledWith(expect.objectContaining({ id: 'g2' }), { grant: 'g2', expiresIn: 600 });
+});
+
+test.each(['password', 'passkey'])('a check the page was drawn too early for reloads it instead of confirming (%s)', async (how) => {
+    fetchMock.mockResolvedValue(reply(409, { reason: 'stale' }));
+    env.verify = async () => {
+        throw new ServerError('', 409);
+    };
+    const onConfirmed = open(how === 'password' ? PASSWORD_ONLY : EVERYTHING);
+
+    if (how === 'password') {
+        await submitPassword();
+    } else {
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Confirm with a passkey' }));
+        });
+    }
+
+    expect(inertia.reload).toHaveBeenCalledTimes(1);
+    expect(onConfirmed).not.toHaveBeenCalled();
 });
 
 function Opener() {
@@ -431,4 +452,131 @@ test.each(['closed', 'left'])('a passkey that confirms after the dialog was %s s
     await act(async () => finish({ purpose: 'passkey-remove' }));
 
     expect(inertia.visit).not.toHaveBeenCalled();
+});
+
+test('a native operation opens on the method it came back with and sends that method along', () => {
+    renderWithProviders(
+        <ReauthPanel
+            purpose="admin-entry"
+            state={{ ...PASSWORD_ONLY, totp: true, recoveryCodes: true }}
+            opening={{ current: 0 }}
+            initialMethod="recovery"
+            initialErrors={{ recovery_code: 'The recovery code was invalid.' }}
+            action={{ url: '/member/admin-entry', method: 'post', native: { csrfToken: 'tok', fields: { again: '1' } } }}
+        />,
+    );
+    expect(screen.getByText('The recovery code was invalid.')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } });
+    fireEvent.change(screen.getByLabelText('Recovery code'), { target: { value: 'aaaaa-bbbbb' } });
+
+    const form = screen.getByLabelText('Password').closest('form')!;
+    expect(form.getAttribute('action')).toBe('/member/admin-entry');
+    expect(Object.fromEntries(new FormData(form))).toEqual({ _token: 'tok', again: '1', current_password: 'secret', recovery_code: 'aaaaa-bbbbb', method: 'recovery' });
+});
+
+const ADMIN_ENTRY = { url: '/member/admin-entry', method: 'post', native: { csrfToken: 'tok', fields: { again: '1' } } } as const;
+
+test('a native operation confirmed by a passkey sends the panel form itself and adds no other form', async () => {
+    env.verify = async () => ({ purpose: 'admin-entry' });
+    const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+    renderWithProviders(<ReauthPanel purpose="admin-entry" state={EVERYTHING} opening={{ current: 0 }} action={ADMIN_ENTRY} />);
+    const forms = document.forms.length;
+
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm with a passkey' }));
+    });
+
+    expect(submit).toHaveBeenCalledTimes(1);
+    const form = submit.mock.contexts[0] as HTMLFormElement;
+    expect(form.contains(screen.getByRole('button', { name: 'Confirm with a passkey' }))).toBe(true);
+    expect(Object.fromEntries(new FormData(form))).toEqual({ _token: 'tok', again: '1', method: 'passkey' });
+    expect(document.forms.length).toBe(forms);
+    submit.mockRestore();
+});
+
+test('a page restored from the back/forward cache keeps nothing typed and drops a check still on its way', async () => {
+    let finish: (value: Response) => void = () => {};
+    fetchMock.mockReturnValue(
+        new Promise((resolve) => {
+            finish = resolve;
+        }),
+    );
+    const onConfirmed = vi.fn();
+    renderWithProviders(<ReauthPanel purpose="mfa-setup" subject="0" state={PASSWORD_ONLY} opening={{ current: 0 }} onConfirmed={onConfirmed} />);
+    await submitPassword();
+    expect(screen.getByRole('button', { name: 'Confirm' }).hasAttribute('disabled')).toBe(true);
+
+    act(() => {
+        window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+    });
+    await act(async () => finish(reply(201, { grant: 'g', expiresIn: 600 })));
+
+    expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('');
+    expect(screen.getByRole('button', { name: 'Confirm' }).hasAttribute('disabled')).toBe(false);
+    expect(onConfirmed).not.toHaveBeenCalled();
+});
+
+function delayedPasskey(): () => Promise<void> {
+    let finish: (value: unknown) => void = () => {};
+    env.verify = () =>
+        new Promise((resolve) => {
+            finish = resolve;
+        });
+
+    return async () => act(async () => finish({ purpose: 'admin-entry' }));
+}
+
+test.each([
+    ['the list of methods', EVERYTHING],
+    ['another method', { ...EVERYTHING, recoveryCodes: false }],
+])('switching to %s while a passkey is confirming sends nothing when it answers and leaves the panel usable', async (_, state) => {
+    const answer = delayedPasskey();
+    const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+    renderWithProviders(<ReauthPanel purpose="admin-entry" state={state} opening={{ current: 0 }} action={ADMIN_ENTRY} />);
+
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm with a passkey' }));
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm another way' }));
+    await answer();
+
+    expect(submit).not.toHaveBeenCalled();
+    if (state.recoveryCodes) {
+        fireEvent.click(screen.getByRole('button', { name: /Password and authenticator app code/ }));
+    }
+    expect(screen.getByRole('button', { name: 'Confirm' }).hasAttribute('disabled')).toBe(false);
+    submit.mockRestore();
+});
+
+test('a check whose purpose or subject changes under it answers nothing', async () => {
+    const answer = delayedPasskey();
+    const onConfirmed = vi.fn();
+    const opening = { current: 0 };
+    const panel = (subject: string) => <ReauthPanel purpose="mfa-setup" subject={subject} state={EVERYTHING} opening={opening} onConfirmed={onConfirmed} />;
+    const view = renderWithProviders(panel('0'));
+
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm with a passkey' }));
+    });
+    view.rerender(panel('1'));
+    await answer();
+
+    expect(onConfirmed).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Confirm with a passkey' }).hasAttribute('disabled')).toBe(false);
+});
+
+test('switching method while a passkey is confirming a grant leaves the grant unanswered', async () => {
+    const answer = delayedPasskey();
+    const onConfirmed = vi.fn();
+    renderWithProviders(<ReauthPanel purpose="email-change" state={{ ...EVERYTHING, recoveryCodes: false }} opening={{ current: 0 }} onConfirmed={onConfirmed} />);
+
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm with a passkey' }));
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm another way' }));
+    await answer();
+
+    expect(onConfirmed).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Confirm' }).hasAttribute('disabled')).toBe(false);
 });

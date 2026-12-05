@@ -2,11 +2,11 @@
 
 namespace Tests\Feature\Member;
 
+use App\Auth\AdminEntry;
 use App\Auth\Reauth\VerifyReauthProof;
 use App\Features\Member\Actions\DeleteMemberPasskey;
 use App\Features\Member\Actions\DisableMemberMfa;
 use App\Features\Member\Actions\RegenerateMemberRecoveryCodes;
-use App\Features\Member\PasskeyReauth;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -18,10 +18,12 @@ use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Laravel\Passkeys\Passkey;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
+use Tests\Concerns\ActsAsAdmin;
 use Tests\TestCase;
 
 class MemberReauthTest extends TestCase
 {
+    use ActsAsAdmin;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -90,7 +92,6 @@ class MemberReauthTest extends TestCase
     public static function secondFactorOperations(): array
     {
         return [
-            'passkey add' => ['post', '/member/config/passkeys/reauth', true],
             'passkey remove' => ['delete', '/member/config/passkeys/{passkey}', true],
             'mfa disable' => ['post', '/member/config/mfa/disable', true],
             'recovery codes' => ['post', '/member/config/mfa/recovery-codes', false],
@@ -184,7 +185,7 @@ class MemberReauthTest extends TestCase
 
     public function test_a_password_changed_after_the_rule_passed_does_not_prove_the_request(): void
     {
-        $member = Member::factory()->create();
+        $member = $this->createAdmin();
 
         // The rule read the session's instance; the row changes before the verifier locks it.
         $this->app->bind(VerifyReauthProof::class, function () use ($member) {
@@ -193,10 +194,10 @@ class MemberReauthTest extends TestCase
             return new VerifyReauthProof;
         });
 
-        $this->actingAs($member)
-            ->post('/member/config/passkeys/reauth', ['current_password' => 'password'])
+        $this->actingAs($member, 'member')
+            ->post(route('member.admin_entry.store'), ['current_password' => 'password'])
             ->assertSessionHasErrors('current_password');
-        $this->assertFalse(PasskeyReauth::isFresh(app('session.store')));
+        $this->assertNull(session(AdminEntry::SESSION_KEY));
     }
 
     public function test_a_factor_confirmed_after_the_rules_ran_does_not_remove_a_passkey(): void

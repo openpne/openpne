@@ -22,9 +22,10 @@ class DisableMemberMfa
 
     public function __construct(private readonly DisableTwoFactorAuthentication $disable) {}
 
-    public function __invoke(Member $viewer, ReauthProof $proof, Session $keep): bool
+    /** @param  string|null  $version  the `mfa_setup_version` a pending cancel drew, which must still be current */
+    public function __invoke(Member $viewer, ReauthProof $proof, Session $keep, ?string $version = null): bool
     {
-        [$fresh, $wasEnabled] = DB::transaction(function () use ($viewer, $proof, $keep): array {
+        [$fresh, $wasEnabled] = DB::transaction(function () use ($viewer, $proof, $keep, $version): array {
             $fresh = Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail();
             if (! SessionCredential::stillHolds($keep, $fresh)) {
                 throw new AuthenticationException;
@@ -41,10 +42,13 @@ class DisableMemberMfa
             // under it fails closed here.
             if ($wasEnabled) {
                 $this->verifyReauthProof($fresh, $proof);
+            } elseif ($version !== (string) (int) $fresh->mfa_setup_version) {
+                return [$fresh, false];
             }
 
             $codes = $fresh->getAttribute('two_factor_recovery_codes');
             ($this->disable)($fresh);
+            $fresh->forceFill(['mfa_setup_version' => (int) $fresh->mfa_setup_version + 1])->save();
             if ($wasEnabled) {
                 SessionRevocation::revokeMember($fresh, $keep);
             } else {

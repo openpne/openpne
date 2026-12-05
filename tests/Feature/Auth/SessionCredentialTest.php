@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Auth;
 
+use App\Auth\Reauth\PasskeyRegistrationBinding;
 use App\Auth\Reauth\ReauthProof;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\SessionCredential;
@@ -170,7 +171,7 @@ class SessionCredentialTest extends TestCase
 
         $this->assertOnlyACurrentSessionGetsThrough(
             $member,
-            fn (Session $session) => app(RegisterMemberPasskey::class)($member->fresh(), $credential, $options, $session),
+            fn (Session $session) => app(RegisterMemberPasskey::class)($member->fresh(), $credential, $options, $session, $this->grantFor($member, ReauthPurpose::PasskeyAdd, $session, PasskeyRegistrationBinding::subject($options))),
             fn () => Passkey::count(),
         );
     }
@@ -219,7 +220,7 @@ class SessionCredentialTest extends TestCase
 
         $this->assertOnlyACurrentSessionGetsThrough(
             $member,
-            fn (Session $session) => app(ConfirmMemberMfa::class)($member->fresh(), $otp, $session),
+            fn (Session $session) => app(ConfirmMemberMfa::class)($member->fresh(), $otp, $session, $this->grantFor($member, ReauthPurpose::MfaSetup, $session, decrypt($member->fresh()->two_factor_secret))),
             fn () => $member->fresh()->two_factor_confirmed_at,
         );
     }
@@ -278,7 +279,7 @@ class SessionCredentialTest extends TestCase
         $member = $this->passwordless($this->withPasskey(Member::factory()->create()));
         [$credential, $options] = $this->attestation($member);
 
-        app(RegisterMemberPasskey::class)($member, $credential, $options, $this->store());
+        app(RegisterMemberPasskey::class)($member, $credential, $options, $this->store(), $this->grantFor($member, ReauthPurpose::PasskeyAdd, null, PasskeyRegistrationBinding::subject($options)));
         $codes = app(RegenerateMemberRecoveryCodes::class)($member->fresh(), ReauthProof::passkey(false, null), $this->store());
         app(RequestEmailChange::class)($member->fresh(), 'new@example.com', $this->store(), $this->grantFor($member, ReauthPurpose::EmailChange));
         $this->assertSame(2, Passkey::count());
@@ -288,6 +289,6 @@ class SessionCredentialTest extends TestCase
         DB::table('members')->where('id', $member->getKey())->update(['password' => bcrypt('set-elsewhere')]);
         [$another, $anotherOptions] = $this->attestation($member->fresh());
         $this->expectException(AuthenticationException::class);
-        app(RegisterMemberPasskey::class)($member->fresh(), $another, $anotherOptions, $this->store());
+        app(RegisterMemberPasskey::class)($member->fresh(), $another, $anotherOptions, $this->store(), $this->grantFor($member->fresh(), ReauthPurpose::PasskeyAdd, null, PasskeyRegistrationBinding::subject($anotherOptions)));
     }
 }

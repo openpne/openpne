@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Features\Auth;
 
 use App\Auth\AdminEntry;
+use App\Auth\Reauth\ReauthMethods;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\AdminEntryRequest;
+use App\Http\Requests\Member\ReauthConfirmRequest;
 use App\Models\Member;
 use App\Support\AdminRealm;
 use App\Support\SecurityLog;
@@ -34,11 +37,34 @@ class AdminEntryController extends Controller
             return $this->onward($request);
         }
 
-        if (SurfaceResolver::resolve($request, 'auth') === SurfaceResolver::CLASSIC) {
-            return view('auth.admin-entry', ['again' => $again]);
+        $state = ReauthMethods::of($member);
+        $asked = $request->query('method');
+        $classic = SurfaceResolver::resolve($request, 'auth') === SurfaceResolver::CLASSIC;
+        // Modern's panel narrows these to what the device can use, which the server cannot tell.
+        $usable = $classic ? ReauthMethods::usable($state, ReauthPurpose::AdminEntry) : ReauthConfirmRequest::METHODS;
+        $method = is_string($asked) && in_array($asked, $usable, true) ? $asked : null;
+
+        if ($classic) {
+            $method ??= $usable[0] ?? null;
+            $flags = $again ? [self::AGAIN => '1'] : [];
+
+            return view('auth.admin-entry', [
+                'again' => $again,
+                'purpose' => ReauthPurpose::AdminEntry,
+                'subject' => null,
+                'method' => $method,
+                'pausedNote' => ReauthMethods::pausedNote($state, ReauthPurpose::AdminEntry),
+                'alternatives' => array_map(
+                    fn (string $other) => ['method' => $other, 'url' => route('member.admin_entry', ['method' => $other] + $flags)],
+                    array_values(array_diff($usable, [$method])),
+                ),
+                'operation' => ['url' => route('member.admin_entry.store'), 'method' => 'post', 'fields' => ['method' => (string) $method] + $flags],
+                'codeBesidePasskey' => false,
+                'codeHelp' => null,
+            ]);
         }
 
-        return Inertia::render('auth/admin-entry', ['csrfToken' => csrf_token(), 'again' => $again]);
+        return Inertia::render('auth/admin-entry', ['csrfToken' => csrf_token(), 'again' => $again, 'reauth' => $state, 'method' => $method]);
     }
 
     public function store(AdminEntryRequest $request): RedirectResponse

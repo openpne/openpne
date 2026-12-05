@@ -2,13 +2,16 @@
 
 namespace App\Features\Member;
 
+use App\Auth\Reauth\PasskeyRegistrationBinding;
+use App\Auth\Reauth\ReauthGrantRefused;
+use App\Auth\Reauth\ReauthGrants;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\Reauth\ReauthTargetGone;
 use App\Features\Member\Actions\DeleteMemberPasskey;
 use App\Features\Member\Actions\RegisterMemberPasskey;
 use App\Features\Member\Serializers\MemberPasskeySerializer;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Member\DeletePasskeyRequest;
-use App\Http\Requests\Member\PasskeyReauthRequest;
 use App\Http\Requests\Member\PasskeyStoreRequest;
 use App\Notifications\Member\PasskeyRegisteredNotification;
 use App\Notifications\Member\PasskeyRemovedNotification;
@@ -19,8 +22,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
-use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
-use Laravel\Passkeys\Support\WebAuthn;
 
 /** See docs/internals/security.md, "Member passkeys". */
 class MemberPasskeyController extends Controller
@@ -35,31 +36,21 @@ class MemberPasskeyController extends Controller
         return Inertia::render('member/config/passkeys', MemberPasskeySerializer::state($this->viewer(), $request->session()));
     }
 
-    /** The request itself verified the proof and opened the registration window. */
-    public function reauth(PasskeyReauthRequest $request): RedirectResponse
-    {
-        return $this->passkeyRedirect($request);
-    }
-
-    public function options(Request $request, GenerateRegistrationOptions $generate): JsonResponse
-    {
-        abort_unless(PasskeyReauth::isFresh($request->session()), 403, __('Some time has passed since you confirmed your password. Please confirm it again.'));
-
-        $options = $generate($this->viewer());
-
-        // The same session key the vendor request reads back (PasskeyRegistrationRequest::registrationOptions).
-        $request->session()->put('passkey.registration_options', WebAuthn::toJson($options));
-
-        return response()->json(['options' => WebAuthn::toBrowserArray($options)]);
-    }
-
+    /** The options come from the identity check, whose grant is bound to their challenge (docs/internals/security.md, "Member passkeys"). */
     public function store(PasskeyStoreRequest $request, RegisterMemberPasskey $register): JsonResponse
     {
         $viewer = $this->viewer();
+        $options = $request->registrationOptions();
 
-        [$passkey, $fingerprint] = $register($viewer, $request->credential(), $request->registrationOptions(), $request->session());
+        try {
+            [$passkey, $fingerprint] = $register($viewer, $request->credential(), $options, $request->session(), $request->reauthGrant());
+        } catch (ReauthGrantRefused $e) {
+            if (ReauthGrants::wasUsed($request->session(), $viewer, ReauthPurpose::PasskeyAdd, PasskeyRegistrationBinding::subject($options), $e->grantId)) {
+                return response()->json(['reason' => 'used'], 409);
+            }
 
-        PasskeyReauth::clear($request->session());
+            throw $request->reauthAgain();
+        }
 
         if ($fingerprint !== null) {
             RecoveryCodesPage::reveal($request->session(), $fingerprint);

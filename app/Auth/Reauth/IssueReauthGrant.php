@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Auth\Reauth;
 
+use App\Features\Member\Actions\SyncsCallerInstance;
 use App\Models\Member;
 use App\Models\ReauthGrant;
 use Closure;
@@ -17,7 +18,7 @@ use Webauthn\PublicKeyCredentialRequestOptions;
 /** See docs/internals/security.md, "Grants". */
 class IssueReauthGrant
 {
-    use VerifiesReauthProof;
+    use SyncsCallerInstance, VerifiesReauthProof;
 
     public function __construct(private readonly VerifyPasskey $verifyPasskey) {}
 
@@ -25,30 +26,36 @@ class IssueReauthGrant
      * The code budget is reserved by the caller beforehand, outside the transaction.
      *
      * @throws AuthenticationException when the login no longer holds
+     * @throws ReauthStale
      */
-    public function withPassword(Session $session, Member $viewer, ReauthPurpose $purpose, ?string $subject, ReauthProof $proof): ReauthGrant
+    public function withPassword(Session $session, Member $viewer, ReauthPurpose $purpose, ?string $subject, ReauthProof $proof, ?GrantBinding $binding = null): ReauthGrant
     {
         // verifyReauthProof regenerates the session id once the transaction commits.
-        $grant = $this->issue($session, $viewer, $purpose, $subject, fn (Member $locked) => $this->verifyReauthProof($locked, $proof));
+        $grant = $this->issue($session, $viewer, $purpose, $subject, fn (Member $locked) => $this->verifyReauthProof($locked, $proof), $binding);
         ReauthGrants::remember($session, $grant);
+        $binding?->committed($session);
 
         return $grant;
     }
 
-    /** @throws AuthenticationException when the login no longer holds */
-    public function withPasskey(Session $session, Member $viewer, ReauthPurpose $purpose, ?string $subject, PublicKeyCredential $credential, PublicKeyCredentialRequestOptions $options): ReauthGrant
+    /**
+     * @throws AuthenticationException when the login no longer holds
+     * @throws ReauthStale
+     */
+    public function withPasskey(Session $session, Member $viewer, ReauthPurpose $purpose, ?string $subject, PublicKeyCredential $credential, PublicKeyCredentialRequestOptions $options, ?GrantBinding $binding = null): ReauthGrant
     {
-        $grant = $this->issue($session, $viewer, $purpose, $subject, fn (Member $locked) => ($this->verifyPasskey)($credential, $options, $locked));
+        $grant = $this->issue($session, $viewer, $purpose, $subject, fn (Member $locked) => ($this->verifyPasskey)($credential, $options, $locked), $binding);
         $session->migrate(true);
         ReauthGrants::remember($session, $grant);
+        $binding?->committed($session);
 
         return $grant;
     }
 
     /** @param  Closure(Member): mixed  $verify */
-    private function issue(Session $session, Member $viewer, ReauthPurpose $purpose, ?string $subject, Closure $verify): ReauthGrant
+    private function issue(Session $session, Member $viewer, ReauthPurpose $purpose, ?string $subject, Closure $verify, ?GrantBinding $binding): ReauthGrant
     {
-        return DB::transaction(function () use ($session, $viewer, $purpose, $subject, $verify): ReauthGrant {
+        [$grant, $locked] = DB::transaction(function () use ($session, $viewer, $purpose, $subject, $verify, $binding): array {
             $locked = Member::whereKey($viewer->getKey())->lockForUpdate()->first();
 
             // Before the proof is looked at, so an ended login never runs a WebAuthn check or spends a code.
@@ -57,10 +64,18 @@ class IssueReauthGrant
             }
 
             abort_unless($purpose->admits($locked, $subject), 404);
+            $binding?->check($locked);
 
             $verify($locked);
 
-            return ReauthGrants::issue($session, $locked, $purpose, $subject);
+            return [ReauthGrants::issue($session, $locked, $purpose, $binding === null ? $subject : $binding->bind($locked)), $locked];
         });
+
+        // A binding wrote the member's row, which the rest of this request reads from the caller's instance.
+        if ($binding !== null) {
+            $this->syncCaller($viewer, $locked);
+        }
+
+        return $grant;
     }
 }

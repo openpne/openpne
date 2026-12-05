@@ -4,9 +4,8 @@ namespace App\Auth\Reauth;
 
 use App\Auth\AdminEntry;
 use App\Auth\ReauthWindow;
+use App\Features\Member\Actions\EnableMemberMfa;
 use App\Features\Member\MemberConfigCategory;
-use App\Features\Member\MfaSetupReauth;
-use App\Features\Member\PasskeyReauth;
 use App\Mcp\OAuth\ConsentReauth;
 use App\Models\Member;
 use Illuminate\Support\Facades\Gate;
@@ -44,8 +43,9 @@ enum ReauthPurpose: string
     public function grantSeconds(): ?int
     {
         return match ($this) {
-            self::EmailChange, self::PasswordChange => 600,
+            self::EmailChange, self::PasswordChange, self::MfaSetup => 600,
             self::Withdrawal, self::AiToken => 300,
+            self::PasskeyAdd => 120,
             default => null,
         };
     }
@@ -83,6 +83,8 @@ enum ReauthPurpose: string
             // WithdrawalRequest's refusal, asked again before the check so it never issues a grant nothing can spend.
             self::Withdrawal => $subject === null && (int) $member->getKey() !== 1 && ! $member->isAdministrator() && $member->withdrawal_started_at === null,
             self::AiToken => ($account = self::aiAccount($subject)) !== null && Gate::forUser($member)->allows('manageAiAccount', $account),
+            // The subject is what the check made, which the binding decides; the drawn version is the binding's to compare.
+            self::MfaSetup, self::PasskeyAdd => true,
             default => false,
         };
     }
@@ -94,9 +96,9 @@ enum ReauthPurpose: string
             self::EmailChange => route('member.config', ['category' => 'email']),
             self::PasswordChange => route('member.config', ['category' => 'password']),
             self::Withdrawal => route('member.config', ['category' => 'withdrawal']),
-            self::MfaDisable => route('member.config', ['category' => 'mfa']),
+            self::MfaSetup, self::MfaDisable => route('member.config', ['category' => 'mfa']),
             self::MfaRecoveryCodes => route('member.config', ['category' => 'recoveryCodes']),
-            self::PasskeyRemove => route('member.config', ['category' => 'passkey']),
+            self::PasskeyAdd, self::PasskeyRemove => route('member.config', ['category' => 'passkey']),
             self::AiToken, self::AiAccountDelete => route('member.config.ai.show', ['member' => $subject]),
             default => route('member.config'),
         };
@@ -109,9 +111,9 @@ enum ReauthPurpose: string
             self::EmailChange => MemberConfigCategory::Email,
             self::PasswordChange => MemberConfigCategory::Password,
             self::Withdrawal => MemberConfigCategory::Withdrawal,
-            self::MfaDisable => MemberConfigCategory::Mfa,
+            self::MfaSetup, self::MfaDisable => MemberConfigCategory::Mfa,
             self::MfaRecoveryCodes => MemberConfigCategory::RecoveryCodes,
-            self::PasskeyRemove => MemberConfigCategory::Passkey,
+            self::PasskeyAdd, self::PasskeyRemove => MemberConfigCategory::Passkey,
             self::AiToken, self::AiAccountDelete => MemberConfigCategory::Ai,
             default => null,
         };
@@ -124,9 +126,9 @@ enum ReauthPurpose: string
             self::EmailChange => route('member.config.email.edit'),
             self::PasswordChange => route('member.config.password.edit'),
             self::Withdrawal => route('member.config.withdrawal.edit'),
-            self::MfaDisable => route('member.config.mfa.edit'),
+            self::MfaSetup, self::MfaDisable => route('member.config.mfa.edit'),
             self::MfaRecoveryCodes => route('member.config.recovery-codes.edit'),
-            self::PasskeyRemove => route('member.config.passkeys.edit'),
+            self::PasskeyAdd, self::PasskeyRemove => route('member.config.passkeys.edit'),
             self::AiToken, self::AiAccountDelete => route('member.config.ai.show', ['member' => $subject]),
             default => route('member.config'),
         };
@@ -154,12 +156,24 @@ enum ReauthPurpose: string
             self::EmailChange => __('Before you change your email address, we will confirm it is you.'),
             self::PasswordChange => __('Before you change your password, we will confirm it is you.'),
             self::Withdrawal => __('Before you withdraw, we will confirm it is you.'),
+            self::MfaSetup => __('Before you set up the authenticator app, we will confirm it is you.'),
+            self::PasskeyAdd => __('Before you add a passkey, we will confirm it is you.'),
             self::AiToken => __('Before you issue an access token for :name, we will confirm it is you.', ['name' => (string) self::aiAccount($subject)?->name]),
             self::MfaDisable => __('You are removing the authenticator app.'),
             self::MfaRecoveryCodes => __('You are creating recovery codes.'),
             self::PasskeyRemove => self::passkeyLead($subject),
             self::AiAccountDelete => __('You are deleting :name. This cannot be undone.', ['name' => (string) self::aiAccount($subject)?->name]),
             default => __('Please confirm it is you.'),
+        };
+    }
+
+    /** What the check makes for the save, for the purposes whose grant is bound to it rather than to the request's subject. */
+    public function grantBinding(?string $subject): ?GrantBinding
+    {
+        return match ($this) {
+            self::PasskeyAdd => app(PasskeyRegistrationBinding::class),
+            self::MfaSetup => new MfaSetupBinding(app(EnableMemberMfa::class), $subject),
+            default => null,
         };
     }
 
@@ -192,8 +206,6 @@ enum ReauthPurpose: string
     public function window(): ?string
     {
         return match ($this) {
-            self::MfaSetup => MfaSetupReauth::class,
-            self::PasskeyAdd => PasskeyReauth::class,
             self::OAuthConsent => ConsentReauth::class,
             default => null,
         };

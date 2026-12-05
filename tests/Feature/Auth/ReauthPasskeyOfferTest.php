@@ -12,7 +12,7 @@ use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Mcp\OAuth\OAuthTestCase;
 
-/** Keyed on the files that draw ReauthFields, so a new step-up page cannot arrive without its passkey offer. */
+/** Keyed on the files that draw ReauthFields, so a new step-up page cannot arrive without its passkey offer; a page on the identity check offers it through its `reauth` state. */
 class ReauthPasskeyOfferTest extends OAuthTestCase
 {
     protected function setUp(): void
@@ -22,17 +22,17 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
         $this->setSnsSetting(SnsSettingKey::AiAccountsEnabled, true);
     }
 
-    /** @return array<string, array{0: string}> */
+    private const FIELDS_PAGES = ['auth/oauth-authorize'];
+
+    /** @return array<string, array{0: string, 1: string}> */
     public static function stepUpPages(): array
     {
-        $pages = [
-            'auth/admin-entry',
-            'auth/oauth-authorize',
-            'member/config/mfa',
-            'member/config/passkeys',
+        return [
+            'auth/admin-entry' => ['auth/admin-entry', 'reauth.passkey'],
+            'auth/oauth-authorize' => ['auth/oauth-authorize', 'auth.user.hasPasskey'],
+            'member/config/mfa' => ['member/config/mfa', 'reauth.passkey'],
+            'member/config/passkeys' => ['member/config/passkeys', 'reauth.passkey'],
         ];
-
-        return array_combine($pages, array_map(fn (string $page): array => [$page], $pages));
     }
 
     private function url(string $page, Member $viewer): string
@@ -45,20 +45,20 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
     }
 
     #[DataProvider('stepUpPages')]
-    public function test_the_page_offers_a_passkey_to_a_member_who_has_one(string $page): void
+    public function test_the_page_offers_a_passkey_to_a_member_who_has_one(string $page, string $offer): void
     {
         $viewer = $this->createAdmin();
         $this->actingAs($viewer, 'member');
 
         $this->get($this->url($page, $viewer))->assertOk()->assertInertia(fn (AssertableInertia $p) => $p
             ->component($page)
-            ->where('auth.user.hasPasskey', false));
+            ->where($offer, false));
 
         $viewer->passkeys()->create(['name' => 'phone', 'credential_id' => Str::random(20), 'credential' => []]);
 
         $this->get($this->url($page, $viewer))->assertOk()->assertInertia(fn (AssertableInertia $p) => $p
             ->component($page)
-            ->where('auth.user.hasPasskey', true));
+            ->where($offer, true));
     }
 
     public function test_every_file_that_draws_the_reauth_fields_is_a_listed_page(): void
@@ -77,6 +77,6 @@ class ReauthPasskeyOfferTest extends OAuthTestCase
         }
 
         sort($drawing);
-        $this->assertSame(array_map(fn (string $page): string => "pages/{$page}.tsx", array_keys(self::stepUpPages())), $drawing);
+        $this->assertSame(array_map(fn (string $page): string => "pages/{$page}.tsx", self::FIELDS_PAGES), $drawing);
     }
 }

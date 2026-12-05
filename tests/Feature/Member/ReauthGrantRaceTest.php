@@ -10,6 +10,7 @@ use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthLogin;
 use App\Auth\Reauth\ReauthProof;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Auth\Reauth\ReauthStale;
 use App\Features\Member\Actions\RequestEmailChange;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
@@ -175,6 +176,37 @@ class ReauthGrantRaceTest extends TestCase
     private function loginSession(): Session
     {
         return new Store('test', new ArraySessionHandler(10));
+    }
+
+    /** The second start commits after the first read the member and before it locks the row, so only the locked check sees the version move. */
+    public function test_two_set_up_starts_drawn_at_one_version_rotate_the_secret_once(): void
+    {
+        $second = null;
+        DB::beforeExecuting(function (string $sql) use (&$second): void {
+            if ($second === null && preg_match('/from `members`.*for update/is', $sql) === 1) {
+                $second = $this->onSecondConnection(fn () => $this->startSetUp(Member::findOrFail($this->member->getKey())));
+            }
+        });
+
+        try {
+            $this->startSetUp($this->member);
+            $this->fail('the start drawn at the same version rotated the secret again');
+        } catch (ReauthStale) {
+        }
+
+        $this->assertIsArray($second);
+        $fresh = $this->member->fresh();
+        $this->assertSame(1, $fresh->mfa_setup_version);
+        $this->assertSame($second['secret'], decrypt($fresh->two_factor_secret));
+    }
+
+    /** @return array<string, mixed> */
+    private function startSetUp(Member $viewer): array
+    {
+        $binding = ReauthPurpose::MfaSetup->grantBinding('0');
+        app(IssueReauthGrant::class)->withPassword($this->session, $viewer, ReauthPurpose::MfaSetup, '0', ReauthProof::password('password', false, false, null, null), $binding);
+
+        return $binding?->payload() ?? [];
     }
 
     public function test_a_save_that_rolls_back_after_its_claim_leaves_the_grant_to_the_waiting_one(): void

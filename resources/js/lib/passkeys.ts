@@ -1,8 +1,10 @@
-import { NotSupportedError, PasskeyExistsError, UserCancelledError } from '@laravel/passkeys';
+import { NotSupportedError, PasskeyError, PasskeyExistsError, Passkeys, UserCancelledError } from '@laravel/passkeys';
+import { startRegistration, type PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/browser';
+import { xsrfHeader } from './csrf.ts';
 
 // The client's defaults point at the package's own routes, which this app does not register.
 export const PASSKEY_ROUTES = {
-    register: { options: '/member/config/passkeys/options', submit: '/member/config/passkeys' },
+    register: { submit: '/member/config/passkeys' },
     login: { options: '/passkeys/login/options', submit: '/passkeys/login' },
     challenge: { options: '/login/passkey/options', submit: '/login/passkey' },
     reauth: { options: '/member/reauth/passkey/options', submit: '/member/reauth/passkey' },
@@ -42,4 +44,52 @@ export function passkeyErrorKey(error: unknown): string {
     }
 
     return 'The passkey could not be used. Please try again.';
+}
+
+/** The package client's mapping of a ceremony's rejection, for the one ceremony it cannot run here. */
+function ceremonyError(error: unknown): Error {
+    if (!(error instanceof Error)) {
+        return new PasskeyError(UNKNOWN, { cause: error });
+    }
+    switch (error.name) {
+        case 'NotAllowedError':
+            return new UserCancelledError({ cause: error });
+        case 'InvalidStateError':
+            return new PasskeyExistsError({ cause: error });
+        case 'NotSupportedError':
+            return new NotSupportedError({ cause: error });
+        default:
+            return new PasskeyError(error.message, { cause: error });
+    }
+}
+
+/**
+ * Creates the passkey the identity check's answer asked for and sends it with that check's grant; the
+ * package's `register()` would fetch options of its own (docs/internals/security.md, "Member passkeys").
+ */
+export async function registerPasskey(
+    optionsJSON: PublicKeyCredentialCreationOptionsJSON,
+    grant: string,
+    submit: string = PASSKEY_ROUTES.register.submit,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+    if (!Passkeys.isSupported()) {
+        throw new NotSupportedError();
+    }
+    let credential: unknown;
+    try {
+        credential = await startRegistration({ optionsJSON });
+    } catch (error) {
+        throw ceremonyError(error);
+    }
+    // The token in the meta tag first, as the package client reads it: Classic pages name no XSRF cookie.
+    const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+    const response = await fetch(submit, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(token ? { 'X-CSRF-TOKEN': token } : xsrfHeader()) },
+        body: JSON.stringify({ credential, reauth_grant: grant }),
+    });
+    const body: unknown = await response.json().catch(() => ({}));
+
+    return { status: response.status, body: typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {} };
 }

@@ -6,6 +6,7 @@ use App\Auth\Reauth\IssueReauthGrant;
 use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthLogin;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Auth\Reauth\ReauthStale;
 use App\Auth\Reauth\ReauthTargetGone;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Member\PasskeyProofRequest;
@@ -108,14 +109,17 @@ class ReauthPasskeyController extends Controller
             }
 
             if ($grant) {
-                $issued = $issue->withPasskey($request->session(), $viewer, $purpose, $subject, $request->credential(), $options);
+                $binding = $purpose->grantBinding($subject);
+                $issued = $issue->withPasskey($request->session(), $viewer, $purpose, $subject, $request->credential(), $options, $binding);
 
-                return response()->json(['grant' => $issued->id, 'expiresIn' => $issued->expires_at - now()->getTimestamp()], 201);
+                return response()->json(['grant' => $issued->id, 'expiresIn' => $issued->expires_at - now()->getTimestamp()] + ($binding?->payload() ?? []), 201);
             }
 
             $verify($request->credential(), $options, $viewer);
         } catch (AuthenticationException) {
             return ReauthLogin::relogin($request);
+        } catch (ReauthStale) {
+            return ReauthController::stale();
         } catch (ValidationException|WebauthnException $e) {
             SecurityLog::event('passkey.failed', [
                 'guard' => 'member',
