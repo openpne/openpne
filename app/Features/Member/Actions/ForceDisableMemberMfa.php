@@ -28,6 +28,7 @@ class ForceDisableMemberMfa
             $held = $fresh->holdsSecondFactor();
 
             ($this->disable)($fresh);
+            $fresh->forceFill(['mfa_setup_version' => (int) $fresh->mfa_setup_version + 1])->save();
             foreach ($fresh->passkeys()->lockForUpdate()->get() as $passkey) {
                 ($this->deletePasskey)($fresh, $passkey);
             }

@@ -1,7 +1,8 @@
-// Classic surface lane: the passkey ceremonies behind `[data-passkey-register]`, `[data-passkey-login]`,
+// Classic surface lane: the passkey ceremonies behind `[data-passkey-continue]`, `[data-passkey-login]`,
 // `[data-passkey-reauth]`, `[data-passkey-grant]` and `[data-passkey-act]`, which the Blade views render with their route URLs in data attributes.
 import { Passkeys, ServerError } from '@laravel/passkeys';
-import { passkeyErrorKey } from '@/lib/passkeys';
+import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/browser';
+import { passkeyErrorKey, registerPasskey } from '@/lib/passkeys';
 
 function report(button: HTMLElement, message: string): void {
     const scope = button.closest<HTMLElement>('[data-passkey-grant-row]') ?? button.parentElement;
@@ -20,21 +21,74 @@ function translate(button: HTMLElement, error: unknown): string {
     return map[key] ?? key;
 }
 
-function bindRegister(button: HTMLButtonElement): void {
-    const routes = { options: button.dataset.optionsUrl ?? '', submit: button.dataset.submitUrl ?? '' };
+/** The registration an identity check made: its options and grant are in the button, and a failed send starts from the check again. */
+function bindContinue(button: HTMLButtonElement): void {
+    const options = JSON.parse(button.dataset.options ?? '{}') as PublicKeyCredentialCreationOptionsJSON;
+    const grant = button.dataset.grant ?? '';
+    const restart = button.parentElement?.querySelector<HTMLElement>('[data-passkey-restart]');
 
     button.addEventListener('click', async () => {
         report(button, '');
         button.disabled = true;
+        let answer: Awaited<ReturnType<typeof registerPasskey>>;
         try {
-            // The server names it after where it is kept, so nothing is asked for here.
-            await Passkeys.register({ name: '', routes });
-            window.location.reload();
+            answer = await registerPasskey(options, grant);
         } catch (error) {
+            // Nothing reached the server, so the same registration can be tried again.
             report(button, translate(button, error));
             button.disabled = false;
+
+            return;
+        }
+        const { status, body } = answer;
+        // 409: an earlier send of this registration already added it; 401: the login ended.
+        if ((status >= 200 && status < 300) || status === 409 || status === 401) {
+            window.location.reload();
+
+            return;
+        }
+        const errors = body.errors as Record<string, unknown> | undefined;
+        if (status === 422 && errors?.reauth !== undefined) {
+            window.location.assign(button.dataset.restartUrl ?? '/');
+
+            return;
+        }
+        report(button, typeof body.message === 'string' && status === 422 ? body.message : translate(button, null));
+        button.hidden = true;
+        if (restart) {
+            restart.hidden = false;
         }
     });
+}
+
+/** The check page for an authenticator app set-up turns into the set-up, filled from the check's answer. */
+function showMfaSetup(button: HTMLElement, answer: Record<string, unknown>): void {
+    const panel = document.querySelector<HTMLElement>('[data-mfa-setup-panel]');
+    if (!panel || typeof answer.qrCode !== 'string' || typeof answer.secret !== 'string' || typeof answer.grant !== 'string') {
+        window.location.assign(button.dataset.nextUrl ?? '/');
+
+        return;
+    }
+    panel.querySelector<HTMLImageElement>('[data-mfa-qr]')?.setAttribute('src', answer.qrCode);
+    const secret = panel.querySelector<HTMLElement>('[data-mfa-secret]');
+    if (secret) {
+        secret.textContent = answer.secret;
+    }
+    const grant = panel.querySelector<HTMLInputElement>('[data-mfa-grant]');
+    if (grant) {
+        grant.value = answer.grant;
+    }
+    const version = panel.querySelector<HTMLInputElement>('[data-mfa-version]');
+    if (version) {
+        version.value = String(answer.version);
+    }
+    for (const sibling of panel.parentElement?.children ?? []) {
+        if (sibling !== panel && sibling instanceof HTMLElement) {
+            sibling.hidden = true;
+        }
+    }
+    panel.hidden = false;
+    panel.querySelector<HTMLInputElement>('input[name="code"]')?.focus();
 }
 
 function bindLogin(button: HTMLButtonElement): void {
@@ -89,11 +143,22 @@ function bindGrant(button: HTMLButtonElement): void {
         report(button, '');
         button.disabled = true;
         try {
-            await Passkeys.verify({ routes });
+            const answer = (await Passkeys.verify({ routes })) as unknown as Record<string, unknown>;
+            if (button.dataset.mfaSetup !== undefined) {
+                showMfaSetup(button, answer);
+
+                return;
+            }
             window.location.assign(button.dataset.nextUrl ?? '/');
         } catch (error) {
             if (error instanceof ServerError && error.status === 401) {
                 window.location.assign(button.dataset.reloginUrl ?? '/');
+
+                return;
+            }
+            // 409: the state the page was drawn from has changed; the page it returns to shows how.
+            if (error instanceof ServerError && error.status === 409) {
+                window.location.assign(button.dataset.nextUrl ?? '/');
 
                 return;
             }
@@ -143,10 +208,10 @@ function bindAct(button: HTMLButtonElement): void {
 function boot(): void {
     const supported = Passkeys.isSupported();
     // Both buttons render hidden, since a no-JS or unsupported browser must never show a dead one.
-    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-passkey-register]')) {
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-passkey-continue]')) {
         button.hidden = !supported;
         if (supported) {
-            bindRegister(button);
+            bindContinue(button);
         }
     }
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-passkey-login]')) {

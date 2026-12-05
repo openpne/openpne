@@ -1,16 +1,16 @@
-import { router, useForm } from '@inertiajs/react';
-import { usePasskeyRegister } from '@laravel/passkeys/react';
+import { router } from '@inertiajs/react';
+import { Passkeys } from '@laravel/passkeys';
+import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/browser';
 import { KeyRound, TriangleAlert } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
-import { ReauthDialog } from '@/components/reauth-dialog';
-import { REAUTH_DATA, ReauthFields } from '@/components/reauth-fields';
+import { useMemo, useRef, useState } from 'react';
+import { ReauthDialog, type ReauthGrant } from '@/components/reauth-dialog';
 import { RecoveryCodesNotice } from '@/components/recovery-codes-notice';
 import { SettingsSubpage } from '@/components/settings-subpage';
 import { Button } from '@/components/ui/button';
 import { FormActions, FormSection } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { useT } from '@/lib/i18n';
-import { PASSKEY_ROUTES, passkeyErrorKey } from '@/lib/passkeys';
+import { passkeyErrorKey, registerPasskey } from '@/lib/passkeys';
 import type { ReauthState } from '@/lib/reauth-methods';
 import { useDateFormat } from '@/lib/use-date-format';
 
@@ -26,7 +26,6 @@ interface PasskeyRow {
 
 interface Props {
     passkeys: PasskeyRow[];
-    requiresPassword: boolean;
     deviceBoundOnly: boolean;
     /** Right after the member removed a passkey while another factor and some recovery codes remain. */
     remakeRecoveryCodes: boolean;
@@ -53,82 +52,117 @@ function Explanation() {
     );
 }
 
-/** Password (+ second factor) first, so a wrong proof fails before the browser prompt. */
-function Reauth() {
-    const t = useT();
-    const form = useForm(REAUTH_DATA);
-
-    return (
-        <form
-            onSubmit={(e: FormEvent<HTMLFormElement>) => {
-                e.preventDefault();
-                form.post('/member/config/passkeys/reauth');
-            }}
-            className="space-y-4"
-        >
-            <p className="text-sm text-foreground">{t('To add a passkey, first confirm it is you.')}</p>
-            <ReauthFields
-                idPrefix="passkey_add"
-                purpose="passkey-add"
-                data={form.data}
-                errors={form.errors}
-                onChange={form.setData}
-                onResetSecondFactor={() => form.resetAndClearErrors('code', 'recovery_code')}
-                onProved={() => form.clearErrors('current_password')}
-                codeHelp={t('A passkey signs you in without this code, so adding one needs it once.')}
-            />
-            <FormActions>
-                <Button type="submit" loading={form.processing}>
-                    {t('Continue')}
-                </Button>
-            </FormActions>
-        </form>
-    );
+interface Ready {
+    grant: ReauthGrant;
+    options: PublicKeyCredentialCreationOptionsJSON;
 }
 
-function Register() {
+/** The identity check's answer carries the registration it made, which lasts two minutes. */
+function Register({ reauth }: { reauth: ReauthState }) {
     const t = useT();
+    const supported = useMemo(() => Passkeys.isSupported(), []);
+    const [dialog, setDialog] = useState<{ open: boolean; notice: string | null }>({ open: false, notice: null });
+    const [ready, setReady] = useState<Ready | null>(null);
+    const [busy, setBusy] = useState(false);
     const [failure, setFailure] = useState<string | null>(null);
-    const lapsed = t('Some time has passed since you confirmed your password. Please confirm it again.');
-    const { register, isLoading, isSupported } = usePasskeyRegister({
-        routes: PASSKEY_ROUTES.register,
-        onSuccess: () => router.reload(),
-        onError: (error) => {
-            const message = t(passkeyErrorKey(error));
-            // A lapsed window is the server's 403: re-render so the password form comes back.
-            if (message === lapsed) {
-                router.reload();
+    const continueButton = useRef<HTMLButtonElement>(null);
+
+    const create = async (attempt: Ready) => {
+        const { grant, options } = attempt;
+        if (Date.now() >= grant.expiresAt) {
+            setReady(null);
+            setDialog({ open: true, notice: t('Some time has passed, so please confirm it is you again.') });
+
+            return;
+        }
+        setBusy(true);
+        setFailure(null);
+        try {
+            const { status, body } = await registerPasskey(options, grant.id);
+            // 409: an earlier send of this registration already added it.
+            if ((status >= 200 && status < 300) || status === 409) {
+                setReady(null);
+                // The reload keeps this component, so the button is released once the list arrived.
+                router.reload({ onFinish: () => setBusy(false) });
+
                 return;
             }
-            setFailure(message);
-        },
-    });
+            if (status === 401) {
+                window.location.assign('/login');
 
-    if (!isSupported) {
+                return;
+            }
+            const message = typeof body.message === 'string' && status === 422 ? body.message : null;
+            setFailure(status === 429 ? t('Too many attempts. Please wait a moment and try again.') : (message ?? t('Something went wrong. Please try again.')));
+        } catch (error) {
+            // Nothing reached the server, so the same registration can be tried again.
+            setFailure(t(passkeyErrorKey(error)));
+            setReady(attempt);
+            setBusy(false);
+
+            return;
+        }
+        // The server refused it and the registration went with it, so adding one starts from the identity check again.
+        setReady(null);
+        setBusy(false);
+    };
+
+    if (!supported) {
         return <p className="text-sm text-muted-foreground">{t('This browser does not support passkeys.')}</p>;
     }
 
     return (
         <div className="space-y-3">
-            <FormActions>
-                <Button
-                    type="button"
-                    loading={isLoading}
-                    onClick={() => {
-                        setFailure(null);
-                        // The server names it after where it is kept, so nothing is asked for here.
-                        void register('');
-                    }}
-                >
-                    <KeyRound className="size-4" aria-hidden />
-                    {t('Create passkey')}
-                </Button>
-            </FormActions>
+            {ready === null ? (
+                <FormActions>
+                    <Button
+                        type="button"
+                        loading={busy}
+                        onClick={() => {
+                            setFailure(null);
+                            setDialog({ open: true, notice: null });
+                        }}
+                    >
+                        <KeyRound className="size-4" aria-hidden />
+                        {t('Add a passkey')}
+                    </Button>
+                </FormActions>
+            ) : (
+                <>
+                    <p className="text-sm text-foreground">{t('You confirmed it is you. Continue to create the passkey.')}</p>
+                    <FormActions>
+                        <Button ref={continueButton} type="button" loading={busy} onClick={() => void create(ready)}>
+                            <KeyRound className="size-4" aria-hidden />
+                            {t('Continue adding the passkey')}
+                        </Button>
+                    </FormActions>
+                </>
+            )}
             {failure && (
                 <p className="text-sm text-destructive" role="alert">
                     {failure}
                 </p>
             )}
+            <ReauthDialog
+                open={dialog.open}
+                onOpenChange={(open) => setDialog({ open, notice: open ? dialog.notice : null })}
+                purpose="passkey-add"
+                lead={t('Before you add a passkey, we will confirm it is you.')}
+                notice={dialog.notice}
+                state={reauth}
+                codeHelp={t('A passkey signs you in without this code, so adding one needs it once.')}
+                focusAfter={continueButton}
+                onConfirmed={(grant, reply) => {
+                    const next = { grant, options: reply.options as PublicKeyCredentialCreationOptionsJSON };
+                    setDialog({ open: false, notice: null });
+                    // A browser that still counts the press that confirmed may create it now; otherwise it takes one more press.
+                    if (navigator.userActivation?.isActive === true) {
+                        void create(next);
+                    } else {
+                        setReady(next);
+                    }
+                }}
+            />
         </div>
     );
 }
@@ -176,7 +210,7 @@ function PasskeyCard({ passkey, last, reauth }: { passkey: PasskeyRow; last: boo
     );
 }
 
-export default function ConfigPasskeys({ passkeys, requiresPassword, deviceBoundOnly, remakeRecoveryCodes, reauth }: Props) {
+export default function ConfigPasskeys({ passkeys, deviceBoundOnly, remakeRecoveryCodes, reauth }: Props) {
     const t = useT();
 
     return (
@@ -213,7 +247,7 @@ export default function ConfigPasskeys({ passkeys, requiresPassword, deviceBound
 
                 <div className="border-t border-border pt-5">
                     <FormSection title={t('Add a passkey')} headingLevel="h2">
-                        {requiresPassword ? <Reauth /> : <Register />}
+                        <Register reauth={reauth} />
                     </FormSection>
                 </div>
             </div>

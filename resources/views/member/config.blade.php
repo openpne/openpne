@@ -334,37 +334,34 @@
                 </div>
             </x-classic.parts>
             <x-classic.parts id="member_config_passkeys_add" name="form" :title="__('Add a passkey')">
-                @if ($passkeys['requiresPassword'])
-                    <p>{{ __('To add a passkey, first confirm it is you.') }}</p>
-                    <form method="POST" action="{{ route('member.config.passkeys.reauth') }}">
-                        @csrf
-                        <input type="hidden" name="_passkey_form" value="reauth">
-                        @php($reauth = ['idPrefix' => 'passkey_add', 'purpose' => 'passkey-add', 'showErrors' => old('_passkey_form', 'reauth') === 'reauth', 'codeHelp' => __('A passkey signs you in without this code, so adding one needs it once.')])
-                        <table>
-                            @include('member.partials.reauth-fields', ['part' => 'rows'] + $reauth)
-                        </table>
-                        @include('member.partials.reauth-fields', ['part' => 'recovery'] + $reauth)
-                        <div class="operation">
-                            <ul class="moreInfo button">
-                                <li><input type="submit" class="input_submit" value="{{ __('Continue') }}"></li>
-                            </ul>
-                        </div>
-                    </form>
-                @else
+                @if ($passkeys['continuation'] !== null)
+                    {{-- The identity check returned here with the registration it made; it lasts two minutes. --}}
+                    <p>{{ __('You confirmed it is you. Continue to create the passkey.') }}</p>
                     <div class="operation">
                         <ul class="moreInfo button">
                             <li>
                                 {{-- Hidden until the lane below confirms WebAuthn support. --}}
                                 <button type="button" class="input_submit"
-                                        data-passkey-register
-                                        data-options-url="{{ route('member.config.passkeys.options') }}"
+                                        data-passkey-continue
+                                        data-options="{{ json_encode($passkeys['continuation']['options']) }}"
+                                        data-grant="{{ $passkeys['continuation']['grant'] }}"
                                         data-submit-url="{{ route('member.config.passkeys.store') }}"
+                                        data-restart-url="{{ route('member.reauth.show', ['purpose' => 'passkey-add']) }}"
                                         data-messages="{{ $passkeyMessages }}"
-                                        hidden>{{ __('Create passkey') }}</button>
+                                        hidden>{{ __('Continue adding the passkey') }}</button>
+                                <a href="{{ route('member.reauth.show', ['purpose' => 'passkey-add']) }}" data-passkey-restart hidden>{{ __('Start again') }}</a>
                                 <p class="error" role="alert" data-passkey-error hidden></p>
                             </li>
                         </ul>
                     </div>
+                @else
+                    <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'passkey-add']) }}">
+                        <div class="operation">
+                            <ul class="moreInfo button">
+                                <li><input type="submit" class="input_submit" value="{{ __('Add a passkey') }}"></li>
+                            </ul>
+                        </div>
+                    </form>
                 @endif
                 <p data-passkey-unsupported hidden>{{ __('This browser does not support passkeys.') }}</p>
                 <noscript><p>{{ __('Adding a passkey needs JavaScript.') }}</p></noscript>
@@ -416,21 +413,15 @@
             @break
 
         @case(MemberConfigCategory::Mfa)
-            {{-- Authenticator app (TOTP): disabled → pending (QR + code confirm) → enabled.
-                 The password is asked once at enable (re-auth window); disabling a live factor
-                 re-asks it, cancelling an inert pending set-up does not. --}}
+            {{-- Authenticator app (TOTP): disabled → pending → enabled. The QR code is only in the answer to the identity check. --}}
             @if ($mfa['state'] === 'disabled')
                 @if ($mfa['recoveryCodesWentWithIt'])
                     @include('member.partials.recovery-codes-notice', ['message' => __('Removing the authenticator app made your recovery codes unusable as well.'), 'action' => __('Create recovery codes')])
                 @endif
                 <x-classic.parts id="member_config_mfa" name="form" :title="__('Authenticator app')">
                     <p>{{ __('Once set up, signing in with your password also asks for a code from your authenticator app.') }}</p>
-                    <p>{{ __('To continue, first confirm it is you.') }}</p>
-                    <form method="POST" action="{{ route('member.config.mfa.enable') }}">
-                        @csrf
-                        <table>
-                            @include('member.partials.reauth-fields', ['part' => 'rows', 'idPrefix' => 'mfa_enable', 'purpose' => 'mfa-setup'])
-                        </table>
+                    <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'mfa-setup']) }}">
+                        <input type="hidden" name="subject" value="{{ $mfa['version'] }}">
                         <div class="operation">
                             <ul class="moreInfo button">
                                 <li><input type="submit" class="input_submit" value="{{ __('Set up the authenticator app') }}"></li>
@@ -441,35 +432,18 @@
             @elseif ($mfa['state'] === 'pending')
                 <x-classic.parts id="member_config_mfa" name="form" :title="__('Authenticator app')">
                     <p>{{ __('Once set up, signing in with your password also asks for a code from your authenticator app.') }}</p>
-                    <p>{{ __('You need an authenticator app that generates a one-time code at login. Search your device\'s app store for "authenticator" and install one.') }}</p>
-                    <p>{{ __('Scan the following QR code with your authenticator app:') }}</p>
-                    <img src="{{ $mfa['qrCode'] }}" alt="{{ __('QR code for your authenticator app') }}" width="192" height="192">
-                    <p>{{ __('Or enter the following code manually:') }} <code>{{ $mfa['secret'] }}</code></p>
-                    <form method="POST" action="{{ route('member.config.mfa.confirm') }}">
-                        @csrf
-                        <table>
-                            <tr>
-                                <th><label for="mfa_code">{{ __('Authenticator app code') }}</label></th>
-                                <td>
-                                    <input type="text" id="mfa_code" name="code" class="input_text"
-                                           inputmode="numeric" autocomplete="one-time-code">
-                                    @error('code')<p class="error" role="alert">{{ $message }}</p>@enderror
-                                </td>
-                            </tr>
-                            @if ($mfa['requiresPassword'])
-                                @include('member.partials.reauth-fields', ['part' => 'rows', 'idPrefix' => 'mfa_confirm', 'purpose' => 'mfa-setup', 'codeBesidePasskey' => true, 'passwordHelp' => __('Some time has passed since you started, so please confirm it is you: enter your current password as well.')])
-                            @endif
-                        </table>
+                    <p>{{ __('The set-up was not finished. Start it again to show a new QR code.') }}</p>
+                    <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'mfa-setup']) }}">
+                        <input type="hidden" name="subject" value="{{ $mfa['version'] }}">
                         <div class="operation">
                             <ul class="moreInfo button">
-                                <li><input type="submit" class="input_submit" value="{{ __('Confirm') }}"></li>
+                                <li><input type="submit" class="input_submit" value="{{ __('Start the set-up again') }}"></li>
                             </ul>
                         </div>
                     </form>
-                    {{-- Cancelling clears the inert pending secret (no password: it gates nothing);
-                         setting up again issues a fresh QR. --}}
                     <form method="POST" action="{{ route('member.config.mfa.disable') }}">
                         @csrf
+                        <input type="hidden" name="version" value="{{ $mfa['version'] }}">
                         <div class="operation">
                             <ul class="moreInfo button">
                                 <li><input type="submit" class="input_submit" value="{{ __('Cancel set-up') }}"></li>
@@ -513,8 +487,8 @@
                 <x-classic.parts id="member_config_recovery_codes" name="box" :title="__('Recovery codes')">
                     <div class="body">
                         @if ($recoveryCodes['codes'] !== null)
-                            @vite('resources/js/recovery-codes-classic.ts')
-                            <div data-recovery-codes>
+                            @vite('resources/js/shown-once-classic.ts')
+                            <div data-shown-once>
                                 <p class="error">{{ __('These codes are shown only this once.') }}</p>
                                 @if ($recoveryCodes['hasTotp'] && $recoveryCodes['hasPasskey'])
                                     <p>{{ __('Save them somewhere safe now — each can be used once to sign in if you cannot use your two-factor authentication.') }}</p>

@@ -13,6 +13,7 @@ use App\Support\SnsSettingKey;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Passkeys\Passkey;
@@ -66,15 +67,14 @@ class ReauthCoverageTest extends OAuthTestCase
     private function operation(string $key, Member $member): array
     {
         // The identity check needs a login that login() named.
-        in_array($key, ['email change', 'password change', 'withdrawal', 'ai token'], true) ? $this->logInMember($member) : $this->actingAs($member, 'member');
+        in_array($key, ['mfa setup', 'passkey add', 'email change', 'password change', 'withdrawal', 'ai token'], true) ? $this->logInMember($member) : $this->actingAs($member, 'member');
         $ai = fn (): Member => Member::factory()->aiAccount($member)->create();
 
         return match ($key) {
-            'mfa enable' => ['post', '/member/config/mfa/enable', []],
-            'mfa confirm' => ['post', '/member/config/mfa/confirm', ['code' => $this->otp($member)]],
+            'mfa setup' => ['post', '/member/reauth/mfa-setup', ['subject' => (string) (int) $member->fresh()->mfa_setup_version]],
             'mfa disable' => ['post', '/member/config/mfa/disable', []],
             'recovery codes' => ['post', '/member/config/mfa/recovery-codes', []],
-            'passkey add' => ['post', '/member/config/passkeys/reauth', []],
+            'passkey add' => ['post', '/member/reauth/passkey-add', []],
             'passkey remove' => ['delete', '/member/config/passkeys/'.Passkey::forceCreate(['user_id' => $member->getKey(), 'name' => 'Test', 'credential_id' => Str::random(20), 'credential' => []])->getKey(), []],
             'password change' => ['post', '/member/reauth/password-change', []],
             'email change' => ['post', '/member/reauth/email-change', []],
@@ -106,8 +106,7 @@ class ReauthCoverageTest extends OAuthTestCase
     public static function operations(): array
     {
         return [
-            'mfa enable' => ['mfa enable', 'none'],
-            'mfa confirm' => ['mfa confirm', 'pending'],
+            'mfa setup' => ['mfa setup', 'none'],
             'mfa disable' => ['mfa disable', 'confirmed'],
             'recovery codes' => ['recovery codes', 'confirmed'],
             'passkey add' => ['passkey add', 'none'],
@@ -126,8 +125,7 @@ class ReauthCoverageTest extends OAuthTestCase
     public static function purposes(): array
     {
         $purposes = [
-            'mfa enable' => ReauthPurpose::MfaSetup,
-            'mfa confirm' => ReauthPurpose::MfaSetup,
+            'mfa setup' => ReauthPurpose::MfaSetup,
             'mfa disable' => ReauthPurpose::MfaDisable,
             'recovery codes' => ReauthPurpose::MfaRecoveryCodes,
             'passkey add' => ReauthPurpose::PasskeyAdd,
@@ -149,12 +147,12 @@ class ReauthCoverageTest extends OAuthTestCase
     {
         return array_map(
             fn (array $row): array => [$row[0]],
-            array_diff_key(self::operations(), ['mfa enable' => 0, 'mfa confirm' => 0]),
+            array_diff_key(self::operations(), ['mfa setup' => 0]),
         );
     }
 
     /**
-     * Confirming and removing TOTP need a TOTP factor, and new recovery codes on the password take a TOTP code.
+     * Removing TOTP needs a TOTP factor, and new recovery codes on the password take a TOTP code.
      *
      * @return array<string, array{string}>
      */
@@ -162,7 +160,7 @@ class ReauthCoverageTest extends OAuthTestCase
     {
         return array_map(
             fn (array $row): array => [$row[0]],
-            array_diff_key(self::operations(), ['mfa confirm' => 0, 'mfa disable' => 0, 'recovery codes' => 0]),
+            array_diff_key(self::operations(), ['mfa disable' => 0, 'recovery codes' => 0]),
         );
     }
 
@@ -192,7 +190,14 @@ class ReauthCoverageTest extends OAuthTestCase
             $key === 'passkey remove' => ['recovery_code' => $this->recoveryCodes($member)[0]],
             default => [],
         };
-        $this->{$method}($uri, $form + $proof)->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertPassed($key, $this->{$method}($uri, $form + $proof));
+    }
+
+    /** The set-up's check answers with the set-up itself, where every other operation moves on. */
+    private function assertPassed(string $key, TestResponse $response): void
+    {
+        $response->assertSessionHasNoErrors();
+        $key === 'mfa setup' ? $response->assertOk() : $response->assertRedirect();
     }
 
     #[DataProvider('passkeyHolderOperations')]
@@ -209,7 +214,7 @@ class ReauthCoverageTest extends OAuthTestCase
         $this->{$method}($uri, $form + ['current_password' => 'password', 'recovery_code' => 'aaaaa-bbbbb'])->assertSessionHasErrors('recovery_code');
 
         [$method, $uri, $form] = $this->operation($key, $member);
-        $this->{$method}($uri, $form + ['current_password' => 'password', 'recovery_code' => $codes[0]])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertPassed($key, $this->{$method}($uri, $form + ['current_password' => 'password', 'recovery_code' => $codes[0]]));
         $this->assertNotContains($codes[0], $member->fresh()->recoveryCodes());
     }
 
@@ -299,13 +304,15 @@ class ReauthCoverageTest extends OAuthTestCase
     #[DataProvider('windowedOperations')]
     public function test_one_window_opens_no_other_operation(string $key, string $window): void
     {
+        // The identity checks share one route limiter, which this many refusals in a row would meet first.
+        $this->withoutMiddleware(ThrottleRequests::class);
         $member = $this->member('none');
 
         [$method, $uri, $form] = $this->operation($key, $member);
         $this->{$method}($uri, $form + ['current_password' => 'password'])->assertSessionHasNoErrors();
 
         foreach (array_keys(self::operations()) as $other) {
-            if ($other === $key || in_array($other, ['mfa confirm', 'mfa disable', 'recovery codes'], true)) {
+            if ($other === $key || in_array($other, ['mfa disable', 'recovery codes'], true)) {
                 continue;
             }
             [$method, $uri, $form] = $this->operation($other, $member);

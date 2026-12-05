@@ -42,7 +42,6 @@ class ClassicOnlyCoverageTest extends TestCase
         'group.talk.mention_candidates', 'group.talk.rows',
         'message.chat.recipients',
         'message.chat.withdrawn.messages',
-        'member.config.passkeys.options',
         'member.reauth.passkey.options',
     ];
 

@@ -15,10 +15,12 @@ use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
+use Tests\Concerns\ActsAsAdmin;
 use Tests\TestCase;
 
 class MemberReauthSessionRotationTest extends TestCase
 {
+    use ActsAsAdmin;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -70,24 +72,24 @@ class MemberReauthSessionRotationTest extends TestCase
     public function test_a_verified_proof_moves_the_session_to_a_new_id_keeping_the_csrf_token(string $proof): void
     {
         $member = match ($proof) {
-            'password alone' => Member::factory()->create(),
-            'password and totp code', 'password and recovery code beside totp', 'proof verified inside the action' => $this->withTotp(Member::factory()->create()),
-            'password and recovery code beside a passkey', 'passkey' => $this->withPasskey(Member::factory()->create()),
+            'password alone' => $this->createAdmin(),
+            'password and totp code', 'password and recovery code beside totp', 'proof verified inside the action' => $this->withTotp($this->createAdmin()),
+            'password and recovery code beside a passkey', 'passkey' => $this->withPasskey($this->createAdmin()),
         };
         $this->actingAs($member)->get('/member/config')->assertOk();
         $token = session()->token();
         $before = $this->pinSession();
 
         $response = match ($proof) {
-            'password alone' => $this->post('/member/config/passkeys/reauth', ['current_password' => 'password']),
-            'password and totp code' => $this->post('/member/config/passkeys/reauth', ['current_password' => 'password', 'code' => $this->otp($member)]),
-            'password and recovery code beside totp', 'password and recovery code beside a passkey' => $this->post('/member/config/passkeys/reauth', [
+            'password alone' => $this->post(route('member.admin_entry.store'), ['current_password' => 'password']),
+            'password and totp code' => $this->post(route('member.admin_entry.store'), ['current_password' => 'password', 'code' => $this->otp($member)]),
+            'password and recovery code beside totp', 'password and recovery code beside a passkey' => $this->post(route('member.admin_entry.store'), [
                 'current_password' => 'password', 'recovery_code' => $member->recoveryCodes()[0],
             ]),
             'passkey' => (function () use ($member) {
-                PasskeyProof::issue(app('session.store'), $member, ReauthPurpose::PasskeyAdd);
+                PasskeyProof::issue(app('session.store'), $member, ReauthPurpose::AdminEntry);
 
-                return $this->post('/member/config/passkeys/reauth');
+                return $this->post(route('member.admin_entry.store'));
             })(),
             'proof verified inside the action' => $this->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => $this->otp($member)]),
         };
@@ -99,7 +101,7 @@ class MemberReauthSessionRotationTest extends TestCase
 
     public function test_a_failed_proof_keeps_the_session_id(): void
     {
-        $member = $this->withTotp(Member::factory()->create());
+        $member = $this->withTotp($this->createAdmin());
         $before = $this->pinSession();
 
         foreach ([
@@ -107,18 +109,18 @@ class MemberReauthSessionRotationTest extends TestCase
             ['current_password' => 'password', 'code' => '000000'],
             ['current_password' => 'password', 'recovery_code' => 'aaaaa-bbbbb'],
         ] as $proof) {
-            $this->actingAs($member)->post('/member/config/passkeys/reauth', $proof)->assertSessionHasErrors();
+            $this->actingAs($member)->post(route('member.admin_entry.store'), $proof)->assertSessionHasErrors();
             $this->assertSame($before, session()->getId());
         }
     }
 
-    public function test_a_request_the_window_let_through_without_a_proof_keeps_the_session_id(): void
+    public function test_a_request_that_claims_a_grant_keeps_the_session_id(): void
     {
         $member = Member::factory()->create();
-        $this->actingAs($member)->post('/member/config/mfa/enable', ['current_password' => 'password'])->assertSessionHasNoErrors();
+        $grant = $this->logInMember($member)->postJson('/member/reauth/mfa-setup', ['current_password' => 'password', 'subject' => '0'])->assertCreated()->json('grant');
         $before = $this->pinSession();
 
-        $this->post('/member/config/mfa/confirm', ['code' => $this->otp($member)])->assertSessionHasNoErrors();
+        $this->post('/member/config/mfa/confirm', ['code' => $this->otp($member), 'reauth_grant' => $grant])->assertSessionHasNoErrors();
 
         $this->assertNotNull($member->fresh()->two_factor_confirmed_at);
         $this->assertSame($before, session()->getId());
@@ -165,13 +167,13 @@ class MemberReauthSessionRotationTest extends TestCase
     public function test_on_the_database_driver_the_move_deletes_the_old_id(): void
     {
         config(['session.driver' => 'database']);
-        $member = Member::factory()->create();
+        $member = $this->createAdmin();
         $before = Str::random(40);
         DB::table('sessions')->insert(['id' => $before, 'user_id' => $member->getKey(), 'payload' => base64_encode(serialize([])), 'last_activity' => time()]);
 
         $this->actingAs($member)
             ->withCookie(config('session.cookie'), $before)
-            ->post('/member/config/passkeys/reauth', ['current_password' => 'password'])
+            ->post(route('member.admin_entry.store'), ['current_password' => 'password'])
             ->assertSessionHasNoErrors();
 
         $this->assertNotSame($before, session()->getId());

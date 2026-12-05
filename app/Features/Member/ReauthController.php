@@ -7,11 +7,13 @@ use App\Auth\Reauth\ReauthCodeBudget;
 use App\Auth\Reauth\ReauthLogin;
 use App\Auth\Reauth\ReauthMethods;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Auth\Reauth\ReauthStale;
 use App\Auth\Reauth\ReauthTargetGone;
 use App\Compat\RouteParityRegistry;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Member\ReauthConfirmRequest;
+use App\Models\Member;
 use App\Support\SurfaceResolver;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\JsonResponse;
@@ -20,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Inertia\Response as InertiaResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /** See docs/internals/security.md, "Member re-authentication" and "Grants". */
@@ -59,7 +62,10 @@ class ReauthController extends Controller
                 ? __('New recovery codes need an authenticator app code, which is paused after too many wrong ones. Try again tomorrow.')
                 : __('Authenticator app codes are paused after too many wrong ones, and no recovery codes are left.')),
             'layout' => $purpose->configCategory() !== null ? RouteParityRegistry::layout('member.config') : null,
-            'alternatives' => array_values(array_diff($usable, [$method])),
+            'alternatives' => array_map(
+                fn (string $other) => ['method' => $other, 'url' => route('member.reauth.show', ['purpose' => $purpose->value, 'method' => $other, 'subject' => $subject, 'from' => $from])],
+                array_values(array_diff($usable, [$method])),
+            ),
             'back' => $purpose->classicReturnUrl($subject),
             'operation' => $purpose->operation($subject),
             'codeBesidePasskey' => $purpose === ReauthPurpose::MfaRecoveryCodes && $state['totp'],
@@ -68,28 +74,46 @@ class ReauthController extends Controller
         ]);
     }
 
-    public function store(ReauthConfirmRequest $request, ReauthPurpose $purpose, IssueReauthGrant $issue, ReauthCodeBudget $budget): JsonResponse|RedirectResponse
+    public function store(ReauthConfirmRequest $request, ReauthPurpose $purpose, IssueReauthGrant $issue, ReauthCodeBudget $budget): Response
     {
         $viewer = $this->viewer();
         $proof = $request->proof();
+        $binding = $purpose->grantBinding($request->subject());
 
         try {
+            // Unlocked, ahead of the budget, so a stale start brings no pause closer; the locked check decides.
+            $binding?->check(Member::findOrFail($viewer->getKey()));
+
             // After the password rule passed and before the transaction, so a wrong password costs no code attempt.
             if ($proof->comparesCode()) {
                 $budget->reserve($viewer, $request->session());
             }
 
-            $grant = $issue->withPassword($request->session(), $viewer, $purpose, $request->subject(), $proof);
+            $grant = $issue->withPassword($request->session(), $viewer, $purpose, $request->subject(), $proof, $binding);
         } catch (AuthenticationException) {
             return ReauthLogin::relogin($request);
+        } catch (ReauthStale) {
+            return $request->expectsJson() ? self::stale() : redirect()->to($purpose->classicReturnUrl());
         } catch (ValidationException $e) {
             throw $e->redirectTo($request->failureUrl());
         }
 
+        $made = $binding?->payload() ?? [];
         if ($request->expectsJson()) {
-            return response()->json(['grant' => $grant->id, 'expiresIn' => $grant->expires_at - now()->getTimestamp()], 201);
+            return response()->json(['grant' => $grant->id, 'expiresIn' => $grant->expires_at - now()->getTimestamp()] + $made, 201);
+        }
+
+        if ($purpose === ReauthPurpose::MfaSetup) {
+            /** @var array{qrCode: string, secret: string, version: int} $made */
+            return MfaSetupPage::classic($made, $grant->id);
         }
 
         return redirect()->to($purpose->classicReturnUrl($request->subject()));
+    }
+
+    /** The page drew a state that has since changed, which it reloads to show. */
+    public static function stale(): JsonResponse
+    {
+        return response()->json(['reason' => 'stale'], 409);
     }
 }

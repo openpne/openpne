@@ -2,12 +2,15 @@
 
 namespace App\Features\Member\Serializers;
 
+use App\Auth\Reauth\PasskeyRegistrationBinding;
+use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthMethods;
-use App\Features\Member\PasskeyReauth;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Features\Member\RecoveryCodesPage;
 use App\Models\Member;
 use Illuminate\Contracts\Session\Session;
 use Laravel\Passkeys\Passkey;
+use Laravel\Passkeys\Support\WebAuthn;
 
 class MemberPasskeySerializer
 {
@@ -25,11 +28,23 @@ class MemberPasskeySerializer
                 'createdAt' => $passkey->created_at?->toIso8601String(),
                 'lastUsedAt' => $passkey->last_used_at?->toIso8601String(),
             ])->all(),
-            'requiresPassword' => ! PasskeyReauth::isFresh($session),
             'deviceBoundOnly' => $passkeys->isNotEmpty() && $passkeys->every(fn (Passkey $passkey): bool => ! self::canSync($passkey)),
             'remakeRecoveryCodes' => RecoveryCodesPage::notice($session) === 'remake',
             'reauth' => ReauthMethods::of($member),
         ];
+    }
+
+    /**
+     * The registration a Classic check returned to, while its grant can still be claimed.
+     *
+     * @return array{grant: string, options: array<string, mixed>}|null
+     */
+    public static function continuation(Member $member, Session $session): ?array
+    {
+        $options = PasskeyRegistrationBinding::held($session);
+        $grant = $options === null ? null : ReauthGrants::pending($session, $member, ReauthPurpose::PasskeyAdd, PasskeyRegistrationBinding::subject($options));
+
+        return $grant === null || $options === null ? null : ['grant' => $grant->id, 'options' => WebAuthn::toBrowserArray($options)];
     }
 
     /** The WebAuthn backup-state flag as last seen from the authenticator (registration or a later assertion). */

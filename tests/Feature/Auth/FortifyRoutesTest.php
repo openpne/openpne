@@ -101,7 +101,6 @@ class FortifyRoutesTest extends TestCase
         // Separate from pinnedRoutes(), whose rows assume the pre-login shape; the GET render is asserted
         // unthrottled because a refresh must not spend the budget.
         foreach ([
-            'member.config.mfa.enable',
             'member.config.mfa.confirm',
             'member.config.mfa.disable',
             'member.config.mfa.recovery',
@@ -116,10 +115,9 @@ class FortifyRoutesTest extends TestCase
         $this->assertNotContains('throttle:mfa-manage', $edit->gatherMiddleware(), 'the GET render must not be throttled');
     }
 
-    public function test_the_passkey_mutations_are_throttled_but_the_render_and_challenge_are_not(): void
+    public function test_the_passkey_mutations_are_throttled_but_the_render_is_not(): void
     {
         foreach ([
-            'member.config.passkeys.reauth',
             'member.config.passkeys.store',
             'member.config.passkeys.destroy',
         ] as $name) {
@@ -128,12 +126,9 @@ class FortifyRoutesTest extends TestCase
             $this->assertContains('throttle:passkey-manage', $route->gatherMiddleware(), "route [{$name}] lost throttle:passkey-manage");
         }
 
-        // The challenge GET is exempt too: a cancelled browser prompt refetches it.
-        foreach (['member.config.passkeys.edit', 'member.config.passkeys.options'] as $name) {
-            $route = Route::getRoutes()->getByName($name);
-            $this->assertInstanceOf(RoutingRoute::class, $route, "route [{$name}] is not registered");
-            $this->assertNotContains('throttle:passkey-manage', $route->gatherMiddleware(), "route [{$name}] must not be throttled");
-        }
+        $edit = Route::getRoutes()->getByName('member.config.passkeys.edit');
+        $this->assertInstanceOf(RoutingRoute::class, $edit, 'route [member.config.passkeys.edit] is not registered');
+        $this->assertNotContains('throttle:passkey-manage', $edit->gatherMiddleware(), 'the GET render must not be throttled');
     }
 
     public function test_the_packages_passkey_management_endpoints_are_not_registered(): void

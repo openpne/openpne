@@ -82,11 +82,11 @@ class RouteParityLayoutTest extends TestCase
         sort($found);
 
         // Adding a view here is the prompt to declare A or B in the matching RouteParity::layouts(),
-        // or to pass $layout where the sidemenu depends on the request (member/reauth), since the
-        // skin floats #Left only under those.
+        // or to pass $layout where the view is rendered off its route (member/reauth, member/mfa-setup),
+        // since the skin floats #Left only under those.
         $this->assertSame([
             'block/list', 'diary/edit', 'diary/list', 'diary/new', 'diary/show', 'group/show',
-            'member/ai-account', 'member/config', 'member/reauth', 'message/list', 'message/show',
+            'member/ai-account', 'member/config', 'member/mfa-setup', 'member/reauth', 'message/list', 'message/show',
         ], $found);
     }
 }

@@ -2,14 +2,13 @@
 
 namespace App\Features\Member;
 
+use App\Auth\Reauth\ReauthGrantRefused;
 use App\Features\Member\Actions\ConfirmMemberMfa;
 use App\Features\Member\Actions\DisableMemberMfa;
-use App\Features\Member\Actions\EnableMemberMfa;
 use App\Features\Member\Serializers\MemberMfaSerializer;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Member\ConfirmMfaRequest;
 use App\Http\Requests\Member\DisableMfaRequest;
-use App\Http\Requests\Member\MfaManagementRequest;
 use App\Notifications\Member\MfaDisabledNotification;
 use App\Notifications\Member\MfaEnabledNotification;
 use App\Support\SecurityLog;
@@ -19,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /** See docs/internals/security.md, "Member two-factor authentication". */
 class MemberMfaController extends Controller
@@ -28,32 +28,24 @@ class MemberMfaController extends Controller
         return Inertia::render('member/config/mfa', MemberMfaSerializer::state($this->viewer(), $request->session()));
     }
 
-    public function enable(MfaManagementRequest $request, EnableMemberMfa $enable): RedirectResponse
-    {
-        $enable($this->viewer());
-
-        return $this->mfaRedirect($request);
-    }
-
-    public function confirm(ConfirmMfaRequest $request, ConfirmMemberMfa $confirm): RedirectResponse
+    public function confirm(ConfirmMfaRequest $request, ConfirmMemberMfa $confirm): Response
     {
         $viewer = $this->viewer();
 
         try {
-            $fingerprint = $confirm($viewer, (string) $request->validated('code'), $request->session());
-        } catch (ValidationException $e) {
-            // Fortify raises the code failure in its `confirmTwoFactorAuthentication` bag; the
-            // Action's own mismatch is already default-bag and passes through unchanged.
-            if ($e->errorBag !== 'confirmTwoFactorAuthentication') {
-                throw $e;
+            $fingerprint = $confirm($viewer, (string) $request->validated('code'), $request->session(), $request->reauthGrant());
+        } catch (ReauthGrantRefused) {
+            throw $request->reauthAgain();
+        } catch (MfaSetupCodeRejected $e) {
+            $error = __('The authenticator app code is incorrect.');
+
+            // Modern still shows the set-up it was answered with; Classic shows it again, never from a GET.
+            if (SurfaceResolver::resolve($request, 'member') !== SurfaceResolver::CLASSIC) {
+                throw ValidationException::withMessages(['code' => $error]);
             }
 
-            throw ValidationException::withMessages([
-                'code' => __('The authenticator app code is incorrect.'),
-            ]);
+            return MfaSetupPage::classic($e->setup, $request->reauthGrant(), $error);
         }
-
-        MfaSetupReauth::clear($request->session());
 
         $moves = $fingerprint !== null || $viewer->recoveryCodes() === [];
         if ($fingerprint !== null) {
@@ -76,9 +68,8 @@ class MemberMfaController extends Controller
     {
         $viewer = $this->viewer();
 
-        $wasEnabled = $disable($viewer, $request->reauthProof(), $request->session());
-
-        MfaSetupReauth::clear($request->session());
+        $version = $request->input('version');
+        $wasEnabled = $disable($viewer, $request->reauthProof(), $request->session(), is_string($version) ? $version : null);
 
         if (! $wasEnabled) {
             return $this->mfaRedirect($request);

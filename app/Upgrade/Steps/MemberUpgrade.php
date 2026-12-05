@@ -43,7 +43,7 @@ class MemberUpgrade extends UpgradeStep
         // and the rest are OpenPNE 4-native (no migrated member is an AI account, an administrator or mid-withdrawal).
         return ['email_verified_at', 'password_scheme', 'remember_token',
             'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at',
-            'avatar_color', 'owner_member_id', 'admin_granted_at', 'admin_generation', 'session_generation', 'withdrawal_started_at'];
+            'avatar_color', 'owner_member_id', 'admin_granted_at', 'admin_generation', 'session_generation', 'mfa_setup_version', 'withdrawal_started_at'];
     }
 
     /** NULL is a member who never saved the choice; the page offered only these two tiers (docs/internals/member-profile.md, "Profile page audience"). */

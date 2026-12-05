@@ -2,26 +2,34 @@
 
 namespace App\Http\Requests\Member;
 
-use App\Features\Member\PasskeyReauth;
+use App\Auth\Reauth\ReauthPurpose;
+use App\Http\Requests\Concerns\ClaimsReauthGrant;
 use App\Http\Requests\Concerns\LimitsCredentialLength;
 use App\Http\Requests\Concerns\RewordsUnreadableCredential;
 use App\Models\Member;
-use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Validation\ValidationException;
 use Laravel\Passkeys\Http\Requests\PasskeyRegistrationRequest;
 
 class PasskeyStoreRequest extends PasskeyRegistrationRequest
 {
+    use ClaimsReauthGrant;
     use LimitsCredentialLength;
     use RewordsUnreadableCredential;
 
     public function authorize(): bool
     {
-        return $this->user() instanceof Member && PasskeyReauth::isFresh($this->session());
+        return $this->user() instanceof Member;
     }
 
-    protected function failedAuthorization(): void
+    public function reauthPurpose(): ReauthPurpose
     {
-        throw new AuthorizationException(__('Some time has passed since you confirmed your password. Please confirm it again.'));
+        return ReauthPurpose::PasskeyAdd;
+    }
+
+    /** Sent by script on both surfaces, which start the check again themselves. */
+    public function reauthAgain(): ValidationException
+    {
+        return ValidationException::withMessages(['reauth' => self::reauthAgainMessage()]);
     }
 
     /**

@@ -57,10 +57,18 @@ IPs. The GET is unthrottled so a refresh cannot burn the budget.
 without this app's re-authentication and revocation contract:
 
 - **Re-authentication is per flow** ([Member re-authentication](#member-re-authentication)).
-  Set-up runs across several requests, so enabling opens a short window (`MfaSetupReauth`);
-  confirming inside it needs only the pending factor's code. Disabling a live factor and
-  regenerating recovery codes ask every time, in the identity check that runs them. Cancelling an inert pending set-up demands
-  nothing, since it gates nothing, and so must change nothing else either.
+  Set-up starts at the identity check, whose grant is bound to the secret it rotates in
+  (`MfaSetupBinding`); the confirm spends that grant with the pending factor's code. Disabling a
+  live factor and regenerating recovery codes ask every time, in the identity check that runs them.
+  Cancelling an inert pending set-up demands nothing, since it gates nothing, and so must change
+  nothing else either.
+- **The secret is shown once**, in the answer to the check (and on Classic in the page a wrong code
+  re-renders against the same grant), never in a GET; those answers are `no-store`, and both surfaces
+  wipe it as they do recovery codes. A set-up left unconfirmed shows no QR again: starting over
+  rotates the secret.
+- **`members.mfa_setup_version` counts set-ups**: every start, cancel and disable, an
+  administrator's included, moves it. The check and a cancel name the version their page was drawn
+  at, so a page from before another tab's change starts or cancels nothing (`ReauthStale`).
 - **State is re-derived, and mutated, under a row lock.** Each state-dependent action re-reads the
   member `FOR UPDATE` inside its transaction, re-checks the state the FormRequest validated against
   (decided on a snapshot taken before the controller), and hands that locked row to the Fortify
@@ -97,9 +105,8 @@ password or address or signs in as them: the member resource has only its list p
 actions `MemberResourceTest` pins. Adding any of those would make removal a direct takeover, as
 would delivering a second factor or a one-time access code to the administrator.
 
-Accepted residual: a pending set-up's QR is visible to whoever holds the member's session, and
-inside the enable window it could be confirmed without the password; until confirmed it gates
-nothing, and restarting set-up mints a fresh secret.
+Accepted residual: whoever has the member's screen while a set-up is shown can confirm it within
+its grant's ten minutes.
 
 There is no site-wide setting that requires a second factor: it is the member's choice.
 
@@ -142,10 +149,10 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
   included, while validating the request, before any challenge is checked; on sign-in, before the
   visitor is anyone. `App\Http\Requests\Concerns\LimitsCredentialLength` refuses each decoded field
   past a length no authenticator approaches (`PasskeyCredentialLengthSeamTest`).
-- **Adding one is a step-up** with a window of its own (`App\Features\Member\PasskeyReauth`). Two
-  stores racing inside the window before either clears it are bounded by the per-member throttle,
-  not prevented. Accepted residual: a walked-up session inside the window can register one passkey
-  without the password.
+- **Adding one starts at the identity check**, whose grant names the registration challenge the
+  check made (`PasskeyRegistrationBinding`), so the store spends it with a credential answering that
+  challenge, and options no check made register nothing. The grant lasts two minutes; a browser
+  prompt dismissed before anything was sent leaves it for another try.
 - **Nothing asks the member to name one.** `RegisterMemberPasskey` names the row after where the
   passkey is kept, read from the credential's AAGUID, and drops a name the client posted; when the
   AAGUID is withheld or unknown the name stays empty and the screen calls that one "passkey".
@@ -193,9 +200,9 @@ path and the member password rule and a raw password check out of every other fi
 - **A password that was sent is always the path taken**, so a passkey proof never excuses a wrong
   one and is left unspent.
 - **A proof serves one purpose.** Each request names a `ReauthPurpose`, which either asks every time
-  or opens its own `ReauthWindow`; no window opens another operation (confirming a two-factor
-  set-up must not also mint a credential). Only a verified proof that was asked for stamps a window,
-  so a `current_password` sent inside a fresh window does not push its end back.
+  or opens its own `ReauthWindow`; no window opens another operation. Only a verified proof that was
+  asked for stamps a window, so a `current_password` sent inside a fresh window does not push its
+  end back.
 - **Ordering is structural.** The validation rules check the password and only the *presence* of
   the second factor, whose value is checked after every rule passed, so a wrong password never
   marks a TOTP code used in Fortify's replay cache nor spends a recovery code.
@@ -208,9 +215,9 @@ path and the member password rule and a raw password check out of every other fi
 - **A TOTP code is verified once per request**, since the replay cache refuses a second check. An
   operation that changes the factor itself, or acts on one target, verifies the proof inside the
   lock it mutates under; every other operation is verified by the seam before its controller runs.
-- **Starting a TOTP set-up, or confirming one after its window lapsed, asks for the second factor
-  too**, or a passkey holder's session and password alone would add a factor. The code a
-  confirmation sends is the pending factor's own and never counts as the step-up's.
+- **Starting a TOTP set-up asks for the second factor too**, or a passkey holder's session and
+  password alone would add a factor. The code a confirmation sends is the pending factor's own and
+  never counts as the check's.
 - **A verified proof moves the session to a new id** once its transaction commits, keeping the
   contents and the CSRF token so the member's other open tabs still submit (ASVS 5.0.0, 7.2.4). A
   failed proof, a rolled-back one and a request asked for nothing keep the id. With JavaScript on,
@@ -238,6 +245,11 @@ transaction.
   withdrawal's write is its start, so a purge failing after it does not), and two
   parallel saves serialise on the member row (on SQLite, on the repo's immediate transactions), so
   the second's update matches no row.
+- **A purpose may bind its grant to what the check makes** (`ReauthPurpose::grantBinding()`). Under
+  the same lock, before the proof is verified, the binding refuses a check whose page was drawn for
+  an earlier state (`ReauthStale`: 409 to a script, the page it came from on Classic); after it, the
+  binding writes what the purpose makes and names it as the grant's subject, and the answer carries
+  it.
 - **Factors** are a keyed HMAC over the password hash, the confirmed TOTP secret and its
   confirmation time, and the passkey ids read with a locking read, so a change of password, TOTP or
   passkeys between the check and the save refuses the grant. A secret still being set up and the

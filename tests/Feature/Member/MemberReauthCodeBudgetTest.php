@@ -24,7 +24,7 @@ class MemberReauthCodeBudgetTest extends TestCase
     use CapturesSecurityLog;
     use RefreshDatabase;
 
-    private const URI = '/member/config/passkeys/reauth';
+    private const URI = '/member/reauth/email-change';
 
     private Member $member;
 

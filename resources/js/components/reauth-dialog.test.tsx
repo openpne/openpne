@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { ServerError } from '@laravel/passkeys';
 import { useRef, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { ReauthDialog } from './reauth-dialog';
+import { ReauthDialog, ReauthPanel } from './reauth-dialog';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 import type { ReauthState } from '@/lib/reauth-methods';
@@ -164,7 +165,27 @@ test('the passkey is asked for this purpose through the identity-check routes', 
     });
 
     expect(asked).toMatchObject({ routes: { options: '/member/reauth/passkey/options?purpose=email-change', submit: '/member/reauth/passkey' } });
-    expect(onConfirmed).toHaveBeenCalledWith(expect.objectContaining({ id: 'g2' }));
+    // The whole answer goes along, since a check that makes something hands it over there.
+    expect(onConfirmed).toHaveBeenCalledWith(expect.objectContaining({ id: 'g2' }), { grant: 'g2', expiresIn: 600 });
+});
+
+test.each(['password', 'passkey'])('a check the page was drawn too early for reloads it instead of confirming (%s)', async (how) => {
+    fetchMock.mockResolvedValue(reply(409, { reason: 'stale' }));
+    env.verify = async () => {
+        throw new ServerError('', 409);
+    };
+    const onConfirmed = open(how === 'password' ? PASSWORD_ONLY : EVERYTHING);
+
+    if (how === 'password') {
+        await submitPassword();
+    } else {
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Confirm with a passkey' }));
+        });
+    }
+
+    expect(inertia.reload).toHaveBeenCalledTimes(1);
+    expect(onConfirmed).not.toHaveBeenCalled();
 });
 
 function Opener() {
@@ -431,4 +452,25 @@ test.each(['closed', 'left'])('a passkey that confirms after the dialog was %s s
     await act(async () => finish({ purpose: 'passkey-remove' }));
 
     expect(inertia.visit).not.toHaveBeenCalled();
+});
+
+test('a native operation opens on the method it came back with and sends that method along', () => {
+    renderWithProviders(
+        <ReauthPanel
+            purpose="admin-entry"
+            state={{ ...PASSWORD_ONLY, totp: true, recoveryCodes: true }}
+            opening={{ current: 0 }}
+            initialMethod="recovery"
+            initialErrors={{ recovery_code: 'The recovery code was invalid.' }}
+            action={{ url: '/member/admin-entry', method: 'post', native: { csrfToken: 'tok', fields: { again: '1' } } }}
+        />,
+    );
+    expect(screen.getByText('The recovery code was invalid.')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } });
+    fireEvent.change(screen.getByLabelText('Recovery code'), { target: { value: 'aaaaa-bbbbb' } });
+
+    const form = screen.getByLabelText('Password').closest('form')!;
+    expect(form.getAttribute('action')).toBe('/member/admin-entry');
+    expect(Object.fromEntries(new FormData(form))).toEqual({ _token: 'tok', again: '1', current_password: 'secret', recovery_code: 'aaaaa-bbbbb', method: 'recovery' });
 });

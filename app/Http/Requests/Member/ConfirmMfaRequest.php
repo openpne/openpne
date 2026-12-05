@@ -3,17 +3,14 @@
 namespace App\Http\Requests\Member;
 
 use App\Auth\Reauth\ReauthPurpose;
-use App\Auth\Reauth\RequiresReauth;
+use App\Http\Requests\Concerns\ClaimsReauthGrant;
 use App\Models\Member;
 use Illuminate\Foundation\Http\FormRequest;
 
-/**
- * `code` here is the pending factor's own code, proving the authenticator was set up; the step-up
- * is asked again only once the set-up window has lapsed.
- */
+/** `code` here is the pending factor's own code, proving the authenticator was set up. */
 class ConfirmMfaRequest extends FormRequest
 {
-    use RequiresReauth;
+    use ClaimsReauthGrant;
 
     public function authorize(): bool
     {
@@ -25,9 +22,21 @@ class ConfirmMfaRequest extends FormRequest
         return ReauthPurpose::MfaSetup;
     }
 
-    /** @return array<string, mixed> */
+    /** The check starts the set-up again from the version the member's row holds now. */
+    public function reauthSubject(): ?string
+    {
+        $member = $this->user();
+
+        return $member instanceof Member ? (string) (int) $member->mfa_setup_version : null;
+    }
+
+    /**
+     * A missing code is a wrong one, which shows the set-up again rather than returning to a page without it.
+     *
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
-        return ['code' => ['required', 'string']] + $this->reauthRules();
+        return ['code' => ['nullable', 'string']];
     }
 }

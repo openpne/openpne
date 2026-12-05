@@ -83,9 +83,9 @@ class SecurityChangeNotificationTest extends TestCase
     {
         Notification::fake();
         $member = Member::factory()->create();
-        $this->actingAs($member)->post('/member/config/mfa/enable', ['current_password' => 'password']);
+        $grant = $this->logInMember($member)->postJson('/member/reauth/mfa-setup', ['current_password' => 'password', 'subject' => '0'])->assertCreated()->json('grant');
 
-        $this->post('/member/config/mfa/confirm', ['code' => $this->currentOtp($member->fresh())]);
+        $this->post('/member/config/mfa/confirm', ['code' => $this->currentOtp($member->fresh()), 'reauth_grant' => $grant]);
 
         Notification::assertSentTo($member, MfaEnabledNotification::class);
         $this->assertSame((string) $member->getKey(), $this->assertOneSecurityEvent('mfa.enabled')['member_id']);
@@ -127,10 +127,8 @@ class SecurityChangeNotificationTest extends TestCase
         $member = Member::factory()->create();
         $authenticator = FakeAuthenticator::forApp();
 
-        $this->actingAs($member)->post('/member/config/passkeys/reauth', ['current_password' => 'password']);
-        $options = $this->actingAs($member)->getJson('/member/config/passkeys/options')->json('options');
-        $this->actingAs($member)
-            ->postJson('/member/config/passkeys', ['name' => 'phone', 'credential' => $authenticator->attest($options)])
+        $reply = $this->logInMember($member)->postJson('/member/reauth/passkey-add', ['current_password' => 'password'])->assertCreated();
+        $this->postJson('/member/config/passkeys', ['name' => 'phone', 'credential' => $authenticator->attest((array) $reply->json('options')), 'reauth_grant' => $reply->json('grant')])
             ->assertOk();
 
         Notification::assertSentTo($member, PasskeyRegisteredNotification::class, fn ($n, array $channels) => $channels === ['mail']);

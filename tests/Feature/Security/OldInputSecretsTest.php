@@ -5,6 +5,7 @@ namespace Tests\Feature\Security;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Password;
+use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Tests\TestCase;
 
 class OldInputSecretsTest extends TestCase
@@ -14,13 +15,15 @@ class OldInputSecretsTest extends TestCase
     public function test_a_step_up_that_fails_on_the_password_flashes_the_other_fields_but_not_the_second_factor(): void
     {
         $member = Member::factory()->create();
+        app(EnableTwoFactorAuthentication::class)($member, force: true);
+        $member->forceFill(['two_factor_confirmed_at' => now()])->save();
 
-        $this->actingAs($member)->from(route('member.config', ['category' => 'passkey']))->post('/member/config/passkeys/reauth', [
+        $this->actingAs($member->fresh())->from(route('member.config', ['category' => 'mfa']))->post('/member/config/mfa/disable', [
             'current_password' => 'wrong-password',
-            '_passkey_form' => 'reauth',
+            'version' => '3',
             'code' => '123456',
             'recovery_code' => 'abcdefghij-klmnopqrst',
-        ])->assertSessionHasErrors('current_password')->assertSessionHasInput('_passkey_form', 'reauth');
+        ])->assertSessionHasErrors('current_password')->assertSessionHasInput('version', '3');
 
         $this->assertFalse(session()->hasOldInput('code'));
         $this->assertFalse(session()->hasOldInput('recovery_code'));

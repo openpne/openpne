@@ -4,10 +4,12 @@ namespace Tests\Feature\Member;
 
 use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Features\Member\Actions\EnableMemberMfa;
 use App\Features\Member\MemberConfigCategory;
 use App\Models\Member;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -16,6 +18,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Fortify\Fortify;
+use Laravel\Passkeys\Passkey;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Concerns\RecordsViteEntries;
@@ -87,15 +90,21 @@ class MemberRecoveryCodesTest extends TestCase
         return $member->fresh();
     }
 
-    /** A passkey holder proves with the passkey, which leaves the codes these tests count untouched. */
+    private ?string $setupGrant = null;
+
+    /** A passkey holder's set-up is made directly, so no recovery code a password check would take leaves the codes these tests count. */
     private function startTotp(Member $member): void
     {
-        $this->actingAs($member);
-        $proof = $member->passkeys()->exists() ? [] : ['current_password' => 'password'];
-        if ($proof === []) {
-            PasskeyProof::issue(app('session.store'), $member, ReauthPurpose::MfaSetup);
+        $this->logInMember($member);
+        if ($member->passkeys()->exists()) {
+            app(EnableMemberMfa::class)($member->fresh());
+            $this->setupGrant = $this->grantFor($member, ReauthPurpose::MfaSetup, subject: decrypt($member->fresh()->two_factor_secret));
+
+            return;
         }
-        $this->post('/member/config/mfa/enable', $proof)->assertSessionHasNoErrors();
+        $this->setupGrant = $this->postJson('/member/reauth/mfa-setup', ['current_password' => 'password', 'subject' => (string) (int) $member->fresh()->mfa_setup_version])
+            ->assertCreated()
+            ->json('grant');
     }
 
     private function removePasskeyWithPasskey(Member $member): TestResponse
@@ -110,9 +119,8 @@ class MemberRecoveryCodesTest extends TestCase
     private function registerPasskey(Member $member): void
     {
         $proof = ['current_password' => 'password'] + ($member->hasEnabledTwoFactorAuthentication() ? ['code' => $this->otp($member)] : []);
-        $this->actingAs($member)->post('/member/config/passkeys/reauth', $proof)->assertSessionHasNoErrors();
-        $options = $this->getJson('/member/config/passkeys/options')->assertOk()->json('options');
-        $this->postJson('/member/config/passkeys', ['credential' => FakeAuthenticator::forApp()->attest($options)])->assertOk();
+        $reply = $this->logInMember($member)->postJson('/member/reauth/passkey-add', $proof)->assertCreated();
+        $this->postJson('/member/config/passkeys', ['credential' => FakeAuthenticator::forApp()->attest((array) $reply->json('options')), 'reauth_grant' => $reply->json('grant')])->assertOk();
     }
 
     private function proveWithPasskey(Member $member): void
@@ -167,7 +175,7 @@ class MemberRecoveryCodesTest extends TestCase
         $member = Member::factory()->create();
         $this->startTotp($member);
 
-        $this->post('/member/config/mfa/confirm', ['code' => $this->otp($member)])
+        $this->post('/member/config/mfa/confirm', ['code' => $this->otp($member), 'reauth_grant' => $this->setupGrant])
             ->assertRedirect($this->recoveryPage($surface))
             ->assertSessionHas('status');
         $codes = $member->fresh()->recoveryCodes();
@@ -178,7 +186,7 @@ class MemberRecoveryCodesTest extends TestCase
         $this->assertShowsCodes($surface, $shown, $codes);
         $this->assertBackTo($surface, $shown, 'mfa', __('Back to the authenticator app'));
         if ($surface === 'classic') {
-            $this->assertContains('resources/js/recovery-codes-classic.ts', $vite->entries);
+            $this->assertContains('resources/js/shown-once-classic.ts', $vite->entries);
         }
         $this->assertShowsNoCodes($this->get($this->recoveryPage($surface)), $codes);
     }
@@ -231,7 +239,7 @@ class MemberRecoveryCodesTest extends TestCase
         $codes = $this->mintCodes($member);
         $this->startTotp($member);
 
-        $this->post('/member/config/mfa/confirm', ['code' => $this->otp($member)])->assertRedirect($this->mfaPage($surface));
+        $this->post('/member/config/mfa/confirm', ['code' => $this->otp($member), 'reauth_grant' => $this->setupGrant])->assertRedirect($this->mfaPage($surface));
 
         $this->assertSame($codes, $member->fresh()->recoveryCodes());
         $this->assertShowsNoCodes($this->get($this->recoveryPage($surface)), $codes);
@@ -244,7 +252,7 @@ class MemberRecoveryCodesTest extends TestCase
         $member = $this->withPasskey(Member::factory()->create());
         $this->startTotp($member);
 
-        $this->post('/member/config/mfa/confirm', ['code' => $this->otp($member)])->assertRedirect($this->recoveryPage($surface));
+        $this->post('/member/config/mfa/confirm', ['code' => $this->otp($member), 'reauth_grant' => $this->setupGrant])->assertRedirect($this->recoveryPage($surface));
         $this->assertNull($member->fresh()->two_factor_recovery_codes);
 
         $response = $this->get($this->recoveryPage($surface))->assertOk();
@@ -546,7 +554,7 @@ class MemberRecoveryCodesTest extends TestCase
         $this->startTotp($member);
         $this->assertSame($before, $member->fresh()->recoveryCodes());
 
-        $this->post('/member/config/mfa/disable')->assertSessionHasNoErrors();
+        $this->post('/member/config/mfa/disable', ['version' => (string) $member->fresh()->mfa_setup_version])->assertSessionHasNoErrors();
         $this->assertNull($member->fresh()->two_factor_secret);
         $this->assertSame($before, $member->fresh()->recoveryCodes());
     }
@@ -558,35 +566,37 @@ class MemberRecoveryCodesTest extends TestCase
         $this->startTotp($member);
         $this->assertNull($member->fresh()->two_factor_recovery_codes);
 
-        $this->post('/member/config/mfa/disable')->assertSessionHasNoErrors();
+        $this->post('/member/config/mfa/disable', ['version' => (string) $member->fresh()->mfa_setup_version])->assertSessionHasNoErrors();
         $this->assertNull($member->fresh()->two_factor_recovery_codes);
     }
 
-    public function test_a_passkey_registered_while_a_confirm_waits_for_the_lock_stops_the_mint(): void
+    public function test_a_passkey_registered_while_a_confirm_waits_for_the_lock_refuses_the_confirm(): void
     {
         $member = Member::factory()->create();
         $this->startTotp($member);
         $otp = $this->otp($member);
         $this->interleaveAtTheNextTransaction(fn () => $this->withPasskey($member));
 
-        $this->post('/member/config/mfa/confirm', ['code' => $otp])->assertSessionHasNoErrors();
+        $this->post('/member/config/mfa/confirm', ['code' => $otp, 'reauth_grant' => $this->setupGrant])->assertSessionHasErrors();
 
-        $this->assertNotNull($member->fresh()->two_factor_confirmed_at);
+        $this->assertNull($member->fresh()->two_factor_confirmed_at);
         $this->assertNull($member->fresh()->two_factor_recovery_codes);
+        $this->assertNull(DB::table('reauth_grants')->where('id', $this->setupGrant)->value('used_at'));
     }
 
-    public function test_a_passkey_registered_by_another_request_first_keeps_the_codes_it_made(): void
+    public function test_a_passkey_registered_by_another_request_first_refuses_the_registration(): void
     {
         $member = Member::factory()->create();
-        $this->actingAs($member)->post('/member/config/passkeys/reauth', ['current_password' => 'password'])->assertSessionHasNoErrors();
-        $credential = FakeAuthenticator::forApp()->attest($this->getJson('/member/config/passkeys/options')->assertOk()->json('options'));
-        $theirs = Fortify::currentEncrypter()->encrypt(json_encode(['aaaaa-bbbbb']));
-        $this->interleaveAtTheNextTransaction(fn () => $this->withPasskey($member)->forceFill(['two_factor_recovery_codes' => $theirs])->save());
+        $reply = $this->logInMember($member)->postJson('/member/reauth/passkey-add', ['current_password' => 'password'])->assertCreated();
+        $authenticator = FakeAuthenticator::forApp();
+        $credential = $authenticator->attest((array) $reply->json('options'));
+        $this->interleaveAtTheNextTransaction(fn () => $this->withPasskey($member));
 
-        $this->postJson('/member/config/passkeys', ['credential' => $credential])->assertOk();
+        $this->postJson('/member/config/passkeys', ['credential' => $credential, 'reauth_grant' => $reply->json('grant')])
+            ->assertJsonValidationErrors('reauth');
 
-        $this->assertSame(2, $member->passkeys()->count());
-        $this->assertSame(['aaaaa-bbbbb'], $member->fresh()->recoveryCodes());
+        $this->assertFalse(Passkey::where('credential_id', $authenticator->credentialId())->exists());
+        $this->assertNull(DB::table('reauth_grants')->where('id', $reply->json('grant'))->value('used_at'));
     }
 
     /** Stands in for another request that commits just before the request under test takes the row lock. */

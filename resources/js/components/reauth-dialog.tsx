@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 import { Passkeys, ServerError } from '@laravel/passkeys';
 import { ChevronRight, CircleAlert, KeyRound, Lock, Smartphone, Ticket } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type MutableRefObject, type ReactNode, type RefObject } from 'react';
 import type { ReauthPurpose } from '@/components/reauth-fields';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -24,24 +24,39 @@ export interface ReauthGrant {
 export interface ReauthAction {
     url: string;
     method: 'post' | 'delete';
+    /** Sent as a native form instead, for an answer that is not an Inertia page. */
+    native?: { csrfToken: string; fields?: Record<string, string> };
 }
 
-interface Props {
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
+interface PanelProps {
     purpose: ReauthPurpose;
     /** What the purpose acts on, such as the AI account a token is for. */
     subject?: string;
-    /** What the check is for, under the title. */
-    lead: string;
     state: ReauthState;
-    /** Why it opened again, such as a grant that ran out. */
-    notice?: string | null;
-    /** For a purpose that takes grants. */
-    onConfirmed?: (grant: ReauthGrant) => void;
+    /** For a purpose that takes grants; `reply` carries what the check made beside the grant. */
+    onConfirmed?: (grant: ReauthGrant, reply: Record<string, unknown>) => void;
+    /** The page drew a state that has since changed, so nothing was checked. */
+    onStale?: () => void;
     /** For a purpose with no grant, which `onConfirmed` is then not called for. */
     action?: ReauthAction;
     codeHelp?: string;
+    /** Moved on by whoever hosts the panel whenever an answer still on its way must be dropped. */
+    opening: MutableRefObject<number>;
+    onGone?: () => void;
+    /** Offered where nothing is left to do here; without it the panel shows no close button. */
+    onClose?: () => void;
+    initialMethod?: ReauthMethod;
+    /** The previous page load's errors, for a native form. */
+    initialErrors?: Partial<Record<FieldName, string>>;
+}
+
+interface Props extends Omit<PanelProps, 'opening' | 'onGone' | 'onClose' | 'initialMethod' | 'initialErrors'> {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    /** What the check is for, under the title. */
+    lead: string;
+    /** Why it opened again, such as a grant that ran out. */
+    notice?: string | null;
     /** Where closing goes once the target was found gone, for a page that went with it; the page reloads otherwise. */
     goneHref?: string;
     /** Where focus goes on closing when the button that opened the dialog is gone, as a confirmed check replaces it with the form. */
@@ -56,47 +71,59 @@ const EMPTY: Record<FieldName, string> = { current_password: '', code: '', recov
 /** The server's own 401 for a login that has to sign in again, which it has already ended. */
 const RELOGIN_URL = '/login';
 
+/** Sends a native form, for an answer that must load as a full page. */
+function submitNative(target: ReauthAction, data: Record<string, string | undefined>): void {
+    const form = document.createElement('form');
+    form.method = 'post';
+    form.action = target.url;
+    const values: Record<string, string | undefined> = { _token: target.native?.csrfToken ?? '', ...target.native?.fields, ...data };
+    for (const [name, value] of Object.entries(values)) {
+        if (value === undefined) {
+            continue;
+        }
+        const input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = name;
+        input.value = value;
+        form.append(input);
+    }
+    document.body.append(form);
+    form.submit();
+}
+
 /** One method at a time, the strongest this device can use first (docs/internals/security.md, "Grants"). */
-export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state, notice, onConfirmed, action, codeHelp, goneHref, focusAfter }: Props) {
+export function ReauthPanel({ purpose, subject, state, onConfirmed, onStale, action, codeHelp, opening, onGone, onClose, initialMethod, initialErrors }: PanelProps) {
     const t = useT();
     const supported = useMemo(() => Passkeys.isSupported(), []);
     const usable = usableMethods(state, supported, purpose);
     // New recovery codes take an authenticator code whichever way the member proves themselves.
     const codeBesidePasskey = purpose === 'mfa-recovery-codes' && state.totp;
-    const [view, setView] = useState<View>(usable[0] ?? 'none');
+    const firstView: View = initialMethod !== undefined && usable.includes(initialMethod) ? initialMethod : (usable[0] ?? 'none');
+    const [view, setView] = useState<View>(firstView);
     const [fields, setFields] = useState(EMPTY);
-    const [errors, setErrors] = useState<Partial<Record<FieldName | 'form', string>>>({});
-    // Opened by a press rather than a Radix trigger, which is the only place Radix returns focus to on close.
-    const opener = useRef<HTMLElement | null>(null);
-    const [busy, setBusy] = useState(false);
-    // Moved on by every close, opening and unmount, so a check still on its way (a passkey confirmed late) sends no operation.
-    const opening = useRef(0);
-
-    useEffect(() => {
-        opening.current += 1;
-        if (open) {
-            setView(usable[0] ?? 'none');
-            setFields(EMPTY);
-            setErrors({});
-            setBusy(false);
-        }
-        // Reset only on opening: `usable` is rebuilt every render.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [open]);
-
-    useEffect(
-        () => () => {
-            opening.current += 1;
-        },
-        [],
+    const [errors, setErrors] = useState<Partial<Record<FieldName | 'form', string>>>(() =>
+        // A spent or lapsed passkey proof comes back on the password field, which the passkey view does not show.
+        firstView === 'passkey' ? { form: initialErrors?.current_password, code: initialErrors?.code } : { ...initialErrors },
     );
+    const [busy, setBusy] = useState(false);
 
-    const confirmed = (body: { grant: string; expiresIn: number }) => {
-        onConfirmed?.({ id: body.grant, expiresAt: Date.now() + body.expiresIn * 1000 });
+    const showGone = () => {
+        setView('gone');
+        onGone?.();
+    };
+
+    const confirmed = (body: { grant: string; expiresIn: number } & Record<string, unknown>) => {
+        onConfirmed?.({ id: body.grant, expiresAt: Date.now() + body.expiresIn * 1000 }, body);
     };
 
     const run = (target: ReauthAction, data: Partial<Record<FieldName, string>>) => {
         const mine = opening.current;
+        if (target.native) {
+            // The method comes back with a refused proof, so the page shows the same one again.
+            submitNative(target, { ...data, method: view });
+
+            return;
+        }
         router.visit(target.url, {
             method: target.method,
             data,
@@ -104,7 +131,7 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
             preserveState: true,
             onSuccess: () => {
                 if (mine === opening.current) {
-                    onOpenChange(false);
+                    onClose?.();
                 }
             },
             onError: (invalid) => {
@@ -128,7 +155,7 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
                     return false;
                 }
                 if (response.status === 404 && subject !== undefined) {
-                    setView('gone');
+                    showGone();
 
                     return false;
                 }
@@ -149,21 +176,6 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
                 }
             },
         });
-    };
-
-    // However it closes, a dialog that found its target gone leaves the page showing what is left.
-    const changeOpen = (next: boolean) => {
-        if (!next) {
-            opening.current += 1;
-        }
-        if (!next && view === 'gone') {
-            if (goneHref === undefined) {
-                router.reload();
-            } else {
-                router.visit(goneHref);
-            }
-        }
-        onOpenChange(next);
     };
 
     const switchTo = (next: View) => {
@@ -207,6 +219,11 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
             }
             const reply: unknown = response.status === 201 || response.status === 422 ? await response.json() : null;
             if (mine !== opening.current) {
+                return;
+            }
+            if (response.status === 409) {
+                onStale?.();
+
                 return;
             }
             if (response.status === 201) {
@@ -254,8 +271,13 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
             if (mine !== opening.current) {
                 return;
             }
+            if (error instanceof ServerError && error.status === 409) {
+                onStale?.();
+
+                return;
+            }
             if (action && subject !== undefined && error instanceof ServerError && error.status === 404) {
-                setView('gone');
+                showGone();
                 setBusy(false);
 
                 return;
@@ -285,6 +307,7 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
             <Input
                 id="reauth_password"
                 type="password"
+                name={action?.native ? 'current_password' : undefined}
                 autoComplete="current-password"
                 value={fields.current_password}
                 onChange={(e) => setFields({ ...fields, current_password: e.target.value })}
@@ -305,9 +328,11 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
                 <p className="text-sm text-foreground" role="status">
                     {t('This has already been deleted.')}
                 </p>
-                <Button variant="outline" className="w-full" onClick={() => changeOpen(false)}>
-                    {t('Close')}
-                </Button>
+                {onClose && (
+                    <Button variant="outline" className="w-full" onClick={onClose}>
+                        {t('Close')}
+                    </Button>
+                )}
             </div>
         );
     } else if (view === 'passkey') {
@@ -382,14 +407,32 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
                         <p className="text-sm text-muted-foreground">{t('If none of these work, ask the site administrator.')}</p>
                     </div>
                 </div>
-                <Button variant="outline" className="w-full" onClick={() => onOpenChange(false)}>
-                    {t('Close')}
-                </Button>
+                {onClose && (
+                    <Button variant="outline" className="w-full" onClick={onClose}>
+                        {t('Close')}
+                    </Button>
+                )}
             </div>
         );
     } else {
         body = (
-            <form className="space-y-4" onSubmit={(e) => void submitPassword(e)}>
+            <form
+                className="space-y-4"
+                {...(action?.native ? { method: 'post', action: action.url } : {})}
+                onSubmit={(e) => {
+                    if (action?.native) {
+                        setBusy(true);
+
+                        return;
+                    }
+                    void submitPassword(e);
+                }}
+            >
+                {action?.native && <input type="hidden" name="_token" value={action.native.csrfToken} />}
+                {action?.native && <input type="hidden" name="method" value={view} />}
+                {action?.native &&
+                    Object.entries(action.native.fields ?? {}).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
+                {action?.native && view === 'totp' && <input type="hidden" name="code" value={fields.code} />}
                 {view === 'recovery' && state.passkey && !supported && (
                     <p className="text-sm text-foreground">{t('This device cannot use passkeys, so confirm with your password and a recovery code.')}</p>
                 )}
@@ -400,6 +443,7 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
                         <Input
                             id="reauth_recovery_code"
                             type="text"
+                            name={action?.native ? 'recovery_code' : undefined}
                             autoComplete="off"
                             value={fields.recovery_code}
                             onChange={(e) => setFields({ ...fields, recovery_code: e.target.value })}
@@ -414,6 +458,52 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
             </form>
         );
     }
+
+    return (
+        <div className="space-y-4">
+            {body}
+        </div>
+    );
+}
+
+export function ReauthDialog({ open, onOpenChange, lead, notice, goneHref, focusAfter, onStale, ...panel }: Props) {
+    const t = useT();
+    // Opened by a press rather than a Radix trigger, which is the only place Radix returns focus to on close.
+    const opener = useRef<HTMLElement | null>(null);
+    // Moved on by every close, opening and unmount, so a check still on its way (a passkey confirmed late) sends no operation.
+    const opening = useRef(0);
+    const gone = useRef(false);
+    const [round, setRound] = useState(0);
+
+    useEffect(() => {
+        opening.current += 1;
+        if (open) {
+            gone.current = false;
+            setRound((current) => current + 1);
+        }
+    }, [open]);
+
+    useEffect(
+        () => () => {
+            opening.current += 1;
+        },
+        [],
+    );
+
+    // However it closes, a dialog that found its target gone leaves the page showing what is left.
+    const changeOpen = (next: boolean) => {
+        if (!next) {
+            opening.current += 1;
+        }
+        if (!next && gone.current) {
+            if (goneHref === undefined) {
+                router.reload();
+            } else {
+                router.visit(goneHref);
+            }
+        }
+        onOpenChange(next);
+    };
 
     return (
         <Dialog open={open} onOpenChange={changeOpen}>
@@ -448,7 +538,22 @@ export function ReauthDialog({ open, onOpenChange, purpose, subject, lead, state
                             {notice}
                         </p>
                     )}
-                    {body}
+                    <ReauthPanel
+                        key={round}
+                        {...panel}
+                        opening={opening}
+                        onGone={() => {
+                            gone.current = true;
+                        }}
+                        onClose={() => changeOpen(false)}
+                        onStale={
+                            onStale ??
+                            (() => {
+                                changeOpen(false);
+                                router.reload();
+                            })
+                        }
+                    />
                 </div>
             </DialogContent>
         </Dialog>

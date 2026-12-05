@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Member;
 
+use App\Auth\Reauth\ReauthPurpose;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +39,12 @@ class MemberMfaManagementTest extends TestCase
         return app(Google2FA::class)->getCurrentOtp(decrypt($member->two_factor_secret));
     }
 
+    /** As the check leaves it, bound to the pending secret the member holds now. */
+    private function setupGrant(Member $member): string
+    {
+        return $this->grantFor($member, ReauthPurpose::MfaSetup, subject: decrypt($member->fresh()->two_factor_secret));
+    }
+
     private function insertOtherDeviceSession(Member $member): void
     {
         config(['session.driver' => 'database']);
@@ -49,57 +56,16 @@ class MemberMfaManagementTest extends TestCase
 
     public function test_a_wrong_password_is_rejected_on_every_management_post(): void
     {
-        // Whenever the field is provided it must be the account password, whatever the action's
-        // required-ness (window fresh or not, factor live or not).
+        // Whenever the field is provided it must be the account password, whether the factor is live or not.
         $member = Member::factory()->create();
 
-        foreach (['enable', 'confirm', 'disable', 'recovery-codes'] as $action) {
+        foreach (['disable', 'recovery-codes'] as $action) {
             $this->actingAs($member)
                 ->post("/member/config/mfa/{$action}", ['current_password' => 'wrong-password', 'code' => '000000'])
                 ->assertSessionHasErrors('current_password');
         }
 
         $this->assertNull($member->fresh()->two_factor_secret);
-    }
-
-    public function test_enable_writes_a_pending_secret_but_no_recovery_codes(): void
-    {
-        $member = Member::factory()->create();
-
-        $this->actingAs($member)
-            ->post('/member/config/mfa/enable', ['current_password' => 'password'])
-            ->assertRedirect('/member/config?category=mfa');
-
-        $fresh = $member->fresh();
-        $this->assertNotNull($fresh->two_factor_secret);
-        $this->assertNull($fresh->two_factor_confirmed_at);
-        $this->assertNull($fresh->two_factor_recovery_codes);
-    }
-
-    public function test_enable_is_rejected_once_the_factor_is_confirmed(): void
-    {
-        // Rotating the live secret under a set two_factor_confirmed_at would be an instant
-        // lockout at the next challenge.
-        $member = $this->memberWithTwoFactor();
-        $secret = $member->two_factor_secret;
-
-        $this->actingAs($member)
-            ->post('/member/config/mfa/enable', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
-            ->assertForbidden();
-
-        $this->assertSame($secret, $member->fresh()->two_factor_secret);
-    }
-
-    public function test_enable_is_rejected_while_a_setup_is_pending(): void
-    {
-        $member = $this->memberWithPendingSetup();
-        $secret = $member->two_factor_secret;
-
-        $this->actingAs($member)
-            ->post('/member/config/mfa/enable', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
-            ->assertForbidden();
-
-        $this->assertSame($secret, $member->fresh()->two_factor_secret);
     }
 
     public function test_classic_shows_the_password_error_on_the_check_that_was_submitted(): void
@@ -129,49 +95,6 @@ class MemberMfaManagementTest extends TestCase
             ->assertSessionHas('status');
     }
 
-    public function test_confirm_within_the_reauth_window_needs_no_password(): void
-    {
-        // The password was verified moments ago at enable; asking again in the same sitting is
-        // the double-entry the sudo-mode window exists to avoid.
-        $member = Member::factory()->create();
-        $this->actingAs($member)->post('/member/config/mfa/enable', ['current_password' => 'password']);
-
-        $fresh = $member->fresh();
-        $this->post('/member/config/mfa/confirm', ['code' => $this->currentOtp($fresh)]);
-
-        $this->assertNotNull($fresh->fresh()->two_factor_confirmed_at);
-    }
-
-    public function test_an_empty_password_field_does_not_shadow_the_code_error(): void
-    {
-        // Shared client form state submits current_password as '' even when the window hides the
-        // field; that must read as "not provided", or the invalid-code error would be displaced
-        // by a password error the page has no field to show.
-        $member = Member::factory()->create();
-        $this->actingAs($member)->post('/member/config/mfa/enable', ['current_password' => 'password']);
-
-        $this->post('/member/config/mfa/confirm', ['code' => 'not-a-code', 'current_password' => ''])
-            ->assertSessionHasErrors('code')
-            ->assertSessionDoesntHaveErrors('current_password');
-    }
-
-    public function test_confirm_after_the_window_lapses_demands_the_password(): void
-    {
-        $member = Member::factory()->create();
-        $this->actingAs($member)->post('/member/config/mfa/enable', ['current_password' => 'password']);
-        $fresh = $member->fresh();
-
-        $this->travel(16)->minutes();
-
-        // Codes stay valid under Carbon travel (google2fa reads the real clock); only the window lapses.
-        $this->post('/member/config/mfa/confirm', ['code' => $this->currentOtp($fresh)])
-            ->assertSessionHasErrors('current_password');
-        $this->assertNull($fresh->fresh()->two_factor_confirmed_at);
-
-        $this->post('/member/config/mfa/confirm', ['code' => $this->currentOtp($fresh), 'current_password' => 'password']);
-        $this->assertNotNull($fresh->fresh()->two_factor_confirmed_at);
-    }
-
     public function test_disabling_a_live_factor_without_the_password_is_rejected(): void
     {
         $member = $this->memberWithTwoFactor();
@@ -193,14 +116,14 @@ class MemberMfaManagementTest extends TestCase
         $this->actingAs($member)->get('/member/config?category=mfa')
             ->assertOk()
             ->assertSee('id="member_config_mfa"', false)
-            ->assertSee(route('member.config.mfa.enable'), false);
+            ->assertSee(route('member.reauth.show', ['purpose' => 'mfa-setup']), false);
 
         app(EnableTwoFactorAuthentication::class)($member, force: true);
         $this->actingAs($member->fresh())->get('/member/config?category=mfa')
             ->assertOk()
-            ->assertSee('data:image/svg+xml;base64,', false)
-            ->assertSee('name="code"', false)
-            ->assertSee(route('member.config.mfa.confirm'), false);
+            ->assertSee(__('Start the set-up again'))
+            ->assertDontSee('data:image/svg+xml;base64,', false)
+            ->assertDontSee(route('member.config.mfa.confirm'), false);
 
         $member->fresh()->forceFill(['two_factor_confirmed_at' => now()])->save();
         $this->actingAs($member->fresh())->get('/member/config?category=mfa')
@@ -224,14 +147,13 @@ class MemberMfaManagementTest extends TestCase
                 ->missing('secret'));
 
         app(EnableTwoFactorAuthentication::class)($member, force: true);
-        // Enabled outside the HTTP flow, so no re-auth stamp: the page must ask for the password.
         $this->actingAs($member->fresh())->get('/member/config/mfa')
             ->assertInertia(fn (Assert $page) => $page
                 ->component('member/config/mfa')
                 ->where('state', 'pending')
-                ->where('requiresPassword', true)
-                ->has('qrCode')
-                ->has('secret'));
+                ->where('version', 0)
+                ->missing('qrCode')
+                ->missing('secret'));
 
         $member->fresh()->forceFill(['two_factor_confirmed_at' => now()])->save();
         $this->actingAs($member->fresh())->get('/member/config/mfa')
@@ -261,8 +183,8 @@ class MemberMfaManagementTest extends TestCase
         $member = $this->memberWithPendingSetup();
         $this->insertOtherDeviceSession($member);
 
-        $response = $this->actingAs($member)->post('/member/config/mfa/confirm', [
-            'current_password' => 'password',
+        $response = $this->logInMember($member)->post('/member/config/mfa/confirm', [
+            'reauth_grant' => $this->setupGrant($member),
             'code' => $this->currentOtp($member),
         ]);
 
@@ -280,9 +202,9 @@ class MemberMfaManagementTest extends TestCase
         $member = $this->memberWithPendingSetup();
         $this->insertOtherDeviceSession($member);
 
-        $this->actingAs($member)
-            ->post('/member/config/mfa/confirm', ['current_password' => 'password', 'code' => 'not-a-code'])
-            ->assertSessionHasErrors('code');
+        $this->logInMember($member)
+            ->post('/member/config/mfa/confirm', ['reauth_grant' => $this->setupGrant($member), 'code' => 'not-a-code'])
+            ->assertUnprocessable();
 
         $this->assertNull($member->fresh()->two_factor_confirmed_at);
         $this->assertDatabaseHas('sessions', ['id' => 'other-device-session']);
@@ -290,14 +212,15 @@ class MemberMfaManagementTest extends TestCase
 
     public function test_confirm_is_rejected_without_a_pending_setup(): void
     {
+        // Grants as a set-up that was cancelled, or confirmed in another tab, left them.
         $disabled = Member::factory()->create();
-        $this->actingAs($disabled)
-            ->post('/member/config/mfa/confirm', ['current_password' => 'password', 'code' => '000000'])
+        $this->logInMember($disabled)
+            ->post('/member/config/mfa/confirm', ['reauth_grant' => $this->grantFor($disabled, ReauthPurpose::MfaSetup, subject: 'gone'), 'code' => '000000'])
             ->assertForbidden();
 
         $enabled = $this->memberWithTwoFactor();
-        $this->actingAs($enabled)
-            ->post('/member/config/mfa/confirm', ['current_password' => 'password', 'code' => $this->currentOtp($enabled)])
+        $this->logInMember($enabled)
+            ->post('/member/config/mfa/confirm', ['reauth_grant' => $this->setupGrant($enabled), 'code' => $this->currentOtp($enabled)])
             ->assertForbidden();
     }
 
@@ -335,7 +258,7 @@ class MemberMfaManagementTest extends TestCase
         $member = $this->memberWithPendingSetup();
         $this->insertOtherDeviceSession($member);
 
-        $this->actingAs($member)->post('/member/config/mfa/disable');
+        $this->actingAs($member)->post('/member/config/mfa/disable', ['version' => '0']);
 
         $fresh = $member->fresh();
         $this->assertNull($fresh->two_factor_secret);
@@ -372,17 +295,17 @@ class MemberMfaManagementTest extends TestCase
     public function test_modern_posts_redirect_to_the_modern_detail_page(): void
     {
         config(['openpne.surface_mode' => 'modern_default']);
-        $member = Member::factory()->create();
+        $member = $this->memberWithPendingSetup();
 
         $this->actingAs($member)
-            ->post('/member/config/mfa/enable', ['current_password' => 'password'])
+            ->post('/member/config/mfa/disable', ['version' => '0'])
             ->assertRedirect('/member/config/mfa');
     }
 
     public function test_management_requires_authentication(): void
     {
         $this->get('/member/config/mfa')->assertRedirect('/login');
-        $this->post('/member/config/mfa/enable', ['current_password' => 'password'])->assertRedirect('/login');
+        $this->post('/member/config/mfa/confirm', ['code' => '000000'])->assertRedirect('/login');
     }
 
     public function test_the_secret_never_serializes_from_the_model(): void
@@ -592,23 +515,6 @@ class MemberMfaManagementTest extends TestCase
         $this->assertNotNull($fresh->two_factor_confirmed_at);
     }
 
-    public function test_a_confirm_racing_a_secret_rotation_fails_closed_with_its_own_message(): void
-    {
-        // The loaded viewer holds pending secret A, and a concurrent cancel plus re-enable rotates
-        // the row to secret B before the controller locks it.
-        $member = $this->memberWithPendingSetup();
-        $staleOtp = $this->currentOtp($member);
-        app(EnableTwoFactorAuthentication::class)($member->fresh(), force: true);
-
-        $this->actingAs($member)
-            ->post('/member/config/mfa/confirm', ['current_password' => 'password', 'code' => $staleOtp])
-            ->assertSessionHasErrors([
-                'code' => __('Your two-factor settings changed while this page was open. Please try again.'),
-            ]);
-
-        $this->assertNull($member->fresh()->two_factor_confirmed_at);
-    }
-
     public function test_a_regenerate_racing_a_disable_mints_no_orphan_codes(): void
     {
         // The FormRequest sees a stale enabled instance, and a concurrent disable removes the factor
@@ -627,16 +533,16 @@ class MemberMfaManagementTest extends TestCase
         $this->assertNull($member->fresh()->two_factor_recovery_codes);
     }
 
-    public function test_an_enable_racing_a_disable_still_writes_a_pending_secret(): void
+    public function test_a_start_works_from_the_locked_row_not_the_loaded_one(): void
     {
         // Stale viewer holding a pending secret that a parallel cancel cleared: handed that instance,
         // Fortify's enable would silently no-op.
         $member = $this->memberWithPendingSetup();
         $member->fresh()->forceFill(['two_factor_secret' => null, 'two_factor_recovery_codes' => null])->save();
 
-        $this->actingAs($member)
-            ->post('/member/config/mfa/enable', ['current_password' => 'password'])
-            ->assertRedirect();
+        $this->logInMember($member)
+            ->postJson('/member/reauth/mfa-setup', ['current_password' => 'password', 'subject' => '0'])
+            ->assertCreated();
 
         $fresh = $member->fresh();
         $this->assertNotNull($fresh->two_factor_secret);
@@ -651,7 +557,7 @@ class MemberMfaManagementTest extends TestCase
         app(EnableTwoFactorAuthentication::class)($member->fresh(), force: true);
 
         $this->actingAs($member)
-            ->post('/member/config/mfa/disable')
+            ->post('/member/config/mfa/disable', ['version' => '0'])
             ->assertRedirect();
 
         $this->assertNull($member->fresh()->two_factor_secret);

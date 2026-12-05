@@ -202,7 +202,38 @@ class AdminEntryTest extends TestCase
         $this->signedIn();
 
         $this->get(route('member.admin_entry'))
-            ->assertInertia(fn (AssertableInertia $page) => $page->component('auth/admin-entry')->has('csrfToken')->where('again', false));
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('auth/admin-entry')->has('csrfToken')->where('again', false)->where('method', null)->where('reauth.password', true));
+        $this->get(route('member.admin_entry', ['method' => 'recovery']))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('method', 'recovery'));
+    }
+
+    public function test_classic_shows_one_method_at_a_time_and_links_the_others(): void
+    {
+        config()->set('openpne.surface_mode', 'classic_only');
+        $this->signedIn($this->withTotp($this->createAdmin()));
+
+        $this->get(route('member.admin_entry'))
+            ->assertOk()
+            ->assertSee('id="reauth_code"', false)
+            ->assertDontSee('id="reauth_recovery_code"', false)
+            ->assertSee('name="method" value="totp"', false)
+            ->assertSee(route('member.admin_entry', ['method' => 'recovery']), false);
+
+        $this->get(route('member.admin_entry', ['method' => 'recovery', 'again' => 1]))
+            ->assertSee('id="reauth_recovery_code"', false)
+            ->assertDontSee('id="reauth_code"', false)
+            ->assertSee(e(route('member.admin_entry', ['method' => 'totp', 'again' => 1])), false);
+    }
+
+    public function test_a_refused_proof_comes_back_to_the_method_it_was_given_with(): void
+    {
+        $this->signedIn($this->withTotp($this->createAdmin()));
+
+        $this->post(route('member.admin_entry.store'), ['method' => 'recovery', 'again' => '1', 'current_password' => 'password', 'recovery_code' => 'wrong-code'])
+            ->assertRedirect(route('member.admin_entry', ['method' => 'recovery', 'again' => '1']))
+            ->assertSessionHasErrors('recovery_code');
+        $this->post(route('member.admin_entry.store'), ['method' => 'elsewhere', 'current_password' => 'wrong'])
+            ->assertRedirect(route('member.admin_entry'));
     }
 
     public function test_the_entry_screen_with_a_live_entry_goes_on_to_the_panel(): void
@@ -259,7 +290,7 @@ class AdminEntryTest extends TestCase
 
         $form = $this->get(route('member.admin_entry', ['again' => 1]))->assertOk();
         $mode === 'classic_only'
-            ? $form->assertSee(__('Open the admin panel'))->assertSee(__('The action you chose asks you to confirm it is you first. Once you have, you return to where you were; choose it again there.'))
+            ? $form->assertSee('name="again" value="1"', false)->assertSee(__('The action you chose asks you to confirm it is you first. Once you have, you return to where you were; choose it again there.'))
             : $form->assertInertia(fn (AssertableInertia $page) => $page->component('auth/admin-entry')->where('again', true));
 
         $this->post(route('member.admin_entry.store'), ['current_password' => 'password'])

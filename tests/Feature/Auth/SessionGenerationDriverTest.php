@@ -293,19 +293,20 @@ class SessionGenerationDriverTest extends TestCase
         $this->assertSame((string) $member->getKey(), $this->me($changer));
     }
 
-    /** The reauth rotates the session id after the commit, beside the new value the kept session is handed. */
+    /** The check rotates the session id after its commit, and the confirm hands the kept session the new generation. */
     #[DataProvider('drivers')]
     public function test_confirming_the_authenticator_app_keeps_this_device_and_ends_the_others(string $driver): void
     {
         $this->useDriver($driver);
         $member = Member::factory()->create();
-        app(EnableTwoFactorAuthentication::class)($member, force: true);
         $device = $this->signIn($member);
         $other = $this->signIn($member);
+        $check = $this->send($device, 'POST', '/member/reauth/mfa-setup', ['current_password' => 'password', 'subject' => '0'], ['HTTP_ACCEPT' => 'application/json'])
+            ->assertCreated();
 
         $this->send($device, 'POST', '/member/config/mfa/confirm', [
-            'current_password' => 'password',
-            'code' => app(Google2FA::class)->getCurrentOtp(decrypt($member->fresh()->two_factor_secret)),
+            'reauth_grant' => (string) $check->json('grant'),
+            'code' => app(Google2FA::class)->getCurrentOtp((string) $check->json('secret')),
         ])->assertRedirect('/member/config?category=recoveryCodes');
 
         $this->assertNotNull($member->fresh()->two_factor_confirmed_at);

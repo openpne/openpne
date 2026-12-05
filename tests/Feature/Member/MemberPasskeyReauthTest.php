@@ -7,6 +7,7 @@ use App\Auth\Reauth\ReauthProof;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Features\Member\Actions\RegenerateMemberRecoveryCodes;
 use App\Features\Member\ReauthPasskeyController;
+use App\Http\Middleware\NoStore;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -296,14 +297,47 @@ class MemberPasskeyReauthTest extends TestCase
         $this->assertTrue(PasskeyProof::stands(app('session.store'), $member, ReauthPurpose::AiAccountDelete, (string) $ai->getKey()));
     }
 
-    public function test_a_proof_opens_a_window_like_a_password_does(): void
+    public function test_a_passkey_check_for_an_authenticator_app_set_up_answers_it(): void
     {
         $member = Member::factory()->create();
-        $this->registeredPasskey($member);
-        $this->prove($member, ReauthPurpose::PasskeyAdd);
+        $authenticator = $this->registeredPasskey($member);
+        $this->logInMember($member);
 
-        $this->post('/member/config/passkeys/reauth')->assertSessionHasNoErrors();
-        $this->getJson('/member/config/passkeys/options')->assertOk();
+        $reply = $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($this->ceremonyOptions('mfa-setup', '0'))])
+            ->assertCreated()
+            ->assertHeader('Cache-Control', NoStore::HEADER);
+
+        $this->assertSame(decrypt($member->fresh()->two_factor_secret), $reply->json('secret'));
+        $this->assertSame(1, $reply->json('version'));
+    }
+
+    public function test_a_passkey_check_from_a_stale_set_up_page_rotates_nothing(): void
+    {
+        $member = Member::factory()->create();
+        $authenticator = $this->registeredPasskey($member);
+        $this->logInMember($member);
+        $options = $this->ceremonyOptions('mfa-setup', '0');
+        $member->forceFill(['mfa_setup_version' => 1])->save();
+
+        $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($options)])
+            ->assertStatus(409)
+            ->assertExactJson(['reason' => 'stale']);
+
+        $this->assertNull($member->fresh()->two_factor_secret);
+        $this->assertDatabaseCount('reauth_grants', 0);
+    }
+
+    public function test_a_passkey_check_for_adding_one_answers_the_registration(): void
+    {
+        $member = Member::factory()->create();
+        $authenticator = $this->registeredPasskey($member);
+        $this->logInMember($member);
+
+        $reply = $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($this->ceremonyOptions('passkey-add'))])
+            ->assertCreated();
+
+        $this->assertNotNull($reply->json('options.challenge'));
+        $this->assertNotNull(session('passkey.registration_options'));
     }
 
     public function test_a_proof_removes_a_live_factor_without_a_code(): void

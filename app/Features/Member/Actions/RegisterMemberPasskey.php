@@ -2,6 +2,10 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Auth\Reauth\PasskeyRegistrationBinding;
+use App\Auth\Reauth\ReauthGrantRefused;
+use App\Auth\Reauth\ReauthGrants;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\SessionCredential;
 use App\Auth\SessionRevocation;
 use App\Models\Member;
@@ -32,13 +36,15 @@ class RegisterMemberPasskey
      * first second factor.
      *
      * @return array{Passkey, string|null}
+     *
+     * @throws ReauthGrantRefused
      */
-    public function __invoke(Member $viewer, PublicKeyCredential $credential, PublicKeyCredentialCreationOptions $options, Session $keep): array
+    public function __invoke(Member $viewer, PublicKeyCredential $credential, PublicKeyCredentialCreationOptions $options, Session $keep, ?string $grantId): array
     {
         $this->refuseOverlongCredentialId($credential);
         $name = $this->deriveName($credential);
 
-        [$passkey, $fresh, $fingerprint] = DB::transaction(function () use ($viewer, $name, $credential, $options, $keep): array {
+        [$passkey, $fresh, $fingerprint] = DB::transaction(function () use ($viewer, $name, $credential, $options, $keep, $grantId): array {
             $fresh = Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail();
 
             // An AI account has no session to reach here; the refusal is defense in depth, so a
@@ -48,6 +54,8 @@ class RegisterMemberPasskey
             if (! SessionCredential::stillHolds($keep, $fresh)) {
                 throw new AuthenticationException;
             }
+
+            ReauthGrants::claim($keep, $fresh, ReauthPurpose::PasskeyAdd, PasskeyRegistrationBinding::subject($options), $grantId);
 
             $firstFactor = ! $fresh->holdsSecondFactor();
             $passkey = ($this->store)($fresh, $name, $credential, $options);
