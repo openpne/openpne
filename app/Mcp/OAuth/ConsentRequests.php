@@ -11,6 +11,7 @@ use App\Models\Member;
 use App\Models\OAuthConsentRequest;
 use App\Models\ReauthGrant;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Bridge\Client;
 use Laravel\Passport\Bridge\Scope;
 use Laravel\Passport\Bridge\User;
@@ -21,29 +22,48 @@ final class ConsentRequests
 {
     public const SECONDS = 600;
 
-    /** Called where Passport has just put a new `authToken` and `authRequest` in the session; the caller made sure the login carries an identifier. */
-    public static function open(Session $session, Member $member): OAuthConsentRequest
+    /**
+     * Called where Passport has just put a new `authToken` and `authRequest` in the session. Null when the
+     * login no longer holds; the login's earlier live rows are deleted, since Passport's slot has moved on.
+     */
+    public static function open(Session $session, Member $member): ?OAuthConsentRequest
     {
         $identifier = ReauthLogin::identifier($session);
         $authRequest = self::sessionRequest($session);
         $token = $session->get('authToken');
-        if ($identifier === null || $authRequest === null || ! is_string($token)) {
-            throw new \LogicException('A consent request is opened only for a login with an identifier, right after Passport stored the authorization request.');
+        if ($authRequest === null || ! is_string($token)) {
+            throw new \LogicException('A consent request is opened right after Passport stored the authorization request.');
         }
 
-        return OAuthConsentRequest::create([
-            'id' => bin2hex(random_bytes(20)),
-            'member_id' => $member->getKey(),
-            'login_key' => ReauthLogin::digest($identifier),
-            'digest' => self::digest($authRequest),
-            'token_digest' => ReauthGrants::digest('consent-token', $token),
-            'expires_at' => now()->getTimestamp() + self::SECONDS,
-        ]);
+        return DB::transaction(function () use ($session, $member, $identifier, $authRequest, $token): ?OAuthConsentRequest {
+            $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
+            if ($identifier === null || $locked === null || ! ReauthLogin::holds($session, $locked)) {
+                return null;
+            }
+
+            $login = ReauthLogin::digest($identifier);
+            $now = now()->getTimestamp();
+            // Read first and deleted by key, as ReauthGrants::issue revokes; a lapsed row is left to the prune, which matching() refuses once a later one exists.
+            $replaced = OAuthConsentRequest::where('member_id', $locked->getKey())->where('login_key', $login)
+                ->whereNull('ended_at')->where('expires_at', '>', $now)->pluck('id')->all();
+            if ($replaced !== []) {
+                OAuthConsentRequest::whereKey($replaced)->whereNull('ended_at')->delete();
+            }
+
+            return OAuthConsentRequest::create([
+                'id' => bin2hex(random_bytes(20)),
+                'member_id' => $locked->getKey(),
+                'login_key' => $login,
+                'digest' => self::digest($authRequest),
+                'token_digest' => ReauthGrants::digest('consent-token', $token),
+                'expires_at' => $now + self::SECONDS,
+            ]);
+        });
     }
 
     /**
-     * The row the screen named, when the carried token is the session's and both still belong to that row,
-     * ended or not. Read under the member's lock where the answer decides a write.
+     * The row the screen named, ended or not, when the carried token is the session's, both still belong to
+     * it, and no later authorize of the login replaced it. Call under the member's lock: the row is read FOR UPDATE.
      */
     public static function matching(Session $session, Member $member, mixed $id, mixed $token): ?OAuthConsentRequest
     {
@@ -55,12 +75,14 @@ final class ConsentRequests
             return null;
         }
 
-        $row = OAuthConsentRequest::whereKey($id)->where('member_id', $member->getKey())->first();
+        $row = OAuthConsentRequest::whereKey($id)->where('member_id', $member->getKey())->lockForUpdate()->first();
 
         return $row !== null
             && hash_equals($row->login_key, ReauthLogin::digest($identifier))
             && hash_equals($row->token_digest, ReauthGrants::digest('consent-token', $token))
             && hash_equals($row->digest, self::digest($authRequest))
+            && ! OAuthConsentRequest::where('member_id', $row->member_id)->where('login_key', $row->login_key)
+                ->where('expires_at', '>', $row->expires_at)->exists()
             ? $row : null;
     }
 
@@ -85,7 +107,8 @@ final class ConsentRequests
         if ($ended && $outcome === 'denied') {
             // Read first and updated by key, as ReauthGrants::issue does, so no UPDATE holds an index gap.
             $open = ReauthGrant::where('member_id', $row->member_id)->where('purpose', ReauthPurpose::OAuthConsent->value)
-                ->where('subject', ReauthGrants::digest('subject', $row->id))->whereNull('used_at')->whereNull('revoked_at')->pluck('id')->all();
+                ->where('subject', ReauthGrants::digest('subject', $row->id))->whereNull('used_at')->whereNull('revoked_at')
+                ->where('expires_at', '>', $now)->pluck('id')->all();
             if ($open !== []) {
                 ReauthGrant::whereKey($open)->whereNull('used_at')->whereNull('revoked_at')->update(['revoked_at' => $now]);
             }

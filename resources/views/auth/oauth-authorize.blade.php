@@ -10,8 +10,8 @@
         @php($offersAi = $actors['aiAccounts'] !== [] || $actors['canCreate'])
         @php($selected = old('actor', $actors['aiAccounts'] !== [] ? 'ai:'.$actors['aiAccounts'][0]['id'] : ($actors['canCreate'] ? 'new' : 'self')))
         <p>{{ __('“:name” is asking to connect.', ['name' => $client['name']]) }}</p>
-        @if (session('error'))<p class="error" role="alert">{{ session('error') }}</p>@endif
         @error('reauth')<p class="error" role="alert">{{ $message }}</p>@enderror
+        @vite('resources/js/reauth-submit-once-classic.ts')
 
         @if ($grant === null)
             <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'oauth-consent']) }}">
@@ -27,7 +27,7 @@
                 @csrf
                 <input type="hidden" name="auth_token" value="{{ $authToken }}">
                 <input type="hidden" name="request" value="{{ $consentRequest }}">
-                <input type="hidden" name="reauth_grant" value="{{ $grant['id'] }}">
+                <input type="hidden" name="reauth_grant" value="{{ $grant['id'] }}" data-reauth-once>
                 <table>
                     @if ($offersAi)
                         <tr>
@@ -71,7 +71,7 @@
         <form method="POST" action="{{ route('passport.authorizations.deny') }}">
             @csrf
             @method('DELETE')
-            <input type="hidden" name="auth_token" value="{{ $authToken }}">
+            <input type="hidden" name="auth_token" value="{{ $authToken }}" data-reauth-once>
             <input type="hidden" name="request" value="{{ $consentRequest }}">
             <div class="operation">
                 <ul class="moreInfo button">

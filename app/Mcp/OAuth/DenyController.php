@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Mcp\OAuth;
 
+use App\Auth\Reauth\ReauthLogin;
 use App\Models\Member;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Laravel\Passport\Exceptions\InvalidAuthTokenException;
 use Laravel\Passport\Http\Controllers\ConvertsPsrResponses;
 use Laravel\Passport\Http\Controllers\HandlesOAuthErrors;
 use League\OAuth2\Server\AuthorizationServer;
@@ -31,13 +31,16 @@ class DenyController
 
         // Unlike Passport's, a token that is not the session's leaves the session's request alone.
         if (! is_string($token) || ! is_string($session->get('authToken')) || ! hash_equals($session->get('authToken'), $token)) {
-            throw InvalidAuthTokenException::different();
+            return ConsentPage::ended($request, __('This connection request has expired. Please start again from the app.'));
         }
 
         /** @var Member $viewer */
         $viewer = $request->user();
         $outcome = DB::transaction(function () use ($session, $viewer, $request, $token): string {
             $locked = Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail();
+            if (! ReauthLogin::holds($session, $locked)) {
+                return 'signed-out';
+            }
             $row = ConsentRequests::matching($session, $locked, $request->input('request'), $token);
 
             return match (true) {
@@ -47,6 +50,9 @@ class DenyController
             };
         });
 
+        if ($outcome === 'signed-out') {
+            return ReauthLogin::relogin($request);
+        }
         if ($outcome !== 'denied') {
             return ConsentPage::ended($request, $outcome === 'gone'
                 ? __('This connection request has expired. Please start again from the app.')

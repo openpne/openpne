@@ -3,9 +3,11 @@
 namespace App\Auth\Reauth;
 
 use App\Auth\AdminEntry;
+use App\Auth\PassportKeys;
 use App\Features\Member\Actions\EnableMemberMfa;
 use App\Features\Member\MemberConfigCategory;
 use App\Models\Member;
+use App\Support\Feature;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Passkeys\Passkey;
 
@@ -83,8 +85,8 @@ enum ReauthPurpose: string
             self::AiToken => ($account = self::aiAccount($subject)) !== null && Gate::forUser($member)->allows('manageAiAccount', $account),
             // The subject is what the check made, which the binding decides; the drawn version is the binding's to compare.
             self::MfaSetup, self::PasskeyAdd => true,
-            // The binding compares the request; the id's own shape is checked here so it can name a URL.
-            self::OAuthConsent => is_string($subject) && preg_match('/^[0-9a-f]{40}$/', $subject) === 1,
+            // The binding compares the request; the id's own shape is checked here so it can name a URL, which exists only with the screen.
+            self::OAuthConsent => PassportKeys::present() && Feature::Mcp->enabled() && is_string($subject) && preg_match('/^[0-9a-f]{40}$/', $subject) === 1,
             default => false,
         };
     }

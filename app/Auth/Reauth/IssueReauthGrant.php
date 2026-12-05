@@ -23,6 +23,16 @@ class IssueReauthGrant
     public function __construct(private readonly VerifyPasskey $verifyPasskey) {}
 
     /**
+     * The binding's check before a ceremony starts, under the member's lock as the issue makes it.
+     *
+     * @throws AuthenticationException|ReauthStale
+     */
+    public function precheck(Member $viewer, GrantBinding $binding): void
+    {
+        DB::transaction(fn () => $binding->check(Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail()));
+    }
+
+    /**
      * The code budget is reserved by the caller beforehand, outside the transaction.
      *
      * @throws AuthenticationException when the login no longer holds

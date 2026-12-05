@@ -23,10 +23,7 @@ trait RequiresReauth
 
     abstract public function reauthPurpose(): ReauthPurpose;
 
-    /**
-     * Decided once per request, so a window that lapses mid-request cannot make the rules and the
-     * verification disagree.
-     */
+    /** Decided once per request, so the rules and the verification read the same answer. */
     public function reauthRequired(): bool
     {
         return $this->reauthRequired ??= $this->demandsReauth();

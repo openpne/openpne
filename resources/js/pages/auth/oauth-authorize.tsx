@@ -1,5 +1,5 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlashMessage } from '@/components/flash-message';
 import { ReauthDialog, type ReauthGrant } from '@/components/reauth-dialog';
 import { Button } from '@/components/ui/button';
@@ -42,9 +42,22 @@ export default function OAuthAuthorize({ client, actors, authToken, consentReque
     const [account, setAccount] = useState<string>(chosen ?? (hasAccounts ? `ai:${actors.aiAccounts[0]?.id}` : NEW));
     const [name, setName] = useState(choice.name);
     const [grant, setGrant] = useState<ReauthGrant | null>(() => (passed === null ? null : { id: passed.id, expiresAt: Date.now() + passed.expiresIn * 1000 }));
-    const [dialog, setDialog] = useState<{ open: boolean; notice: string | null }>({ open: false, notice: null });
+    // A check the server refused at Connect is asked for again, like one that lapsed here.
+    const refusal = passed === null ? (errors.reauth ?? null) : null;
+    const [dialog, setDialog] = useState<{ open: boolean; notice: string | null }>({ open: refusal !== null, notice: refusal });
+    const [readOnly, setReadOnly] = useState(choice.readOnly);
     const [submitting, setSubmitting] = useState(false);
     const firstField = useRef<HTMLInputElement>(null);
+    const approve = useRef<HTMLFormElement>(null);
+    // Set when the check lapsed or was refused at Connect: the form is sent once the new check passes.
+    const resend = useRef(refusal !== null);
+
+    useEffect(() => {
+        if (grant !== null && resend.current) {
+            resend.current = false;
+            approve.current?.requestSubmit();
+        }
+    }, [grant]);
     const actor = kind === 'self' ? 'self' : account;
     const title = t('Connect :host', { host: client.host });
 
@@ -53,7 +66,7 @@ export default function OAuthAuthorize({ client, actors, authToken, consentReque
             <Head title={title} />
 
             {flash.error && <FlashMessage variant="error">{flash.error}</FlashMessage>}
-            {errors.reauth && grant === null && <FlashMessage variant="error">{errors.reauth}</FlashMessage>}
+            {errors.reauth && grant === null && !dialog.open && <FlashMessage variant="error">{errors.reauth}</FlashMessage>}
 
             <p className="text-sm text-muted-foreground">{t('“:name” is asking to connect.', { name: client.name })}</p>
 
@@ -75,12 +88,14 @@ export default function OAuthAuthorize({ client, actors, authToken, consentReque
                 </FormActions>
             ) : (
                 <form
+                    ref={approve}
                     method="post"
                     action="/oauth/authorize"
                     className="space-y-4"
                     onSubmit={(event) => {
                         if (Date.now() >= grant.expiresAt) {
                             event.preventDefault();
+                            resend.current = true;
                             setGrant(null);
                             setDialog({ open: true, notice: t('Some time has passed, so please confirm it is you again.') });
 
@@ -140,7 +155,14 @@ export default function OAuthAuthorize({ client, actors, authToken, consentReque
 
                     {!offersAi && <p className="text-sm text-foreground">{t('Reads and writes under your name. What the AI writes is yours.')}</p>}
 
-                    <CheckboxField name="read_only" value="1" defaultChecked={choice.readOnly} label={t('Read-only: it can read but not post')} />
+                    <CheckboxField
+                        name="read_only"
+                        value="1"
+                        checked={readOnly}
+                        onChange={(e) => setReadOnly(e.target.checked)}
+                        label={t('Read-only: it can read but not post')}
+                        ref={offersAi ? undefined : firstField}
+                    />
 
                     <FormActions className="justify-end">
                         <Button type="submit" form="consent-deny" variant="outline" disabled={submitting}>
@@ -156,7 +178,13 @@ export default function OAuthAuthorize({ client, actors, authToken, consentReque
             <ReauthDialog
                 open={dialog.open}
                 focusAfter={firstField}
-                onOpenChange={(open) => setDialog({ open, notice: open ? dialog.notice : null })}
+                onOpenChange={(open) => {
+                    // Closed by the member, so a check still on its way only shows the form.
+                    if (!open) {
+                        resend.current = false;
+                    }
+                    setDialog({ open, notice: open ? dialog.notice : null });
+                }}
                 purpose="oauth-consent"
                 subject={consentRequest}
                 consentToken={authToken}

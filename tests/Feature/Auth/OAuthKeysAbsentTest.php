@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Auth;
 
+use App\Auth\Reauth\ReauthPurpose;
+use App\Models\Member;
 use Illuminate\Support\Facades\Route;
 use Tests\Support\PassportTestKeys;
 use Tests\TestCase;
@@ -35,5 +37,10 @@ class OAuthKeysAbsentTest extends TestCase
         $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])
             ->assertUnauthorized()
             ->assertHeader('WWW-Authenticate', 'Bearer realm="mcp", error="invalid_token"');
+    }
+
+    public function test_the_consent_check_admits_no_request_whose_screen_cannot_exist(): void
+    {
+        $this->assertFalse(ReauthPurpose::OAuthConsent->admits(new Member, str_repeat('a', 40)));
     }
 }

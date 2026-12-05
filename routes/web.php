@@ -374,6 +374,14 @@ Route::middleware(['auth', 'auth.session', EnsureMemberInviteAllowed::class])->c
     Route::post('/invite', 'submit')->middleware('throttle:member-invite')->name('member.invite.submit');
 });
 
+// Outside `auth`, so a guest is counted before Passport itself sends them to log in and back
+// (docs/internals/mcp.md, "Signing in from a client").
+if (PassportKeys::present()) {
+    Route::get('/oauth/authorize', [AuthorizeController::class, 'authorize'])
+        ->middleware(['auth.session', EnsureFeatureEnabled::class.':mcp', 'throttle:oauth-authorize'])
+        ->name('passport.authorizations.authorize');
+}
+
 // auth.session (AuthenticateSession) drops a logged-in session on its next protected request once
 // the member's password hash changes.
 Route::middleware(['auth', 'auth.session'])->group(function () {
@@ -407,8 +415,6 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     // (docs/internals/mcp.md, "Signing in from a client"); the rest is in routes/ai.php.
     if (PassportKeys::present()) {
         Route::middleware(EnsureFeatureEnabled::class.':mcp')->group(function () {
-            Route::get('/oauth/authorize', [AuthorizeController::class, 'authorize'])
-                ->middleware('throttle:oauth-authorize')->name('passport.authorizations.authorize');
             Route::get('/oauth/consent/{request}', [ConsentPage::class, 'show'])->name('mcp.oauth.consent.show');
             Route::post('/oauth/authorize', [ApproveController::class, 'consent'])
                 ->middleware('throttle:ai-manage')->name('passport.authorizations.approve');

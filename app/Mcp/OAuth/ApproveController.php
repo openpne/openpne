@@ -23,7 +23,6 @@ use Illuminate\Support\Facades\DB;
 use Laravel\Mcp\Server\Registrar;
 use Laravel\Passport\Bridge\Scope;
 use Laravel\Passport\Bridge\User;
-use Laravel\Passport\Exceptions\InvalidAuthTokenException;
 use Laravel\Passport\Http\Controllers\ConvertsPsrResponses;
 use Laravel\Passport\Http\Controllers\HandlesOAuthErrors;
 use League\OAuth2\Server\AuthorizationServer;
@@ -52,7 +51,7 @@ class ApproveController
 
         // Another tab's request is left in the session: only the screen that holds its token ends it.
         if (! is_string($session->get('authToken')) || ! hash_equals($session->get('authToken'), $token)) {
-            throw InvalidAuthTokenException::different();
+            return ConsentPage::ended($request, __('This connection request has expired. Please start again from the app.'));
         }
 
         /** @var Member $viewer */

@@ -246,14 +246,16 @@ transaction.
 - **A purpose may bind its grant to what the check makes** (`ReauthPurpose::grantBinding()`). Under
   the same lock, before the proof is verified, the binding refuses a check whose page was drawn for
   an earlier state (`ReauthStale`: 409 to a script, the purpose's own page on Classic); after it, the
-  binding writes what the purpose makes and names it as the grant's subject, and the answer carries
-  it.
+  binding names the grant's subject: what it wrote for the purpose, which the answer carries, or the
+  OAuth consent request it compared ([mcp.md](mcp.md), "Signing in from a client").
 - **Factors** are a keyed HMAC over the password hash, the confirmed TOTP secret and its
   confirmation time, and the passkey ids read with a locking read, so a change of password, TOTP or
   passkeys between the check and the save refuses the grant. A secret still being set up and the
   recovery codes are left out.
 - **A refused save answers by why**: a grant this login already used on the same subject answers
-  with what its save did, since the reply to that save may have been lost. An email change answers
+  with what its save did, since the reply to that save may have been lost. An OAuth consent answers
+  before any claim: a second answer no longer matches the session's request and gets the consent's
+  restart page. An email change answers
   as the success it was while a live link to the same address stands; a password change says the
   password was changed, without comparing the one sent, which would answer password guesses without
   a check; a token issue shows the token again while the session still holds the flash that grant's
@@ -266,7 +268,8 @@ transaction.
   check refuses the member, so one that stopped part way is finished from the admin panel. Anything else asks for the
   identity check again, except a set-up confirm sent after one succeeded, which the confirmed factor
   refuses first. Modern keeps the input in the page; Classic starts over without it, and
-  neither flashes it into the session.
+  neither flashes it into the session, except the OAuth consent, which draws its request again at a
+  fixed URL with the choice made on it.
 - **The grant belongs to one login**, named by an identifier `SessionGuard::login()` writes and an id
   regeneration keeps. A logout (`EndReauthLogin`), or a login replacing another in the same session,
   revokes that login's unused grants and writes a `reauth_endings` row the issue and the claim read

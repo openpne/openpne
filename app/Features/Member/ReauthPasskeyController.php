@@ -39,7 +39,7 @@ class ReauthPasskeyController extends Controller
 
     public const CEREMONY_SECONDS = 600;
 
-    public function options(Request $request, GenerateVerificationOptions $generate): JsonResponse
+    public function options(Request $request, GenerateVerificationOptions $generate, IssueReauthGrant $issue): JsonResponse|RedirectResponse
     {
         $purpose = ReauthPurpose::tryFrom((string) $request->query('purpose'));
         $viewer = $this->viewer();
@@ -57,8 +57,13 @@ class ReauthPasskeyController extends Controller
         // A header rather than the query, so the token stays out of URL logs.
         $token = $purpose === ReauthPurpose::OAuthConsent ? $request->header('X-Consent-Token') : null;
         if ($purpose === ReauthPurpose::OAuthConsent) {
+            $binding = $purpose->grantBinding($subject, $token);
             try {
-                $purpose->grantBinding($subject, $token)?->check($viewer);
+                if ($binding !== null) {
+                    $issue->precheck($viewer, $binding);
+                }
+            } catch (AuthenticationException) {
+                return ReauthLogin::relogin($request);
             } catch (ReauthStale) {
                 return ReauthController::stale();
             }

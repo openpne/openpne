@@ -22,8 +22,11 @@ class GuestBounceSweepTest extends TestCase
     /** First URI segments of the token realm, the session-less /.well-known files and the framework's own endpoints; the admin realm is AdminRealm's. */
     private const OUTSIDE_SEGMENTS = ['mcp', '.well-known', 'storage', 'up', '_inertia'];
 
-    /** The token realm's two POSTs under /oauth; the consent screen beside them is a member page and is swept. */
+    /** The token realm's two POSTs under /oauth; the consent screens beside them are member pages and are swept. */
     private const TOKEN_REALM = ['passport.token', 'mcp.oauth.register'];
+
+    /** Passport checks the request before it sends a guest to log in, so a bare URL gets 400; FlowTest follows a real one to /login. */
+    private const PASSPORT_BOUNCE = ['passport.authorizations.authorize'];
 
     /** The sign-in flow and the token links a member opens while signed out. */
     private const GUEST_FLOW = [
@@ -98,7 +101,7 @@ class GuestBounceSweepTest extends TestCase
             return true;
         }
 
-        return in_array($route->getName(), [...self::guestRoutes(), ...self::TOKEN_REALM], true);
+        return in_array($route->getName(), [...self::guestRoutes(), ...self::TOKEN_REALM, ...self::PASSPORT_BOUNCE], true);
     }
 
     private function methodOf(RoutingRoute $route): string

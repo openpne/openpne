@@ -83,6 +83,24 @@ class FlowTest extends OAuthTestCase
         [, $challenge] = $this->pkce();
 
         $this->get($this->authorizeUrl($client['client_id'], $challenge))->assertRedirect(route('login'));
+
+        parse_str((string) parse_url($this->authorizeUrl($client['client_id'], $challenge), PHP_URL_QUERY), $sent);
+        parse_str((string) parse_url((string) session('url.intended'), PHP_URL_QUERY), $kept);
+        $this->assertStringStartsWith(url('/oauth/authorize?'), (string) session('url.intended'));
+        $this->assertEquals($sent, $kept);
+    }
+
+    public function test_a_guest_is_counted_by_address_before_the_login_redirect(): void
+    {
+        $client = $this->registerClient();
+        [, $challenge] = $this->pkce();
+        $url = $this->authorizeUrl($client['client_id'], $challenge);
+
+        for ($i = 0; $i < 60; $i++) {
+            $this->get($url)->assertRedirect(route('login'));
+        }
+
+        $this->get($url)->assertStatus(429);
     }
 
     public function test_the_consent_screen_names_the_host_and_offers_the_viewers_ai_accounts(): void
@@ -236,7 +254,7 @@ class FlowTest extends OAuthTestCase
         [, $challenge] = $this->pkce();
         $form = $this->checkedConsent($viewer, $this->authorizeUrl($client['client_id'], $challenge));
 
-        $this->post('/oauth/authorize', ['auth_token' => 'not-it', 'actor' => 'self'] + $form)->assertForbidden();
+        $this->post('/oauth/authorize', ['auth_token' => 'not-it', 'actor' => 'self'] + $form)->assertStatus(410);
         $this->assertTrue(session()->has('authRequest'));
     }
 
@@ -346,7 +364,7 @@ class FlowTest extends OAuthTestCase
         $form = $this->checkedConsent($viewer, $this->authorizeUrl($client['client_id'], $challenge)) + ['actor' => 'new', 'name' => 'Scout'];
 
         $this->redirectQuery($this->post('/oauth/authorize', $form));
-        $this->post('/oauth/authorize', $form)->assertForbidden();
+        $this->post('/oauth/authorize', $form)->assertStatus(410);
 
         $this->assertSame(1, Member::query()->where('owner_member_id', $viewer->getKey())->count());
         $this->assertSame(1, Passport::authCode()->newQuery()->count());

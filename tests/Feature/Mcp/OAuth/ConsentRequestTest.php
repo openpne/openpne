@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Mcp\OAuth;
 
+use App\Auth\Reauth\ReauthLogin;
+use App\Auth\Reauth\ReauthPurpose;
 use App\Features\AiAccount\Actions\BindConsentActor;
 use App\Features\AiAccount\Exceptions\AiAccountActionException;
 use App\Features\AiAccount\Exceptions\AiAccountActionFailure;
@@ -90,11 +92,89 @@ class ConsentRequestTest extends OAuthTestCase
         $second = $this->screen($viewer, $this->url);
 
         $this->assertNotSame($first['request'], $second['request']);
-        $this->assertSame(2, OAuthConsentRequest::count());
+        $this->assertSame([$second['request']], OAuthConsentRequest::pluck('id')->all());
         $this->show($second['request'])->assertOk()
             ->assertInertia(fn ($page) => $page->where('consentRequest', $second['request'])->where('authToken', $second['auth_token']));
         $this->assertEndedPage($this->show($first['request']), self::STALE);
         $this->check($first)->assertStatus(409);
+    }
+
+    public function test_a_session_written_back_after_a_newer_authorize_reopens_nothing(): void
+    {
+        $viewer = Member::factory()->create();
+        $authenticator = $this->passkeyFor($viewer);
+        $first = $this->screen($viewer, $this->url);
+        $options = $this->passkeyOptions($first)->assertOk()->json('options');
+        $grant = $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($options)])->assertCreated()->json('grant');
+        $ceremony = $this->passkeyOptions($first)->assertOk()->json('options');
+        $written = session()->all();
+        $this->screen($viewer, $this->url);
+
+        // A request that read the session before the second authorize saves it after.
+        session()->flush();
+        session()->put($written);
+
+        $this->assertEndedPage($this->show($first['request']), self::STALE);
+        $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($ceremony)])->assertStatus(409);
+        $this->passkeyOptions($first)->assertStatus(409);
+        $this->assertEndedPage($this->post('/oauth/authorize', $first + ['reauth_grant' => $grant, 'actor' => 'self']), self::STALE);
+        $this->assertEndedPage($this->delete('/oauth/authorize', $first), self::STALE);
+        $this->assertSame(0, Passport::authCode()->newQuery()->count());
+    }
+
+    public function test_a_session_request_other_than_the_rows_opens_nothing(): void
+    {
+        $viewer = Member::factory()->create();
+        $screen = $this->screen($viewer, $this->url);
+        // The same token beside another request: the two are only ever written together.
+        $other = ConsentRequests::sessionRequest(app('session.store'));
+        $other?->setState('another');
+        session()->put('authRequest', serialize($other));
+
+        $this->assertEndedPage($this->show($screen['request']), self::STALE);
+        $this->check($screen)->assertStatus(409);
+    }
+
+    public function test_a_lapsed_request_written_back_after_a_newer_authorize_is_not_declined(): void
+    {
+        $viewer = Member::factory()->create();
+        $first = $this->screen($viewer, $this->url);
+        $written = session()->all();
+        $this->travel(ConsentRequests::SECONDS + 1)->seconds();
+        $this->screen($viewer, $this->url);
+        session()->flush();
+        session()->put($written);
+
+        $this->assertEndedPage($this->delete('/oauth/authorize', $first), self::STALE);
+        $this->assertNull(OAuthConsentRequest::findOrFail($first['request'])->outcome);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function consentPaths(): array
+    {
+        return ['authorize' => ['authorize'], 'redisplay' => ['show'], 'passkey options' => ['options'], 'deny' => ['deny']];
+    }
+
+    #[DataProvider('consentPaths')]
+    public function test_a_login_ended_while_its_session_lives_on_answers_nothing_and_signs_in_again(string $path): void
+    {
+        $viewer = Member::factory()->create();
+        $this->passkeyFor($viewer);
+        $screen = $this->screen($viewer, $this->url);
+        $session = app('session.store');
+        // What a logout records, with the session kept as a write-back from before the logout keeps it.
+        ReauthLogin::end($viewer->getKey(), (string) ReauthLogin::identifier($session), $session->get(Auth::guard('member')->signedInAtKey()));
+
+        match ($path) {
+            'authorize' => $this->get($this->url)->assertRedirect(route('login')),
+            'show' => $this->show($screen['request'])->assertRedirect(route('login')),
+            'options' => $this->passkeyOptions($screen)->assertUnauthorized()->assertJsonPath('reason', 'relogin'),
+            'deny' => $this->delete('/oauth/authorize', $screen)->assertRedirect(route('login')),
+        };
+
+        $this->assertGuest('member');
+        $this->assertSame([$screen['request']], OAuthConsentRequest::pluck('id')->all());
+        $this->assertNull(OAuthConsentRequest::findOrFail($screen['request'])->outcome);
     }
 
     public function test_swapping_the_id_and_token_of_two_requests_opens_neither(): void
@@ -110,8 +190,8 @@ class ConsentRequestTest extends OAuthTestCase
         $grant = $this->check($second)->assertCreated()->json('grant');
         $this->assertEndedPage($this->post('/oauth/authorize', $swapped + ['reauth_grant' => $grant, 'actor' => 'self']), self::STALE);
         $this->assertEndedPage($this->delete('/oauth/authorize', $swapped), self::STALE);
-        $this->post('/oauth/authorize', $reversed + ['reauth_grant' => $grant, 'actor' => 'self'])->assertForbidden();
-        $this->delete('/oauth/authorize', $reversed)->assertForbidden();
+        $this->assertEndedPage($this->post('/oauth/authorize', $reversed + ['reauth_grant' => $grant, 'actor' => 'self']), self::STALE);
+        $this->assertEndedPage($this->delete('/oauth/authorize', $reversed), self::STALE);
 
         $this->assertNull(OAuthConsentRequest::findOrFail($second['request'])->ended_at);
         $this->assertArrayHasKey('code', $this->redirectQuery($this->post('/oauth/authorize', $second + ['reauth_grant' => $grant, 'actor' => 'self'])));
@@ -215,7 +295,7 @@ class ConsentRequestTest extends OAuthTestCase
 
         $this->assertNotNull(ReauthGrant::findOrFail($grant)->revoked_at);
         $this->assertEndedPage($this->show($screen['request']), self::STALE);
-        $this->post('/oauth/authorize', $screen + ['reauth_grant' => $grant, 'actor' => 'self'])->assertForbidden();
+        $this->assertEndedPage($this->post('/oauth/authorize', $screen + ['reauth_grant' => $grant, 'actor' => 'self']), self::STALE);
         $this->assertSame(0, Passport::authCode()->newQuery()->count());
     }
 
@@ -269,6 +349,58 @@ class ConsentRequestTest extends OAuthTestCase
         $this->assertNull(OAuthConsentRequest::findOrFail($screen['request'])->ended_at);
         $grant = $this->check($screen)->assertCreated()->json('grant');
         $this->assertArrayHasKey('code', $this->redirectQuery($this->post('/oauth/authorize', $screen + ['reauth_grant' => $grant, 'actor' => 'self'])));
+    }
+
+    public function test_a_check_refused_because_the_sign_in_methods_changed_is_asked_for_again(): void
+    {
+        $viewer = Member::factory()->create();
+        $form = $this->checkedConsent($viewer, $this->url);
+        $this->passkeyFor($viewer);
+
+        $this->post('/oauth/authorize', $form + ['actor' => 'self'])
+            ->assertRedirect(route('mcp.oauth.consent.show', ['request' => $form['request']]))
+            ->assertSessionHasErrors('reauth');
+
+        $this->show($form['request'])->assertOk()->assertInertia(fn ($page) => $page->where('grant', null));
+    }
+
+    public function test_a_deny_revokes_no_check_of_another_request(): void
+    {
+        $viewer = Member::factory()->create();
+        $grant = $this->check($this->screen($viewer, $this->url))->assertCreated()->json('grant');
+
+        $this->redirectQuery($this->delete('/oauth/authorize', $this->screen($viewer, $this->url)));
+
+        $this->assertNull(ReauthGrant::findOrFail($grant)->revoked_at);
+    }
+
+    public function test_an_answer_naming_no_request_gets_the_restart_page(): void
+    {
+        $viewer = Member::factory()->create();
+        $form = $this->checkedConsent($viewer, $this->url);
+        unset($form['request']);
+
+        $this->assertEndedPage($this->post('/oauth/authorize', $form + ['actor' => 'self']), self::STALE);
+    }
+
+    public function test_the_consent_check_admits_only_a_request_id_shape(): void
+    {
+        $viewer = Member::factory()->create();
+
+        $this->assertTrue(ReauthPurpose::OAuthConsent->admits($viewer, str_repeat('a', 40)));
+        $this->assertFalse(ReauthPurpose::OAuthConsent->admits($viewer, str_repeat('g', 40)));
+    }
+
+    public function test_opening_the_screen_is_limited_per_member(): void
+    {
+        $viewer = Member::factory()->create();
+        $this->logInMember($viewer);
+
+        for ($i = 0; $i < 20; $i++) {
+            $this->get($this->url)->assertOk();
+        }
+
+        $this->get($this->url)->assertStatus(429);
     }
 
     public function test_after_a_name_error_the_same_check_still_approves(): void
