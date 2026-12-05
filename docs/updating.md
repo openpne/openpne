@@ -34,13 +34,13 @@ follows [From a release archive](#from-a-release-archive), which says where it d
   8.6: a site on 8.3 or 8.4 moves to 8.5 first, for the web server, on the command line and for the
   queue worker, which v4.0.0-alpha.1 also runs on. Below, `8.3` stands for the version the site
   is on. First check that the new version has the extensions that section lists (`php8.5 -m`).
+  Ubuntu's packages keep PHP's settings under the version, in `/etc/php/<version>/`: the new version
+  reads neither the site's PHP-FPM pool nor a setting changed in the old one's `php.ini`.
 
   With PHP-FPM ([nginx](installing.md#either-nginx-with-php-fpm), or
-  [Apache](installing.md#or-apache-with-php-fpm)), Ubuntu's packages keep PHP's settings under the
-  version, in `/etc/php/<version>/`: the new version reads neither the site's pool nor a setting
-  changed in the old one's `php.ini`. Move the pool across, reload the old version's PHP-FPM so it
-  lets go of the pool's socket (the new one does not start while the old one holds it), then restart
-  the new one:
+  [Apache](installing.md#or-apache-with-php-fpm)), move the pool across, reload the old version's
+  PHP-FPM if it is still installed, so it lets go of the pool's socket (the new one does not start
+  while the old one holds it), then restart the new one:
 
   ```bash
   sudo mv /etc/php/8.3/fpm/pool.d/openpne.conf /etc/php/8.5/fpm/pool.d/
