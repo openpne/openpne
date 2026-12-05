@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Mcp\OAuth;
 
-use App\Mcp\OAuth\ConsentReauth;
 use App\Models\Member;
 use App\Support\PruneOAuth;
 use App\Support\SnsSettingKey;
@@ -99,7 +98,6 @@ class ConnectionsTest extends OAuthTestCase
 
         $this->assertDatabaseMissing('oauth_access_tokens', ['client_id' => $access->client_id]);
         $this->assertDatabaseMissing('oauth_refresh_tokens', ['access_token_id' => $rotated->getKey()]);
-        $this->assertFalse(ConsentReauth::isFresh($this->app->make('session.store')));
         $this->assertSame('connections', $this->assertOneSecurityEvent('token.revoked')['via']);
         $this->assertContains('throttle:ai-manage', Route::getRoutes()->getByName('member.config.connections.destroy')->gatherMiddleware());
     }

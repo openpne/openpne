@@ -67,12 +67,12 @@ class CreateAiAccount
             return $aiAccount;
         }));
 
-        // After the commit: an audit line for a creation that did not happen would be worse than a
+        // After the outermost commit: an audit line for a creation that did not happen would be worse than a
         // missing one for a creation that did.
-        SecurityLog::event('ai_account.created', [
+        DB::afterCommit(fn () => SecurityLog::event('ai_account.created', [
             'member_id' => $aiAccount->getKey(),
             'owner_id' => $owner->getKey(),
-        ]);
+        ]));
 
         return $aiAccount;
     }

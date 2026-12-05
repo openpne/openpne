@@ -2,7 +2,7 @@
 // `[data-passkey-reauth]`, `[data-passkey-grant]` and `[data-passkey-act]`, which the Blade views render with their route URLs in data attributes.
 import { Passkeys, ServerError } from '@laravel/passkeys';
 import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/browser';
-import { passkeyErrorKey, registerPasskey } from '@/lib/passkeys';
+import { passkeyErrorKey, registerPasskey, withConsentToken } from '@/lib/passkeys';
 
 function report(button: HTMLElement, message: string): void {
     const scope = button.closest<HTMLElement>('[data-passkey-grant-row]') ?? button.parentElement;
@@ -143,7 +143,7 @@ function bindGrant(button: HTMLButtonElement): void {
         report(button, '');
         button.disabled = true;
         try {
-            const answer = (await Passkeys.verify({ routes })) as unknown as Record<string, unknown>;
+            const answer = (await withConsentToken(button.dataset.consentToken, () => Passkeys.verify({ routes }))) as unknown as Record<string, unknown>;
             if (button.dataset.mfaSetup !== undefined) {
                 showMfaSetup(button, answer);
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Mcp\OAuth;
 
 use App\Models\Member;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Mcp\McpTestCase;
 
@@ -52,14 +53,36 @@ abstract class OAuthTestCase extends McpTestCase
         ]);
     }
 
-    /** Opens the consent screen as the viewer and answers it with the given form. */
+    /** Opens the consent screen as the viewer, passes the identity check for it, and answers it with the given form. */
     protected function consent(Member $viewer, string $url, array $form): TestResponse
     {
-        $screen = $this->actingAs($viewer, 'member')->get($url);
-        $screen->assertOk();
-        $authToken = $screen->inertiaPage()['props']['authToken'];
+        return $this->post('/oauth/authorize', $this->checkedConsent($viewer, $url) + $form);
+    }
 
-        return $this->post('/oauth/authorize', ['auth_token' => $authToken, 'current_password' => 'password'] + $form);
+    /**
+     * The approve form's own fields after the screen was drawn and its check passed.
+     *
+     * @return array{auth_token: string, request: string, reauth_grant: string}
+     */
+    protected function checkedConsent(Member $viewer, string $url): array
+    {
+        $screen = $this->screen($viewer, $url);
+        $grant = $this->postJson('/member/reauth/oauth-consent', [
+            'current_password' => 'password', 'subject' => $screen['request'], 'auth_token' => $screen['auth_token'],
+        ])->assertCreated()->json('grant');
+
+        return $screen + ['reauth_grant' => $grant];
+    }
+
+    /** @return array{auth_token: string, request: string} */
+    protected function screen(Member $viewer, string $url): array
+    {
+        if (! Auth::guard('member')->check() || Auth::guard('member')->id() !== $viewer->getKey()) {
+            $this->logInMember($viewer);
+        }
+        $props = $this->get($url)->assertOk()->inertiaPage()['props'];
+
+        return ['auth_token' => $props['authToken'], 'request' => $props['consentRequest']];
     }
 
     /** @return array<string, string> the query the client was redirected with */

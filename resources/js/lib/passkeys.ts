@@ -13,6 +13,22 @@ export const PASSKEY_ROUTES = {
 /** The framework's 429 body carries this literal; every other server message arrives already translated. */
 const THROTTLED = 'Too Many Attempts.';
 
+/**
+ * Runs a ceremony whose options request carries the consent screen's token in a header, never the URL; the
+ * client's headers are global, so it is emptied again however the ceremony ends.
+ */
+export async function withConsentToken<T>(token: string | undefined, ceremony: () => Promise<T>): Promise<T> {
+    if (token === undefined) {
+        return ceremony();
+    }
+    Passkeys.configure({ fetch: { headers: { 'X-Consent-Token': token } } });
+    try {
+        return await ceremony();
+    } finally {
+        Passkeys.configure({ fetch: { headers: { 'X-Consent-Token': '' } } });
+    }
+}
+
 /** The client's own placeholder for a non-Error rejection. */
 const UNKNOWN = 'An unknown error occurred.';
 

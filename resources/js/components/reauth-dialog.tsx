@@ -13,7 +13,7 @@ import { OtpInput } from '@/components/ui/otp-input';
 import { xsrfHeader } from '@/lib/csrf';
 import { useT } from '@/lib/i18n';
 import { wipeOnPageCache } from '@/lib/page-cache-wipe';
-import { PASSKEY_ROUTES, passkeyErrorKey } from '@/lib/passkeys';
+import { PASSKEY_ROUTES, passkeyErrorKey, withConsentToken } from '@/lib/passkeys';
 import { noMethodReason, usableMethods, type ReauthMethod, type ReauthState } from '@/lib/reauth-methods';
 
 /** A grant the server issued; `expiresAt` is this browser's clock, so a form can ask again before it sends. */
@@ -34,6 +34,8 @@ interface PanelProps {
     purpose: ReauthPurpose;
     /** What the purpose acts on, such as the AI account a token is for. */
     subject?: string;
+    /** The consent screen's `auth_token`, which the server matches with the subject. */
+    consentToken?: string;
     state: ReauthState;
     /** For a purpose that takes grants; `reply` carries what the check made beside the grant. */
     onConfirmed?: (grant: ReauthGrant, reply: Record<string, unknown>) => void;
@@ -77,7 +79,7 @@ const EMPTY: Record<FieldName, string> = { current_password: '', code: '', recov
 const RELOGIN_URL = '/login';
 
 /** One method at a time, the strongest this device can use first (docs/internals/security.md, "Grants"). */
-export function ReauthPanel({ purpose, subject, state, onConfirmed, onStale, action, codeHelp, opening, onGone, onClose, initialMethod, initialErrors }: PanelProps) {
+export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed, onStale, action, codeHelp, opening, onGone, onClose, initialMethod, initialErrors }: PanelProps) {
     const t = useT();
     const supported = useMemo(() => Passkeys.isSupported(), []);
     const usable = usableMethods(state, supported, purpose);
@@ -195,9 +197,12 @@ export function ReauthPanel({ purpose, subject, state, onConfirmed, onStale, act
         const mine = opening.current;
         setBusy(true);
         setErrors({});
-        const body: Partial<Record<FieldName | 'subject', string>> = { current_password: fields.current_password };
+        const body: Partial<Record<FieldName | 'subject' | 'auth_token', string>> = { current_password: fields.current_password };
         if (subject !== undefined) {
             body.subject = subject;
+        }
+        if (consentToken !== undefined) {
+            body.auth_token = consentToken;
         }
         if (view === 'totp') {
             body.code = fields.code;
@@ -256,9 +261,11 @@ export function ReauthPanel({ purpose, subject, state, onConfirmed, onStale, act
         setErrors({});
         const query = new URLSearchParams(subject === undefined ? { purpose } : { purpose, subject });
         try {
-            const reply = await Passkeys.verify({
-                routes: { options: `${PASSKEY_ROUTES.reauth.options}?${query.toString()}`, submit: PASSKEY_ROUTES.reauth.submit },
-            });
+            const reply = await withConsentToken(consentToken, () =>
+                Passkeys.verify({
+                    routes: { options: `${PASSKEY_ROUTES.reauth.options}?${query.toString()}`, submit: PASSKEY_ROUTES.reauth.submit },
+                }),
+            );
             if (mine !== opening.current) {
                 return;
             }

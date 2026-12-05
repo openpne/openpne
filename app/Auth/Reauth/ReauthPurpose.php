@@ -3,10 +3,8 @@
 namespace App\Auth\Reauth;
 
 use App\Auth\AdminEntry;
-use App\Auth\ReauthWindow;
 use App\Features\Member\Actions\EnableMemberMfa;
 use App\Features\Member\MemberConfigCategory;
-use App\Mcp\OAuth\ConsentReauth;
 use App\Models\Member;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Passkeys\Passkey;
@@ -44,7 +42,7 @@ enum ReauthPurpose: string
     {
         return match ($this) {
             self::EmailChange, self::PasswordChange, self::MfaSetup => 600,
-            self::Withdrawal, self::AiToken => 300,
+            self::Withdrawal, self::AiToken, self::OAuthConsent => 300,
             self::PasskeyAdd => 120,
             default => null,
         };
@@ -85,6 +83,8 @@ enum ReauthPurpose: string
             self::AiToken => ($account = self::aiAccount($subject)) !== null && Gate::forUser($member)->allows('manageAiAccount', $account),
             // The subject is what the check made, which the binding decides; the drawn version is the binding's to compare.
             self::MfaSetup, self::PasskeyAdd => true,
+            // The binding compares the request; the id's own shape is checked here so it can name a URL.
+            self::OAuthConsent => is_string($subject) && preg_match('/^[0-9a-f]{40}$/', $subject) === 1,
             default => false,
         };
     }
@@ -100,6 +100,7 @@ enum ReauthPurpose: string
             self::MfaRecoveryCodes => route('member.config', ['category' => 'recoveryCodes']),
             self::PasskeyAdd, self::PasskeyRemove => route('member.config', ['category' => 'passkey']),
             self::AiToken, self::AiAccountDelete => route('member.config.ai.show', ['member' => $subject]),
+            self::OAuthConsent => route('mcp.oauth.consent.show', ['request' => (string) $subject]),
             default => route('member.config'),
         };
     }
@@ -130,6 +131,7 @@ enum ReauthPurpose: string
             self::MfaRecoveryCodes => route('member.config.recovery-codes.edit'),
             self::PasskeyAdd, self::PasskeyRemove => route('member.config.passkeys.edit'),
             self::AiToken, self::AiAccountDelete => route('member.config.ai.show', ['member' => $subject]),
+            self::OAuthConsent => route('mcp.oauth.consent.show', ['request' => (string) $subject]),
             default => route('member.config'),
         };
     }
@@ -158,6 +160,7 @@ enum ReauthPurpose: string
             self::Withdrawal => __('Before you withdraw, we will confirm it is you.'),
             self::MfaSetup => __('Before you set up the authenticator app, we will confirm it is you.'),
             self::PasskeyAdd => __('Before you add a passkey, we will confirm it is you.'),
+            self::OAuthConsent => __('Before you connect, we will confirm it is you.'),
             self::AiToken => __('Before you issue an access token for :name, we will confirm it is you.', ['name' => (string) self::aiAccount($subject)?->name]),
             self::MfaDisable => __('You are removing the authenticator app.'),
             self::MfaRecoveryCodes => __('You are creating recovery codes.'),
@@ -167,12 +170,16 @@ enum ReauthPurpose: string
         };
     }
 
-    /** What the check makes for the save, for the purposes whose grant is bound to it rather than to the request's subject. */
-    public function grantBinding(?string $subject): ?GrantBinding
+    /**
+     * What the check makes or compares for the save, for the purposes whose grant is bound to it rather than to the
+     * request's subject; `$token` is the consent screen's, carried with the check.
+     */
+    public function grantBinding(?string $subject, ?string $token = null): ?GrantBinding
     {
         return match ($this) {
             self::PasskeyAdd => app(PasskeyRegistrationBinding::class),
             self::MfaSetup => new MfaSetupBinding(app(EnableMemberMfa::class), $subject),
+            self::OAuthConsent => new ConsentBinding(request()->session(), $subject, $token),
             default => null,
         };
     }
@@ -200,14 +207,5 @@ enum ReauthPurpose: string
         return $last
             ? __('You are removing the passkey ":name". You will sign in with your password from now on.', ['name' => $name])
             : __('You are removing the passkey ":name". It will no longer sign you in; your other passkeys and your password still will.', ['name' => $name]);
-    }
-
-    /** @return class-string<ReauthWindow>|null */
-    public function window(): ?string
-    {
-        return match ($this) {
-            self::OAuthConsent => ConsentReauth::class,
-            default => null,
-        };
     }
 }

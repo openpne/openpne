@@ -69,6 +69,8 @@ class ReauthController extends Controller
             'codeBesidePasskey' => $purpose === ReauthPurpose::MfaRecoveryCodes && $state['totp'],
             'from' => $from,
             'codeHelp' => $from === 'mfa' ? __('Enter the next code your authenticator app shows.') : null,
+            // The session's own: a consent check carries the token of the screen this session drew last.
+            'consentToken' => $purpose === ReauthPurpose::OAuthConsent ? $request->session()->get('authToken') : null,
         ]);
     }
 
@@ -76,7 +78,7 @@ class ReauthController extends Controller
     {
         $viewer = $this->viewer();
         $proof = $request->proof();
-        $binding = $purpose->grantBinding($request->subject());
+        $binding = $purpose->grantBinding($request->subject(), $request->consentToken());
 
         try {
             // Unlocked, ahead of the budget, so a stale start brings no pause closer; the locked check decides.
@@ -91,7 +93,7 @@ class ReauthController extends Controller
         } catch (AuthenticationException) {
             return ReauthLogin::relogin($request);
         } catch (ReauthStale) {
-            return $request->expectsJson() ? self::stale() : redirect()->to($purpose->classicReturnUrl());
+            return $request->expectsJson() ? self::stale() : redirect()->to($purpose->classicReturnUrl($request->subject()));
         } catch (ValidationException $e) {
             throw $e->redirectTo($request->failureUrl());
         }
