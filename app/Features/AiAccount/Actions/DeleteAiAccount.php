@@ -50,7 +50,7 @@ class DeleteAiAccount
                 throw new AdministratorRoleHeld;
             }
 
-            $this->verifyReauthProof($lockedOwner, $proof);
+            $this->verifyReauthProof($lockedOwner, $proof, $keep);
 
             $locked->forceFill(['withdrawal_started_at' => now()])->save();
 

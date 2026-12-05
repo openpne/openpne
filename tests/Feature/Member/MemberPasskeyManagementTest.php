@@ -395,14 +395,14 @@ class MemberPasskeyManagementTest extends TestCase
         $member = Member::factory()->create();
         $passkey = $this->register($member);
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'wrong-password'])
             ->assertSessionHasErrors('current_password');
         $this->assertSame(1, Passkey::count());
 
         $this->insertOtherDeviceSession($member);
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'] + $this->secondFactor($member))
             ->assertRedirect('/member/config?category=passkey');
 
@@ -446,7 +446,7 @@ class MemberPasskeyManagementTest extends TestCase
         };
         $this->app->instance(DeleteMemberPasskey::class, $spy);
 
-        $this->actingAs($member)->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'] + $this->secondFactor($member))->assertRedirect();
+        $this->logInMember($member)->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'] + $this->secondFactor($member))->assertRedirect();
 
         $this->assertSame($this->app['session.store'], $spy->kept);
     }
@@ -457,10 +457,10 @@ class MemberPasskeyManagementTest extends TestCase
         $passkey = $this->register($owner);
         $intruder = Member::factory()->create();
 
-        $this->actingAs($intruder)
+        $this->logInMember($intruder)
             ->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'] + $this->secondFactor($intruder))
             ->assertNotFound();
-        $this->actingAs($intruder)
+        $this->logInMember($intruder)
             ->delete('/member/config/passkeys/999999', ['current_password' => 'password'])
             ->assertNotFound();
         $this->assertSame(1, Passkey::count());
@@ -472,8 +472,8 @@ class MemberPasskeyManagementTest extends TestCase
         $member = Member::factory()->create();
         $passkey = $this->register($member);
 
-        $this->actingAs($member)->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'] + $this->secondFactor($member))->assertRedirect();
-        $this->actingAs($member)->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'] + $this->secondFactor($member))->assertNotFound();
+        $this->logInMember($member)->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'] + $this->secondFactor($member))->assertRedirect();
+        $this->logInMember($member)->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password'] + $this->secondFactor($member))->assertNotFound();
 
         $this->assertCount(1, $this->securityRecords('passkey.removed'));
         Notification::assertSentToTimes($member, PasskeyRemovedNotification::class, 1);
@@ -549,7 +549,7 @@ class MemberPasskeyManagementTest extends TestCase
             ->assertStatus(429)
             ->assertJsonPath('message', 'Too Many Attempts.');
 
-        $this->actingAs($member)->get('/member/config/passkeys')->assertOk();
+        $this->logInMember($member)->get('/member/config/passkeys')->assertOk();
     }
 
     public function test_the_modern_detail_page_and_hub_render_the_list_without_credential_material(): void
@@ -558,7 +558,7 @@ class MemberPasskeyManagementTest extends TestCase
         $member = Member::factory()->create();
         $passkey = $this->register($member, $this->namedAuthenticator());
 
-        $response = $this->actingAs($member)->get('/member/config/passkeys');
+        $response = $this->logInMember($member)->get('/member/config/passkeys');
         $response->assertInertia(fn (Assert $page) => $page
             ->component('member/config/passkeys')
             ->has('passkeys', 1)
@@ -571,7 +571,7 @@ class MemberPasskeyManagementTest extends TestCase
         $this->assertStringNotContainsString($passkey->credential_id, $response->getContent());
         $this->assertStringNotContainsString('publicKey', $response->getContent());
 
-        $this->actingAs($member)->get('/member/config')
+        $this->logInMember($member)->get('/member/config')
             ->assertInertia(fn (Assert $page) => $page->component('member/config')->where('form.passkeys.count', 1));
     }
 
@@ -580,7 +580,7 @@ class MemberPasskeyManagementTest extends TestCase
         $member = Member::factory()->create();
         $this->register($member);
 
-        $this->actingAs($member)->get('/member/config/passkeys')
+        $this->logInMember($member)->get('/member/config/passkeys')
             ->assertInertia(fn (Assert $page) => $page->where('passkeys.0.name', null));
     }
 
@@ -592,7 +592,7 @@ class MemberPasskeyManagementTest extends TestCase
         $authenticator->backedUp = false;
         $this->register($member, $authenticator);
 
-        $this->actingAs($member)->get('/member/config/passkeys')
+        $this->logInMember($member)->get('/member/config/passkeys')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('passkeys.0.synced', false)
                 ->where('passkeys.0.deviceBound', true)
@@ -608,7 +608,7 @@ class MemberPasskeyManagementTest extends TestCase
         $authenticator->backedUp = false;
         $this->register($member, $authenticator);
 
-        $this->actingAs($member)->get('/member/config/passkeys')
+        $this->logInMember($member)->get('/member/config/passkeys')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('passkeys.0.synced', false)
                 ->where('passkeys.0.deviceBound', false)
@@ -620,7 +620,7 @@ class MemberPasskeyManagementTest extends TestCase
         $member = Member::factory()->create();
         $passkey = $this->register($member, $this->namedAuthenticator());
 
-        $this->actingAs($member)->get('/member/config?category=passkey')
+        $this->logInMember($member)->get('/member/config?category=passkey')
             ->assertOk()
             ->assertSee('id="member_config_passkeys"', false)
             ->assertSee('<strong>Google Password Manager</strong>', false)

@@ -51,7 +51,7 @@ class SecurityChangeNotificationTest extends TestCase
         Notification::fake();
         $member = Member::factory()->create();
 
-        $this->actingAs($member)->post('/member/config/password', [
+        $this->logInMember($member)->post('/member/config/password', [
             'reauth_grant' => $this->grantFor($member, ReauthPurpose::PasswordChange),
             'password' => 'a-fresh-strong-password',
             'password_confirmation' => 'a-fresh-strong-password',
@@ -96,7 +96,7 @@ class SecurityChangeNotificationTest extends TestCase
         Notification::fake();
         $member = $this->memberWithTwoFactor();
 
-        $this->actingAs($member)->post('/member/config/mfa/disable', [
+        $this->logInMember($member)->post('/member/config/mfa/disable', [
             'current_password' => 'password',
             'code' => $this->currentOtp($member),
         ]);
@@ -111,7 +111,7 @@ class SecurityChangeNotificationTest extends TestCase
         $member = $this->memberWithTwoFactor();
         $recovery = $member->recoveryCodes()[0];
 
-        $this->actingAs($member)->post('/member/config/mfa/disable', [
+        $this->logInMember($member)->post('/member/config/mfa/disable', [
             'current_password' => 'password',
             'recovery_code' => $recovery,
         ]);
@@ -135,7 +135,7 @@ class SecurityChangeNotificationTest extends TestCase
         $this->assertSame((string) $member->getKey(), $this->assertOneSecurityEvent('passkey.registered')['member_id']);
 
         $passkey = Passkey::where('credential_id', $authenticator->credentialId())->firstOrFail();
-        $this->actingAs($member)->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password', 'recovery_code' => $member->fresh()->recoveryCodes()[0]]);
+        $this->logInMember($member)->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password', 'recovery_code' => $member->fresh()->recoveryCodes()[0]]);
 
         Notification::assertSentTo($member, PasskeyRemovedNotification::class, fn ($n, array $channels) => $channels === ['mail']);
         $this->assertSame((string) $member->getKey(), $this->assertOneSecurityEvent('passkey.removed')['member_id']);
@@ -148,7 +148,7 @@ class SecurityChangeNotificationTest extends TestCase
         // A pending, unconfirmed secret — never protected a login.
         app(EnableTwoFactorAuthentication::class)($member, force: true);
 
-        $this->actingAs($member->fresh())->post('/member/config/mfa/disable', ['current_password' => 'password']);
+        $this->logInMember($member->fresh())->post('/member/config/mfa/disable', ['current_password' => 'password']);
 
         Notification::assertNotSentTo($member, MfaDisabledNotification::class);
     }

@@ -66,7 +66,7 @@ class ReauthCoverageTest extends OAuthTestCase
     private function operation(string $key, Member $member): array
     {
         // The identity check needs a login that login() named.
-        in_array($key, ['mfa setup', 'passkey add', 'email change', 'password change', 'withdrawal', 'ai token', 'oauth consent'], true) ? $this->logInMember($member) : $this->actingAs($member, 'member');
+        $this->logInMember($member);
         $ai = fn (): Member => Member::factory()->aiAccount($member)->create();
 
         return match ($key) {

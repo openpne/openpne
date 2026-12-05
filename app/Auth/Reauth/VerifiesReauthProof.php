@@ -3,6 +3,8 @@
 namespace App\Auth\Reauth;
 
 use App\Models\Member;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -16,15 +18,20 @@ trait VerifiesReauthProof
      * the password rule passed at the request boundary, so a wrong password never marks a TOTP code
      * used nor spends a recovery code.
      */
-    private function verifyReauthProof(Member $locked, ReauthProof $proof): void
+    private function verifyReauthProof(Member $locked, ReauthProof $proof, Session $session): void
     {
+        // Under the lock, so a logout that committed after the rules passed proves nothing.
+        if (! ReauthLogin::holds($session, $locked)) {
+            throw new AuthenticationException;
+        }
+
         // The request-boundary rule read the member as loaded when the request began; a password
         // changed since must not be proven by what was true then.
         if ($proof->offered && ! $proof->viaPasskey && ! Hash::check($proof->password, (string) $locked->password)) {
             throw ValidationException::withMessages(['current_password' => __('validation.current_password')]);
         }
 
-        if ($proof->unspentPurpose !== null && ! PasskeyProof::consume(session()->driver(), $locked, $proof->unspentPurpose, $proof->subject)) {
+        if ($proof->unspentPurpose !== null && ! PasskeyProof::consume($session, $locked, $proof->unspentPurpose, $proof->subject)) {
             throw ValidationException::withMessages(['current_password' => __('Please confirm it is you again.')]);
         }
 

@@ -42,7 +42,7 @@ class AdminEntryTest extends TestCase
     private function signedIn(?Member $admin = null): Member
     {
         $admin ??= $this->createAdmin();
-        $this->actingAs($admin, 'member');
+        $this->logInMember($admin);
 
         return $admin;
     }
@@ -192,7 +192,7 @@ class AdminEntryTest extends TestCase
     {
         $this->get(route('member.admin_entry'))->assertRedirect(route('login'));
 
-        $this->actingAs(Member::factory()->create(), 'member');
+        $this->logInMember(Member::factory()->create());
         $this->get(route('member.admin_entry'))->assertForbidden();
         $this->post(route('member.admin_entry.store'), ['current_password' => 'password'])->assertForbidden();
         $this->assertNull(session(AdminEntry::SESSION_KEY));
@@ -300,7 +300,7 @@ class AdminEntryTest extends TestCase
         config()->set('openpne.surface_mode', $mode);
         $this->freezeSecond();
         $admin = $this->createAdmin();
-        $this->actingAsAdmin($admin)->withSession(['url.intended' => url('/admin/members?page=2')]);
+        $this->logInMember($admin)->withSession([AdminEntry::SESSION_KEY => AdminEntry::mark($admin), 'url.intended' => url('/admin/members?page=2')]);
         $this->travel(20)->minutes();
 
         $form = $this->get(route('member.admin_entry', ['again' => 1]))->assertOk();

@@ -62,7 +62,7 @@ class MemberPasskeyReauthTest extends TestCase
 
     private function prove(Member $member, ReauthPurpose $purpose, ?Member $target = null): void
     {
-        $this->actingAs($member, 'member')->withSession([]);
+        $this->logInMember($member)->withSession([]);
         PasskeyProof::issue(app('session.store'), $member, $purpose, $target === null ? null : (string) $target->getKey());
     }
 
@@ -153,7 +153,7 @@ class MemberPasskeyReauthTest extends TestCase
 
         // A challenge minted for the login screen, as a guest, then carried into the signed-in session.
         $login = $this->getJson('/passkeys/login/options')->assertOk()->json('options');
-        $this->actingAs($member, 'member');
+        $this->logInMember($member);
 
         $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($login)])
             ->assertUnprocessable()->assertJsonValidationErrors('credential');
@@ -166,7 +166,7 @@ class MemberPasskeyReauthTest extends TestCase
     public function test_options_are_refused_for_an_unknown_purpose_or_a_member_without_a_passkey(): void
     {
         $member = Member::factory()->create();
-        $this->actingAs($member, 'member');
+        $this->logInMember($member);
 
         $this->getJson('/member/reauth/passkey/options?purpose=ai-account-delete')->assertNotFound();
 
@@ -228,7 +228,7 @@ class MemberPasskeyReauthTest extends TestCase
         $ai = Member::factory()->aiAccount($member)->create();
         $other = Member::factory()->create();
         $this->prove($other, ReauthPurpose::AiAccountDelete, $ai);
-        $this->actingAs($member, 'member');
+        $this->logInMember($member);
 
         $this->post(route('member.config.ai.destroy', $ai))->assertSessionHasErrors('current_password');
         $this->assertModelExists($ai);
@@ -388,7 +388,7 @@ class MemberPasskeyReauthTest extends TestCase
     {
         $member = Member::factory()->create();
         $this->registeredPasskey($member);
-        $this->actingAs($member, 'member');
+        $this->logInMember($member);
 
         // The challenge GET is exempt, since a cancelled browser prompt refetches it.
         for ($i = 0; $i < 12; $i++) {

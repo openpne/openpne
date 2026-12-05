@@ -33,7 +33,7 @@ class AiAccountClassicTest extends TestCase
         $owner = Member::factory()->create();
         $aiAccount = Member::factory()->aiAccount($owner)->create(['name' => 'Research helper']);
 
-        $this->actingAs($owner)->get('/member/config?category=ai')
+        $this->logInMember($owner)->get('/member/config?category=ai')
             ->assertOk()
             ->assertSee('id="member_config_ai"', false)
             ->assertSee('id="member_config_ai_create"', false)
@@ -46,19 +46,19 @@ class AiAccountClassicTest extends TestCase
         $member = Member::factory()->create();
         $link = 'href="'.route('member.config', ['category' => 'ai']).'"';
 
-        $this->actingAs($member)->get('/member/config')->assertSee($link, false);
+        $this->logInMember($member)->get('/member/config')->assertSee($link, false);
 
         $this->setSnsSetting(SnsSettingKey::AiAccountsEnabled, false);
 
-        $this->actingAs($member)->get('/member/config')->assertDontSee($link, false);
-        $this->actingAs($member)->get('/member/config?category=ai')
+        $this->logInMember($member)->get('/member/config')->assertDontSee($link, false);
+        $this->logInMember($member)->get('/member/config?category=ai')
             ->assertOk()
             ->assertSee('Please select the item')
             ->assertDontSee('id="member_config_ai"', false);
 
         $owner = Member::factory()->create();
         Member::factory()->aiAccount($owner)->create();
-        $this->actingAs($owner)->get('/member/config?category=ai')
+        $this->logInMember($owner)->get('/member/config?category=ai')
             ->assertOk()
             ->assertSee('id="member_config_ai"', false)
             ->assertSee('id="member_config_ai_disabled"', false)
@@ -69,7 +69,7 @@ class AiAccountClassicTest extends TestCase
     {
         $owner = Member::factory()->create();
 
-        $this->actingAs($owner)->post('/member/config/ai', ['name' => 'Research helper'])
+        $this->logInMember($owner)->post('/member/config/ai', ['name' => 'Research helper'])
             ->assertRedirect(route('member.config.ai.show', ['member' => $owner->aiAccounts()->sole()->getKey()]));
     }
 
@@ -78,7 +78,7 @@ class AiAccountClassicTest extends TestCase
         $this->setSnsSetting(SnsSettingKey::AiAccountLimit, 0);
         $owner = Member::factory()->create();
 
-        $this->actingAs($owner)->post('/member/config/ai', ['name' => 'Research helper'])
+        $this->logInMember($owner)->post('/member/config/ai', ['name' => 'Research helper'])
             ->assertRedirect(route('member.config', ['category' => 'ai']))
             ->assertSessionHas('error');
     }
@@ -89,7 +89,7 @@ class AiAccountClassicTest extends TestCase
         $aiAccount = Member::factory()->aiAccount($owner)->create();
         $open = Group::factory()->create(['name' => 'Open group', 'register_policy' => JoinPolicy::Open]);
 
-        $this->actingAs($owner)->get("/member/config/ai/{$aiAccount->getKey()}")
+        $this->logInMember($owner)->get("/member/config/ai/{$aiAccount->getKey()}")
             ->assertOk()
             // The page opens the config sidemenu, so it needs the layout that floats it.
             ->assertSee('id="LayoutB"', false)
@@ -109,7 +109,7 @@ class AiAccountClassicTest extends TestCase
         $aiAccount = Member::factory()->aiAccount($owner)->create();
         $check = route('member.reauth.show', ['purpose' => 'ai-account-delete', 'subject' => $aiAccount->getKey()]);
 
-        $this->actingAs($owner)->get($check)->assertOk()
+        $this->logInMember($owner)->get($check)->assertOk()
             ->assertSee(__('You are deleting :name. This cannot be undone.', ['name' => $aiAccount->name]));
         $this->from($check)
             ->post("/member/config/ai/{$aiAccount->getKey()}/delete", ['current_password' => 'not-the-password'])
@@ -126,7 +126,7 @@ class AiAccountClassicTest extends TestCase
         $page = route('member.config.ai.show', ['member' => $aiAccount->getKey()]);
 
         $check = route('member.reauth.show', ['purpose' => 'ai-token']);
-        $this->actingAs($owner)->get($page)
+        $this->logInMember($owner)->get($page)
             ->assertOk()
             ->assertSee('id="member_ai_account_tokens"', false)
             ->assertSee('This AI account has no tokens.')
@@ -144,11 +144,11 @@ class AiAccountClassicTest extends TestCase
             ->assertRedirect($page);
 
         $token = $aiAccount->tokens()->sole();
-        $this->actingAs($owner)->get($page)
+        $this->logInMember($owner)->get($page)
             ->assertSee('This token is shown only this once.')
             ->assertSee(route('member.config.ai.tokens.destroy', ['member' => $aiAccount->getKey(), 'token' => $token->getKey()]));
 
-        $this->actingAs($owner)->post("/member/config/ai/{$aiAccount->getKey()}/tokens/{$token->getKey()}/delete")
+        $this->logInMember($owner)->post("/member/config/ai/{$aiAccount->getKey()}/tokens/{$token->getKey()}/delete")
             ->assertRedirect($page);
         $this->assertSame(0, $aiAccount->tokens()->count());
     }
@@ -160,7 +160,7 @@ class AiAccountClassicTest extends TestCase
         $aiAccount = Member::factory()->aiAccount($owner)->create(['name' => 'Helper']);
         $page = route('member.config.ai.show', ['member' => $aiAccount->getKey()]);
 
-        $this->actingAs($owner)->get($page)
+        $this->logInMember($owner)->get($page)
             ->assertOk()
             ->assertSee('id="member_ai_account"', false)
             ->assertSee('action="'.route('member.config.ai.update', ['member' => $aiAccount->getKey()]).'"', false)
@@ -170,7 +170,7 @@ class AiAccountClassicTest extends TestCase
             ->assertSee('action="'.route('member.config.ai.avatar', ['member' => $aiAccount->getKey()]).'"', false)
             ->assertSee('enctype="multipart/form-data"', false);
 
-        $this->actingAs($owner)->post("/member/config/ai/{$aiAccount->getKey()}", ['name' => 'Renamed', 'self_introduction' => 'Hello'])
+        $this->logInMember($owner)->post("/member/config/ai/{$aiAccount->getKey()}", ['name' => 'Renamed', 'self_introduction' => 'Hello'])
             ->assertRedirect($page);
 
         $this->assertSame('Renamed', $aiAccount->fresh()->name);
@@ -184,7 +184,7 @@ class AiAccountClassicTest extends TestCase
         $aiAccount = Member::factory()->aiAccount($owner)->create(['name' => 'Helper']);
         $page = route('member.config.ai.show', ['member' => $aiAccount->getKey()]);
 
-        $this->actingAs($owner)->from($page)->post("/member/config/ai/{$aiAccount->getKey()}", ['name' => ''])
+        $this->logInMember($owner)->from($page)->post("/member/config/ai/{$aiAccount->getKey()}", ['name' => ''])
             ->assertRedirect($page)
             ->assertSessionHasErrors('name');
 
@@ -197,17 +197,17 @@ class AiAccountClassicTest extends TestCase
         $aiAccount = Member::factory()->aiAccount($owner)->create();
         $page = route('member.config.ai.show', ['member' => $aiAccount->getKey()]);
 
-        $this->actingAs($owner)->get($page)
+        $this->logInMember($owner)->get($page)
             ->assertDontSee('action="'.route('member.config.ai.avatar.delete', ['member' => $aiAccount->getKey()]).'"', false);
 
-        $this->actingAs($owner)->post("/member/config/ai/{$aiAccount->getKey()}/avatar", ['image' => UploadedFile::fake()->image('me.png', 10, 10)])
+        $this->logInMember($owner)->post("/member/config/ai/{$aiAccount->getKey()}/avatar", ['image' => UploadedFile::fake()->image('me.png', 10, 10)])
             ->assertRedirect($page);
         $this->assertSame(1, $aiAccount->fresh()->avatar()->count());
 
-        $this->actingAs($owner)->get($page)
+        $this->logInMember($owner)->get($page)
             ->assertSee('action="'.route('member.config.ai.avatar.delete', ['member' => $aiAccount->getKey()]).'"', false);
 
-        $this->actingAs($owner)->post("/member/config/ai/{$aiAccount->getKey()}/avatar/delete")->assertRedirect($page);
+        $this->logInMember($owner)->post("/member/config/ai/{$aiAccount->getKey()}/avatar/delete")->assertRedirect($page);
         $this->assertSame(0, $aiAccount->fresh()->avatar()->count());
     }
 
@@ -216,7 +216,7 @@ class AiAccountClassicTest extends TestCase
         $viewer = Member::factory()->create();
         $theirs = Member::factory()->aiAccount()->create();
 
-        $this->actingAs($viewer)->get("/member/config/ai/{$theirs->getKey()}")->assertNotFound();
+        $this->logInMember($viewer)->get("/member/config/ai/{$theirs->getKey()}")->assertNotFound();
     }
 
     public function test_the_classic_forms_join_leave_and_delete(): void
@@ -226,15 +226,15 @@ class AiAccountClassicTest extends TestCase
         $group = Group::factory()->create(['register_policy' => JoinPolicy::Open]);
         $page = route('member.config.ai.show', ['member' => $aiAccount->getKey()]);
 
-        $this->actingAs($owner)->post("/member/config/ai/{$aiAccount->getKey()}/groups/{$group->getKey()}/join")
+        $this->logInMember($owner)->post("/member/config/ai/{$aiAccount->getKey()}/groups/{$group->getKey()}/join")
             ->assertRedirect($page);
         $this->assertTrue(GroupMembership::isMember($group, $aiAccount));
 
-        $this->actingAs($owner)->post("/member/config/ai/{$aiAccount->getKey()}/groups/{$group->getKey()}/quit")
+        $this->logInMember($owner)->post("/member/config/ai/{$aiAccount->getKey()}/groups/{$group->getKey()}/quit")
             ->assertRedirect($page);
         $this->assertFalse(GroupMembership::isMember($group, $aiAccount));
 
-        $this->actingAs($owner)->post("/member/config/ai/{$aiAccount->getKey()}/delete", ['current_password' => 'password'])
+        $this->logInMember($owner)->post("/member/config/ai/{$aiAccount->getKey()}/delete", ['current_password' => 'password'])
             ->assertRedirect(route('member.config', ['category' => 'ai']));
         $this->assertNull(Member::find($aiAccount->getKey()));
     }

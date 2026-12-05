@@ -206,10 +206,12 @@ path and the member password rule and a raw password check out of every other fi
   marks a TOTP code used in Fortify's replay cache nor spends a recovery code.
 - **A failed request does not flash the second factor.** A validation error writes the form's input
   to the session as old input, minus the names in the `dontFlash` list of `bootstrap/app.php`.
-- **The verdict is taken on the locked row.** `VerifiesReauthProof` re-checks the raw password
-  against the member row read `FOR UPDATE` and compares the factor state with what the rules saw,
-  failing closed on a difference. Both are compared: whether a second factor is held and whether
-  it is TOTP, since each changes what the proof must contain.
+- **The verdict is taken on the locked row.** `VerifiesReauthProof` first refuses a login that no
+  longer holds (`ReauthLogin::holds()`), so a logout that committed after the rules passed changes
+  nothing, then re-checks the raw password against the member row read `FOR UPDATE`, spends a
+  passkey proof, and compares the factor state with what the rules saw, failing closed on a
+  difference. Both are compared: whether a second factor is held and whether it is TOTP, since each
+  changes what the proof must contain.
 - **A TOTP code is verified once per request**, since the replay cache refuses a second check. An
   operation that changes the factor itself, or acts on one target, verifies the proof inside the
   lock it mutates under; every other operation is verified by the seam before its controller runs.
@@ -272,11 +274,12 @@ transaction.
   fixed URL, Modern with the choice made on it.
 - **The grant belongs to one login**, named by an identifier `SessionGuard::login()` writes and an id
   regeneration keeps. A logout (`EndReauthLogin`), or a login replacing another in the same session,
-  revokes that login's unused grants and writes a `reauth_endings` row the issue and the claim read
-  with a locking read; the row outlives the login's absolute lifetime plus the longest grant, and a
-  login past its absolute lifetime is refused before the row could be pruned; every login stamps its
-  sign-in time, and a guard without `absolute_lifetime` is judged by the member session's. A session
-  signed in before logins carried an identifier signs in again at the identity check.
+  revokes that login's unused grants and writes a `reauth_endings` row that the issue, the claim and
+  `VerifiesReauthProof` read with a locking read; the row outlives the login's absolute lifetime plus
+  the longest grant, and a login past its absolute lifetime is refused before the row could be
+  pruned; every login stamps its sign-in time, and a guard without `absolute_lifetime` is judged by
+  the member session's. A session signed in before logins carried an identifier signs in again at
+  the identity check and at an operation that asks for a proof.
 - **The passkey ceremony for a grant** keeps its options in `ReauthPasskeyController::GRANT_SLOT`,
   the proof's in `OPTIONS_SLOT`, both versioned and carrying the subject, the member and the login
   that began it; the verify request takes the slot whose challenge the assertion answers, and a slot
@@ -298,8 +301,9 @@ at once.
   ceremony never writes; the verify request cannot name another.
 - **A verified assertion leaves a proof in the session** (`PasskeyProof`), accepted for that member,
   login and purpose for a short while, as long as that login has no `reauth_endings` row, and for the
-  target of a purpose that takes one; that purpose's Action spends it once it found the target. A purpose may bind it to more (`ReauthPurpose::binding()`): the
-  admin panel's entry binds the role generation and the password hash.
+  target of a purpose that takes one; `VerifiesReauthProof` spends it, after the target was found. A
+  purpose may bind it to more (`ReauthPurpose::binding()`): the admin panel's entry binds the role
+  generation and the password hash.
 - **A proof opens one request.** The session is not locked, so parallel requests read the same
   proof; the one whose `Cache::add` of the nonce succeeds passes. The challenge is spent the same
   way, since a request that began before the verify can save its stale session back over the pulled

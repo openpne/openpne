@@ -36,7 +36,7 @@ class RegenerateMemberRecoveryCodes
                 throw ValidationException::withMessages(['current_password' => __('Please confirm it is you with a passkey.')]);
             }
 
-            $this->verifyReauthProof($fresh, $proof);
+            $this->verifyReauthProof($fresh, $proof, $session);
 
             $fingerprint = $this->mintRecoveryCodes($fresh);
 

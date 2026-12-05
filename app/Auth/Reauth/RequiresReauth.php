@@ -3,8 +3,8 @@
 namespace App\Auth\Reauth;
 
 use App\Models\Member;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 /**
  * The step-up a member operation's own request carries
@@ -48,10 +48,8 @@ trait RequiresReauth
         }
 
         if ($this->reauthPath() === 'passkey') {
-            $bound = $this->reauthPurpose()->takesSubject();
-
             return ReauthProof::passkey($this->asksCodeBesidePasskey() ? $this->holdsLiveTotp() : null, $this->input('code'),
-                $bound ? $this->reauthPurpose() : null, $bound ? $this->reauthSubject() : null);
+                $this->reauthPurpose(), $this->reauthPurpose()->takesSubject() ? $this->reauthSubject() : null);
         }
 
         return ReauthProof::password(
@@ -134,6 +132,11 @@ trait RequiresReauth
             return;
         }
 
+        // Before anything is verified or spent: without an identifier, an ended login cannot be told apart.
+        if (ReauthLogin::identifier($this->session()) === null) {
+            throw new HttpResponseException(ReauthLogin::relogin($this));
+        }
+
         $viewer = $this->reauthViewer();
         $proof = $this->reauthProof();
 
@@ -142,13 +145,8 @@ trait RequiresReauth
             app(ReauthCodeBudget::class)->reserve($viewer, $this->session());
         }
 
-        if ($this->reauthPath() === 'passkey' && ! $this->reauthPurpose()->takesSubject()
-            && ! PasskeyProof::consume($this->session(), $viewer, $this->reauthPurpose())) {
-            throw ValidationException::withMessages(['current_password' => __('Please confirm it is you again.')]);
-        }
-
         if (! $this->verifiesReauthInAction()) {
-            app(VerifyReauthProof::class)($viewer, $proof);
+            app(VerifyReauthProof::class)($viewer, $proof, $this->session());
         }
     }
 

@@ -109,7 +109,7 @@ class MemberRecoveryCodesTest extends TestCase
 
     private function removePasskeyWithPasskey(Member $member): TestResponse
     {
-        $this->actingAs($member);
+        $this->logInMember($member);
         $id = (string) $member->passkeys()->first()->getKey();
         PasskeyProof::issue(app('session.store'), $member, ReauthPurpose::PasskeyRemove, $id);
 
@@ -287,9 +287,9 @@ class MemberRecoveryCodesTest extends TestCase
         $this->useSurface($surface);
         $member = $this->withPasskey(Member::factory()->create());
 
-        $none = $this->actingAs($member)->get($this->recoveryPage($surface))->assertOk();
+        $none = $this->logInMember($member)->get($this->recoveryPage($surface))->assertOk();
         $this->mintCodes($member);
-        $some = $this->actingAs($member->fresh())->get($this->recoveryPage($surface))->assertOk();
+        $some = $this->logInMember($member->fresh())->get($this->recoveryPage($surface))->assertOk();
 
         if ($surface === 'classic') {
             $none->assertSee(__('Create recovery codes'))->assertDontSee(__('Create new recovery codes'));
@@ -306,16 +306,16 @@ class MemberRecoveryCodesTest extends TestCase
         $this->useSurface($surface);
         $member = Member::factory()->create();
 
-        $page = $this->actingAs($member)->get($this->recoveryPage($surface))->assertOk();
+        $page = $this->logInMember($member)->get($this->recoveryPage($surface))->assertOk();
         if ($surface === 'classic') {
             $page->assertSee(__('Recovery codes come with two-factor authentication. Set it up first.'))
                 ->assertDontSee(route('member.config.mfa.recovery'), false);
             $this->get('/member/config?category=mfa')->assertDontSee('category=recoveryCodes', false);
-            $this->actingAs($this->withPasskey($member))->get('/member/config?category=mfa')->assertSee('category=recoveryCodes', false);
+            $this->logInMember($this->withPasskey($member))->get('/member/config?category=mfa')->assertSee('category=recoveryCodes', false);
         } else {
             $page->assertInertia(fn (Assert $p) => $p->where('hasTotp', false)->where('hasPasskey', false));
             $this->get('/member/config')->assertInertia(fn (Assert $p) => $p->missing('form.recoveryCodes'));
-            $this->actingAs($this->withPasskey($member))->get('/member/config')
+            $this->logInMember($this->withPasskey($member))->get('/member/config')
                 ->assertInertia(fn (Assert $p) => $p->where('form.recoveryCodes.count', 0));
         }
     }
@@ -326,12 +326,12 @@ class MemberRecoveryCodesTest extends TestCase
         $this->useSurface($surface);
         $member = $this->withPasskey(Member::factory()->create());
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password'])
             ->assertSessionHasErrors(['current_password' => __('Please confirm it is you with a passkey.')]);
         $this->assertNull($member->fresh()->two_factor_recovery_codes);
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/recovery-codes')
             ->assertSessionHasErrors(['current_password' => __('Please confirm it is you with a passkey.')]);
         $this->assertNull($member->fresh()->two_factor_recovery_codes);
@@ -342,7 +342,7 @@ class MemberRecoveryCodesTest extends TestCase
     {
         $this->useSurface($surface);
         $member = $this->withPasskey(Member::factory()->create());
-        $this->actingAs($member);
+        $this->logInMember($member);
         $this->proveWithPasskey($member);
 
         if ($surface === 'classic') {
@@ -365,7 +365,7 @@ class MemberRecoveryCodesTest extends TestCase
     public function test_a_totp_confirmed_while_the_request_was_built_stops_a_passkey_only_proof(): void
     {
         $member = $this->withPasskey(Member::factory()->create());
-        $this->actingAs($member);
+        $this->logInMember($member);
         $this->proveWithPasskey($member);
         $this->withConfirmedTotp(Member::find($member->getKey()));
         $codes = $member->fresh()->recoveryCodes();
@@ -382,7 +382,7 @@ class MemberRecoveryCodesTest extends TestCase
         $member = $this->withConfirmedTotp(Member::factory()->create());
         $codes = $member->recoveryCodes();
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => '000000'])
             ->assertSessionHasErrors('code');
 
@@ -396,7 +396,7 @@ class MemberRecoveryCodesTest extends TestCase
         $this->useSurface($surface);
         $member = $this->withPasskey($this->withConfirmedTotp(Member::factory()->create()));
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => $this->otp($member)])
             ->assertRedirect($this->recoveryPage($surface));
         $codes = $member->fresh()->recoveryCodes();
@@ -411,7 +411,7 @@ class MemberRecoveryCodesTest extends TestCase
         $this->useSurface('modern');
         $member = $this->withConfirmedTotp(Member::factory()->create());
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => $this->otp($member)])
             ->assertRedirect($this->recoveryPage('modern'));
         $codes = $member->fresh()->recoveryCodes();
@@ -430,14 +430,14 @@ class MemberRecoveryCodesTest extends TestCase
         $this->useSurface($surface);
         $member = $this->withConfirmedTotp(Member::factory()->create());
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => $this->otp($member)])
             ->assertRedirect($this->recoveryPage($surface));
         $shown = $member->fresh()->recoveryCodes();
         $replaced = $this->mintCodes($member->fresh());
 
         // A real request reads the member afresh, which the guard's cached test instance would not.
-        $this->actingAs($member->fresh());
+        $this->logInMember($member->fresh());
         $this->assertShowsNoCodes($this->get($this->recoveryPage($surface)), [...$shown, ...$replaced]);
     }
 
@@ -447,7 +447,7 @@ class MemberRecoveryCodesTest extends TestCase
         $this->useSurface($surface);
         $member = $this->withConfirmedTotp(Member::factory()->create());
 
-        $this->actingAs($member)->withSession(['mfa.show_recovery_codes' => true]);
+        $this->logInMember($member)->withSession(['mfa.show_recovery_codes' => true]);
 
         $this->assertShowsNoCodes($this->get($this->recoveryPage($surface)), $member->recoveryCodes());
         $this->assertShowsNoCodes($this->get($this->mfaPage($surface)), $member->recoveryCodes());
@@ -494,7 +494,7 @@ class MemberRecoveryCodesTest extends TestCase
         $member = $this->withPasskey($this->withConfirmedTotp(Member::factory()->create()));
         $codes = $member->recoveryCodes();
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->delete('/member/config/passkeys/'.$member->passkeys()->first()->getKey(), ['current_password' => 'password', 'code' => $this->otp($member)])
             ->assertSessionHasNoErrors();
 
@@ -507,7 +507,7 @@ class MemberRecoveryCodesTest extends TestCase
         $this->useSurface($surface);
         $member = $this->withPasskey($this->withConfirmedTotp(Member::factory()->create()));
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/disable', ['current_password' => 'password', 'code' => $this->otp($member)])
             ->assertRedirect($this->mfaPage($surface));
 
@@ -526,7 +526,7 @@ class MemberRecoveryCodesTest extends TestCase
     {
         $member = $this->withConfirmedTotp(Member::factory()->create());
 
-        $this->actingAs($member)
+        $this->logInMember($member)
             ->post('/member/config/mfa/disable', ['current_password' => 'password', 'code' => $this->otp($member)])
             ->assertRedirect('/member/config?category=mfa');
 
