@@ -13,6 +13,7 @@ use App\Filament\Widgets\RegistrationModeWidget;
 use App\Models\Member;
 use Filament\Widgets\Concerns\CanPoll;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
@@ -187,6 +188,22 @@ class AdminEntryTest extends TestCase
         $this->signedIn();
         $this->withSession([AdminEntry::SESSION_KEY => AdminEntry::mark($other) + ['login' => ReauthLogin::key(app('session.store'))]]);
 
+        $this->get('/admin')->assertRedirect(route('member.admin_entry'));
+    }
+
+    /** The absolute lifetime drops a login without ending it, so only the login the mark names tells it from the next one. */
+    public function test_an_entry_from_an_earlier_login_in_the_same_session_opens_nothing(): void
+    {
+        $admin = $this->signedIn();
+        $session = app('session.store');
+        AdminEntry::stamp($session, $admin);
+        $this->assertTrue(AdminEntry::holds($session, $admin));
+
+        $guard = Auth::guard('member');
+        $session->forget([$guard->getName(), $guard->signedInAtKey()]);
+        $this->logInMember($admin);
+
+        $this->assertFalse(AdminEntry::holds($session, $admin));
         $this->get('/admin')->assertRedirect(route('member.admin_entry'));
     }
 
