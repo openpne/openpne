@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { NavItems } from './nav-items';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
-import type { FeatureKey, ModernGroupListId, TalkNavRooms } from '@/types';
+import type { AuthUser, FeatureKey, ModernGroupListId, TalkNavRooms } from '@/types';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
@@ -34,10 +34,11 @@ const rooms: TalkNavRooms = {
     hasMore: false,
 };
 
-function arrive(url: string, groupList: ModernGroupListId) {
+function arrive(url: string, groupList: ModernGroupListId, user: AuthUser | null = null) {
     inertia.page = {
         url,
         props: {
+            auth: { user },
             enabledFeatures: allOn,
             modernHome: 'issue',
             groupList,
@@ -48,6 +49,19 @@ function arrive(url: string, groupList: ModernGroupListId) {
 }
 
 const row = (name: string) => screen.getByRole('link', { name });
+
+const viewer: AuthUser = { id: 1, name: 'Viewer', email: 'viewer@example.com', imageUrl: null, avatarColor: null, isAi: false };
+
+test('an administrator finds the admin panel as the last row, and no one else does', () => {
+    arrive('/dashboard', 'talk', { ...viewer, canAccessAdmin: true });
+    const links = screen.getAllByRole('link');
+    expect(links.at(-1)?.getAttribute('href')).toBe('/admin');
+    expect(row('Admin panel')).toBe(links.at(-1));
+    cleanup();
+
+    arrive('/dashboard', 'talk', viewer);
+    expect(screen.queryByRole('link', { name: 'Admin panel' })).toBeNull();
+});
 
 test('a sidebar room opens the talk where the site says rows open the talk', () => {
     arrive('/groups/12/talk', 'talk');

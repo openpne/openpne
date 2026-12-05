@@ -56,15 +56,11 @@ test('the drawer carries the account rows the bars have no menu for', () => {
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
 });
 
-test('an administrator finds the admin panel among the account rows, and no one else does', () => {
+test('an administrator finds the admin panel in the nav list, not among the account rows', () => {
     arrive({ ...user, canAccessAdmin: true });
     openDrawer();
-    expect(screen.getByRole('link', { name: 'Admin panel' }).getAttribute('href')).toBe('/admin');
-    cleanup();
 
-    arrive();
-    openDrawer();
-    expect(screen.queryByRole('link', { name: 'Admin panel' })).toBeNull();
+    expect(screen.getByRole('navigation').contains(screen.getByRole('link', { name: 'Admin panel' }))).toBe(true);
 });
 
 /**

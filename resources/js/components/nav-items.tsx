@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BellOff } from 'lucide-react';
+import { BellOff, ShieldCheck } from 'lucide-react';
 import { CommunityImage } from '@/components/community-image';
 import { CountPill } from '@/components/count-pill';
 import { TALK_ROOMS_HREF, visibleNavSections } from '@/lib/member-chrome';
@@ -51,6 +51,15 @@ export function NavItems({ onNavigate, rooms }: { onNavigate?: () => void; rooms
                     </li>
                 );
             })}
+            {props.auth.user?.canAccessAdmin && (
+                <li>
+                    {/* A plain anchor: the panel is not an Inertia page. */}
+                    <a href="/admin" onClick={onNavigate} className="flex min-h-11 items-center gap-3 rounded-full px-3 text-base text-muted-foreground transition hover:bg-accent">
+                        <ShieldCheck className="size-5 shrink-0" strokeWidth={2} />
+                        <span className="flex-1 truncate">{t('Admin panel')}</span>
+                    </a>
+                </li>
+            )}
         </ul>
     );
 }

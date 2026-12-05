@@ -33,18 +33,20 @@ class AdminPanelLinksTest extends TestCase
         $this->assertStringNotContainsString('"canAccessAdmin":true', $response->getContent());
     }
 
-    public function test_classic_settings_list_the_panel_for_an_administrator_only(): void
+    public function test_classic_pages_carry_the_panel_bar_for_an_administrator_only(): void
     {
-        $this->actingAs(Member::factory()->administrator()->create(), 'member')->get('/member/config')
-            ->assertOk()
-            ->assertSee('<li id="pageNav_admin"><a href="'.e(url('/admin')).'">'.e(__('Admin panel')).'</a></li>', false);
+        foreach (['/', '/member/config'] as $url) {
+            $response = $this->actingAs(Member::factory()->administrator()->create(), 'member')->get($url)->assertOk();
+            // Built after the request, which sets the locale the page renders in.
+            $response->assertSee('<nav id="adminBar" aria-label="'.e(__('Admin panel')).'"><p><a href="'.e(url('/admin')).'">'.e(__('Admin panel')).'</a></p></nav>', false);
 
-        $this->actingAs(Member::factory()->create(), 'member')->get('/member/config')
-            ->assertOk()
-            ->assertDontSee('pageNav_admin', false);
+            $this->actingAs(Member::factory()->create(), 'member')->get($url)
+                ->assertOk()
+                ->assertDontSee('adminBar', false);
+        }
     }
 
-    public function test_the_panel_user_menu_links_back_to_the_site(): void
+    public function test_the_panel_topbar_links_back_to_the_site(): void
     {
         Filament::setCurrentPanel('admin');
 

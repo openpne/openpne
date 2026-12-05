@@ -48,6 +48,7 @@
 {{-- Operator HTML insertion at the top of #Body. --}}
 {!! classic_html_slot('top') !!}
     <div id="Container">
+        @include('layouts.partials.admin-bar')
         @if ($classicTheme !== null)
         <div id="Header" class="navbar{{ classic_local_nav_type() === 'friend' ? ' navbar-inverse' : '' }}">
             <div id="HeaderContainer" class="navbar-inner">

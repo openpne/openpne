@@ -23,7 +23,7 @@
     "
 >
     <x-filament::icon icon="heroicon-m-globe-alt" class="op-locale-switch__icon" />
-    <span>{{ $label }}</span>
+    <span class="op-locale-switch__label">{{ $label }}</span>
 </button>
 
 @once
@@ -38,6 +38,12 @@
         .op-locale-switch:hover { color: var(--primary-600); }
         .op-locale-switch:focus-visible { outline: 2px solid var(--primary-600); outline-offset: 2px; }
         .op-locale-switch__icon { width: 1rem; height: 1rem; flex-shrink: 0; }
+        /* Narrow topbars keep the globe alone so the back-to-site link and the avatar still fit; the name stays for screen readers. */
+        @media (max-width: 639px) {
+            .op-locale-switch { padding: 0.5rem; }
+            .op-locale-switch__icon { width: 1.25rem; height: 1.25rem; }
+            .op-locale-switch__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+        }
 
         /* --gray-400, not --gray-500: the latter is 3.7:1 on the dark topbar, under WCAG AA. */
         .dark .op-locale-switch { color: var(--gray-400); }
