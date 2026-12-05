@@ -76,7 +76,7 @@ final class ReauthGrants
         $session->put(self::SLOT.'.'.$grant->purpose, $grant->id);
     }
 
-    /** The grant this session holds for the purpose while claim() would still take it, for showing the form it opens. */
+    /** A candidate for showing the form the purpose opens: what claim() checks, read without its lock, so the claim still decides. */
     public static function pending(Session $session, Member $member, ReauthPurpose $purpose, ?string $subject = null): ?ReauthGrant
     {
         $held = $session->get(self::SLOT.'.'.$purpose->value);

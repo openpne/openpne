@@ -63,7 +63,7 @@ final class ConsentRequests
 
     /**
      * The row the screen named, ended or not, when the carried token is the session's, both still belong to
-     * it, and no later authorize of the login replaced it. Call under the member's lock: the row is read FOR UPDATE.
+     * it, and no later authorize of the login replaced it. The row is read FOR UPDATE, so only a call under the member's lock decides.
      */
     public static function matching(Session $session, Member $member, mixed $id, mixed $token): ?OAuthConsentRequest
     {

@@ -122,6 +122,23 @@ class ConsentRequestTest extends OAuthTestCase
         $this->assertSame(0, Passport::authCode()->newQuery()->count());
     }
 
+    public function test_another_login_of_the_member_neither_closes_nor_outranks_this_logins_request(): void
+    {
+        $viewer = Member::factory()->create();
+        $mine = $this->screen($viewer, $this->url);
+        $snapshot = session()->all();
+        $this->flushSession();
+        $this->travel(1)->seconds();
+        $this->logInMember($viewer);
+        $this->screen($viewer, $this->url);
+
+        session()->flush();
+        session()->put($snapshot);
+
+        $this->show($mine['request'])->assertOk()->assertInertia(fn ($page) => $page->where('consentRequest', $mine['request']));
+        $this->check($mine)->assertCreated();
+    }
+
     public function test_a_session_request_other_than_the_rows_opens_nothing(): void
     {
         $viewer = Member::factory()->create();

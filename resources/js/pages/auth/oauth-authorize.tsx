@@ -49,8 +49,8 @@ export default function OAuthAuthorize({ client, actors, authToken, consentReque
     const [submitting, setSubmitting] = useState(false);
     const firstField = useRef<HTMLInputElement>(null);
     const approve = useRef<HTMLFormElement>(null);
-    // Set when the check lapsed or was refused at Connect: the form is sent once the new check passes.
-    const resend = useRef(refusal !== null);
+    // Set when the check lapsed or was refused at Connect with the choice still on offer: the form is sent once the new check passes.
+    const resend = useRef(refusal !== null && (choice.actor === null || choice.actor === 'self' || chosen !== null));
 
     useEffect(() => {
         if (grant !== null && resend.current) {
@@ -179,7 +179,7 @@ export default function OAuthAuthorize({ client, actors, authToken, consentReque
                 open={dialog.open}
                 focusAfter={firstField}
                 onOpenChange={(open) => {
-                    // Closed by the member, so a check still on its way only shows the form.
+                    // Closed by the member, so a check opened again from Connect only shows the form.
                     if (!open) {
                         resend.current = false;
                     }

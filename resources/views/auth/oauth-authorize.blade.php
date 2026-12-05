@@ -4,8 +4,8 @@
 
 @section('content')
     {{-- Same field names as the Modern screen (resources/js/pages/auth/oauth-authorize.tsx): both post
-         the plain form App\Mcp\OAuth\ApproveController reads; no script, so the actor is one radio group
-         and the identity check is its own page, which returns here with the grant. --}}
+         the plain form App\Mcp\OAuth\ApproveController reads; with no script needed, the actor is one radio
+         group and the identity check is its own page, which returns here with the grant. --}}
     <x-classic.parts id="oauthAuthorize" name="form" :title="__('Connect :host', ['host' => $client['host']])">
         @php($offersAi = $actors['aiAccounts'] !== [] || $actors['canCreate'])
         @php($selected = old('actor', $actors['aiAccounts'] !== [] ? 'ai:'.$actors['aiAccounts'][0]['id'] : ($actors['canCreate'] ? 'new' : 'self')))

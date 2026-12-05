@@ -48,16 +48,16 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-function renderPage(grant: { id: string; expiresIn: number } | null) {
+function renderPage(grant: { id: string; expiresIn: number } | null, actor: string | null = null, accounts: { id: number; name: string; isAi: boolean }[] = [], readOnly = false) {
     renderWithProviders(
         <OAuthAuthorize
             client={{ name: 'Claude', host: 'client.example' }}
-            actors={{ aiAccounts: [], canCreate: false }}
+            actors={{ aiAccounts: accounts, canCreate: false }}
             authToken="token"
             consentRequest={'a'.repeat(40)}
             grant={grant}
             reauth={{ password: true, totp: false, totpPaused: false, passkey: true, recoveryCodes: false }}
-            choice={{ actor: null, name: '', readOnly: false }}
+            choice={{ actor, name: '', readOnly }}
             csrfToken="csrf"
         />,
     );
@@ -127,4 +127,22 @@ test('a check the server refused at Connect is asked for again on the redrawn sc
 
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ reauth_grant: 'g1', actor: 'self' });
+});
+
+test('after a refusal, a choice no longer on offer is not sent on its own', async () => {
+    page.errors = { reauth: 'Please confirm it is you again.' };
+    renderPage(null, 'ai:9', [{ id: 1, name: 'Scout', isAi: true }]);
+
+    await confirmWithPasskey();
+
+    expect(sent).toHaveLength(0);
+});
+
+test('the redrawn screen sends the read-only choice it came back with', async () => {
+    page.errors = { reauth: 'Please confirm it is you again.' };
+    renderPage(null, 'self', [], true);
+
+    await confirmWithPasskey();
+
+    expect(sent[0]).toMatchObject({ read_only: '1', actor: 'self' });
 });

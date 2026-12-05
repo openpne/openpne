@@ -374,7 +374,7 @@ Route::middleware(['auth', 'auth.session', EnsureMemberInviteAllowed::class])->c
     Route::post('/invite', 'submit')->middleware('throttle:member-invite')->name('member.invite.submit');
 });
 
-// Outside `auth`, so a guest is counted before Passport itself sends them to log in and back
+// Outside `auth`, so a guest is counted before the controller sends them to log in
 // (docs/internals/mcp.md, "Signing in from a client").
 if (PassportKeys::present()) {
     Route::get('/oauth/authorize', [AuthorizeController::class, 'authorize'])

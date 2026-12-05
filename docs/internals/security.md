@@ -269,7 +269,7 @@ transaction.
   identity check again, except a set-up confirm sent after one succeeded, which the confirmed factor
   refuses first. Modern keeps the input in the page; Classic starts over without it, and
   neither flashes it into the session, except the OAuth consent, which draws its request again at a
-  fixed URL with the choice made on it.
+  fixed URL, Modern with the choice made on it.
 - **The grant belongs to one login**, named by an identifier `SessionGuard::login()` writes and an id
   regeneration keeps. A logout (`EndReauthLogin`), or a login replacing another in the same session,
   revokes that login's unused grants and writes a `reauth_endings` row the issue and the claim read

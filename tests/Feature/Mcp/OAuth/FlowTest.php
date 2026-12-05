@@ -9,6 +9,7 @@ use App\Features\Member\Actions\RejectMemberLogin;
 use App\Http\Requests\OAuth\ConsentRequest;
 use App\Mcp\McpAbilities;
 use App\Models\Member;
+use App\Models\OAuthConsentRequest;
 use App\Support\SnsSettingKey;
 use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Passport;
@@ -88,6 +89,33 @@ class FlowTest extends OAuthTestCase
         parse_str((string) parse_url((string) session('url.intended'), PHP_URL_QUERY), $kept);
         $this->assertStringStartsWith(url('/oauth/authorize?'), (string) session('url.intended'));
         $this->assertEquals($sent, $kept);
+    }
+
+    /** On a registered client, a bad scope would otherwise send the guest to the client's redirect URI. */
+    #[DataProvider('guestRequestsPassportWouldRefuse')]
+    public function test_a_guest_is_sent_to_log_in_before_passport_reads_the_request(string $case): void
+    {
+        $client = $this->registerClient();
+        [, $challenge] = $this->pkce();
+        $url = match ($case) {
+            'unknown client' => $this->authorizeUrl('00000000-0000-4000-8000-000000000000', $challenge),
+            'bad scope' => $this->authorizeUrl($client['client_id'], $challenge, 'admin'),
+            'no parameters' => '/oauth/authorize',
+        };
+
+        $this->get($url)->assertRedirect(route('login'));
+
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $sent);
+        parse_str((string) parse_url((string) session('url.intended'), PHP_URL_QUERY), $kept);
+        $this->assertSame(url('/oauth/authorize'), strtok((string) session('url.intended'), '?'));
+        $this->assertEquals($sent, $kept);
+        $this->assertSame(0, OAuthConsentRequest::count());
+    }
+
+    /** @return array<string, array{string}> */
+    public static function guestRequestsPassportWouldRefuse(): array
+    {
+        return ['unknown client' => ['unknown client'], 'bad scope' => ['bad scope'], 'no parameters' => ['no parameters']];
     }
 
     public function test_a_guest_is_counted_by_address_before_the_login_redirect(): void
