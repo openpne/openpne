@@ -326,10 +326,9 @@ class MemberMfaSetupTest extends TestCase
             ->assertDontSee('data:image/svg+xml;base64,', false);
     }
 
-    public function test_the_set_up_check_and_save_take_one_request_per_session(): void
+    public function test_the_confirm_takes_one_request_per_session_and_the_check_does_not(): void
     {
-        foreach (['member.reauth.store', 'member.config.mfa.confirm'] as $name) {
-            $this->assertNotNull(Route::getRoutes()->getByName($name)->locksFor(), "route [{$name}] lost its session block");
-        }
+        $this->assertNotNull(Route::getRoutes()->getByName('member.config.mfa.confirm')->locksFor());
+        $this->assertNull(Route::getRoutes()->getByName('member.reauth.store')->locksFor());
     }
 }

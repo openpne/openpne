@@ -711,8 +711,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         $paged = array_column(array_filter(ReauthPurpose::cases(), fn (ReauthPurpose $p) => $p->hasCheckPage()), 'value');
         $granted = array_column(array_filter(ReauthPurpose::cases(), fn (ReauthPurpose $p) => $p->grantSeconds() !== null), 'value');
         Route::get('/member/reauth/{purpose}', 'show')->whereIn('purpose', $paged)->name('member.reauth.show');
+        // Not ->block(): a second check would wait, then load the session the first one's id rotation deleted.
         Route::post('/member/reauth/{purpose}', 'store')->whereIn('purpose', $granted)
-            ->middleware(['throttle:member-reauth', RequireReauthLogin::class, NoStore::class, NoReferrer::class])->block()->name('member.reauth.store');
+            ->middleware(['throttle:member-reauth', RequireReauthLogin::class, NoStore::class, NoReferrer::class])->name('member.reauth.store');
     });
 
     Route::prefix('member')->controller(MemberAvatarController::class)->group(function () {

@@ -657,10 +657,8 @@ class MemberPasskeyManagementTest extends TestCase
         $this->postJson('/member/config/passkeys', ['credential' => []])->assertUnauthorized();
     }
 
-    public function test_the_registration_check_and_save_take_one_request_per_session(): void
+    public function test_registration_takes_one_request_per_session(): void
     {
-        foreach (['member.reauth.store', 'member.config.passkeys.store'] as $name) {
-            $this->assertNotNull(Route::getRoutes()->getByName($name)->locksFor(), "route [{$name}] lost its session block");
-        }
+        $this->assertNotNull(Route::getRoutes()->getByName('member.config.passkeys.store')->locksFor());
     }
 }
