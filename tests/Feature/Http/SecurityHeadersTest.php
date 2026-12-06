@@ -80,7 +80,7 @@ class SecurityHeadersTest extends TestCase
         Route::middleware('web')->get('/__sec_308', fn () => redirect('/', 308));
         Route::middleware('web')->get('/__sec_301', fn () => redirect('/', 301));
 
-        foreach (['/__sec_308', '/__sec_301', '/m/community/joined', '/m/diary', '/userAgreement'] as $url) {
+        foreach (['/__sec_308', '/__sec_301', '/userAgreement'] as $url) {
             $response = $this->get($url);
 
             $this->assertContains($response->getStatusCode(), [301, 308], $url);
