@@ -2,6 +2,7 @@
 
 namespace App\Upgrade\Runner;
 
+use App\Console\Commands\SetupCommand;
 use App\Mail\Template\MailTemplateService;
 use App\Models\UpgradeState;
 use App\Services\GadgetService;
@@ -708,7 +709,10 @@ final class UpgradeRunner
             DB::table('registration_tokens')->delete();
 
             foreach ($this->targetTables() as $table) {
-                DB::table($table)->delete();
+                DB::table($table)
+                    // A run that fails after the reset must not leave a site that held administrators looking empty to openpne:setup.
+                    ->when($table === 'sns_settings', fn ($rows) => $rows->where('key', '!=', SetupCommand::ADMIN_USERS_DROPPED_KEY))
+                    ->delete();
             }
 
             $this->clearRowsNamingTargets($children);

@@ -18,6 +18,9 @@ return new class extends Migration
     {
         if (Schema::hasTable('admin_users') && DB::table('admin_users')->exists()) {
             DB::table('sns_settings')->insertOrIgnore(['key' => self::DROPPED_KEY, 'value' => now('UTC')->toIso8601ZuluString()]);
+            if (! DB::table('sns_settings')->where('key', self::DROPPED_KEY)->exists()) {
+                throw new RuntimeException('The mark of the dropped administrators was not written; admin_users is left in place.');
+            }
         }
         Schema::dropIfExists('admin_password_setup_tokens');
         Schema::dropIfExists('admin_sessions');
