@@ -140,9 +140,11 @@ class MemberPasskeyReauthTest extends TestCase
         $authenticator = $this->registeredPasskey($member);
         $authenticator->userVerified = false;
         $this->logInMember($member);
+        $this->withSession(['locale' => 'ja']);
 
         $this->postJson('/member/reauth/passkey', ['credential' => $authenticator->assert($this->ceremonyOptions('mfa-recovery-codes'))])
-            ->assertUnprocessable();
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.credential.0', __('Unable to verify passkey. Please try again.', [], 'ja'));
 
         $this->assertFalse(PasskeyProof::stands(app('session.store'), $member, ReauthPurpose::MfaRecoveryCodes));
     }

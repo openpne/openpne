@@ -5,15 +5,19 @@ namespace Tests\Feature\Auth;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Exceptions;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
 use Laravel\Passkeys\Actions\StorePasskey;
 use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\Support\WebAuthn;
+use ParagonIE\ConstantTime\Base64UrlSafe;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\Support\FakeAuthenticator;
 use Tests\TestCase;
+use Webauthn\Exception\WebauthnException;
 use Webauthn\PublicKeyCredential;
+use Webauthn\PublicKeyCredentialCreationOptions;
 
 class PasskeyLoginTest extends TestCase
 {
@@ -106,15 +110,38 @@ class PasskeyLoginTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_an_assertion_without_user_verification_is_refused(): void
+    /** laravel/passkeys before 0.3 registered the raw 32-byte HMAC as the user handle; those rows are never rewritten. */
+    public function test_a_passkey_registered_with_the_binary_user_handle_still_signs_in(): void
     {
+        $member = Member::factory()->create();
+        $authenticator = FakeAuthenticator::forApp();
+        $options = json_decode(WebAuthn::toJson(app(GenerateRegistrationOptions::class)($member)), true);
+        $binary = hash_hmac('sha256', $member->getTable().'|'.$member->getKey(), config('passkeys.user_handle_secret'), binary: true);
+        $this->assertNotSame(Base64UrlSafe::encodeUnpadded($binary), $options['user']['id']);
+        $options['user']['id'] = Base64UrlSafe::encodeUnpadded($binary);
+        $options = WebAuthn::fromJson(json_encode($options), PublicKeyCredentialCreationOptions::class);
+        $credential = WebAuthn::fromJson(json_encode($authenticator->attest(WebAuthn::toBrowserArray($options))), PublicKeyCredential::class);
+        app(StorePasskey::class)($member, 'phone', $credential, $options);
+
+        $this->postJson('/passkeys/login', ['credential' => $authenticator->assert($this->loginOptions())])->assertOk();
+        $this->assertAuthenticatedAs($member);
+    }
+
+    /** laravel/passkeys 0.3 catches the library's refusal itself, in English and unreported. */
+    public function test_an_assertion_without_user_verification_is_refused_in_the_members_language_and_reported(): void
+    {
+        Exceptions::fake();
         $member = Member::factory()->create();
         $authenticator = $this->registeredPasskey($member);
         $authenticator->userVerified = false;
+        $this->withSession(['locale' => 'ja']);
 
         $this->postJson('/passkeys/login', ['credential' => $authenticator->assert($this->loginOptions())])
-            ->assertUnprocessable();
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.credential.0', __('The passkey could not be used. Please try again.', [], 'ja'));
         $this->assertGuest();
+        $this->assertContainsOnlyInstancesOf(WebauthnException::class, Exceptions::reported());
+        Exceptions::assertReportedCount(1);
     }
 
     public function test_a_counter_that_went_backwards_is_refused(): void

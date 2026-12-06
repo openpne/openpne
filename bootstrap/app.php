@@ -157,7 +157,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // stored credential or a moved domain, which must not vanish behind a retry message.
         $exceptions->level(WebauthnException::class, LogLevel::WARNING);
         $exceptions->render(fn (WebauthnException $e, Request $request) => app(ExceptionHandler::class)
-            ->render($request, InvalidPasskeyException::make('The passkey could not be used. Please try again.')));
+            ->render($request, InvalidPasskeyException::make(__('The passkey could not be used. Please try again.'))));
     })->create();
 
 // Deployer-chosen env and storage paths; unset means the in-project locations (docs/internals/runtime.md).

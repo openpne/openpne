@@ -171,6 +171,20 @@ class PasskeyChallengeTest extends TestCase
         $this->assertAuthenticatedAs($member);
     }
 
+    public function test_an_assertion_without_user_verification_is_refused_in_the_members_language(): void
+    {
+        $member = $this->memberWithPasskey();
+        $this->startChallenge($member);
+        $this->authenticator->userVerified = false;
+        $this->withSession(['locale' => 'ja']);
+
+        $this->postJson('/login/passkey', ['credential' => $this->assertion()])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.credential.0', __('Unable to verify passkey. Please try again.', [], 'ja'));
+        $this->assertGuest();
+        $this->assertSame('challenge', $this->assertOneSecurityEvent('passkey.failed')['via']);
+    }
+
     public function test_one_challenge_is_answered_once_even_when_the_session_is_rewound(): void
     {
         $stranger = FakeAuthenticator::forApp();
