@@ -11,14 +11,20 @@ return new class extends Migration
     /** What IdentifierCollation named when this was released, written out so a later change to it leaves this migration as it was. */
     private const IDENTIFIER_COLLATION = ['mysql' => 'utf8mb4_0900_as_ci', 'mariadb' => 'utf8mb4_uca1400_nopad_as_ci', 'sqlite' => 'NOCASE'];
 
+    /** Read by openpne:setup, so a site that held administrators and no member is not taken for an empty database. */
+    private const DROPPED_KEY = 'admin_users_rows_dropped_at';
+
     public function up(): void
     {
+        if (Schema::hasTable('admin_users') && DB::table('admin_users')->exists()) {
+            DB::table('sns_settings')->insertOrIgnore(['key' => self::DROPPED_KEY, 'value' => now('UTC')->toIso8601ZuluString()]);
+        }
         Schema::dropIfExists('admin_password_setup_tokens');
         Schema::dropIfExists('admin_sessions');
         Schema::dropIfExists('admin_users');
     }
 
-    /** The tables come back empty, so the earlier migrations' down() still runs. */
+    /** The tables come back empty, so the earlier migrations' down() still runs; the mark stays, as the rows do not come back. */
     public function down(): void
     {
         Schema::create('admin_users', function (Blueprint $table) {

@@ -63,7 +63,8 @@ class SetupCommand extends Command
 
     private const ADMIN_ATTEMPTS = 3;
 
-    private const ADMIN_USERS_DROP = '2026_12_06_000001_drop_admin_users_tables';
+    /** The `sns_settings` key the migration dropping `admin_users` writes where it deleted administrators. */
+    public const ADMIN_USERS_DROPPED_KEY = 'admin_users_rows_dropped_at';
 
     private const TRIAL_PREFIX = 'openpne-setup-';
 
@@ -505,19 +506,15 @@ class SetupCommand extends Command
         });
     }
 
-    /** A database that ran the drop of `admin_users` as an update, not with its install, may have held administrators and no member. */
-    private static function holdsSiteIn(Connection $db): bool
+    /** The mark stands for the administrators the drop of `admin_users` deleted, so a site that held them and no member stays one. */
+    public static function holdsSiteIn(Connection $db): bool
     {
         if (self::anyoneIn($db)) {
             return true;
         }
-        $log = (string) config('database.migrations.table', 'migrations');
-        if (! $db->getSchemaBuilder()->hasTable($log)) {
-            return false;
-        }
-        $batch = $db->table($log)->where('migration', self::ADMIN_USERS_DROP)->value('batch');
 
-        return $batch !== null && (int) $batch > (int) $db->table($log)->min('batch');
+        return $db->getSchemaBuilder()->hasTable('sns_settings')
+            && $db->table('sns_settings')->where('key', self::ADMIN_USERS_DROPPED_KEY)->exists();
     }
 
     /** `admin_users` counts too, as a database not yet migrated to drop it may hold administrators and no member. */

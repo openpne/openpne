@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Console;
 
+use App\Console\Commands\SetupCommand;
 use App\Models\Member;
 use App\Setup\EnvFile;
 use App\Setup\SetupHost;
@@ -523,8 +524,8 @@ class SetupCommandTest extends TestCase
         $this->sqliteState['extension'] = true;
         mkdir($this->layout->dataDirectory(), 0o700);
         $database = new \PDO('sqlite:'.$this->sqlitePath());
-        $database->exec('CREATE TABLE migrations (id INTEGER PRIMARY KEY, migration TEXT, batch INTEGER)');
-        $database->exec("INSERT INTO migrations (migration, batch) VALUES ('2026_05_27_010000_create_admin_users_table', 1), ('2026_12_06_000001_drop_admin_users_tables', 2)");
+        $database->exec('CREATE TABLE sns_settings (key TEXT PRIMARY KEY, value TEXT)');
+        $database->exec("INSERT INTO sns_settings VALUES ('".SetupCommand::ADMIN_USERS_DROPPED_KEY."', '2026-12-07T00:00:00Z')");
         $database = null;
 
         $this->answerSite($this->runSetup())
@@ -1350,9 +1351,9 @@ class SetupCommandTest extends TestCase
         });
     }
 
-    /** As an alpha.1 site's log reads after the update: the drop ran in a batch after the install's. */
+    /** As the drop of `admin_users` leaves a site that held administrators. */
     private function updatedPastTheDropOfAdminUsers(): void
     {
-        DB::table('migrations')->where('migration', '2026_12_06_000001_drop_admin_users_tables')->update(['batch' => 2]);
+        DB::table('sns_settings')->insert(['key' => SetupCommand::ADMIN_USERS_DROPPED_KEY, 'value' => '2026-12-07T00:00:00Z']);
     }
 }
