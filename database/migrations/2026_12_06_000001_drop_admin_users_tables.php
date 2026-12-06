@@ -1,6 +1,5 @@
 <?php
 
-use App\Support\Database\IdentifierCollation;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -9,6 +8,9 @@ use Illuminate\Support\Facades\Schema;
 /** The rows go uncopied: an administrator is a member holding the role (docs/internals/administrators.md, "The role"). */
 return new class extends Migration
 {
+    /** What IdentifierCollation named when this was released, written out so a later change to it leaves this migration as it was. */
+    private const IDENTIFIER_COLLATION = ['mysql' => 'utf8mb4_0900_as_ci', 'mariadb' => 'utf8mb4_uca1400_nopad_as_ci', 'sqlite' => 'NOCASE'];
+
     public function up(): void
     {
         Schema::dropIfExists('admin_password_setup_tokens');
@@ -16,12 +18,12 @@ return new class extends Migration
         Schema::dropIfExists('admin_users');
     }
 
-    /** The tables come back empty in the shape the earlier migrations left, so their down() still runs. */
+    /** The tables come back empty, so the earlier migrations' down() still runs. */
     public function down(): void
     {
         Schema::create('admin_users', function (Blueprint $table) {
             $table->id();
-            $table->string('username', 64)->collation(IdentifierCollation::for(DB::connection()))->unique();
+            $table->string('username', 64)->collation(self::IDENTIFIER_COLLATION[DB::getDriverName()] ?? null)->unique();
             $table->string('password')->nullable();
             $table->string('password_scheme', 32)->nullable();
             $table->text('app_authentication_secret')->nullable();

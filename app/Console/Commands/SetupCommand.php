@@ -63,6 +63,8 @@ class SetupCommand extends Command
 
     private const ADMIN_ATTEMPTS = 3;
 
+    private const ADMIN_USERS_DROP = '2026_12_06_000001_drop_admin_users_tables';
+
     private const TRIAL_PREFIX = 'openpne-setup-';
 
     private const TRIAL_SECONDS = 300;
@@ -233,6 +235,7 @@ class SetupCommand extends Command
         }
 
         $holdsSite = $this->holdsSiteHere();
+        $anyone = self::anyoneIn(DB::connection());
         if (! filled(config('app.key'))) {
             if ($holdsSite) {
                 $this->say('key_missing', ['path' => $this->layout->envFile], 'error');
@@ -293,7 +296,7 @@ class SetupCommand extends Command
         $this->backup($driver, $settings);
         $this->cron();
         // Last, once the web is known to answer: the link is what the operator opens next.
-        if (! $holdsSite) {
+        if (! $anyone) {
             $this->inviteAdmin();
         }
 
@@ -495,11 +498,26 @@ class SetupCommand extends Command
     {
         return $this->onConnection($template, $connection, function (Connection $db): bool {
             try {
-                return self::anyoneIn($db);
+                return self::holdsSiteIn($db);
             } catch (Throwable) {
                 return false;
             }
         });
+    }
+
+    /** A database that ran the drop of `admin_users` as an update, not with its install, may have held administrators and no member. */
+    private static function holdsSiteIn(Connection $db): bool
+    {
+        if (self::anyoneIn($db)) {
+            return true;
+        }
+        $log = (string) config('database.migrations.table', 'migrations');
+        if (! $db->getSchemaBuilder()->hasTable($log)) {
+            return false;
+        }
+        $batch = $db->table($log)->where('migration', self::ADMIN_USERS_DROP)->value('batch');
+
+        return $batch !== null && (int) $batch > (int) $db->table($log)->min('batch');
     }
 
     /** `admin_users` counts too, as a database not yet migrated to drop it may hold administrators and no member. */
@@ -516,7 +534,7 @@ class SetupCommand extends Command
 
     private function holdsSiteHere(): bool
     {
-        return self::anyoneIn(DB::connection());
+        return self::holdsSiteIn(DB::connection());
     }
 
     /** A database without the migration log is never taken for this site's, whatever tables it holds. */

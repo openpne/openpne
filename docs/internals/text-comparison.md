@@ -110,7 +110,7 @@ collation treats kana and width as one without also taking small kana for full-s
 A site made before the switch has `utf8mb4_unicode_ci` tables.
 `2026_11_19_000001_convert_text_columns_to_binary_collation` converts them. It runs on a fresh install
 too, where it changes the identifier columns and the columns that name a collation of their own, and
-on SQLite rebuilds the five identifier tables.
+on SQLite rebuilds the tables its `IDENTIFIERS` names.
 
 - **Which tables.** The OpenPNE 4 tables it names, not the database: an upgraded site keeps
   OpenPNE 3's tables beside them, and the upgrade reads those as OpenPNE 3 compared them. `file_bin`
@@ -133,7 +133,7 @@ on SQLite rebuilds the five identifier tables.
   nullability and default, built for every table before the first runs, and MariaDB's JSON columns
   are left out. Neither rolls DDL back, so a failure
   midway leaves some tables converted, and running it again converts the rest. SQLite rebuilds the
-  five identifier tables in one transaction, with foreign keys off before it opens, and puts back
+  tables of `IDENTIFIERS` in one transaction, with foreign keys off before it opens, and puts back
   their triggers and their AUTOINCREMENT high-water marks, so a deleted id is not handed out again.
 - **Back.** `down()` returns the identifier columns to the table's collation. The tables stay
   binary: `utf8mb4_unicode_ci` would merge names that are now distinct.

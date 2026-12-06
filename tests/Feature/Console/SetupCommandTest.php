@@ -518,6 +518,22 @@ class SetupCommandTest extends TestCase
         $this->assertFileDoesNotExist($this->layout->envFile);
     }
 
+    public function test_a_sqlite_database_updated_past_the_drop_of_admin_users_is_not_set_up_over(): void
+    {
+        $this->sqliteState['extension'] = true;
+        mkdir($this->layout->dataDirectory(), 0o700);
+        $database = new \PDO('sqlite:'.$this->sqlitePath());
+        $database->exec('CREATE TABLE migrations (id INTEGER PRIMARY KEY, migration TEXT, batch INTEGER)');
+        $database->exec("INSERT INTO migrations (migration, batch) VALUES ('2026_05_27_010000_create_admin_users_table', 1), ('2026_12_06_000001_drop_admin_users_tables', 2)");
+        $database = null;
+
+        $this->answerSite($this->runSetup())
+            ->expectsOutputToContain($this->sqlitePath().' holds a site already')
+            ->assertFailed();
+
+        $this->assertFileDoesNotExist($this->layout->envFile);
+    }
+
     public function test_a_second_run_stops_at_once_while_one_holds_the_lock(): void
     {
         $lock = fopen($this->layout->storage.'/framework/'.SetupLock::FILE, 'c');
@@ -608,6 +624,20 @@ class SetupCommandTest extends TestCase
         $this->runSetup()
             ->expectsOutputToContain('has no APP_KEY, but the database holds a site already')
             ->doesntExpectOutputToContain('Set APP_KEY in .env.')
+            ->assertFailed();
+
+        $this->assertSame($before, file_get_contents($this->layout->envFile));
+    }
+
+    public function test_an_empty_app_key_over_a_site_updated_past_the_drop_of_admin_users_is_not_replaced(): void
+    {
+        $this->shellEnv('APP_KEY', '');
+        $before = $this->withEnv();
+        config(['app.key' => '']);
+        $this->updatedPastTheDropOfAdminUsers();
+
+        $this->runSetup()
+            ->expectsOutputToContain('has no APP_KEY, but the database holds a site already')
             ->assertFailed();
 
         $this->assertSame($before, file_get_contents($this->layout->envFile));
@@ -794,6 +824,21 @@ class SetupCommandTest extends TestCase
 
         $this->assertNotSame($first, DB::table('registration_tokens')->value('token'));
         $this->assertSame(1, DB::table('registration_tokens')->count());
+    }
+
+    public function test_a_site_updated_past_the_drop_of_admin_users_with_nobody_registered_is_given_the_link(): void
+    {
+        $this->withEnv();
+        $this->fakeWeb();
+        $this->fakeTools();
+        $this->artisan('openpne:install')->assertSuccessful();
+        $this->updatedPastTheDropOfAdminUsers();
+
+        $this->runSetup()
+            ->expectsQuestion('The first administrator\'s email address', 'first@example.com')
+            ->assertSuccessful();
+
+        $this->assertSame(['first@example.com'], DB::table('admin_role_invites')->pluck('email')->all());
     }
 
     /** The seeded tables stay, so only the missing migration log tells this database from an installed site's. */
@@ -1303,5 +1348,11 @@ class SetupCommandTest extends TestCase
                 'wrote' => true, 'proxy_headers' => $web['proxy_headers'], 'peer' => $web['peer'],
             ]), 200);
         });
+    }
+
+    /** As an alpha.1 site's log reads after the update: the drop ran in a batch after the install's. */
+    private function updatedPastTheDropOfAdminUsers(): void
+    {
+        DB::table('migrations')->where('migration', '2026_12_06_000001_drop_admin_users_tables')->update(['batch' => 2]);
     }
 }
