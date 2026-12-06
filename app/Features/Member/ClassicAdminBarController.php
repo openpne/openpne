@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Features\Member;
+
+use App\Http\Controllers\Controller;
+use App\Support\ClassicAdminBar;
+use Filament\Facades\Filament;
+use Illuminate\Http\RedirectResponse;
+
+/** Refuses a member who cannot enter the panel, so only someone shown the bar can store a choice about it. */
+class ClassicAdminBarController extends Controller
+{
+    public function hide(): RedirectResponse
+    {
+        $this->authorizeViewer();
+        $this->viewer()->setClassicAdminBar(ClassicAdminBar::Hidden);
+
+        return back()->with('status', __('The admin bar is hidden. Bring it back from "Show the admin bar" in your settings.'));
+    }
+
+    public function show(): RedirectResponse
+    {
+        $this->authorizeViewer();
+        $this->viewer()->setClassicAdminBar(ClassicAdminBar::Shown);
+
+        return back()->with('status', __('The admin bar is shown again.'));
+    }
+
+    private function authorizeViewer(): void
+    {
+        abort_unless($this->viewer()->canAccessPanel(Filament::getPanel('admin')), 403);
+    }
+}

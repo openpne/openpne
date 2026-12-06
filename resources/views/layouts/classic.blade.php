@@ -42,7 +42,8 @@
     {!! layout_hook(LayoutHook::ClassicHead) !!}
 </head>
 <body id="{{ $pageId ?? '' }}" class="{{ $pageClass ?? 'secure_page' }}">
-{{-- Operator HTML insertion just inside <body>. --}}
+@include('layouts.partials.admin-bar')
+{{-- Operator HTML insertion just inside <body>, after the administrator's bar. --}}
 {!! classic_html_slot('top2') !!}
 <div id="Body">
 {{-- Operator HTML insertion at the top of #Body. --}}

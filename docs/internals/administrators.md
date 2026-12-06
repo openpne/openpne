@@ -43,10 +43,12 @@ redirects to `/admin`.
 
 The member pages link an administrator to the panel: Modern below the sidebar's scrolling list and
 in the phone menu's nav list (`AdminPanelRow`, from the shared `auth.user.canAccessAdmin` prop), Classic
-in the settings side menu (read in the Blade component). Both ask `Member::canAccessPanel()` of the
-viewer, so no member page tells one member that another is an administrator. The panel's sidebar
-opens with the way back to the site ([Admin navigation](admin-navigation.md)). The links are
-display only: the panel's gate and entry decide on arrival as for any URL.
+in a bar above every page drawn for a GET and in the settings side menu (read in Blade). The administrator may hide the
+bar for themselves (the `ClassicAdminBar` preference); the side menu then also offers to show it again.
+All of them ask `Member::canAccessPanel()` of the viewer, so no member page tells one member that
+another is an administrator. The panel's sidebar opens with the way back to the site
+([Admin navigation](admin-navigation.md)). The links are display only: the panel's gate and entry
+decide on arrival as for any URL.
 
 ## The panel's entry
 
