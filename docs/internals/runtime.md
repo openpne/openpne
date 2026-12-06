@@ -279,7 +279,9 @@ with the release's top `.htaccess` in it.
 site's `.env`, then runs `openpne:install` and, once `openpne:check`'s web part passes, asks for an
 address and runs `openpne:admin:invite` with it unchanged. It runs only on a terminal. Run again, it
 goes on from the first step not yet done. A database **holds a site** when `members`, or
-`admin_users` while that table remains, has a row; the link is asked for only where none does.
+`admin_users` while that table remains, has a row, or when `sns_settings` holds
+`admin_users_rows_dropped_at`, which the migration dropping `admin_users` writes where it deleted
+administrators. The link is asked for only where neither table has a row.
 
 1. **A new `.env` is written only where none exists**, and not for a database that holds a site. An
    `APP_URL` other than `https://` and a host with nothing after it is refused, as the Modern pages

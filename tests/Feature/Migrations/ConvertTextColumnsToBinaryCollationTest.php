@@ -44,6 +44,13 @@ class ConvertTextColumnsToBinaryCollationTest extends TestCase
         'op3_profile' => "CREATE TABLE op3_profile (id INT PRIMARY KEY, name VARCHAR(64) COMMENT 'Profile name') DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     ];
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // The migration under test runs before the one that drops admin_users.
+        $this->artisan('migrate:rollback', ['--path' => 'database/migrations/2026_12_06_000001_drop_admin_users_tables.php', '--force' => true])->assertSuccessful();
+    }
+
     public function test_the_sqlite_rebuild_keeps_child_rows_and_the_members_triggers(): void
     {
         $this->onlyOn('sqlite');

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Upgrade\Runner;
 
+use App\Console\Commands\SetupCommand;
 use App\Models\Member;
 use App\Models\UpgradeState;
 use App\Upgrade\InsertSelectCompiler;
@@ -196,6 +197,19 @@ class UpgradeRunnerTest extends TestCase
         $this->assertTrue($runner->claimNamingEpoch());
     }
 
+    public function test_a_reset_keeps_the_mark_of_a_site_that_held_administrators(): void
+    {
+        DB::table('sns_settings')->insert([
+            ['key' => SetupCommand::ADMIN_USERS_DROPPED_KEY, 'value' => '2026-12-07T00:00:00Z'],
+            ['key' => 'sns_name', 'value' => 'Before'],
+        ]);
+
+        (new UpgradeRunner(new InsertSelectCompiler, [new SnsSettingUpgrade]))->reset();
+
+        $this->assertSame([SetupCommand::ADMIN_USERS_DROPPED_KEY], DB::table('sns_settings')->pluck('key')->all());
+        $this->assertTrue(SetupCommand::holdsSiteIn(DB::connection()));
+    }
+
     public function test_a_reset_leaves_no_registration_link_from_the_site_it_overwrites(): void
     {
         $this->artisan('openpne:admin:invite', ['email' => 'admin@example.com'])->assertSuccessful();
@@ -307,8 +321,8 @@ class UpgradeRunnerTest extends TestCase
     public function test_every_table_naming_a_member_by_id_is_cleared_by_a_reset_that_replaces_the_members(): void
     {
         $targets = (new UpgradeRunner(new InsertSelectCompiler))->targetTables();
-        // Holding an id nothing reads: the old admin accounts' sessions and links, and an OAuth client's owner, which dynamic registration leaves empty.
-        $inert = ['admin_sessions', 'admin_password_setup_tokens', 'oauth_clients'];
+        // Holding an id nothing reads: an OAuth client's owner, which dynamic registration leaves empty.
+        $inert = ['oauth_clients'];
         $cleared = [(string) config('session.table'), 'registration_tokens', 'home_issue_items', ...UpgradeRunner::MEMBER_OWNED_TABLES, ...$inert];
         $missed = [];
 

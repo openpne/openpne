@@ -22,7 +22,7 @@ class DateTimeColumnTypeTest extends TestCase
     private const MIGRATIONS_BEFORE_THE_CONVERTER = 109;
 
     /** Converted, then dropped by a later migration. */
-    private const DROPPED = ['mfa_reset_requests'];
+    private const DROPPED = ['mfa_reset_requests', 'admin_users'];
 
     public function test_no_column_is_a_timestamp(): void
     {

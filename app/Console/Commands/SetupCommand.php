@@ -63,6 +63,9 @@ class SetupCommand extends Command
 
     private const ADMIN_ATTEMPTS = 3;
 
+    /** The `sns_settings` key the migration dropping `admin_users` writes where it deleted administrators. */
+    public const ADMIN_USERS_DROPPED_KEY = 'admin_users_rows_dropped_at';
+
     private const TRIAL_PREFIX = 'openpne-setup-';
 
     private const TRIAL_SECONDS = 300;
@@ -233,6 +236,7 @@ class SetupCommand extends Command
         }
 
         $holdsSite = $this->holdsSiteHere();
+        $anyone = self::anyoneIn(DB::connection());
         if (! filled(config('app.key'))) {
             if ($holdsSite) {
                 $this->say('key_missing', ['path' => $this->layout->envFile], 'error');
@@ -293,7 +297,7 @@ class SetupCommand extends Command
         $this->backup($driver, $settings);
         $this->cron();
         // Last, once the web is known to answer: the link is what the operator opens next.
-        if (! $holdsSite) {
+        if (! $anyone) {
             $this->inviteAdmin();
         }
 
@@ -495,14 +499,25 @@ class SetupCommand extends Command
     {
         return $this->onConnection($template, $connection, function (Connection $db): bool {
             try {
-                return self::anyoneIn($db);
+                return self::holdsSiteIn($db);
             } catch (Throwable) {
                 return false;
             }
         });
     }
 
-    /** `admin_users` counts while the table remains, for a site that has not yet moved its administrators to members. */
+    /** The mark stands for the administrators the drop of `admin_users` deleted, so a site that held them and no member stays one. */
+    public static function holdsSiteIn(Connection $db): bool
+    {
+        if (self::anyoneIn($db)) {
+            return true;
+        }
+
+        return $db->getSchemaBuilder()->hasTable('sns_settings')
+            && $db->table('sns_settings')->where('key', self::ADMIN_USERS_DROPPED_KEY)->exists();
+    }
+
+    /** `admin_users` counts too, as a database not yet migrated to drop it may hold administrators and no member. */
     private static function anyoneIn(Connection $db): bool
     {
         foreach (['members', 'admin_users'] as $table) {
@@ -516,7 +531,7 @@ class SetupCommand extends Command
 
     private function holdsSiteHere(): bool
     {
-        return self::anyoneIn(DB::connection());
+        return self::holdsSiteIn(DB::connection());
     }
 
     /** A database without the migration log is never taken for this site's, whatever tables it holds. */
