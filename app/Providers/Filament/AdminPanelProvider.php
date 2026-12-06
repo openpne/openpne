@@ -9,12 +9,12 @@ use App\Http\Middleware\EnsureAdministrator;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
-use Filament\Actions\Action;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse as LogoutResponseContract;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
+use Filament\Navigation\NavigationItem;
 use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
@@ -54,12 +54,6 @@ class AdminPanelProvider extends PanelProvider
             // administrator role opens the panel (docs/internals/administrators.md, "The admin panel").
             ->authGuard('member')
             ->defaultAvatarProvider(InitialsAvatarProvider::class)
-            ->userMenuItems([
-                Action::make('member-site')
-                    ->label(fn (): string => __('Back to the site'))
-                    ->icon(Heroicon::OutlinedGlobeAlt)
-                    ->url(fn (): string => url('/')),
-            ])
             // Deliberately not brand_color(): the member realm follows the per-site brand
             // color, while the admin panel keeps a fixed accent of its own — one more cue,
             // besides the brand-name suffix, that separates the two realms at a glance.
@@ -82,6 +76,16 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make(fn (): string => __('Settings')),
                 NavigationGroup::make(fn (): string => __('Appearance (Classic)')),
                 NavigationGroup::make(fn (): string => __('System')),
+            ])
+            // Filament keeps a '' group apart from the dashboard's null group and orders groups by their
+            // first item's sort among the blank groups, so this row heads the sidebar in a group of its own.
+            ->navigationItems([
+                NavigationItem::make('member-site')
+                    ->label(fn (): string => __('Back to the site'))
+                    ->icon(Heroicon::OutlinedWindow)
+                    ->url(fn (): string => url('/'))
+                    ->group('')
+                    ->sort(-1000),
             ])
             ->middleware([
                 // Outermost so every response gets the headers (a 419, an auth redirect), safe there

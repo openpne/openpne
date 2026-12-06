@@ -55,3 +55,18 @@ test.each([
 
     expect(screen.getByRole('link', { name: 'Test SNS' }).getAttribute('href')).toBe('/');
 });
+
+test('an administrator finds the admin panel once, outside the scrolling nav list', () => {
+    arrive({ user: { ...user, canAccessAdmin: true } });
+
+    renderWithProviders(<LeftNav />);
+
+    const panel = screen.getByRole('link', { name: 'Admin panel' });
+    expect(panel.getAttribute('href')).toBe('/admin');
+    expect(screen.getByRole('navigation').contains(panel)).toBe(false);
+    cleanup();
+
+    arrive({ user });
+    renderWithProviders(<LeftNav />);
+    expect(screen.queryByRole('link', { name: 'Admin panel' })).toBeNull();
+});

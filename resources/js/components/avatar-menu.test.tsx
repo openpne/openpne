@@ -26,14 +26,8 @@ function open(account: AuthUser) {
     fireEvent.keyDown(screen.getByRole('button', { name: 'Account menu' }), { key: 'Enter' });
 }
 
-test('an administrator finds the admin panel in their account menu', () => {
+test('the account menu leaves the admin panel to the sidebar row above it', () => {
     open({ ...user, canAccessAdmin: true });
-
-    expect(screen.getByRole('menuitem', { name: 'Admin panel' }).getAttribute('href')).toBe('/admin');
-});
-
-test('a member without panel access gets no admin panel row', () => {
-    open({ ...user, canAccessAdmin: false });
 
     expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Admin panel' })).toBeNull();

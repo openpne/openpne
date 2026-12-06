@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature\AdminPanel;
 
 use App\Models\Member;
+use Dom\Element;
+use Dom\HTMLDocument;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -44,13 +46,18 @@ class AdminPanelLinksTest extends TestCase
             ->assertDontSee('pageNav_admin', false);
     }
 
-    public function test_the_panel_user_menu_links_back_to_the_site(): void
+    public function test_the_panel_sidebar_opens_with_the_way_back_to_the_site_in_a_group_of_its_own(): void
     {
         Filament::setCurrentPanel('admin');
 
-        $this->actingAsAdmin()->get('/admin')
-            ->assertOk()
-            ->assertSee('href="'.e(url('/')).'"', false)
-            ->assertSee(__('Back to the site'));
+        $html = $this->actingAsAdmin()->get('/admin')->assertOk()->getContent();
+        $groups = HTMLDocument::createFromString($html, LIBXML_NOERROR)->querySelectorAll('.fi-sidebar-nav-groups > .fi-sidebar-group');
+        $links = fn (int $i): array => array_map(
+            fn (Element $a): array => [$a->getAttribute('href'), trim($a->textContent)],
+            iterator_to_array($groups->item($i)->querySelectorAll('a.fi-sidebar-item-btn')),
+        );
+
+        $this->assertSame([[url('/'), __('Back to the site')]], $links(0));
+        $this->assertSame(url('/admin'), $links(1)[0][0]);
     }
 }

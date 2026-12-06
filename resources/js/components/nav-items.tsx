@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BellOff } from 'lucide-react';
+import { BellOff, ShieldCheck } from 'lucide-react';
 import { CommunityImage } from '@/components/community-image';
 import { CountPill } from '@/components/count-pill';
 import { TALK_ROOMS_HREF, visibleNavSections } from '@/lib/member-chrome';
@@ -14,7 +14,15 @@ import type { ModernGroupListId, PageProps, TalkNavRooms } from '@/types';
  * nav labels and hub headings cannot drift. `rooms` is a parameter rather than a prop read here
  * because only the desktop sidebar wants it.
  */
-export function NavItems({ onNavigate, rooms }: { onNavigate?: () => void; rooms?: TalkNavRooms | null }) {
+export function NavItems({
+    onNavigate,
+    rooms,
+    withAdminPanel = false,
+}: {
+    onNavigate?: () => void;
+    rooms?: TalkNavRooms | null;
+    withAdminPanel?: boolean;
+}) {
     const t = useT();
     const { url, props } = usePage<PageProps>();
     const unread = props.unread;
@@ -31,15 +39,7 @@ export function NavItems({ onNavigate, rooms }: { onNavigate?: () => void; rooms
                             {...pressPrefetch(href)}
                             onClick={onNavigate}
                             aria-current={active ? 'page' : undefined}
-                            className={
-                                'flex min-h-11 items-center gap-3 rounded-full px-3 text-base transition ' +
-                                // Hover paints the background and leaves the text muted: in dark
-                                // --accent-foreground and --foreground are the same value, so
-                                // brightening it would make a hovered item identical to the current one.
-                                (active
-                                    ? 'bg-accent text-foreground'
-                                    : 'text-muted-foreground hover:bg-accent')
-                            }
+                            className={cn(NAV_ROW, active ? 'bg-accent text-foreground' : NAV_ROW_IDLE)}
                         >
                             <Icon className="size-5 shrink-0" strokeWidth={active ? 2.25 : 2} />
                             <span className="flex-1 truncate">{t(label.key, label.replacements)}</span>
@@ -51,7 +51,30 @@ export function NavItems({ onNavigate, rooms }: { onNavigate?: () => void; rooms
                     </li>
                 );
             })}
+            {withAdminPanel && props.auth.user?.canAccessAdmin && (
+                <li>
+                    <AdminPanelRow onNavigate={onNavigate} />
+                </li>
+            )}
         </ul>
+    );
+}
+
+const NAV_ROW = 'flex min-h-11 items-center gap-3 rounded-full px-3 text-base transition';
+// Hover paints the background and leaves the text muted: in dark --accent-foreground and --foreground
+// are the same value, so brightening it would make a hovered item identical to the current one.
+const NAV_ROW_IDLE = 'text-muted-foreground hover:bg-accent';
+
+/** The caller decides whether the viewer may see it. */
+export function AdminPanelRow({ onNavigate }: { onNavigate?: () => void }) {
+    const t = useT();
+
+    return (
+        // A plain anchor: the panel is not an Inertia page.
+        <a href="/admin" onClick={onNavigate} className={cn(NAV_ROW, NAV_ROW_IDLE)}>
+            <ShieldCheck className="size-5 shrink-0" strokeWidth={2} />
+            <span className="flex-1 truncate">{t('Admin panel')}</span>
+        </a>
     );
 }
 

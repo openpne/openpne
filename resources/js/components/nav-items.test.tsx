@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { NavItems } from './nav-items';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
-import type { FeatureKey, ModernGroupListId, TalkNavRooms } from '@/types';
+import type { AuthUser, FeatureKey, ModernGroupListId, TalkNavRooms } from '@/types';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
@@ -34,20 +34,43 @@ const rooms: TalkNavRooms = {
     hasMore: false,
 };
 
-function arrive(url: string, groupList: ModernGroupListId) {
+function setPage(url: string, groupList: ModernGroupListId, user: AuthUser | null = null) {
     inertia.page = {
         url,
         props: {
+            auth: { user },
             enabledFeatures: allOn,
             modernHome: 'issue',
             groupList,
             unread: { friendRequests: 0, unreadMessages: 0, notifications: 0, groupTalks: 0 },
         },
     };
+}
+
+function arrive(url: string, groupList: ModernGroupListId) {
+    setPage(url, groupList);
     renderWithProviders(<NavItems rooms={rooms} />);
 }
 
 const row = (name: string) => screen.getByRole('link', { name });
+
+const viewer: AuthUser = { id: 1, name: 'Viewer', email: 'viewer@example.com', imageUrl: null, avatarColor: null, isAi: false };
+
+test('the admin panel row closes the list only where asked for, and only for an administrator', () => {
+    setPage('/dashboard', 'talk', { ...viewer, canAccessAdmin: true });
+    renderWithProviders(<NavItems withAdminPanel />);
+    expect(row('Admin panel')).toBe(screen.getAllByRole('link').at(-1));
+    expect(row('Admin panel').getAttribute('href')).toBe('/admin');
+    cleanup();
+
+    renderWithProviders(<NavItems />);
+    expect(screen.queryByRole('link', { name: 'Admin panel' })).toBeNull();
+    cleanup();
+
+    setPage('/dashboard', 'talk', viewer);
+    renderWithProviders(<NavItems withAdminPanel />);
+    expect(screen.queryByRole('link', { name: 'Admin panel' })).toBeNull();
+});
 
 test('a sidebar room opens the talk where the site says rows open the talk', () => {
     arrive('/groups/12/talk', 'talk');
