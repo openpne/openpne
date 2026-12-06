@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http;
 
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -87,6 +88,16 @@ class SecurityHeadersTest extends TestCase
             $this->assertNotSame([], $response->headers->getCookies(), $url);
             $this->assertSame('no-cache, private', $response->headers->get('Cache-Control'), $url);
         }
+    }
+
+    public function test_a_redirect_without_cookies_keeps_the_framework_default(): void
+    {
+        Route::middleware(SecurityHeaders::class)->get('/__sec_bare_308', fn () => redirect('/', 308));
+
+        $response = $this->get('/__sec_bare_308');
+
+        $this->assertSame([], $response->headers->getCookies());
+        $this->assertFalse($response->headers->has('Cache-Control'));
     }
 
     public function test_a_policy_the_route_names_is_left_alone(): void
