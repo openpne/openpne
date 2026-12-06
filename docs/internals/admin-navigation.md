@@ -1,10 +1,11 @@
 # Admin navigation
 
-The admin sidebar is five groups plus the Dashboard, registered in
+The admin sidebar is the way back to the site, the Dashboard and five groups, registered in
 [`AdminPanelProvider`](../../app/Providers/Filament/AdminPanelProvider.php).
 
 | Group | Holds |
 |-------|-------|
+| *(blank, first)* | The way back to the site, a panel navigation item rather than a screen |
 | *(ungrouped)* | The panel landing page |
 | Members | The people on the site, and how they get in |
 | Content | What members posted, for moderation |

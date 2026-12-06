@@ -12,8 +12,7 @@ import type { ModernGroupListId, PageProps, TalkNavRooms } from '@/types';
 /**
  * Rendered from the member chrome registry, the same source the page frame reads for hub headers, so
  * nav labels and hub headings cannot drift. `rooms` is a parameter rather than a prop read here
- * because only the desktop sidebar wants it; `withAdminPanel` likewise, because the sidebar shows that
- * row below the list instead.
+ * because only the desktop sidebar wants it.
  */
 export function NavItems({
     onNavigate,
@@ -40,15 +39,7 @@ export function NavItems({
                             {...pressPrefetch(href)}
                             onClick={onNavigate}
                             aria-current={active ? 'page' : undefined}
-                            className={
-                                'flex min-h-11 items-center gap-3 rounded-full px-3 text-base transition ' +
-                                // Hover paints the background and leaves the text muted: in dark
-                                // --accent-foreground and --foreground are the same value, so
-                                // brightening it would make a hovered item identical to the current one.
-                                (active
-                                    ? 'bg-accent text-foreground'
-                                    : 'text-muted-foreground hover:bg-accent')
-                            }
+                            className={cn(NAV_ROW, active ? 'bg-accent text-foreground' : NAV_ROW_IDLE)}
                         >
                             <Icon className="size-5 shrink-0" strokeWidth={active ? 2.25 : 2} />
                             <span className="flex-1 truncate">{t(label.key, label.replacements)}</span>
@@ -69,13 +60,18 @@ export function NavItems({
     );
 }
 
-/** Styled as an inactive nav row; the caller decides whether the viewer may see it. */
+const NAV_ROW = 'flex min-h-11 items-center gap-3 rounded-full px-3 text-base transition';
+// Hover paints the background and leaves the text muted: in dark --accent-foreground and --foreground
+// are the same value, so brightening it would make a hovered item identical to the current one.
+const NAV_ROW_IDLE = 'text-muted-foreground hover:bg-accent';
+
+/** The caller decides whether the viewer may see it. */
 export function AdminPanelRow({ onNavigate }: { onNavigate?: () => void }) {
     const t = useT();
 
     return (
         // A plain anchor: the panel is not an Inertia page.
-        <a href="/admin" onClick={onNavigate} className="flex min-h-11 items-center gap-3 rounded-full px-3 text-base text-muted-foreground transition hover:bg-accent">
+        <a href="/admin" onClick={onNavigate} className={cn(NAV_ROW, NAV_ROW_IDLE)}>
             <ShieldCheck className="size-5 shrink-0" strokeWidth={2} />
             <span className="flex-1 truncate">{t('Admin panel')}</span>
         </a>
