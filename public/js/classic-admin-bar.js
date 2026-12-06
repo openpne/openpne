@@ -1,5 +1,5 @@
 (() => {
-    // Starts the administrator's bar where the header's logo or site name starts, whatever the skin or theme puts there.
+    // Skins and themes place the logo or site name differently, so the bar reads its position rather than assuming one.
     const bar = document.getElementById('opAdminBar');
     const header = document.getElementById('Header');
     if (bar && header) {

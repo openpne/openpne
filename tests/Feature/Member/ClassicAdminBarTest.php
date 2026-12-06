@@ -15,16 +15,33 @@ class ClassicAdminBarTest extends TestCase
 
     public function test_classic_pages_carry_the_bar_for_an_administrator_only(): void
     {
-        $this->actingAs(Member::factory()->administrator()->create(), 'member')->get('/member/config')
-            ->assertOk()
-            ->assertSee('<nav id="opAdminBar"', false)
-            ->assertSee('href="'.e(url('/admin')).'"', false)
-            ->assertSee('action="'.e(route('member.config.admin_bar.hide')).'"', false);
+        $admin = Member::factory()->administrator()->create();
+        foreach (['/', '/member/config'] as $page) {
+            $html = $this->actingAs($admin, 'member')->get($page)->assertOk()->getContent();
+            $this->assertMatchesRegularExpression(
+                '~<nav id="opAdminBar".*href="'.preg_quote(e(url('/admin')), '~').'".*<form [^>]*action="'.preg_quote(e(route('member.config.admin_bar.hide')), '~').'">\s*<input type="hidden" name="_token"~s',
+                $html,
+            );
+        }
 
-        $this->actingAs(Member::factory()->create(), 'member')->get('/member/config')
-            ->assertOk()
-            ->assertDontSee('opAdminBar', false)
-            ->assertDontSee('pageNav_adminBar', false);
+        foreach ([Member::factory()->create(), Member::factory()->administrator()->create(['is_login_rejected' => true])] as $viewer) {
+            $this->actingAs($viewer, 'member')->get('/member/config')
+                ->assertOk()
+                ->assertDontSee('opAdminBar', false)
+                ->assertDontSee('pageNav_adminBar', false);
+        }
+    }
+
+    public function test_a_page_drawn_in_reply_to_a_post_carries_no_bar_or_show_row(): void
+    {
+        $admin = Member::factory()->administrator()->create();
+        $this->actingAs($admin, 'member');
+        request()->setMethod('POST');
+
+        $this->assertSame('', trim(view('layouts.partials.admin-bar')->render()));
+
+        $admin->setClassicAdminBar(ClassicAdminBar::Hidden);
+        $this->assertStringNotContainsString('pageNav_adminBar', view('components.member.config-sidemenu')->render());
     }
 
     public function test_modern_pages_carry_no_bar(): void
@@ -40,8 +57,8 @@ class ClassicAdminBarTest extends TestCase
     {
         $admin = Member::factory()->administrator()->create();
 
-        $this->actingAs($admin, 'member')->from('/member/config')->post('/member/config/admin-bar/hide')
-            ->assertRedirect('/member/config');
+        $this->actingAs($admin, 'member')->from('/diary')->post('/member/config/admin-bar/hide')
+            ->assertRedirect('/diary');
         $this->assertSame(ClassicAdminBar::Hidden, $admin->fresh()->classicAdminBar());
 
         $this->get('/member/config')
