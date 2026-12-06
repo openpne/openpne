@@ -8,6 +8,7 @@ use App\Actions\Fortify\ResetMemberPassword;
 use App\Actions\Fortify\Responses\NeutralPasswordResetLinkResponse;
 use App\Auth\RequireSecondLoginProof;
 use App\Auth\TwoFactorLoginRequest;
+use App\Auth\VerifyPasskeyAssertion;
 use App\Captcha\Captcha;
 use App\Features\Auth\AuthScreen;
 use App\Features\Auth\LoginFormData;
@@ -33,6 +34,7 @@ use Laravel\Fortify\Contracts\RedirectsIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Fortify;
 use Laravel\Fortify\Http\Requests\TwoFactorLoginRequest as FortifyTwoFactorLoginRequest;
+use Laravel\Passkeys\Actions\VerifyPasskey;
 use Laravel\Passkeys\Http\Requests\PasskeyVerificationRequest;
 use Laravel\Passkeys\Passkeys;
 
@@ -50,6 +52,7 @@ class FortifyServiceProvider extends ServiceProvider
         $this->app->singleton(FailedPasswordResetLinkRequestResponse::class, NeutralPasswordResetLinkResponse::class);
 
         $this->app->bind(PasskeyVerificationRequest::class, PasskeyLoginRequest::class);
+        $this->app->bind(VerifyPasskey::class, VerifyPasskeyAssertion::class);
         $this->app->bind(FortifyTwoFactorLoginRequest::class, TwoFactorLoginRequest::class);
 
         $this->app->scoped(RedirectsIfTwoFactorAuthenticatable::class, RequireSecondLoginProof::class);

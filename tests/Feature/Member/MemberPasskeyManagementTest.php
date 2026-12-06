@@ -275,9 +275,11 @@ class MemberPasskeyManagementTest extends TestCase
         $member = Member::factory()->create();
         $authenticator = new FakeAuthenticator('https://evil.example');
         ['grant' => $grant, 'options' => $options] = $this->startRegistration($member);
+        $this->withSession(['locale' => 'ja']);
 
         $this->postJson('/member/config/passkeys', ['credential' => $authenticator->attest($options), 'reauth_grant' => $grant])
-            ->assertUnprocessable();
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.credential.0', __('The passkey could not be used. Please try again.', [], 'ja'));
         $this->assertSame(0, Passkey::count());
     }
 

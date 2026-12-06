@@ -410,7 +410,9 @@ validates through `Password::default()`.
 Login response time does not reveal whether an account exists: a credential rejection that skips
 hash verification burns an equivalent bcrypt first (ASVS 5.0 V6.3.8, `AuthenticateMember`). Known
 residual: an account imported from OpenPNE 3 that has not signed in yet verifies at the import-time
-wrap cost (`PasswordWrap`, lower than the default), so a fast wrong-password answer identifies a
+wrap cost (`PasswordWrap`, lower than the default). Fortify pads every failed password login to
+`auth.timebox_duration` (200 ms by default), which hides the difference wherever a default-cost
+bcrypt fits inside it; on a slower host a fast wrong-password answer still identifies a
 still-wrapped imported account, revealing that it exists and has not signed in since the upgrade.
 A slow answer stays ambiguous, and the signal disappears on the account's first sign-in.
 

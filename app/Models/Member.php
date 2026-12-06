@@ -99,8 +99,8 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
     }
 
     /**
-     * An empty column reads as no codes, which Fortify would decrypt and throw on: a member holding
-     * only passkeys has none until they create some.
+     * A blank column reads as no codes, where Fortify would still decrypt an empty string: a member
+     * holding only passkeys has none until they create some.
      *
      * @return list<string>
      */
