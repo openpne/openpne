@@ -88,9 +88,8 @@ class AdminPanelProvider extends PanelProvider
                     ->sort(-1000),
             ])
             ->middleware([
-                // Outermost so every response gets the headers (a 419, an auth redirect), safe there
-                // because it only sets static headers, and listed at all because the panel does not
-                // inherit the `web` group.
+                // Outermost so every response gets the headers (a 419, an auth redirect) and it sees the
+                // session cookies already attached; listed at all because the panel does not inherit `web`.
                 SecurityHeaders::class,
                 EncryptCookies::class,
                 AddQueuedCookiesToResponse::class,
