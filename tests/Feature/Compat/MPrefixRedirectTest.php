@@ -17,6 +17,16 @@ class MPrefixRedirectTest extends TestCase
             ->assertRedirect('/notifications');
     }
 
+    public function test_the_redirect_carrying_the_session_cookie_is_kept_out_of_shared_caches(): void
+    {
+        foreach (['/m/community/joined', '/m/diary'] as $url) {
+            $response = $this->get($url)->assertStatus(308);
+
+            $this->assertNotSame([], $response->headers->getCookies(), $url);
+            $this->assertSame('no-cache, private', $response->headers->get('Cache-Control'), $url);
+        }
+    }
+
     public function test_the_query_string_rides_along(): void
     {
         $this->get('/m/community/recent?page=2')

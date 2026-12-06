@@ -25,8 +25,8 @@
         "league/html-to-markdown": "^5.1",
         "masterminds/html5": "^2.10",
         "minishlink/web-push": "^11.0",
-        "symfony/html-sanitizer": "^7.4",
-        "symfony/intl": "^7.4",
+        "symfony/html-sanitizer": "^8.2",
+        "symfony/intl": "^8.2",
         "twig/twig": "^3.27"
     },
     "require-dev": {
@@ -41,33 +41,7 @@
         "nunomaduro/collision": "^8.6",
         "phpunit/phpunit": "~13.4.8",
         "roave/security-advisories": "dev-latest",
-        "symfony/yaml": "^7.4"
-    },
-    "conflict": {
-        "symfony/clock": ">=8.0",
-        "symfony/console": ">=8.0",
-        "symfony/css-selector": ">=8.0",
-        "symfony/error-handler": ">=8.0",
-        "symfony/event-dispatcher": ">=8.0",
-        "symfony/finder": ">=8.0",
-        "symfony/html-sanitizer": ">=8.0",
-        "symfony/http-foundation": ">=8.0",
-        "symfony/http-kernel": ">=8.0",
-        "symfony/intl": ">=8.0",
-        "symfony/mailer": ">=8.0",
-        "symfony/mime": ">=8.0",
-        "symfony/process": ">=8.0",
-        "symfony/property-access": ">=8.0",
-        "symfony/property-info": ">=8.0",
-        "symfony/psr-http-message-bridge": ">=8.0",
-        "symfony/routing": ">=8.0",
-        "symfony/serializer": ">=8.0",
-        "symfony/string": ">=8.0",
-        "symfony/translation": ">=8.0",
-        "symfony/type-info": ">=8.0",
-        "symfony/uid": ">=8.0",
-        "symfony/var-dumper": ">=8.0",
-        "symfony/yaml": ">=8.0"
+        "symfony/yaml": "^8.2"
     },
     "suggest": {
         "ext-bcmath": "Speeds up web push VAPID signing and payload encryption (minishlink/web-push); ext-gmp is faster still.",

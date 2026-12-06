@@ -36,6 +36,12 @@ class SecurityHeaders
             $headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         }
 
+        // symfony/http-foundation sends a 301 or 308 that names no policy with no Cache-Control, and a
+        // Set-Cookie alone does not keep a shared cache from storing the response.
+        if ($headers->getCookies() !== [] && ! $headers->has('Cache-Control')) {
+            $headers->set('Cache-Control', 'no-cache, private');
+        }
+
         if (config('openpne.security.force_https')) {
             // No includeSubDomains: a self-hoster on an apex domain must not have sibling
             // services on other subdomains pinned to HTTPS for a year as a side effect.

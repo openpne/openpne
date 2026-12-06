@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http;
 
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -73,6 +74,40 @@ class SecurityHeadersTest extends TestCase
         Route::middleware('web')->get('/__sec_probe', fn () => 'ok');
 
         $this->get('/__sec_probe')->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    }
+
+    public function test_a_permanent_redirect_carrying_the_session_cookie_is_kept_out_of_shared_caches(): void
+    {
+        Route::middleware('web')->get('/__sec_308', fn () => redirect('/', 308));
+        Route::middleware('web')->get('/__sec_301', fn () => redirect('/', 301));
+
+        foreach (['/__sec_308', '/__sec_301', '/userAgreement'] as $url) {
+            $response = $this->get($url);
+
+            $this->assertContains($response->getStatusCode(), [301, 308], $url);
+            $this->assertNotSame([], $response->headers->getCookies(), $url);
+            $this->assertSame('no-cache, private', $response->headers->get('Cache-Control'), $url);
+        }
+    }
+
+    public function test_a_redirect_without_cookies_keeps_the_framework_default(): void
+    {
+        Route::middleware(SecurityHeaders::class)->get('/__sec_bare_308', fn () => redirect('/', 308));
+
+        $response = $this->get('/__sec_bare_308');
+
+        $this->assertSame([], $response->headers->getCookies());
+        $this->assertFalse($response->headers->has('Cache-Control'));
+    }
+
+    public function test_a_policy_the_route_names_is_left_alone(): void
+    {
+        Route::middleware('web')->get('/__sec_public', fn () => redirect('/', 308, ['Cache-Control' => 'public, max-age=60']));
+
+        $response = $this->get('/__sec_public');
+
+        $this->assertNotSame([], $response->headers->getCookies());
+        $this->assertSame('max-age=60, public', $response->headers->get('Cache-Control'));
     }
 
     public function test_spoofed_forwarded_for_is_ignored_without_a_trusted_proxy(): void
