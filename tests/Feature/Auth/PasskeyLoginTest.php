@@ -127,7 +127,6 @@ class PasskeyLoginTest extends TestCase
         $this->assertAuthenticatedAs($member);
     }
 
-    /** laravel/passkeys 0.3 catches the library's refusal itself, in English and unreported. */
     public function test_an_assertion_without_user_verification_is_refused_in_the_members_language_and_reported(): void
     {
         Exceptions::fake();
