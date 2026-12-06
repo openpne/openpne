@@ -46,7 +46,8 @@ the cookie in `X-XSRF-TOKEN`; Classic and the admin realm send the page-embedded
 
 A change of prefix renames the cookies: everyone re-logs in once on the deploy that brings a
 session-cookie prefix. A `SESSION_COOKIE` an operator has already prefixed (`__Secure-`/`__Host-`) is
-passed through unchanged; the operator then owns satisfying the browser's prefix terms.
+passed through unchanged; the operator then owns satisfying the browser's prefix terms, and one that
+breaks them fails when the cookie is built, since symfony/http-foundation refuses such a cookie.
 
 ## Lifetimes
 
