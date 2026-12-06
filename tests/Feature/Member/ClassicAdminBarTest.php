@@ -67,9 +67,9 @@ class ClassicAdminBarTest extends TestCase
             ->assertSee(e(__('The admin bar is hidden. Bring it back from "Show the admin bar" in your settings.')), false)
             ->assertSee('<li id="pageNav_admin">', false)
             ->assertSee('<li id="pageNav_adminBar"><button type="submit" form="pageNav_adminBarForm">'.e(__('Show the admin bar')).'</button></li>', false)
-            ->assertSee('<form id="pageNav_adminBarForm" method="post" action="'.e(route('member.config.admin_bar.show')).'"', false);
+            ->assertSee('<form id="pageNav_adminBarForm" method="post" action="'.e(route('member.config.admin_bar.show')).'" hidden><input type="hidden" name="_token"', false);
 
-        $this->from('/member/config')->post('/member/config/admin-bar/show')->assertRedirect('/member/config');
+        $this->from('/block/list')->post('/member/config/admin-bar/show')->assertRedirect('/block/list');
         $this->assertSame(ClassicAdminBar::Shown, $admin->fresh()->classicAdminBar());
 
         $this->get('/member/config')

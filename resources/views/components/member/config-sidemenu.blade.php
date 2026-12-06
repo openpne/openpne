@@ -25,7 +25,7 @@
         @endforeach
         @php($adminPanel = \Filament\Facades\Filament::getPanel('admin'))
         @php($canAccessPanel = auth()->user()->canAccessPanel($adminPanel))
-        {{-- GET only, for the reason the bar itself is (layouts/partials/admin-bar.blade.php). --}}
+        {{-- GET only: showing the bar returns to the referring page, which for a page drawn in reply to a POST is another page. --}}
         @php($barHidden = $canAccessPanel && request()->isMethod('GET') && auth()->user()->classicAdminBar() === \App\Support\ClassicAdminBar::Hidden)
         @if ($canAccessPanel)
             <li id="pageNav_admin"><a href="{{ $adminPanel->getUrl() }}">{{ __('Admin panel') }}</a></li>
