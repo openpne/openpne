@@ -78,7 +78,7 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make(fn (): string => __('System')),
             ])
             // Filament keeps a '' group apart from the dashboard's null group and orders groups by their
-            // first item's sort, so this row heads the sidebar in a group of its own.
+            // first item's sort among the blank groups, so this row heads the sidebar in a group of its own.
             ->navigationItems([
                 NavigationItem::make('member-site')
                     ->label(fn (): string => __('Back to the site'))
