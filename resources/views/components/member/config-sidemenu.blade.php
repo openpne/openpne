@@ -24,8 +24,19 @@
             </li>
         @endforeach
         @php($adminPanel = \Filament\Facades\Filament::getPanel('admin'))
-        @if (auth()->user()->canAccessPanel($adminPanel))
+        @php($canAccessPanel = auth()->user()->canAccessPanel($adminPanel))
+        @php($barHidden = $canAccessPanel && auth()->user()->classicAdminBar() === \App\Support\ClassicAdminBar::Hidden)
+        @if ($canAccessPanel)
             <li id="pageNav_admin"><a href="{{ $adminPanel->getUrl() }}">{{ __('Admin panel') }}</a></li>
+            @if ($barHidden)
+                <li id="pageNav_adminBar"><button type="submit" form="pageNav_adminBarForm">{{ __('Show the admin bar') }}</button></li>
+            @endif
         @endif
     </ul>
+    @if ($barHidden)
+        {{-- Outside the list, which may hold only items; the row's button submits it through form=. --}}
+        <form id="pageNav_adminBarForm" method="post" action="{{ route('member.config.admin_bar.show') }}" hidden>@csrf</form>
+        <style>#pageNav_adminBar button{all:unset;cursor:pointer;text-decoration:underline}#pageNav_adminBar button:focus-visible{outline:auto}</style>
+        <script src="{{ versioned_asset('js/classic-admin-bar.js') }}" defer></script>
+    @endif
 </x-classic.parts>

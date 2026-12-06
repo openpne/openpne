@@ -9,6 +9,7 @@ use App\Notifications\Settings\NotificationKind;
 use App\Rules\NewEmailAddress;
 use App\Support\Autoplay;
 use App\Support\AvatarColor;
+use App\Support\ClassicAdminBar;
 use App\Support\ComposeEditor;
 use App\Support\PreferenceKey;
 use App\Support\PushDelivery;
@@ -341,12 +342,25 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
         $this->writePreference(PreferenceKey::RowActionsHint, RowActionsHint::Dismissed);
     }
 
+    public function classicAdminBar(): ClassicAdminBar
+    {
+        $value = PreferenceKey::ClassicAdminBar->decode($this->storedPreference(PreferenceKey::ClassicAdminBar));
+        assert($value instanceof ClassicAdminBar);
+
+        return $value;
+    }
+
+    public function setClassicAdminBar(ClassicAdminBar $bar): void
+    {
+        $this->writePreference(PreferenceKey::ClassicAdminBar, $bar);
+    }
+
     private function storedPreference(PreferenceKey $key): ?string
     {
         return $this->preferences->firstWhere('key', $key->value)?->value;
     }
 
-    private function writePreference(PreferenceKey $key, Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint $value): void
+    private function writePreference(PreferenceKey $key, Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|ClassicAdminBar $value): void
     {
         $this->preferences()->updateOrCreate(
             ['key' => $key->value],

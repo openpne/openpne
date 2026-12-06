@@ -42,6 +42,7 @@
     {!! layout_hook(LayoutHook::ClassicHead) !!}
 </head>
 <body id="{{ $pageId ?? '' }}" class="{{ $pageClass ?? 'secure_page' }}">
+@include('layouts.partials.admin-bar')
 {{-- Operator HTML insertion just inside <body>. --}}
 {!! classic_html_slot('top2') !!}
 <div id="Body">

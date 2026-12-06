@@ -30,6 +30,7 @@ use App\Features\GroupTopic\GroupTopicReactionController;
 use App\Features\Home\HomeController;
 use App\Features\Home\HomeIssueController;
 use App\Features\Home\UnreadCountsController;
+use App\Features\Member\ClassicAdminBarController;
 use App\Features\Member\EmailChangeLinkController;
 use App\Features\Member\InviteController;
 use App\Features\Member\MemberAvatarController;
@@ -608,6 +609,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('/member/config/profile-visibility', [MemberConfigController::class, 'updateProfileVisibility'])->name('member.config.profile_visibility');
     Route::post('/member/config/surface', [MemberConfigController::class, 'updateSurface'])->name('member.config.surface');
     Route::post('/member/config/autoplay', [MemberConfigController::class, 'updateAutoplayAnimations'])->name('member.config.autoplay');
+    Route::post('/member/config/admin-bar/hide', [ClassicAdminBarController::class, 'hide'])->name('member.config.admin_bar.hide');
+    Route::post('/member/config/admin-bar/show', [ClassicAdminBarController::class, 'show'])->name('member.config.admin_bar.show');
     // Unthrottled and bodyless, like /compose/editor: the first-use hint, dismissed once per member.
     Route::post('/member/config/row-actions-hint', [RowActionsHintController::class, 'dismiss'])->name('member.config.row_actions_hint');
     // Ends an OAuth connection (docs/internals/mcp.md, "Signing in from a client"); no unit gate, so a

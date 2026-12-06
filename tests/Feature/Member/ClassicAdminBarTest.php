@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Member;
+
+use App\Models\Member;
+use App\Support\ClassicAdminBar;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class ClassicAdminBarTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_classic_pages_carry_the_bar_for_an_administrator_only(): void
+    {
+        $this->actingAs(Member::factory()->administrator()->create(), 'member')->get('/member/config')
+            ->assertOk()
+            ->assertSee('<nav id="opAdminBar"', false)
+            ->assertSee('href="'.e(url('/admin')).'"', false)
+            ->assertSee('action="'.e(route('member.config.admin_bar.hide')).'"', false);
+
+        $this->actingAs(Member::factory()->create(), 'member')->get('/member/config')
+            ->assertOk()
+            ->assertDontSee('opAdminBar', false)
+            ->assertDontSee('pageNav_adminBar', false);
+    }
+
+    public function test_modern_pages_carry_no_bar(): void
+    {
+        config(['openpne.surface_mode' => 'modern_default']);
+
+        $this->actingAs(Member::factory()->administrator()->create(), 'member')->get('/member/config')
+            ->assertOk()
+            ->assertDontSee('opAdminBar', false);
+    }
+
+    public function test_hiding_moves_the_way_in_to_the_settings_side_menu_until_shown_again(): void
+    {
+        $admin = Member::factory()->administrator()->create();
+
+        $this->actingAs($admin, 'member')->from('/member/config')->post('/member/config/admin-bar/hide')
+            ->assertRedirect('/member/config');
+        $this->assertSame(ClassicAdminBar::Hidden, $admin->fresh()->classicAdminBar());
+
+        $this->get('/member/config')
+            ->assertOk()
+            ->assertDontSee('<nav id="opAdminBar"', false)
+            ->assertSee(e(__('The admin bar is hidden. Bring it back from "Show the admin bar" in your settings.')), false)
+            ->assertSee('<li id="pageNav_admin">', false)
+            ->assertSee('<li id="pageNav_adminBar"><button type="submit" form="pageNav_adminBarForm">'.e(__('Show the admin bar')).'</button></li>', false)
+            ->assertSee('<form id="pageNav_adminBarForm" method="post" action="'.e(route('member.config.admin_bar.show')).'"', false);
+
+        $this->from('/member/config')->post('/member/config/admin-bar/show')->assertRedirect('/member/config');
+        $this->assertSame(ClassicAdminBar::Shown, $admin->fresh()->classicAdminBar());
+
+        $this->get('/member/config')
+            ->assertSee('<nav id="opAdminBar"', false)
+            ->assertSee('<li id="pageNav_admin">', false)
+            ->assertDontSee('pageNav_adminBar', false);
+    }
+
+    public function test_a_member_who_cannot_enter_the_panel_is_refused_and_stores_nothing(): void
+    {
+        $member = Member::factory()->create();
+        $suspended = Member::factory()->administrator()->create(['is_login_rejected' => true]);
+
+        foreach ([$member, $suspended] as $viewer) {
+            foreach (['hide', 'show'] as $action) {
+                $this->actingAs($viewer, 'member')->post("/member/config/admin-bar/{$action}")->assertForbidden();
+            }
+        }
+
+        $this->assertDatabaseMissing('member_preferences', ['key' => 'classic_admin_bar']);
+    }
+
+    public function test_a_guest_is_sent_to_login_and_stores_nothing(): void
+    {
+        $this->post('/member/config/admin-bar/hide')->assertRedirect('/login');
+
+        $this->assertDatabaseMissing('member_preferences', ['key' => 'classic_admin_bar']);
+    }
+}
