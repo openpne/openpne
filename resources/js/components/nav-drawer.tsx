@@ -1,6 +1,6 @@
 import { type CSSProperties, useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
-import { LogOut, Menu, ShieldCheck, UserRound } from 'lucide-react';
+import { LogOut, Menu, UserRound } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { Dialog, DialogTitle, DialogTrigger, SheetContent } from '@/components/ui/dialog';
 import { BrandMark } from '@/components/brand-mark';
@@ -64,7 +64,7 @@ export function NavDrawer() {
                     </Link>
                 </DialogTitle>
                 <nav className="flex-1 overflow-y-auto">
-                    <NavItems onNavigate={() => setOpen(false)} />
+                    <NavItems onNavigate={() => setOpen(false)} withAdminPanel />
                 </nav>
                 <AccountRows onNavigate={() => setOpen(false)} />
             </SheetContent>
@@ -92,15 +92,6 @@ function AccountRows({ onNavigate }: { onNavigate: () => void }) {
                     <span className="flex-1 truncate">{t('Profile')}</span>
                 </Link>
             </li>
-            {user.canAccessAdmin && (
-                <li>
-                    {/* A plain anchor: the panel is not an Inertia page. */}
-                    <a href="/admin" onClick={onNavigate} className={row}>
-                        <ShieldCheck className="size-5 shrink-0" strokeWidth={2} />
-                        <span className="flex-1 truncate">{t('Admin panel')}</span>
-                    </a>
-                </li>
-            )}
             <li>
                 <button type="button" onClick={() => router.post('/logout')} className={row}>
                     <LogOut className="size-5 shrink-0" strokeWidth={2} />

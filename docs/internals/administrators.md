@@ -41,11 +41,12 @@ redirects to `/admin`.
 
 ## Links between the realms
 
-The member pages link an administrator to the panel from their own account menu (Modern, the
-shared `auth.user.canAccessAdmin` prop) and settings side menu (Classic, read in the Blade
-component); both ask `Member::canAccessPanel()` of the viewer, so no member page tells one member
-that another is an administrator. The link is display only: the panel's gate and entry decide on arrival
-as for any URL.
+The member pages link an administrator to the panel: Modern below the sidebar's scrolling list and
+in the phone menu's nav list (`AdminPanelRow`, from the shared `auth.user.canAccessAdmin` prop), Classic
+in the settings side menu (read in the Blade component). Both ask `Member::canAccessPanel()` of the
+viewer, so no member page tells one member that another is an administrator. The panel's sidebar
+opens with the way back to the site, in a group of its own above the dashboard. The links are
+display only: the panel's gate and entry decide on arrival as for any URL.
 
 ## The panel's entry
 

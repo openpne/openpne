@@ -4,7 +4,7 @@ import { AvatarMenu } from '@/components/avatar-menu';
 import { BrandMark } from '@/components/brand-mark';
 import { BrandName } from '@/components/brand-name';
 import { LayoutHook } from '@/components/layout-hook';
-import { NavItems } from '@/components/nav-items';
+import { AdminPanelRow, NavItems } from '@/components/nav-items';
 import { ActionLink } from '@/components/ui/action-link';
 import { useT } from '@/lib/i18n';
 import { pressPrefetch } from '@/lib/press-prefetch';
@@ -38,7 +38,9 @@ export function LeftNav() {
                             {t('Post %diary%')}
                         </ActionLink>
                     )}
+                    {/* Outside the scrolling list, so a long room list cannot push it below the fold. */}
                     <div className="border-t border-border pt-2">
+                        {auth.user.canAccessAdmin && <AdminPanelRow />}
                         <AvatarMenu user={auth.user} />
                     </div>
                 </>

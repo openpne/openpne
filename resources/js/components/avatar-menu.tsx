@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { LogOut, Settings, ShieldCheck, User } from 'lucide-react';
+import { LogOut, Settings, User } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { Avatar } from '@/components/avatar';
 import {
@@ -36,15 +36,6 @@ export function AvatarMenu({ user }: { user: AuthUser }) {
                         <span className="flex-1">{t('Settings')}</span>
                     </Link>
                 </DropdownMenuItem>
-                {user.canAccessAdmin && (
-                    <DropdownMenuItem asChild>
-                        {/* A plain anchor: the panel is not an Inertia page. */}
-                        <a href="/admin">
-                            <ShieldCheck className="size-4 shrink-0 text-muted-foreground" />
-                            <span className="flex-1">{t('Admin panel')}</span>
-                        </a>
-                    </DropdownMenuItem>
-                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => router.post('/logout')}>
                     <LogOut className="size-4 shrink-0 text-muted-foreground" />

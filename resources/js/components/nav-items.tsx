@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BellOff } from 'lucide-react';
+import { BellOff, ShieldCheck } from 'lucide-react';
 import { CommunityImage } from '@/components/community-image';
 import { CountPill } from '@/components/count-pill';
 import { TALK_ROOMS_HREF, visibleNavSections } from '@/lib/member-chrome';
@@ -12,9 +12,18 @@ import type { ModernGroupListId, PageProps, TalkNavRooms } from '@/types';
 /**
  * Rendered from the member chrome registry, the same source the page frame reads for hub headers, so
  * nav labels and hub headings cannot drift. `rooms` is a parameter rather than a prop read here
- * because only the desktop sidebar wants it.
+ * because only the desktop sidebar wants it; `withAdminPanel` likewise, because the sidebar shows that
+ * row below the list instead.
  */
-export function NavItems({ onNavigate, rooms }: { onNavigate?: () => void; rooms?: TalkNavRooms | null }) {
+export function NavItems({
+    onNavigate,
+    rooms,
+    withAdminPanel = false,
+}: {
+    onNavigate?: () => void;
+    rooms?: TalkNavRooms | null;
+    withAdminPanel?: boolean;
+}) {
     const t = useT();
     const { url, props } = usePage<PageProps>();
     const unread = props.unread;
@@ -51,7 +60,25 @@ export function NavItems({ onNavigate, rooms }: { onNavigate?: () => void; rooms
                     </li>
                 );
             })}
+            {withAdminPanel && props.auth.user?.canAccessAdmin && (
+                <li>
+                    <AdminPanelRow onNavigate={onNavigate} />
+                </li>
+            )}
         </ul>
+    );
+}
+
+/** Styled as an inactive nav row; the caller decides whether the viewer may see it. */
+export function AdminPanelRow({ onNavigate }: { onNavigate?: () => void }) {
+    const t = useT();
+
+    return (
+        // A plain anchor: the panel is not an Inertia page.
+        <a href="/admin" onClick={onNavigate} className="flex min-h-11 items-center gap-3 rounded-full px-3 text-base text-muted-foreground transition hover:bg-accent">
+            <ShieldCheck className="size-5 shrink-0" strokeWidth={2} />
+            <span className="flex-1 truncate">{t('Admin panel')}</span>
+        </a>
     );
 }
 
