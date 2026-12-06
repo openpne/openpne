@@ -100,7 +100,6 @@ class LoginPreflightTest extends UpgradeSqlTestCase
 
         $this->assertTrue($ok, implode("\n", $lines));
         $this->assertContains('WARN '.LoginPreflight::W_ADMIN_USER_NOT_COPIED.': '.LoginPreflight::message(LoginPreflight::W_ADMIN_USER_NOT_COPIED, 2, []), $lines);
-        $this->assertSame(0, DB::table('admin_users')->count());
         $this->assertSame(0, DB::table('members')->whereNotNull('admin_granted_at')->count());
     }
 

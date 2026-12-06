@@ -271,7 +271,8 @@ class SetupCommandTest extends TestCase
         $this->tools('mysqldump');
         // Committed past the test's transaction, as setup reads through a connection of its own.
         $site = new \PDO("mysql:host={$settings['host']};port={$settings['port']};dbname={$settings['database']}", (string) $settings['username'], (string) $settings['password']);
-        $site->exec("INSERT INTO admin_users (username, password) VALUES ('holds-a-site', 'x')");
+        $site->exec('CREATE TABLE admin_users (id INT PRIMARY KEY)');
+        $site->exec('INSERT INTO admin_users VALUES (1)');
 
         try {
             $this->answerSite($this->runSetup())
@@ -286,7 +287,7 @@ class SetupCommandTest extends TestCase
                 ->assertFailed()
                 ->run();
         } finally {
-            $site->exec("DELETE FROM admin_users WHERE username = 'holds-a-site'");
+            $site->exec('DROP TABLE admin_users');
         }
 
         $this->assertFileDoesNotExist($this->layout->envFile);

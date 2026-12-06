@@ -307,8 +307,8 @@ class UpgradeRunnerTest extends TestCase
     public function test_every_table_naming_a_member_by_id_is_cleared_by_a_reset_that_replaces_the_members(): void
     {
         $targets = (new UpgradeRunner(new InsertSelectCompiler))->targetTables();
-        // Holding an id nothing reads: the old admin accounts' sessions and links, and an OAuth client's owner, which dynamic registration leaves empty.
-        $inert = ['admin_sessions', 'admin_password_setup_tokens', 'oauth_clients'];
+        // Holding an id nothing reads: an OAuth client's owner, which dynamic registration leaves empty.
+        $inert = ['oauth_clients'];
         $cleared = [(string) config('session.table'), 'registration_tokens', 'home_issue_items', ...UpgradeRunner::MEMBER_OWNED_TABLES, ...$inert];
         $missed = [];
 

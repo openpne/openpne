@@ -502,7 +502,7 @@ class SetupCommand extends Command
         });
     }
 
-    /** `admin_users` counts while the table remains, for a site that has not yet moved its administrators to members. */
+    /** `admin_users` counts too, as a database not yet migrated to drop it may hold administrators and no member. */
     private static function anyoneIn(Connection $db): bool
     {
         foreach (['members', 'admin_users'] as $table) {
