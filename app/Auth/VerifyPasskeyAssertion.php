@@ -11,10 +11,8 @@ use Webauthn\CredentialRecord;
 use Webauthn\PublicKeyCredentialRequestOptions;
 
 /**
- * The package's check without its catch, which turns a `WebauthnException` into an untranslated
- * validation error and drops it. The exception reaches the caller instead: the challenge and reauth
- * controllers translate it, and a passkey sign-in lets it reach the translated, warning-level
- * handling in bootstrap/app.php.
+ * The package's check without its catches, which turn a `WebauthnException` into an untranslated
+ * validation error and drop it, so the exception reaches the caller unchanged.
  */
 class VerifyPasskeyAssertion extends VerifyPasskey
 {
