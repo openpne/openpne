@@ -43,7 +43,7 @@ class BearerSignatureTest extends OAuthTestCase
 
     private function siteKey(): string
     {
-        return config('passport.private_key') ?: (string) file_get_contents(Passport::keyPath('oauth-private.key'));
+        return (string) file_get_contents(Passport::keyPath('oauth-private.key'));
     }
 
     private function reissue(string $privateKey, ?DateTimeImmutable $expiresAt = null): string
@@ -54,7 +54,7 @@ class BearerSignatureTest extends OAuthTestCase
         $expiresAt ??= $claims->get(RegisteredClaims::EXPIRATION_TIME);
         $issuedAt = min($claims->get(RegisteredClaims::ISSUED_AT), $expiresAt->modify('-1 hour'));
 
-        return (new Builder(new JoseEncoder, ChainedFormatter::default()))
+        return Builder::new(new JoseEncoder, ChainedFormatter::default())
             ->permittedFor(...$claims->get(RegisteredClaims::AUDIENCE))
             ->identifiedBy($claims->get(RegisteredClaims::ID))
             ->issuedAt($issuedAt)
