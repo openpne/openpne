@@ -116,7 +116,7 @@ final class UpgradeRunner
             return true;
         }
         if ($verdict->verdict === ResumeVerdict::BLOCKED) {
-            $report->abort((string) $verdict->reason, RunReport::OUTCOME_BLOCKED);
+            self::refuse($report, $verdict);
 
             return false;
         }
@@ -467,7 +467,7 @@ final class UpgradeRunner
         $verdict = $this->resumeVerdict();
 
         if ($verdict->verdict === ResumeVerdict::BLOCKED) {
-            $report->abort((string) $verdict->reason, RunReport::OUTCOME_BLOCKED);
+            self::refuse($report, $verdict);
 
             return false;
         }
@@ -477,6 +477,12 @@ final class UpgradeRunner
         }
 
         return true;
+    }
+
+    private static function refuse(RunReport $report, ResumeVerdict $verdict): void
+    {
+        $report->error((string) $verdict->reason);
+        $report->abort('this version cannot resume the upgrade state; nothing was migrated.', RunReport::OUTCOME_BLOCKED);
     }
 
     /**
