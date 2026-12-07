@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * The draft maintained alongside the text is the only source of mentions: nothing here or on the
- * server parses a body for `@name` (docs/internals/timeline.md, "A mention is a range, not text").
+ * server parses a body for `@name` (docs/internals/timeline.md, "OpenPNE 3 mentions are not migrated").
  * The popup is a positioned child, not a portal: the compose sheet's column carries a transform a
  * fixed layer would resolve against.
  */

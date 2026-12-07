@@ -6,7 +6,7 @@ import type { FeatureKey, ModernHomeId, UnreadCounts } from '@/types';
 
 /**
  * Builders run outside React, so everything here is data (label keys, hrefs, icon references) and
- * the consumer translates at render (docs/internals/feature-modules.md, "Surface responsibilities").
+ * the consumer translates at render.
  */
 
 export interface ChromeLabel {

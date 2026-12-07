@@ -28,8 +28,8 @@ class ImageController extends Controller
         // 404 (not 403) on a missing file or a denied policy so neither is distinguishable.
         abort_unless($file !== null && Gate::allows('view', $file), 404);
 
-        // The format asked for is the file's own or WebP, the one format every browser shows and both
-        // processors write (docs/internals/images.md, "A variant may be asked for as WebP").
+        // The format asked for is the file's own or WebP, which every current browser shows
+        // (docs/internals/images.md, "A variant may be asked for as WebP").
         $imageFormat = $file->imageFormat();
         abort_unless($imageFormat !== null && in_array($format, [$imageFormat, 'webp'], true), 404);
 

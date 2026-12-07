@@ -9,7 +9,7 @@ use Tests\TestCase;
 
 /**
  * Pins the boundary rules from docs/internals/feature-modules.md that the folder layout alone cannot
- * enforce: HTTP stays at the adapter boundary, transactions live in Actions, and no controller
+ * enforce: HTTP stays at the adapter boundary, transactions live in Actions, and no feature file
  * imports another feature's controller.
  */
 class FeatureModuleBoundaryTest extends TestCase

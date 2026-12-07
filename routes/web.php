@@ -310,7 +310,7 @@ Route::middleware('auth.session')->group(function () {
     Route::get('/cache/img/{format}/{geometry}/{name}.{ext}', [ImageController::class, 'show'])
         ->where([
             'format' => 'jpg|png|gif|webp',
-            // `_a` only here: the link-card route has no animated form (docs/internals/images.md, "Processing").
+            // `_a` only here: the link-card route has no animated form (docs/internals/link-cards.md, "The image is copied, and the order of checks is the safety").
             'geometry' => 'w[0-9]*_h[0-9]*(_sq|_a)?',
             // `.` is admitted because OpenPNE 3 file names allow [\w._-]; the pattern is not the gate,
             // since the File-name lookup and Flysystem's traversal guard decide what is served.
@@ -578,7 +578,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     });
 
     // The community timeline's compose and POST routes are deliberately gone: a redirect that dropped
-    // a member's draft would be worse than a 404 (docs/internals/group-talk.md).
+    // a member's draft would be worse than a 404 (docs/internals/timeline.md, "The community timeline was replaced by group talk").
     $talkRedirect = fn (Request $request, int $group) => redirect()
         ->route('group.talk.show', ['group' => $group] + $request->query());
 

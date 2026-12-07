@@ -12,9 +12,9 @@ use JsonSerializable;
 use Throwable;
 
 /**
- * The run's output and its record in one object: every typed call prints the human line through the
- * sink and records the event the JSON report serialises, so a line that bypasses it is invisible to
- * --json. A null sink records without printing.
+ * The run's output and its record in one object: a typed call prints the human line through the sink
+ * and records the event the JSON report serialises, while progress(), line() and abort()'s message only
+ * print and so are invisible to --json. A null sink records without printing.
  */
 final class RunReport implements JsonSerializable
 {
