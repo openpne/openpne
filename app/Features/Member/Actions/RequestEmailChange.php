@@ -42,8 +42,8 @@ class RequestEmailChange
         $raw = Str::random(40);
         $rawCancel = Str::random(40);
         $currentEmail = DB::transaction(function () use ($member, $newEmail, $session, $grant, $raw, $rawCancel): string {
-            // Locked so a password change in flight commits first: the link outlives the session, so a change
-            // committed since the reauth refuses it here.
+            // Locked so a revocation in flight commits first: the link outlives the session, so a revocation
+            // committed since the reauth refuses it here, and the row records the generation read here.
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
             if ($locked === null || ! SessionCredential::stillHolds($session, $locked)) {
                 throw new AuthenticationException;
@@ -54,13 +54,14 @@ class RequestEmailChange
             EmailChangeRequest::upsert(
                 [[
                     'member_id' => $locked->getKey(),
+                    'member_session_generation' => (int) $locked->session_generation,
                     'new_email' => $newEmail,
                     'token' => hash('sha256', $raw),
                     'cancel_token' => hash('sha256', $rawCancel),
                     'created_at' => now(),
                 ]],
                 ['member_id'],
-                ['new_email', 'token', 'cancel_token', 'created_at'],
+                ['member_session_generation', 'new_email', 'token', 'cancel_token', 'created_at'],
             );
 
             return (string) $locked->email;
@@ -84,8 +85,10 @@ class RequestEmailChange
 
     public function pendingTo(Member $member, string $newEmail): bool
     {
-        return EmailChangeRequest::where('member_id', $member->getKey())->where('new_email', self::normalize($newEmail))
-            ->where('created_at', '>', now()->subMinutes((int) config('openpne.email_change.token_ttl_minutes')))->exists();
+        $pending = EmailChangeRequest::where('member_id', $member->getKey())->where('new_email', self::normalize($newEmail))->first();
+        $fresh = $member->fresh();
+
+        return $pending !== null && $fresh !== null && $pending->isLiveFor($fresh);
     }
 
     private static function normalize(string $newEmail): string
