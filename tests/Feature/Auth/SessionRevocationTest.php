@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Auth;
 
 use App\Auth\SessionRevocation;
+use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Schema\Blueprint;
@@ -74,6 +75,24 @@ class SessionRevocationTest extends TestCase
         $this->assertDatabaseMissing('sessions', ['id' => $otherDevice]);
         $this->assertDatabaseHas('sessions', ['id' => $someoneElse]);
         $this->assertSame(1, session($this->generationKey()));
+    }
+
+    public function test_revoking_deletes_the_members_pending_email_change_on_any_driver(): void
+    {
+        config(['session.driver' => 'file']);
+        $member = Member::factory()->create();
+        $other = Member::factory()->create();
+        foreach ([$member, $other] as $owner) {
+            EmailChangeRequest::create([
+                'member_id' => $owner->getKey(), 'new_email' => 'pending'.$owner->getKey().'@example.com',
+                'token' => hash('sha256', Str::random(40)), 'created_at' => now(),
+            ]);
+        }
+
+        $this->revokeLocked($member);
+
+        $this->assertDatabaseMissing('email_change_requests', ['member_id' => $member->getKey()]);
+        $this->assertDatabaseHas('email_change_requests', ['member_id' => $other->getKey()]);
     }
 
     public function test_off_the_database_driver_the_generation_still_rises_and_no_row_is_touched(): void

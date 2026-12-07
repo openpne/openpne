@@ -98,7 +98,8 @@ Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
   the transaction commits, so a rollback leaves it unchanged. Deleting the member's `database` rows
   is housekeeping, done inside that transaction; a `session.connection` other than the caller's keeps
   its rows until they expire, since a delete there after the commit would also take a sign-in made
-  since.
+  since. The member's pending email change is deleted in the same transaction, and that delete is
+  what ends its link, which is confirmed without a session.
 - **Rechecked under the lock.** An action that mints a credential or keeps the current device runs
   `SessionCredential::stillHolds()` on the member row it locked, before it changes anything, so such
   an action from a request that passed the door before a revocation committed is refused.

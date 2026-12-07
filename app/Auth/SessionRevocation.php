@@ -2,6 +2,7 @@
 
 namespace App\Auth;
 
+use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\Auth;
@@ -20,6 +21,9 @@ final class SessionRevocation
         $generation = (int) $locked->session_generation;
 
         self::purgeMemberSessions((int) $locked->getKey(), $keep?->getId());
+
+        // A pending email change's link is confirmed without a session, so this delete is what ends it (docs/internals/sessions.md, "Revocation").
+        EmailChangeRequest::where('member_id', $locked->getKey())->delete();
 
         if ($keep !== null) {
             DB::afterCommit(fn () => $keep->put(Auth::guard('member')->generationKey(), $generation));

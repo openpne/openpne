@@ -9,7 +9,6 @@ use App\Auth\SessionCredential;
 use App\Auth\SessionRevocation;
 use App\Features\AiAccount\AiAccountTokens;
 use App\Features\AiAccount\MemberTokens;
-use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
@@ -49,9 +48,6 @@ class ChangeMemberPassword
             // every OAuth connection signed in with that password.
             AiAccountTokens::revokeOwnedBy($locked);
             MemberTokens::deleteOAuth($locked);
-
-            // A stolen-password attacker could have requested an email change.
-            EmailChangeRequest::where('member_id', $locked->getKey())->delete();
 
             return $locked;
         });
