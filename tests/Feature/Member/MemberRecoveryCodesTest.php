@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
@@ -438,19 +439,19 @@ class MemberRecoveryCodesTest extends TestCase
             ->assertRedirect($this->recoveryPage('modern'));
         $codes = $member->fresh()->recoveryCodes();
 
-        // A shared prop is resolved after the controller flashes the codes and before the page takes them back.
-        $this->app->bind(UnreadCounts::class, fn () => throw new RuntimeException('unread counts failed'));
+        $flashedWhenItFailed = null;
+        $this->app->bind(UnreadCounts::class, function () use (&$flashedWhenItFailed) {
+            $flashedWhenItFailed = array_key_exists('recoveryCodes', Inertia::getFlashed());
+
+            throw new RuntimeException('unread counts failed');
+        });
         $this->get($this->recoveryPage('modern'))->assertServerError();
 
+        $this->assertTrue($flashedWhenItFailed);
         $this->assertStoredSessionHoldsNoCodes($codes);
     }
 
-    /**
-     * Reads what the last save wrote to the handler, not the in-memory store, which keeps flash after the
-     * write; a test request gets a fresh session id, so a database row would not be rewritten.
-     *
-     * @param  list<string>  $codes
-     */
+    /** @param  list<string>  $codes */
     private function assertStoredSessionHoldsNoCodes(array $codes): void
     {
         $session = app('session')->driver();
