@@ -12,7 +12,7 @@ class DeletePasskeyRequest extends FormRequest
 {
     use RequiresReauth;
 
-    /** A passkey that is not the member's is a 404 before any proof is read, so a stale form spends no code. */
+    /** A passkey that is not the member's is a 404 before any password or code is compared, so a stale form spends no code. */
     public function authorize(): bool
     {
         $viewer = $this->user();

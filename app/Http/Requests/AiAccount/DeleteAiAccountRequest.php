@@ -13,7 +13,7 @@ use Illuminate\Foundation\Http\FormRequest;
 /**
  * Ownership is deliberately not tested here: the route's `can:manageAiAccount,member` runs first, so
  * a wrong password against a stranger's id 404s rather than answering differently from an unused id.
- * An account already being withdrawn is gone before any proof is read; the Action asks again under the lock.
+ * An account already being withdrawn is gone before any password or code is compared; the Action asks again under the lock.
  */
 class DeleteAiAccountRequest extends FormRequest
 {

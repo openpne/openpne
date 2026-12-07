@@ -16,7 +16,7 @@ use Laravel\Passkeys\Passkey;
 /**
  * Returns the removed passkey, or null when the member no longer holds that id — a concurrent double
  * delete must revoke, log and mail once. The proof is verified only once the passkey is found, so a
- * check for one already gone spends nothing.
+ * check for one already gone compares no code and spends no proof.
  */
 class DeleteMemberPasskey
 {
