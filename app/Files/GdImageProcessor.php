@@ -42,7 +42,7 @@ final class GdImageProcessor implements ImageProcessor
     {
         ImageSourceLimit::preflight($bytes, $this->intake());
 
-        // Refused by the app, not left to the decode: PHP 8.6's bundled libgd reads an animated WebP's first frame, where 8.5's and the system libgd 2.3.3 that Ubuntu's and Debian's PHP link read none.
+        // Refused by the app, not left to the decode: whether libgd reads an animated WebP's first frame or none depends on its build (PHP 8.6's bundled one reads it, 8.5's none).
         if (AnimationProbe::of($bytes, 'image/webp') === true) {
             throw new ImageProcessingException('An animated WebP is not taken by the GD processor.');
         }
