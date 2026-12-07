@@ -174,6 +174,8 @@ before it removes anything with a `SESSION_DRIVER` other than `database` (the de
 sessions it cannot remove: empty that store yourself, then rerun with `SESSION_DRIVER=database`. Under
 `--source-prefix` or `--source-database`, an OpenPNE 4 `file_bin` that already holds rows:
 `--force-restart` leaves `file_bin` alone, so start again from a fresh database (stages 1 and 2).
+One is about an earlier run: upgrade records this version cannot resume, which
+[§4](#4-run-the-upgrade) explains.
 
 **`WARN` never stops the run**; its code says what happened to the row. Each line is
 `WARN <code>: …`, and the JSON entry carries the `code`, its `category` and a `count` in the

@@ -209,6 +209,7 @@ class UpgradeRunnerSqlTest extends UpgradeSqlTestCase
         $this->app->instance(UpgradeRunner::class, $runner);
         $reason = $runner->resumeVerdict()->reason;
         $this->assertStringContainsString($fragment, (string) $reason);
+        $state = UpgradeState::query()->orderBy('step_key')->get()->toArray();
 
         foreach ([['--json' => true], ['--json' => true, '--dry-run' => true]] as $parameters) {
             $report = $this->jsonReport($parameters, expectFailure: true);
@@ -219,7 +220,8 @@ class UpgradeRunnerSqlTest extends UpgradeSqlTestCase
         }
 
         $this->assertSame(1, Artisan::call('openpne:upgrade-from-3'));
-        $this->assertStringContainsString("ERROR {$reason}", Artisan::output());
+        $this->assertStringContainsString("ERROR {$reason}\nAborted: ", Artisan::output());
+        $this->assertSame($state, UpgradeState::query()->orderBy('step_key')->get()->toArray());
         $this->assertDatabaseCount('friend_requests', 0);
     }
 
