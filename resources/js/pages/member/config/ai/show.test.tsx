@@ -224,9 +224,11 @@ test('revoking the just-issued token takes it off the page, and revoking another
             fireEvent.click(screen.getAllByRole('button', { name: 'Revoke' })[0]!);
         });
     };
+    // Shares the revoked id's leading digit, so only the delimiter tells them apart.
+    answer = { status: 201, body: { token: `${token.id}${token.id}|minted`, status: 'Access token issued.' } };
     await confirmAndIssue(false);
     await revokeListed();
-    expect(screen.getByText('3|minted')).toBeTruthy();
+    expect(screen.getByText(`${token.id}${token.id}|minted`)).toBeTruthy();
     cleanup();
 
     answer = { status: 201, body: { token: `${token.id}|minted`, status: 'Access token issued.' } };
