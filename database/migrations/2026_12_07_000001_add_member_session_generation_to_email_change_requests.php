@@ -22,7 +22,8 @@ return new class extends Migration
         ]);
 
         DB::table('email_change_requests')
-            ->whereIn('member_id', DB::table('members')->select('id')->where('is_login_rejected', true))
+            // Any non-zero value, as the model's boolean cast reads it: an upgraded OpenPNE 3 member keeps the stored value.
+            ->whereIn('member_id', DB::table('members')->select('id')->where('is_login_rejected', '<>', 0))
             ->delete();
     }
 

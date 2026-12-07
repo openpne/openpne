@@ -41,11 +41,14 @@ class AddMemberSessionGenerationToEmailChangeRequestsTest extends TestCase
 
     public function test_a_banned_members_change_in_flight_goes(): void
     {
-        [$banned, $active] = Member::factory()->count(2)->create()->all();
-        $banned->forceFill(['is_login_rejected' => true, 'session_generation' => 1])->save();
+        [$banned, $bannedOtherwise, $active] = Member::factory()->count(3)->create()->all();
+        DB::table('members')->where('id', $banned->getKey())->update(['is_login_rejected' => 1, 'session_generation' => 1]);
+        // A stored value other than 1 the boolean cast still reads as banned.
+        DB::table('members')->where('id', $bannedOtherwise->getKey())->update(['is_login_rejected' => 2]);
+        $this->assertTrue($bannedOtherwise->fresh()->is_login_rejected);
         $migration = $this->migration();
         $migration->down();
-        foreach ([$banned, $active] as $member) {
+        foreach ([$banned, $bannedOtherwise, $active] as $member) {
             DB::table('email_change_requests')->insert([
                 'member_id' => $member->getKey(), 'new_email' => 'pending'.$member->getKey().'@example.com',
                 'token' => hash('sha256', 'token'.$member->getKey()), 'created_at' => now(),
