@@ -17,6 +17,11 @@ export function dismissHttpFailure(): void {
     emit();
 }
 
+export function raiseHttpFailure(status: number): void {
+    current = { status };
+    emit();
+}
+
 export function useHttpFailure(): HttpFailure | null {
     return useSyncExternalStore(
         (listener) => {
@@ -41,7 +46,6 @@ export function installHttpExceptionHandling(): () => void {
             return;
         }
         event.preventDefault();
-        current = { status: event.detail.response.status };
-        emit();
+        raiseHttpFailure(event.detail.response.status);
     });
 }

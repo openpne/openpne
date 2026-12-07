@@ -11,7 +11,6 @@ use App\Mcp\OAuth\Connections;
 use App\Models\Member;
 use App\Models\Profile;
 use App\Support\Feature;
-use Illuminate\Contracts\Session\Session;
 use Laravel\Sanctum\PersonalAccessToken;
 
 /**
@@ -20,12 +19,6 @@ use Laravel\Sanctum\PersonalAccessToken;
  */
 class AiAccountSerializer
 {
-    /**
-     * Flash payload `{grant: ?string, member_id: int, read_only: bool, token: string}`: the id is what keeps one
-     * account's credential from being rendered on another's page.
-     */
-    public const NEW_TOKEN = 'ai_account.new_token';
-
     /**
      * Shared so the Modern page and the Classic category cannot disagree about whether the create
      * form is offered.
@@ -48,9 +41,9 @@ class AiAccountSerializer
     }
 
     /**
-     * @return array{tokens: list<array{id: int, readOnly: bool, createdAt: string, lastUsedAt: string|null}>, mcpEnabled: bool, newToken: string|null, connections: int}
+     * @return array{tokens: list<array{id: int, readOnly: bool, createdAt: string, lastUsedAt: string|null}>, mcpEnabled: bool, connections: int}
      */
-    public static function tokens(Member $aiAccount, Session $session): array
+    public static function tokens(Member $aiAccount): array
     {
         $tokens = $aiAccount->tokens()->where('name', McpAbilities::TOKEN_NAME)->orderByDesc('id')->get();
 
@@ -59,7 +52,6 @@ class AiAccountSerializer
             // Reported, not a gate: the unit is the endpoint's kill switch and a token outlives it
             // being thrown.
             'mcpEnabled' => Feature::Mcp->enabled(),
-            'newToken' => self::mintedFor($aiAccount, $session),
             'connections' => Connections::countFor($aiAccount),
         ];
     }
@@ -83,17 +75,6 @@ class AiAccountSerializer
             'value' => (string) ($aiAccount->memberProfiles()->where('profile_id', $field->getKey())->value('value') ?? ''),
             'maxLength' => ($max === null || $max === '') ? null : (int) $max,
         ];
-    }
-
-    private static function mintedFor(Member $aiAccount, Session $session): ?string
-    {
-        $minted = $session->get(self::NEW_TOKEN);
-
-        if (! is_array($minted) || ($minted['member_id'] ?? null) !== (int) $aiAccount->getKey()) {
-            return null;
-        }
-
-        return is_string($minted['token'] ?? null) ? $minted['token'] : null;
     }
 
     /**

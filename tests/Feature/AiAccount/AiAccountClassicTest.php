@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Tests\Feature\AiAccount;
 
 use App\Auth\Reauth\ReauthPurpose;
+use App\Compat\RouteParityRegistry;
 use App\Features\Group\GroupMembership;
 use App\Features\Group\JoinPolicy;
+use App\Features\Group\Queries\SearchGroups;
 use App\Models\Group;
 use App\Models\Member;
 use App\Models\MemberProfile;
@@ -14,10 +16,13 @@ use App\Models\Profile;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Laravel\Sanctum\PersonalAccessToken;
+use Tests\Concerns\RecordsViteEntries;
 use Tests\TestCase;
 
 class AiAccountClassicTest extends TestCase
 {
+    use RecordsViteEntries;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -138,19 +143,49 @@ class AiAccountClassicTest extends TestCase
         $this->get($page)->assertSee('action="'.$check.'"', false)->assertDontSee('name="reauth_grant"', false);
 
         $grant = $this->grantFor($owner, ReauthPurpose::AiToken, null, (string) $aiAccount->getKey());
-        $this->get($page)->assertSee('name="reauth_grant" value="'.$grant.'"', false)->assertDontSee('action="'.$check.'"', false);
+        // Posts once: a double click's second post would win the browser's tab and only meet the spent grant.
+        $vite = $this->recordViteEntries();
+        $this->get($page)->assertSee('name="reauth_grant" value="'.$grant.'" data-reauth-once', false)->assertDontSee('action="'.$check.'"', false);
+        $this->assertContains('resources/js/reauth-submit-once-classic.ts', $vite->entries);
 
-        $this->post("/member/config/ai/{$aiAccount->getKey()}/tokens", ['reauth_grant' => $grant])
-            ->assertRedirect($page);
+        // Drawn by the save itself: a redirect would have to carry the token through the session.
+        $vite = $this->recordViteEntries();
+        $minted = $this->post("/member/config/ai/{$aiAccount->getKey()}/tokens", ['reauth_grant' => $grant])
+            ->assertOk()
+            ->assertSee('id="Layout'.RouteParityRegistry::layout('member.config.ai.show').'"', false)
+            ->assertSee('Access token issued.')
+            ->assertSee('This token is shown only this once.')
+            ->assertSee('data-shown-once', false)
+            ->assertSee('action="'.$check.'"', false)
+            ->assertSessionMissing('status');
+        $this->assertContains('resources/js/shown-once-classic.ts', $vite->entries);
+        $this->assertSame(1, preg_match('/<code>(\d+\|[A-Za-z0-9]+)<\/code>/', (string) $minted->getContent(), $shown));
 
         $token = $aiAccount->tokens()->sole();
+        $this->assertTrue(PersonalAccessToken::findToken($shown[1])?->is($token));
         $this->logInMember($owner)->get($page)
-            ->assertSee('This token is shown only this once.')
+            ->assertDontSee('This token is shown only this once.')
+            ->assertDontSee($shown[1])
+            ->assertDontSee('Access token issued.')
             ->assertSee(route('member.config.ai.tokens.destroy', ['member' => $aiAccount->getKey(), 'token' => $token->getKey()]));
 
         $this->logInMember($owner)->post("/member/config/ai/{$aiAccount->getKey()}/tokens/{$token->getKey()}/delete")
             ->assertRedirect($page);
         $this->assertSame(0, $aiAccount->tokens()->count());
+    }
+
+    public function test_the_page_a_mint_draws_pages_its_groups_through_the_account_page(): void
+    {
+        $owner = Member::factory()->create();
+        $aiAccount = Member::factory()->aiAccount($owner)->create();
+        Group::factory()->count(SearchGroups::PER_PAGE + 1)->create();
+        $this->logInMember($owner);
+        $grant = $this->grantFor($owner, ReauthPurpose::AiToken, null, (string) $aiAccount->getKey());
+
+        $this->post("/member/config/ai/{$aiAccount->getKey()}/tokens", ['reauth_grant' => $grant])
+            ->assertOk()
+            ->assertSee(e(route('member.config.ai.show', ['member' => $aiAccount->getKey(), 'page' => 2])), false)
+            ->assertDontSee('/tokens?page=', false);
     }
 
     public function test_the_identity_box_carries_the_edit_forms_and_saves_them(): void

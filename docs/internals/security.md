@@ -262,10 +262,10 @@ transaction.
   restart page. An email change answers
   as the success it was while a live link to the same address stands; a password change says the
   password was changed, without comparing the one sent, which would answer password guesses without
-  a check; a token issue shows the token again while the session still holds the flash that grant's
-  save left for the same account and reach, and otherwise says one was issued. The password change,
-  token issue, set-up confirm and passkey registration routes take one request per session at a
-  time, so a second press reads the session the first one left. The check by password or code does not
+  a check; a token issue says one was issued, since the token it minted is not kept to show again
+  ([AI account access tokens](#ai-account-access-tokens)). The password change, token issue, set-up
+  confirm and passkey registration routes take one request per session at a time, so a second press
+  reads the session the first one left. The check by password or code does not
   (the passkey ceremony keeps its block): it moves the session to a new id, and a second check
   waiting on the first would load the deleted one. A withdrawal starts once per member, checked under the member lock before the
   claim: a save carrying a grant after that signs out and says it is under way, and the identity
@@ -351,8 +351,10 @@ Issuing an AI account's MCP token ([mcp.md](mcp.md)) spends a grant whose subjec
 ([Grants](#grants)); revoking one asks for nothing, since it only takes access away. Approving an OAuth
 consent spends a grant whose subject is the consent request ([mcp.md](mcp.md), "Signing in from a
 client"): an OAuth grant is a credential like a minted token, and a signed-in session alone does not
-make one. The raw token is
-flashed for one render, and a browser may re-show it from its own history. A password change or
+make one. The raw token goes out in the answer that mints it, which is sent `no-store`: Modern asks
+for it as JSON and holds it in the page's state, and Classic draws the page in that answer instead
+of redirecting. Neither the session nor Inertia's page props carry it, since the one is saved to its
+store and the other to the browser's history. A password change or
 reset ends every OAuth grant of the member in the transaction that writes the new password
 ([`ChangeMemberPassword`](../../app/Features/Member/Actions/ChangeMemberPassword.php)), which also
 ends the member's other sessions.

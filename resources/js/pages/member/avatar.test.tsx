@@ -86,7 +86,7 @@ test.each([
                     account: { id: 7, name: 'Helper', imageUrl: null, avatarColor: null, isAi: true },
                     selfIntroduction: null,
                     groups: null,
-                    tokens: { tokens: [], mcpEnabled: true, newToken: null },
+                    tokens: { tokens: [], mcpEnabled: true },
                     reauth: { password: true, totp: false, totpPaused: false, passkey: false, recoveryCodes: false },
                 },
             };

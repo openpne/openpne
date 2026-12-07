@@ -152,11 +152,12 @@
     @endif
 
     <x-classic.parts id="member_ai_account_tokens" name="form" :title="__('Access tokens')">
-        @if ($tokens['newToken'])
-            <div class="body">
+        @if ($newToken !== null)
+            @vite('resources/js/shown-once-classic.ts')
+            <div class="body" data-shown-once>
                 <p>{{ __('This token is shown only this once.') }}</p>
                 <p>{{ __('Put it into your MCP client now. It cannot be shown again — a lost token is replaced, not recovered.') }}</p>
-                <p><code>{{ $tokens['newToken'] }}</code></p>
+                <p><code>{{ $newToken }}</code></p>
             </div>
         @endif
         <div class="body">
@@ -183,9 +184,10 @@
             @endif
         </div>
         @if ($tokenGrant !== null)
+            @vite('resources/js/reauth-submit-once-classic.ts')
             <form method="POST" action="{{ route('member.config.ai.tokens.store', ['member' => $aiAccount->getKey()]) }}">
                 @csrf
-                <input type="hidden" name="reauth_grant" value="{{ $tokenGrant->id }}">
+                <input type="hidden" name="reauth_grant" value="{{ $tokenGrant->id }}" data-reauth-once>
                 <table>
                     <tr>
                         <th><label for="ai_token_read_only">{{ __('Read-only: it can read but not post') }}</label></th>

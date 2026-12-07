@@ -8,6 +8,7 @@ use App\Auth\Reauth\ReauthGrantRefused;
 use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthMethods;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Compat\RouteParityRegistry;
 use App\Features\AiAccount\Actions\CreateAiAccount;
 use App\Features\AiAccount\Actions\DeleteAiAccount;
 use App\Features\AiAccount\Actions\IssueMcpToken;
@@ -53,6 +54,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Only creation asks the site setting: everything else here answers to ownership alone, so switching
@@ -87,6 +89,41 @@ class AiAccountController extends Controller
     ): View|InertiaResponse {
         Gate::authorize('manageAiAccount', $member);
 
+        $page = $this->pageData($request, $member, $joinedGroups, $searchGroups, $selfIntroductionField);
+
+        return $this->respondWith($request, 'member', [
+            SurfaceResolver::CLASSIC => fn () => $this->classicPage($request, $member, $page),
+            SurfaceResolver::MODERN => function () use ($member, $page) {
+                $props = [
+                    'account' => MemberRefSerializer::ref($member),
+                    'selfIntroduction' => $page['selfIntroduction'],
+                    'tokens' => $page['tokens'],
+                    'reauth' => ReauthMethods::of($this->viewer()),
+                ];
+
+                if ($page['groupsOn']) {
+                    $props['groups'] = [
+                        'joined' => array_map([GroupSerializer::class, 'summary'], $page['joined']->all()),
+                        'pending' => array_map([GroupSerializer::class, 'summary'], $page['pending']->all()),
+                        // Every group, not only the joinable ones, so the pager keeps telling the
+                        // truth about how big the catalogue is.
+                        'browse' => GroupSerializer::detailPaginator($page['browse']),
+                        'joinedIds' => $page['joined']->modelKeys(),
+                        'pendingIds' => $page['pending']->modelKeys(),
+                        'keyword' => $page['keyword'],
+                    ];
+                }
+
+                return Inertia::render('member/config/ai/show', $props);
+            },
+        ]);
+    }
+
+    /**
+     * @return array{keyword: string, groupsOn: bool, joined: EloquentCollection<int, Group>, pending: EloquentCollection<int, Group>, browse: mixed, tokens: array<string, mixed>, selfIntroduction: array<string, mixed>|null}
+     */
+    private function pageData(Request $request, Member $member, ListMemberGroups $joinedGroups, SearchGroups $searchGroups, SelfIntroductionField $selfIntroductionField): array
+    {
         // Not a cast: `?keyword[]=` hands us an array, and casting one is a fatal, not a search.
         $raw = $request->query('keyword');
         $keyword = is_string($raw) ? $raw : '';
@@ -98,49 +135,41 @@ class AiAccountController extends Controller
         $pending = $groupsOn
             ? $member->groupJoinRequests()->with(['category', 'image'])->withCount('members')->orderByDesc('groups.created_at')->orderByDesc('groups.id')->get()
             : new EloquentCollection;
-        $browse = $groupsOn ? $searchGroups($keyword) : null;
-        $tokens = AiAccountSerializer::tokens($member, $request->session());
         // OpenPNE 3's Doctrine I18n lang code.
         $lang = app()->getLocale() === 'ja' ? 'ja_JP' : 'en';
-        $selfIntroduction = AiAccountSerializer::selfIntroduction($member, $selfIntroductionField(), $lang);
 
-        return $this->respondWith($request, 'member', [
-            SurfaceResolver::CLASSIC => fn () => view('member.ai-account', [
-                'aiAccount' => $member,
-                'selfIntroduction' => $selfIntroduction,
-                'tokens' => $tokens,
-                'tokenGrant' => ReauthGrants::pending($request->session(), $this->viewer(), ReauthPurpose::AiToken, (string) $member->getKey()),
-                'groupsOn' => $groupsOn,
-                'joined' => $joined,
-                'pending' => $pending,
-                'browse' => $browse,
-                'keyword' => $keyword,
-                'joinedIds' => $joined->modelKeys(),
-                'pendingIds' => $pending->modelKeys(),
-            ]),
-            SurfaceResolver::MODERN => function () use ($member, $tokens, $selfIntroduction, $groupsOn, $joined, $pending, $browse, $keyword) {
-                $props = [
-                    'account' => MemberRefSerializer::ref($member),
-                    'selfIntroduction' => $selfIntroduction,
-                    'tokens' => $tokens,
-                    'reauth' => ReauthMethods::of($this->viewer()),
-                ];
+        return [
+            'keyword' => $keyword,
+            'groupsOn' => $groupsOn,
+            'joined' => $joined,
+            'pending' => $pending,
+            // Named, so a page the token POST draws does not page through the POST's address.
+            'browse' => $groupsOn ? $searchGroups($keyword)->withPath(route('member.config.ai.show', ['member' => $member->getKey()])) : null,
+            'tokens' => AiAccountSerializer::tokens($member),
+            'selfIntroduction' => AiAccountSerializer::selfIntroduction($member, $selfIntroductionField(), $lang),
+        ];
+    }
 
-                if ($groupsOn) {
-                    $props['groups'] = [
-                        'joined' => array_map([GroupSerializer::class, 'summary'], $joined->all()),
-                        'pending' => array_map([GroupSerializer::class, 'summary'], $pending->all()),
-                        // Every group, not only the joinable ones, so the pager keeps telling the
-                        // truth about how big the catalogue is.
-                        'browse' => GroupSerializer::detailPaginator($browse),
-                        'joinedIds' => $joined->modelKeys(),
-                        'pendingIds' => $pending->modelKeys(),
-                        'keyword' => $keyword,
-                    ];
-                }
-
-                return Inertia::render('member/config/ai/show', $props);
-            },
+    /**
+     * @param  array{keyword: string, groupsOn: bool, joined: EloquentCollection<int, Group>, pending: EloquentCollection<int, Group>, browse: mixed, tokens: array<string, mixed>, selfIntroduction: array<string, mixed>|null}  $page
+     */
+    private function classicPage(Request $request, Member $member, array $page, ?string $newToken = null): View
+    {
+        return view('member.ai-account', [
+            'aiAccount' => $member,
+            'selfIntroduction' => $page['selfIntroduction'],
+            'tokens' => $page['tokens'],
+            'newToken' => $newToken,
+            'tokenGrant' => ReauthGrants::pending($request->session(), $this->viewer(), ReauthPurpose::AiToken, (string) $member->getKey()),
+            'groupsOn' => $page['groupsOn'],
+            'joined' => $page['joined'],
+            'pending' => $page['pending'],
+            'browse' => $page['browse'],
+            'keyword' => $page['keyword'],
+            'joinedIds' => $page['joined']->modelKeys(),
+            'pendingIds' => $page['pending']->modelKeys(),
+            // Named, not read off the current route, which is the token POST's when this answers one.
+            'layout' => RouteParityRegistry::layout('member.config.ai.show'),
         ]);
     }
 
@@ -201,31 +230,35 @@ class AiAccountController extends Controller
         return $this->listRedirect($request)->with('status', __('AI account deleted.'));
     }
 
-    public function storeToken(IssueAiTokenRequest $request, Member $member, IssueMcpToken $issue): RedirectResponse
-    {
+    /**
+     * The raw token goes out in this answer, never through the session (docs/internals/security.md,
+     * "AI account access tokens"); a script's answer carries its message too, since a flash can be
+     * spent by another request before the page reads it.
+     */
+    public function storeToken(
+        IssueAiTokenRequest $request,
+        Member $member,
+        IssueMcpToken $issue,
+        ListMemberGroups $joinedGroups,
+        SearchGroups $searchGroups,
+        SelfIntroductionField $selfIntroductionField,
+    ): Response {
         Gate::authorize('manageAiAccount', $member);
-
-        $back = $this->accountRedirect($member);
-        $readOnly = $request->boolean('read_only');
+        // Only a page older than the one that asks for JSON posts through Inertia, and it could not show the token.
+        if ($request->hasHeader('X-Inertia')) {
+            return Inertia::location(route('member.config.ai.show', ['member' => $member->getKey()]));
+        }
 
         try {
-            $token = $issue($member, $readOnly, $request->session(), $request->reauthGrant());
+            $token = $issue($member, $request->boolean('read_only'), $request->session(), $request->reauthGrant());
         } catch (ReauthGrantRefused $e) {
             if (! ReauthGrants::wasUsed($request->session(), $this->viewer(), ReauthPurpose::AiToken, (string) $member->getKey(), $e->grantId)) {
                 throw $request->reauthAgain();
             }
 
-            // A resend whose first answer was lost: the token that save flashed is still this request's to show.
-            $minted = $request->session()->get(AiAccountSerializer::NEW_TOKEN);
-            if (is_array($minted) && ($minted['grant'] ?? null) === $e->grantId && ($minted['member_id'] ?? null) === (int) $member->getKey() && ($minted['read_only'] ?? null) === $readOnly) {
-                $request->session()->keep([AiAccountSerializer::NEW_TOKEN, 'status']);
-
-                return $back;
-            }
-
-            return $back->with('status', __('A token was already issued with this identity check. If it was not shown to you, revoke it and issue a new one.'));
+            return $this->tokenRefused($request, $member, 'status', __('A token was already issued with this identity check. If it was not shown to you, revoke it and issue a new one.'));
         } catch (AiAccountActionException $e) {
-            return $back->with('error', $e->reason->message());
+            return $this->tokenRefused($request, $member, 'error', $e->reason->message());
         } catch (AuthenticationException $e) {
             // The session's password is not the owner's any more: end it here, not on the next request.
             Auth::guard('member')->logout();
@@ -244,12 +277,23 @@ class AiAccountController extends Controller
             'via' => 'owner',
         ]);
 
-        return $back->with(AiAccountSerializer::NEW_TOKEN, [
-            'grant' => $request->reauthGrant(),
-            'member_id' => (int) $member->getKey(),
-            'read_only' => $readOnly,
-            'token' => $token->plainTextToken,
-        ])->with('status', __('Access token issued.'));
+        if ($request->expectsJson()) {
+            return response()->json(['token' => $token->plainTextToken, 'status' => __('Access token issued.')], 201);
+        }
+
+        $request->session()->now('status', __('Access token issued.'));
+        $page = $this->pageData($request, $member, $joinedGroups, $searchGroups, $selfIntroductionField);
+
+        return response($this->classicPage($request, $member, $page, $token->plainTextToken));
+    }
+
+    private function tokenRefused(Request $request, Member $member, string $key, string $message): Response
+    {
+        if ($request->expectsJson()) {
+            return response()->json([$key => $message], 409);
+        }
+
+        return $this->accountRedirect($member)->with($key, $message);
     }
 
     public function destroyToken(Member $member, int $token, RevokeMcpToken $revoke): RedirectResponse
