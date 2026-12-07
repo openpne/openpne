@@ -17,7 +17,6 @@ use App\Features\Member\Actions\RevokeAdministrator;
 use App\Features\Member\Actions\WithdrawMember;
 use App\Filament\Pages\RegistrationSettings;
 use App\Models\AdminRoleInvite;
-use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Support\SnsSettingKey;
@@ -137,67 +136,6 @@ class AdministratorRoleLockTest extends TestCase
         $this->assertWaitedOn(self::ADMINISTRATORS, $outcomes);
         $this->assertTrue($actor->fresh()->isAdministrator());
         $this->assertSame(0, $target->passkeys()->count());
-    }
-
-    public function test_under_snapshot_isolation_a_change_requested_before_the_target_lock_is_deleted_in_one_pass(): void
-    {
-        if (! DB::connection()->isMaria()) {
-            $this->markTestSkipped('Snapshot isolation is a MariaDB setting.');
-        }
-        Notification::fake();
-        $actor = $this->administrator();
-        $target = $this->memberWithPasskey();
-
-        // The default from MariaDB 11.6, under which a write refuses a row committed after the transaction's snapshot.
-        DB::statement('SET SESSION innodb_snapshot_isolation = ON');
-        // Laravel retries that refusal, so a run that met it shows only as a second pass.
-        $passes = 0;
-        DB::listen(function (QueryExecuted $query) use (&$passes): void {
-            if ($query->connectionName === DB::getDefaultConnection() && preg_match(self::ADMINISTRATORS, $query->sql)) {
-                $passes++;
-            }
-        });
-        try {
-            $outcomes = $this->after('/^select `admin_generation` from `members`/i', fn (): string => $this->raced(function () use ($target): void {
-                // The parent-row check would wait on the target's row, which hold() locks when it scans the primary key.
-                DB::statement('SET SESSION foreign_key_checks = 0');
-                EmailChangeRequest::create([
-                    'member_id' => $target->getKey(), 'new_email' => 'pending@example.com', 'token' => hash('sha256', Str::random(40)), 'created_at' => now(),
-                ]);
-            }));
-            $this->assertSame(AdministratorMfaResult::Disabled, app(DisableMemberMfaByAdministrator::class)($target, $actor));
-        } finally {
-            DB::statement('SET SESSION innodb_snapshot_isolation = DEFAULT');
-        }
-
-        $this->assertSame(['done'], $outcomes->getArrayCopy());
-        $this->assertSame(1, $passes);
-        $this->assertSame(0, EmailChangeRequest::where('member_id', $target->getKey())->count());
-    }
-
-    public function test_under_snapshot_isolation_a_change_cancelled_after_the_revocation_looked_leaves_it_nothing_to_delete(): void
-    {
-        if (! DB::connection()->isMaria()) {
-            $this->markTestSkipped('Snapshot isolation is a MariaDB setting.');
-        }
-        Notification::fake();
-        $member = Member::factory()->create();
-        EmailChangeRequest::create(['member_id' => $member->getKey(), 'new_email' => 'pending@example.com', 'token' => hash('sha256', Str::random(40)), 'created_at' => now()]);
-
-        // A ban runs once, so a refused delete would surface here rather than as a retry.
-        DB::statement('SET SESSION innodb_snapshot_isolation = ON');
-        try {
-            $outcomes = $this->after('/^select exists\(select \* from `email_change_requests`/i', fn (): string => $this->raced(
-                fn () => EmailChangeRequest::where('member_id', $member->getKey())->delete(),
-            ));
-            app(RejectMemberLogin::class)($member, $this->administrator());
-        } finally {
-            DB::statement('SET SESSION innodb_snapshot_isolation = DEFAULT');
-        }
-
-        $this->assertSame(['done'], $outcomes->getArrayCopy());
-        $this->assertTrue($member->fresh()->is_login_rejected);
-        $this->assertSame(0, EmailChangeRequest::where('member_id', $member->getKey())->count());
     }
 
     public function test_a_revoke_committed_just_before_the_lock_refuses_the_removal(): void

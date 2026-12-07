@@ -2,7 +2,6 @@
 
 namespace App\Auth;
 
-use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\Auth;
@@ -12,8 +11,8 @@ use Illuminate\Support\Facades\DB;
 final class SessionRevocation
 {
     /**
-     * `$locked` is the member row read FOR UPDATE in the caller's transaction before any plain read there, since a stale
-     * instance would hand the kept session a lower generation and an earlier snapshot would hide a pending email change. `$keep` is the current session, which keeps its login.
+     * `$locked` is the member row read FOR UPDATE in the caller's transaction, since a stale instance
+     * would hand the kept session a lower generation. `$keep` is the current session, which keeps its login.
      */
     public static function revokeMember(Member $locked, ?Session $keep = null): void
     {
@@ -21,11 +20,6 @@ final class SessionRevocation
         $generation = (int) $locked->session_generation;
 
         self::purgeMemberSessions((int) $locked->getKey(), $keep?->getId());
-
-        // Looked up with a plain read first, so a member with no pending email change takes no gap lock (docs/internals/sessions.md, "Revocation").
-        if (EmailChangeRequest::where('member_id', $locked->getKey())->exists()) {
-            EmailChangeRequest::where('member_id', $locked->getKey())->delete();
-        }
 
         if ($keep !== null) {
             DB::afterCommit(fn () => $keep->put(Auth::guard('member')->generationKey(), $generation));

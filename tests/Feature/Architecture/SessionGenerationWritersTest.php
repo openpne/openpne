@@ -10,8 +10,8 @@ use RecursiveIteratorIterator;
 use Tests\TestCase;
 
 /**
- * Raising `members.session_generation` is left to `SessionRevocation`, whose `revokeMember()` also deletes
- * the pending email change (docs/internals/sessions.md, "Revocation"). Only the spellings WRITE lists are caught,
+ * Raising `members.session_generation` is left to `SessionRevocation`, and a pending email change's link ends when it
+ * rises (docs/internals/sessions.md, "Revocation"). Only the spellings WRITE lists are caught,
  * one line at a time, and a second writer inside SessionRevocation passes.
  */
 class SessionGenerationWritersTest extends TestCase

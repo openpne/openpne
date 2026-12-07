@@ -178,9 +178,9 @@ class PasswordResetTest extends TestCase
         $this->assertSame($original, $member->fresh()->password);
     }
 
-    public function test_reset_voids_a_pending_email_change(): void
+    public function test_reset_ends_a_pending_email_change(): void
     {
-        // A reset answers a possible compromise, so it must also drop any pending email change (an
+        // A reset answers a possible compromise, so it must also end any pending email change (an
         // attacker who requested one before the reset would otherwise still hold a live token).
         $member = Member::factory()->create();
         EmailChangeRequest::create([
@@ -193,6 +193,6 @@ class PasswordResetTest extends TestCase
             'password_confirmation' => 'new-secret-password',
         ]);
 
-        $this->assertDatabaseMissing('email_change_requests', ['member_id' => $member->id]);
+        $this->assertFalse(EmailChangeRequest::where('member_id', $member->id)->firstOrFail()->isLiveFor($member->fresh()));
     }
 }

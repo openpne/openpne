@@ -75,7 +75,7 @@ class EmailChangeLinkController extends Controller
             return redirect()->route('login')->with('status', __('That email address is no longer available.'));
         }
 
-        // A concurrent cancel (or a revocation's delete) voided the pending change between the lookup
+        // A concurrent cancel or revocation voided the pending change between the lookup
         // above and the commit, or its address is one NewEmailAddress refuses — the login identifier was
         // not touched, so surface it as a dead link.
         if ($member === null) {
@@ -162,12 +162,8 @@ class EmailChangeLinkController extends Controller
     private function livePendingEmailChange(string $column, string $rawToken): ?EmailChangeRequest
     {
         $row = EmailChangeRequest::where($column, hash('sha256', $rawToken))->first();
-        if ($row === null || $row->created_at === null) {
-            return null;
-        }
+        $member = $row === null ? null : Member::find($row->member_id);
 
-        $ttl = (int) config('openpne.email_change.token_ttl_minutes');
-
-        return $row->created_at->gt(now()->subMinutes($ttl)) ? $row : null;
+        return $member !== null && $row?->isLiveFor($member) === true ? $row : null;
     }
 }

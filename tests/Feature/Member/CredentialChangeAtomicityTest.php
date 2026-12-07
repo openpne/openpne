@@ -40,7 +40,6 @@ class CredentialChangeAtomicityTest extends TestCase
     public static function revocationSteps(): array
     {
         return [
-            'pending email change' => ['email_change_requests', 'owner'],
             'AI account personal token' => ['personal_access_tokens', 'aiAccount'],
             'AI account refresh token' => ['oauth_refresh_tokens', 'aiAccount'],
             'AI account auth code' => ['oauth_auth_codes', 'aiAccount'],
@@ -84,7 +83,7 @@ class CredentialChangeAtomicityTest extends TestCase
         ])->assertRedirect();
         $this->assertTrue(Hash::check('a-fresh-strong-password', (string) $owner->fresh()->password));
         $this->assertSame(0, $aiAccount->tokens()->count() + $this->oauthRows($owner) + $this->oauthRows($aiAccount));
-        $this->assertSame(0, EmailChangeRequest::where('member_id', $owner->getKey())->count());
+        $this->assertFalse(EmailChangeRequest::where('member_id', $owner->getKey())->firstOrFail()->isLiveFor($owner->fresh()));
     }
 
     #[DataProvider('resetSteps')]
@@ -180,7 +179,7 @@ class CredentialChangeAtomicityTest extends TestCase
         $this->assertSame(1, $aiAccount->tokens()->count());
         $this->assertSame(3, $this->oauthRows($owner));
         $this->assertSame(3, $this->oauthRows($aiAccount));
-        $this->assertSame(1, EmailChangeRequest::where('member_id', $owner->getKey())->count());
+        $this->assertTrue(EmailChangeRequest::where('member_id', $owner->getKey())->firstOrFail()->isLiveFor($owner->fresh()));
     }
 
     /** Raised before the statement runs, so no engine-specific trigger is needed (DDL would end the test's transaction on MySQL). */

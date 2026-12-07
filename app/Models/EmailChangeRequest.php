@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property int $member_id
+ * @property int $member_session_generation
  * @property string $new_email
  * @property string $token
  * @property string|null $cancel_token
@@ -25,11 +26,12 @@ class EmailChangeRequest extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['member_id', 'new_email', 'token', 'cancel_token', 'created_at'];
+    protected $fillable = ['member_id', 'member_session_generation', 'new_email', 'token', 'cancel_token', 'created_at'];
 
     protected function casts(): array
     {
         return [
+            'member_session_generation' => 'integer',
             'created_at' => 'datetime',
         ];
     }
@@ -37,6 +39,17 @@ class EmailChangeRequest extends Model
     public function member(): BelongsTo
     {
         return $this->belongsTo(Member::class);
+    }
+
+    /**
+     * Within its TTL and at the session generation it was requested at, since a revocation raises that and leaves the row
+     * (docs/internals/sessions.md, "Revocation"). An answer that lets a write through takes `$member` from a read under its lock.
+     */
+    public function isLiveFor(Member $member): bool
+    {
+        return (int) $member->getKey() === $this->member_id
+            && $this->member_session_generation === (int) $member->session_generation
+            && $this->created_at?->gt(now()->subMinutes((int) config('openpne.email_change.token_ttl_minutes'))) === true;
     }
 
     /**
