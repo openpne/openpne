@@ -1,3 +1,5 @@
+// The package's `t` rather than `useT`: this renders outside Inertia's `<App>`, where `usePage()`
+// throws, so its copy carries no term placeholder.
 import { useLaravelReactI18n } from 'laravel-react-i18n';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';

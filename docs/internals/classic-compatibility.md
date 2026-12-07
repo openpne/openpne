@@ -40,9 +40,8 @@ change when the surface does.
 
 ## Response selection
 
-`SurfaceResolver::resolve()` chooses Classic or Modern per request; the `surface_mode`
-values and their defaults (a fresh install `modern_only`, an upgraded site `classic_default`) are in
-[feature-modules.md](feature-modules.md#surface-selection). The URL carries no surface.
+`SurfaceResolver::resolve()` chooses Classic or Modern per request under the `surface_mode`
+setting ([feature-modules.md](feature-modules.md#surface-selection)). The URL carries no surface.
 
 Under `modern_only` the Classic surface is never served, so its operator configuration
 (the "Appearance (Classic)" admin settings) and the member config page's surface picker

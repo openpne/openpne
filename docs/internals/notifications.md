@@ -185,11 +185,10 @@ rows in both polarities (`explicit ?? default`) rather than an opted-out set; wi
 and nobody opted in it exits on two indexed probes without walking the membership, and with someone
 opted in the audience is narrowed to the opt-ins. That bound depends on
 `Member::setNotificationSetting` deleting a row equal to a site-set default rather than storing it,
-so the rows are genuine opt-ins and not every member who ever saved the settings form. It is
-dispatched with a short delay so a member reading the room marks it read first and is dropped —
-a race rather than a guarantee. Its feed row is the room's — one per (member, group), read or
-unread ([group-talk.md](group-talk.md#what-talk-notifies)) — the one kind whose rows are deleted
-outside the display filter, and the one whose bell badge moves with the rooms badge by design.
+so the rows are genuine opt-ins and not every member who ever saved the settings form. The
+broadcast's feed row is the room's — one per (member, group), read or unread
+([group-talk.md](group-talk.md#what-talk-notifies)) — the one kind whose rows are deleted outside the
+display filter, and the one whose bell badge moves with the rooms badge by design.
 
 A new timeline post broadcasts like a diary — visibility-scoped audience
 ([`TimelinePostedRecipients`](../../app/Features/Timeline/Queries/TimelinePostedRecipients.php)), the
