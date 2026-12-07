@@ -124,8 +124,8 @@ enum SnsSettingKey: string
     case FeatureMcpEnabled = 'feature_mcp_enabled';
 
     /**
-     * Off by default: the only setting that makes the site issue outbound requests, for URLs in private
-     * bodies as well as open ones (docs/internals/link-cards.md).
+     * Off by default: it makes the server request the URLs in bodies, private bodies as well as open
+     * ones (docs/internals/link-cards.md, "The setting").
      */
     case LinkCardEnabled = 'link_card_enabled';
 

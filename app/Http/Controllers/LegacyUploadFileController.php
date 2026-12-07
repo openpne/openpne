@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * OpenPNE 3's opUploadFilePlugin `f/show`: the row is found by the leading id and whatever follows the
- * first dot is ignored, as OpenPNE 3 ignored the extension (docs/internals/upgrade.md, "OpenPNE 3 upload files").
+ * first dot is ignored, as OpenPNE 3 ignored the extension.
  */
 class LegacyUploadFileController extends Controller
 {

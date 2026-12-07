@@ -16,9 +16,6 @@ use SplFileInfo;
 use stdClass;
 use Symfony\Component\Finder\Finder;
 
-/**
- * See docs/internals/i18n.md, "CI gate" and "Omission policy ("key === text" pruning)".
- */
 class CheckTranslationsCommand extends Command
 {
     protected $signature = 'i18n:check

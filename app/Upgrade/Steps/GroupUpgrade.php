@@ -43,7 +43,7 @@ class GroupUpgrade extends UpgradeStep
 
     /**
      * The talk's reaction counter is issued at run time and OpenPNE 3 has nothing to carry into it,
-     * so an upgraded group starts at the schema default (see docs/internals/group-talk.md).
+     * so an upgraded group starts at the schema default (docs/internals/group-talk.md, "The version is the second watermark").
      */
     public function targetDefaults(): array
     {

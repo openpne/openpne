@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Support;
 
 /**
- * The one place administrator-written Classic page content turns into output
- * (docs/internals/security.md, "Administrator content").
+ * Turns administrator-written Classic page content into output, except the `<head>` insert, which has
+ * no Markdown form and is printed only under rawHtml() (docs/internals/security.md, "Administrator content").
  */
 final class OperatorContent
 {
