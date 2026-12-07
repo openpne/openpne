@@ -165,6 +165,44 @@ class ReauthOperationCheckTest extends TestCase
         $this->assertTrue($kept->exists());
     }
 
+    /** @return array<string, array{\Closure(self, Member): array{string, string}}> */
+    public static function goneTargets(): array
+    {
+        return [
+            'passkey removal' => [function (self $test, Member $member): array {
+                $passkey = $test->passkey($member);
+                $id = $passkey->getKey();
+                $passkey->delete();
+
+                return ['DELETE', "/member/config/passkeys/{$id}"];
+            }],
+            'ai account deletion' => [function (self $test, Member $member): array {
+                $aiAccount = Member::factory()->aiAccount($member)->create();
+                $aiAccount->forceFill(['withdrawal_started_at' => now()])->save();
+
+                return ['POST', "/member/config/ai/{$aiAccount->getKey()}/delete"];
+            }],
+        ];
+    }
+
+    /**
+     * The operation answers a gone target with the same 404, so only the wrong password and the code count show the request stopped first.
+     *
+     * @param  \Closure(self, Member): array{string, string}  $make
+     */
+    #[DataProvider('goneTargets')]
+    public function test_a_gone_target_is_a_404_before_the_password_is_compared_or_a_code_is_counted(\Closure $make): void
+    {
+        $member = $this->withTotp(Member::factory()->create());
+        [$method, $uri] = $make($this, $member);
+        $this->logInMember($member);
+
+        $this->call($method, $uri, ['current_password' => 'wrong-password'])->assertNotFound();
+        $this->call($method, $uri, ['current_password' => 'password', 'code' => '000000'])->assertNotFound();
+
+        $this->assertNull(Cache::get('reauth-code-failures|'.$member->getKey()));
+    }
+
     public function test_the_actions_find_the_target_before_they_check_the_proof(): void
     {
         $owner = $this->withTotp(Member::factory()->create());
