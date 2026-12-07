@@ -5,9 +5,8 @@ import type { PageProps } from '@/types';
 
 /**
  * The pill is here because components/chat-scroll-day.tsx reuses this shape, a floating copy having
- * to be legible over the words it covers (docs/internals/group-talk.md, "Date headings, and what
- * stands above a row"). An `<li>` carrying a `role="separator"` child rather than being one, since
- * an `<li role="separator">` is the one thing axe's `list` rule refuses.
+ * to be legible over the words it covers. An `<li>` carrying a `role="separator"` child rather than
+ * being one, since an `<li role="separator">` is the one thing axe's `list` rule refuses.
  */
 export function ChatDayHeading({ at }: { at: string }) {
     const date = useDateFormat();
