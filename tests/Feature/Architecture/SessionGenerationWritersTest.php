@@ -12,13 +12,13 @@ use Tests\TestCase;
 
 /**
  * Raising `members.session_generation` is left to `SessionRevocation`, and a pending email change's link ends when it
- * rises (docs/internals/sessions.md, "Revocation"). A split string, or a second writer in SessionRevocation or a NAMED file, passes.
+ * rises (docs/internals/sessions.md, "Revocation"). A split string, an assignment broken across lines, or a second writer in SessionRevocation or a NAMED file, passes.
  */
 class SessionGenerationWritersTest extends TestCase
 {
     private const WRITER = 'app/Auth/SessionRevocation.php';
 
-    private const WRITE = '/(?:increment|decrement)(?:Quietly)?\(\s*[\'"]session_generation[\'"]|[\'"]session_generation[\'"]\s*=>(?!\s*[\'"]integer[\'"])|setAttribute\(\s*[\'"]session_generation[\'"]|->\s*session_generation\s*(?:=(?![=>])|\+=|-=|\+\+|--)/';
+    private const WRITE = '/(?:increment|decrement)(?:Quietly)?\(\s*[\'"]session_generation[\'"]|[\'"]session_generation[\'"]\s*=>(?!\s*[\'"]integer[\'"])|setAttribute\(\s*[\'"]session_generation[\'"]|->\s*session_generation\s*(?:(?:\*\*|\?\?|<<|>>|[-+*\/.%&|^])?=(?![=>])|\+\+|--)|(?:\+\+|--)\s*\$[\w\s>-]*->\s*session_generation\b/';
 
     /** Files that may name the column in a string: a multi-line, raw-SQL or variable write the line patterns miss still needs one. */
     private const NAMED = ['app/Auth/SessionRevocation.php', 'app/Models/Member.php', 'app/Upgrade/Steps/MemberUpgrade.php'];
