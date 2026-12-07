@@ -158,9 +158,13 @@ class AdministratorRoleLockTest extends TestCase
             }
         });
         try {
-            $outcomes = $this->after('/^select `admin_generation` from `members`/i', fn (): string => $this->raced(fn () => EmailChangeRequest::create([
-                'member_id' => $target->getKey(), 'new_email' => 'pending@example.com', 'token' => hash('sha256', Str::random(40)), 'created_at' => now(),
-            ])));
+            $outcomes = $this->after('/^select `admin_generation` from `members`/i', fn (): string => $this->raced(function () use ($target): void {
+                // The parent-row check would wait on the target's row, which hold() locks when it scans the primary key.
+                DB::statement('SET SESSION foreign_key_checks = 0');
+                EmailChangeRequest::create([
+                    'member_id' => $target->getKey(), 'new_email' => 'pending@example.com', 'token' => hash('sha256', Str::random(40)), 'created_at' => now(),
+                ]);
+            }));
             $this->assertSame(AdministratorMfaResult::Disabled, app(DisableMemberMfaByAdministrator::class)($target, $actor));
         } finally {
             DB::statement('SET SESSION innodb_snapshot_isolation = DEFAULT');

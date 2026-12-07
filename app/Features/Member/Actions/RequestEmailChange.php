@@ -41,7 +41,7 @@ class RequestEmailChange
         // concurrent requests cannot race the unique index.
         $raw = Str::random(40);
         $rawCancel = Str::random(40);
-        // Run again on a deadlock, which concurrent upserts and revocations' deletes meet on the unique index's gaps; the closure only writes rows.
+        // Run again when concurrent upserts and revocations' deletes deadlock on the unique index's gaps (Laravel also retries a lock wait timeout); the closure only writes rows.
         $currentEmail = DB::transaction(function () use ($member, $newEmail, $session, $grant, $raw, $rawCancel): string {
             // Locked so a revocation in flight commits first: the link outlives the session, so a revocation
             // committed since the reauth refuses it here.
