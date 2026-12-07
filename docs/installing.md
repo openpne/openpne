@@ -64,11 +64,12 @@ GD decodes a picture in the PHP process, at about 8 bytes for each pixel
 packages ship it; with 256M or more and OPcache on, `25600000` takes every picture up to the 5000 px
 side limit, and `php artisan openpne:check` states the most a web `memory_limit` holds. Set a larger
 value before the site first meets such a picture: one refused under a lower value comes back only
-with `php artisan openpne:image-cache warm --retry-failed`, the site's icons with `rebuild`; where
-these need a larger `memory_limit` than the command line's, `openpne:check` states the
-`php -d memory_limit=` to run them with. The packages above build PHP against the system's libgd,
-which takes that memory outside `memory_limit`, so the limit does not stop it: the web lines of
-`openpne:check` state how large a PHP process grows instead, and the server needs room for it.
+with `php artisan openpne:image-cache warm --retry-failed`, the site's icons with `rebuild`. The
+packages above build PHP against the system's libgd, which takes that memory outside `memory_limit`,
+so the limit does not stop it: the web lines of `openpne:check` state how large a PHP process grows
+instead, and the server needs room for it. With PHP's bundled GD, a command that draws pictures,
+such as `openpne:image-cache`, can need a larger `memory_limit` than the command line's, and
+`openpne:check` states the `php -d memory_limit=` to run it with.
 
 ## The site user and its directory
 
