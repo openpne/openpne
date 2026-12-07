@@ -99,7 +99,11 @@ Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
   is housekeeping, done inside that transaction; a `session.connection` other than the caller's keeps
   its rows until they expire, since a delete there after the commit would also take a sign-in made
   since. The member's pending email change is deleted in the same transaction, and that delete is
-  what ends its link, which is confirmed without a session.
+  what ends its link, which is confirmed without a session. It is looked up with a plain read first:
+  on InnoDB a delete that finds no row locks the gap in the unique index on `member_id`, and other
+  members' requests writing into that gap deadlocked with it. That read sees a request committed
+  before the caller's lock on the member's row only if the transaction made no plain read before
+  taking that lock, so every caller takes it first.
 - **Rechecked under the lock.** An action that mints a credential or keeps the current device runs
   `SessionCredential::stillHolds()` on the member row it locked, before it changes anything, so such
   an action from a request that passed the door before a revocation committed is refused.

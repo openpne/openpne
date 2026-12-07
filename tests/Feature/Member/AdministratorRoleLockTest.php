@@ -175,6 +175,31 @@ class AdministratorRoleLockTest extends TestCase
         $this->assertSame(0, EmailChangeRequest::where('member_id', $target->getKey())->count());
     }
 
+    public function test_under_snapshot_isolation_a_change_cancelled_after_the_revocation_looked_leaves_it_nothing_to_delete(): void
+    {
+        if (! DB::connection()->isMaria()) {
+            $this->markTestSkipped('Snapshot isolation is a MariaDB setting.');
+        }
+        Notification::fake();
+        $member = Member::factory()->create();
+        EmailChangeRequest::create(['member_id' => $member->getKey(), 'new_email' => 'pending@example.com', 'token' => hash('sha256', Str::random(40)), 'created_at' => now()]);
+
+        // A ban runs once, so a refused delete would surface here rather than as a retry.
+        DB::statement('SET SESSION innodb_snapshot_isolation = ON');
+        try {
+            $outcomes = $this->after('/^select exists\(select \* from `email_change_requests`/i', fn (): string => $this->raced(
+                fn () => EmailChangeRequest::where('member_id', $member->getKey())->delete(),
+            ));
+            app(RejectMemberLogin::class)($member, $this->administrator());
+        } finally {
+            DB::statement('SET SESSION innodb_snapshot_isolation = DEFAULT');
+        }
+
+        $this->assertSame(['done'], $outcomes->getArrayCopy());
+        $this->assertTrue($member->fresh()->is_login_rejected);
+        $this->assertSame(0, EmailChangeRequest::where('member_id', $member->getKey())->count());
+    }
+
     public function test_a_revoke_committed_just_before_the_lock_refuses_the_removal(): void
     {
         Notification::fake();
