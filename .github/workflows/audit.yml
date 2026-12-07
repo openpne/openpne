@@ -12,9 +12,10 @@
 #     closes it — and the fix is a separate lock-only bump PR. The run itself
 #     only fails when reporting fails, so the issue is the sole signal.
 #
-# Composer's default audit.block-insecure keeps `composer update` from resolving
-# to a version with an advisory; it does not re-check a committed lock on install,
-# so this workflow is the only lane that sees a new advisory on an unchanged lock.
+# Composer's default advisory blocking (policy.advisories.block) keeps `composer
+# update` from resolving to a version with an advisory; it does not re-check a
+# committed lock on install, so a new advisory on an unchanged lock surfaces only
+# here and in the release audit (.github/scripts/release-audit.sh).
 name: Dependency audit
 
 on:

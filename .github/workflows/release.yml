@@ -197,7 +197,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.validate.outputs.sha }}
-      # PHP 8.5's latest patch; composer.json's platform pin makes the install check the lock against 8.5.0, the oldest a site may run.
+      # PHP 8.5's latest patch; the lock's platform-overrides (composer.json's platform pin) make the install check it against 8.5.0, the oldest a site may run.
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.5'
