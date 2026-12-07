@@ -236,10 +236,10 @@ test('revoking the just-issued token takes it off the page, and revoking another
 });
 
 test('an answer that is not JSON raises the shared error dialog', async () => {
-    answer = { status: 422, body: '<html>' };
+    answer = { status: 201, body: '<html>' };
     await confirmAndIssue(false);
 
-    expect(http.raised).toEqual([422]);
+    expect(http.raised).toEqual([201]);
     expect(screen.queryByRole('dialog')).toBeNull();
 });
 
