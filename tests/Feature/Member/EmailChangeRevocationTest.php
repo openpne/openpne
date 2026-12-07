@@ -15,16 +15,19 @@ use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use App\Notifications\Member\EmailChangeConfirmationNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Passkeys\Passkey;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
+use Tests\Concerns\CapturesSecurityLog;
 use Tests\Support\FakeAuthenticator;
 use Tests\TestCase;
 
 class EmailChangeRevocationTest extends TestCase
 {
+    use CapturesSecurityLog;
     use RefreshDatabase;
 
     private const RAW = 'tttttttttttttttttttttttttttttttttttttttt';
@@ -139,17 +142,80 @@ class EmailChangeRevocationTest extends TestCase
             'reauth_grant' => $this->grantFor($member, ReauthPurpose::EmailChange),
             'new_email' => 'again@example.com',
         ])->assertRedirect(route('member.config', ['category' => 'email']));
-        $raw = null;
-        Notification::assertSentOnDemand(EmailChangeConfirmationNotification::class, function (EmailChangeConfirmationNotification $notification) use (&$raw): bool {
-            $raw = $notification->rawToken;
-
-            return true;
-        });
+        $raw = $this->sentConfirmationToken();
         $this->asGuest();
 
         $this->post('/member/config/email/confirm/'.$raw)->assertRedirect(route('login'))
             ->assertSessionHas('status', __('Your email address has been changed. Please sign in with your new address.'));
         $this->assertSame('again@example.com', $member->fresh()->email);
+    }
+
+    public function test_the_session_a_password_change_keeps_requests_a_change_that_confirms(): void
+    {
+        $member = Member::factory()->create();
+        $this->seedPendingChange($member);
+        $this->logInMember($member)->post('/member/config/password', [
+            'reauth_grant' => $this->grantFor($member, ReauthPurpose::PasswordChange),
+            'password' => 'a-fresh-strong-password',
+            'password_confirmation' => 'a-fresh-strong-password',
+        ])->assertRedirect(route('member.config', ['category' => 'password']));
+
+        $this->post('/member/config/email', [
+            'reauth_grant' => $this->grantFor($member, ReauthPurpose::EmailChange),
+            'new_email' => 'again@example.com',
+        ])->assertRedirect(route('member.config', ['category' => 'email']));
+        $raw = $this->sentConfirmationToken();
+        $this->asGuest();
+
+        $this->post('/member/config/email/confirm/'.$raw)->assertRedirect(route('login'))
+            ->assertSessionHas('status', __('Your email address has been changed. Please sign in with your new address.'));
+        $this->assertSame('again@example.com', $member->fresh()->email);
+    }
+
+    public function test_a_cancel_link_matched_before_a_re_request_leaves_the_change_that_replaced_it(): void
+    {
+        $this->captureSecurityLog();
+        $member = Member::factory()->create();
+        $this->seedPendingChange($member);
+        $this->reRequestBeforeTheDelete($member);
+
+        $this->post('/member/config/email/cancel/'.self::CANCEL_RAW)->assertRedirect(route('login'));
+
+        $this->assertSame('replaced@example.com', EmailChangeRequest::where('member_id', $member->getKey())->value('new_email'));
+        $this->assertSame([], $this->securityRecords('email.change_cancelled'));
+    }
+
+    public function test_an_address_claimed_since_the_request_burns_only_the_link_it_matched(): void
+    {
+        $member = Member::factory()->create();
+        $this->seedPendingChange($member);
+        Member::factory()->create(['email' => 'pending@example.com']);
+        $this->reRequestBeforeTheDelete($member);
+
+        $this->post('/member/config/email/confirm/'.self::RAW)->assertRedirect(route('login'))
+            ->assertSessionHas('status', __('That email address is no longer available.'));
+
+        $this->assertSame('replaced@example.com', EmailChangeRequest::where('member_id', $member->getKey())->value('new_email'));
+    }
+
+    public function test_an_address_claimed_at_the_swap_burns_only_the_link_it_matched(): void
+    {
+        $member = Member::factory()->create();
+        $this->seedPendingChange($member);
+        $claimed = false;
+        DB::connection()->beforeExecuting(function (string $query) use (&$claimed): void {
+            if (! $claimed && preg_match('/^update [`"]?members[`"]? set [`"]?email[`"]?/i', $query) === 1) {
+                $claimed = true;
+                Member::factory()->create(['email' => 'pending@example.com']);
+            }
+        });
+        $this->reRequestBeforeTheDelete($member);
+
+        $this->post('/member/config/email/confirm/'.self::RAW)->assertRedirect(route('login'))
+            ->assertSessionHas('status', __('That email address is no longer available.'));
+
+        $this->assertTrue($claimed);
+        $this->assertSame('replaced@example.com', EmailChangeRequest::where('member_id', $member->getKey())->value('new_email'));
     }
 
     public function test_a_change_that_ends_no_session_leaves_the_link_usable(): void
@@ -159,7 +225,7 @@ class EmailChangeRevocationTest extends TestCase
 
         // Regenerating the recovery codes leaves the factor, and so every session, as it was.
         $this->logInMember($member)->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => $this->currentOtp($member)])
-            ->assertRedirect();
+            ->assertRedirect('/member/config?category=recoveryCodes')->assertSessionHasNoErrors();
         $this->asGuest();
 
         $this->post('/member/config/email/confirm/'.self::RAW)->assertRedirect(route('login'))
@@ -210,6 +276,32 @@ class EmailChangeRevocationTest extends TestCase
             'member_id' => $member->getKey(), 'member_session_generation' => $member->fresh()->session_generation, 'new_email' => 'pending@example.com',
             'token' => hash('sha256', self::RAW), 'cancel_token' => hash('sha256', self::CANCEL_RAW), 'created_at' => now(),
         ]);
+    }
+
+    private function sentConfirmationToken(): string
+    {
+        $raw = '';
+        Notification::assertSentOnDemand(EmailChangeConfirmationNotification::class, function (EmailChangeConfirmationNotification $notification) use (&$raw): bool {
+            $raw = $notification->rawToken;
+
+            return true;
+        });
+
+        return $raw;
+    }
+
+    /** Stands in for a re-request landing between a link's lookup and its delete: the upsert rewrites the same row. */
+    private function reRequestBeforeTheDelete(Member $member): void
+    {
+        $armed = true;
+        DB::connection()->beforeExecuting(function (string $query) use (&$armed, $member): void {
+            if ($armed && preg_match('/^delete from [`"]?email_change_requests[`"]?/i', $query) === 1) {
+                $armed = false;
+                EmailChangeRequest::where('member_id', $member->getKey())->update([
+                    'new_email' => 'replaced@example.com', 'token' => hash('sha256', 'replaced'), 'cancel_token' => hash('sha256', 'replaced-cancel'),
+                ]);
+            }
+        });
     }
 
     private function asGuest(): void

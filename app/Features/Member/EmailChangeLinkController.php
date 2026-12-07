@@ -59,7 +59,7 @@ class EmailChangeLinkController extends Controller
         // The address may have been claimed since the request; the unique violation at commit is the
         // final guard, and either way the dead token is burned.
         if (Member::whereRaw('lower(email) = ?', [$pending->new_email])->whereKeyNot($pending->member_id)->exists()) {
-            EmailChangeRequest::whereKey($pending->getKey())->delete();
+            $this->burn($pending);
 
             return redirect()->route('login')->with('status', __('That email address is no longer available.'));
         }
@@ -70,7 +70,7 @@ class EmailChangeLinkController extends Controller
         try {
             $member = $confirm($pending);
         } catch (UniqueConstraintViolationException) {
-            EmailChangeRequest::whereKey($pending->getKey())->delete();
+            $this->burn($pending);
 
             return redirect()->route('login')->with('status', __('That email address is no longer available.'));
         }
@@ -125,8 +125,7 @@ class EmailChangeLinkController extends Controller
         // A gone/expired row is already not pending — the cancel goal is met either way, so this is a
         // no-op success rather than an error.
         $pending = $this->pendingEmailChangeByCancelToken($token);
-        if ($pending !== null) {
-            $cancel($pending);
+        if ($pending !== null && $cancel($pending)) {
             SecurityLog::event('email.change_cancelled', [
                 'guard' => 'member',
                 'member_id' => $pending->member_id,
@@ -135,6 +134,12 @@ class EmailChangeLinkController extends Controller
         }
 
         return redirect()->route('login')->with('status', __('The email-address change has been cancelled.'));
+    }
+
+    /** Matched on the token as well: a re-request rewrites the row in place, and the change it now holds stays. */
+    private function burn(EmailChangeRequest $pending): void
+    {
+        EmailChangeRequest::whereKey($pending->getKey())->where('token', $pending->token)->delete();
     }
 
     /** A guest or the subject proceeds; a different logged-in member is turned away. */

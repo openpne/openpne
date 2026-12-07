@@ -43,11 +43,11 @@ class EmailChangeRequest extends Model
 
     /**
      * Within its TTL and at the session generation it was requested at, since a revocation raises that and leaves the row
-     * (docs/internals/sessions.md, "Revocation"). An answer that lets a write through takes `$member` from a read under its lock.
+     * (docs/internals/sessions.md, "Revocation"). An answer that changes the member takes `$member` from a read under its lock.
      */
     public function isLiveFor(Member $member): bool
     {
-        return (int) $member->getKey() === $this->member_id
+        return (int) $member->getKey() === (int) $this->member_id
             && $this->member_session_generation === (int) $member->session_generation
             && $this->created_at?->gt(now()->subMinutes((int) config('openpne.email_change.token_ttl_minutes'))) === true;
     }

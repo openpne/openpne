@@ -6,7 +6,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /*
- * A change already in flight takes the member's current generation, so adding the column ends no link.
+ * A change already in flight takes the member's current generation, so adding the column ends no link
+ * but a banned member's, which goes since the confirmation does not check the ban.
  */
 return new class extends Migration
 {
@@ -19,6 +20,10 @@ return new class extends Migration
         DB::table('email_change_requests')->update([
             'member_session_generation' => DB::raw('(select session_generation from members where members.id = email_change_requests.member_id)'),
         ]);
+
+        DB::table('email_change_requests')
+            ->whereIn('member_id', DB::table('members')->select('id')->where('is_login_rejected', true))
+            ->delete();
     }
 
     public function down(): void
