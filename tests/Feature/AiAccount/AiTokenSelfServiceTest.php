@@ -99,6 +99,8 @@ class AiTokenSelfServiceTest extends TestCase
         $this->assertTrue($minted->tokenable->is($aiAccount));
         $this->assertSame([McpAbilities::READ, McpAbilities::WRITE], $minted->abilities);
         $this->assertTrue(PersonalAccessToken::findToken($plainText)?->is($minted));
+        // The Modern panel matches a revoked row to the shown token by this prefix.
+        $this->assertStringStartsWith($minted->getKey().'|', $plainText);
 
         $page = $this->actingAs($owner)->get("/member/config/ai/{$aiAccount->getKey()}")
             ->assertInertia(fn (AssertableInertia $page) => $page
