@@ -17,6 +17,12 @@ export function dismissHttpFailure(): void {
     emit();
 }
 
+/** For a reply that did not come through Inertia's router, such as a `fetch`. */
+export function raiseHttpFailure(status: number): void {
+    current = { status };
+    emit();
+}
+
 export function useHttpFailure(): HttpFailure | null {
     return useSyncExternalStore(
         (listener) => {
@@ -41,7 +47,6 @@ export function installHttpExceptionHandling(): () => void {
             return;
         }
         event.preventDefault();
-        current = { status: event.detail.response.status };
-        emit();
+        raiseHttpFailure(event.detail.response.status);
     });
 }

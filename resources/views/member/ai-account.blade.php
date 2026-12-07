@@ -152,11 +152,12 @@
     @endif
 
     <x-classic.parts id="member_ai_account_tokens" name="form" :title="__('Access tokens')">
-        @if ($tokens['newToken'])
-            <div class="body">
+        @if ($newToken !== null)
+            @vite('resources/js/shown-once-classic.ts')
+            <div class="body" data-shown-once>
                 <p>{{ __('This token is shown only this once.') }}</p>
                 <p>{{ __('Put it into your MCP client now. It cannot be shown again — a lost token is replaced, not recovered.') }}</p>
-                <p><code>{{ $tokens['newToken'] }}</code></p>
+                <p><code>{{ $newToken }}</code></p>
             </div>
         @endif
         <div class="body">

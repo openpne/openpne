@@ -47,6 +47,10 @@ trait ClaimsReauthGrant
     public function reauthAgain(): ValidationException
     {
         $exception = ValidationException::withMessages(['reauth' => self::reauthAgainMessage()]);
+        // A script's 422 comes from the exception handler, which flashes nothing for JSON.
+        if (! $this->hasHeader('X-Inertia') && $this->expectsJson()) {
+            return $exception;
+        }
         $to = $this->hasHeader('X-Inertia')
             ? url()->previous()
             : route('member.reauth.show', ['purpose' => $this->reauthPurpose()->value, 'subject' => $this->reauthSubject()]);

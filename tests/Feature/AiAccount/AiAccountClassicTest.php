@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\AiAccount;
 
 use App\Auth\Reauth\ReauthPurpose;
+use App\Compat\RouteParityRegistry;
 use App\Features\Group\GroupMembership;
 use App\Features\Group\JoinPolicy;
 use App\Models\Group;
@@ -14,10 +15,13 @@ use App\Models\Profile;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Laravel\Sanctum\PersonalAccessToken;
+use Tests\Concerns\RecordsViteEntries;
 use Tests\TestCase;
 
 class AiAccountClassicTest extends TestCase
 {
+    use RecordsViteEntries;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -140,12 +144,25 @@ class AiAccountClassicTest extends TestCase
         $grant = $this->grantFor($owner, ReauthPurpose::AiToken, null, (string) $aiAccount->getKey());
         $this->get($page)->assertSee('name="reauth_grant" value="'.$grant.'"', false)->assertDontSee('action="'.$check.'"', false);
 
-        $this->post("/member/config/ai/{$aiAccount->getKey()}/tokens", ['reauth_grant' => $grant])
-            ->assertRedirect($page);
+        // Drawn by the save itself: a redirect would have to carry the token through the session.
+        $vite = $this->recordViteEntries();
+        $minted = $this->post("/member/config/ai/{$aiAccount->getKey()}/tokens", ['reauth_grant' => $grant])
+            ->assertOk()
+            ->assertSee('id="Layout'.RouteParityRegistry::layout('member.config.ai.show').'"', false)
+            ->assertSee('Access token issued.')
+            ->assertSee('This token is shown only this once.')
+            ->assertSee('data-shown-once', false)
+            ->assertSee('action="'.$check.'"', false)
+            ->assertSessionMissing('status');
+        $this->assertContains('resources/js/shown-once-classic.ts', $vite->entries);
+        $this->assertSame(1, preg_match('/<code>(\d+\|[A-Za-z0-9]+)<\/code>/', (string) $minted->getContent(), $shown));
 
         $token = $aiAccount->tokens()->sole();
+        $this->assertTrue(PersonalAccessToken::findToken($shown[1])?->is($token));
         $this->logInMember($owner)->get($page)
-            ->assertSee('This token is shown only this once.')
+            ->assertDontSee('This token is shown only this once.')
+            ->assertDontSee($shown[1])
+            ->assertDontSee('Access token issued.')
             ->assertSee(route('member.config.ai.tokens.destroy', ['member' => $aiAccount->getKey(), 'token' => $token->getKey()]));
 
         $this->logInMember($owner)->post("/member/config/ai/{$aiAccount->getKey()}/tokens/{$token->getKey()}/delete")

@@ -1,6 +1,7 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { TriangleAlert } from 'lucide-react';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { AiChip } from '@/components/ai-chip';
 import { Avatar } from '@/components/avatar';
 import { CommunityImage } from '@/components/community-image';
@@ -16,9 +17,12 @@ import { Input } from '@/components/ui/input';
 import { List, ListRow, Panel } from '@/components/ui/surface';
 import { Textarea } from '@/components/ui/textarea';
 import { membersPhrase } from '@/lib/count-phrase';
+import { xsrfHeader } from '@/lib/csrf';
+import { raiseHttpFailure } from '@/lib/http-exception';
 import { useShrunkPick } from '@/components/images-field';
 import { SingleImageInput } from '@/components/single-image-input';
 import { useT } from '@/lib/i18n';
+import { wipeOnPageCache } from '@/lib/page-cache-wipe';
 import type { ReauthState } from '@/lib/reauth-methods';
 import { useDateFormat } from '@/lib/use-date-format';
 import type { MemberRef } from '@/pages/community/types';
@@ -53,8 +57,6 @@ interface Tokens {
     tokens: TokenRow[];
     /** False while an administrator has the MCP endpoint switched off; tokens stay manageable. */
     mcpEnabled: boolean;
-    /** The credential just minted, on this render only. */
-    newToken: string | null;
     /** Live OAuth connections speaking for this account; they are listed and ended in Settings. */
     connections: number;
 }
@@ -106,8 +108,8 @@ function GroupRowItem({ group, action }: { group: GroupRow; action: React.ReactN
 }
 
 /**
- * Shown on the one render the credential exists, so it reads as a moment to act on rather than page
- * furniture that would still be here next visit.
+ * Shown only on the visit that minted the credential, so it reads as a moment to act on rather than
+ * page furniture that would still be here next visit.
  */
 function NewToken({ value }: { value: string }) {
     const t = useT();
@@ -236,7 +238,10 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
     const t = useT();
     const confirm = useConfirm();
     const { absolute } = useDateFormat();
-    const form = useForm({ read_only: false, reauth_grant: '' });
+    const [readOnly, setReadOnly] = useState(false);
+    const [sending, setSending] = useState(false);
+    // Held here and nowhere else: page props would carry it into the browser history.
+    const [issued, setIssued] = useState<string | null>(null);
     const [revoking, setRevoking] = useState<number | null>(null);
     const [grant, setGrant] = useState<ReauthGrant | null>(null);
     const [formShown, setFormShown] = useState(false);
@@ -245,23 +250,56 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
     const firstField = useRef<HTMLInputElement>(null);
     const expired = t('Some time has passed, so please confirm it is you again.');
 
-    const send = (held: ReauthGrant) => {
-        form.transform((data) => ({ read_only: data.read_only, reauth_grant: held.id }));
-        form.post(`/member/config/ai/${account.id}/tokens`, {
-            preserveScroll: true,
-            onSuccess: () => {
-                setGrant(null);
-                setFormShown(false);
-                form.reset();
-            },
-            onError: (errors) => {
-                if (errors.reauth) {
-                    setGrant(null);
-                    resend.current = true;
-                    setDialog({ open: true, notice: errors.reauth });
-                }
-            },
-        });
+    useEffect(() => wipeOnPageCache(window, () => flushSync(() => setIssued(null))), []);
+
+    const send = async (held: ReauthGrant) => {
+        setSending(true);
+        let response: Response;
+        try {
+            response = await fetch(`/member/config/ai/${account.id}/tokens`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...xsrfHeader() },
+                body: JSON.stringify({ read_only: readOnly, reauth_grant: held.id }),
+            });
+        } catch {
+            setSending(false);
+
+            return;
+        }
+        setSending(false);
+        if (response.status === 401) {
+            window.location.assign('/login');
+
+            return;
+        }
+        if (response.status === 422) {
+            const { errors } = (await response.json()) as { errors?: Record<string, string[]> };
+            const notice = errors?.reauth?.[0];
+            if (notice === undefined) {
+                raiseHttpFailure(response.status);
+
+                return;
+            }
+            setGrant(null);
+            resend.current = true;
+            setDialog({ open: true, notice });
+
+            return;
+        }
+        if (response.status !== 201 && response.status !== 409) {
+            raiseHttpFailure(response.status);
+
+            return;
+        }
+        if (response.status === 201) {
+            setIssued(((await response.json()) as { token: string }).token);
+        }
+        setGrant(null);
+        setFormShown(false);
+        setReadOnly(false);
+        // Either answer left its message in the session for this reload, which also lists a new token.
+        router.reload({ only: ['tokens', 'flash'] });
     };
 
     const issue = () => {
@@ -295,7 +333,7 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
     return (
         <Panel title={t('Access tokens')}>
             <div className="space-y-5">
-                {tokens.newToken && <NewToken value={tokens.newToken} />}
+                {issued !== null && <NewToken value={issued} />}
 
                 <p className="text-sm text-muted-foreground">
                     {t('A token lets an MCP client take part in this site as this AI account, reaching exactly what it reaches.')}
@@ -356,11 +394,11 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
                             className="space-y-4"
                         >
                             <label className="flex items-center gap-2 text-sm text-foreground">
-                                <Checkbox ref={firstField} checked={form.data.read_only} onChange={(e) => form.setData('read_only', e.target.checked)} />
+                                <Checkbox ref={firstField} checked={readOnly} onChange={(e) => setReadOnly(e.target.checked)} />
                                 {t('Read-only: it can read but not post')}
                             </label>
                             <FormActions>
-                                <Button type="submit" loading={form.processing}>
+                                <Button type="submit" loading={sending}>
                                     {t('Issue a token')}
                                 </Button>
                             </FormActions>
@@ -383,13 +421,13 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
                 lead={t('Before you issue an access token for :name, we will confirm it is you.', { name: account.name })}
                 state={reauth}
                 notice={dialog.notice}
-                onConfirmed={(issued) => {
-                    setGrant(issued);
+                onConfirmed={(confirmed) => {
+                    setGrant(confirmed);
                     setFormShown(true);
                     setDialog({ open: false, notice: null });
                     if (resend.current) {
                         resend.current = false;
-                        send(issued);
+                        send(confirmed);
                     }
                 }}
             />

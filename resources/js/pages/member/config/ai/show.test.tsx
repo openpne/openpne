@@ -17,10 +17,13 @@ const inertia = vi.hoisted(() => ({
     page: {} as { url: string; props: Record<string, unknown> },
     sent: [] as Sent[],
     routed: [] as string[],
+    reloaded: [] as unknown[],
 }));
+const http = vi.hoisted(() => ({ raised: [] as number[] }));
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 vi.mock('@/components/confirm-dialog', () => ({ useConfirm: () => () => Promise.resolve(true) }));
+vi.mock('@/lib/http-exception', () => ({ raiseHttpFailure: (status: number) => http.raised.push(status) }));
 vi.mock('@laravel/passkeys', async (original) => ({
     ...(await original<typeof import('@laravel/passkeys')>()),
     Passkeys: { isSupported: () => true, verify: () => Promise.resolve({ grant: 'g1', expiresIn: 300 }) },
@@ -37,6 +40,9 @@ vi.mock('@inertiajs/react', async () => {
                 inertia.routed.push(url);
             },
             get: () => {},
+            reload: (options: unknown) => {
+                inertia.reloaded.push(options);
+            },
         },
         useForm: <T extends Record<string, unknown>>(initial: T) => {
             const [data, setAll] = useState(initial);
@@ -64,9 +70,29 @@ vi.mock('@inertiajs/react', async () => {
 const shared = { locale: 'en', timezone: 'Asia/Tokyo', imageUpload: { accept: 'image/png', shrink: null }, auth: { user: { id: 1, name: 'Rin' } } };
 const token = { id: 5, readOnly: true, createdAt: '2026-12-01T00:00:00+09:00', lastUsedAt: null };
 
+interface Posted {
+    url: string;
+    body: Record<string, unknown>;
+    headers: Record<string, string>;
+}
+let posted: Posted[] = [];
+let answer: { status: number; body: unknown } = { status: 201, body: { token: '3|minted' } };
+
 beforeEach(() => {
     inertia.sent = [];
     inertia.routed = [];
+    inertia.reloaded = [];
+    http.raised = [];
+    posted = [];
+    answer = { status: 201, body: { token: '3|minted' } };
+    vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string, init: RequestInit) => {
+            posted.push({ url, body: JSON.parse(String(init.body)) as Record<string, unknown>, headers: init.headers as Record<string, string> });
+
+            return Promise.resolve(new Response(JSON.stringify(answer.body), { status: answer.status }));
+        }),
+    );
     inertia.page = {
         url: '/member/config/ai/7',
         props: {
@@ -74,7 +100,7 @@ beforeEach(() => {
             account: { id: 7, name: 'Helper', imageUrl: null, avatarColor: null, isAi: true },
             selfIntroduction: null,
             groups: null,
-            tokens: { tokens: [token], mcpEnabled: true, newToken: null, connections: 0 },
+            tokens: { tokens: [token], mcpEnabled: true, connections: 0 },
             reauth: { password: true, totp: false, totpPaused: false, passkey: true, recoveryCodes: true },
         },
     };
@@ -82,6 +108,7 @@ beforeEach(() => {
 
 afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
 });
 
 test('revoking a token asks only for the confirmation', async () => {
@@ -95,24 +122,80 @@ test('revoking a token asks only for the confirmation', async () => {
     expect(screen.queryByRole('dialog')).toBeNull();
 });
 
-test('issuing checks identity for this account, then sends the grant with the reach', async () => {
+async function confirmAndIssue(readOnly: boolean) {
     renderWithProviders(<AiAccountShow />);
-    expect(screen.queryByText('Read-only: it can read but not post')).toBeNull();
-
     fireEvent.click(screen.getByRole('button', { name: 'Issue a token' }));
-    expect(screen.getByText('Before you issue an access token for Helper, we will confirm it is you.')).toBeTruthy();
     await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: 'Confirm with a passkey' }));
     });
-    fireEvent.click(screen.getByText('Read-only: it can read but not post'));
-    act(() => {
+    if (readOnly) {
+        fireEvent.click(screen.getByText('Read-only: it can read but not post'));
+    }
+    await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: 'Issue a token' }));
     });
+}
 
-    expect(inertia.sent).toHaveLength(1);
-    expect(inertia.sent[0]).toMatchObject({ url: '/member/config/ai/7/tokens', data: { read_only: true, reauth_grant: 'g1' } });
+test('issuing checks identity for this account, then sends the grant with the reach as JSON', async () => {
+    renderWithProviders(<AiAccountShow />);
+    expect(screen.queryByText('Read-only: it can read but not post')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Issue a token' }));
+    expect(screen.getByText('Before you issue an access token for Helper, we will confirm it is you.')).toBeTruthy();
+    cleanup();
 
-    act(() => inertia.sent[0]?.onSuccess?.());
+    await confirmAndIssue(true);
+
+    expect(posted).toHaveLength(1);
+    expect(posted[0]).toMatchObject({ url: '/member/config/ai/7/tokens', body: { read_only: true, reauth_grant: 'g1' }, headers: { Accept: 'application/json' } });
+    expect(inertia.sent).toEqual([]);
+});
+
+test('the minted token is shown from the answer, and the list and message are fetched without it', async () => {
+    await confirmAndIssue(false);
+
+    expect(screen.getByText('3|minted')).toBeTruthy();
+    expect(inertia.reloaded).toEqual([{ only: ['tokens', 'flash'] }]);
     expect(screen.queryByText('Read-only: it can read but not post')).toBeNull();
     expect(screen.getByRole('button', { name: 'Issue a token' })).toBeTruthy();
+});
+
+test('the token is wiped from a page the back/forward cache keeps', async () => {
+    await confirmAndIssue(false);
+
+    act(() => {
+        window.dispatchEvent(Object.assign(new Event('pagehide'), { persisted: true }));
+    });
+
+    expect(screen.queryByText('3|minted')).toBeNull();
+});
+
+test('a refused save shows no token and reloads for its message', async () => {
+    answer = { status: 409, body: [] };
+    await confirmAndIssue(false);
+
+    expect(screen.queryByText('Your new access token')).toBeNull();
+    expect(inertia.reloaded).toEqual([{ only: ['tokens', 'flash'] }]);
+});
+
+test('a lapsed grant reopens the identity check with its notice and resends after it', async () => {
+    answer = { status: 422, body: { message: 'x', errors: { reauth: ['Some time has passed, so please confirm it is you again.'] } } };
+    await confirmAndIssue(false);
+
+    expect(screen.getByText('Some time has passed, so please confirm it is you again.')).toBeTruthy();
+    answer = { status: 201, body: { token: '4|again' } };
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm with a passkey' }));
+    });
+
+    expect(posted).toHaveLength(2);
+    expect(screen.getByText('4|again')).toBeTruthy();
+});
+
+test('any other answer raises the shared error dialog and shows nothing', async () => {
+    answer = { status: 500, body: {} };
+    await confirmAndIssue(false);
+
+    expect(http.raised).toEqual([500]);
+    expect(screen.queryByText('Your new access token')).toBeNull();
+    expect(inertia.reloaded).toEqual([]);
 });
