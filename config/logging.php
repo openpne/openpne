@@ -59,9 +59,9 @@ return [
         ],
 
         // Security event trail (App\Support\SecurityLog + the Security listeners). Kept off the
-        // app stack so it can be tailed/shipped on its own and is unaffected by LOG_STACK. Level
-        // and retention are fixed here rather than env-driven: an operator must not be able to
-        // silence the audit trail via LOG_LEVEL (docs/internals/logging.md, "Security events").
+        // app stack so it can be tailed/shipped on its own and is unaffected by LOG_STACK. The level
+        // is fixed here rather than env-driven: an operator must not be able to silence the audit
+        // trail via LOG_LEVEL (docs/internals/logging.md, "Security events").
         'security' => [
             'driver' => 'daily',
             'path' => storage_path('logs/security.log'),

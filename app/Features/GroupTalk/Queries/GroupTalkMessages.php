@@ -11,8 +11,8 @@ use Illuminate\Support\Collection;
 
 /**
  * Keyset by `(created_at, id)`, never offset: a chat is written to while it is being read, so an
- * offset page would shift under the reader. The comparison is written out rather than as SQL's row
- * constructor, which SQLite does not support.
+ * offset page would shift under the reader. The comparison is written out rather than as a row
+ * constructor (docs/internals/ordering.md, "Keyset and offset").
  */
 class GroupTalkMessages
 {

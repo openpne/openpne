@@ -62,13 +62,13 @@ panels only on controls mounted from then on.
   raised over one. Moving them to `aria-disabled` plus a click guard was considered and dropped: the
   behavior change is real and the reward is a control's own name, when what a disabled control needs
   said is *why it cannot be pressed* — a different feature.
-- **`title=` for truncation.** The native `title` on a truncated line gives the full text of a line
-  that had to be cut. That is a different job from naming a control, and it stays. The people grid's
-  face tile, which draws no name, carries its `aria-label` as a native `title` too.
+- **`title=` for shortened text.** The native `title` on a truncated line or a shortened date gives
+  the full form of what had to be cut. That is a different job from naming a control, and it stays.
+  The people grid's face tile, which draws no name, carries its `aria-label` as a native `title` too.
 - **Machine enforcement.** "Icon-only" is not decidable from source: a glyph, a truncating label and
-  a word are all children. A lint on new `title=` would be decidable but would fire on the truncation
-  case above. So this is a review question, and the dev throw covers the one part of it that is
-  mechanical — two names on one control.
+  a word are all children. A lint on new `title=` would be decidable but would fire on the
+  shortened-text case above. So this is a review question, and the dev throw covers the one part of
+  it that is mechanical — two names on one control.
 
 ## The provider
 

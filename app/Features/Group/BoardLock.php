@@ -9,8 +9,9 @@ use App\Models\GroupTopicComment;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Every write that touches a board's reactions takes this first, inside a transaction: the topic or
- * event row exclusively, then the comment re-read under it when the target is one.
+ * A reaction write on a board takes this first, inside a transaction: the topic or event row
+ * exclusively, then the comment re-read under it when the target is one (the delete paths lock the
+ * parent row first on their own).
  * Both are locking reads, so under REPEATABLE READ they see the latest committed row rather than the snapshot.
  */
 final class BoardLock

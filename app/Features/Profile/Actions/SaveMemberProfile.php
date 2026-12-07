@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Only `is_disp_config` fields are written, so a crafted payload cannot set a hidden field. Each
+ * `__invoke` writes only `is_disp_config` fields, so a crafted payload cannot set a hidden field. Each
  * field's rows are replaced wholesale, in the storage shape the upgrade writes
  * (docs/internals/member-profile.md, "Storage model").
  */

@@ -30,11 +30,6 @@ rule and score are its `*Candidates` query in
 **An event scores its RSVPs as well as its comments**, because a gathering draws interest in two ways
 and one of them is silent: fifty people signing up without saying a word is the bigger news.
 
-**A new group is eligible whatever its read access.** `topic_read_access` gates a group's *contents*,
-and this section shows none of them — the group page itself is open to any signed-in member
-([`GroupPolicy::view`](../../app/Policies/GroupPolicy.php) is unconditionally true), so a new
-members-only group is a door to knock on rather than something withheld.
-
 **`is_default` is not the predicate.** It marks a group every member who registers is enrolled into,
 as in OpenPNE 3. It says who is *in* a group, never who may *read* one: a default group can be
 members-only and an ordinary one can be open to the whole site. Using it here would answer a question nobody asked.
@@ -132,21 +127,6 @@ it, the cap still holds, and a pin the algorithm also chose is not featured twic
 `score` and `stats` record why a row outranked another on the night it was chosen. They are **never
 displayed and never re-read as current truth** — the page reads live counts from the source, like
 every other screen.
-
-A talk burst stores no message id at all, only the window it describes. The page re-resolves the
-stretch live through [`TalkSampleDigest`](../../app/Features/GroupTalk/Queries/TalkSampleDigest.php),
-which is what lets a deleted message simply not be there instead of leaving a hole.
-
-## Units gate twice, from one map
-
-[`HomeIssueSection::unit()`](../../app/Features/Home/HomeIssueSection.php) maps each (section, source)
-pair to the [feature unit](feature-toggles.md) that owns it — the *pair*, because a group is gated by
-group talk when it is here for what was said in it and by groups themselves when it is here for being
-new. A switched-off unit contributes nothing **and runs no query**, the same shape the dashboard uses.
-
-The map is read again at render time, so an administrator switching a unit off after publication
-hides its rows without touching the ledger — and switching it back on brings them back, which is what
-a feature toggle promises everywhere else.
 
 ## Schedule and idempotency
 
@@ -259,12 +239,10 @@ and named by its headline, so nothing inside it may be a link of its own: a byli
 navigates, and a talk card is named by its room and prints its mentions as text.
 
 **A burst is resolved live, and only its window is remembered.** The count is the stretch's current
-count and the way in is `?m=` on the first message still there. What is printed is the **last six
-messages of the window**, oldest first, each drawn as the room draws it — author, time, body and the
-pictures the reader may have, gated per file the same way a glimpse is
-([`TalkSampleDigest`](../../app/Features/GroupTalk/Queries/TalkSampleDigest.php)). The tail and not
-the head: the first issue ever reaches back a week, and a week-old opening describes a room that has
-since moved on. There is no separate row of faces and no picture grid — an excerpt carries both.
+count. What is printed is the **last six messages of the window**, oldest first, each drawn as the
+room draws it — author, time, body and the pictures the reader may have, gated per file the same way
+a glimpse is ([`TalkSampleDigest`](../../app/Features/GroupTalk/Queries/TalkSampleDigest.php)). There
+is no separate row of faces and no picture grid — an excerpt carries both.
 
 Every optional section key is absent rather than empty, so nothing on the page has to decide what
 `[]` means, and an issue whose stories all dropped but one is simply an issue of one.
