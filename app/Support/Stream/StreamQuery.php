@@ -7,8 +7,9 @@ use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
 use InvalidArgumentException;
 
 /**
- * The keyset comparison is `t <= ? AND (t < ? OR id < ?)`: MySQL 8.4 plans a row constructor as a
- * filter and SQLite turns the OR form into a scan (docs/internals/ordering.md, "Keyset and offset").
+ * The keyset comparison is `t <= ? AND (t < ? OR id < ?)`: MySQL 8.4 plans a row constructor behind an
+ * equality prefix as a filter, and SQLite turns the OR form into a scan (docs/internals/ordering.md,
+ * "Keyset and offset").
  */
 final class StreamQuery
 {
