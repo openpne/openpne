@@ -46,11 +46,12 @@ IPs. The GET is unthrottled so a refresh cannot burn the budget.
   shown once, on the recovery codes page, and the session carries only a fingerprint of the stored
   set (`RecoveryCodesPage`), so a set replaced since is not shown. Modern hands them over as Inertia
   page flash, which is kept out of the browser history and, unlike Inertia's default since 3.8, not
-  put back into the session when an asset version change discards the page; the response that shows
-  them is `no-store`, and both surfaces wipe them when the back/forward cache stores or restores the
-  page. A used code is deleted rather than swapped for a fresh one (`Member::replaceRecoveryCode`
-  overrides Fortify): under show-once display the member could never learn the replacement, so the
-  unused count would stay at a phantom maximum while their saved codes dwindle.
+  put back into the session when an asset version change discards the page, nor left there when
+  building the page fails; the response that shows them is `no-store`, and both surfaces wipe them
+  when the back/forward cache stores or restores the page. A used code is deleted rather than
+  swapped for a fresh one (`Member::replaceRecoveryCode` overrides Fortify): under show-once display
+  the member could never learn the replacement, so the unused count would stay at a phantom maximum
+  while their saved codes dwindle.
 
 **Management endpoints are this app's own**, not Fortify's: `FortifyServiceProvider` calls
 `Fortify::ignoreRoutes()` and `routes/web.php` declares only the routes the app uses

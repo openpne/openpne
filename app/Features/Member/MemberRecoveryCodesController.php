@@ -28,9 +28,13 @@ class MemberRecoveryCodesController extends Controller
         }
 
         // Page flash, unlike props, is kept out of the browser history, and the session gives it up
-        // while this response is built.
+        // while this response is built; a build that throws must not leave the codes there for the save.
         Inertia::flash('recoveryCodes', $codes);
-        $response = $page->toResponse($request);
+        try {
+            $response = $page->toResponse($request);
+        } finally {
+            Inertia::forgetFlashed('recoveryCodes', $request);
+        }
         $response->headers->set('Cache-Control', NoStore::HEADER);
 
         return $response;

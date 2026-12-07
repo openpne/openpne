@@ -4,6 +4,7 @@ namespace Tests\Feature\Member;
 
 use App\Auth\Reauth\PasskeyProof;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Features\Home\UnreadCounts;
 use App\Features\Member\Actions\EnableMemberMfa;
 use App\Features\Member\MemberConfigCategory;
 use App\Models\Member;
@@ -21,6 +22,7 @@ use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Passkey;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
+use RuntimeException;
 use Tests\Concerns\RecordsViteEntries;
 use Tests\Support\FakeAuthenticator;
 use Tests\TestCase;
@@ -419,9 +421,45 @@ class MemberRecoveryCodesTest extends TestCase
         $this->get($this->recoveryPage('modern'), ['X-Inertia' => 'true', 'X-Inertia-Version' => 'stale'])
             ->assertStatus(409);
 
-        $this->assertStringNotContainsString($codes[0], serialize(session()->all()));
+        $this->assertStoredSessionHoldsNoCodes($codes);
         $this->assertShowsCodes('modern', $this->get($this->recoveryPage('modern')), $codes);
+        $this->assertStoredSessionHoldsNoCodes($codes);
+        $this->assertShowsNoCodes($this->get($this->recoveryPage('modern')), $codes);
         $this->assertShowsNoCodes($this->get($this->mfaPage('modern')), $codes);
+    }
+
+    public function test_a_page_that_fails_while_it_is_built_leaves_no_codes_in_the_session(): void
+    {
+        $this->useSurface('modern');
+        $member = $this->withConfirmedTotp(Member::factory()->create());
+
+        $this->logInMember($member)
+            ->post('/member/config/mfa/recovery-codes', ['current_password' => 'password', 'code' => $this->otp($member)])
+            ->assertRedirect($this->recoveryPage('modern'));
+        $codes = $member->fresh()->recoveryCodes();
+
+        // A shared prop is resolved after the controller flashes the codes and before the page takes them back.
+        $this->app->bind(UnreadCounts::class, fn () => throw new RuntimeException('unread counts failed'));
+        $this->get($this->recoveryPage('modern'))->assertServerError();
+
+        $this->assertStoredSessionHoldsNoCodes($codes);
+    }
+
+    /**
+     * Reads what the last save wrote to the handler, not the in-memory store, which keeps flash after the
+     * write; a test request gets a fresh session id, so a database row would not be rewritten.
+     *
+     * @param  list<string>  $codes
+     */
+    private function assertStoredSessionHoldsNoCodes(array $codes): void
+    {
+        $session = app('session')->driver();
+        $stored = $session->getHandler()->read($session->getId());
+        $this->assertStringContainsString('recovery_codes', $stored);
+        $this->assertCount(8, $codes);
+        foreach ($codes as $code) {
+            $this->assertStringNotContainsString($code, $stored);
+        }
     }
 
     #[DataProvider('surfaces')]
