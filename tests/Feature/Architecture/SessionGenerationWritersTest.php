@@ -10,8 +10,9 @@ use RecursiveIteratorIterator;
 use Tests\TestCase;
 
 /**
- * Only `SessionRevocation::revokeMember()` raises `members.session_generation`, so a revocation also
- * ends what it ends beside the sessions (docs/internals/sessions.md, "Revocation").
+ * Raising `members.session_generation` is left to `SessionRevocation`, whose `revokeMember()` also deletes
+ * the pending email change (docs/internals/sessions.md, "Revocation"). Lines are matched one at a time, so a
+ * write split across lines, made through raw SQL or with the column in a variable passes.
  */
 class SessionGenerationWritersTest extends TestCase
 {

@@ -75,7 +75,7 @@ class EmailChangeLinkController extends Controller
             return redirect()->route('login')->with('status', __('That email address is no longer available.'));
         }
 
-        // A concurrent cancel (or password-change purge) voided the pending change between the lookup
+        // A concurrent cancel (or a revocation's delete) voided the pending change between the lookup
         // above and the commit, or its address is one NewEmailAddress refuses — the login identifier was
         // not touched, so surface it as a dead link.
         if ($member === null) {

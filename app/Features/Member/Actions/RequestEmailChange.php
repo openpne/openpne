@@ -41,8 +41,9 @@ class RequestEmailChange
         // concurrent requests cannot race the unique index.
         $raw = Str::random(40);
         $rawCancel = Str::random(40);
+        // Run again on a deadlock, which concurrent upserts and revocations' deletes meet on the unique index's gaps; the closure only writes rows.
         $currentEmail = DB::transaction(function () use ($member, $newEmail, $session, $grant, $raw, $rawCancel): string {
-            // Locked so a password change in flight commits first: the link outlives the session, so a change
+            // Locked so a revocation in flight commits first: the link outlives the session, so a revocation
             // committed since the reauth refuses it here.
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
             if ($locked === null || ! SessionCredential::stillHolds($session, $locked)) {
@@ -64,7 +65,7 @@ class RequestEmailChange
             );
 
             return (string) $locked->email;
-        });
+        }, attempts: 3);
 
         // Logged before the fallible sends, and with the new address, which is the change's subject.
         SecurityLog::event('email.change_requested', [

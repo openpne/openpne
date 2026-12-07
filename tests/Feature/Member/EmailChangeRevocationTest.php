@@ -26,6 +26,8 @@ class EmailChangeRevocationTest extends TestCase
 
     private const RAW = 'tttttttttttttttttttttttttttttttttttttttt';
 
+    private const CANCEL_RAW = 'cccccccccccccccccccccccccccccccccccccccc';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -61,6 +63,8 @@ class EmailChangeRevocationTest extends TestCase
         $this->get('/member/config/email/confirm/'.self::RAW)->assertRedirect(route('login'))
             ->assertSessionHas('status', __('This email-change link is no longer valid.'));
         $this->post('/member/config/email/confirm/'.self::RAW)->assertRedirect(route('login'))
+            ->assertSessionHas('status', __('This email-change link is no longer valid.'));
+        $this->get('/member/config/email/cancel/'.self::CANCEL_RAW)->assertRedirect(route('login'))
             ->assertSessionHas('status', __('This email-change link is no longer valid.'));
         $this->assertSame($old, $member->fresh()->email);
     }
@@ -135,7 +139,7 @@ class EmailChangeRevocationTest extends TestCase
     {
         EmailChangeRequest::create([
             'member_id' => $member->getKey(), 'new_email' => 'pending@example.com',
-            'token' => hash('sha256', self::RAW), 'cancel_token' => hash('sha256', strrev(self::RAW).'c'), 'created_at' => now(),
+            'token' => hash('sha256', self::RAW), 'cancel_token' => hash('sha256', self::CANCEL_RAW), 'created_at' => now(),
         ]);
     }
 

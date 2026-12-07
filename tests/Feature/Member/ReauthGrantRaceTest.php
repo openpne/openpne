@@ -17,6 +17,7 @@ use App\Models\Member;
 use App\Models\ReauthEnding;
 use App\Models\ReauthGrant;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Database\Connection;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Session\ArraySessionHandler;
@@ -25,6 +26,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
+use PDOException;
 use RuntimeException;
 use Tests\Concerns\MigratesUpgradeTargetsOnce;
 use Tests\Concerns\OpensSecondConnection;
@@ -207,6 +209,25 @@ class ReauthGrantRaceTest extends TestCase
         app(IssueReauthGrant::class)->withPassword($this->session, $viewer, ReauthPurpose::MfaSetup, '0', ReauthProof::password('password', false, false, null, null), $binding);
 
         return $binding?->payload() ?? [];
+    }
+
+    public function test_a_save_rolled_back_by_a_deadlock_runs_again_and_claims_the_grant_once(): void
+    {
+        $thrown = false;
+        DB::beforeExecuting(function (string $sql, array $bindings, Connection $on) use (&$thrown): void {
+            if ($thrown || ! preg_match('/^insert into `email_change_requests`/i', $sql)) {
+                return;
+            }
+            $thrown = true;
+
+            throw new QueryException($on->getName(), $sql, $bindings, new PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock; try restarting transaction'));
+        });
+
+        $this->save('first@example.com');
+
+        $this->assertTrue($thrown);
+        $this->assertSame(['first@example.com'], EmailChangeRequest::pluck('new_email')->all());
+        $this->assertSame('used', $this->raceSave());
     }
 
     public function test_a_save_that_rolls_back_after_its_claim_leaves_the_grant_to_the_waiting_one(): void

@@ -26,8 +26,9 @@ class DisableMemberMfaByAdministrator
 
         $held = DB::transaction(function () use ($member, $actor): ?bool {
             $administrators = AdministratorLock::hold();
+            // A locking read of a row hold() already locked: a plain read would open a snapshot before the target's lock, and MariaDB's snapshot isolation then refuses the revocation's delete of a change requested in between.
             if (! $administrators->contains((int) $actor->getKey())
-                || (int) Member::whereKey($actor->getKey())->value('admin_generation') !== (int) $actor->admin_generation) {
+                || (int) Member::whereKey($actor->getKey())->lockForUpdate()->value('admin_generation') !== (int) $actor->admin_generation) {
                 return null;
             }
 

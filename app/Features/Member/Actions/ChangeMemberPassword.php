@@ -31,7 +31,6 @@ class ChangeMemberPassword
         $hash = Hash::make($password);
 
         $fresh = DB::transaction(function () use ($member, $hash, $keep, $grant): Member {
-            // The member's row before the pending email change, the order an email-change request and confirmation take them in.
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
             if ($keep !== null) {
                 if (! SessionCredential::stillHolds($keep, $locked)) {

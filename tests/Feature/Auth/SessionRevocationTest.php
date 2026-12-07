@@ -89,10 +89,13 @@ class SessionRevocationTest extends TestCase
             ]);
         }
 
-        $this->revokeLocked($member);
+        DB::transaction(function () use ($member, $other): void {
+            SessionRevocation::revokeMember(Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail());
 
-        $this->assertDatabaseMissing('email_change_requests', ['member_id' => $member->getKey()]);
-        $this->assertDatabaseHas('email_change_requests', ['member_id' => $other->getKey()]);
+            // Before the commit: a delete deferred past it would leave a confirmation a window to take the row.
+            $this->assertDatabaseMissing('email_change_requests', ['member_id' => $member->getKey()]);
+            $this->assertDatabaseHas('email_change_requests', ['member_id' => $other->getKey()]);
+        });
     }
 
     public function test_off_the_database_driver_the_generation_still_rises_and_no_row_is_touched(): void
