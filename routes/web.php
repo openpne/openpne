@@ -578,7 +578,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     });
 
     // The community timeline's compose and POST routes are deliberately gone: a redirect that dropped
-    // a member's draft would be worse than a 404.
+    // a member's draft would be worse than a 404 (docs/internals/timeline.md, "The community timeline was replaced by group talk").
     $talkRedirect = fn (Request $request, int $group) => redirect()
         ->route('group.talk.show', ['group' => $group] + $request->query());
 
