@@ -20,6 +20,7 @@ use Filament\Facades\Filament;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Middleware;
+use Inertia\Support\RequestAttribute;
 use Symfony\Component\HttpFoundation\Response;
 
 class HandleInertiaRequests extends Middleware
@@ -30,6 +31,17 @@ class HandleInertiaRequests extends Middleware
     {
         // Not through parent::handle(): its asset-version branch swaps in its own location response, which drops Vary.
         return ClassicOnlyHandoff::for($request) ?? parent::handle($request, $next);
+    }
+
+    /**
+     * Undoes the put-back of the page flash this visit pulled that Inertia added in 3.8, so it never lands in the stored session:
+     * a shown-once value rides on it and must be drawn again from what the session keeps (docs/internals/security.md, "Member two-factor authentication").
+     */
+    public function onVersionChange(Request $request, Response $response): Response
+    {
+        $request->attributes->remove(RequestAttribute::PULLED_FLASH_DATA);
+
+        return parent::onVersionChange($request, $response);
     }
 
     /**
