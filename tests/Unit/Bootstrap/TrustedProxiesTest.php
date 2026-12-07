@@ -75,16 +75,38 @@ final class TrustedProxiesTest extends TestCase
         $this->assertSame('10.0.0.5', $request->ip());
     }
 
-    /** A null setting lets the framework trust every caller under its own hosting's host names, and on Laravel Cloud under any. */
+    /** @return array<string, array{string, array<string, string>, array<string, string>}> */
+    public static function frameworkHostings(): array
+    {
+        return [
+            'Forge' => ['sns.on-forge.com', ['FORGE_SERVER_ID' => '1'], []],
+            'Vapor' => ['sns.on-vapor.com', [], ['VAPOR_SSM_PATH' => '/sns']],
+            'Laravel Cloud' => ['sns.example.com', [], ['LARAVEL_CLOUD' => '1']],
+        ];
+    }
+
+    /**
+     * The second request turns the setting to null, so it fails once the framework stops reading the fixture as its own
+     * hosting, the change that would leave the first assertion passing whatever config/trustedproxy.php returns.
+     *
+     * @param  array<string, string>  $server
+     * @param  array<string, string>  $globals
+     */
+    #[DataProvider('frameworkHostings')]
     #[RunInSeparateProcess]
     #[PreserveGlobalState(false)]
-    public function test_an_empty_setting_trusts_none_whatever_the_host_is(): void
+    public function test_an_empty_setting_trusts_none_whatever_the_host_is(string $host, array $server, array $globals): void
     {
         $this->envFile('TRUSTED_PROXIES=');
+        $app = $this->app();
+        foreach ($globals as $name => $value) {
+            $_ENV[$name] = $_SERVER[$name] = $value;
+        }
 
-        $request = $this->send($this->app(), '10.0.0.1', ['HTTP_HOST' => 'sns.on-forge.com']);
+        $this->assertSame('10.0.0.1', $this->send($app, '10.0.0.1', ['HTTP_HOST' => $host] + $server)->ip());
 
-        $this->assertSame('10.0.0.1', $request->ip());
+        $app['config']->set('trustedproxy.proxies', null);
+        $this->assertSame(self::CLIENT, $this->send($app, '10.0.0.1', ['HTTP_HOST' => $host] + $server)->ip());
     }
 
     #[RunInSeparateProcess]
