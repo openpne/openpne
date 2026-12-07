@@ -117,11 +117,12 @@ Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
 `redirect()->back()`, which is how a validation error and a failed login return to their form, goes
 to the request's `Referer` (the framework's `UrlGenerator::previous()`), and to the URL the session
 recorded last only when the request has none. A browser's cross-origin `Referer` names the page that
-made the request, or only its origin, so a third party can send the visitor back to no site but its
-own. [`App\Http\Middleware\StartSession`](../../app/Http/Middleware/StartSession.php) records the
-session's URL only for a page the visitor is on. Its check of the response is what keeps a client without Fetch Metadata
-from recording an image, a stylesheet, the manifest or a JSON poll. What it cannot tell apart is an HTML fragment (the Classic
-timeline's rows and replies): those are 2xx `text/html`, and stay out only because their scripts send
+made the request, or only its origin, so the one outside site a third party can send the visitor
+back to is its own.
+[`App\Http\Middleware\StartSession`](../../app/Http/Middleware/StartSession.php) records the
+session's URL only for a page the visitor is on. Its check of the response is what keeps a client
+without Fetch Metadata from recording an image, a stylesheet, the manifest or a JSON poll. What it
+cannot tell apart is an HTML fragment (the Classic timeline's rows and replies): those are 2xx `text/html`, and stay out only because their scripts send
 `X-Requested-With`; a fragment endpoint fetched without it would be recorded for such a client.
 
 It is swapped in by container binding (`AppServiceProvider`), not by replacing the class in the `web`
