@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\SeedsSourceMembers;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
 
@@ -192,6 +193,46 @@ class UpgradeRunnerSqlTest extends UpgradeSqlTestCase
 
         // --force-restart clears the state, so the same command starts over cleanly.
         $this->assertTrue($runner->run(new RunOptions(forceRestart: true)));
+    }
+
+    /**
+     * @param  callable(): void  $tamper
+     * @param  list<UpgradeStep>  $steps
+     */
+    #[DataProvider('blockedStates')]
+    public function test_a_blocked_run_puts_its_reason_in_the_json_errors(callable $tamper, array $steps, string $fragment): void
+    {
+        $this->seedGraph();
+        $this->assertFalse($this->runner([new FriendshipUpgrade, $this->brokenStep()])->run(new RunOptions));
+        $tamper();
+        $runner = $this->runner($steps);
+        $this->app->instance(UpgradeRunner::class, $runner);
+        $reason = $runner->resumeVerdict()->reason;
+        $this->assertStringContainsString($fragment, (string) $reason);
+
+        foreach ([['--json' => true], ['--json' => true, '--dry-run' => true]] as $parameters) {
+            $report = $this->jsonReport($parameters, expectFailure: true);
+
+            $this->assertSame('blocked', $report['outcome']);
+            $this->assertSame([$reason], $report['errors']);
+            $this->assertSame([], $report['steps']);
+        }
+
+        $this->assertSame(1, Artisan::call('openpne:upgrade-from-3'));
+        $this->assertStringContainsString("ERROR {$reason}", Artisan::output());
+        $this->assertDatabaseCount('friend_requests', 0);
+    }
+
+    /** @return iterable<string, array{callable(): void, list<UpgradeStep>, string}> */
+    public static function blockedStates(): iterable
+    {
+        $relation = [new FriendshipUpgrade, new FriendRequestUpgrade, new MemberBlockUpgrade];
+        $marker = fn () => UpgradeState::query()->where('step_key', UpgradeRunner::EPOCH_KEY);
+
+        yield 'no marker' => [fn () => $marker()->delete(), $relation, 'no naming-epoch marker'];
+        yield 'another epoch' => [fn () => $marker()->update(['metadata' => json_encode(['epoch' => UpgradeRunner::NAMING_EPOCH - 1])]), $relation, 'naming epoch 4'];
+        yield 'unreadable manifest' => [fn () => $marker()->update(['metadata' => json_encode(['epoch' => UpgradeRunner::NAMING_EPOCH, 'manifest' => ['format' => 2]])]), $relation, 'cannot read'];
+        yield 'another set of steps' => [fn () => null, [new FriendRequestUpgrade, new FriendshipUpgrade, new BrokenMemberBlockUpgrade], '`FriendRequestUpgrade` (added)'];
     }
 
     public function test_the_command_runs_the_runner_on_mysql(): void

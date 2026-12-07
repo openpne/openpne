@@ -138,7 +138,7 @@ home, what a joined community opens and the home notice: "What the upgrade chang
 
 | Line | Meaning |
 |---|---|
-| `ERROR …` | The source cannot be migrated as it is; nothing is written. Exit code 1. |
+| `ERROR …` | The source cannot be migrated as it is, or the upgrade records are ones this version cannot resume; nothing is written. Exit code 1. |
 | `WARN …` | Never stops the run; the code says what happened to the row (the table below). Exit code 0 on its own. |
 | `ENV_HINT KEY=value` | A line to put in `.env` to keep an OpenPNE 3 setting the database does not carry. |
 | `Aborted: …` | Why nothing ran: a failed preflight, or upgrade records this version cannot resume. Exit code 1. |
