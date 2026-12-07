@@ -236,3 +236,37 @@ test('an answer that is not JSON raises the shared error dialog', async () => {
     expect(http.raised).toEqual([422]);
     expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+test('the token is gone before the back/forward cache takes its copy of the page', async () => {
+    await confirmAndIssue(false);
+
+    // Outside act(): React would otherwise render on its own schedule, after the copy is taken.
+    window.dispatchEvent(Object.assign(new Event('pagehide'), { persisted: true }));
+
+    expect(screen.queryByText('3|minted')).toBeNull();
+});
+
+test('a signed-out answer goes to the login page', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    answer = { status: 401, body: { message: 'Unauthenticated.' } };
+    await confirmAndIssue(false);
+
+    expect(assign).toHaveBeenCalledWith('/login');
+});
+
+test('a 422 that is not about the identity check raises the shared error dialog, not the check again', async () => {
+    answer = { status: 422, body: { message: 'x', errors: { read_only: ['The read only field must be true or false.'] } } };
+    await confirmAndIssue(false);
+
+    expect(http.raised).toEqual([422]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('a send that never reached the server raises the shared error dialog', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
+    await confirmAndIssue(false);
+
+    expect(http.raised).toEqual([0]);
+    expect(screen.queryByText('Your new access token')).toBeNull();
+});

@@ -264,6 +264,7 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
             });
         } catch {
             setSending(false);
+            raiseHttpFailure(0);
 
             return;
         }

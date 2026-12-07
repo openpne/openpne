@@ -143,7 +143,10 @@ class AiAccountClassicTest extends TestCase
         $this->get($page)->assertSee('action="'.$check.'"', false)->assertDontSee('name="reauth_grant"', false);
 
         $grant = $this->grantFor($owner, ReauthPurpose::AiToken, null, (string) $aiAccount->getKey());
-        $this->get($page)->assertSee('name="reauth_grant" value="'.$grant.'"', false)->assertDontSee('action="'.$check.'"', false);
+        // Posts once: a double click's second post would win the browser's tab and only meet the spent grant.
+        $vite = $this->recordViteEntries();
+        $this->get($page)->assertSee('name="reauth_grant" value="'.$grant.'" data-reauth-once', false)->assertDontSee('action="'.$check.'"', false);
+        $this->assertContains('resources/js/reauth-submit-once-classic.ts', $vite->entries);
 
         // Drawn by the save itself: a redirect would have to carry the token through the session.
         $vite = $this->recordViteEntries();

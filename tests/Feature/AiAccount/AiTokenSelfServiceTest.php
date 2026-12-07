@@ -248,6 +248,19 @@ class AiTokenSelfServiceTest extends TestCase
         $this->assertSame(0, $other->tokens()->count());
     }
 
+    public function test_a_page_from_before_json_is_reloaded_rather_than_handed_a_token_it_cannot_show(): void
+    {
+        [$owner, $aiAccount] = $this->ownerWithAccount();
+        $grant = $this->grant($owner, $aiAccount);
+
+        $this->actingAs($owner)->withHeaders(['X-Inertia' => 'true'])->post($this->tokensUrl($aiAccount), ['reauth_grant' => $grant])
+            ->assertConflict()
+            ->assertHeader('X-Inertia-Location', route('member.config.ai.show', ['member' => $aiAccount->getKey()]));
+
+        $this->assertSame(0, PersonalAccessToken::count());
+        $this->assertNull(ReauthGrant::findOrFail($grant)->used_at);
+    }
+
     public function test_minting_is_serialised_per_session(): void
     {
         $this->assertNotNull(Route::getRoutes()->getByName('member.config.ai.tokens.store')->locksFor());

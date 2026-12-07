@@ -184,9 +184,10 @@
             @endif
         </div>
         @if ($tokenGrant !== null)
+            @vite('resources/js/reauth-submit-once-classic.ts')
             <form method="POST" action="{{ route('member.config.ai.tokens.store', ['member' => $aiAccount->getKey()]) }}">
                 @csrf
-                <input type="hidden" name="reauth_grant" value="{{ $tokenGrant->id }}">
+                <input type="hidden" name="reauth_grant" value="{{ $tokenGrant->id }}" data-reauth-once>
                 <table>
                     <tr>
                         <th><label for="ai_token_read_only">{{ __('Read-only: it can read but not post') }}</label></th>
