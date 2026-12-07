@@ -326,8 +326,8 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
             router.post(`/member/config/ai/${account.id}/tokens/${id}/delete`, {}, {
                 preserveScroll: true,
                 onStart: () => setRevoking(id),
-                // Its "put it in now" would otherwise stand over a token that may be the one just revoked.
-                onSuccess: () => setIssued(null),
+                // A Sanctum plain-text token starts with its row's id.
+                onSuccess: () => setIssued((shown) => (shown?.startsWith(`${id}|`) ? null : shown)),
                 onFinish: () => setRevoking(null),
             });
         }

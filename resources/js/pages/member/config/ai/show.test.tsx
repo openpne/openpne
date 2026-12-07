@@ -218,15 +218,21 @@ test('any other answer raises the shared error dialog and shows nothing', async 
     expect(inertia.replaced).toEqual([]);
 });
 
-test('revoking takes the just-issued token off the page', async () => {
+test('revoking the just-issued token takes it off the page, and revoking another leaves it', async () => {
+    const revokeListed = async () => {
+        await act(async () => {
+            fireEvent.click(screen.getAllByRole('button', { name: 'Revoke' })[0]!);
+        });
+    };
     await confirmAndIssue(false);
+    await revokeListed();
     expect(screen.getByText('3|minted')).toBeTruthy();
+    cleanup();
 
-    await act(async () => {
-        fireEvent.click(screen.getAllByRole('button', { name: 'Revoke' })[0]!);
-    });
-
-    expect(screen.queryByText('3|minted')).toBeNull();
+    answer = { status: 201, body: { token: `${token.id}|minted`, status: 'Access token issued.' } };
+    await confirmAndIssue(false);
+    await revokeListed();
+    expect(screen.queryByText(`${token.id}|minted`)).toBeNull();
 });
 
 test('an answer that is not JSON raises the shared error dialog', async () => {

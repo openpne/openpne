@@ -244,7 +244,7 @@ class AiAccountController extends Controller
         SelfIntroductionField $selfIntroductionField,
     ): Response {
         Gate::authorize('manageAiAccount', $member);
-        // A Modern page loaded before the switch to JSON posts through Inertia, which could not show the token.
+        // Only a page older than the one that asks for JSON posts through Inertia, and it could not show the token.
         if ($request->hasHeader('X-Inertia')) {
             return Inertia::location(route('member.config.ai.show', ['member' => $member->getKey()]));
         }
