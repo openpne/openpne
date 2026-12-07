@@ -158,6 +158,7 @@ class MemberPasskeyManagementTest extends TestCase
 
     public function test_the_check_answers_options_bound_to_its_grant(): void
     {
+        $this->freezeSecond();
         $member = Member::factory()->create();
 
         $reply = $this->logInMember($member)

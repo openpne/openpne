@@ -41,6 +41,7 @@ class MemberMfaSetupTest extends TestCase
 
     public function test_the_check_starts_a_set_up_and_answers_its_secret_once(): void
     {
+        $this->freezeSecond();
         $member = Member::factory()->create();
 
         $reply = $this->start($member)
