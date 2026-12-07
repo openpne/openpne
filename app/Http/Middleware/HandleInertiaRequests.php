@@ -20,6 +20,7 @@ use Filament\Facades\Filament;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Middleware;
+use Inertia\Support\SessionKey;
 use Symfony\Component\HttpFoundation\Response;
 
 class HandleInertiaRequests extends Middleware
@@ -30,6 +31,20 @@ class HandleInertiaRequests extends Middleware
     {
         // Not through parent::handle(): its asset-version branch swaps in its own location response, which drops Vary.
         return ClassicOnlyHandoff::for($request) ?? parent::handle($request, $next);
+    }
+
+    /**
+     * Page flash a stale-version visit pulled is not put back, so it never lands in the stored session:
+     * a shown-once value rides on it and must be drawn again from what the session keeps (docs/internals/security.md, "Member two-factor authentication").
+     */
+    public function onVersionChange(Request $request, Response $response): Response
+    {
+        $response = parent::onVersionChange($request, $response);
+        if ($request->hasSession()) {
+            $request->session()->forget(SessionKey::FLASH_DATA);
+        }
+
+        return $response;
     }
 
     /**
