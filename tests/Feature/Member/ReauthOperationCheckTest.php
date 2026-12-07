@@ -186,7 +186,7 @@ class ReauthOperationCheckTest extends TestCase
     }
 
     /**
-     * The Action answers a gone target with the same 404, so only the wrong password and the code count show the request stopped first.
+     * The operation answers a gone target with the same 404, so only the wrong password and the code count show the request stopped first.
      *
      * @param  \Closure(self, Member): array{string, string}  $make
      */
