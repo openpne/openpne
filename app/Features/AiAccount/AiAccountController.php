@@ -143,7 +143,8 @@ class AiAccountController extends Controller
             'groupsOn' => $groupsOn,
             'joined' => $joined,
             'pending' => $pending,
-            'browse' => $groupsOn ? $searchGroups($keyword) : null,
+            // Named, so a page the token POST draws does not page through the POST's address.
+            'browse' => $groupsOn ? $searchGroups($keyword)->withPath(route('member.config.ai.show', ['member' => $member->getKey()])) : null,
             'tokens' => AiAccountSerializer::tokens($member),
             'selfIntroduction' => AiAccountSerializer::selfIntroduction($member, $selfIntroductionField(), $lang),
         ];
@@ -230,8 +231,9 @@ class AiAccountController extends Controller
     }
 
     /**
-     * The raw token travels only in this answer, never through the session (docs/internals/security.md,
-     * "AI account access tokens"); every other outcome is a message, which a script reads after a reload.
+     * The raw token goes out in this answer, never through the session (docs/internals/security.md,
+     * "AI account access tokens"); a script's answer carries its message too, since a flash can be
+     * spent by another request before the page reads it.
      */
     public function storeToken(
         IssueAiTokenRequest $request,
@@ -272,9 +274,7 @@ class AiAccountController extends Controller
         ]);
 
         if ($request->expectsJson()) {
-            $request->session()->flash('status', __('Access token issued.'));
-
-            return response()->json(['token' => $token->plainTextToken], 201);
+            return response()->json(['token' => $token->plainTextToken, 'status' => __('Access token issued.')], 201);
         }
 
         $request->session()->now('status', __('Access token issued.'));
@@ -286,9 +286,7 @@ class AiAccountController extends Controller
     private function tokenRefused(Request $request, Member $member, string $key, string $message): Response
     {
         if ($request->expectsJson()) {
-            $request->session()->flash($key, $message);
-
-            return response()->json([], 409);
+            return response()->json([$key => $message], 409);
         }
 
         return $this->accountRedirect($member)->with($key, $message);

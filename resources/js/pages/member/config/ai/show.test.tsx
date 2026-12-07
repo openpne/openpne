@@ -18,6 +18,7 @@ const inertia = vi.hoisted(() => ({
     sent: [] as Sent[],
     routed: [] as string[],
     reloaded: [] as unknown[],
+    replaced: [] as [string, unknown][],
 }));
 const http = vi.hoisted(() => ({ raised: [] as number[] }));
 
@@ -42,6 +43,9 @@ vi.mock('@inertiajs/react', async () => {
             get: () => {},
             reload: (options: unknown) => {
                 inertia.reloaded.push(options);
+            },
+            replaceProp: (name: string, value: unknown) => {
+                inertia.replaced.push([name, value]);
             },
         },
         useForm: <T extends Record<string, unknown>>(initial: T) => {
@@ -76,15 +80,16 @@ interface Posted {
     headers: Record<string, string>;
 }
 let posted: Posted[] = [];
-let answer: { status: number; body: unknown } = { status: 201, body: { token: '3|minted' } };
+let answer: { status: number; body: unknown } = { status: 201, body: { token: '3|minted', status: 'Access token issued.' } };
 
 beforeEach(() => {
     inertia.sent = [];
     inertia.routed = [];
     inertia.reloaded = [];
+    inertia.replaced = [];
     http.raised = [];
     posted = [];
-    answer = { status: 201, body: { token: '3|minted' } };
+    answer = { status: 201, body: { token: '3|minted', status: 'Access token issued.' } };
     vi.stubGlobal(
         'fetch',
         vi.fn((url: string, init: RequestInit) => {
@@ -150,11 +155,12 @@ test('issuing checks identity for this account, then sends the grant with the re
     expect(inertia.sent).toEqual([]);
 });
 
-test('the minted token is shown from the answer, and the list and message are fetched without it', async () => {
+test('the minted token and its message come from the answer, and only the list is fetched again', async () => {
     await confirmAndIssue(false);
 
     expect(screen.getByText('3|minted')).toBeTruthy();
-    expect(inertia.reloaded).toEqual([{ only: ['tokens', 'flash'] }]);
+    expect(inertia.replaced).toEqual([['flash', { status: 'Access token issued.', error: null }]]);
+    expect(inertia.reloaded).toEqual([{ only: ['tokens'] }]);
     expect(screen.queryByText('Read-only: it can read but not post')).toBeNull();
     expect(screen.getByRole('button', { name: 'Issue a token' })).toBeTruthy();
 });
@@ -169,12 +175,20 @@ test('the token is wiped from a page the back/forward cache keeps', async () => 
     expect(screen.queryByText('3|minted')).toBeNull();
 });
 
-test('a refused save shows no token and reloads for its message', async () => {
-    answer = { status: 409, body: [] };
+test('a refused save shows no token, and its message comes from the answer, not a later request', async () => {
+    answer = { status: 409, body: { status: 'A token was already issued with this identity check.' } };
     await confirmAndIssue(false);
 
     expect(screen.queryByText('Your new access token')).toBeNull();
-    expect(inertia.reloaded).toEqual([{ only: ['tokens', 'flash'] }]);
+    expect(inertia.replaced).toEqual([['flash', { status: 'A token was already issued with this identity check.', error: null }]]);
+    expect(inertia.reloaded).toEqual([{ only: ['tokens'] }]);
+});
+
+test('a save the account refuses shows its reason as an error', async () => {
+    answer = { status: 409, body: { error: 'This AI account cannot be given a token right now.' } };
+    await confirmAndIssue(false);
+
+    expect(inertia.replaced).toEqual([['flash', { status: null, error: 'This AI account cannot be given a token right now.' }]]);
 });
 
 test('a lapsed grant reopens the identity check with its notice and resends after it', async () => {
@@ -198,4 +212,5 @@ test('any other answer raises the shared error dialog and shows nothing', async 
     expect(http.raised).toEqual([500]);
     expect(screen.queryByText('Your new access token')).toBeNull();
     expect(inertia.reloaded).toEqual([]);
+    expect(inertia.replaced).toEqual([]);
 });

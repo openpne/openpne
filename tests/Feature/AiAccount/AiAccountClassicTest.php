@@ -8,6 +8,7 @@ use App\Auth\Reauth\ReauthPurpose;
 use App\Compat\RouteParityRegistry;
 use App\Features\Group\GroupMembership;
 use App\Features\Group\JoinPolicy;
+use App\Features\Group\Queries\SearchGroups;
 use App\Models\Group;
 use App\Models\Member;
 use App\Models\MemberProfile;
@@ -168,6 +169,20 @@ class AiAccountClassicTest extends TestCase
         $this->logInMember($owner)->post("/member/config/ai/{$aiAccount->getKey()}/tokens/{$token->getKey()}/delete")
             ->assertRedirect($page);
         $this->assertSame(0, $aiAccount->tokens()->count());
+    }
+
+    public function test_the_page_a_mint_draws_pages_its_groups_through_the_account_page(): void
+    {
+        $owner = Member::factory()->create();
+        $aiAccount = Member::factory()->aiAccount($owner)->create();
+        Group::factory()->count(SearchGroups::PER_PAGE + 1)->create();
+        $this->logInMember($owner);
+        $grant = $this->grantFor($owner, ReauthPurpose::AiToken, null, (string) $aiAccount->getKey());
+
+        $this->post("/member/config/ai/{$aiAccount->getKey()}/tokens", ['reauth_grant' => $grant])
+            ->assertOk()
+            ->assertSee(e(route('member.config.ai.show', ['member' => $aiAccount->getKey(), 'page' => 2])), false)
+            ->assertDontSee('/tokens?page=', false);
     }
 
     public function test_the_identity_box_carries_the_edit_forms_and_saves_them(): void

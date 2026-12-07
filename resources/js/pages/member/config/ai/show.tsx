@@ -292,14 +292,15 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
 
             return;
         }
-        if (response.status === 201) {
-            setIssued(((await response.json()) as { token: string }).token);
+        const answer = (await response.json()) as { token?: string; status?: string; error?: string };
+        if (answer.token !== undefined) {
+            setIssued(answer.token);
         }
         setGrant(null);
         setFormShown(false);
         setReadOnly(false);
-        // Either answer left its message in the session for this reload, which also lists a new token.
-        router.reload({ only: ['tokens', 'flash'] });
+        router.replaceProp('flash', { status: answer.status ?? null, error: answer.error ?? null });
+        router.reload({ only: ['tokens'] });
     };
 
     const issue = () => {

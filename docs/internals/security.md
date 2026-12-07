@@ -351,10 +351,10 @@ Issuing an AI account's MCP token ([mcp.md](mcp.md)) spends a grant whose subjec
 ([Grants](#grants)); revoking one asks for nothing, since it only takes access away. Approving an OAuth
 consent spends a grant whose subject is the consent request ([mcp.md](mcp.md), "Signing in from a
 client"): an OAuth grant is a credential like a minted token, and a signed-in session alone does not
-make one. The raw token travels only in the answer to the issuing POST, which no cache stores: Modern
-asks for it as JSON and holds it in the page's state, and Classic draws the page in that answer
-instead of redirecting. A session is saved to its store, and Inertia's page props to the browser's
-history, so neither carries it. A password change or
+make one. The raw token goes out in the answer that mints it, which is sent `no-store`: Modern asks
+for it as JSON and holds it in the page's state, and Classic draws the page in that answer instead
+of redirecting. Neither the session nor Inertia's page props carry it, since the one is saved to its
+store and the other to the browser's history. A password change or
 reset ends every OAuth grant of the member in the transaction that writes the new password
 ([`ChangeMemberPassword`](../../app/Features/Member/Actions/ChangeMemberPassword.php)), which also
 ends the member's other sessions.

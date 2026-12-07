@@ -91,7 +91,8 @@ class AiTokenSelfServiceTest extends TestCase
 
         $plainText = (string) $this->actingAs($owner)->postJson($this->tokensUrl($aiAccount), ['reauth_grant' => $this->grant($owner, $aiAccount)])
             ->assertCreated()
-            ->assertSessionHas('status', __('Access token issued.'))
+            ->assertJsonPath('status', __('Access token issued.'))
+            ->assertSessionMissing('status')
             ->json('token');
 
         $minted = PersonalAccessToken::sole();
@@ -102,7 +103,7 @@ class AiTokenSelfServiceTest extends TestCase
         $page = $this->actingAs($owner)->get("/member/config/ai/{$aiAccount->getKey()}")
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->has('tokens.tokens', 1)->where('tokens.tokens.0.readOnly', false)->missing('tokens.newToken')
-                ->where('flash.status', __('Access token issued.')));
+                ->where('flash.status', null));
         $this->assertStringNotContainsString(self::secret($plainText), (string) $page->getContent());
     }
 
@@ -204,11 +205,15 @@ class AiTokenSelfServiceTest extends TestCase
         $secret = self::secret((string) $this->actingAs($owner)->postJson($this->tokensUrl($aiAccount), $form)->assertCreated()->json('token'));
         $already = __('A token was already issued with this identity check. If it was not shown to you, revoke it and issue a new one.');
 
+        // The page shows what the answer says: a flash would be spent by whichever request came next.
         $resent = $this->actingAs($owner)->postJson($this->tokensUrl($aiAccount), $form)
             ->assertConflict()
-            ->assertExactJson([])
-            ->assertSessionHas('status', $already);
+            ->assertExactJson(['status' => $already])
+            ->assertSessionMissing('status');
         $this->assertStringNotContainsString($secret, (string) $resent->getContent());
+        $this->actingAs($owner)->getJson('/unread-counts')->assertOk();
+        $this->actingAs($owner)->get("/member/config/ai/{$aiAccount->getKey()}")
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('flash.status', null));
         $this->actingAs($owner)->post($this->tokensUrl($aiAccount), $form)
             ->assertRedirect(route('member.config.ai.show', ['member' => $aiAccount->getKey()]))
             ->assertSessionHas('status', $already);
@@ -373,7 +378,8 @@ class AiTokenSelfServiceTest extends TestCase
             ->assertSessionHas('error', __('This AI account cannot be given a token right now.'));
         $this->postJson($this->tokensUrl($aiAccount), ['reauth_grant' => $grant])
             ->assertConflict()
-            ->assertSessionHas('error', __('This AI account cannot be given a token right now.'));
+            ->assertExactJson(['error' => __('This AI account cannot be given a token right now.')])
+            ->assertSessionMissing('error');
 
         $this->assertSame(0, PersonalAccessToken::count());
         $this->assertNull(ReauthGrant::findOrFail($grant)->used_at);
