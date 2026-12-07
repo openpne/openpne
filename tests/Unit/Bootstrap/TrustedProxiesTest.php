@@ -97,11 +97,11 @@ final class TrustedProxiesTest extends TestCase
     #[PreserveGlobalState(false)]
     public function test_an_empty_setting_trusts_none_whatever_the_host_is(string $host, array $server, array $globals): void
     {
+        $this->envFile('TRUSTED_PROXIES=');
+        $app = $this->app();
         foreach ($globals as $name => $value) {
             $_ENV[$name] = $_SERVER[$name] = $value;
         }
-        $this->envFile('TRUSTED_PROXIES=');
-        $app = $this->app();
 
         $this->assertSame('10.0.0.1', $this->send($app, '10.0.0.1', ['HTTP_HOST' => $host] + $server)->ip());
 
