@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Paged by the `(created_at, id)` keyset, written out rather than as a row constructor
- * (`docs/internals/direct-messages.md`, "Ordering and paging"). No per-row authorization:
+ * (docs/internals/ordering.md, "Keyset and offset"). No per-row authorization:
  * `ConversationScope` already answered who may see each row, so the cost does not grow with the page.
  */
 class ConversationMessages

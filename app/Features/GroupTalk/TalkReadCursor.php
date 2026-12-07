@@ -58,8 +58,6 @@ final class TalkReadCursor
     }
 
     /**
-     * Written out rather than as SQL's row constructor, which SQLite does not support.
-     *
      * @param  Builder  $membership  the membership query to narrow
      */
     private static function whereBehind(Builder $membership, CarbonImmutable $at, int $messageId): Builder

@@ -33,7 +33,7 @@ class AppointSubAdmin
                 throw new GroupActionException(GroupActionFailure::TargetNotPlainMember);
             }
 
-            // A nominee's role is frozen while the transfer stands (docs/internals/group-boards.md,
+            // A pending-admin nominee is not appointed while the transfer stands (docs/internals/group-boards.md,
             // "The group row is the lock").
             if ((int) $locked->pending_admin_member_id === (int) $target->getKey()) {
                 throw new GroupActionException(GroupActionFailure::TargetIsPendingAdmin);

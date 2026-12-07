@@ -14,10 +14,10 @@ use App\Models\LinkCard;
 use Illuminate\Http\Response;
 
 /**
- * Authorised through the post the URL names, re-deriving every condition from current data on each
- * request because each is something a URL can outlive (docs/internals/link-cards.md). Every refusal
- * is a 404, a 403 would confirm that a card exists on a post the asker cannot see; only a processor
- * outage, reached after every gate, answers otherwise.
+ * Authorised through the post the URL names, every condition re-derived on each request since a URL
+ * can outlive any of them (docs/internals/link-cards.md, "Serving the picture: the URL names the post").
+ * Every refusal is a 404, as a 403 would confirm a card on a post the asker cannot see; only a
+ * processor outage, reached after every gate, answers otherwise.
  */
 class LinkCardImageController extends Controller
 {

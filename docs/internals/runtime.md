@@ -88,9 +88,8 @@ database that already mixed them needs a re-import, not a conversion.
 
 The app almost always runs behind a reverse proxy. `TRUSTED_PROXIES` (a proxy IP/CIDR list or `*`,
 empty = trust none; `*` trusts whatever connects, but only that one hop, so a chain of proxies must
-be listed) makes `$request->ip()` and the HTTPS check read `X-Forwarded-For`/`-Proto`
-([`bootstrap/app.php`](../../bootstrap/app.php),
-[`config/trustedproxy.php`](../../config/trustedproxy.php)).
+be listed) makes `$request->ip()` and the HTTPS check read the `X-Forwarded-*` headers
+[`bootstrap/app.php`](../../bootstrap/app.php) trusts ([`config/trustedproxy.php`](../../config/trustedproxy.php)).
 
 Why this matters, not just hardening:
 

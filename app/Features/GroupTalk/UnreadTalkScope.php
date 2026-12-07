@@ -21,8 +21,8 @@ final class UnreadTalkScope
     {
         return $messages
             ->whereColumn('group_messages.group_id', "{$membershipTable}.group_id")
-            // Strictly after the cursor tuple, written out rather than as a row constructor: SQLite
-            // has none, and `created_at` alone cannot separate two messages written in one second.
+            // Strictly after the cursor tuple: `created_at` alone cannot separate two messages written
+            // in one second.
             ->where(fn (Builder $after) => $after
                 ->whereColumn('group_messages.created_at', '>', "{$membershipTable}.talk_read_at")
                 ->orWhere(fn (Builder $tie) => $tie

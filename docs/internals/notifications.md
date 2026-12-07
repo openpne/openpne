@@ -126,7 +126,7 @@ A notification's `via($notifiable)` decides channels through
 Account-security and transactional mails (password reset, email change, registration-complete,
 the withdrawal receipt + admin notice, and the takeover-detection alerts — password changed,
 two-factor enabled/disabled, …) are not catalog kinds and are never member-gated — they are
-`['mail']` only and always sent. An AI account's withdrawal mails nobody — it has no address for a
+`['mail']` only. An AI account's withdrawal mails nobody — it has no address for a
 receipt, and the operator notice is about the membership, which it was never part of. The
 two-factor-disabled alert fires only for the removal of a *live* factor, so cancelling a pending
 set-up sends nothing.

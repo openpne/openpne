@@ -43,7 +43,6 @@ class MarkConversationRead
             ->whereHas('directMessage', function (Builder $message) use ($counterpart, $at, $id): void {
                 ConversationScope::inbound($message, $counterpart);
 
-                // Written out rather than as a row constructor, which SQLite has no support for.
                 $message->where(fn (Builder $upTo) => $upTo
                     ->where('created_at', '<', $at)
                     ->orWhere(fn (Builder $tie) => $tie

@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  * Groups talked in during the window: one message is enough, since the score ranks rooms rather
  * than admitting them. Nothing about a message is stored, which lets the page re-resolve the stretch
  * live through {@see TalkSampleDigest} and is why this section may feature a group again
- * (docs/internals/home-issues.md, "Frozen stats are provenance").
+ * (docs/internals/home-issues.md, "Rendering").
  */
 final class TalkBurstCandidates
 {

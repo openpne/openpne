@@ -10,9 +10,9 @@ use GuzzleHttp\Psr7\UriResolver;
 
 /**
  * Two spellings of one page share a card and two different pages never collide, which decides what
- * is normalised and what is kept in full, the query included (docs/internals/link-cards.md). Ports
- * are restricted to the 80 and 443 `SafeHttpFetcher` dials, since a card minted for a port it
- * refuses could never be filled in.
+ * is normalised and what is kept in full, the query included (docs/internals/link-cards.md, "What
+ * normalisation may and may not do"). Ports are restricted to the 80 and 443 `SafeHttpFetcher` dials,
+ * since a card minted for a port it refuses could never be filled in.
  */
 final class LinkUrl
 {

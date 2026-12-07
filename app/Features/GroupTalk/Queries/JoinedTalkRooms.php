@@ -16,8 +16,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * The order is decided in SQL before the page is cut: paging the groups first and then reading their
  * newest messages sorts the page rather than the membership. The newest tuple rides along as two
- * correlated subselects because reading it in one needs a row constructor or a lateral join, and
- * SQLite has neither.
+ * correlated subselects because a subselect in the select list returns one column, and SQLite has no
+ * lateral join.
  */
 class JoinedTalkRooms
 {

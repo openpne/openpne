@@ -8,10 +8,8 @@ use App\Services\SnsSettingService;
 use App\Support\SnsSettingKey;
 
 /**
- * One question asked from four places, and all four have to agree or the switch does not mean what
- * it says: the read path (refetch no due card), the sync job (queue no fetch), the fetch job (make no
- * request, even if already queued), and the renderer (show no card fetched earlier). Read through one
- * method so a later change cannot reach only some of them.
+ * Every reader of the switch has to agree or it does not mean what it says (docs/internals/link-cards.md,
+ * "The setting"). Read through one method so a later change cannot reach only some of them.
  */
 final class LinkCardSettings
 {

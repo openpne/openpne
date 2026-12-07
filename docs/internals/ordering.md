@@ -43,7 +43,9 @@ A **stream** — newest first, growing while it is read, consumed by scrolling �
 client names the row it has and asks for what lies beyond it, so a row posted meanwhile shifts nothing.
 An **archive** — a list a reader jumps into by page number — pages by OFFSET.
 
-The keyset comparison is written out, SQLite having no row-value comparison, and a stream writes it
+The keyset comparison is written out because MySQL 8.4 plans a row constructor behind an equality
+prefix (a list scoped to one parent) as a filter over that prefix rather than a range from the cursor,
+and a stream writes it
 as `t <= ? AND (t < ? OR id < ?)`: SQLite cannot see that the two bound times are equal, so the
 familiar `t < ? OR (t = ? AND id < ?)` becomes an index scan whose cost grows with the depth of the
 page (16 ms for a page 190k rows into the list), while the leading range keeps every page at a few
