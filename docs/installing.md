@@ -67,7 +67,9 @@ value before the site first meets such a picture: one refused under a lower valu
 with `php artisan openpne:image-cache warm --retry-failed`, the site's icons with `rebuild`. The
 packages above build PHP against the system's libgd, which takes that memory outside `memory_limit`,
 so the limit does not stop it: the web lines of `openpne:check` state how large a PHP process grows
-instead, and the server needs room for it.
+instead, and the server needs room for it. With PHP's bundled GD, a command that draws pictures,
+such as `openpne:image-cache`, can need a larger `memory_limit` than the command line's, and
+`openpne:check` states the `php -d memory_limit=` to run it with.
 
 ## The site user and its directory
 
