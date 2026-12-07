@@ -263,9 +263,9 @@ transaction.
   as the success it was while a live link to the same address stands; a password change says the
   password was changed, without comparing the one sent, which would answer password guesses without
   a check; a token issue says one was issued, since the token it minted is not kept to show again
-  ([AI account access tokens](#ai-account-access-tokens)). The password change, set-up confirm and
-  passkey registration routes take one request per session at a time, so a second press reads the
-  session the first one left. The check by password or code does not
+  ([AI account access tokens](#ai-account-access-tokens)). The password change, token issue, set-up
+  confirm and passkey registration routes take one request per session at a time, so a second press
+  reads the session the first one left. The check by password or code does not
   (the passkey ceremony keeps its block): it moves the session to a new id, and a second check
   waiting on the first would load the deleted one. A withdrawal starts once per member, checked under the member lock before the
   claim: a save carrying a grant after that signs out and says it is under way, and the identity

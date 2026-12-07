@@ -273,26 +273,25 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
 
             return;
         }
-        if (response.status === 422) {
-            const { errors } = (await response.json()) as { errors?: Record<string, string[]> };
-            const notice = errors?.reauth?.[0];
-            if (notice === undefined) {
-                raiseHttpFailure(response.status);
-
-                return;
-            }
+        const answer = (await response.json().catch(() => null)) as {
+            token?: string;
+            status?: string;
+            error?: string;
+            errors?: Record<string, string[]>;
+        } | null;
+        const notice = response.status === 422 ? answer?.errors?.reauth?.[0] : undefined;
+        if (notice !== undefined) {
             setGrant(null);
             resend.current = true;
             setDialog({ open: true, notice });
 
             return;
         }
-        if (response.status !== 201 && response.status !== 409) {
+        if ((response.status !== 201 && response.status !== 409) || answer === null) {
             raiseHttpFailure(response.status);
 
             return;
         }
-        const answer = (await response.json()) as { token?: string; status?: string; error?: string };
         if (answer.token !== undefined) {
             setIssued(answer.token);
         }
@@ -326,6 +325,8 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
             router.post(`/member/config/ai/${account.id}/tokens/${id}/delete`, {}, {
                 preserveScroll: true,
                 onStart: () => setRevoking(id),
+                // Its "put it in now" would otherwise stand over a token that may be the one just revoked.
+                onSuccess: () => setIssued(null),
                 onFinish: () => setRevoking(null),
             });
         }

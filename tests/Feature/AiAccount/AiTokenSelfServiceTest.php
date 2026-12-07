@@ -124,7 +124,7 @@ class AiTokenSelfServiceTest extends TestCase
     #[DataProvider('transports')]
     public function test_the_saved_session_never_holds_the_minted_token(bool $json): void
     {
-        config(['session.driver' => 'database'] + ($json ? [] : ['openpne.surface_mode' => 'classic_only']));
+        config(['session.driver' => 'database']);
         $this->app->forgetInstance('session.store');
         $this->app['session']->forgetDrivers();
         [$owner, $aiAccount] = $this->ownerWithAccount();
@@ -145,9 +145,6 @@ class AiTokenSelfServiceTest extends TestCase
     #[DataProvider('transports')]
     public function test_no_cache_stores_the_answer_to_a_mint(bool $json): void
     {
-        if (! $json) {
-            config(['openpne.surface_mode' => 'classic_only']);
-        }
         [$owner, $aiAccount] = $this->ownerWithAccount();
         $form = ['reauth_grant' => $this->grant($owner, $aiAccount)];
 
@@ -249,6 +246,11 @@ class AiTokenSelfServiceTest extends TestCase
             ->assertSessionMissing('status');
 
         $this->assertSame(0, $other->tokens()->count());
+    }
+
+    public function test_minting_is_serialised_per_session(): void
+    {
+        $this->assertNotNull(Route::getRoutes()->getByName('member.config.ai.tokens.store')->locksFor());
     }
 
     public function test_a_read_only_token_carries_only_the_read_ability(): void

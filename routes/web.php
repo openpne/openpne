@@ -658,7 +658,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             // unit is the endpoint's kill switch, and revoking a token has to keep working while it
             // is off.
             Route::post('/member/config/ai/{member}/tokens', 'storeToken')
-                ->whereNumber('member')->middleware(['throttle:ai-manage', NoStore::class])->name('member.config.ai.tokens.store');
+                ->whereNumber('member')->middleware(['throttle:ai-manage', NoStore::class])
+                // One at a time per session, so the first press's save cannot overwrite the second's message.
+                ->block()->name('member.config.ai.tokens.store');
             Route::post('/member/config/ai/{member}/tokens/{token}/delete', 'destroyToken')
                 ->whereNumber(['member', 'token'])->middleware('throttle:ai-manage')->name('member.config.ai.tokens.destroy');
             // The AI's membership is its own: it survives the owner leaving the same group and is given

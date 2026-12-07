@@ -17,7 +17,6 @@ export function dismissHttpFailure(): void {
     emit();
 }
 
-/** For a reply that did not come through Inertia's router, such as a `fetch`. */
 export function raiseHttpFailure(status: number): void {
     current = { status };
     emit();

@@ -37,8 +37,9 @@ vi.mock('@inertiajs/react', async () => {
         Link: ({ href, children }: { href: string; children?: ReactNode }) => <a href={href}>{children}</a>,
         Head: () => null,
         router: {
-            post: (url: string) => {
+            post: (url: string, _data: unknown, options: { onSuccess?: () => void } = {}) => {
                 inertia.routed.push(url);
+                options.onSuccess?.();
             },
             get: () => {},
             reload: (options: unknown) => {
@@ -95,7 +96,9 @@ beforeEach(() => {
         vi.fn((url: string, init: RequestInit) => {
             posted.push({ url, body: JSON.parse(String(init.body)) as Record<string, unknown>, headers: init.headers as Record<string, string> });
 
-            return Promise.resolve(new Response(JSON.stringify(answer.body), { status: answer.status }));
+            const body = typeof answer.body === 'string' ? answer.body : JSON.stringify(answer.body);
+
+            return Promise.resolve(new Response(body, { status: answer.status }));
         }),
     );
     inertia.page = {
@@ -213,4 +216,23 @@ test('any other answer raises the shared error dialog and shows nothing', async 
     expect(screen.queryByText('Your new access token')).toBeNull();
     expect(inertia.reloaded).toEqual([]);
     expect(inertia.replaced).toEqual([]);
+});
+
+test('revoking takes the just-issued token off the page', async () => {
+    await confirmAndIssue(false);
+    expect(screen.getByText('3|minted')).toBeTruthy();
+
+    await act(async () => {
+        fireEvent.click(screen.getAllByRole('button', { name: 'Revoke' })[0]!);
+    });
+
+    expect(screen.queryByText('3|minted')).toBeNull();
+});
+
+test('an answer that is not JSON raises the shared error dialog', async () => {
+    answer = { status: 422, body: '<html>' };
+    await confirmAndIssue(false);
+
+    expect(http.raised).toEqual([422]);
+    expect(screen.queryByRole('dialog')).toBeNull();
 });
