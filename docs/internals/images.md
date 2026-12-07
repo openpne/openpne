@@ -218,7 +218,7 @@ is a still unless its URL asks for the frames with `_a`, and a header over the p
 | Formats read | JPEG, PNG (an APNG read as one whatever PHP's libmagic names it, [`SniffedType`](../../app/Files/SniffedType.php)), GIF, WebP | those, and HEIC / HEIF (answered as JPEG) and AVIF (answered as WebP, the format a browser and the MCP tools can take everywhere) |
 | Source limits | a per-side and a pixel limit, each row counted as GD allocates it; a header PHP cannot read is refused | no per-side limit; a header PHP cannot read is refused too, unless the bytes are a format only the sidecar decodes (HEIC, HEIF, AVIF) |
 | Colour | the ICC profile is dropped, so a wide-gamut photo shifts | converted to sRGB |
-| Animation | every output is a still, and an animated WebP is refused outright by `GdImageProcessor` (the libgd of PHP 8.5 reads none, 8.6's its first frame) | a GIF or animated WebP canonical keeps up to `ImgproxyImageProcessor::MAX_FRAMES` frames within the sidecar's pixel budget in total, over that a still, and so does a fit variant asked for with `_a`; an APNG is a still under both, libvips reading its first frame like libpng |
+| Animation | every output is a still, and an animated WebP is refused outright by `GdImageProcessor` | a GIF or animated WebP canonical keeps up to `ImgproxyImageProcessor::MAX_FRAMES` frames within the sidecar's pixel budget in total, over that a still, and so does a fit variant asked for with `_a`; an APNG is a still under both, libvips reading its first frame like libpng |
 
 The sidecar's memory grows with the pixels it decodes at once. Measured on imgproxy v4.0.25 making a
 canonical of a still picture, a GIF peaks at about 17 bytes a pixel (over 800 MB at 50 MP) and a JPEG
