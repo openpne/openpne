@@ -518,9 +518,10 @@ jobs:
     with:
       onto: ${{ github.base_ref }}
 
-  # .github/scripts/release-archive.sh on PHP 8.5, the oldest a site may run, then the archive installed
-  # on 8.6 too; the update is walked from the archive to itself, there being no earlier one to start
-  # from. Not a required check.
+  # .github/scripts/release-archive.sh on PHP 8.5's latest patch, its install checked against 8.5.0 (the
+  # oldest a site may run) by the lock's platform-overrides, then the archive installed on 8.6 too; the
+  # update is walked from the archive to itself, there being no earlier one to start from. Not a required
+  # check.
   release-archive:
     name: Release archive (build + install)
     needs: changes
