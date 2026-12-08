@@ -204,12 +204,16 @@ final class WebCheck
         $version = (string) ($data['version'] ?? '');
         $sapi = (string) ($data['sapi'] ?? '');
         $ini = is_array($data['ini'] ?? null) ? $data['ini'] : [];
+        $loaded = array_map('strtolower', array_map('strval', is_array($data['extensions'] ?? null) ? $data['extensions'] : []));
 
         return array_values(array_filter([
             version_compare($version, '8.5.0', '<')
                 ? Finding::fail('web.php', 'web_php_old', ['version' => $version, 'cli' => PHP_VERSION])
                 : Finding::ok('web.php', 'web_php', ['version' => $version, 'sapi' => $sapi, 'cli' => PHP_VERSION]),
-            $this->extensions(is_array($data['extensions'] ?? null) ? $data['extensions'] : []),
+            $this->extensions($loaded),
+            array_intersect(['bcmath', 'gmp'], $loaded) === []
+                ? Finding::warn('web.math', 'web_math_missing')
+                : null,
             $this->memory(
                 (string) ($ini['memory_limit'] ?? ''),
                 filter_var($ini['opcache.enable'] ?? false, FILTER_VALIDATE_BOOLEAN),
@@ -227,13 +231,13 @@ final class WebCheck
         ]));
     }
 
-    /** @param array<mixed> $loaded */
+    /** @param list<string> $loaded */
     private function extensions(array $loaded): Finding
     {
-        $missing = BeforeInstallCheck::missingExtensions(array_map('strval', $loaded));
+        $missing = BeforeInstallCheck::missingExtensions($loaded);
         $driver = (string) config('database.connections.'.config('database.default').'.driver');
         $pdo = $driver === 'sqlite' ? 'pdo_sqlite' : 'pdo_mysql';
-        if (! in_array($pdo, array_map('strtolower', array_map('strval', $loaded)), true)) {
+        if (! in_array($pdo, $loaded, true)) {
             $missing[] = $pdo;
         }
 

@@ -21,7 +21,7 @@ RUN apt-get update \
 ADD --chmod=0755 https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/
 # pcntl is what makes a queue worker's job timeout real: without it the worker never arms the alarm
 # it would interrupt a long send with, and WebPushNudge::$timeout is a number nothing enforces.
-RUN install-php-extensions intl bcmath zip curl exif gd pdo_mysql pdo_sqlite opcache pcntl
+RUN install-php-extensions intl bcmath gmp zip curl exif gd pdo_mysql pdo_sqlite opcache pcntl
 
 # composer
 COPY --from=composer /usr/bin/composer /usr/local/bin/composer

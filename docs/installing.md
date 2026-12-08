@@ -30,9 +30,10 @@ A server you administer is what the steps assume. A host where you cannot is cov
 - **PHP 8.5 or 8.6**, for the web server and on the command line, with the extensions `ctype`,
   `curl`, `dom`, `exif`, `fileinfo`, `filter`, `gd`, `hash`, `iconv`, `intl`, `libxml`, `mbstring`,
   `openssl`, `pcre`, `session`, `tokenizer`, `xml`, `xmlreader`, `zip`, `zlib`, and
-  `pdo_sqlite` or `pdo_mysql` for the database. `bcmath` or `gmp` makes
-  [push notifications](#8-push-notifications-optional) faster; the queue worker's job timeouts need
-  `pcntl` on the command line.
+  `pdo_sqlite` or `pdo_mysql` for the database. Have `gmp` or `bcmath` as well, `gmp` the faster:
+  without either, reading the passkey data anyone can post to sign in can take seconds of CPU a
+  request, and [push notifications](#8-push-notifications-optional) are slower. The queue worker's
+  job timeouts need `pcntl` on the command line.
 - **A database**: SQLite 3.26.0 or later, as the library `pdo_sqlite` runs on, or MySQL 8.4. Any
   MySQL from 8.0.17 works too: that is the first with the `utf8mb4_0900_bin` collation the tables
   use. MariaDB 10.11 or later works as well, through a connection of its own
@@ -52,7 +53,7 @@ A server you administer is what the steps assume. A host where you cannot is cov
   the command line, without which Composer refuses one of the libraries.
 
 ```bash
-sudo apt install php-cli php-curl php-mbstring php-xml php-intl php-zip php-gd php-bcmath unzip
+sudo apt install php-cli php-curl php-mbstring php-xml php-intl php-zip php-gd php-gmp php-bcmath unzip
 ```
 
 The database's packages come in [step 2](#2-write-the-settings) and the web server's in

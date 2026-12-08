@@ -43,10 +43,10 @@
         "symfony/yaml": "^8.2"
     },
     "suggest": {
-        "ext-bcmath": "Speeds up web push VAPID signing and payload encryption (minishlink/web-push); ext-gmp is faster still.",
+        "ext-bcmath": "Keeps the big numbers in posted passkey data from taking seconds of CPU, and speeds up web push VAPID signing and payload encryption (minishlink/web-push); ext-gmp is faster still.",
         "ext-exif": "Required for thumbnails of rotated photos to render upright: intervention/image reads EXIF Orientation only when exif_read_data exists.",
         "ext-gd": "Required by the default in-process image processor (OPENPNE_IMAGE_PROCESSOR=gd).",
-        "ext-gmp": "Fastest math backend for web push VAPID signing and payload encryption (minishlink/web-push)."
+        "ext-gmp": "Fastest math backend for the big numbers in posted passkey data and for web push VAPID signing and payload encryption (minishlink/web-push)."
     },
     "autoload": {
         "psr-4": {

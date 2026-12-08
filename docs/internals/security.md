@@ -150,7 +150,9 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
 - **A posted credential is capped before it is read.** The package decodes the credential, CBOR
   included, while validating the request, before any challenge is checked; on sign-in, before the
   visitor is anyone. `App\Http\Requests\Concerns\LimitsCredentialLength` refuses each decoded field
-  past a length no authenticator approaches (`PasskeyCredentialLengthSeamTest`).
+  past a length no authenticator approaches (`PasskeyCredentialLengthSeamTest`). The CBOR big
+  numbers that length holds cost brick/math a fraction of a second with `bcmath` or `gmp` and
+  seconds without either, which `openpne:check`'s web part warns of.
 - **Adding one starts at the identity check**, whose grant names the registration challenge the
   check made (`PasskeyRegistrationBinding`), so the store spends it with a credential answering that
   challenge, and options no check made register nothing. The grant lasts two minutes; a browser

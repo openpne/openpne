@@ -1344,7 +1344,7 @@ class SetupCommandTest extends TestCase
 
             return Http::response((string) json_encode([
                 'token' => $token[1], 'version' => '8.5.0', 'sapi' => 'fpm-fcgi',
-                'extensions' => [...BeforeInstallCheck::EXTENSIONS, 'pdo_sqlite', 'pdo_mysql'],
+                'extensions' => [...BeforeInstallCheck::EXTENSIONS, 'pdo_sqlite', 'pdo_mysql', 'bcmath'],
                 'ini' => ['memory_limit' => '256M', 'upload_max_filesize' => '16M', 'post_max_size' => '128M', 'max_execution_time' => '30', 'opcache.file_cache' => ''],
                 'wrote' => true, 'proxy_headers' => $web['proxy_headers'], 'peer' => $web['peer'],
             ]), 200);
