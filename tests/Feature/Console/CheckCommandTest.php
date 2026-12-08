@@ -878,9 +878,11 @@ class CheckCommandTest extends TestCase
             ->expectsOutputToContain('Warnings: 1.')
             ->assertSuccessful();
 
-        foreach ([['missing' => ['bcmath'], 'extra' => ['GMP']], ['extra' => ['gmp']], []] as $php) {
+        foreach ([['missing' => ['bcmath'], 'extra' => ['gmp']], ['extra' => ['gmp']], []] as $php) {
             $this->fakeHost(['php' => $php]);
-            $this->assertStringNotContainsString('bcmath', $this->runCheck(['--only' => 'web']), json_encode($php));
+            $output = $this->runCheck(['--only' => 'web']);
+            $this->assertStringContainsString('[ OK ] PHP extensions on the web: all there.', $output, json_encode($php));
+            $this->assertStringNotContainsString('bcmath', $output, json_encode($php));
         }
     }
 

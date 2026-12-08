@@ -103,7 +103,7 @@ return [
         'web_php' => 'The web runs PHP :version (:sapi); the command line runs :cli.',
         'web_extensions' => 'PHP extensions on the web: all there.',
         'web_extensions_missing' => 'PHP extensions missing on the web: :list. On a server you administer, install them for the web\'s PHP (docs/installing.md). On a shared host whose control panel lets you choose the web\'s PHP version, choose 8.5 or later with them. Where neither can be done, the site cannot run on this host.',
-        'web_math_missing' => 'Neither bcmath nor gmp is loaded in the web\'s PHP, so reading the passkey data any visitor can send to sign in may take seconds of CPU a request, and push notifications are slower: install gmp, or bcmath, for the web\'s PHP (docs/installing.md).',
+        'web_math_missing' => 'Neither bcmath nor gmp is loaded in the web\'s PHP, so reading the passkey data any visitor can send to sign in may take seconds of CPU a request: install gmp, or bcmath, for the web\'s PHP (docs/installing.md).',
         'web_memory' => 'memory_limit on the web: :value.',
         'web_memory_low' => 'memory_limit on the web is :value, below PHP\'s default of :minimum that the site is sized for. Set it to :minimum or more in the web\'s php.ini, or on a shared host in the PHP settings of its control panel.',
         'web_memory_images' => 'memory_limit on the web: :value. An upload of up to :fits pixels fits in it and this site takes up to :cap; OPENPNE_IMAGE_MAX_SOURCE_PIXELS may be raised as far as :fits.',

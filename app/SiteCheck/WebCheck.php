@@ -211,7 +211,6 @@ final class WebCheck
                 ? Finding::fail('web.php', 'web_php_old', ['version' => $version, 'cli' => PHP_VERSION])
                 : Finding::ok('web.php', 'web_php', ['version' => $version, 'sapi' => $sapi, 'cli' => PHP_VERSION]),
             $this->extensions($loaded),
-            // brick/math falls back to arithmetic in PHP without either, seconds of CPU for one guest's passkey sign-in.
             array_intersect(['bcmath', 'gmp'], $loaded) === []
                 ? Finding::warn('web.math', 'web_math_missing')
                 : null,

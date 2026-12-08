@@ -103,7 +103,7 @@ return [
         'web_php' => 'Web の PHP: :version(:sapi)。コマンドの PHP は :cli。',
         'web_extensions' => 'Web の PHP の拡張: すべてあります。',
         'web_extensions_missing' => 'Web の PHP に、次の拡張がありません: :list。自分で管理するサーバーなら、Web の PHP に拡張をインストールしてください(docs/installing.md)。共用サーバーで、サーバーの管理画面で Web の PHP のバージョンを選べるなら、8.5 以上で、その拡張のあるバージョンにしてください。どちらもできなければ、このサーバーではサイトは動きません。',
-        'web_math_missing' => 'Web の PHP に bcmath も gmp もありません。パスキーのログインで送られてくるデータ(誰でも送れます)を読むのに 1 回で数秒の CPU を使うことがあり、プッシュ通知も遅くなります。Web の PHP に gmp か bcmath をインストールしてください(docs/installing.md)。',
+        'web_math_missing' => 'Web の PHP に bcmath も gmp もありません。パスキーのログインで送られてくるデータ(誰でも送れます)を読むのに 1 回で数秒の CPU を使うことがあります。Web の PHP に gmp か bcmath をインストールしてください(docs/installing.md)。',
         'web_memory' => 'Web の memory_limit: :value',
         'web_memory_low' => 'Web の memory_limit が :value です。サイトは PHP の既定の :minimum を前提にしています。Web の PHP の php.ini(共用サーバーでは、サーバーの管理画面の PHP の設定)で :minimum 以上にしてください。',
         'web_memory_images' => 'Web の memory_limit: :value。:fits 画素までの画像のアップロードが収まり、このサイトの上限は :cap です。OPENPNE_IMAGE_MAX_SOURCE_PIXELS は :fits まで上げられます。',
