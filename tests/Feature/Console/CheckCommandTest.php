@@ -868,6 +868,22 @@ class CheckCommandTest extends TestCase
             ->assertFailed();
     }
 
+    public function test_a_web_php_with_neither_bcmath_nor_gmp_warns_without_failing(): void
+    {
+        $this->installEnv();
+        $this->fakeHost(['php' => ['missing' => ['bcmath']]]);
+
+        $this->artisan('openpne:check', ['--only' => 'web', '--lang' => 'en'])
+            ->expectsOutputToContain('[WARN] Neither bcmath nor gmp is loaded in the web\'s PHP')
+            ->expectsOutputToContain('Warnings: 1.')
+            ->assertSuccessful();
+
+        foreach ([['missing' => ['bcmath'], 'extra' => ['GMP']], ['extra' => ['gmp']], []] as $php) {
+            $this->fakeHost(['php' => $php]);
+            $this->assertStringNotContainsString('bcmath', $this->runCheck(['--only' => 'web']), json_encode($php));
+        }
+    }
+
     public function test_proxy_headers_warn_and_nothing_seen_becomes_configuration(): void
     {
         $this->installEnv();
@@ -1217,7 +1233,7 @@ class CheckCommandTest extends TestCase
             return Http::response('', 404);
         }
 
-        $php += ['version' => '8.5.0', 'sapi' => 'fpm-fcgi', 'missing' => [], 'ini' => [], 'gd_bundled' => true, 'wrote' => true, 'proxy_headers' => [], 'peer' => '127.0.0.1', 'prefix' => ''];
+        $php += ['version' => '8.5.0', 'sapi' => 'fpm-fcgi', 'missing' => [], 'extra' => [], 'ini' => [], 'gd_bundled' => true, 'wrote' => true, 'proxy_headers' => [], 'peer' => '127.0.0.1', 'prefix' => ''];
         if ($php['wrote'] === 'another user') {
             // fileowner() follows the link to root's directory, and unlink() removes the link alone.
             symlink('/', $owner[1]);
@@ -1229,7 +1245,7 @@ class CheckCommandTest extends TestCase
             'token' => $token[1],
             'version' => $php['version'],
             'sapi' => $php['sapi'],
-            'extensions' => array_values(array_diff([...BeforeInstallCheck::EXTENSIONS, 'pdo_sqlite', 'pdo_mysql'], $php['missing'])),
+            'extensions' => array_values(array_diff([...BeforeInstallCheck::EXTENSIONS, 'pdo_sqlite', 'pdo_mysql', 'bcmath', ...$php['extra']], $php['missing'])),
             'ini' => $php['ini'] + ['memory_limit' => '256M', 'upload_max_filesize' => '16M', 'post_max_size' => '32M', 'max_execution_time' => '30', 'opcache.enable' => '1', 'opcache.file_cache' => ''],
             'gd_bundled' => $php['gd_bundled'],
             'wrote' => (bool) $php['wrote'],
