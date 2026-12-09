@@ -32,7 +32,7 @@
     "require-dev": {
         "brianium/paratest": "^7.31",
         "fakerphp/faker": "^1.23",
-        "laravel-lang/common": "^6.8",
+        "laravel-lang/common": "^20.1",
         "laravel/pail": "^1.2.5",
         "laravel/pao": "^1.0.6",
         "laravel/pint": "^1.27",
@@ -134,12 +134,6 @@
         },
         "platform": {
             "php": "8.5"
-        },
-        "audit": {
-            "ignore-abandoned": {
-                "dragon-code/support": "Dev-only, transitive via laravel-lang/common; upstream still requires it",
-                "dragon-code/contracts": "Dev-only, transitive via dragon-code/support"
-            }
         }
     },
     "minimum-stability": "stable",
