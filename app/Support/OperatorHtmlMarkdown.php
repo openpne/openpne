@@ -106,7 +106,7 @@ final class OperatorHtmlMarkdown
 
     /**
      * Leaves no text directly in the root or in a `div`: the converter escapes list, quote and rule markers
-     * at the head of a line only inside a paragraph, and not at all in text whose parent is a `div`.
+     * at the head of a line in a paragraph, but not in text whose parent is a `div`.
      */
     private static function paragraphs(DOMNode $container, bool $blockLevel = true): void
     {
