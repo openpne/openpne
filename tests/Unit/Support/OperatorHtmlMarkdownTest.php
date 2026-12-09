@@ -203,7 +203,7 @@ class OperatorHtmlMarkdownTest extends TestCase
 
     public function test_a_line_of_equals_signs_after_a_break_does_not_make_a_heading(): void
     {
-        $html = $this->render('上の行<br>===');
+        $html = $this->render('上の行<br><font>===</font>');
 
         $this->assertStringNotContainsString('<h1>', $html);
         $this->assertStringContainsString('===', html_entity_decode($html));

@@ -62,7 +62,7 @@ final class OperatorHtmlMarkdown
 
         $markdown = $converter->convert($parser->saveHTML($fragment));
         $markdown = trim((string) preg_replace("/\n{3,}/", "\n\n", $markdown));
-        // A line of `=` after a `<br>` would turn the line above it into a setext heading.
+        // A line of `=` after a `<br>` would make a setext heading; the converter escapes it only in a text node right after the `<br>`.
         $markdown = (string) preg_replace('/^(\h*)(=+\h*)$/mu', '$1\\\\$2', $markdown);
 
         ksort($elements);
@@ -105,8 +105,8 @@ final class OperatorHtmlMarkdown
     }
 
     /**
-     * Leaves no text directly in the root or in a `div`: the converter escapes Markdown punctuation at
-     * the head of a line only inside a paragraph, and not at all in text whose parent is a `div`.
+     * Leaves no text directly in the root or in a `div`: the converter escapes list, quote and rule markers
+     * at the head of a line in a paragraph, but not in text whose parent is a `div`.
      */
     private static function paragraphs(DOMNode $container, bool $blockLevel = true): void
     {
