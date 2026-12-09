@@ -31,7 +31,7 @@ class CheckTranslationsCommand extends Command
 
     private const COLLISION_ALLOWLIST_FILE = 'lang/.i18n-collision-allowlist.json';
 
-    /** laravel-lang's publisher owns these: the app must not author or edit them, nor reuse the names. */
+    /** laravel-lang's publisher writes these and the app must not reuse the names; the only app values in them are pinned by PublisherTranslationOverridesTest. */
     private const PUBLISHER_GROUPS = ['validation', 'auth', 'passwords', 'pagination', 'http-statuses', 'actions'];
 
     /**

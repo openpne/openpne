@@ -27,3 +27,7 @@ trap restore EXIT
 
 php artisan lang:update
 status=$?
+if [ "$status" -eq 0 ]; then
+    vendor/bin/phpunit -c phpunit.xml tests/Unit/PublisherTranslationOverridesTest.php
+    status=$?
+fi
