@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.." || exit 1
 json=(lang/ja.json lang/en.json)
 
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    echo "lang-update: not a git checkout; run 'php artisan lang:update' and restore ${json[*]} by hand." >&2
+    echo "lang-update: not a git checkout; run 'php artisan lang:update', restore ${json[*]} by hand, then run tests/Unit/PublisherTranslationOverridesTest.php." >&2
     exit 1
 fi
 if ! git diff --quiet HEAD -- "${json[@]}"; then

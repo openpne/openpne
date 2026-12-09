@@ -10,9 +10,6 @@ use PHPUnit\Framework\TestCase;
 class PublisherTranslationOverridesTest extends TestCase
 {
     /**
-     * Publisher-managed values the app keeps instead of laravel-lang's; `composer lang-update` overwrites them
-     * with laravel-lang's, so put them back by hand (docs/internals/i18n.md, "Ownership: publisher-managed vs app-authored").
-     *
      * @return list<array{string, string, string}>
      */
     public static function overrides(): array
