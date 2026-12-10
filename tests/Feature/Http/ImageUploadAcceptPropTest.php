@@ -8,11 +8,13 @@ use App\Files\GdImageProcessor;
 use App\Files\ImageIntake;
 use App\Files\ImageProcessor;
 use App\Files\ImageSpec;
+use App\Files\ImageUploadPolicy;
 use App\Files\ProcessedImage;
 use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -69,6 +71,24 @@ class ImageUploadAcceptPropTest extends TestCase
         $this->app->instance(ImageProcessor::class, $this->sidecarLike());
 
         $this->actingAs($member)->get('/member/avatar')->assertOk()->assertSee('accept="'.ImageIntake::imgproxy()->accept().'"', false);
+    }
+
+    public function test_a_classic_form_ships_the_same_thresholds_once_until_the_site_switches_them_off(): void
+    {
+        $member = Member::factory()->create();
+        $this->app->instance(ImageProcessor::class, new GdImageProcessor);
+
+        $page = (string) $this->actingAs($member)->get('/diary/new')->assertOk()->getContent();
+        $this->assertSame(1, preg_match_all('#<script type="application/json" id="classic-image-shrink-policy">(.*?)</script>#s', $page, $policy));
+        $this->assertSame(ImageUploadPolicy::shared(), json_decode($policy[1][0], true));
+        // Two compose boxes on one page, as home renders them.
+        $twice = Blade::render("@include('partials.classic-image-shrink')@include('partials.classic-image-shrink')@stack('scripts')");
+        $this->assertSame(1, substr_count($twice, 'id="classic-image-shrink-policy"'));
+
+        DB::table('sns_settings')->updateOrInsert(['key' => SnsSettingKey::ImageUploadBrowserShrink->value], ['value' => '0']);
+        app(SnsSettingService::class)->clearCache();
+
+        $this->actingAs($member)->get('/diary/new')->assertOk()->assertDontSee('classic-image-shrink', false);
     }
 
     private function sidecarLike(): ImageProcessor

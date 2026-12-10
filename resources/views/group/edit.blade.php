@@ -96,6 +96,7 @@
                             <a href="{{ $group->image->url() }}" target="_blank" rel="noopener"><img src="{{ $group->image->thumbnailUrl(120, 120, square: true) }}" alt=""></a><br>
                         @endif
                         <input type="file" class="input_file" id="community_file_file" name="image" accept="{{ image_upload_accept() }}">
+                        @include('partials.classic-image-shrink')
                         @if ($group?->image)
                             <br>
                             <input type="checkbox" class="input_file" id="community_file_file_delete" name="remove_image" value="1"> <label for="community_file_file_delete">{{ __('Delete') }}</label>

@@ -1,5 +1,6 @@
 {{-- Up to MAX_IMAGES file inputs for attaching pictures or files to a message. The enclosing <form>
      must carry enctype="multipart/form-data". --}}
+@include('partials.classic-image-shrink')
 <tr>
     <th><label>{{ __('Attachments') }}</label></th>
     <td>

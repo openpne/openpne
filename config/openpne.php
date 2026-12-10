@@ -60,7 +60,7 @@ return [
         'fast_path' => (bool) env('OPENPNE_IMAGE_FAST_PATH', true),
         // At 100, intervention/image writes a GD WebP variant lossless, several times the same rung at the default quality.
         'quality' => (int) env('OPENPNE_IMAGE_QUALITY', 85),
-        // What the Modern pickers re-encode on the member's device before the upload, switched off per site by
+        // What the pickers of both surfaces re-encode on the member's device before the upload, switched off per site by
         // SnsSettingKey::ImageUploadBrowserShrink (docs/internals/images.md, "Shrinking in the browser").
         'browser_shrink' => [
             'max_edge' => 2048,

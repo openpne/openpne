@@ -181,8 +181,8 @@ and fails the same way, out of the app's sight.
 
 ### Shrinking in the browser
 
-The Modern pickers (`images-field.tsx`) re-encode a picture on the member's device before it is
-sent, through a canvas, when it is over either of the thresholds
+The Modern pickers (`images-field.tsx`) and Classic's file inputs (`image-shrink-classic.ts`) re-encode
+a picture on the member's device before it is sent, through a canvas, when it is over either of the thresholds
 [`ImageUploadPolicy`](../../app/Files/ImageUploadPolicy.php) derives from
 `openpne.images.browser_shrink.max_edge` (a side) and `passthrough_kb`. What survives the canvas is
 pixels alone: the EXIF block, GPS included, does not, and a wide-gamut profile lands on sRGB. Sent
@@ -195,7 +195,11 @@ re-encoded"); the stored bytes keep it.
 
 `SnsSettingKey::ImageUploadBrowserShrink` off ships null for the thresholds: every picker then sends
 the original, and the upload rules answer it. The switch is for a site whose members want their
-pixels kept; Classic's forms never shrank.
+pixels kept.
+
+A Classic view with a file input includes `partials.classic-image-shrink`, which ships the same
+thresholds. A submit there while a shrink runs waits for it instead of sending the original as Modern
+does: the full-page POST a refusal answers comes back without the picked files.
 
 ### Dropping and pasting
 

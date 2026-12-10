@@ -5,6 +5,7 @@
 @props(['name', 'images' => null])
 @php($bySlot = ($images ?? collect())->keyBy('number'))
 @php($drawn = [])
+@include('partials.classic-image-shrink')
 @for ($n = 1; $n <= \App\Files\PostImages::MAX_IMAGES; $n++)
     @php($image = $bySlot->get($n))
     @php($drawn[] = $image?->id)

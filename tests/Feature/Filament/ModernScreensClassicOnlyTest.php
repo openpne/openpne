@@ -18,9 +18,10 @@ class ModernScreensClassicOnlyTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const MODERN_PAGES = [LandingPageSettings::class, LoginScreenSettings::class, ImageSettings::class];
+    private const MODERN_PAGES = [LandingPageSettings::class, LoginScreenSettings::class];
 
-    private const CLASSIC_PAGES = [DesignSettings::class, BannerSettings::class, ThemeSettings::class];
+    // ImageSettings' switch drives both surfaces' upload forms.
+    private const CLASSIC_PAGES = [DesignSettings::class, BannerSettings::class, ThemeSettings::class, ImageSettings::class];
 
     protected function setUp(): void
     {
