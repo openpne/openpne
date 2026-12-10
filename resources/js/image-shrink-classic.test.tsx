@@ -16,18 +16,18 @@ afterEach(() => {
 
 const big = (type: string, name: string) => new File([new Uint8Array(4096)], name, { type });
 
-/** A decoder answering 4000x2000 and a canvas whose toBlob resolves when `release` is called. */
+/** A decoder answering 4000x2000 and a canvas whose toBlob resolves when `release` is called, the latest encode by default. */
 function shrinkable() {
     vi.stubGlobal('createImageBitmap', async () => ({ width: 4000, height: 2000, close: () => {} }));
-    let release: () => void = () => {};
+    const releases: (() => void)[] = [];
     const toBlob = vi.fn((resolve: (blob: Blob | null) => void, type: string) => {
-        release = () => resolve(new Blob([new Uint8Array(8)], { type }));
+        releases.push(() => resolve(new Blob([new Uint8Array(8)], { type })));
     });
     const canvas = { width: 0, height: 0, getContext: () => ({ drawImage: () => {} }), toBlob };
     const original = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((tag: string) => (tag === 'canvas' ? (canvas as unknown as HTMLElement) : original(tag)));
 
-    return { toBlob, release: () => release() };
+    return { toBlob, release: (index = releases.length - 1) => releases[index]?.() };
 }
 
 async function page(shrink: object | null) {
@@ -91,6 +91,9 @@ test('a picture the browser cannot decode, and a GIF, stay as picked', async () 
     const { first, second } = await page(on);
     const heic = big('image/heic', 'IMG_2.heic');
     const gif = big('image/gif', 'anim.gif');
+    const changes = vi.fn();
+    first.addEventListener('change', changes);
+    second.addEventListener('change', changes);
 
     choose(first, heic);
     choose(second, gif);
@@ -98,6 +101,8 @@ test('a picture the browser cannot decode, and a GIF, stay as picked', async () 
 
     expect(first.files?.[0]).toBe(heic);
     expect(second.files?.[0]).toBe(gif);
+    // Left alone, not put back: the page hears only the pick.
+    expect(changes).toHaveBeenCalledTimes(2);
 });
 
 test('without DataTransfer the input keeps the picked file', async () => {
@@ -139,4 +144,47 @@ test('a file picked again while the first shrink ran is not overwritten by it', 
     await settled();
 
     expect(first.files?.[0]).toBe(second);
+});
+
+test('where the browser has no requestSubmit a submit during a shrink is not held, so the button it came from is still sent', async () => {
+    shrinkable();
+    const { form, first, submits, button } = await page(on);
+    choose(first, big('image/jpeg', 'IMG_5.jpeg'));
+    Object.defineProperty(form, 'requestSubmit', { value: undefined });
+
+    form.dispatchEvent(new SubmitEvent('submit', { submitter: button, bubbles: true, cancelable: true }));
+
+    expect(submits).toEqual([button]);
+});
+
+test('a GIF the browser could decode stays as picked, without a canvas', async () => {
+    const { toBlob } = shrinkable();
+    const { first } = await page(on);
+    const gif = big('image/gif', 'anim.gif');
+
+    choose(first, gif);
+    await settled();
+
+    expect(first.files?.[0]).toBe(gif);
+    expect(toBlob).not.toHaveBeenCalled();
+});
+
+test('a submit while two inputs shrink waits for both and sends both shrunk', async () => {
+    const { release } = shrinkable();
+    const { form, first, second, submits, button } = await page(on);
+    choose(first, big('image/jpeg', 'one.jpeg'));
+    choose(second, big('image/jpeg', 'two.jpeg'));
+    await settled();
+
+    form.requestSubmit(button);
+    expect(form.style.cursor).toBe('progress');
+    release(0);
+    await settled();
+    expect(submits).toEqual([]);
+
+    release(1);
+    await settled();
+    expect(submits).toEqual([button]);
+    expect(form.style.cursor).toBe('');
+    expect([first.files?.[0]?.name, second.files?.[0]?.name]).toEqual(['one.jpg', 'two.jpg']);
 });

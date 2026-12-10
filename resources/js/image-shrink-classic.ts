@@ -1,5 +1,4 @@
-// Classic surface lane: every file input of a page that includes `partials.classic-image-shrink` swaps a
-// picked picture for the shrunk one the Modern pickers would send; the policy is the JSON block that partial renders.
+// Binds every file input on the page, so a view with one includes `partials.classic-image-shrink` (a test holds them to it).
 import { assignToInput } from '@/lib/file-drop';
 import { shrink } from '@/lib/image-shrink';
 import type { ImageUploadPolicy } from '@/types';
@@ -20,11 +19,8 @@ function settle(form: HTMLFormElement): void {
     if (waiting.has(form)) {
         const submitter = waiting.get(form) ?? null;
         waiting.delete(form);
-        if (typeof form.requestSubmit === 'function') {
-            form.requestSubmit(submitter);
-        } else {
-            form.submit();
-        }
+        form.style.cursor = '';
+        form.requestSubmit(submitter);
     }
 }
 
@@ -83,10 +79,12 @@ function boot(): void {
         form.addEventListener(
             'submit',
             (event) => {
-                if (pending.has(form)) {
+                // Without requestSubmit a held submit could not be sent again by the button that made it.
+                if (pending.has(form) && typeof form.requestSubmit === 'function') {
                     event.preventDefault();
                     event.stopImmediatePropagation();
                     waiting.set(form, event.submitter);
+                    form.style.cursor = 'progress';
                 }
             },
             true,

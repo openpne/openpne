@@ -198,8 +198,9 @@ the original, and the upload rules answer it. The switch is for a site whose mem
 pixels kept.
 
 A Classic view with a file input includes `partials.classic-image-shrink`, which ships the same
-thresholds. A submit there while a shrink runs waits for it instead of sending the original as Modern
-does: the full-page POST a refusal answers comes back without the picked files.
+thresholds. A submit there while a shrink runs waits for it, where the browser can resend it from
+the same button (`requestSubmit`), instead of sending the original as Modern does: the full-page
+POST a refusal answers comes back without the picked files.
 
 ### Dropping and pasting
 
