@@ -3,7 +3,8 @@ import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'r
 import { BLEED_EDGES } from '@/components/card';
 import { useComposerEngaged } from '@/components/compose/compose-sheet-action';
 import { MentionTextarea } from '@/components/compose/mention-textarea';
-import { shrink, useImageUpload } from '@/components/images-field';
+import { useImageUpload } from '@/components/images-field';
+import { shrink } from '@/lib/image-shrink';
 import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/ui/tooltip';

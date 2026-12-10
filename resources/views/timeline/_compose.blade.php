@@ -30,6 +30,7 @@
                 @endforeach
             </select>
             <input id="timeline-submit-upload" type="file" name="image">
+            @include('partials.classic-image-shrink')
             <button type="submit" id="timeline-submit-button" class="btn btn-primary timeline-submit">{{ __('Post an %activity%') }}</button>
         </div>
     </div>

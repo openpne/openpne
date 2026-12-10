@@ -31,6 +31,7 @@
             <form method="POST" action="{{ route('member.avatar.update') }}" enctype="multipart/form-data">
                 @csrf
                 <p><input type="file" class="input_file" name="image" accept="{{ image_upload_accept() }}" required></p>
+                @include('partials.classic-image-shrink')
                 <p><input type="submit" class="input_submit" value="{{ $avatar ? __('Replace photo') : __('Upload') }}"></p>
             </form>
             <ul>

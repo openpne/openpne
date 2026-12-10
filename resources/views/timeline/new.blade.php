@@ -33,6 +33,7 @@
                     <th><label for="timeline_image">{{ __('Attachment') }}</label></th>
                     <td>
                         <input type="file" id="timeline_image" name="image">
+                        @include('partials.classic-image-shrink')
                         @error('image')<p class="error">{{ $message }}</p>@enderror
                     </td>
                 </tr>

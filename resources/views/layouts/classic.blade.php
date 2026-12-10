@@ -164,6 +164,7 @@
     </div><!-- Container -->
     {!! classic_html_slot('bottom') !!}
 </div><!-- Body -->
+@stack('scripts')
 {!! layout_hook(LayoutHook::ClassicBodyEnd) !!}
 </body>
 </html>

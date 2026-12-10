@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
-import { ImagesField, shrink, useShrunkPick } from './images-field';
+import { shrink } from '@/lib/image-shrink';
+import { ImagesField, useShrunkPick } from './images-field';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 

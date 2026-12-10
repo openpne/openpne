@@ -29,6 +29,7 @@
             <span id="photo-remove"><span class="icon-remove"></span></span><span id="photo-file-name"></span>
             <span id="counter"></span>
             <input id="timeline-submit-upload" type="file" name="image" aria-label="{{ __('Image') }}">
+            @include('partials.classic-image-shrink')
             <button type="submit" id="timeline-submit-button" class="btn btn-primary timeline-submit">{{ __('Post') }}</button>
         </div>
     </div>
