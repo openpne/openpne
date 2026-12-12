@@ -99,6 +99,18 @@ class WithdrawRequestRoutesTest extends TestCase
             ->assertSessionHas('error', __('You can ask this member to take over up to :max times in 24 hours. You can ask again after :time.', ['max' => 1, 'time' => $time]));
     }
 
+    public function test_the_join_status_follows_what_happened_not_the_policy_on_screen(): void
+    {
+        $member = Member::factory()->create();
+        $open = Group::factory()->create(['register_policy' => JoinPolicy::Open]);
+        $approval = Group::factory()->create(['register_policy' => JoinPolicy::Approval]);
+
+        $this->actingAs($member)->post("/groups/{$open->getKey()}/join")
+            ->assertSessionHas('status', __('You have joined this %community%.'));
+        $this->actingAs($member)->post("/groups/{$approval->getKey()}/join")
+            ->assertSessionHas('status', __('Your join request has been sent.'));
+    }
+
     public function test_classic_pending_notice_offers_a_withdraw_form_that_withdraws(): void
     {
         $member = Member::factory()->create();
