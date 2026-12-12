@@ -243,6 +243,9 @@ final class UpgradeRunner
             if ((new ClassicThemeSelection)->checkpointKeys($this->targetTables(), $this->sourceTables()) !== []) {
                 (new ClassicThemeSelection)->plan($report);
             }
+            if ((new RegistrationModeSelection)->checkpointKeys($this->targetTables(), $this->sourceTables()) !== []) {
+                (new RegistrationModeSelection)->plan($options->sourcePrefix, $options->sourceDatabase, $options->forceRestart, $report);
+            }
             $report->line('PLAN would set surface_mode=classic_default if unset (keep the migrated site on the Classic surface).');
             $report->line('PLAN would set brand_favicon_fallback=none if unset (no browser-tab icon, as in OpenPNE 3).');
             $report->line("PLAN would set modern_home=whats_new if unset (the Modern home shows the What's new lists, the page nearest the OpenPNE 3 home).");
@@ -326,6 +329,10 @@ final class UpgradeRunner
             // INSERT...SELECT over one of them can express; gated on sns_config as the preflight is.
             if ($walked && (new ClassicThemeSelection)->checkpointKeys($this->targetTables(), $this->sourceTables()) !== []) {
                 $walked = (new ClassicThemeSelection)->run($this->targetTables(), $options->sourcePrefix, $options->sourceDatabase, $report);
+            }
+
+            if ($walked && (new RegistrationModeSelection)->checkpointKeys($this->targetTables(), $this->sourceTables()) !== []) {
+                $walked = (new RegistrationModeSelection)->run($this->targetTables(), $options->sourcePrefix, $options->sourceDatabase, $report);
             }
 
             // Only after the walk: the FK target `files` must hold every row the bytes pair with, since
@@ -601,7 +608,7 @@ final class UpgradeRunner
     /** @return list<Phase> the post-walk passes in run order, then the file_bin migration */
     public static function phases(): array
     {
-        return [new PasswordWrap, new ActivityTemplateTransform, new EmojiTransform, new SitePolicyMarkdownTransform, new OperatorMarkdownTransform, new TalkReadCursorBackfill, new BoardBumpBackfill, new ClassicThemeSelection, new FileBinMigration];
+        return [new PasswordWrap, new ActivityTemplateTransform, new EmojiTransform, new SitePolicyMarkdownTransform, new OperatorMarkdownTransform, new TalkReadCursorBackfill, new BoardBumpBackfill, new ClassicThemeSelection, new RegistrationModeSelection, new FileBinMigration];
     }
 
     /** Creates the epoch row with this run's manifest when the state is fresh; an existing row is this build's (the verdict said so). */

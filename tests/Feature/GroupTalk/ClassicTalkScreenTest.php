@@ -8,6 +8,8 @@ use App\Features\GroupTalk\GroupTalkController;
 use App\Features\GroupTalk\GroupTalkCursor;
 use App\Features\GroupTalk\TalkBody;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Files\AttachmentLimit;
+use App\Files\PostImages;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\GroupMessageImage;
@@ -384,6 +386,26 @@ class ClassicTalkScreenTest extends TalkTestCase
             ->assertSee('name="mentions[0][offset]" value="0"', false);
     }
 
+    public function test_a_malformed_images_field_is_refused_on_the_picker_and_keeps_the_draft(): void
+    {
+        $group = $this->group();
+        $member = $this->memberOf($group);
+
+        foreach (['x', ['nested' => ['a']]] as $images) {
+            $this->actingAs($member)
+                ->post(route('group.talk.store', $group), ['body' => 'kept draft', 'images' => $images])
+                ->assertRedirect($this->talk($group));
+
+            $this->actingAs($member)->get($this->talk($group))
+                ->assertOk()
+                ->assertSee('id="timeline-upload-error"', false)
+                ->assertSee('>kept draft</textarea>', false);
+        }
+
+        $this->assertDatabaseCount('group_messages', 0);
+        $this->assertDatabaseCount('files', 0);
+    }
+
     public function test_an_empty_head_page_and_a_non_member_leave_cursors_alone(): void
     {
         $group = $this->group(TopicReadAccess::Everyone);
@@ -438,11 +460,56 @@ class ClassicTalkScreenTest extends TalkTestCase
         $this->assertTrue($form->hasAttribute('data-timeline-mention'));
         $file = (new \DOMXPath($form->ownerDocument))->query('.//input[@type="file"]', $form)->item(0);
         $this->assertNotNull($file);
+        $this->assertTrue($file->hasAttribute('multiple'));
+        $this->assertSame('images[]', $file->getAttribute('name'));
 
         $this->actingAs($member)
-            ->post($form->getAttribute('action'), $this->fieldsOf($form) + [$file->getAttribute('name') => UploadedFile::fake()->image('shot.png', 40, 40)])
+            ->post($form->getAttribute('action'), $this->fieldsOf($form) + ['images' => [
+                UploadedFile::fake()->image('shot.png', 40, 40),
+                UploadedFile::fake()->image('second.png', 40, 40),
+                UploadedFile::fake()->create('minutes.pdf', 12, 'application/pdf'),
+            ]])
             ->assertRedirect($this->talk($group));
-        $this->assertDatabaseCount('group_message_images', 1);
+        $this->assertDatabaseCount('group_message_images', 3);
+        $this->actingAs($member)->get($this->talk($group))->assertSee('minutes.pdf');
+    }
+
+    public function test_a_fourth_attachment_comes_back_with_the_error_under_the_upload_button(): void
+    {
+        $group = $this->group();
+        $member = $this->memberOf($group);
+
+        $this->actingAs($member)
+            ->post(route('group.talk.store', $group), ['body' => 'four', 'images' => array_map(
+                fn (int $n) => UploadedFile::fake()->image("shot{$n}.png", 40, 40),
+                range(1, PostImages::MAX_IMAGES + 1),
+            )])
+            ->assertRedirect($this->talk($group));
+
+        $this->actingAs($member)->get($this->talk($group))
+            ->assertSee('id="timeline-upload-error"', false)
+            ->assertDontSee('id="timeline-submit-error"', false)
+            ->assertSee('>four</textarea>', false);
+        $this->assertDatabaseCount('group_messages', 0);
+    }
+
+    public function test_a_refused_file_among_the_attachments_names_itself_under_the_upload_button(): void
+    {
+        $group = $this->group();
+        $member = $this->memberOf($group);
+
+        $this->actingAs($member)
+            ->post(route('group.talk.store', $group), ['body' => 'mixed', 'images' => [
+                UploadedFile::fake()->image('shot.png', 40, 40),
+                UploadedFile::fake()->create('minutes.pdf', AttachmentLimit::kilobytes() + 1, 'application/pdf'),
+            ]])
+            ->assertRedirect($this->talk($group));
+
+        $this->actingAs($member)->get($this->talk($group))
+            ->assertSee('<div id="timeline-upload-error" style="display: block;">'.e(__('validation.max.file', ['attribute' => __('Attachments'), 'max' => AttachmentLimit::kilobytes()])).'</div>', false)
+            ->assertDontSee('id="timeline-submit-error"', false)
+            ->assertSee('>mixed</textarea>', false);
+        $this->assertDatabaseCount('group_messages', 0);
     }
 
     public function test_the_hooks_the_classic_scripts_take_hold_of_are_in_the_markup(): void
@@ -543,5 +610,19 @@ class ClassicTalkScreenTest extends TalkTestCase
 
         $this->actingAs($member)->get(route('group.talk.legacy_compat', ['group' => $group->getKey()]))
             ->assertRedirect($this->talk($group));
+    }
+
+    public function test_the_compose_box_carries_the_larger_cap_for_its_script(): void
+    {
+        config(['openpne.files.max_upload_kilobytes' => 3072, 'openpne.images.max_upload_kilobytes' => 1536]);
+        $group = $this->group();
+
+        $this->actingAs($this->memberOf($group))->get($this->talk($group))
+            ->assertOk()
+            ->assertSee('data-upload-max-bytes="'.(3072 * 1024).'"', false);
+
+        config(['openpne.images.max_upload_kilobytes' => 4096]);
+        $this->actingAs($this->memberOf($group))->get($this->talk($group))
+            ->assertSee('data-upload-max-bytes="'.(4096 * 1024).'"', false);
     }
 }

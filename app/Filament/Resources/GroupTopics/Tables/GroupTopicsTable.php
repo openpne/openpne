@@ -4,6 +4,7 @@ namespace App\Filament\Resources\GroupTopics\Tables;
 
 use App\Features\GroupTopic\Actions\DeleteTopic;
 use App\Filament\Support\CollatedSearch;
+use App\Filament\Support\IdSearch;
 use App\Models\GroupTopic;
 use App\Support\Database\SearchCollation;
 use Filament\Actions\DeleteAction;
@@ -21,11 +22,13 @@ class GroupTopicsTable
             ->columns([
                 TextColumn::make('id')
                     ->label('ID')
+                    ->searchable(query: IdSearch::exact())
                     ->sortable(),
 
                 TextColumn::make('name')
                     ->label(__('%Topic% Name'))
-                    ->searchable(query: CollatedSearch::on('name'))
+                    // The body is searched through this column rather than shown as one of its own.
+                    ->searchable(query: CollatedSearch::onEither('name', 'body'))
                     ->limit(40),
 
                 TextColumn::make('group.name')

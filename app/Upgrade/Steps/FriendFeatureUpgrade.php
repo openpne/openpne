@@ -13,11 +13,13 @@ use App\Upgrade\Column;
  */
 class FriendFeatureUpgrade extends FeatureFlagUpgrade
 {
+    public const SOURCE_NAME = 'enable_friend_link';
+
     protected string $source = 'sns_config';
 
     public function filter(): ?string
     {
-        return "`name` = 'enable_friend_link' AND `value` = '0'";
+        return "`name` = '".self::SOURCE_NAME."' AND `value` = '0'";
     }
 
     public function filterColumns(): array

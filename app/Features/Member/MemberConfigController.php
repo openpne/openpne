@@ -37,8 +37,10 @@ use App\Http\Requests\Member\UpdateProfileVisibilityRequest;
 use App\Http\Requests\Member\WithdrawalRequest;
 use App\Mcp\OAuth\Connections;
 use App\Notifications\Member\PasswordChangedNotification;
+use App\Notifications\Push\WebPushConfig;
 use App\Support\Feature;
 use App\Support\PreferenceKey;
+use App\Support\PushDelivery;
 use App\Support\SecurityLog;
 use App\Support\Surface;
 use App\Support\SurfaceResolver;
@@ -168,6 +170,11 @@ class MemberConfigController extends Controller
                     'mutedTalkRooms' => $category === MemberConfigCategory::Notification
                         ? $mutedTalkRooms($viewer)
                         : null,
+                    // The subscribe UI is Modern-only, but push rides on the in-app row these boxes gate.
+                    'pushReachesDevices' => $category === MemberConfigCategory::Notification
+                        && WebPushConfig::configured()
+                        && $viewer->pushDelivery() === PushDelivery::Enabled
+                        && $viewer->pushSubscriptions()->exists(),
                 ]);
             }, // Modern serves no age section — its setter lives on the profile-edit form.
             SurfaceResolver::MODERN => fn () => Inertia::render('member/config', [

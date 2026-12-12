@@ -9,9 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * OpenPNE 3 `sns_config` → OpenPNE 4 `sns_settings`, for the keys SnsSettingKey::isMigratedFromOp3()
- * opts in (the filter and the name → key CASE derive from the registry). The security keys
- * (registration mode, CAPTCHA) are excluded so an OpenPNE 3 value cannot override their fail-closed
- * default.
+ * opts in (the filter and the name → key CASE derive from the registry).
  */
 class SnsSettingUpgrade extends UpgradeStep
 {

@@ -226,10 +226,7 @@ enum SnsSettingKey: string
 
     /**
      * The OpenPNE 3 `sns_config.name` this setting upgrades from, or null when there is no single
-     * source column. RegistrationMode has none: OpenPNE 3 composed it from `invite_mode` (auth.yml)
-     * and `enable_registration` (sns_config) — `enable_registration=0` the global suspend,
-     * `invite_mode` open vs invite — and no upgrade step reads either; a security key keeps its
-     * fail-closed default until the operator sets it.
+     * source column; RegistrationMode is decided by App\Upgrade\Runner\RegistrationModeSelection.
      */
     public function op3SourceName(): ?string
     {
@@ -318,8 +315,9 @@ enum SnsSettingKey: string
     }
 
     /**
-     * The Auth group is never copied from OpenPNE 3, so an OpenPNE 3 value cannot silently override a
-     * security key's fail-closed default. The match is exhaustive so a new group must decide for itself.
+     * The Auth group is never copied verbatim: CAPTCHA keeps its fail-closed default whatever OpenPNE 3
+     * had, and the registration mode comes from App\Upgrade\Runner\RegistrationModeSelection. The match
+     * is exhaustive so a new group must decide for itself.
      */
     public function isMigratedFromOp3(): bool
     {

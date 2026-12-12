@@ -5,6 +5,7 @@
 @props(['name', 'images' => null])
 @php($bySlot = ($images ?? collect())->keyBy('number'))
 @php($drawn = [])
+@php($lastFree = collect(range(1, \App\Files\PostImages::MAX_IMAGES))->reject(fn ($n) => $bySlot->has($n))->last())
 @include('partials.classic-image-shrink')
 @for ($n = 1; $n <= \App\Files\PostImages::MAX_IMAGES; $n++)
     @php($image = $bySlot->get($n))
@@ -26,6 +27,9 @@
                     @endif
                 </li>
             </ul>
+            @if ($n === $lastFree)
+                @include('partials.classic-upload-limit', ['kind' => 'post'])
+            @endif
         </td>
     </tr>
 @endfor

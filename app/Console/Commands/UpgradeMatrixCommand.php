@@ -118,6 +118,15 @@ class UpgradeMatrixCommand extends Command
         $this->registered('notification_mail');
         $this->line('');
 
+        $this->line('## `sns_config` name coverage');
+        $this->line('');
+        $this->line('Per-name disposition of OpenPNE 3 `sns_config`. A name not listed is an unrecognised custom setting the upgrade does not migrate.');
+        foreach (StepRegistry::snsConfigDispositions() as $name => $disposition) {
+            $this->line("- `{$name}` — {$disposition}");
+        }
+        $this->registered('sns_config');
+        $this->line('');
+
         return self::SUCCESS;
     }
 

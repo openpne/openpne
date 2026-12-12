@@ -34,6 +34,7 @@
                     <td>
                         <input type="file" id="timeline_image" name="image">
                         @include('partials.classic-image-shrink')
+                        @include('partials.classic-upload-limit', ['kind' => 'post'])
                         @error('image')<p class="error">{{ $message }}</p>@enderror
                     </td>
                 </tr>

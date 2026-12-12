@@ -209,6 +209,13 @@ class RegistrationController extends Controller
         return $row->isLive() ? $row : null;
     }
 
+    public function legacyLink(): RedirectResponse
+    {
+        abort_if(RegistrationMode::current() === RegistrationMode::Closed, 404);
+
+        return $this->expired();
+    }
+
     private function expired(): RedirectResponse
     {
         // A null lookup cannot tell a spent token from an expired or unknown one, so the message covers

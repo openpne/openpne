@@ -7,10 +7,16 @@ namespace Tests\Unit\Upgrade;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\PreferenceKey;
+use App\Support\SnsSettingKey;
+use App\Upgrade\Runner\ClassicThemeSelection;
+use App\Upgrade\Runner\RegistrationModeSelection;
+use App\Upgrade\Runner\UncopiedSettingsNotice;
 use App\Upgrade\StepRegistry;
+use App\Upgrade\Steps\FriendFeatureUpgrade;
 use App\Upgrade\Steps\GroupUpgrade;
 use App\Upgrade\Steps\MemberNotificationSettingUpgrade;
 use App\Upgrade\Steps\MemberUpgrade;
+use App\Upgrade\Steps\WithdrawnMemberTermUpgrade;
 use App\Upgrade\UpgradeStep;
 use PHPUnit\Framework\TestCase;
 
@@ -21,6 +27,26 @@ use PHPUnit\Framework\TestCase;
  */
 class KnownConfigNamesTest extends TestCase
 {
+    public function test_sns_config_names_cover_every_copied_setting(): void
+    {
+        $known = StepRegistry::knownSnsConfigNames();
+
+        foreach (SnsSettingKey::cases() as $key) {
+            if ($key->isMigratedFromOp3()) {
+                $this->assertContains($key->op3SourceName(), $known);
+            }
+        }
+        // The names the passes and steps with their own reads look up.
+        foreach ([FriendFeatureUpgrade::SOURCE_NAME, ClassicThemeSelection::SOURCE_NAME, RegistrationModeSelection::ENABLE_REGISTRATION,
+            RegistrationModeSelection::INVITE_MODE, RegistrationModeSelection::MAIL_ENABLE_PC, UncopiedSettingsNotice::IMAGE_MAX_FILESIZE,
+            WithdrawnMemberTermUpgrade::SOURCE_NAME] as $read) {
+            $this->assertContains($read, $known);
+        }
+        foreach ($known as $name) {
+            $this->assertStringNotContainsString('*', $name, "`{$name}` is a family, not a name the source can hold");
+        }
+    }
+
     public function test_member_config_names_are_literal(): void
     {
         foreach (StepRegistry::knownMemberConfigNames() as $name) {

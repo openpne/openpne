@@ -97,6 +97,7 @@
                         @endif
                         <input type="file" class="input_file" id="community_file_file" name="image" accept="{{ image_upload_accept() }}">
                         @include('partials.classic-image-shrink')
+                        @include('partials.classic-upload-limit', ['kind' => 'image'])
                         @if ($group?->image)
                             <br>
                             <input type="checkbox" class="input_file" id="community_file_file_delete" name="remove_image" value="1"> <label for="community_file_file_delete">{{ __('Delete') }}</label>

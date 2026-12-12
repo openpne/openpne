@@ -156,6 +156,9 @@
                 <form method="POST" action="{{ route('member.config.notifications') }}">
                     @csrf
                     <table>
+                        @if ($pushReachesDevices)
+                            <tr><td colspan="2">{{ __('Turning off In-app notifications for a kind also stops its push notifications to your devices.') }}</td></tr>
+                        @endif
                         @foreach ($notificationGroups as $group)
                             <tr><th colspan="2">{{ $group['caption'] }}</th></tr>
                             @if ($group['key'] === 'group_talk')

@@ -5,6 +5,10 @@ namespace App\Upgrade;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\PreferenceKey;
+use App\Support\SnsSettingKey;
+use App\Upgrade\Runner\ClassicThemeSelection;
+use App\Upgrade\Runner\RegistrationModeSelection;
+use App\Upgrade\Runner\UncopiedSettingsNotice;
 use App\Upgrade\Steps\BannerImageUpgrade;
 use App\Upgrade\Steps\BannerUpgrade;
 use App\Upgrade\Steps\BannerUseImageUpgrade;
@@ -65,6 +69,7 @@ use App\Upgrade\Steps\TimelineReactionUpgrade;
 use App\Upgrade\Steps\TimelineReplyUpgrade;
 use App\Upgrade\Steps\WithdrawnMemberTermEnUpgrade;
 use App\Upgrade\Steps\WithdrawnMemberTermJaUpgrade;
+use App\Upgrade\Steps\WithdrawnMemberTermUpgrade;
 
 /** The upgrade steps in run order. Adding a feature = adding its step here. */
 final class StepRegistry
@@ -87,6 +92,20 @@ final class StepRegistry
      * recognised by prefix since the suffix is a member id.
      */
     public const COMMUNITY_CONFIG_ADMIN_INVITED_PREFIX = 'community_admin_invited_';
+
+    public const SNS_CONFIG_MOBILE_COLOR_PREFIX = 'mobile_frontend_core_color_';
+
+    public const SNS_CONFIG_RICHTEXTAREA_PREFIX = 'richtextarea_';
+
+    public const SNS_CONFIG_PREFIXES = [self::SNS_CONFIG_MOBILE_COLOR_PREFIX, self::SNS_CONFIG_RICHTEXTAREA_PREFIX];
+
+    /** OpenPNE 3's per-plugin migration bookkeeping, `<plugin>_revision`; a symfony plugin's name ends in `Plugin`. */
+    public const SNS_CONFIG_PLUGIN_REVISION_SUFFIX = 'Plugin_revision';
+
+    /** OpenPNE 3's per-plugin install bookkeeping, `<plugin>_needs_data_load`. */
+    public const SNS_CONFIG_PLUGIN_DATA_LOAD_SUFFIX = 'Plugin_needs_data_load';
+
+    public const SNS_CONFIG_SUFFIXES = [self::SNS_CONFIG_PLUGIN_REVISION_SUFFIX, self::SNS_CONFIG_PLUGIN_DATA_LOAD_SUFFIX];
 
     /** The member_config family opMessagePlugin writes per community a member opted out of (`community_message_unsubscribe_<community_id>`). */
     public const MEMBER_CONFIG_COMMUNITY_MESSAGE_UNSUBSCRIBE_PREFIX = 'community_message_unsubscribe_';
@@ -428,6 +447,90 @@ final class StepRegistry
         return array_values(array_filter(
             array_keys(self::notificationMailDispositions()),
             static fn (string $name): bool => $name !== self::NOTIFICATION_MAIL_MOBILE_PREFIX.'*',
+        ));
+    }
+
+    /**
+     * Disposition of each OpenPNE 3 `sns_config` name the upgrade knows, copied or not; a name read
+     * by a step or pass of its own is listed by that reader's constant.
+     *
+     * @return array<string, string> sns_config name (a family as `prefix*` / `*suffix`) => where it goes / why it is dropped
+     */
+    public static function snsConfigDispositions(): array
+    {
+        $dispositions = [];
+        foreach (SnsSettingKey::cases() as $key) {
+            if ($key->isMigratedFromOp3()) {
+                $dispositions[(string) $key->op3SourceName()] = "sns_settings[{$key->value}], SnsSettingUpgrade.";
+            }
+        }
+
+        $feature = SnsSettingKey::FeatureFriendEnabled->value;
+        $registration = SnsSettingKey::RegistrationMode->value;
+        $phone = 'Dropped: the mobile (feature-phone) frontend is not in scope.';
+
+        return $dispositions + [
+            // Not copied by SnsSettingUpgrade.
+            FriendFeatureUpgrade::SOURCE_NAME => "sns_settings[{$feature}] (written only when OpenPNE 3 had it off), FriendFeatureUpgrade.",
+            WithdrawnMemberTermUpgrade::SOURCE_NAME => 'term_overrides['.WithdrawnMemberTermUpgrade::TERM.'] (ja and en), WithdrawnMemberTermJaUpgrade / WithdrawnMemberTermEnUpgrade.',
+            ClassicThemeSelection::SOURCE_NAME => 'sns_settings['.SnsSettingKey::ClassicTheme->value.'] with the skin plugins in `plugin`, ClassicThemeSelection.',
+            RegistrationModeSelection::ENABLE_REGISTRATION => "sns_settings[{$registration}], RegistrationModeSelection.",
+            RegistrationModeSelection::INVITE_MODE => "sns_settings[{$registration}], RegistrationModeSelection.",
+            RegistrationModeSelection::MAIL_ENABLE_PC => "sns_settings[{$registration}], RegistrationModeSelection.",
+            UncopiedSettingsNotice::IMAGE_MAX_FILESIZE => 'Not copied: the per-file limit is the OPENPNE_IMAGE_MAX_UPLOAD_KB environment variable; the run prints the value to set (UncopiedSettingsNotice).',
+            'is_use_captcha' => 'Not copied: CAPTCHA starts on, whatever OpenPNE 3 had.',
+            // Dropped: no OpenPNE 4 counterpart.
+            'enable_pc' => 'Dropped: there is no PC / mobile split.',
+            'enable_mobile' => 'Dropped: there is no PC / mobile split.',
+            'op_auth_MailAddress_plugin_enable_mobile' => $phone,
+            'is_check_mobile_ip' => $phone,
+            'retrieve_uid' => $phone,
+            'font_size' => $phone,
+            'mobile_image_max_size' => $phone,
+            'mobile_html_head' => $phone,
+            'mobile_header' => $phone,
+            'mobile_footer' => $phone,
+            'op_diary_plugin_use_email_post' => $phone,
+            self::SNS_CONFIG_MOBILE_COLOR_PREFIX.'*' => $phone,
+            'enable_openid' => 'Dropped: OpenID sign-in is not in scope.',
+            // opAuthOpenIDPlugin's admin form (opAuthAdapter::setAuthConfig) stores these two.
+            'op_auth_OpenID_plugin_invite_mode' => 'Dropped: OpenID sign-in is not in scope.',
+            'op_auth_OpenID_plugin_enable_pc' => 'Dropped: OpenID sign-in is not in scope.',
+            // OpenPNE 3's migration bookkeeping for the core; a plugin's is the suffix family below.
+            'OpenPNE_revision' => 'Dropped: OpenPNE 3\'s migration bookkeeping.',
+            'enable_connection' => 'Dropped: the external-connection (OAuth provider) options are not in scope.',
+            'enable_jsonapi' => 'Dropped: the JSON API is not in scope.',
+            'op_diary_plugin_diary_api_limit' => 'Dropped: the JSON API is not in scope.',
+            'op_diary_plugin_diary_comment_api_limit' => 'Dropped: the JSON API is not in scope.',
+            'google_maps_api_key' => 'Dropped: no Google Maps embedding.',
+            // Left by an OpenPNE 3 before 3.8.27, which still had the field on the API keys page.
+            'google_AJAX_search_api_key' => 'Dropped: no Google search embedding.',
+            'enable_cmd' => 'Dropped: a URL in a body is a link; no player or map is embedded.',
+            'daily_news_day' => 'Dropped: the daily-news digest is not in scope.',
+            self::SNS_CONFIG_RICHTEXTAREA_PREFIX.'*' => 'Dropped: the OpenPNE 3 rich-text editor is not carried.',
+            'op_timeline_plugin_view_photo' => 'Dropped: timeline photos always show.',
+            'op_timeline_plugin_timeline_comment_reply' => 'Dropped: a reply names someone with an @mention instead.',
+            'pc_home_information' => 'Dropped: OpenPNE 3 drew the information box from the gadget\'s own config, which GadgetConfigUpgrade carries.',
+            'external_pc_login_url' => 'Dropped: signing out or a failed sign-in stays on this site\'s login page.',
+            'external_mobile_login_url' => 'Dropped: signing out or a failed sign-in stays on this site\'s login page.',
+            'ignored_sns_config' => 'Dropped: no site setting hides a member settings section.',
+            'enable_language' => 'Dropped: every member can pick the language.',
+            '*'.self::SNS_CONFIG_PLUGIN_REVISION_SUFFIX => 'Dropped: OpenPNE 3\'s per-plugin migration bookkeeping.',
+            '*'.self::SNS_CONFIG_PLUGIN_DATA_LOAD_SUFFIX => 'Dropped: OpenPNE 3\'s per-plugin install bookkeeping.',
+        ];
+    }
+
+    /**
+     * Every literal `sns_config` name the upgrade recognises, for the preflight's unknown-name scan; the
+     * families are matched by SNS_CONFIG_PREFIXES and SNS_CONFIG_SUFFIXES instead.
+     *
+     * @return list<string>
+     */
+    public static function knownSnsConfigNames(): array
+    {
+        return array_values(array_filter(
+            array_keys(self::snsConfigDispositions()),
+            static fn (string $name): bool => ! str_contains($name, '*'),
         ));
     }
 }

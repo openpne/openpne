@@ -1,4 +1,4 @@
-<a href="{{ url('/') }}" class="brand">{{ sns_name() }}</a>
+<a href="{{ url('/') }}" class="brand">@if ($brandLogoUrl ?? null)<img src="{{ $brandLogoUrl }}" alt="" class="brand-logo">@endif{{ sns_name() }}</a>
 @if (request()->user('member') !== null)
     @include('layouts.partials.notification-center-assets')
 @endif

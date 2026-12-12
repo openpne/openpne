@@ -6,6 +6,7 @@ use App\Filament\Resources\BannerImages\BannerImageResource;
 use App\Files\SniffedType;
 use App\Files\UploadLimit;
 use App\Models\BannerImage;
+use App\Rules\MaxBytes;
 use App\Support\OperatorLink;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
@@ -70,7 +71,8 @@ class BannerImageForm
 
                 TextInput::make('url')
                     ->label(__('Link URL'))
-                    ->rule(fn (): \Closure => OperatorLink::rule()),
+                    ->rule(fn (): \Closure => OperatorLink::rule())
+                    ->rule(new MaxBytes(65535)),
 
                 TextInput::make('name')
                     ->label(__('Label'))

@@ -159,18 +159,57 @@ class GroupUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertDatabaseCount('group_join_requests', 0);
     }
 
+    public function test_categories_keep_the_root_by_root_order_members_picked_from(): void
+    {
+        // OpenPNE 3's admin numbers each root's children from 0, so a flat sort_order interleaves roots.
+        $this->seedCategory(10, 'Hobby', allow: 1, lft: 1, treeKey: 10, sortOrder: 10);
+        $this->seedCategory(11, 'Music', allow: 1, lft: 2, treeKey: 10, sortOrder: 0);
+        $this->seedCategory(12, 'Books', allow: 1, lft: 4, treeKey: 10, sortOrder: 10);
+        $this->seedCategory(20, 'Area', allow: 1, lft: 1, treeKey: 20, sortOrder: 0);
+        $this->seedCategory(21, 'Tokyo', allow: 1, lft: 2, treeKey: 20, sortOrder: 10);
+        $this->seedCategory(22, 'Osaka', allow: 1, lft: 4, treeKey: 20, sortOrder: 0);
+        $this->seedCategory(31, 'Orphan', allow: 1, lft: 2, treeKey: 30, sortOrder: 0);
+
+        $this->runUpgrade(new GroupCategoryUpgrade);
+
+        $this->assertSame(
+            [22 => 0, 21 => 10, 11 => 20, 12 => 30, 31 => 40],
+            DB::table('group_categories')->orderBy('sort_order')->pluck('sort_order', 'id')->map(fn ($v) => (int) $v)->all(),
+        );
+    }
+
+    public function test_categories_under_roots_never_sorted_stay_grouped_by_root(): void
+    {
+        // A site that never used the sort screen has NULL everywhere; one sorted child pins NULL-first.
+        $this->seedCategory(10, 'Hobby', allow: 1, lft: 1, treeKey: 10);
+        $this->seedCategory(13, 'Music', allow: 1, lft: 2, treeKey: 10);
+        $this->seedCategory(11, 'Books', allow: 1, lft: 4, treeKey: 10);
+        $this->seedCategory(5, 'Area', allow: 1, lft: 1, treeKey: 5);
+        $this->seedCategory(12, 'Tokyo', allow: 1, lft: 2, treeKey: 5);
+        $this->seedCategory(14, 'Osaka', allow: 1, lft: 4, treeKey: 5, sortOrder: 0);
+
+        $this->runUpgrade(new GroupCategoryUpgrade);
+
+        $this->assertSame(
+            [12 => 0, 14 => 10, 11 => 20, 13 => 30],
+            DB::table('group_categories')->orderBy('sort_order')->pluck('sort_order', 'id')->map(fn ($v) => (int) $v)->all(),
+        );
+    }
+
     private function runUpgrade(UpgradeStep $step): void
     {
         DB::statement((new InsertSelectCompiler)->compile($step));
     }
 
-    private function seedCategory(int $id, string $name, int $allow, int $lft): void
+    private function seedCategory(int $id, string $name, int $allow, int $lft, ?int $treeKey = null, ?int $sortOrder = null): void
     {
         DB::table('community_category')->insert([
             'id' => $id,
             'name' => $name,
             'is_allow_member_community' => $allow,
             'lft' => $lft,
+            'tree_key' => $treeKey,
+            'sort_order' => $sortOrder,
             'created_at' => '2016-01-01 00:00:00',
             'updated_at' => '2016-01-01 00:00:00',
         ]);

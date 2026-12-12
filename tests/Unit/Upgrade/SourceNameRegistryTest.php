@@ -32,7 +32,7 @@ class SourceNameRegistryTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        (new SourceNameRegistry)->recognise('sns_config', 'anything', 'x');
+        (new SourceNameRegistry)->recognise('sns_term', 'anything', 'x');
     }
 
     public function test_it_rejects_an_empty_family_prefix(): void
@@ -54,6 +54,13 @@ class SourceNameRegistryTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
 
         (new SourceNameRegistry)->recognise('community_config', 'register_policy', 'x');
+    }
+
+    public function test_it_rejects_an_sns_config_name_the_upgrade_already_handles(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        (new SourceNameRegistry)->recognise('sns_config', 'Theme_used', 'x');
     }
 
     public function test_it_is_shared_without_a_provider_binding(): void

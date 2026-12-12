@@ -191,6 +191,43 @@ class OperatorMarkdownAdminTest extends TestCase
             ->assertHasFormErrors(['config_value_markdown']);
     }
 
+    public function test_every_free_text_gadget_field_is_held_to_its_column(): void
+    {
+        Livewire::test(CreateGadget::class)
+            ->fillForm(['context' => 'home', 'name' => 'linkListBox', 'zone' => 'contents', 'sort_order' => 10,
+                'config_title' => str_repeat('a', 65536), 'config_url1' => 'https://example.test/'.str_repeat('a', 65536)])
+            ->call('create')
+            ->assertHasFormErrors(['config_title', 'config_url1']);
+
+        config(['openpne.security.operator_raw_html' => true]);
+
+        Livewire::test(CreateGadget::class)
+            ->fillForm(['context' => 'home', 'name' => 'freeArea', 'zone' => 'contents', 'sort_order' => 10, 'config_value' => str_repeat('a', 65536)])
+            ->call('create')
+            ->assertHasFormErrors(['config_value']);
+
+        Banner::create(['name' => 'top_after', 'is_use_html' => true]);
+        Livewire::test(BannerSettings::class)
+            ->fillForm(['top_after_html' => str_repeat('a', 65536)])
+            ->call('save')
+            ->assertHasErrors('data.top_after_html');
+    }
+
+    public function test_the_gadget_text_cap_counts_bytes_not_characters(): void
+    {
+        $atCap = str_repeat('😀', 16383).'abc';
+
+        Livewire::test(CreateGadget::class)
+            ->fillForm(['context' => 'home', 'name' => 'linkListBox', 'zone' => 'contents', 'sort_order' => 10, 'config_title' => $atCap])
+            ->call('create')
+            ->assertHasNoFormErrors(['config_title']);
+
+        Livewire::test(CreateGadget::class)
+            ->fillForm(['context' => 'home', 'name' => 'linkListBox', 'zone' => 'contents', 'sort_order' => 10, 'config_title' => $atCap.'a'])
+            ->call('create')
+            ->assertHasFormErrors(['config_title']);
+    }
+
     public function test_a_gadget_is_created_with_a_markdown_body(): void
     {
         Livewire::test(CreateGadget::class)

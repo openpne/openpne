@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Features\Group\GroupRole;
 use App\Features\Group\JoinPolicy;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
@@ -38,6 +39,12 @@ class Group extends Model
     public function members(): HasMany
     {
         return $this->hasMany(GroupMember::class);
+    }
+
+    /** @return HasMany<GroupMember, $this> */
+    public function managers(): HasMany
+    {
+        return $this->members()->whereIn('role', array_filter(GroupRole::cases(), fn (GroupRole $role): bool => $role->canManage()));
     }
 
     /**

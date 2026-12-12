@@ -26,6 +26,8 @@ final class ClassicThemeSelection implements Phase
 
     public const W_MISSING_PACKAGE = 'W-THEME-MISSING-PACKAGE';
 
+    public const SOURCE_NAME = 'Theme_used';
+
     private const THEME_PLUGIN = 'opSkinThemePlugin';
 
     private const BASIC_PLUGIN = 'opSkinBasicPlugin';
@@ -136,7 +138,7 @@ final class ClassicThemeSelection implements Phase
         }
 
         $config = InsertSelectCompiler::qualify($sourceDatabase, $sourcePrefix, 'sns_config');
-        $rows = DB::select('select `value` from '.$config.' where `name` = ? limit 1', ['Theme_used']);
+        $rows = DB::select('select `value` from '.$config.' where `name` = ? limit 1', [self::SOURCE_NAME]);
         $used = $rows === [] ? null : $rows[0]->value;
 
         if (is_string($used) && $used !== '') {

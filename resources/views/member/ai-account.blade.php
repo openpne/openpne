@@ -58,6 +58,7 @@
                         <input type="file" id="ai_avatar" class="input_file" name="image"
                                accept="{{ image_upload_accept() }}" required>
                         @include('partials.classic-image-shrink')
+                        @include('partials.classic-upload-limit', ['kind' => 'image'])
                         @error('image')<p class="error" role="alert">{{ $message }}</p>@enderror
                     </td>
                 </tr>

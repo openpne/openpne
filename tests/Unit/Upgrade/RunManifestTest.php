@@ -33,10 +33,11 @@ class RunManifestTest extends TestCase
         $this->assertSame([], $none->keys());
 
         $some = RunManifest::build([], $phases, ['members', 'files', 'group_topics', 'group_topic_comments', 'sns_settings'], ['member', 'sns_config']);
-        $this->assertSame(['PasswordWrap', 'EmojiTransform', 'SitePolicyMarkdownTransform', 'OperatorMarkdownTransform', 'BoardBumpBackfill', 'ClassicThemeSelection', 'FileBinMigration'], $some->keys());
+        $this->assertSame(['PasswordWrap', 'EmojiTransform', 'SitePolicyMarkdownTransform', 'OperatorMarkdownTransform', 'BoardBumpBackfill', 'ClassicThemeSelection', 'RegistrationModeSelection', 'FileBinMigration'], $some->keys());
 
         // sns_settings without a step reading sns_config: the theme pass is not applicable.
         $this->assertNotContains('ClassicThemeSelection', RunManifest::build([], $phases, ['sns_settings'], ['member'])->keys());
+        $this->assertNotContains('RegistrationModeSelection', RunManifest::build([], $phases, ['sns_settings'], ['member'])->keys());
         $this->assertSame([], (new BoardBumpBackfill)->checkpointKeys(['group_topics'], []), 'a board without its comments is not settled');
         $this->assertSame(['password_wrap_members'], (new PasswordWrap)->checkpointKeys(['members'], []));
         $this->assertSame(['file_id_max_snapshot', 'file_bin_rewire'], (new FileBinMigration)->checkpointKeys(['files'], []));
