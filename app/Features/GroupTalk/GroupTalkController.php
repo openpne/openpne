@@ -107,7 +107,7 @@ class GroupTalkController extends Controller
 
     private function modernScreen(Group $group, Member $viewer, GroupTalkPermissions $permissions, ?GroupMessage $anchor, GroupTalkMessages $query, TalkUnreadSnapshot $unread, ReactionAggregates $reactions, TalkAbsenceDigest $digest, ReplyReferences $replies, LinkCardSync $linkCards): InertiaResponse
     {
-        // Read before the aggregates, so a reaction landing in between reaches the first poll; absent while reactions are off.
+        // Absent while reactions are off, so the client never asks for reaction deltas.
         $reactionsVersion = Feature::Reactions->enabled() ? TalkReactionVersion::of($group) : null;
         $page = $anchor === null ? $query->latest($group) : $query->around($group, GroupTalkCursor::of($anchor));
         // Talk has no detail page, so its reads are where a card is asked for, and only for the rows

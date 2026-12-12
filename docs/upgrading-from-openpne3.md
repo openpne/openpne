@@ -483,11 +483,10 @@ change from a problem when you go through it.
   the post or group talk message an activity became, or on the diary, diary comment, topic comment
   or event comment it was on. A like on something that is gone is left behind; the dry run counts
   each kind. A site that had `opLikePlugin` switched off in its plugin settings has reactions off
-  here too (one that only removed the plugin's files keeps them on), on both
-  surfaces (the likes are still carried over, and show again if you switch reactions on under
-  *Settings → Feature settings*). A site whose upgrade completed on an earlier version than the one
-  that carries this switch over keeps reactions on; switch them off on the same page if you want
-  them off.
+  here too, on both surfaces (the likes are still carried over, and show again if you switch
+  reactions on under *Settings → Feature settings*); one that only removed the plugin's files keeps
+  them on. A site whose upgrade completed on an earlier version than the one that carries this
+  switch over keeps reactions on; switch them off on the same page if you want them off.
 - **Emoji** — old carrier emoji codes become real emoji. Sixteen carrier logos have no modern
   equivalent and stay as literal text like `[i:108]`.
 - **Site policy** — the imported terms and privacy pages are reformatted as Markdown, which is how
