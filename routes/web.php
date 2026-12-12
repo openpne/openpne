@@ -24,6 +24,7 @@ use App\Features\GroupEvent\GroupEventController;
 use App\Features\GroupEvent\GroupEventReactionController;
 use App\Features\GroupTalk\GroupTalkController;
 use App\Features\GroupTalk\GroupTalkReactionController;
+use App\Features\GroupTopic\GroupBoardSearchController;
 use App\Features\GroupTopic\GroupTopicCommentController;
 use App\Features\GroupTopic\GroupTopicController;
 use App\Features\GroupTopic\GroupTopicReactionController;
@@ -920,6 +921,18 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/{topic}', fn (Request $request, int $topic) => redirect()->route('group.topics.show', ['topic' => $topic] + $request->query()))
             ->whereNumber('topic')->name('group.topics.show.compat');
     });
+
+    // OpenPNE 3's shared topic / event search; the controller gates on the searched type's unit.
+    Route::middleware(EnsureFeatureEnabled::class.':group')->controller(GroupBoardSearchController::class)->group(function () {
+        Route::get('/communityTopic/search/{group}', 'inGroup')->whereNumber('group')->middleware('throttle:search')->name('group.board_search.in_group');
+        Route::get('/communityTopic/search', 'topics')->middleware('throttle:search')->name('group.board_search.topics');
+        Route::get('/communityEvent/search', 'events')->middleware('throttle:search')->name('group.board_search.events');
+        Route::get('/communityTopic/searchForm', 'form')->middleware('throttle:search')->name('group.board_search.form');
+    });
+    Route::middleware(EnsureFeatureEnabled::class.':groupTopic')->get('/groups/{group}/topics/search', [GroupBoardSearchController::class, 'modernTopics'])
+        ->whereNumber('group')->middleware('throttle:search')->name('group.topics.search');
+    Route::middleware(EnsureFeatureEnabled::class.':groupEvent')->get('/groups/{group}/events/search', [GroupBoardSearchController::class, 'modernEvents'])
+        ->whereNumber('group')->middleware('throttle:search')->name('group.events.search');
 
     // The OpenPNE 3 community timeline URLs reach this screen through the compat redirects above.
     Route::middleware(EnsureFeatureEnabled::class.':groupTalk')->controller(GroupTalkController::class)->group(function () {
