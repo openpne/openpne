@@ -19,6 +19,12 @@ final class CollatedSearch
         return fn (Builder $query, string $search): Builder => self::apply($query, $attribute, $search);
     }
 
+    /** @return Closure(Builder<*>, string): Builder<*> a searchable(query:) matching either attribute */
+    public static function onEither(string $attribute, string $other): Closure
+    {
+        return fn (Builder $query, string $search): Builder => self::apply(self::apply($query, $attribute, $search), $other, $search, 'or');
+    }
+
     /**
      * @param  Builder<*>  $query
      * @param  string  $attribute  a column, or relationship.column to search through the relationship
