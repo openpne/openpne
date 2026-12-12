@@ -10,6 +10,7 @@ use App\Filament\Support\CollatedSearch;
 use App\Filament\Support\IdSearch;
 use App\Models\Group;
 use App\Models\GroupMember;
+use App\Support\Database\SearchCollation;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -81,7 +82,7 @@ class GroupsTable
             ->filters([
                 SelectFilter::make('group_category_id')
                     ->label(__('Category'))
-                    ->relationship('category', 'name', fn (Builder $query): Builder => $query->orderBy('sort_order')->orderBy('name')->orderBy('id')),
+                    ->relationship('category', 'name', fn (Builder $query): Builder => $query->orderBy('sort_order')->tap(fn ($q) => SearchCollation::orderBy($q, 'name'))->orderBy('id')),
 
                 TernaryFilter::make('is_default')
                     ->label(__('Default')),

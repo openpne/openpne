@@ -11,8 +11,12 @@ final class IdSearch
     /** @return Closure(Builder<*>, string): Builder<*> a column's searchable(query:) */
     public static function exact(): Closure
     {
-        return fn (Builder $query, string $search): Builder => preg_match('/^[1-9][0-9]{0,17}$/', $search) === 1
-            ? $query->whereKey((int) $search)
-            : $query->whereRaw('1 = 0');
+        return function (Builder $query, string $search): Builder {
+            $digits = mb_convert_kana($search, 'n');
+
+            return preg_match('/^[1-9][0-9]{0,17}$/', $digits) === 1
+                ? $query->whereKey((int) $digits)
+                : $query->whereRaw('1 = 0');
+        };
     }
 }

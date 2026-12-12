@@ -19,6 +19,7 @@ use App\Models\Member;
 use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -35,31 +36,30 @@ class AdminIdAndBodySearchTest extends TestCase
         $this->actingAsAdmin();
     }
 
-    /** @return array<string, array{class-string, callable(): Model}> */
+    /** @return array<string, array{class-string, callable(int): Model}> */
     public static function idLists(): array
     {
         return [
-            'members' => [ListMembers::class, fn (): Model => Member::factory()->create(['name' => 'Plain', 'email' => fake()->unique()->lexify('????????').'@example.com'])],
-            'groups' => [ListGroups::class, fn (): Model => Group::factory()->create(['name' => 'Plain '.fake()->unique()->word()])],
-            'diaries' => [ListDiaries::class, fn (): Model => Diary::factory()->create(['title' => 'Plain', 'body' => 'Plain'])],
-            'topics' => [ListGroupTopics::class, fn (): Model => GroupTopic::factory()->create(['name' => 'Plain', 'body' => 'Plain'])],
-            'events' => [ListGroupEvents::class, fn (): Model => GroupEvent::factory()->create(['name' => 'Plain', 'body' => 'Plain'])],
+            'members' => [ListMembers::class, fn (int $id): Model => Member::factory()->create(['id' => $id, 'name' => 'Plain', 'email' => fake()->unique()->lexify('????????').'@example.com'])],
+            'groups' => [ListGroups::class, fn (int $id): Model => Group::factory()->create(['id' => $id, 'name' => 'Plain '.fake()->unique()->lexify('????')])],
+            'diaries' => [ListDiaries::class, fn (int $id): Model => Diary::factory()->create(['id' => $id, 'title' => 'Plain', 'body' => 'Plain'])],
+            'topics' => [ListGroupTopics::class, fn (int $id): Model => GroupTopic::factory()->create(['id' => $id, 'name' => 'Plain', 'body' => 'Plain'])],
+            'events' => [ListGroupEvents::class, fn (int $id): Model => GroupEvent::factory()->create(['id' => $id, 'name' => 'Plain', 'body' => 'Plain'])],
         ];
     }
 
-    /** One ID is picked inside another (1 in 11), so a LIKE match on the ID would see both; no other searched column holds a digit. */
+    /** Explicit IDs hold one inside the other (a LIKE would see both) whatever the AUTO_INCREMENT state. */
     #[DataProvider('idLists')]
     public function test_a_whole_number_finds_the_row_with_that_id_and_no_other(string $list, callable $make): void
     {
-        $rows = collect(range(1, 12))->map(fn (): Model => $make());
-        $one = $rows->first(fn (Model $m): bool => (string) $m->getKey() !== '' && $rows->contains(fn (Model $o): bool => $o->getKey() !== $m->getKey() && str_contains((string) $o->getKey(), (string) $m->getKey())));
-        $this->assertNotNull($one);
-        $others = $rows->reject(fn (Model $m): bool => $m->is($one));
+        $one = $make(9100007);
+        $other = $make(91000070);
 
-        Livewire::test($list)->searchTable((string) $one->getKey())
+        Livewire::test($list)->searchTable('9100007')
             ->assertCanSeeTableRecords([$one])
-            ->assertCanNotSeeTableRecords($others);
-        Livewire::test($list)->searchTable('0'.$one->getKey())->assertCanNotSeeTableRecords([$one]);
+            ->assertCanNotSeeTableRecords([$other]);
+        Livewire::test($list)->searchTable('９１００００７')->assertCanSeeTableRecords([$one]);
+        Livewire::test($list)->searchTable('09100007')->assertCanNotSeeTableRecords([$one]);
     }
 
     /** @return array<string, array{class-string, callable(string, string): Model}> */
@@ -102,5 +102,29 @@ class AdminIdAndBodySearchTest extends TestCase
             ->assertTableColumnStateSet('admin', 'Akane', $group)
             ->assertTableColumnStateSet('sub_admins', ['Botan'], $group)
             ->assertDontSee('Chika');
+    }
+
+    public function test_the_manager_columns_do_not_query_per_group(): void
+    {
+        $count = function (): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            Livewire::test(ListGroups::class)->assertOk();
+
+            return count(DB::getQueryLog());
+        };
+        $addGroup = function (): void {
+            $group = Group::factory()->create();
+            GroupMember::factory()->admin()->create(['group_id' => $group->getKey()]);
+            GroupMember::factory()->subAdmin()->create(['group_id' => $group->getKey()]);
+        };
+
+        $addGroup();
+        $count();
+        $one = $count();
+        $addGroup();
+        $addGroup();
+
+        $this->assertSame($one, $count());
     }
 }

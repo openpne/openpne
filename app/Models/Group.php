@@ -44,7 +44,7 @@ class Group extends Model
     /** @return HasMany<GroupMember, $this> */
     public function managers(): HasMany
     {
-        return $this->members()->whereIn('role', [GroupRole::Admin, GroupRole::SubAdmin]);
+        return $this->members()->whereIn('role', array_filter(GroupRole::cases(), fn (GroupRole $role): bool => $role->canManage()));
     }
 
     /**

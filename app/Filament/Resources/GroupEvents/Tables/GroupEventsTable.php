@@ -28,7 +28,7 @@ class GroupEventsTable
                 TextColumn::make('name')
                     ->label(__('Event Name'))
                     // The body is searched through this column rather than shown as one of its own.
-                    ->searchable(query: fn (Builder $query, string $search): Builder => CollatedSearch::apply(CollatedSearch::apply($query, 'name', $search), 'body', $search, 'or'))
+                    ->searchable(query: CollatedSearch::onEither('name', 'body'))
                     ->limit(40),
 
                 TextColumn::make('group.name')

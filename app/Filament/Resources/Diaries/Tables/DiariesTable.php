@@ -29,7 +29,7 @@ class DiariesTable
                 TextColumn::make('title')
                     ->label(__('Title'))
                     // The body is searched through this column rather than shown as one of its own.
-                    ->searchable(query: fn (Builder $query, string $search): Builder => CollatedSearch::apply(CollatedSearch::apply($query, 'title', $search), 'body', $search, 'or'))
+                    ->searchable(query: CollatedSearch::onEither('title', 'body'))
                     ->limit(40),
 
                 TextColumn::make('member.name')
