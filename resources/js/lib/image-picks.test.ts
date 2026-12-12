@@ -41,6 +41,7 @@ test('the cap label rounds down to whole kilobytes, and to megabytes only when e
     assert.equal(sizeLabel(1536 * 1024), '1536 KB');
     assert.equal(sizeLabel(1500 * 1024), '1500 KB');
     assert.equal(sizeLabel(10 * 1024 * 1024 - 1), '10239 KB');
+    assert.equal(sizeLabel(1024 * 1024 + 1), '1 MB');
     assert.equal(sizeLabel(512 * 1024), '512 KB');
     assert.equal(sizeLabel(1023), '1023 B');
 });
