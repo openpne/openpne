@@ -105,7 +105,7 @@ test('a chip tapped right after the row\'s press keeps its toggle: the row swall
         vi.advanceTimersByTime(600);
     });
     fireEvent.pointerUp(row);
-    expect(fireEvent.click(row)).toBe(false);
+    expect(fireEvent.click(row, { detail: 1 })).toBe(false);
 
     clock.mockReturnValue(1200);
     fireEvent.pointerDown(chip, { pointerType: 'touch', isPrimary: true, clientX: 10, clientY: 10 });

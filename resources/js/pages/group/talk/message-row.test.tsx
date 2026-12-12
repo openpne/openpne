@@ -380,7 +380,8 @@ test('only the release of the press that landed loses its click; a tap that foll
 
     press(row);
     expect(onOpenActions).toHaveBeenCalledTimes(1);
-    expect(fireEvent.click(link)).toBe(false);
+    fireEvent.pointerUp(link);
+    expect(fireEvent.click(link, { detail: 1 })).toBe(false);
 
     clock.mockReturnValue(1200);
     fireEvent.pointerDown(link, { pointerType: 'touch', isPrimary: true, clientX: 10, clientY: 10 });

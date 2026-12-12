@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { IDLE, pressReducer, type PressState } from './use-long-press.ts';
+import { IDLE, landedReducer, pressReducer, type Landed, type LandedEvent, type PressState } from './use-long-press.ts';
 
 const down = (over: Partial<{ pointerType: string; x: number; y: number; primary: boolean }> = {}) =>
     pressReducer(IDLE, { type: 'down', pointerType: 'touch', x: 100, y: 100, primary: true, ...over }).state;
@@ -60,4 +60,44 @@ test('a press that landed stays landed until the finger leaves', () => {
     // The sheet is open; a finger drifting over it is not a scroll to give the gesture back for.
     assert.equal(pressReducer(fired, { type: 'move', x: 200, y: 300 }).state.phase, 'fired');
     assert.equal(pressReducer(fired, { type: 'up' }).state.phase, 'idle');
+});
+
+const run = (...events: LandedEvent[]) => events.reduce<{ landed: Landed; swallow: boolean }>((acc, event) => landedReducer(acc.landed, event), { landed: null, swallow: false });
+
+test('the release of a press held well past the window still loses its click', () => {
+    // Fired at 500, lifted at 3000: the click comes from the lift, not from the firing.
+    assert.equal(run({ type: 'fire', pointerId: 2 }, { type: 'up', pointerId: 2, at: 3000 }, { type: 'click', detail: 1, at: 3020 }).swallow, true);
+});
+
+test('a click while the landed finger is still down, or long after it lifted, passes', () => {
+    assert.equal(run({ type: 'fire', pointerId: 2 }, { type: 'click', detail: 1, at: 300 }).swallow, false);
+    assert.equal(run({ type: 'fire', pointerId: 2 }, { type: 'up', pointerId: 2, at: 1000 }, { type: 'click', detail: 1, at: 1700 }).swallow, false);
+});
+
+test('only one click is swallowed, and a new press after the lift starts clean', () => {
+    const lifted = run({ type: 'fire', pointerId: 2 }, { type: 'up', pointerId: 2, at: 1000 });
+    const first = landedReducer(lifted.landed, { type: 'click', detail: 1, at: 1010 });
+
+    assert.equal(first.swallow, true);
+    assert.equal(landedReducer(first.landed, { type: 'click', detail: 1, at: 1020 }).swallow, false);
+    assert.equal(run({ type: 'fire', pointerId: 2 }, { type: 'up', pointerId: 2, at: 1000 }, { type: 'down' }, { type: 'click', detail: 1, at: 1010 }).swallow, false);
+});
+
+test("a second finger neither ends the held press nor lends it its lift", () => {
+    const held = run({ type: 'fire', pointerId: 2 }, { type: 'down' }, { type: 'up', pointerId: 3, at: 800 });
+
+    assert.deepEqual(held.landed, { pointerId: 2, releasedAt: 0 });
+    assert.equal(landedReducer(landedReducer(held.landed, { type: 'up', pointerId: 2, at: 2000 }).landed, { type: 'click', detail: 1, at: 2010 }).swallow, true);
+});
+
+test("a keyboard's click is never the release, and leaves the release's swallow in place", () => {
+    const lifted = run({ type: 'fire', pointerId: 2 }, { type: 'up', pointerId: 2, at: 1000 });
+    const keyboard = landedReducer(lifted.landed, { type: 'click', detail: 0, at: 1005 });
+
+    assert.equal(keyboard.swallow, false);
+    assert.equal(landedReducer(keyboard.landed, { type: 'click', detail: 1, at: 1010 }).swallow, true);
+});
+
+test('a press a scroll took over leaves nothing for a tap that reuses its id', () => {
+    assert.equal(run({ type: 'fire', pointerId: 0 }, { type: 'cancel', pointerId: 0, at: 900 }, { type: 'down' }, { type: 'up', pointerId: 0, at: 2000 }, { type: 'click', detail: 1, at: 2010 }).swallow, false);
 });
