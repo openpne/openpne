@@ -456,7 +456,7 @@ class SourcePreflightTest extends TestCase
             'op_auth_OpenID_plugin_enable_pc', 'op_auth_OpenID_plugin_invite_mode', // the OpenID admin form
             'op_vendor_option',                                               // registered by a package
             'google_AJAX_search_api_key',                                     // left by an OpenPNE 3 before 3.8.27
-            'site_policy_revision', 'opFooPluginXrevision', 'richtextareax_mode', 'site_banner_text',
+            'site_policy_revision', 'site_foo_needs_data_load', 'opFooPluginXrevision', 'richtextareax_mode', 'site_banner_text',
         ];
         DB::table('sns_config')->insert(array_map(static fn (string $name): array => ['name' => $name, 'value' => '1'], $names));
 
@@ -466,9 +466,10 @@ class SourcePreflightTest extends TestCase
         $this->assertStringContainsString(SourcePreflight::unknownSourceNameMessage('sns_config', 'site_banner_text', 1), $output);
         // The bookkeeping suffix names a plugin, and neither family is a LIKE pattern.
         $this->assertStringContainsString(SourcePreflight::unknownSourceNameMessage('sns_config', 'site_policy_revision', 1), $output);
+        $this->assertStringContainsString(SourcePreflight::unknownSourceNameMessage('sns_config', 'site_foo_needs_data_load', 1), $output);
         $this->assertStringContainsString(SourcePreflight::unknownSourceNameMessage('sns_config', 'opFooPluginXrevision', 1), $output);
         $this->assertStringContainsString(SourcePreflight::unknownSourceNameMessage('sns_config', 'richtextareax_mode', 1), $output);
-        $this->assertSame(4, substr_count($output, 'W-UNKNOWN-NAME'), $output);
+        $this->assertSame(5, substr_count($output, 'W-UNKNOWN-NAME'), $output);
     }
 
     public function test_a_source_holding_only_recognised_names_reports_nothing(): void

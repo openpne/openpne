@@ -470,7 +470,7 @@ final class StepRegistry
         $phone = 'Dropped: the mobile (feature-phone) frontend is not in scope.';
 
         return $dispositions + [
-            // Not in SnsSettingKey.
+            // Not copied by SnsSettingUpgrade.
             FriendFeatureUpgrade::SOURCE_NAME => "sns_settings[{$feature}] (written only when OpenPNE 3 had it off), FriendFeatureUpgrade.",
             WithdrawnMemberTermUpgrade::SOURCE_NAME => 'term_overrides['.WithdrawnMemberTermUpgrade::TERM.'] (ja and en), WithdrawnMemberTermJaUpgrade / WithdrawnMemberTermEnUpgrade.',
             ClassicThemeSelection::SOURCE_NAME => 'sns_settings['.SnsSettingKey::ClassicTheme->value.'] with the skin plugins in `plugin`, ClassicThemeSelection.',
