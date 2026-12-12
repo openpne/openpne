@@ -17,8 +17,8 @@ use App\Support\ViewerRelations;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Membership, the pending request and the join policy are read under the group-row lock, so a
- * double submit or an approval landing meanwhile is refused rather than counted or re-requested.
+ * Membership, the pending request and the join policy are read under the group-row lock, so an
+ * approval landing meanwhile is refused rather than counted or re-requested (on MySQL; SQLite takes no row lock).
  */
 class JoinGroup
 {

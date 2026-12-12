@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Any current admin may withdraw it, not only the one who asked: the nomination is the group's state.
  * Only the nominee the caller names is cleared, so a stale screen cannot withdraw a later nomination
- * of someone else (docs/internals/group-boards.md, "The group row is the lock").
+ * of someone else.
  */
 class CancelAdminTransfer
 {

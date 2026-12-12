@@ -39,10 +39,7 @@ class GroupJoinRequestedNotification extends Notification implements FeatureNoti
         return Feature::Group;
     }
 
-    /**
-     * A request withdrawn or answered while this was queued sends nothing, nor does one to a member the
-     * recipient query would no longer pick (no longer admin, login-rejected, blocked).
-     */
+    /** A request withdrawn or answered while this was queued sends nothing, nor does one to a member the recipient query would no longer pick. */
     public function shouldSend(object $notifiable, string $channel): bool
     {
         if (! $this->featureShouldSend($notifiable, $channel)

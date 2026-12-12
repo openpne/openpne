@@ -438,6 +438,10 @@ relaxed. A guest has no member id, so a guest's search counts the client IP in b
 shared address both are raised, and without trusted-proxy configuration every guest shares one
 address.
 
+Friend, join and admin-transfer requests to the same member, group or nominee are also capped per
+24 hours (`OPENPNE_THROTTLE_REQUEST_REPEAT`), counted when a request is created rather than per route;
+a refusal there is not a `throttle.hit`.
+
 The MCP `send-direct-message` tool is not a route, so it counts its sends itself, in a bucket of its
 own with the `direct-message-send` per-member figure ([mcp.md](mcp.md#rate-limits)).
 

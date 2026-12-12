@@ -1708,6 +1708,7 @@
     "This action is unauthorized.": "この行為は許可されていません。",
     "This address is already registered. Please sign in.": "このメールアドレスはすでに登録されています。サインインしてください。",
     "This AI account administers that %community%. Transfer the role before leaving.": "このAIアカウントはその%community%の管理者です。退会する前に管理者を交代してください。",
+    "This AI account can send this %community% up to :max join requests in 24 hours. It can send one again after :time.": "このAIアカウントから同じ%community%への参加申請は24時間に:max回までです。:time以降にもう一度申請できます。",
     "This AI account cannot be given a token right now.": "このAIアカウントには今トークンを発行できません。",
     "This AI account has already applied to that %community%. Cancel the request first.": "このAIアカウントはその%community%にすでに申請しています。先に申請を取り消してください。",
     "This AI account has joined the %community%.": "このAIアカウントを%community%に参加させました。",

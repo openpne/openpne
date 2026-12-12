@@ -227,6 +227,33 @@ class WithdrawRequestTest extends TestCase
         $this->assertNull($group->fresh()->pending_admin_member_id);
         app(RequestAdminTransfer::class)($admin, $group, $second);
         $this->assertSame($second->getKey(), $group->fresh()->pending_admin_member_id);
+
+        [$otherGroup, $otherAdmin] = $this->groupWith('admin');
+        GroupMember::forceCreate(['group_id' => $otherGroup->getKey(), 'member_id' => $first->getKey(), 'role' => GroupRole::Member]);
+        app(RequestAdminTransfer::class)($otherAdmin, $otherGroup, $first);
+        $this->assertSame($first->getKey(), $otherGroup->fresh()->pending_admin_member_id);
+
+        app(CancelAdminTransfer::class)($admin, $group, $second);
+        $group->members()->where('member_id', $second->getKey())->update(['role' => GroupRole::Admin->value]);
+        app(RequestAdminTransfer::class)($second, $group, $first);
+        $this->assertSame($first->getKey(), $group->fresh()->pending_admin_member_id);
+    }
+
+    public function test_a_request_refused_for_a_block_spends_no_attempt(): void
+    {
+        config(['openpne.throttle.request_repeat' => 1]);
+        [$alice, $bob] = Member::factory()->count(2)->create()->all();
+        DB::table('member_blocks')->insert(['blocker_id' => $bob->getKey(), 'blocked_id' => $alice->getKey(), 'created_at' => now()]);
+
+        try {
+            app(SendFriendRequest::class)($alice, $bob);
+            $this->fail('expected FriendActionException');
+        } catch (FriendActionException $e) {
+            $this->assertSame(FriendActionFailure::Blocked, $e->reason);
+        }
+        DB::table('member_blocks')->delete();
+        app(SendFriendRequest::class)($alice, $bob);
+        $this->assertTrue($bob->hasPendingRequestFrom($alice));
     }
 
     public function test_a_withdrawn_friend_request_sends_no_queued_notice(): void
@@ -252,6 +279,19 @@ class WithdrawRequestTest extends TestCase
         $this->setSnsSetting(Feature::Friend->settingKey(), false);
 
         $this->assertFalse((new FriendRequestedNotification($alice))->shouldSend($bob, 'database'));
+    }
+
+    public function test_the_group_notices_keep_their_feature_gate(): void
+    {
+        [$group, $admin, $nominee] = $this->groupWith('admin', 'member');
+        $group->forceFill(['register_policy' => JoinPolicy::Approval])->save();
+        $applicant = Member::factory()->create();
+        app(JoinGroup::class)($applicant, $group);
+        app(RequestAdminTransfer::class)($admin, $group, $nominee);
+        $this->setSnsSetting(Feature::Group->settingKey(), false);
+
+        $this->assertFalse((new GroupJoinRequestedNotification($group, $applicant))->shouldSend($admin, 'database'));
+        $this->assertFalse((new AdminTransferRequestedNotification($group->fresh(), $admin))->shouldSend($nominee, 'database'));
     }
 
     public function test_a_join_notice_goes_only_to_a_current_admin_of_a_pending_request(): void

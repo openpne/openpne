@@ -41,7 +41,7 @@
                                 @endif
                             </td>
 
-                            {{-- Admin-transfer cell (admin viewer only): the pending nominee shows a status,
+                            {{-- Admin-transfer cell (admin viewer only): the pending nominee shows a status and a withdraw form,
                                  the admin row is blank, every other row offers the take-over request. A pending
                                  transfer does not freeze other rows' links — a new request replaces the old
                                  nominee (OpenPNE 3 parity). --}}

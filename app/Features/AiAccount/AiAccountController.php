@@ -369,7 +369,7 @@ class AiAccountController extends Controller
             GroupActionFailure::NotMember => __('This AI account is not in that %community%.'),
             GroupActionFailure::NotPending => __('No pending request found.'),
             GroupActionFailure::AdminCannotQuit => __('This AI account administers that %community%. Transfer the role before leaving.'),
-            GroupActionFailure::TooManyRequests => RequestRepeatLimit::refusal('You can send this %community% up to :max join requests in 24 hours. You can send one again after :time.', $retryAfter),
+            GroupActionFailure::TooManyRequests => RequestRepeatLimit::refusal('This AI account can send this %community% up to :max join requests in 24 hours. It can send one again after :time.', $retryAfter),
             default => __('That could not be done.'),
         };
     }

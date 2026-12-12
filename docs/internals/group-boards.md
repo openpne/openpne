@@ -42,9 +42,7 @@ their role check under this lock too.
 [`JoinDefaultGroups`](../../app/Features/Group/Actions/JoinDefaultGroups.php) write to a live group
 outside the protocol on purpose: they only insert plain Member rows and touch neither a role nor
 `pending_admin_member_id`. [`JoinGroup`](../../app/Features/Group/Actions/JoinGroup.php) takes the
-lock to read membership, a pending request and the join policy as an approval would leave them, so a
-double submit or an approval landing meanwhile is refused before it counts toward the daily request
-limit. [`RejectAdminTransfer`](../../app/Features/Group/Actions/RejectAdminTransfer.php)
+lock to read membership, a pending request and the join policy as an approval would leave them. [`RejectAdminTransfer`](../../app/Features/Group/Actions/RejectAdminTransfer.php)
 clears the nominee without the lock, as its own compare-and-set.
 
 These edges are accepted rather than closed:

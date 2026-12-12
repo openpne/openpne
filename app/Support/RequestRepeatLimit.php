@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Call it only once a new pending request is certain, inside the lock that decided so: a refused or
- * already-pending request must not spend an attempt. The window is fixed from the first attempt, and
- * a cache that is cleared or not shared between servers only ever counts fewer.
+ * already-pending request must not spend an attempt. An attempt spent in a transaction that rolls back
+ * stays spent unless the cache store writes through that same database connection.
  */
 final class RequestRepeatLimit
 {
