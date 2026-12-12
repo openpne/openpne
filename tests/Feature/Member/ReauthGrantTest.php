@@ -296,6 +296,7 @@ class ReauthGrantTest extends TestCase
 
     public function test_housekeeping_prunes_only_what_has_expired(): void
     {
+        $this->freezeSecond();
         $member = Member::factory()->create();
         $live = $this->grantFor($member, ReauthPurpose::EmailChange);
         ReauthEnding::insert(['login_key' => 'gone', 'member_id' => $member->getKey(), 'expires_at' => now()->getTimestamp()]);
