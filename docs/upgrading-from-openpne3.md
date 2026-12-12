@@ -569,8 +569,8 @@ order; its `js/` is not loaded. What the package carries is yours to check befor
 
 Rehearse until the dry run holds no surprises and verification passes. Set what phone visitors
 will see, since they get the Modern surface and none of the Classic-only customisations (custom CSS
-and HTML, gadgets, navigation, banners, theme): the brand color and logo under *Branding settings* (the logo shows in the Classic header
-too),
+and HTML, gadgets, navigation, banners, theme): the brand color and logo under *Branding settings* (the logo shows in the Classic
+header too),
 the login message under *Login page settings*, and the home notice under *Landing page settings*,
 which the upgrade copied once from the information boxes at the top of the OpenPNE 3 home (not
 needed on a `classic_only` site, where phones get the PC layout). Then migrate the data people will
