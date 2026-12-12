@@ -518,7 +518,8 @@ change from a problem when you go through it.
 - **Admin hand-over** — when a community's only admin leaves the site, the longest-standing member
   takes over (OpenPNE 3 preferred a sub-admin), and any pending hand-over is cancelled rather than
   left to replace that member. A hand-over request still pending in OpenPNE 3 is carried as it is,
-  even one the current admin did not make, until it is answered or that admin leaves.
+  even one the current admin did not make, until it is answered, withdrawn, or the community's only
+  admin leaves.
 - **Messages** — every OpenPNE 3 message arrives in the inbox with its subject and body, each
   recipient keeping their own read and trash state: personal messages, community messages (a letter
   to a community's members), and the letters a member wrote with a friend request, a join request,
