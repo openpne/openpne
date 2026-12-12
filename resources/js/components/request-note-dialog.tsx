@@ -40,8 +40,6 @@ export function RequestNoteDialog({ open, onOpenChange, title, description, subm
             // A refused request comes back here with a flash error; the dialog stays open so the draft survives.
             preserveState: true,
             onSuccess: (page) => {
-                // Inertia otherwise makes what was just sent the value a later reset() returns to.
-                form.setDefaults({ note: '' });
                 const error = (page.props as { flash?: { error?: string | null } }).flash?.error ?? null;
                 if (error) {
                     setRefusal(error);
