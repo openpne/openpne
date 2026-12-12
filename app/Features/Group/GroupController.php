@@ -366,12 +366,12 @@ class GroupController extends Controller
         $group = $this->groupFrom($request);
 
         try {
-            $action($this->viewer(), $group);
+            $requested = $action($this->viewer(), $group);
         } catch (GroupActionException $e) {
-            return $this->redirectToShow($group)->with('error', $this->messageFor($e->reason));
+            return $this->redirectToShow($group)->with('error', $this->messageFor($e->reason, $e->retryAfter));
         }
 
-        $status = $group->register_policy === JoinPolicy::Approval
+        $status = $requested
             ? __('Your join request has been sent.')
             : __('You have joined this %community%.');
 
@@ -601,7 +601,7 @@ class GroupController extends Controller
         return $route !== null ? (string) $route->getName() : '';
     }
 
-    private function messageFor(GroupActionFailure $reason): string
+    private function messageFor(GroupActionFailure $reason, int $retryAfter = 0): string
     {
         return match ($reason) {
             GroupActionFailure::AlreadyMember => __('You are already a member of this %community%.'),
@@ -611,7 +611,7 @@ class GroupController extends Controller
             GroupActionFailure::AdminCannotQuit => __('The admin must transfer the role before leaving.'),
             GroupActionFailure::NotManager, GroupActionFailure::NotAdmin => __('You are not allowed to manage this %community%.'),
             GroupActionFailure::CategoryNotAllowed => __('You cannot create a %community% in this category.'),
-            GroupActionFailure::TooManyRequests => __('You can send this %community% up to :max join requests in 24 hours.', ['max' => RequestRepeatLimit::max()]),
+            GroupActionFailure::TooManyRequests => RequestRepeatLimit::refusal('You can send this %community% up to :max join requests in 24 hours. You can send one again after :time.', $retryAfter),
         };
     }
 }

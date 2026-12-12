@@ -237,7 +237,7 @@ class GroupMemberManageController extends Controller
         try {
             $run($group, $target);
         } catch (GroupActionException $e) {
-            $error = $this->messageFor($e->reason);
+            $error = $this->messageFor($e->reason, $e->retryAfter);
         }
 
         $page = $page > 1 ? min($page, ($this->members)($group)->lastPage()) : 1;
@@ -283,7 +283,7 @@ class GroupMemberManageController extends Controller
         return $route !== null ? (string) $route->getName() : '';
     }
 
-    private function messageFor(GroupActionFailure $reason): string
+    private function messageFor(GroupActionFailure $reason, int $retryAfter = 0): string
     {
         return match ($reason) {
             GroupActionFailure::NotAdmin, GroupActionFailure::NotManager => __('You are not allowed to manage this %community%.'),
@@ -294,7 +294,7 @@ class GroupMemberManageController extends Controller
             GroupActionFailure::TransferAlreadyRequested => __('An admin transfer to this member is already pending.'),
             GroupActionFailure::NoTransferPending => __('No admin transfer is pending for you.'),
             GroupActionFailure::NotPending => __('That admin transfer request is no longer pending.'),
-            GroupActionFailure::TooManyRequests => __('You can ask this member to take over up to :max times in 24 hours.', ['max' => RequestRepeatLimit::max()]),
+            GroupActionFailure::TooManyRequests => RequestRepeatLimit::refusal('You can ask this member to take over up to :max times in 24 hours. You can ask again after :time.', $retryAfter),
             default => __('You are not allowed to manage this %community%.'),
         };
     }

@@ -165,6 +165,55 @@ class WithdrawRequestTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    public function test_the_refusal_carries_the_seconds_until_an_attempt_frees_up(): void
+    {
+        $this->freezeTime();
+        config(['openpne.throttle.request_repeat' => 1]);
+        [$alice, $bob] = Member::factory()->count(2)->create()->all();
+        app(SendFriendRequest::class)($alice, $bob);
+        app(CancelFriendRequest::class)($alice, $bob);
+        $this->travel(2)->hours();
+
+        try {
+            app(SendFriendRequest::class)($alice, $bob);
+            $this->fail('expected FriendActionException');
+        } catch (FriendActionException $e) {
+            $this->assertSame(FriendActionFailure::TooManyRequests, $e->reason);
+            $this->assertSame(22 * 3600, $e->retryAfter);
+        }
+    }
+
+    public function test_joining_reads_the_policy_and_membership_under_the_lock(): void
+    {
+        $member = Member::factory()->create();
+        $group = Group::factory()->create(['register_policy' => JoinPolicy::Approval]);
+        $stale = Group::findOrFail($group->getKey());
+        $group->forceFill(['register_policy' => JoinPolicy::Open])->save();
+
+        $this->assertFalse(app(JoinGroup::class)($member, $stale));
+        $this->assertTrue(GroupMembership::isMember($group, $member));
+        $this->assertFalse(GroupMembership::isPending($group, $member));
+
+        $other = Member::factory()->create();
+        $staleOpen = Group::findOrFail($group->getKey());
+        $group->forceFill(['register_policy' => JoinPolicy::Approval])->save();
+        $this->assertTrue(app(JoinGroup::class)($other, $staleOpen));
+        $this->assertTrue(GroupMembership::isPending($group, $other));
+    }
+
+    public function test_an_approved_applicant_resubmitting_spends_no_attempt(): void
+    {
+        config(['openpne.throttle.request_repeat' => 1]);
+        [$group, $admin] = $this->groupWith('admin');
+        $group->forceFill(['register_policy' => JoinPolicy::Approval])->save();
+        $applicant = Member::factory()->create();
+        app(JoinGroup::class)($applicant, $group);
+        app(ApproveMember::class)($admin, $group, $applicant);
+
+        $this->assertFailsWith(GroupActionFailure::AlreadyMember, fn () => app(JoinGroup::class)($applicant, $group));
+        $this->assertFalse(GroupMembership::isPending($group, $applicant));
+    }
+
     public function test_transfer_requests_count_per_group_and_nominee(): void
     {
         [$group, $admin, $first, $second] = $this->groupWith('admin', 'member', 'member');

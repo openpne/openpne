@@ -20,21 +20,30 @@ final class RequestRepeatLimit
         return max(0, (int) config('openpne.throttle.request_repeat'));
     }
 
-    /** False when the pair has used up its attempts; nothing is spent then. */
-    public static function attempt(string $kind, int|string $actorId, int|string ...$target): bool
+    /** 0 once an attempt is spent; otherwise the seconds until one frees up, and nothing is spent. */
+    public static function spend(string $kind, int|string $actorId, int|string ...$target): int
     {
         $max = self::max();
         if ($max === 0) {
-            return true;
+            return 0;
         }
 
         $key = 'request-repeat:'.$kind.':'.$actorId.':'.implode(':', $target);
         if (RateLimiter::tooManyAttempts($key, $max)) {
-            return false;
+            return max(1, RateLimiter::availableIn($key));
         }
 
         RateLimiter::hit($key, self::WINDOW_SECONDS);
 
-        return true;
+        return 0;
+    }
+
+    /** The refusal a member reads: the limit, then when the pair may send again. */
+    public static function refusal(string $key, int $retryAfter): string
+    {
+        return __($key, [
+            'max' => self::max(),
+            'time' => LocalizedDate::dateTime(now()->addSeconds($retryAfter)),
+        ]);
     }
 }

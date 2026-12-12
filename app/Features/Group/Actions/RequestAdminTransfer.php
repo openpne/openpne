@@ -37,8 +37,9 @@ class RequestAdminTransfer
                 throw new GroupActionException(GroupActionFailure::TransferAlreadyRequested);
             }
 
-            if (! RequestRepeatLimit::attempt('admin-transfer', $actor->getKey(), $locked->getKey(), $nominee->getKey())) {
-                throw new GroupActionException(GroupActionFailure::TooManyRequests);
+            $wait = RequestRepeatLimit::spend('admin-transfer', $actor->getKey(), $locked->getKey(), $nominee->getKey());
+            if ($wait > 0) {
+                throw new GroupActionException(GroupActionFailure::TooManyRequests, $wait);
             }
 
             // A replaced nominee's earlier feed row stays as history; their banner keys off live

@@ -21,7 +21,6 @@ use App\Features\Group\Actions\JoinGroup;
 use App\Features\Group\Actions\QuitGroup;
 use App\Features\Group\Exceptions\GroupActionException;
 use App\Features\Group\Exceptions\GroupActionFailure;
-use App\Features\Group\JoinPolicy;
 use App\Features\Group\Queries\ListMemberGroups;
 use App\Features\Group\Queries\SearchGroups;
 use App\Features\Group\Serializers\GroupSerializer;
@@ -45,6 +44,7 @@ use App\Support\Feature;
 use App\Support\RequestRepeatLimit;
 use App\Support\SecurityLog;
 use App\Support\SurfaceResolver;
+use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\RedirectResponse;
@@ -316,7 +316,7 @@ class AiAccountController extends Controller
 
     public function joinGroup(Request $request, Member $member, Group $group, JoinGroup $join): RedirectResponse
     {
-        return $this->groupAction($request, $member, fn () => $join($member, $group), $group->register_policy === JoinPolicy::Approval
+        return $this->groupAction($request, $member, fn () => $join($member, $group), fn (bool $requested) => $requested
             ? __('Join request sent for this AI account.')
             : __('This AI account has joined the %community%.'));
     }
@@ -331,19 +331,20 @@ class AiAccountController extends Controller
         return $this->groupAction($request, $member, fn () => $cancel($member, $group), __('Join request cancelled.'));
     }
 
-    private function groupAction(Request $request, Member $member, callable $action, string $status): RedirectResponse
+    /** @param  string|Closure(mixed): string  $status  given the action's result when a closure */
+    private function groupAction(Request $request, Member $member, callable $action, string|Closure $status): RedirectResponse
     {
         Gate::authorize('manageAiAccount', $member);
 
         $back = $this->accountRedirect($member);
 
         try {
-            $action();
+            $result = $action();
         } catch (GroupActionException $e) {
-            return $back->with('error', $this->groupMessageFor($e->reason));
+            return $back->with('error', $this->groupMessageFor($e->reason, $e->retryAfter));
         }
 
-        return $back->with('status', $status);
+        return $back->with('status', $status instanceof Closure ? $status($result) : $status);
     }
 
     private function accountRedirect(Member $member): RedirectResponse
@@ -358,7 +359,7 @@ class AiAccountController extends Controller
             : redirect()->route('member.config.ai');
     }
 
-    private function groupMessageFor(GroupActionFailure $reason): string
+    private function groupMessageFor(GroupActionFailure $reason, int $retryAfter = 0): string
     {
         return match ($reason) {
             GroupActionFailure::AlreadyMember => __('This AI account is already in that %community%.'),
@@ -368,7 +369,7 @@ class AiAccountController extends Controller
             GroupActionFailure::NotMember => __('This AI account is not in that %community%.'),
             GroupActionFailure::NotPending => __('No pending request found.'),
             GroupActionFailure::AdminCannotQuit => __('This AI account administers that %community%. Transfer the role before leaving.'),
-            GroupActionFailure::TooManyRequests => __('You can send this %community% up to :max join requests in 24 hours.', ['max' => RequestRepeatLimit::max()]),
+            GroupActionFailure::TooManyRequests => RequestRepeatLimit::refusal('You can send this %community% up to :max join requests in 24 hours. You can send one again after :time.', $retryAfter),
             default => __('That could not be done.'),
         };
     }

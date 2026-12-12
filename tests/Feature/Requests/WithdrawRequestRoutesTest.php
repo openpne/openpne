@@ -10,6 +10,7 @@ use App\Features\Group\JoinPolicy;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\Member;
+use App\Support\LocalizedDate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -60,15 +61,19 @@ class WithdrawRequestRoutesTest extends TestCase
         $this->assertFalse($bob->hasPendingRequestFrom($alice));
     }
 
-    public function test_the_limit_reaches_the_member_as_an_error_message(): void
+    public function test_the_limit_reaches_the_member_with_when_to_try_again(): void
     {
+        $this->freezeTime();
         config(['openpne.throttle.request_repeat' => 1]);
         [$alice, $bob] = Member::factory()->count(2)->create()->all();
         $this->actingAs($alice)->post('/friend/link', ['target_id' => $bob->getKey()]);
         $this->actingAs($alice)->post('/friend/cancel', ['target_id' => $bob->getKey()]);
 
         $this->actingAs($alice)->post('/friend/link', ['target_id' => $bob->getKey()])
-            ->assertSessionHas('error', __('You can send this member up to :max %friend% requests in 24 hours.', ['max' => 1]));
+            ->assertSessionHas('error', __('You can send this member up to :max %friend% requests in 24 hours. You can send one again after :time.', [
+                'max' => 1,
+                'time' => LocalizedDate::dateTime(now()->addDay()),
+            ]));
         $this->assertFalse($bob->hasPendingRequestFrom($alice));
     }
 

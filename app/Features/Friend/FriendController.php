@@ -123,7 +123,7 @@ class FriendController extends Controller
         try {
             $action($this->viewer(), $request->target());
         } catch (FriendActionException $e) {
-            return $this->redirectAfterSubmit('friend.list', error: $this->messageFor($e->reason));
+            return $this->redirectAfterSubmit('friend.list', error: $this->messageFor($e->reason, $e->retryAfter));
         }
 
         return $this->redirectAfterSubmit('friend.list', status: __('%Friend% request sent.'));
@@ -234,8 +234,8 @@ class FriendController extends Controller
         return $route !== null ? (string) $route->getName() : '';
     }
 
-    private function messageFor(FriendActionFailure $reason): string
+    private function messageFor(FriendActionFailure $reason, int $retryAfter = 0): string
     {
-        return FriendActionMessage::for($reason);
+        return FriendActionMessage::for($reason, $retryAfter);
     }
 }
