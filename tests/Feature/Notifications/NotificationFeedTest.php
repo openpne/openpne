@@ -451,10 +451,12 @@ class NotificationFeedTest extends TestCase
         $this->assertNull($theirs->fresh()->read_at);
     }
 
-    public function test_read_all_returns_to_the_notifications_page_whatever_the_referer(): void
+    public function test_read_all_returns_to_the_page_it_was_on_or_to_the_list(): void
     {
-        $this->actingAs(Member::factory()->create())->from('https://elsewhere.example/page')->post('/notifications/read-all')
-            ->assertRedirect('/notifications');
+        $this->actingAs(Member::factory()->create());
+
+        $this->from(url('/notifications?before=42'))->post('/notifications/read-all')->assertRedirect('/notifications?before=42');
+        $this->from('https://elsewhere.example/page')->post('/notifications/read-all')->assertRedirect('/notifications');
     }
 
     public function test_unread_shared_prop_counts_unread_feed_rows(): void

@@ -10,7 +10,7 @@ use RecursiveIteratorIterator;
 use SplFileInfo;
 use Tests\TestCase;
 
-/** A redirect back to where a form was goes through SameOriginReferer, never back() or url()->previous(). */
+/** A redirect back to where a form was goes through SameOriginReferer, never back(), url()->previous() or a Referer read of its own. */
 class RefererRedirectTest extends TestCase
 {
     public function test_app_code_never_redirects_to_the_raw_referer(): void
@@ -23,8 +23,12 @@ class RefererRedirectTest extends TestCase
                 continue;
             }
             $scanned++;
-            foreach ($this->calls((string) file_get_contents($file->getPathname())) as $line => $call) {
-                $found[] = substr($file->getPathname(), strlen(base_path()) + 1).":{$line} {$call}";
+            $source = (string) file_get_contents($file->getPathname());
+            $reads = $file->getFilename() === 'SameOriginReferer.php' ? [] : $this->refererReads($source);
+            foreach ([$this->calls($source), $reads] as $hits) {
+                foreach ($hits as $line => $hit) {
+                    $found[] = substr($file->getPathname(), strlen(base_path()) + 1).":{$line} {$hit}";
+                }
             }
         }
 
@@ -37,6 +41,7 @@ class RefererRedirectTest extends TestCase
         $source = <<<'PHP'
             <?php
             return back();
+            return \Back();
             return redirect()->back();
             return Redirect::back();
             $to = url()->previous();
@@ -46,7 +51,8 @@ class RefererRedirectTest extends TestCase
             $session->previousUrl();
             PHP;
 
-        $this->assertSame([2 => 'back(', 3 => '->back(', 4 => '::back(', 5 => '->previous(', 6 => '->previous('], $this->calls($source));
+        $this->assertSame([2 => 'back(', 3 => 'back(', 4 => '->back(', 5 => '::back(', 6 => '->previous(', 7 => '->previous('], $this->calls($source));
+        $this->assertSame([2 => "'Referer'", 3 => '"HTTP_REFERER"'], $this->refererReads("<?php\n\$request->headers->get('Referer');\n\$request->server(\"HTTP_REFERER\");\n// referer\n"));
     }
 
     /** @return array<int, string> line => call */
@@ -58,7 +64,8 @@ class RefererRedirectTest extends TestCase
         ));
         $calls = [];
         foreach ($tokens as $i => $token) {
-            if (! $token->is(T_STRING) || ! in_array($token->text, ['back', 'previous'], true) || ($tokens[$i + 1]->text ?? null) !== '(') {
+            $name = strtolower(ltrim($token->text, '\\'));
+            if (! $token->is([T_STRING, T_NAME_FULLY_QUALIFIED]) || ! in_array($name, ['back', 'previous'], true) || ($tokens[$i + 1]->text ?? null) !== '(') {
                 continue;
             }
             $before = $tokens[$i - 1] ?? null;
@@ -66,12 +73,25 @@ class RefererRedirectTest extends TestCase
             if ($before !== null && $before->is(T_FUNCTION)) {
                 continue;
             }
-            if ($token->text === 'previous' && $operator === '') {
+            if ($name === 'previous' && $operator === '') {
                 continue;
             }
-            $calls[$token->line] = $operator.$token->text.'(';
+            $calls[$token->line] = $operator.$name.'(';
         }
 
         return $calls;
+    }
+
+    /** @return array<int, string> line => literal */
+    private function refererReads(string $source): array
+    {
+        $reads = [];
+        foreach (\PhpToken::tokenize($source) as $token) {
+            if ($token->is(T_CONSTANT_ENCAPSED_STRING) && preg_match('/^(http_)?referer$/i', trim($token->text, '\'"'))) {
+                $reads[$token->line] = $token->text;
+            }
+        }
+
+        return $reads;
     }
 }
