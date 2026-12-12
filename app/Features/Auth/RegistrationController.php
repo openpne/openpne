@@ -211,6 +211,8 @@ class RegistrationController extends Controller
 
     public function legacyLink(): RedirectResponse
     {
+        abort_if(RegistrationMode::current() === RegistrationMode::Closed, 404);
+
         return $this->expired();
     }
 

@@ -47,7 +47,7 @@ class AuthRouteParity extends RouteParity
         return [
             '/opAuthMailAddress/passwordRecovery' => 'password.request',
             '/opAuthMailAddress/passwordRecoveryComplete' => 'password.request',
-            // The mailed registration link lands on the expired-link notice (register in open mode).
+            // The mailed registration link lands on the expired-link notice (register in open mode, 404 when closed).
             '/member/register' => 'login',
         ];
     }
