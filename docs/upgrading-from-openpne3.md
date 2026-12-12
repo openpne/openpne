@@ -436,10 +436,12 @@ change from a problem when you go through it.
   rendered the information box from the gadget's own config, never from this row, which the
   gadget upgrade carries), the other feature-phone settings (`font_size`, `mobile_image_max_size`,
   `mobile_html_head`, `mobile_header`, `mobile_footer`), the external login page
-  (`external_pc_login_url`, `external_mobile_login_url`; the login form accepts no post from another
-  page), `ignored_sns_config` (the member settings members could not change),
+  (`external_pc_login_url`, `external_mobile_login_url`; signing out or a failed sign-in stays on this
+  site's login page), `ignored_sns_config` (the member settings members could not change: here every
+  member can change each of them, address and password included),
   `op_timeline_plugin_timeline_comment_reply` (a reply names someone with an @mention instead) and
-  `enable_language` (every member can pick the language). `enable_cmd` is dropped too, and with it the embedded player or map
+  `enable_language` (every member can pick the language; a member's time zone is not carried).
+  `enable_cmd` is dropped too, and with it the embedded player or map
   OpenPNE 3's PC pages drew for a YouTube, niconico or Google Maps URL in diaries, community
   topics and events, their comments and community descriptions: here every URL in a body is a
   link. `image_max_filesize` is not a site setting here but an environment
@@ -525,9 +527,10 @@ change from a problem when you go through it.
 - **Last login** — each member's OpenPNE 3 `lastLogin` (its last-access time) is carried as the
   member's last login, and moves on as they use the site; a member OpenPNE 3 never recorded
   starts empty.
-- **Sign-in address** — each member signs in with one address: the OpenPNE 3 PC address, or the
-  mobile address when there was no PC address. A member who had both can no longer sign in with the
-  mobile one; a password reset goes to the PC address.
+- **Sign-in address** — a member signs in with one address: the OpenPNE 3 PC address, or the mobile
+  address when there was no PC address. A member who had both can no longer sign in with the mobile
+  one; a password reset goes to the PC address. A member with neither (one who signed up through
+  OpenID, say) arrives with no address and can neither sign in nor reset a password.
 - **Member count** — expect it to be lower than the number of rows in OpenPNE 3's `member` table, and
   to match what OpenPNE 3's own member list showed. The difference is the registrations below.
 
