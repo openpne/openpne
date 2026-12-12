@@ -49,6 +49,17 @@ class RegistrationToken extends Model
     }
 
     /**
+     * Links within their lifetime: each holds a member-capacity seat (MemberCapacity::pending()).
+     *
+     * @param  Builder<RegistrationToken>  $query
+     * @return Builder<RegistrationToken>
+     */
+    public function scopeLive(Builder $query): Builder
+    {
+        return $query->where('created_at', '>', now()->subMinutes((int) config('openpne.registration.token_ttl_minutes')));
+    }
+
+    /**
      * @return Builder<RegistrationToken>
      */
     public function prunable(): Builder

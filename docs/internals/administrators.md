@@ -145,6 +145,8 @@ written. Stdout carries only the URL, or one line of JSON
   member invite replaces the operator's link, and a mark on the link would let anyone erase the invite
   by asking again. Whoever completes a newer link read the address's mailbox or was handed a link an
   operator printed, so they are the address's holder all the same. Changing a member's address never grants the role.
+  For the same reason the panel's list of pending links leaves such an address out and will not
+  revoke its link: only the invite's expiry ends it.
 - **Closed sites.** The invite is issued in every registration mode, `closed` included, as the way
   back in when no one can reach the panel. Its link has a source of its own,
   `admin_role_invite`, which completes in any mode only while the address's invite is live. In

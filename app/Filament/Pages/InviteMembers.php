@@ -6,23 +6,33 @@ namespace App\Filament\Pages;
 
 use App\Features\Auth\Actions\IssueRegistrationToken;
 use App\Features\Auth\Actions\IssueResult;
+use App\Features\Auth\Actions\RevokeRegistrationLink;
 use App\Features\Auth\MemberCapacity;
 use App\Features\Auth\RegistrationMode;
 use App\Features\Auth\RegistrationTokenSource;
+use App\Models\Member;
+use App\Models\RegistrationToken;
 use App\Rules\NewEmailAddress;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
+use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -32,8 +42,10 @@ use Illuminate\Support\Str;
  *
  * @property-read Schema $form
  */
-class InviteMembers extends Page
+class InviteMembers extends Page implements HasTable
 {
+    use InteractsWithTable;
+
     protected static ?int $navigationSort = 2;
 
     /**
@@ -89,16 +101,117 @@ class InviteMembers extends Page
 
     public function content(Schema $schema): Schema
     {
+        // The list stays when the form gives way: revoking a link is one way to free a seat.
         if (app(MemberCapacity::class)->isFull()) {
             return $schema->components([
                 Section::make()->schema([
                     Text::make(__('The site is at its member capacity, so no one can be invited.')),
-                    Text::make(__('To invite someone, remove a member or raise the member capacity.')),
+                    Text::make(__('To invite someone, remove a member, revoke a pending link below or raise the member capacity.')),
                 ]),
+                EmbeddedTable::make(),
             ]);
         }
 
-        return $schema->components([$this->getFormContentComponent()]);
+        return $schema->components([$this->getFormContentComponent(), EmbeddedTable::make()]);
+    }
+
+    public function table(Table $table): Table
+    {
+        $ttl = (int) config('openpne.registration.token_ttl_minutes');
+
+        return $table
+            ->query(RevokeRegistrationLink::revocable()->with('inviter'))
+            ->heading(__('Pending registration links'))
+            ->description(__('Invitations and sign-up requests whose link has not been used yet. Each link works until it is used or expires.'))
+            ->columns([
+                TextColumn::make('email')->label(__('Email address')),
+                TextColumn::make('source')->label(__('Type'))->badge()->color('gray')
+                    ->formatStateUsing(fn (RegistrationTokenSource $state): string => $state->label()),
+                TextColumn::make('inviter.name')->label(__('Invited by'))->placeholder('—'),
+                TextColumn::make('created_at')->label(__('Sent at'))->dateTime(),
+                TextColumn::make('expires_at')->label(__('Expires at'))->dateTime()
+                    ->state(fn (RegistrationToken $record): mixed => $record->created_at?->copy()->addMinutes($ttl)),
+            ])
+            ->defaultSort('created_at', 'desc')
+            ->recordActions([
+                Action::make('revoke')
+                    ->label(__('Revoke link'))
+                    ->icon(Heroicon::OutlinedXCircle)
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalHeading(__('Revoke this link?'))
+                    ->modalDescription(fn (RegistrationToken $record): string => $this->revokeDescription($record))
+                    ->modalSubmitActionLabel(__('Revoke link'))
+                    ->action(fn (RegistrationToken $record) => $this->revokeOne((int) $record->getKey())),
+            ])
+            ->toolbarActions([
+                BulkAction::make('revokeSelected')
+                    ->label(__('Revoke selected links'))
+                    ->icon(Heroicon::OutlinedXCircle)
+                    ->color('danger')
+                    ->requiresConfirmation()
+                    ->modalHeading(__('Revoke the selected links?'))
+                    ->modalDescription(__('The selected links stop working. The people they were sent to are not told.'))
+                    ->modalSubmitActionLabel(__('Revoke link'))
+                    // The ids the admin ticked, not the rows Filament still finds: one that left the list
+                    // meanwhile must count as not revoked rather than vanish from the tally.
+                    ->action(fn () => $this->revokeMany(array_map(intval(...), array_values($this->selectedTableRecords))))
+                    ->deselectRecordsAfterCompletion(),
+            ])
+            ->selectCurrentPageOnly()
+            ->trackDeselectedRecords(false)
+            ->emptyStateHeading(__('No pending links'));
+    }
+
+    private function revokeDescription(RegistrationToken $record): string
+    {
+        $text = __(':email can no longer register with this link. They are not told.', ['email' => $record->email]);
+        if ($record->source === RegistrationTokenSource::MemberInvite) {
+            $text .= ' '.__('If you invite the address again yourself, registering will not make them a %friend% of the member who invited them.');
+        }
+
+        return $text;
+    }
+
+    private function revokeOne(int $id): void
+    {
+        if (app(RevokeRegistrationLink::class)($id, self::actor())) {
+            Notification::make()->success()->title(__('The link was revoked'))->send();
+
+            return;
+        }
+
+        Notification::make()->warning()
+            ->title(__('The link could not be revoked'))
+            ->body(__('It was used, expired or changed meanwhile. Refresh the list and try again.'))
+            ->send();
+    }
+
+    /** @param  list<int>  $ids */
+    private function revokeMany(array $ids): void
+    {
+        $revoke = app(RevokeRegistrationLink::class);
+        $actor = self::actor();
+        $revoked = 0;
+        foreach ($ids as $id) {
+            $revoked += $revoke($id, $actor) ? 1 : 0;
+        }
+        $missed = count($ids) - $revoked;
+
+        Notification::make()->{$missed > 0 ? 'warning' : 'success'}()
+            ->title(__('Links revoked'))
+            ->body($missed > 0
+                ? __(':revoked revoked, :missed not revoked: used, expired or changed meanwhile.', ['revoked' => $revoked, 'missed' => $missed])
+                : __(':revoked revoked.', ['revoked' => $revoked]))
+            ->send();
+    }
+
+    private static function actor(): Member
+    {
+        $actor = Filament::auth()->user();
+        assert($actor instanceof Member);
+
+        return $actor;
     }
 
     public function getFormContentComponent(): Component

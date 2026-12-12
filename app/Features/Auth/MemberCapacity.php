@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Seats are members who are not AI accounts plus the registration links still live, so an invitation
- * holds its seat until it is used or expires (docs/internals/capacity.md, "Member capacity").
+ * holds its seat until it is used, revoked or expires (docs/internals/capacity.md, "Member capacity").
  */
 final class MemberCapacity
 {
@@ -41,8 +41,7 @@ final class MemberCapacity
 
     private function liveLinks(): Builder
     {
-        return RegistrationToken::query()
-            ->where('created_at', '>', now()->subMinutes((int) config('openpne.registration.token_ttl_minutes')));
+        return RegistrationToken::query()->live();
     }
 
     public function remaining(): ?int
