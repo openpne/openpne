@@ -41,12 +41,12 @@
                         <th>{{ __('Created At') }}</th>
                     </tr>
                     @foreach ($messages as $item)
-                        {{-- A chat-sent message has no subject, and the subject is the row's only link. --}}
-                        @php($title = $item->subject !== '' ? $item->subject : __('(No subject)'))
+                        {{-- The subject is the only link that opens the message, so an empty one needs a stand-in. --}}
+                        @php($rowTitle = $item->subject !== '' ? $item->subject : __('(No subject)'))
                         {{-- OpenPNE 3 marks an unread received row with class="unread". --}}
                         <tr @class(['unread' => $item->unread])>
                             <td class="status"><span><img src="{{ asset('opMessagePlugin/images/'.$item->status->icon()) }}" alt="{{ $item->status->label() }}"></span></td>
-                            <td><span><input type="checkbox" name="ids[]" value="{{ $item->messageId }}" aria-label="{{ $title }}"></span></td>
+                            <td><span><input type="checkbox" name="ids[]" value="{{ $item->messageId }}" aria-label="{{ $rowTitle }}"></span></td>
                             <td><span>
                                 @if ($item->counterparty)
                                     <a href="{{ route('member.profile.show', $item->counterparty) }}">{{ $item->counterparty->name }}</a>
@@ -54,7 +54,7 @@
                                     {{ __('%Withdrawn_member%') }}
                                 @endif
                             </span></td>
-                            <td><span><a href="{{ route($openRoute, ['message' => $item->messageId]) }}">{{ $title }}</a></span></td>
+                            <td><span><a href="{{ route($openRoute, ['message' => $item->messageId]) }}">{{ $rowTitle }}</a></span></td>
                             <td><span>{{ \App\Support\LocalizedDate::dateTime($item->date) }}</span></td>
                         </tr>
                     @endforeach

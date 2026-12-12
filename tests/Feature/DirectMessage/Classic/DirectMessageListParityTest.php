@@ -129,11 +129,15 @@ class DirectMessageListParityTest extends TestCase
         $received = $this->deliver($other, $viewer, ['subject' => null]);
         $sent = $this->deliver($viewer, $other, ['subject' => null]);
         $trashed = $this->deliver($other, $viewer, ['subject' => null], ['recipient_deleted_at' => now()]);
+        $draft = DirectMessage::factory()->create([
+            'sender_id' => $viewer->getKey(), 'draft_recipient_id' => $other->getKey(), 'is_draft' => true, 'subject' => null,
+        ]);
 
         foreach ([
             ['/message/receiveList', route('message.receive.show', ['message' => $received->getKey()])],
             ['/message/sendList', route('message.send.show', ['message' => $sent->getKey()])],
             ['/message/dustList', route('message.trash.show', ['message' => $trashed->getKey()])],
+            ['/message/draftList', route('message.draft.edit', ['message' => $draft->getKey()])],
         ] as [$list, $show]) {
             $this->actingAs($viewer)->get($list)->assertOk()
                 ->assertSee('<a href="'.$show.'">(No subject)</a>', false);
