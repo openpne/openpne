@@ -5,14 +5,19 @@
     <meta charset="utf-8">
     {{-- No viewport meta, like the OpenPNE 3 PC layout: a narrow screen scales the fixed-width skin instead of overflowing it. --}}
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    {{-- The site icon applies to both surfaces; the brand color and logo are Modern-only. --}}
+    {{-- The site icon applies to both surfaces; the brand color is Modern-only. --}}
     @include('partials.site-icons')
     <title>@yield('title') | {{ sns_title() ?: sns_name() }}</title>
     @php($classicTheme = classic_theme())
     {{-- Default skin, served statically. A theme replaces it and is linked last, after the module and
          custom CSS, as OpenPNE 3 stacked it. --}}
+    @php($brandLogoUrl = brand_logo_url())
     @if ($classicTheme === null)
         <link rel="stylesheet" href="{{ versioned_asset('opSkinBasicPlugin/css/main.css') }}">
+        {{-- Before the custom CSS, so a site that restyled the header logo there keeps its own. --}}
+        @if ($brandLogoUrl !== null)
+            <style>#Header h1{background:transparent url("{{ $brandLogoUrl }}") no-repeat center/contain}</style>
+        @endif
     @endif
     {{-- The page module's OpenPNE 3 plugin stylesheet, linked after the skin it overrides.
          $suppressPluginCss is for a screen rendered over a route it is not the screen of (the
@@ -33,6 +38,9 @@
         @foreach ($classicTheme->stylesheetUrls() as $themeCssUrl)
             <link rel="stylesheet" href="{{ $themeCssUrl }}">
         @endforeach
+        @if ($brandLogoUrl !== null)
+            <style>.brand-logo{width:1.5em;height:1.5em;margin:-.25em .4em -.25em 0;object-fit:cover;vertical-align:middle}</style>
+        @endif
     @endif
     {{-- The OpenPNE 3 skin has no visually-hidden class or new-tab notice rule, both of which the body
          HTML the server renders for both surfaces relies on (docs/internals/body-text.md, "Where a link opens"). --}}
