@@ -52,6 +52,11 @@ class TimelineRouteParity extends RouteParity
             // OpenPNE 3 also answered → the group talk that replaced it.
             '/community/:id/timeline' => 'group.talk.show',
             '/timeline/community/id/:id' => 'group.talk.show',
+            // OpenPNE 3's activity lists (?id= or /id/:id; no id = the viewer's own).
+            '/member/showActivity' => 'timeline.member',
+            '/member/showActivity/id/:id' => 'timeline.member',
+            '/member/showAllMemberActivity' => 'timeline.index',
+            '/friend/showActivity' => 'timeline.index',
         ];
     }
 
