@@ -86,6 +86,8 @@ class ClassicAdminBarTest extends TestCase
         $this->post('/member/config/admin-bar/show')->assertRedirect(route('member.config'));
         session()->setPreviousUrl(url('/diary'));
         $this->post('/member/config/admin-bar/hide')->assertRedirect('/diary');
+        $this->post('/member/config/admin-bar/show')->assertRedirect('/diary');
+        $this->withHeader('Referer', url('/search'))->post('/member/config/admin-bar/hide')->assertRedirect('/search');
         $this->withHeader('Referer', url('/search'))->post('/member/config/admin-bar/show')->assertRedirect('/search');
     }
 
