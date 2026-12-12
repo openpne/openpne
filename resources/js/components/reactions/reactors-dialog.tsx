@@ -6,6 +6,7 @@ import { Spinner } from '@/components/spinner';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Heading } from '@/components/ui/heading';
 import { useT } from '@/lib/i18n';
+import { fingerDown, useReleaseSwallow } from '@/lib/use-release-swallow';
 import type { ReactorGroup } from '@/lib/reactions/types';
 
 /** A refusal closes the dialog without a word. */
@@ -25,6 +26,9 @@ export function ReactorsDialog({
     const t = useT();
     const [groups, setGroups] = useState<ReactorGroup[] | null>(null);
     const [opener] = useState(() => returnFocusTo ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null));
+    // A chip's long press opens this with the finger still down, and its lifting lands a click on whatever the dialog now covers.
+    const [byPress] = useState(fingerDown);
+    const stillReleasing = useReleaseSwallow(byPress);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -47,6 +51,12 @@ export function ReactorsDialog({
                 closeLabel={t('Close')}
                 aria-describedby={undefined}
                 className="max-h-[70vh] overflow-y-auto"
+                onClickCapture={(event) => {
+                    if (stillReleasing()) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                    }
+                }}
                 onCloseAutoFocus={(event) => {
                     event.preventDefault();
                     opener?.focus({ preventScroll: true });

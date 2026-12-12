@@ -10,6 +10,7 @@ vi.mock('@inertiajs/react', () => ({ Link: ({ href, children }: { href: string; 
 afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
 });
 
 const member = (id: number, name: string) => ({ id, name, imageUrl: null, avatarColor: null, isAi: false });
@@ -60,4 +61,33 @@ test('told where to return, the dialog goes there even when what held focus at o
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     expect(document.activeElement).toBe(row);
     row.remove();
+});
+
+function listWith(name: string) {
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response(JSON.stringify({ groups: [{ emoji: '\u{1F44D}', count: 1, members: [member(1, name)] }] }), { status: 200 })));
+}
+
+test('opened under a held press, the click its release lands is swallowed; a later tap is not', async () => {
+    listWith('Rin');
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    fireEvent.pointerDown(document.body, { pointerId: 7, pointerType: 'touch' });
+    renderWithProviders(<ReactorsDialog url="/x" onClose={vi.fn()} />);
+    const link = await screen.findByRole('link', { name: 'Rin' });
+
+    fireEvent.pointerUp(document.body, { pointerId: 7, pointerType: 'touch' });
+    expect(fireEvent.click(link)).toBe(false);
+
+    clock.mockReturnValue(1200);
+    fireEvent.pointerDown(link, { pointerId: 8, pointerType: 'touch' });
+    fireEvent.pointerUp(link, { pointerId: 8, pointerType: 'touch' });
+    expect(fireEvent.click(link)).toBe(true);
+});
+
+test('opened with no finger down, the first click is taken', async () => {
+    listWith('Aoi');
+    renderWithProviders(<ReactorsDialog url="/x" onClose={vi.fn()} />);
+    const link = await screen.findByRole('link', { name: 'Aoi' });
+
+    fireEvent.pointerUp(document.body, { pointerId: 9, pointerType: 'touch' });
+    expect(fireEvent.click(link)).toBe(true);
 });

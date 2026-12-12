@@ -1,16 +1,14 @@
-import { useLayoutEffect, useRef, type ComponentProps, type ReactNode, type RefObject } from 'react';
+import { useRef, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import { Dialog, DialogDescription, DialogTitle, SheetContent } from '@/components/ui/dialog';
 import { Heading } from '@/components/ui/heading';
 import { useT } from '@/lib/i18n';
+import { useReleaseSwallow } from '@/lib/use-release-swallow';
 
 /** The ring is inset because the frame below clips: drawn outside, a full-width item's own would be cut away. */
 export const SHEET_ITEM =
     'flex min-h-12 w-full items-center gap-3 px-3 text-left text-base transition hover:bg-accent focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-ring disabled:pointer-events-none disabled:opacity-50';
 
 export const SHEET_GROUP = 'overflow-hidden rounded-xl border border-border bg-card divide-y divide-border';
-
-/** How long after the finger lifts the click it synthesises can still arrive. */
-const RELEASE_MS = 400;
 
 /** Opened by a press rather than a Radix trigger, so it is told where focus goes back to; `returnFocusTo` must still be in the document when the sheet closes. */
 export function ActionSheet({
@@ -48,33 +46,7 @@ export function ActionSheet({
 }) {
     const t = useT();
     const contentRef = useRef<HTMLDivElement>(null);
-    // The press that opened the sheet is still down until its first pointerup; the click that release synthesises is not a choice, a later finger's is.
-    const press = useRef<{ down: boolean; releasedAt: number }>({ down: false, releasedAt: 0 });
-    // A layout effect: a passive effect ran 15ms after the sheet's node on a phone, and a finger lifts in that frame (not reproducible under act(), which flushes both).
-    useLayoutEffect(() => {
-        if (!open || !openedByPress) {
-            return;
-        }
-        press.current = { down: true, releasedAt: 0 };
-        const release = () => {
-            if (press.current.down) {
-                press.current = { down: false, releasedAt: performance.now() };
-            }
-        };
-        const another = () => {
-            press.current = { down: false, releasedAt: 0 };
-        };
-        document.addEventListener('pointerup', release, true);
-        document.addEventListener('pointercancel', release, true);
-        document.addEventListener('pointerdown', another, true);
-
-        return () => {
-            document.removeEventListener('pointerup', release, true);
-            document.removeEventListener('pointercancel', release, true);
-            document.removeEventListener('pointerdown', another, true);
-        };
-    }, [open, openedByPress]);
-    const stillReleasing = () => press.current.releasedAt > 0 && performance.now() - press.current.releasedAt < RELEASE_MS;
+    const stillReleasing = useReleaseSwallow(open && openedByPress);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
