@@ -620,5 +620,9 @@ class ClassicTalkScreenTest extends TalkTestCase
         $this->actingAs($this->memberOf($group))->get($this->talk($group))
             ->assertOk()
             ->assertSee('data-upload-max-bytes="'.(3072 * 1024).'"', false);
+
+        config(['openpne.images.max_upload_kilobytes' => 4096]);
+        $this->actingAs($this->memberOf($group))->get($this->talk($group))
+            ->assertSee('data-upload-max-bytes="'.(4096 * 1024).'"', false);
     }
 }
