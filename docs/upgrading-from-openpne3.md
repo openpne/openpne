@@ -460,7 +460,9 @@ change from a problem when you go through it.
   set and the report says to copy that package in and choose it. A theme of your own, one
   not among the vendored packages, is kept by name with a warning and shows the default skin until you
   copy its directory into `public/opSkinThemePlugin/` (`openpne:verify-upgrade` fails until then);
-  see "Bringing an OpenPNE 3 theme" below.
+  see "Bringing an OpenPNE 3 theme" below. The dry run and the run name any other `sns_config` row (a
+  third-party plugin's, say) as `W-UNKNOWN-NAME`; `php artisan openpne:upgrade-matrix` lists what
+  happens to each name it knows.
 - **Friends** — a site that had `enable_friend_link = 0` has the friend feature off here too: no friend
   requests, no friend list, and the friends-only audience is gone from every picker (existing
   friendships still decide who may read what was already published). Switch it on under *Settings →

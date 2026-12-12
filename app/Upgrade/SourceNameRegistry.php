@@ -14,7 +14,7 @@ use InvalidArgumentException;
 #[Singleton]
 final class SourceNameRegistry
 {
-    public const TABLES = ['member_config', 'community_config', 'notification_mail'];
+    public const TABLES = ['member_config', 'community_config', 'notification_mail', 'sns_config'];
 
     /** @var array<string, array<string, string>> table => name => disposition */
     private array $names = [];
@@ -72,6 +72,7 @@ final class SourceNameRegistry
             'member_config' => StepRegistry::knownMemberConfigNames(),
             'community_config' => StepRegistry::knownCommunityConfigNames(),
             'notification_mail' => StepRegistry::knownNotificationMailNames(),
+            'sns_config' => StepRegistry::knownSnsConfigNames(),
         };
     }
 
