@@ -45,16 +45,16 @@ outside the protocol on purpose: they only insert plain Member rows and touch ne
 lock to read membership, a pending request and the join policy as an approval would leave them. [`RejectAdminTransfer`](../../app/Features/Group/Actions/RejectAdminTransfer.php)
 clears the nominee without the lock, as its own compare-and-set.
 
-These edges are accepted rather than closed:
+When an admin withdraws, [`WithdrawMember`](../../app/Features/Member/Actions/WithdrawMember.php)
+promotes the longest-tenured member and clears the pending transfer under the same lock: the
+successor did not ask for it, and accepting it would demote them. OpenPNE 3 kept the nominee. The
+old admin's note (`pending_admin_note`) is cleared whenever an admin leaves, so a note is only ever
+shown under the admin who wrote it.
 
-- A transfer pending across the old admin's withdrawal survives it.
-  [`WithdrawMember`](../../app/Features/Member/Actions/WithdrawMember.php) auto-promotes the
-  longest-tenured member, and a later accept then demotes that successor: the nominee wins, as in
-  OpenPNE 3. The old admin's note (`pending_admin_note`) does not survive: it is cleared whenever an
-  admin leaves, so a note is only ever shown under the admin who wrote it.
-- A post's delete (a talk message, a topic, an event or a board comment) checks the deleter's role
-  once, before it takes any lock, so a demotion or transfer that commits in between counts as coming
-  after the delete; the harm equals a delete done a moment before it.
+One edge is accepted rather than closed: a post's delete (a talk message, a topic, an event or a
+board comment) checks the deleter's role once, before it takes any lock, so a demotion or transfer
+that commits in between counts as coming after the delete; the harm equals a delete done a moment
+before it.
 
 Being the nominee is state, not a role, so accept and reject carry no policy ability and the
 action's `NoTransferPending` check is authoritative. `AppointSubAdmin` refuses a nominee target, as

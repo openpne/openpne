@@ -303,8 +303,7 @@ class WithdrawMember
 
                 $locked->delete();
 
-                // A transfer nominating the leaving member dies with the seat; a leaving admin's note goes
-                // with them while the nomination stays (docs/internals/group-boards.md, "The group row is the lock").
+                // A transfer nominating the leaving member dies with the seat, and a leaving admin's note goes with them (docs/internals/group-boards.md, "The group row is the lock").
                 if ((int) $group->pending_admin_member_id === (int) $member->getKey()) {
                     $group->pending_admin_member_id = null;
                     $group->pending_admin_note = null;
@@ -334,6 +333,11 @@ class WithdrawMember
 
                 if ($successor !== null) {
                     $successor->update(['role' => GroupRole::Admin]);
+
+                    // The departed admin's nomination does not bind the successor (docs/internals/group-boards.md, "The group row is the lock").
+                    $group->pending_admin_member_id = null;
+                    $group->pending_admin_note = null;
+                    $group->save();
 
                     return null;
                 }
