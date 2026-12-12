@@ -45,12 +45,12 @@ export function withinAttachmentCap(picked: File[], upload: { accept: string; at
     return { files, refused: files.length < picked.length };
 }
 
-/** The cap as the member reads it: whole megabytes, a fraction kept when there is one, kilobytes under one. */
+/** Rounds down, so the stated size is never above the enforced one, and matches Classic's `UploadLimit::labelForBytes`. */
 export function sizeLabel(bytes: number): string {
-    if (bytes < 1024 * 1024) {
-        return `${Math.round(bytes / 1024)} KB`;
+    if (bytes < 1024) {
+        return `${bytes} B`;
     }
-    const megabytes = bytes / (1024 * 1024);
+    const kilobytes = Math.floor(bytes / 1024);
 
-    return `${Number.isInteger(megabytes) ? megabytes : megabytes.toFixed(1)} MB`;
+    return kilobytes % 1024 === 0 ? `${kilobytes / 1024} MB` : `${kilobytes} KB`;
 }

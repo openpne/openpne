@@ -36,8 +36,11 @@ test('the cap exempts what the server reads as a picture, and nothing typeless o
     assert.equal(withinAttachmentCap([file('f.pdf', 'application/pdf', 100)], upload).refused, false);
 });
 
-test('the cap label reads as kilobytes under a megabyte and keeps a fraction above', () => {
+test('the cap label rounds down to whole kilobytes, and to megabytes only when exact', () => {
     assert.equal(sizeLabel(10 * 1024 * 1024), '10 MB');
-    assert.equal(sizeLabel(1536 * 1024), '1.5 MB');
+    assert.equal(sizeLabel(1536 * 1024), '1536 KB');
+    assert.equal(sizeLabel(1500 * 1024), '1500 KB');
+    assert.equal(sizeLabel(10 * 1024 * 1024 - 1), '10239 KB');
     assert.equal(sizeLabel(512 * 1024), '512 KB');
+    assert.equal(sizeLabel(1023), '1023 B');
 });
