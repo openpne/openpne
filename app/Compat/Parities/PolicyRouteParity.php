@@ -31,6 +31,7 @@ class PolicyRouteParity extends RouteParity
             new RouteMap('user_agreement', '/default/userAgreement', 'policy.terms.default_compat', 'GET', op3Action: 'userAgreement', op3Module: 'default'),
             new RouteMap('global_privacy_policy', '/privacyPolicy', 'policy.privacy_compat', 'GET', op3Action: 'privacyPolicy', op3Module: 'default'),
             new RouteMap('privacy_policy', '/default/privacyPolicy', 'policy.privacy.default_compat', 'GET', op3Action: 'privacyPolicy', op3Module: 'default'),
+            new RouteMap('global_search', '/search', 'search.dispatch', 'GET', op3Action: 'search', op3Module: 'default'),
             new RouteMap('customizing_css', '/cache/css/customizing.:sf_format', 'design.customizing_css', 'GET', op3Action: 'customizingCss', op3Module: 'default'),
         ];
     }
@@ -38,7 +39,6 @@ class PolicyRouteParity extends RouteParity
     public function gaps(): array
     {
         return [
-            'global_search' => 'Not ported: /search?search_module=X only forwarded to X/search, and each search keeps its own URL.',
             'url_for' => 'Not ported: urlFor.txt resolved route names for OpenPNE 3\'s own scripts, which are not ported.',
             'error' => 'Not ported: an error catch-all; the fallback route answers 404 in the Classic error shell.',
             'no_default' => 'Not ported: an error catch-all; the fallback route answers 404 in the Classic error shell.',
@@ -64,6 +64,10 @@ class PolicyRouteParity extends RouteParity
             // userAgreementSuccess.php / privacyPolicySuccess.php: one box, no heading, body only.
             'policy.terms' => $this->policyScreen('user_agreement', 'userAgreement'),
             'policy.privacy' => $this->policyScreen('privacy_policy', 'privacyPolicy'),
+            // searchAction: no page, a forward to the chosen module's search.
+            'search.dispatch' => [
+                new ScreenElement('module forward', L::One, S::Ported, "searchAction forward(search_module, 'search')", 'a redirect to member.search or group.search; other search_module values, and community while groups are off, answer 404'),
+            ],
             // customizingCssAction: no page, the stored stylesheet as text/css.
             'design.customizing_css' => [
                 new ScreenElement('stylesheet body', L::One, S::Ported, "customizingCssAction \$op_config['customizing_css'] as text/css", 'the same setting (SnsSettingKey::CustomCss) served at the OpenPNE 3 URL'),

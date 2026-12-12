@@ -6,7 +6,7 @@ namespace App\Gadgets\Kinds;
 
 use App\Gadgets\GadgetKind;
 
-/** A member-search form (OpenPNE 3 default/searchBox). */
+/** A member or group search form (OpenPNE 3 default/searchBox). */
 class SearchBoxGadget extends GadgetKind
 {
     public function name(): string
@@ -21,7 +21,7 @@ class SearchBoxGadget extends GadgetKind
 
     public function description(): string
     {
-        return __('A member search box.');
+        return __('A search box for members or %communities%.');
     }
 
     public function contexts(): array

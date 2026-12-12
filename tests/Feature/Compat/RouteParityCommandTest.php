@@ -16,7 +16,7 @@ class RouteParityCommandTest extends TestCase
             // its rows from the inventory; registered before the plain gap-line expectation, since a
             // line satisfies only the first matching expectation.
             ->expectsOutputToContain('| 🔗 | `customizing_css` | `/cache/css/customizing.:sf_format` | GET | `design.customizing_css` |')
-            ->expectsOutputToContain('- 🔗 `global_search` — Not ported:')
+            ->expectsOutputToContain('- 🔗 `url_for` — Not ported:')
             ->expectsOutputToContain('Not ported:')
             ->expectsOutputToContain('diary_search');
     }

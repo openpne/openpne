@@ -1,11 +1,23 @@
-{{-- A member-search form (GET, `name` keyword) to member.search. The ul/li structure carries
-     the skin's searchFormLine layout. --}}
+{{-- The ul/li structure carries the skin's searchFormLine layout. --}}
 @props(['config' => [], 'subject' => null, 'partId' => null])
 <x-classic.parts :id="$partId" name="searchFormLine">
     <div class="sortHandle">
-        <form method="GET" action="{{ route('member.search') }}">
+        <form method="GET" action="{{ route('search.dispatch') }}">
             <ul>
-                <li><input type="text" class="input_text" name="name" value=""></li>
+                <li>
+                    @unless (\App\Support\Feature::Group->enabled())
+                        <input type="hidden" name="search_module" value="member">
+                    @endunless
+                    <input type="text" class="input_text" name="search_query" value="" aria-label="{{ __('Search') }}">
+                </li>
+                @if (\App\Support\Feature::Group->enabled())
+                    <li>
+                        <select name="search_module" aria-label="{{ __('Search target') }}">
+                            <option value="member">{{ __('Member') }}</option>
+                            <option value="community">{{ __('%Community%') }}</option>
+                        </select>
+                    </li>
+                @endif
                 <li><input type="submit" class="input_submit" value="{{ __('Search') }}"></li>
             </ul>
         </form>
