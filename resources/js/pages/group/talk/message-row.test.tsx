@@ -369,7 +369,7 @@ test('a write that completes after the row left schedules nothing', async () => 
     window.history.replaceState(null, '', '/');
 });
 
-test('only the release of the press that landed loses its click; a tap that follows keeps its own', () => {
+test('a tap that follows a press whose release the sheet took keeps its own click', () => {
     vi.useFakeTimers();
     stubCoarsePointer();
     const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
