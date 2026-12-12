@@ -99,7 +99,7 @@ class WithdrawRequestRoutesTest extends TestCase
             ->assertSessionHas('error', __('You can ask this member to take over up to :max times in 24 hours. You can ask again after :time.', ['max' => 1, 'time' => $time]));
     }
 
-    public function test_the_join_status_follows_what_happened_not_the_policy_on_screen(): void
+    public function test_the_join_status_says_whether_it_joined_or_requested(): void
     {
         $member = Member::factory()->create();
         $open = Group::factory()->create(['register_policy' => JoinPolicy::Open]);
