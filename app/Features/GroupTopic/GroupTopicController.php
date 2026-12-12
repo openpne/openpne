@@ -127,7 +127,7 @@ class GroupTopicController extends Controller
                     'topic' => GroupTopicSerializer::detail($found, $viewer, $reactions->of($viewer, $found)),
                     'thread' => GroupTopicSerializer::thread($thread, $viewer, $reactions($viewer, GroupTopicComment::class, $thread->comments->modelKeys())),
                     'canComment' => GroupTopicAccess::canComment($found, $viewer),
-                    'reactionVocabulary' => ReactionVocabulary::all(),
+                    'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
                     'canEdit' => GroupTopicAccess::canEditTopic($found, $viewer),
                     'canDelete' => GroupTopicAccess::canDeleteTopic($found, $viewer),

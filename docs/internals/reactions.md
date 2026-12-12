@@ -24,6 +24,13 @@ so a tab left open across a deploy goes on offering what it was rendered with; t
 that skew, as the add rule refuses a retired emoji with a 422 and the client's optimistic chip
 reverts.
 
+While the `reactions` feature unit is off
+([feature-toggles.md](feature-toggles.md#enforcement)), pages are handed an empty vocabulary
+(`offered()`) and `ReactionAggregates` answers no chips, so neither surface draws a reaction or a way
+to add one; the add rule and the MCP tool schema keep `all()`, behind their closed gates. Talk hands
+out no reaction version and ignores `reactionsAfter`, so a page opened while it was off asks for no
+reaction deltas until it is reloaded.
+
 ## One write path, one lock per surface
 
 Add and remove are two URLs rather than one toggle: a tap that is retried, doubled, or racing a poll

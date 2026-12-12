@@ -67,6 +67,28 @@ class PluginFeatureUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertDatabaseMissing('sns_settings', ['key' => 'feature_group_enabled']);
     }
 
+    public function test_a_disabled_like_plugin_switches_reactions_off(): void
+    {
+        $this->seedPlugin('opLikePlugin', isEnabled: 0);
+
+        $this->runUpgrade();
+        app(SnsSettingService::class)->clearCache();
+
+        $this->assertDatabaseHas('sns_settings', ['key' => 'feature_reactions_enabled', 'value' => '0']);
+        $this->assertFalse(Feature::Reactions->enabled());
+    }
+
+    public function test_an_enabled_like_plugin_leaves_reactions_on(): void
+    {
+        $this->seedPlugin('opLikePlugin', isEnabled: 1);
+
+        $this->runUpgrade();
+        app(SnsSettingService::class)->clearCache();
+
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'feature_reactions_enabled']);
+        $this->assertTrue(Feature::Reactions->enabled());
+    }
+
     public function test_unknown_plugin_names_are_ignored(): void
     {
         $this->seedPlugin('opSomeThirdPartyPlugin', isEnabled: 0);

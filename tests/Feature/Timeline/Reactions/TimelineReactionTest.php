@@ -112,6 +112,17 @@ class TimelineReactionTest extends TimelineReactionTestCase
         $this->react(Member::factory()->create(), $post)->assertOk();
     }
 
+    public function test_switched_off_every_timeline_page_offers_no_vocabulary(): void
+    {
+        $post = $this->rootPost();
+        $viewer = Member::factory()->create();
+        $this->setSnsSetting(SnsSettingKey::FeatureReactionsEnabled, false);
+
+        foreach (['/timeline', "/member/{$post->member_id}/timeline", '/timeline/tag/x', "/timeline/{$post->getKey()}"] as $url) {
+            $this->actingAs($viewer)->get($url)->assertInertia(fn ($page) => $page->where('reactionVocabulary', [])->etc());
+        }
+    }
+
     public function test_someone_elses_reaction_counts_but_is_not_mine(): void
     {
         $post = $this->rootPost();

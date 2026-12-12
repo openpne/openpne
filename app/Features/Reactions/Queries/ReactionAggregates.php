@@ -3,6 +3,7 @@
 namespace App\Features\Reactions\Queries;
 
 use App\Models\Member;
+use App\Support\Feature;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -19,11 +20,12 @@ class ReactionAggregates
      *                                          never written as a literal
      * @param  list<int>  $ids
      * @return array<int, list<array{emoji: string, count: int, mine: bool}>> keyed by content id;
-     *                                                                        content nobody reacted to has no key at all
+     *                                                                        content nobody reacted to has no key at all,
+     *                                                                        and none has one while the reactions unit is off
      */
     public function __invoke(?Member $viewer, string $reactable, array $ids): array
     {
-        if ($ids === []) {
+        if ($ids === [] || ! Feature::Reactions->enabled()) {
             return [];
         }
 

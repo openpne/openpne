@@ -89,6 +89,7 @@ class FeatureStateTest extends TestCase
             'groupTalk' => false,
             'friend' => true,
             'mcp' => true,
+            'reactions' => true,
         ], Feature::enabledMap());
     }
 

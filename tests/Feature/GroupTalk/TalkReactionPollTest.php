@@ -3,8 +3,14 @@
 namespace Tests\Feature\GroupTalk;
 
 use App\Features\GroupTalk\Queries\GroupTalkMessages;
+use App\Features\GroupTalk\TalkReactionVersion;
+use App\Features\Reactions\Queries\ReactionAggregates;
+use App\Features\Reactions\ReactionVocabulary;
 use App\Models\Group;
+use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Support\Feature;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 
 class TalkReactionPollTest extends TalkReactionTestCase
@@ -139,6 +145,35 @@ class TalkReactionPollTest extends TalkReactionTestCase
             ->assertJsonPath('touched.0.reactions.0.count', 2);
     }
 
+    public function test_a_reaction_landing_while_the_page_renders_reaches_the_first_poll(): void
+    {
+        $group = $this->group();
+        $message = $this->message($group);
+        $member = $this->memberOf($group);
+        $other = $this->memberOf($group);
+        $this->app->bind(ReactionAggregates::class, fn () => new class($message, $other) extends ReactionAggregates
+        {
+            public function __construct(private GroupMessage $message, private Member $other) {}
+
+            public function __invoke(?Member $viewer, string $reactable, array $ids): array
+            {
+                $read = parent::__invoke($viewer, $reactable, $ids);
+                DB::table('reactions')->insert(['reactable_type' => $this->message->getMorphClass(), 'reactable_id' => $this->message->getKey(), 'member_id' => $this->other->getKey(), 'emoji' => ReactionVocabulary::all()[0], 'created_at' => now()]);
+                TalkReactionVersion::bump($this->message);
+
+                return $read;
+            }
+        });
+
+        $rendered = $this->actingAs($member)->get("/groups/{$group->getKey()}/talk")->assertOk()->viewData('page')['props'];
+        $this->app->offsetUnset(ReactionAggregates::class);
+
+        $this->assertSame([], $rendered['page']['messages'][0]['reactions']);
+        $this->poll($member, $group, $rendered['reactionsVersion'])
+            ->assertJsonCount(1, 'touched')
+            ->assertJsonPath('touched.0.reactions.0.count', 1);
+    }
+
     public function test_the_page_ships_the_vocabulary(): void
     {
         $group = $this->group();
@@ -146,6 +181,34 @@ class TalkReactionPollTest extends TalkReactionTestCase
         $this->actingAs($this->memberOf($group))
             ->get("/groups/{$group->getKey()}/talk")
             ->assertInertia(fn ($page) => $page->where('reactionVocabulary.0', $this->emoji(0)));
+    }
+
+    public function test_switched_off_neither_the_page_nor_a_poll_carries_the_version_or_touched_rows(): void
+    {
+        $group = $this->group();
+        $message = $this->message($group);
+        $member = $this->memberOf($group);
+        $this->react($member, $group, $message)->assertOk();
+        $this->assertGreaterThan(0, $this->seq($group));
+
+        $this->setSnsSetting(Feature::Reactions->settingKey(), false);
+
+        $this->actingAs($member)->get("/groups/{$group->getKey()}/talk")
+            ->assertInertia(fn ($page) => $page
+                ->missing('reactionsVersion')
+                ->where('reactionVocabulary', [])
+                ->where('page.messages.0.reactions', [])
+                ->etc());
+        $body = $this->poll($member, $group, 0)->assertOk()->json();
+        $this->assertArrayNotHasKey('touched', $body);
+        $this->assertArrayNotHasKey('reactionsVersion', $body);
+        $this->assertSame([], $body['messages'][0]['reactions']);
+
+        // Back on, the page hands out the version again and a poll from it reads deltas as before.
+        $this->setSnsSetting(Feature::Reactions->settingKey(), true);
+        $this->actingAs($member)->get("/groups/{$group->getKey()}/talk")
+            ->assertInertia(fn ($page) => $page->where('reactionsVersion', $this->seq($group))->etc());
+        $this->assertSame([$message->getKey()], array_column($this->poll($member, $group, 0)->json('touched'), 'id'));
     }
 
     public function test_reacting_moves_no_unread_count(): void

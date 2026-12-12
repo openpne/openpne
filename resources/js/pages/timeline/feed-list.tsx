@@ -28,7 +28,7 @@ export function TimelineFeedList({
 
     return (
         <>
-            <FirstUseHint visible={hint.visible} onDismiss={hint.dismiss} />
+            <FirstUseHint visible={hint.visible && reactionVocabulary.length > 0} onDismiss={hint.dismiss} />
             <Panel flush>
                 <List>
                     {posts.map((post) => (

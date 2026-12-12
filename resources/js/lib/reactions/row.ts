@@ -8,9 +8,12 @@ export interface ReactionsOnPage {
     reactorsUrl: (id: number) => string;
 }
 
-/** With no page state the row is a reader's who may not react here: the chips are counts and nothing else. */
+/**
+ * With no page state, or nothing offered (reactions switched off), the row is a reader's who may not
+ * react here: the chips are counts and nothing else.
+ */
 export function rowReactions(id: number, rendered: ReactionChip[], vocabulary: string[], reactions: ReactionsOnPage | null): RowReactions {
-    if (reactions === null) {
+    if (reactions === null || vocabulary.length === 0) {
         return { chips: rendered, vocabulary };
     }
 

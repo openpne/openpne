@@ -37,6 +37,15 @@ test('a detail item keeps its add button with no chips at all', () => {
     expect(screen.getByRole('button', { name: 'Add a reaction' })).toBeTruthy();
 });
 
+test('an empty vocabulary (reactions switched off) offers no add button, on a detail item or a row', () => {
+    const { container } = renderWithProviders(<DetailReactionChips reactions={{ chips: [], vocabulary: [], onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: url }} />);
+    expect(container.querySelector('[data-reactions]')).toBeNull();
+    cleanup();
+
+    renderWithProviders(<RowReactionChips reactions={{ chips, vocabulary: [], onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: url }} />);
+    expect(screen.queryByRole('button', { name: 'Add a reaction' })).toBeNull();
+});
+
 test('a reader who may not react gets counts and nothing to press', () => {
     renderWithProviders(<RowReactionChips reactions={{ chips, vocabulary }} />);
 

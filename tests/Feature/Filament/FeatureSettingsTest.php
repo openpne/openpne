@@ -96,6 +96,25 @@ class FeatureSettingsTest extends TestCase
         }
     }
 
+    public function test_every_unit_saved_off_stores_zero_and_reads_disabled(): void
+    {
+        // The encode / coerce arms have a default arm, so a key missing from them would save '' and read enabled.
+        $off = [];
+        foreach (Feature::cases() as $feature) {
+            $off[$feature->settingKey()->value] = false;
+        }
+
+        Livewire::test(FeatureSettings::class)
+            ->fillForm($off)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        foreach (Feature::cases() as $feature) {
+            $this->assertDatabaseHas('sns_settings', ['key' => $feature->settingKey()->value, 'value' => '0']);
+            $this->assertFalse($feature->enabled(), $feature->value);
+        }
+    }
+
     public function test_switching_a_unit_off_takes_effect_immediately(): void
     {
         // Read first, so the save has a populated settings cache to clear.

@@ -55,6 +55,7 @@ class PluginFeatureUpgrade extends FeatureFlagUpgrade
             'opMessagePlugin' => Feature::DirectMessage,
             'opTimelinePlugin' => Feature::Timeline,
             self::COMMUNITY_TOPIC_PLUGIN => Feature::GroupTopic,
+            'opLikePlugin' => Feature::Reactions,
         ];
     }
 

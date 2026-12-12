@@ -22,6 +22,10 @@ route exists — so the middleware, not the route table, is the gate.
 [`FeatureRouteMiddlewarePinTest`](../../tests/Feature/Http/FeatureRouteMiddlewarePinTest.php) pins
 where it is attached.
 
+`reactions` owns no route: each surface's reaction routes carry its gate beside their owner's, and
+the pin test requires it of every route whose name holds `.reactions.`. Off, it empties the chips and
+the vocabulary a page is handed ([reactions.md](reactions.md#the-vocabulary)).
+
 Deliberately **not** gated: the shared compose preview (its store path gates per feature), blocks,
 member profiles, and the `/m/*` compat redirects (their canonical target answers).
 
@@ -109,7 +113,7 @@ settings and each fan-out consult).
 
 An upgraded site comes up with what OpenPNE 3 had switched off still switched off. Two sources feed
 it: the `plugin` table (`opDiaryPlugin`, `opMessagePlugin`, `opTimelinePlugin`,
-`opCommunityTopicPlugin`) and `sns_config.enable_friend_link`, carried by the
+`opCommunityTopicPlugin`, `opLikePlugin`) and `sns_config.enable_friend_link`, carried by the
 [`FeatureFlagUpgrade`](../../app/Upgrade/Steps/FeatureFlagUpgrade.php) steps.
 
 **Only switched-off units are written.** Carrying the enabled rows as well would make the result
@@ -128,4 +132,4 @@ so each step declares the rows it owns
 [verify](../../app/Upgrade/Verify/UpgradeVerifier.php) counts only those. A feature step owns its
 own keys **at `'0'`**, which also keeps out of the count the enabled rows `FeatureSettings`
 materializes for every unit on its first save — verify is the pre-switchover gate, so an operator
-switching something off between the run and the check is outside its window.
+switching a unit either way between the run and the check is outside its window.

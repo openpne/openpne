@@ -10,6 +10,7 @@ use App\Features\Home\Data\HomeIssueWindow;
 use App\Features\Home\Data\PlannedItem;
 use App\Models\Group;
 use App\Models\GroupMessage;
+use App\Support\Feature;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -47,11 +48,13 @@ final class TalkBurstCandidates
         // nobody is not somebody who spoke.
         $authorCount = 'count(distinct group_messages.member_id)';
         // One joined row per room, so MAX() is that row's count; it keeps MySQL's only-full-group-by happy.
-        $reactionCount = 'coalesce(max(reacted.reactions), 0)';
+        // While the reactions unit is off they score nothing, as they show nowhere.
+        $countsReactions = Feature::Reactions->enabled();
+        $reactionCount = $countsReactions ? 'coalesce(max(reacted.reactions), 0)' : '0';
 
         $bursts = DB::table('group_messages')
             ->join('groups', 'groups.id', '=', 'group_messages.group_id')
-            ->leftJoinSub($reactions, 'reacted', 'reacted.group_id', '=', 'groups.id')
+            ->when($countsReactions, fn ($query) => $query->leftJoinSub($reactions, 'reacted', 'reacted.group_id', '=', 'groups.id'))
             ->where('groups.topic_read_access', TopicReadAccess::Everyone->value)
             ->select('groups.id')
             ->selectRaw("{$messageCount} as message_count")

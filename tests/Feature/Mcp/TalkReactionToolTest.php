@@ -12,6 +12,7 @@ use App\Mcp\Tools\AddTalkReactionTool;
 use App\Mcp\Tools\ReadTalkMessagesTool;
 use App\Mcp\Tools\RemoveTalkReactionTool;
 use App\Models\Member;
+use App\Support\Feature;
 use Illuminate\Support\Facades\DB;
 
 class TalkReactionToolTest extends TalkToolsTestCase
@@ -200,5 +201,40 @@ class TalkReactionToolTest extends TalkToolsTestCase
         ])->assertHasErrors(['No such talk room']);
 
         $this->assertDatabaseCount('reactions', 0);
+    }
+
+    public function test_switching_reactions_off_takes_the_reaction_tools_away_and_empties_the_read(): void
+    {
+        $group = $this->group();
+        $owner = $this->memberOf($group);
+        $message = $this->say($group, $this->memberOf($group), 'reacted to');
+        $this->acting($owner);
+        OpenPneServer::tool(AddTalkReactionTool::class, [
+            'group_id' => $group->getKey(), 'message_id' => $message->getKey(), 'emoji' => ReactionVocabulary::LIKE,
+        ])->assertOk();
+
+        $this->setSnsSetting(Feature::Reactions->settingKey(), false);
+
+        $this->assertFalse((new AddTalkReactionTool)->shouldRegister());
+        $this->assertFalse((new RemoveTalkReactionTool)->shouldRegister());
+        OpenPneServer::tool(AddTalkReactionTool::class, [
+            'group_id' => $group->getKey(), 'message_id' => $message->getKey(), 'emoji' => "\u{2705}",
+        ])->assertHasErrors(['not found']);
+        OpenPneServer::tool(RemoveTalkReactionTool::class, [
+            'group_id' => $group->getKey(), 'message_id' => $message->getKey(), 'emoji' => ReactionVocabulary::LIKE,
+        ])->assertHasErrors(['not found']);
+        // The rest of talk stays: the read answers, with no reactions on the message.
+        OpenPneServer::tool(ReadTalkMessagesTool::class, ['group_id' => $group->getKey()])
+            ->assertOk()
+            ->assertStructuredContent(fn ($json) => $json->where('messages.0.reactions', [])->etc());
+        $this->assertDatabaseCount('reactions', 1);
+
+        $this->setSnsSetting(Feature::Reactions->settingKey(), true);
+
+        OpenPneServer::tool(ReadTalkMessagesTool::class, ['group_id' => $group->getKey()])
+            ->assertOk()
+            ->assertStructuredContent(fn ($json) => $json
+                ->where('messages.0.reactions', [['emoji' => ReactionVocabulary::LIKE, 'count' => 1, 'mine' => true]])
+                ->etc());
     }
 }

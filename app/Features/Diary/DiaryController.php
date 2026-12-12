@@ -290,7 +290,7 @@ class DiaryController extends Controller
                     'previousDiary' => $older,
                     'nextDiary' => $newer,
                     // A guest is shown no reactions on Classic, as OpenPNE 3 showed its likes to members only.
-                    'reactionVocabulary' => $viewer !== null ? ReactionVocabulary::all() : [],
+                    'reactionVocabulary' => $viewer !== null ? ReactionVocabulary::offered() : [],
                     'diaryReactions' => $viewer !== null ? $reactions->of($viewer, $found) : [],
                     'commentReactions' => $viewer !== null ? $reactions($viewer, DiaryComment::class, $thread->comments->modelKeys()) : [],
                 ]);
@@ -307,7 +307,7 @@ class DiaryController extends Controller
                     'thread' => DiarySerializer::thread($thread, $viewer, $reactions($viewer, DiaryComment::class, $thread->comments->modelKeys())),
                     'older' => DiarySerializer::neighbor($older),
                     'newer' => DiarySerializer::neighbor($newer),
-                    'reactionVocabulary' => ReactionVocabulary::all(),
+                    'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
                 ]);
             },

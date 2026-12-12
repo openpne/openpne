@@ -38,7 +38,7 @@ function clipboard(writeText: ((text: string) => Promise<void>) | null) {
     Object.defineProperty(navigator, 'clipboard', { value: writeText === null ? undefined : { writeText }, configurable: true });
 }
 
-function open({ chips = [], canReact = true, canReply = true, ...over }: { chips?: ChatReactionChip[]; canReact?: boolean; canReply?: boolean } & Partial<TalkMessage> = {}) {
+function open({ chips = [], canReact = true, canReply = true, vocabulary = VOCABULARY, ...over }: { chips?: ChatReactionChip[]; canReact?: boolean; canReply?: boolean; vocabulary?: string[] } & Partial<TalkMessage> = {}) {
     const spies = {
         onToggle: vi.fn(),
         onShowReactors: vi.fn(),
@@ -52,7 +52,7 @@ function open({ chips = [], canReact = true, canReply = true, ...over }: { chips
         <TalkMessageSheet
             message={message(over)}
             chips={chips}
-            vocabulary={VOCABULARY}
+            vocabulary={vocabulary}
             canReact={canReact}
             canReply={canReply}
             onToggle={spies.onToggle}
@@ -138,6 +138,17 @@ test('the whole vocabulary is offered, and the ones already held say so', () => 
         'false',
         'false',
     ]);
+});
+
+test('an empty vocabulary (reactions switched off) offers no emoji in the sheet', () => {
+    clipboard(null);
+    open({ vocabulary: [] });
+
+    for (const emoji of VOCABULARY) {
+        expect(screen.queryByRole('button', { name: emoji })).toBeNull();
+    }
+    expect(document.querySelector('.grid-cols-4')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reply' })).toBeTruthy();
 });
 
 test('picking an emoji makes the tap and takes the sheet away with it', () => {

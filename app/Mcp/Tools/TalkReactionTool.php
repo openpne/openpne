@@ -10,6 +10,7 @@ use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Mcp\McpAbilities;
 use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Support\Feature;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Validator;
@@ -24,6 +25,11 @@ use Laravel\Mcp\ResponseFactory;
  */
 abstract class TalkReactionTool extends TalkTool
 {
+    public function shouldRegister(): bool
+    {
+        return parent::shouldRegister() && Feature::Reactions->enabled();
+    }
+
     /**
      * @param  callable(Member, GroupMessage, string): void  $write
      * @param  array<int, mixed>  $emojiRules

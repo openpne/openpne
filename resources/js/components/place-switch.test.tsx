@@ -10,7 +10,7 @@ vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
 // The tiles are the router's links; the stand-in keeps the anchor and lets a test see whether the
 // click was let through as a visit.
-const ALL_ON = { diary: true, directMessage: true, timeline: true, group: true, groupTopic: true, groupEvent: true, groupTalk: true, friend: true, mcp: true };
+const ALL_ON = { diary: true, directMessage: true, timeline: true, group: true, groupTopic: true, groupEvent: true, groupTalk: true, friend: true, mcp: true, reactions: true };
 
 const inertia = vi.hoisted(() => ({
     component: 'group/talk/index',

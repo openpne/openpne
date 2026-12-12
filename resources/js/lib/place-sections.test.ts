@@ -5,7 +5,7 @@ import { placeSections } from './place-sections.ts';
 
 const allOpen = { talk: true, topic: true, event: true };
 
-const allOn = { diary: true, directMessage: true, timeline: true, group: true, groupTopic: true, groupEvent: true, groupTalk: true, friend: true, mcp: true };
+const allOn = { diary: true, directMessage: true, timeline: true, group: true, groupTopic: true, groupEvent: true, groupTalk: true, friend: true, mcp: true, reactions: true };
 
 const group = (section: 'talk' | 'topic' | 'event' | 'members', open = allOpen): ChromeScope => ({
     kind: 'group',

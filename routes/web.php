@@ -526,7 +526,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/diary/comment/delete/{comment}', 'delete')->whereNumber('comment')->name('diary.comment.delete');
     });
 
-    Route::middleware(EnsureFeatureEnabled::class.':diary')->controller(DiaryReactionController::class)->group(function () {
+    Route::middleware([EnsureFeatureEnabled::class.':diary', EnsureFeatureEnabled::class.':reactions'])->controller(DiaryReactionController::class)->group(function () {
         Route::post('/diary/{diary}/reactions', 'store')
             ->whereNumber('diary')->middleware('throttle:reaction')->name('diary.reactions.store');
         Route::post('/diary/{diary}/reactions/delete', 'delete')
@@ -568,7 +568,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     });
 
     // Two URLs rather than one toggle, as the talk's (group.talk.reactions.*).
-    Route::middleware(EnsureFeatureEnabled::class.':timeline')->controller(TimelineReactionController::class)->group(function () {
+    Route::middleware([EnsureFeatureEnabled::class.':timeline', EnsureFeatureEnabled::class.':reactions'])->controller(TimelineReactionController::class)->group(function () {
         Route::post('/timeline/{timelinePost}/reactions', 'store')
             ->whereNumber('timelinePost')->middleware('throttle:reaction')->name('timeline.reactions.store');
         Route::post('/timeline/{timelinePost}/reactions/delete', 'delete')
@@ -887,7 +887,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/topics/comments/{comment}/delete', 'delete')->whereNumber('comment')->name('group.topics.comment.delete');
     });
 
-    Route::middleware(EnsureFeatureEnabled::class.':groupTopic')->controller(GroupTopicReactionController::class)->group(function () {
+    Route::middleware([EnsureFeatureEnabled::class.':groupTopic', EnsureFeatureEnabled::class.':reactions'])->controller(GroupTopicReactionController::class)->group(function () {
         Route::post('/topics/{topic}/reactions', 'store')
             ->whereNumber('topic')->middleware('throttle:reaction')->name('group.topics.reactions.store');
         Route::post('/topics/{topic}/reactions/delete', 'delete')
@@ -945,7 +945,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     // Add and remove are two URLs rather than one toggle, so a retry or a double tap settles at the
     // state asked for.
-    Route::middleware(EnsureFeatureEnabled::class.':groupTalk')->controller(GroupTalkReactionController::class)->group(function () {
+    Route::middleware([EnsureFeatureEnabled::class.':groupTalk', EnsureFeatureEnabled::class.':reactions'])->controller(GroupTalkReactionController::class)->group(function () {
         Route::post('/groups/{group}/talk/messages/{message}/reactions', 'store')
             ->whereNumber(['group', 'message'])->middleware('throttle:reaction')->name('group.talk.reactions.store');
         Route::post('/groups/{group}/talk/messages/{message}/reactions/delete', 'delete')
@@ -975,7 +975,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/events/comments/{comment}/delete', 'delete')->whereNumber('comment')->name('group.events.comment.delete');
     });
 
-    Route::middleware(EnsureFeatureEnabled::class.':groupEvent')->controller(GroupEventReactionController::class)->group(function () {
+    Route::middleware([EnsureFeatureEnabled::class.':groupEvent', EnsureFeatureEnabled::class.':reactions'])->controller(GroupEventReactionController::class)->group(function () {
         Route::post('/events/{event}/reactions', 'store')
             ->whereNumber('event')->middleware('throttle:reaction')->name('group.events.reactions.store');
         Route::post('/events/{event}/reactions/delete', 'delete')

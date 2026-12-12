@@ -34,7 +34,7 @@ class NiceReactionUpgradeSqlTest extends UpgradeSqlTestCase
 
     protected function sourceTables(): array
     {
-        return ['member', ...self::ACTIVITY_SOURCE_TABLES, 'nice', ...array_values(NiceReactionUpgrade::RECORD_TABLES)];
+        return ['member', 'plugin', ...self::ACTIVITY_SOURCE_TABLES, 'nice', ...array_values(NiceReactionUpgrade::RECORD_TABLES)];
     }
 
     protected function setUp(): void
@@ -63,6 +63,21 @@ class NiceReactionUpgradeSqlTest extends UpgradeSqlTestCase
             DB::table('reactions')->orderBy('id')->get()->map(fn (object $r): array => [(int) $r->id, $r->reactable_type, (int) $r->reactable_id])->all(),
         );
         $this->assertDatabaseHas('reactions', ['id' => 1, 'member_id' => $fan->id, 'emoji' => ReactionVocabulary::LIKE, 'created_at' => '2016-01-01 00:00:00']);
+    }
+
+    public function test_likes_still_land_when_the_like_plugin_was_switched_off(): void
+    {
+        // The plugin's switch becomes the reactions unit's flag (PluginFeatureUpgrade); the rows are copied regardless.
+        DB::table('plugin')->insert(['name' => 'opLikePlugin', 'is_enabled' => 0, 'created_at' => '2018-01-02 03:04:05', 'updated_at' => '2018-01-02 03:04:05']);
+        [$author, $fan] = $this->activeMembers(2);
+        $this->seedActivity(1, $author->id);
+        $this->seedNice(1, $fan->id, 'A', 1);
+        $this->seedDiary(1, $author->id);
+        $this->seedNice(2, $fan->id, 'D', 1);
+
+        $this->runSteps();
+
+        $this->assertDatabaseCount('reactions', 2);
     }
 
     public function test_a_like_on_an_activity_that_is_not_migrated_is_left_behind_and_counted(): void
