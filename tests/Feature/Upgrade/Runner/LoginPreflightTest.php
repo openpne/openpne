@@ -87,9 +87,16 @@ class LoginPreflightTest extends UpgradeSqlTestCase
         $this->seedMember(3, ['pc_address' => '', 'mobile_address' => '']);
         $this->seedMember(4, ['openid' => 'https://id.example.com/taro']);
         $this->seedMember(5, [], isActive: 0);
+        // The latest row is what migrates, so a blank one over an older address counts.
+        $this->seedMember(6, ['pc_address' => 'old@example.com']);
+        $this->seedMember(6, ['pc_address' => '']);
+        $this->seedMember(7, ['pc_address' => '', 'mobile_address' => 'mobile@example.com']);
+        foreach ([8, 9, 10] as $id) {
+            $this->seedMember($id, []);
+        }
 
         $this->assertEquals([
-            new Warning(LoginPreflight::W_MEMBER_NO_EMAIL, LoginPreflight::message(LoginPreflight::W_MEMBER_NO_EMAIL, 3, [2, 3, 4]), 3),
+            new Warning(LoginPreflight::W_MEMBER_NO_EMAIL, LoginPreflight::message(LoginPreflight::W_MEMBER_NO_EMAIL, 7, [2, 3, 4, 6, 8]), 7),
         ], (new LoginPreflight)->inspect([new MemberUpgrade], '', null)->warnings);
     }
 

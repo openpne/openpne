@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * A WARN, not an abort: a padded login, a member email the identifier collation may fold into another
- * address, or a member with no address migrates as it is, since the fix is the operator's to choose (docs/internals/text-comparison.md, "Identifiers").
+ * A WARN, not an abort: a member with no address, a padded login or a member email the identifier collation may fold
+ * into another address migrates as it is, since the fix is the operator's to choose (docs/internals/text-comparison.md, "Identifiers").
  * The uncopied `admin_user` rows are a WARN too, and an absent table none (docs/internals/upgrade.md, "Source preflight").
  */
 final class LoginPreflight
@@ -47,28 +47,25 @@ final class LoginPreflight
                 $sourcePrefix,
                 $sourceDatabase,
             );
-            $found = [$code => [], self::W_MEMBER_EMAIL_NON_ASCII => [], self::W_MEMBER_NO_EMAIL => []];
+            $found = array_fill_keys([$code, self::W_MEMBER_EMAIL_NON_ASCII, self::W_MEMBER_NO_EMAIL], ['rows' => 0, 'ids' => []]);
             foreach (DB::cursor($sql) as $row) {
                 if ($row->login === null) {
-                    if ($code === self::W_MEMBER_EMAIL) {
-                        $found[self::W_MEMBER_NO_EMAIL][] = (int) $row->id;
-                    }
+                    self::note($found[self::W_MEMBER_NO_EMAIL], (int) $row->id);
 
                     continue;
                 }
                 if (IdentifierCollation::hasEdgeWhitespace((string) $row->login)) {
-                    $found[$code][] = (int) $row->id;
+                    self::note($found[$code], (int) $row->id);
                 }
                 // On the trimmed value, so padding alone is reported only as whitespace.
-                if ($code === self::W_MEMBER_EMAIL && preg_match('/[^\x21-\x7E]/', Str::trim((string) $row->login)) === 1) {
-                    $found[self::W_MEMBER_EMAIL_NON_ASCII][] = (int) $row->id;
+                if (preg_match('/[^\x21-\x7E]/', Str::trim((string) $row->login)) === 1) {
+                    self::note($found[self::W_MEMBER_EMAIL_NON_ASCII], (int) $row->id);
                 }
             }
 
-            foreach ($found as $foundCode => $ids) {
-                if ($ids !== []) {
-                    sort($ids);
-                    $warnings[] = new Warning($foundCode, self::message($foundCode, count($ids), array_slice($ids, 0, self::SAMPLE)), count($ids));
+            foreach ($found as $foundCode => $hit) {
+                if ($hit['rows'] > 0) {
+                    $warnings[] = new Warning($foundCode, self::message($foundCode, $hit['rows'], $hit['ids']), $hit['rows']);
                 }
             }
         }
@@ -79,6 +76,15 @@ final class LoginPreflight
         }
 
         return new PreflightReport([], $warnings);
+    }
+
+    /** @param  array{rows: int, ids: list<int>}  $hit */
+    private static function note(array &$hit, int $id): void
+    {
+        $hit['rows']++;
+        $hit['ids'][] = $id;
+        sort($hit['ids']);
+        $hit['ids'] = array_slice($hit['ids'], 0, self::SAMPLE);
     }
 
     private function adminUserRows(string $sourcePrefix, ?string $sourceDatabase): int
@@ -101,7 +107,7 @@ final class LoginPreflight
                 .') — OpenPNE 4 trims what is typed, so they cannot sign in or reset their password; trim the address in the source, or afterwards in `members.email`.',
             self::W_MEMBER_EMAIL_NON_ASCII => "source has {$rows} member(s) whose email has a character outside printable ASCII (e.g. member ids ".implode(', ', $ids)
                 .') — they migrate as they are, but a browser\'s email field refuses a non-ASCII local part and may send a non-ASCII domain as punycode, so they may not sign in or reset their password from a browser, and on MySQL one may hold an ASCII address it compares equal to (`ｕｓｅｒ@` is `user@`); replace it in `members.email` with an ASCII address the member reads.',
-            self::W_MEMBER_NO_EMAIL => "source has {$rows} member(s) with neither a PC nor a mobile address (e.g. member ids ".implode(', ', $ids)
+            self::W_MEMBER_NO_EMAIL => "source has {$rows} member(s) to migrate whose PC and mobile addresses are both missing or blank (e.g. member ids ".implode(', ', $ids)
                 .') — one who signed up through OpenID, say; they migrate with no email, so they cannot sign in or reset their password until an address they read is set in `members.email`.',
             default => "source has {$rows} administrator account(s) in `admin_user`, which are not copied: an OpenPNE 4 administrator is a member holding the administrator role. After the upgrade, give the role with `php artisan openpne:admin:grant <email>`, or print a registration link with `openpne:admin:invite <email>` for someone who is not a member.",
         };

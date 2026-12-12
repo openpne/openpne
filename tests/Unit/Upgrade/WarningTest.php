@@ -89,7 +89,7 @@ class WarningTest extends TestCase
                 $this->assertMatchesRegularExpression(Warning::CODE_PATTERN, $value, "{$class}::{$name}");
                 $this->assertArrayHasKey($value, Warning::CATEGORY_OF, "{$class}::{$name} is not registered");
                 $this->assertArrayNotHasKey($value, $seen, "{$value} is declared twice");
-                $this->assertStringContainsString("`{$value}`", $guide, "{$value} is not in the operator guide");
+                $this->assertMatchesRegularExpression('/^\| [^\n]*`'.preg_quote($value, '/').'`/m', $guide, "{$value} has no row in the operator guide's table");
                 $seen[$value] = "{$class}::{$name}";
             }
         }
