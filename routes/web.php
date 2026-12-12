@@ -228,6 +228,10 @@ Route::get('/opAuthMailAddress/passwordRecovery', fn () => redirect()->route('pa
 Route::get('/opAuthMailAddress/passwordRecoveryComplete', fn () => redirect()->route('password.request'))
     ->name('auth.password_recovery_complete_compat');
 
+// OpenPNE 3's mailed registration link (/member/register/token/<t> or ?token=); its token is not honoured.
+Route::get('/member/register/{tail?}', [RegistrationController::class, 'legacyLink'])
+    ->where('tail', '.*')->middleware(NoReferrer::class)->name('register.legacy_compat');
+
 Route::middleware(['guest', NoReferrer::class, EnsureOpenRegistration::class])->controller(RegistrationController::class)->group(function () {
     Route::get('/register', 'requestForm')->name('register');
     Route::post('/register', 'request')->middleware('throttle:register-email')->name('register.request');
@@ -594,6 +598,23 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     // /:module/:action fallback); preserve that URL by redirecting to the canonical timeline.show.
     Route::get('/timeline/show/id/{timelinePost}', fn (int $timelinePost) => redirect()->route('timeline.show', ['timelinePost' => $timelinePost]))
         ->whereNumber('timelinePost')->middleware(EnsureFeatureEnabled::class.':timeline')->name('timeline.show.compat');
+
+    // OpenPNE 3 activity lists; symfony 1 put a pager's or member's parameters in the path as /key/value pairs.
+    Route::middleware(EnsureFeatureEnabled::class.':timeline')->group(function () {
+        Route::get('/member/showActivity/{tail?}', function (Request $request, ?string $tail = null) {
+            $segments = explode('/', (string) $tail);
+            $at = array_search('id', $segments, true);
+            $id = is_int($at) && $at % 2 === 0 ? ($segments[$at + 1] ?? null) : $request->query('id');
+            $member = is_string($id) && ctype_digit($id) ? (int) $id : $request->user()->getKey();
+
+            return redirect()->route('timeline.member', ['member' => $member]);
+        })->where('tail', '.*')->name('timeline.member.activity_compat');
+        Route::get('/member/showAllMemberActivity/{tail?}', fn () => redirect()->route('timeline.index'))
+            ->where('tail', '.*')->name('timeline.index.all_activity_compat');
+        // OpenPNE 4 has no friends-only feed.
+        Route::get('/friend/showActivity/{tail?}', fn () => redirect()->route('timeline.index'))
+            ->where('tail', '.*')->name('timeline.index.friend_activity_compat');
+    });
 
     // OpenPNE 3's SNS-wide timeline lived at /sns/timeline; preserve that URL by redirecting to the
     // canonical home feed at /timeline.
