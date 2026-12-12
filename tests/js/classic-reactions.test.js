@@ -58,7 +58,7 @@ window.fetch = (url, init) => {
         ok: true,
         // The headers are in; the body is not.
         json: () => new Promise((resolve) => {
-            finishBody = () => resolve({ reactions: [{ emoji: LIKE, count: 2, mine: true }] });
+            finishBody = () => resolve({ reactions: [{ emoji: LIKE, count: 2, mine: true }, { emoji: HEART, count: 1, mine: false }] });
         }),
     });
 };
@@ -105,8 +105,9 @@ test('a press is sent once with the token and emoji, and the box stays busy unti
     assert.equal(redrawn.getAttribute('aria-pressed'), 'true');
     assert.equal(redrawn.getAttribute('formaction'), '/diary/1/reactions/delete');
     assert.equal(redrawn.querySelector('.reactionCount').textContent, '2');
-    const text = twin.querySelector('.reactionChip');
+    const [text, other] = twin.querySelectorAll('.reactionChip');
     assert.deepEqual([text.tagName, text.getAttribute('data-emoji'), text.getAttribute('tabindex'), text.className], ['SPAN', LIKE, '0', 'reactionChip reactionChipMine']);
+    assert.deepEqual([other.getAttribute('data-emoji'), other.className], [HEART, 'reactionChip']);
     twin.remove();
 });
 

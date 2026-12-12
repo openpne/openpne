@@ -358,7 +358,8 @@
         var box = chip.closest('[data-reactions]');
         var emoji = emojiOf(chip);
         // Kept briefly, and only while the chip's count and the viewer's own mark stand.
-        var state = box.getAttribute('data-reactions') + '|' + emoji + '|' + chip.textContent + '|' + chip.getAttribute('aria-pressed');
+        var mine = chip.getAttribute('aria-pressed') === 'true' || chip.classList.contains('reactionChipMine');
+        var state = box.getAttribute('data-reactions') + '|' + emoji + '|' + chip.textContent + '|' + mine;
         if (kept[state] && Date.now() - kept[state].at < KEEP_MS) {
             showTip(chip, kept[state].text);
 
