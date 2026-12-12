@@ -181,6 +181,21 @@ class GroupBoardSearchTest extends TestCase
             ->assertDontSee('page=2', false);
     }
 
+    public function test_results_come_newest_bumped_first(): void
+    {
+        $group = $this->group();
+        foreach (['old' => 3, 'new' => 1, 'mid' => 2] as $name => $daysAgo) {
+            $this->topic($group, $name)->forceFill(['bumped_at' => now()->subDays($daysAgo)])->save();
+        }
+
+        $this->assertSame(['new', 'mid', 'old'], $this->names('/communityTopic/search'));
+
+        for ($i = 0; $i < 18; $i++) {
+            $this->topic($group, "fresh {$i}");
+        }
+        $this->assertNotContains('old', $this->names('/communityTopic/search'));
+    }
+
     public function test_a_result_links_to_its_record_and_names_its_group(): void
     {
         $group = Group::factory()->create(['name' => 'Hikers']);
