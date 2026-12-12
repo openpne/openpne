@@ -70,7 +70,7 @@ class GroupEventRouteParity extends RouteParity
         return [
             // The communityTopic search screen with type=event; its elements are inventoried there.
             'group.board_search.events' => [
-                new ScreenElement('event results in the topic search screen', L::Two, S::Ported, "communityTopic searchSuccess.php with type event (link_to_detail communityEvent/show)", 'group-topic/search.blade.php; GroupTopicRouteParity screens() search lists the elements'),
+                new ScreenElement('event results in the topic search screen', L::Two, S::Ported, 'communityTopic searchSuccess.php with type event (link_to_detail communityEvent/show)', 'group-topic/search.blade.php; GroupTopicRouteParity screens() search lists the elements'),
             ],
             // listCommunitySuccess.php → group-event/index.blade.php
             'listCommunity' => [

@@ -13,10 +13,7 @@ use App\Support\Database\SearchCollation;
 use App\Support\SearchInputRejected;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
-/**
- * Topics or events the viewer may read (GroupTopicAccess::canViewBoard as a query: an open board,
- * or a group they hold a seat in), each keyword term matching the name or the body.
- */
+/** Must admit exactly the boards GroupTopicAccess::canViewBoard admits. */
 class SearchGroupBoards
 {
     public const PER_PAGE = 20;

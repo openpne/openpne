@@ -4,7 +4,6 @@ import { SearchSubmitButton } from '@/components/search-submit-button';
 import { Input } from '@/components/ui/input';
 import { useT } from '@/lib/i18n';
 
-/** Searches one group's board; an empty keyword goes back to the plain list at `base`. */
 export function BoardSearchForm({ id, base, keyword }: { id: string; base: string; keyword: string }) {
     const t = useT();
     const [input, setInput] = useState(keyword);

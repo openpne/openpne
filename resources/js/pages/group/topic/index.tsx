@@ -12,7 +12,6 @@ interface IndexProps extends PageProps {
     group: CommunitySummary;
     topics: PaginatedTopics;
     canPost: boolean;
-    // The keyword the list is narrowed by; absent on the plain list.
     keyword?: string;
 }
 

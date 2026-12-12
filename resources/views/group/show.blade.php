@@ -20,25 +20,6 @@
 {{-- Declared on every visit as OpenPNE 3's op_top slot was, so #Top is drawn even empty; the two
      notices are mutually exclusive (a nominee is a member, a pending applicant is not). --}}
 @section('top')
-    @php($boardSearchTypes = array_keys(array_filter(['topic' => \App\Support\Feature::GroupTopic->enabled(), 'event' => \App\Support\Feature::GroupEvent->enabled()])))
-    @if ($boardSearchTypes !== [])
-        {{-- OpenPNE 3 communityTopic/_topSearchForm.php: a site-wide topic / event search. --}}
-        <x-classic.parts id="searchLine_1" name="searchFormLine">
-            <form method="GET" action="{{ route('group.board_search.form') }}">
-                <ul>
-                    <li><input type="text" class="input_text" size="30" name="keyword" value="" aria-label="{{ __('Keyword') }}"></li>
-                    <li>
-                        <select name="search_module" aria-label="{{ __('Type') }}">
-                            @foreach ($boardSearchTypes as $choice)
-                                <option value="{{ $choice }}">{{ $choice === 'event' ? __('Event') : __('%Topic%') }}</option>
-                            @endforeach
-                        </select>
-                    </li>
-                    <li><input type="submit" class="input_submit" value="{{ __('Search') }}"></li>
-                </ul>
-            </form>
-        </x-classic.parts>
-    @endif
     @if ($isPending || $isTransferNominee)
         @if ($isPending)
             {{-- The pending-approval notice, shown only while waiting. --}}

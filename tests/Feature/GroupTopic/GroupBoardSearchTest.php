@@ -29,6 +29,8 @@ class GroupBoardSearchTest extends TestCase
     private function group(TopicReadAccess $access = TopicReadAccess::Everyone, bool $joined = false): Group
     {
         $group = Group::factory()->create(['topic_read_access' => $access]);
+        // Someone else's seat, so a membership check that forgets the viewer still finds a row.
+        GroupMember::factory()->create(['group_id' => $group->getKey(), 'member_id' => Member::factory()->create()->getKey(), 'role' => GroupRole::Admin]);
         if ($joined) {
             GroupMember::factory()->create(['group_id' => $group->getKey(), 'member_id' => $this->viewer->getKey(), 'role' => GroupRole::Member]);
         }
@@ -197,8 +199,12 @@ class GroupBoardSearchTest extends TestCase
 
         $this->actingAs($this->viewer)->get(route('group.show', $group))
             ->assertOk()
-            ->assertSee('action="'.e(route('group.board_search.form')).'"', false)
+            ->assertDontSee('searchLine_1', false)
             ->assertSee('href="'.e(route('group.board_search.in_group', $group)).'"', false);
+        $closed = $this->group(TopicReadAccess::MembersOnly);
+        $this->actingAs($this->viewer)->get(route('group.show', $closed))
+            ->assertOk()
+            ->assertDontSee('href="'.e(route('group.board_search.in_group', $closed)).'"', false);
         $this->actingAs($this->viewer)->get(route('group.search'))
             ->assertOk()
             ->assertSee('href="'.e(route('group.board_search.topics')).'"', false);
@@ -229,6 +235,8 @@ class GroupBoardSearchTest extends TestCase
             ->assertInertia(fn ($page) => $page->has('topics.data', 2)->missing('keyword'));
         $this->actingAs($this->viewer)->get("/groups/{$group->getKey()}/events/search?keyword=%E3%80%80")
             ->assertRedirect(route('group.events.index', $group));
+        $closed = $this->group(TopicReadAccess::MembersOnly);
+        $this->actingAs($this->viewer)->get("/groups/{$closed->getKey()}/topics/search?keyword=spring")->assertNotFound();
     }
 
     public function test_modern_follows_an_openpne3_search_url_to_its_own_screen(): void

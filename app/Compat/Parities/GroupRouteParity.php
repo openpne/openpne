@@ -123,7 +123,7 @@ class GroupRouteParity extends RouteParity
                 new ScreenElement('opCommunityTopicPlugin stylesheet', L::Two, S::Ported, "_communityTopicList.php addStylesheet('/opCommunityTopicPlugin/css/communityTopic')", 'the screen pushes the link itself (layout pluginCss stack), mirroring the component-driven addStylesheet; the community module still declares none'),
                 new ScreenElement('community timeline widget', L::Two, S::Partial, 'timeline/_timelineCommunity.php (opTimelinePlugin homeSuccess customize)', 'the slot holds a #groupTalk link box (box kind, "Go to talk") into the talk screen, which draws the OpenPNE 3 #communityTimeline box at the community timeline URL rather than inline on the home'),
                 new ScreenElement('per-community notification-mail form', L::Two, S::Deferred, 'communityTopic/_configNotificationMail.php', 'OpenPNE 4 notification opt-outs are member-level, with no per-community toggle (config_community_topic_notification_mail is gapped in communityTopic)'),
-                new ScreenElement('topic search form + link', L::Two, S::Ported, 'communityTopic/_topSearchForm.php + _searchFormLine.php', 'the form lists the enabled boards only and has no search icon; the link shows while the topic board is readable'),
+                new ScreenElement('topic search form + link', L::Two, S::Ported, 'communityTopic/_topSearchForm.php + _searchFormLine.php', 'the link only, shown while the topic board is readable: homeSuccess.php declares op_top after the sidemenu customize that filled it, so OpenPNE 3 never drew the form'),
             ],
             // searchSuccess.php → group/search.blade.php
             'search' => [
