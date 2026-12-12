@@ -75,6 +75,7 @@ class DirectMessageToolsTest extends McpTestCase
 
     public function test_a_send_answers_the_read_message_it_follows(): void
     {
+        Notification::fake();
         [$sender, $other] = Member::factory()->count(2)->create();
         $this->acting($sender);
         $question = $this->deliver($other, $sender, 'a question');
