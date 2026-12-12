@@ -1658,7 +1658,7 @@
     "The response is not a streamed response.": "レスポンスは、ストリーミング形式ではありません。",
     "The response is not a view.": "レスポンスは、ビューではありません。",
     "The search failed. Wait a moment and try again.": "検索に失敗しました。少し待ってからもう一度お試しください。",
-    "The selected links stop working, as does a link reissued on the same row since this list was shown, unless it became an administrator invite. The people they were sent to are not told.": "選んだリンクでは登録できなくなります。この一覧を開いたあとに同じ行で出し直したリンクも同じです(管理者への招待になったものは除きます)。送った相手には知らせません。",
+    "The selected links stop working, as does a link reissued on the same row since this list was shown, unless it became an administrator role invite. The people they were sent to are not told.": "選んだリンクでは登録できなくなります。この一覧を開いたあとに同じ行で出し直したリンクも同じです(管理者にする招待になったものは除きます)。送った相手には知らせません。",
     "The sender’s name.": "送信者の名前。",
     "The set-up was not finished. Start it again to show a new QR code.": "セットアップが完了していません。やり直すと新しいQRコードが表示されます。",
     "The side banner set on the Banner page.": "「バナー」ページで設定したサイドバナー。",

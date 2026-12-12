@@ -154,7 +154,7 @@ class InviteMembers extends Page implements HasTable
                     ->color('danger')
                     ->requiresConfirmation()
                     ->modalHeading(__('Revoke the selected links?'))
-                    ->modalDescription(__('The selected links stop working, as does a link reissued on the same row since this list was shown, unless it became an administrator invite. The people they were sent to are not told.'))
+                    ->modalDescription(__('The selected links stop working, as does a link reissued on the same row since this list was shown, unless it became an administrator role invite. The people they were sent to are not told.'))
                     ->modalSubmitActionLabel(__('Revoke selected links'))
                     // The ids the admin ticked, not the rows Filament still finds: one that left the list
                     // meanwhile must count as not revoked rather than vanish from the tally.
