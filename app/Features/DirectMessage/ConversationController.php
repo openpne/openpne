@@ -18,6 +18,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\DirectMessage\MarkConversationReadRequest;
 use App\Http\Requests\DirectMessage\StoreChatMessageRequest;
 use App\Models\DirectMessage;
+use App\Models\DirectMessageRecipient;
 use App\Models\Member;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -87,7 +88,7 @@ class ConversationController extends Controller
         try {
             $message = $action(
                 $viewer,
-                new DirectMessageComposeData($counterpart->getKey(), subject: null, body: $request->validated('body')),
+                new DirectMessageComposeData($counterpart->getKey(), subject: null, body: $request->validated('body'), parentId: $this->latestReceivedFrom($viewer, $counterpart)),
                 asDraft: false,
                 images: $request->pickedImages(),
             );
@@ -102,6 +103,19 @@ class ConversationController extends Controller
         $message->load('files.file');
 
         return response()->json(ConversationMessageSerializer::message($message, $viewer), 201);
+    }
+
+    /** The Classic inbox reads its replied mark off `parent_id`, so a chat send answers the newest message still in the viewer's inbox. */
+    private function latestReceivedFrom(Member $viewer, Member $counterpart): ?int
+    {
+        $id = DirectMessageRecipient::query()
+            ->ofDelivered()
+            ->recipientLive()
+            ->where('recipient_id', $viewer->getKey())
+            ->whereHas('directMessage', fn ($q) => $q->where('sender_id', $counterpart->getKey()))
+            ->max('direct_message_id');
+
+        return $id === null ? null : (int) $id;
     }
 
     /** Fire-and-forget: no body comes back, and the shell's own refresh is what moves the badge. */

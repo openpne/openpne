@@ -50,6 +50,26 @@ class ConversationSendTest extends ConversationTestCase
         );
     }
 
+    public function test_a_send_answers_the_newest_message_from_that_member_still_in_the_inbox(): void
+    {
+        Notification::fake();
+        [$viewer, $counterpart, $stranger] = Member::factory()->count(3)->create();
+        $this->deliver($counterpart, $viewer);
+        $newest = $this->deliver($counterpart, $viewer);
+        $this->deliver($counterpart, $viewer, receipt: ['recipient_deleted_at' => now()]);
+        $this->deliver($stranger, $viewer);
+        $this->deliver($counterpart, $stranger);
+        $this->deliver($viewer, $counterpart);
+        $this->deliver($counterpart, $viewer, ['is_draft' => true]);
+
+        $id = $this->actingAs($viewer)
+            ->postJson("/messages/{$counterpart->getKey()}", ['body' => 'on my way'])
+            ->assertCreated()
+            ->json('id');
+
+        $this->assertSame($newest->getKey(), DirectMessage::find($id)->parent_id);
+    }
+
     /** The composer appends the reply, so it has to be the row shape the paging endpoint serves. */
     public function test_the_reply_is_the_same_shape_the_paging_endpoint_serves(): void
     {
