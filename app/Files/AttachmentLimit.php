@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Files;
 
 /**
- * The per-file cap on a non-picture attachment; PHP's own ini limits are not folded in, as for
- * UploadLimit (docs/internals/images.md, "Upload size"). A blank or non-positive setting is the
+ * The per-file cap on a non-picture attachment; validation does not fold in PHP's ini limits and
+ * statedBytes() does, as for UploadLimit (docs/internals/images.md, "Upload size"). A blank or non-positive setting is the
  * shipped default, not a cap of zero.
  */
 final class AttachmentLimit
@@ -25,8 +25,13 @@ final class AttachmentLimit
         return self::kilobytes() * 1024;
     }
 
+    public static function statedBytes(): int
+    {
+        return PhpUploadLimit::within(self::bytes());
+    }
+
     public static function label(): string
     {
-        return UploadLimit::labelFor(self::kilobytes());
+        return UploadLimit::labelForBytes(self::statedBytes());
     }
 }

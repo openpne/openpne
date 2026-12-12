@@ -9,6 +9,7 @@ use App\Features\GroupTalk\GroupTalkCursor;
 use App\Features\GroupTalk\TalkBody;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Files\AttachmentLimit;
+use App\Files\PhpUploadLimit;
 use App\Files\PostImages;
 use App\Models\Group;
 use App\Models\GroupMessage;
@@ -624,5 +625,9 @@ class ClassicTalkScreenTest extends TalkTestCase
         config(['openpne.images.max_upload_kilobytes' => 4096]);
         $this->actingAs($this->memberOf($group))->get($this->talk($group))
             ->assertSee('data-upload-max-bytes="'.(4096 * 1024).'"', false);
+
+        $this->app->instance(PhpUploadLimit::class, new PhpUploadLimit('fpm-fcgi', '2M'));
+        $this->actingAs($this->memberOf($group))->get($this->talk($group))
+            ->assertSee('data-upload-max-bytes="'.(2 * 1024 * 1024).'"', false);
     }
 }

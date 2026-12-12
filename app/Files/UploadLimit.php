@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace App\Files;
 
 /**
- * The per-file cap on every image upload; PHP's own ini limits are not folded
- * in, so a cap above `upload_max_filesize` refuses as a failed upload rather than as a size
- * (docs/internals/images.md, "Upload size"). A blank or non-positive setting is the shipped default,
+ * The per-file cap on every image upload, validated without PHP's ini limits, which only statedBytes()
+ * folds in (docs/internals/images.md, "Upload size"). A blank or non-positive setting is the shipped default,
  * not a cap of zero that would refuse every upload on the site.
  */
 final class UploadLimit
@@ -36,10 +35,20 @@ final class UploadLimit
         return self::kilobytes() * 1024;
     }
 
-    /** The cap as shown to a member: whole megabytes when it is one, else kilobytes, so the stated size is never above the enforced one. */
+    public static function statedBytes(): int
+    {
+        return PhpUploadLimit::within(self::bytes());
+    }
+
+    /** The stated cap as shown to a member: whole megabytes when it is one, else kilobytes or, under one, bytes, so the stated size is never above the enforced one. */
     public static function label(): string
     {
-        return self::labelFor(self::kilobytes());
+        return self::labelForBytes(self::statedBytes());
+    }
+
+    public static function labelForBytes(int $bytes): string
+    {
+        return $bytes < 1024 ? $bytes.' B' : self::labelFor(intdiv($bytes, 1024));
     }
 
     public static function labelFor(int $kilobytes): string
