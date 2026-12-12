@@ -74,6 +74,13 @@ const press = (button) => {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 test('a press is sent once with the token and emoji, and the box stays busy until the answer is drawn', async () => {
+    // The same item drawn again for a reader who may not press it.
+    const twin = document.createElement('div');
+    twin.className = 'like';
+    twin.setAttribute('data-reactions', 'diary-1');
+    twin.setAttribute('data-reactions-list', '/diary/1/reactions');
+    twin.innerHTML = '<span class="reactionChips"></span>';
+    document.body.appendChild(twin);
     const chip = box.querySelector('.reactionChip');
     assert.equal(press(chip), true);
     await settle();
@@ -98,6 +105,9 @@ test('a press is sent once with the token and emoji, and the box stays busy unti
     assert.equal(redrawn.getAttribute('aria-pressed'), 'true');
     assert.equal(redrawn.getAttribute('formaction'), '/diary/1/reactions/delete');
     assert.equal(redrawn.querySelector('.reactionCount').textContent, '2');
+    const text = twin.querySelector('.reactionChip');
+    assert.deepEqual([text.tagName, text.getAttribute('data-emoji'), text.getAttribute('tabindex')], ['SPAN', LIKE, '0']);
+    twin.remove();
 });
 
 test('a press while busy from the picker still closes the picker', async () => {

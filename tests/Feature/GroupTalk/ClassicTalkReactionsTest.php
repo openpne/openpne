@@ -79,6 +79,7 @@ class ClassicTalkReactionsTest extends TalkReactionTestCase
         $rows = HTMLDocument::createFromString('<!DOCTYPE html><body>'.$html, LIBXML_NOERROR);
 
         $this->assertSame('true', $this->chips($this->box($rows, $message))[0][2]);
+        $this->assertStringNotContainsString('classic-reactions.js', $html);
     }
 
     public function test_the_page_reads_its_reactions_in_one_query(): void

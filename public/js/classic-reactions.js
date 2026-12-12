@@ -93,10 +93,14 @@
         return button;
     }
 
-    function chipText(chip) {
+    function chipText(box, chip) {
         var span = document.createElement('span');
         var count = document.createElement('span');
         span.className = 'reactionChip';
+        span.setAttribute('data-emoji', chip.emoji);
+        if (box.hasAttribute('data-reactions-list')) {
+            span.tabIndex = 0;
+        }
         count.className = 'reactionCount';
         count.textContent = String(chip.count);
         span.appendChild(document.createTextNode(chip.emoji + ' '));
@@ -112,7 +116,7 @@
             row.removeChild(row.firstChild);
         }
         chips.forEach(function (chip) {
-            row.appendChild(form ? chipButton(form, chip) : chipText(chip));
+            row.appendChild(form ? chipButton(form, chip) : chipText(box, chip));
         });
         if (form) {
             Array.prototype.forEach.call(box.querySelectorAll('.reactionPicker button'), function (button) {
