@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * A WARN, not an abort: a login with whitespace at either end, or a member email the identifier collation
- * may fold into another address, migrates as it is, since the fix is the operator's to choose (docs/internals/text-comparison.md, "Identifiers").
+ * A WARN, not an abort: a padded login, a member email the identifier collation may fold into another
+ * address, or a member with no address migrates as it is, since the fix is the operator's to choose (docs/internals/text-comparison.md, "Identifiers").
  * The uncopied `admin_user` rows are a WARN too, and an absent table none (docs/internals/upgrade.md, "Source preflight").
  */
 final class LoginPreflight
@@ -21,6 +21,8 @@ final class LoginPreflight
     public const W_MEMBER_EMAIL_NON_ASCII = 'W-MEMBER-EMAIL-NON-ASCII';
 
     public const W_ADMIN_USER_NOT_COPIED = 'W-ADMIN-USER-NOT-COPIED';
+
+    public const W_MEMBER_NO_EMAIL = 'W-MEMBER-NO-EMAIL';
 
     private const SAMPLE = 5;
 
@@ -45,9 +47,13 @@ final class LoginPreflight
                 $sourcePrefix,
                 $sourceDatabase,
             );
-            $found = [$code => []];
+            $found = [$code => [], self::W_MEMBER_EMAIL_NON_ASCII => [], self::W_MEMBER_NO_EMAIL => []];
             foreach (DB::cursor($sql) as $row) {
                 if ($row->login === null) {
+                    if ($code === self::W_MEMBER_EMAIL) {
+                        $found[self::W_MEMBER_NO_EMAIL][] = (int) $row->id;
+                    }
+
                     continue;
                 }
                 if (IdentifierCollation::hasEdgeWhitespace((string) $row->login)) {
@@ -95,6 +101,8 @@ final class LoginPreflight
                 .') — OpenPNE 4 trims what is typed, so they cannot sign in or reset their password; trim the address in the source, or afterwards in `members.email`.',
             self::W_MEMBER_EMAIL_NON_ASCII => "source has {$rows} member(s) whose email has a character outside printable ASCII (e.g. member ids ".implode(', ', $ids)
                 .') — they migrate as they are, but a browser\'s email field refuses a non-ASCII local part and may send a non-ASCII domain as punycode, so they may not sign in or reset their password from a browser, and on MySQL one may hold an ASCII address it compares equal to (`ｕｓｅｒ@` is `user@`); replace it in `members.email` with an ASCII address the member reads.',
+            self::W_MEMBER_NO_EMAIL => "source has {$rows} member(s) with neither a PC nor a mobile address (e.g. member ids ".implode(', ', $ids)
+                .') — one who signed up through OpenID, say; they migrate with no email, so they cannot sign in or reset their password until an address they read is set in `members.email`.',
             default => "source has {$rows} administrator account(s) in `admin_user`, which are not copied: an OpenPNE 4 administrator is a member holding the administrator role. After the upgrade, give the role with `php artisan openpne:admin:grant <email>`, or print a registration link with `openpne:admin:invite <email>` for someone who is not a member.",
         };
     }
