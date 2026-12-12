@@ -96,7 +96,7 @@
     function chipText(box, chip) {
         var span = document.createElement('span');
         var count = document.createElement('span');
-        span.className = 'reactionChip';
+        span.className = chip.mine ? 'reactionChip reactionChipMine' : 'reactionChip';
         span.setAttribute('data-emoji', chip.emoji);
         if (box.hasAttribute('data-reactions-list')) {
             span.tabIndex = 0;
