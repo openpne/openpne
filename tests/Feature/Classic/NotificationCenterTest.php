@@ -53,6 +53,12 @@ class NotificationCenterTest extends TestCase
             ->assertSee('id="notificationCenterLoading"', false)
             ->assertSee('id="notificationCenterError"', false)
             ->assertSee(__('There is no new notification.'))
+            // Inside the panel, after its rows' insertion point, so the rest of the feed is a click away.
+            ->assertSeeInOrder([
+                'id="notificationCenterError"',
+                '<div class="notificationCenterFooter"><a href="'.e(route('notifications.index')).'">'.e(__('View all notifications')).'</a></div>',
+                '</div>',
+            ], false)
             ->assertSee('aria-expanded="false"', false)
             ->assertSee('aria-controls="notificationCenterDetail"', false)
             // The sprite carries no alt, so the name has to live on the trigger.

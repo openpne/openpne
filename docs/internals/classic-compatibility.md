@@ -166,8 +166,8 @@ Carried gaps:
   ([feature-modules.md](feature-modules.md#surface-selection)) and the browser's desktop-site mode
   is the way back, or the site is `classic_only` and a phone gets the scaled skin like everyone.
 - The notification center's badges count every unread notification row rather than OpenPNE 3's
-  20-item `member_config` event store, so a badge can stand over more rows than the panel lists and
-  clamps at `99+`, and its panel answers a decision by replacing the buttons with the outcome
+  20-item `member_config` event store, so a badge can stand over more rows than the panel lists
+  (the panel ends with a link to the feed for the rest) and clamps at `99+`, and its panel answers a decision by replacing the buttons with the outcome
   rather than OpenPNE 3's hardcoded Japanese.
 - The unread-`%diary%`-comment caution has nothing to port to (OpenPNE 4 tracks no per-entry
   comment read state).
