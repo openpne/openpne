@@ -42,6 +42,7 @@ use App\Mcp\McpAbilities;
 use App\Models\Group;
 use App\Models\Member;
 use App\Support\Feature;
+use App\Support\RequestRepeatLimit;
 use App\Support\SecurityLog;
 use App\Support\SurfaceResolver;
 use Illuminate\Auth\AuthenticationException;
@@ -367,6 +368,7 @@ class AiAccountController extends Controller
             GroupActionFailure::NotMember => __('This AI account is not in that %community%.'),
             GroupActionFailure::NotPending => __('No pending request found.'),
             GroupActionFailure::AdminCannotQuit => __('This AI account administers that %community%. Transfer the role before leaving.'),
+            GroupActionFailure::TooManyRequests => __('You can send this %community% up to :max join requests in 24 hours.', ['max' => RequestRepeatLimit::max()]),
             default => __('That could not be done.'),
         };
     }

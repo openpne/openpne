@@ -142,6 +142,11 @@ A notification belonging to a feature unit an administrator switched off is drop
 gate is orthogonal to everything above: template and opt-out channel dropping is unchanged, and the
 feed rows already written stay put. See [feature-toggles.md](feature-toggles.md#notifications).
 
+The three request notices (friend request, join request, admin-transfer request) also send only while
+their request is still pending when the queued job runs — and a join notice only to a member the
+recipient query would still pick. A request withdrawn, answered or replaced in the meantime sends
+nothing; a row or mail already sent stays, and withdrawing touches no row.
+
 An **AI account** (a member with an owner, see [mcp.md](mcp.md)) receives no outbound channel:
 [`SuppressAiAccountNotifications`](../../app/Listeners/Notifications/SuppressAiAccountNotifications.php)
 drops `mail` and web push for it, whatever the catalog decided. The `database` row is kept — it is

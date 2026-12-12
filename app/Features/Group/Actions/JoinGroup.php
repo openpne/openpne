@@ -12,6 +12,7 @@ use App\Features\Group\JoinPolicy;
 use App\Features\GroupTalk\TalkReadCursor;
 use App\Models\Group;
 use App\Models\Member;
+use App\Support\RequestRepeatLimit;
 use App\Support\ViewerRelations;
 use Illuminate\Support\Facades\DB;
 
@@ -31,6 +32,15 @@ class JoinGroup
 
         if ($group->register_policy === JoinPolicy::Approval) {
             DB::transaction(function () use ($member, $group) {
+                // The group row serializes two submits, so the second is refused rather than counted.
+                Group::whereKey($group->getKey())->lockForUpdate()->firstOrFail();
+                if (GroupMembership::isPending($group, $member)) {
+                    throw new GroupActionException(GroupActionFailure::AlreadyRequested);
+                }
+                if (! RequestRepeatLimit::attempt('group-join', $member->getKey(), $group->getKey())) {
+                    throw new GroupActionException(GroupActionFailure::TooManyRequests);
+                }
+
                 DB::table('group_join_requests')->insert([
                     'group_id' => $group->getKey(),
                     'member_id' => $member->getKey(),

@@ -10,4 +10,5 @@ enum FriendActionFailure: string
     case Blocked = 'blocked';
     case RequestNotFound = 'request_not_found';
     case NotFriends = 'not_friends';
+    case TooManyRequests = 'too_many_requests';
 }

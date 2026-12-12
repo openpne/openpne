@@ -9,6 +9,7 @@ use App\Features\Friend\Exceptions\FriendActionException;
 use App\Features\Friend\Exceptions\FriendActionFailure;
 use App\Features\Friend\FriendRequestLock;
 use App\Models\Member;
+use App\Support\RequestRepeatLimit;
 use App\Support\ViewerRelations;
 use Illuminate\Support\Facades\DB;
 
@@ -39,6 +40,10 @@ class SendFriendRequest
 
             if ($target->hasPendingRequestFrom($requester)) {
                 throw new FriendActionException(FriendActionFailure::DuplicateRequest);
+            }
+
+            if (! RequestRepeatLimit::attempt('friend', $requester->getKey(), $target->getKey())) {
+                throw new FriendActionException(FriendActionFailure::TooManyRequests);
             }
 
             DB::table('friend_requests')->insert([

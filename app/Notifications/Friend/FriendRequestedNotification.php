@@ -17,7 +17,9 @@ use Illuminate\Notifications\Notification;
 
 class FriendRequestedNotification extends Notification implements FeatureNotification, ShouldQueue
 {
-    use GatedByFeature;
+    use GatedByFeature {
+        shouldSend as private featureShouldSend;
+    }
     use Queueable;
     use RendersMailTemplate;
 
@@ -26,6 +28,13 @@ class FriendRequestedNotification extends Notification implements FeatureNotific
     public static function feature(): Feature
     {
         return Feature::Friend;
+    }
+
+    /** A request withdrawn or answered while this was queued sends nothing; rows already written stay. */
+    public function shouldSend(Member $notifiable, string $channel): bool
+    {
+        return $this->featureShouldSend($notifiable, $channel)
+            && $notifiable->hasPendingRequestFrom($this->requester);
     }
 
     /** @return list<string> */

@@ -9,6 +9,7 @@ use App\Features\Group\GroupMembership;
 use App\Features\Group\GroupRole;
 use App\Models\Group;
 use App\Models\Member;
+use App\Support\RequestRepeatLimit;
 use Illuminate\Support\Facades\DB;
 
 /** See docs/internals/group-boards.md, "The group row is the lock". */
@@ -34,6 +35,10 @@ class RequestAdminTransfer
 
             if ((int) $locked->pending_admin_member_id === (int) $nominee->getKey()) {
                 throw new GroupActionException(GroupActionFailure::TransferAlreadyRequested);
+            }
+
+            if (! RequestRepeatLimit::attempt('admin-transfer', $actor->getKey(), $locked->getKey(), $nominee->getKey())) {
+                throw new GroupActionException(GroupActionFailure::TooManyRequests);
             }
 
             // A replaced nominee's earlier feed row stays as history; their banner keys off live

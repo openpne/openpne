@@ -22,7 +22,7 @@ class NotifyAdminTransferRequestedTest extends TestCase
     {
         Notification::fake();
         [$requester, $nominee, $other] = Member::factory()->count(3)->create()->all();
-        $group = Group::factory()->create();
+        $group = Group::factory()->create(['pending_admin_member_id' => $nominee->getKey()]);
 
         app(NotifyAdminTransferRequested::class)->handle(new AdminTransferRequested($group, $requester, $nominee));
 
@@ -39,7 +39,7 @@ class NotifyAdminTransferRequestedTest extends TestCase
     public function test_stores_a_database_row_with_the_kind_and_ids(): void
     {
         [$requester, $nominee] = Member::factory()->count(2)->create()->all();
-        $group = Group::factory()->create();
+        $group = Group::factory()->create(['pending_admin_member_id' => $nominee->getKey()]);
 
         app(NotifyAdminTransferRequested::class)->handle(new AdminTransferRequested($group, $requester, $nominee));
 

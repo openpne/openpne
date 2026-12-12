@@ -25,6 +25,16 @@
             {{-- The pending-approval notice, shown only while waiting. --}}
             <x-classic.parts id="informationAboutCommunity" name="descriptionBox">
                 <div class="body">{{ __('You are waiting for the participation approval by %community% administrator.') }}</div>
+                <div class="operation">
+                    <ul class="moreInfo button">
+                        <li>
+                            <form method="POST" action="{{ route('group.join.cancel', ['group' => $group]) }}">
+                                @csrf
+                                <input type="submit" class="input_submit" value="{{ __('Cancel request') }}">
+                            </form>
+                        </li>
+                    </ul>
+                </div>
             </x-classic.parts>
         @else
             {{-- The admin-transfer nominee's accept/reject banner (this is the confirmation step).

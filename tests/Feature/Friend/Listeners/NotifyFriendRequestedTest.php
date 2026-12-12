@@ -9,6 +9,7 @@ use App\Notifications\Friend\FriendRequestedNotification;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -20,6 +21,7 @@ class NotifyFriendRequestedTest extends TestCase
     {
         Notification::fake();
         [$alice, $bob] = Member::factory()->count(2)->create()->all();
+        $this->pendingRequest($alice, $bob);
 
         (new NotifyFriendRequested)->handle(new FriendRequested($alice, $bob));
 
@@ -38,6 +40,7 @@ class NotifyFriendRequestedTest extends TestCase
     {
         Notification::fake();
         [$alice, $bob] = Member::factory()->count(2)->create()->all();
+        $this->pendingRequest($alice, $bob);
 
         (new NotifyFriendRequested)->handle(new FriendRequested($alice, $bob));
 
@@ -48,6 +51,7 @@ class NotifyFriendRequestedTest extends TestCase
     {
         Notification::fake();
         [$alice, $bob] = Member::factory()->count(2)->create()->all();
+        $this->pendingRequest($alice, $bob);
 
         FriendRequested::dispatch($alice, $bob);
 
@@ -58,6 +62,7 @@ class NotifyFriendRequestedTest extends TestCase
     {
         Notification::fake();
         [$alice, $bob] = Member::factory()->count(2)->create()->all();
+        $this->pendingRequest($alice, $bob);
         $bob->setNotificationSetting(NotificationKind::FriendLinkConfirm, NotificationChannel::Mail, false);
 
         (new NotifyFriendRequested)->handle(new FriendRequested($alice, $bob));
@@ -73,6 +78,7 @@ class NotifyFriendRequestedTest extends TestCase
     {
         Notification::fake();
         [$alice, $bob] = Member::factory()->count(2)->create()->all();
+        $this->pendingRequest($alice, $bob);
         $bob->setNotificationSetting(NotificationKind::FriendLinkConfirm, NotificationChannel::Web, false);
 
         (new NotifyFriendRequested)->handle(new FriendRequested($alice, $bob));
@@ -88,11 +94,18 @@ class NotifyFriendRequestedTest extends TestCase
     {
         Notification::fake();
         [$alice, $bob] = Member::factory()->count(2)->create()->all();
+        $this->pendingRequest($alice, $bob);
         $bob->setNotificationSetting(NotificationKind::FriendLinkConfirm, NotificationChannel::Mail, false);
         $bob->setNotificationSetting(NotificationKind::FriendLinkConfirm, NotificationChannel::Web, false);
 
         (new NotifyFriendRequested)->handle(new FriendRequested($alice, $bob));
 
         Notification::assertNotSentTo($bob, FriendRequestedNotification::class);
+    }
+
+    /** The notice re-checks the request before it sends, so the fixture holds a real one. */
+    private function pendingRequest(Member $requester, Member $target): void
+    {
+        DB::table('friend_requests')->insert(['requester_id' => $requester->getKey(), 'target_id' => $target->getKey(), 'created_at' => now()]);
     }
 }

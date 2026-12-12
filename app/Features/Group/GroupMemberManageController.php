@@ -5,6 +5,7 @@ namespace App\Features\Group;
 use App\Compat\RouteParityRegistry;
 use App\Features\Group\Actions\AcceptAdminTransfer;
 use App\Features\Group\Actions\AppointSubAdmin;
+use App\Features\Group\Actions\CancelAdminTransfer;
 use App\Features\Group\Actions\DemoteSubAdmin;
 use App\Features\Group\Actions\DropMember;
 use App\Features\Group\Actions\RejectAdminTransfer;
@@ -17,6 +18,7 @@ use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\Member;
+use App\Support\RequestRepeatLimit;
 use App\Support\SurfaceResolver;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -157,6 +159,13 @@ class GroupMemberManageController extends Controller
             __('Admin transfer requested.'));
     }
 
+    public function cancelTransfer(Request $request, CancelAdminTransfer $action): RedirectResponse
+    {
+        return $this->operate($request, 'manageMembers',
+            fn (Group $c, Member $t) => $action($this->viewer(), $c, $t),
+            __('Admin transfer request cancelled.'));
+    }
+
     public function acceptTransfer(Request $request, AcceptAdminTransfer $action): RedirectResponse
     {
         return $this->respondToTransfer($request,
@@ -284,6 +293,8 @@ class GroupMemberManageController extends Controller
             GroupActionFailure::TargetIsPendingAdmin => __('That member is awaiting an administrator handover.'),
             GroupActionFailure::TransferAlreadyRequested => __('An admin transfer to this member is already pending.'),
             GroupActionFailure::NoTransferPending => __('No admin transfer is pending for you.'),
+            GroupActionFailure::NotPending => __('That admin transfer request is no longer pending.'),
+            GroupActionFailure::TooManyRequests => __('You can ask this member to take over up to :max times in 24 hours.', ['max' => RequestRepeatLimit::max()]),
             default => __('You are not allowed to manage this %community%.'),
         };
     }

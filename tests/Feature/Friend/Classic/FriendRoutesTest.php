@@ -151,8 +151,8 @@ class FriendRoutesTest extends TestCase
         $response->assertSee('<div class="dparts manageList" id="friend_requests_received">', false);
         $response->assertSee('<div class="item"><table><tbody>', false);
         $response->assertSee('<td class="photo"><a href="'.route('member.profile.show', $bob).'">', false);
-        // The sender cannot withdraw a request, so the sent row's operation cell is the empty one.
-        $this->assertMatchesRegularExpression('#<td>&nbsp;</td>#', $content);
+        // The sent row's one operation is withdrawing it.
+        $response->assertSee('action="'.route('friend.cancel').'"', false);
         // Each box brackets its own list with its own pager.
         $this->assertSame(4, substr_count($content, 'class="pagerRelative"'));
     }

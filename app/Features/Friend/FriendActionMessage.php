@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Friend;
 
 use App\Features\Friend\Exceptions\FriendActionFailure;
+use App\Support\RequestRepeatLimit;
 
 class FriendActionMessage
 {
@@ -18,6 +19,7 @@ class FriendActionMessage
             FriendActionFailure::RequestNotFound => __('No pending %friend% request found.'),
             // OpenPNE 3's unlink notice, verbatim.
             FriendActionFailure::NotFriends => __('This member is not your %friend%.'),
+            FriendActionFailure::TooManyRequests => __('You can send this member up to :max %friend% requests in 24 hours.', ['max' => RequestRepeatLimit::max()]),
         };
     }
 }

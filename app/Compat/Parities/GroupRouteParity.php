@@ -37,6 +37,7 @@ class GroupRouteParity extends RouteParity
             // into a GET confirm + POST submit.
             new RouteMap('community_join', '/community/join', 'group.join.show', 'GET', op3Action: 'join'),
             new RouteMap('community_join', '/community/join', 'group.join', 'POST'),
+            new RouteMap(null, null, 'group.join.cancel', 'POST'),
             new RouteMap('community_quit', '/community/quit', 'group.quit.show', 'GET', op3Action: 'quit'),
             new RouteMap('community_quit', '/community/quit', 'group.quit', 'POST'),
             new RouteMap('community_delete', '/community/delete/:id', 'group.delete.show', 'GET', op3Action: 'delete'),
@@ -55,6 +56,7 @@ class GroupRouteParity extends RouteParity
             new RouteMap(null, null, 'group.members.transfer', 'POST'),
             new RouteMap(null, null, 'group.members.transfer.accept', 'POST'),
             new RouteMap(null, null, 'group.members.transfer.reject', 'POST'),
+            new RouteMap(null, null, 'group.members.transfer.cancel', 'POST'),
 
             // Pending-member approval, OpenPNE 4-native (OpenPNE 3 approved joins from its confirmation
             // center); the queue borrows the management page's body id.
