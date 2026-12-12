@@ -34,23 +34,23 @@ class GroupBoardSearchController extends Controller
 
     public function inGroup(Request $request, Group $group, SearchGroupBoards $query): View|InertiaResponse|RedirectResponse
     {
-        return $this->classic($request, $query, $this->type($request, 'type', 'topic'), $group);
+        return $this->classic($request, $query, 'type', 'topic', $group);
     }
 
     public function topics(Request $request, SearchGroupBoards $query): View|InertiaResponse|RedirectResponse
     {
-        return $this->classic($request, $query, $this->type($request, 'type', 'topic'));
+        return $this->classic($request, $query, 'type', 'topic');
     }
 
     public function events(Request $request, SearchGroupBoards $query): View|InertiaResponse|RedirectResponse
     {
-        return $this->classic($request, $query, $this->type($request, 'type', 'event'));
+        return $this->classic($request, $query, 'type', 'event');
     }
 
     /** OpenPNE 3 searchForm copies search_module into type and forwards to search. */
     public function form(Request $request, SearchGroupBoards $query): View|InertiaResponse|RedirectResponse
     {
-        return $this->classic($request, $query, $this->type($request, 'search_module', 'topic'));
+        return $this->classic($request, $query, 'search_module', 'topic');
     }
 
     public function modernTopics(Request $request, Group $group, SearchGroupBoards $query): View|InertiaResponse|RedirectResponse
@@ -63,9 +63,10 @@ class GroupBoardSearchController extends Controller
         return $this->modern($request, $query, 'event', $group);
     }
 
-    /** @param 'topic'|'event' $type */
-    private function classic(Request $request, SearchGroupBoards $query, string $type, ?Group $group = null): View|InertiaResponse|RedirectResponse
+    /** @param 'topic'|'event' $default */
+    private function classic(Request $request, SearchGroupBoards $query, string $param, string $default, ?Group $group = null): View|InertiaResponse|RedirectResponse
     {
+        $type = $this->type($request, $param, $default);
         abort_unless(self::feature($type)->enabled(), 404);
         $viewer = $this->viewer();
         abort_if($group !== null && ! self::canViewBoard($type, $group, $viewer), 404);
@@ -83,7 +84,7 @@ class GroupBoardSearchController extends Controller
             $results = $query($viewer, self::model($type), $keyword, $all ? null : (int) $group->getKey());
         } catch (SearchInputRejected $e) {
             return redirect()->to($request->url().'?'.http_build_query(array_filter([
-                'type' => $type,
+                $param => $type,
                 'target' => $group !== null ? ($all ? 'all' : 'in_community') : null,
             ])))->with('error', $e->getMessage());
         }

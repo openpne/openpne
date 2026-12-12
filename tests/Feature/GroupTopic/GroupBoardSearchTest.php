@@ -155,6 +155,30 @@ class GroupBoardSearchTest extends TestCase
             ->assertSessionHas('error');
     }
 
+    public function test_a_keyword_too_long_from_the_search_bar_returns_to_the_bar_keeping_its_module(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupTopicEnabled, false);
+
+        $this->actingAs($this->viewer)
+            ->get('/communityTopic/searchForm?search_module=event&keyword='.str_repeat('a', 101))
+            ->assertRedirect('/communityTopic/searchForm?search_module=event');
+        $this->actingAs($this->viewer)->get('/communityTopic/searchForm?search_module=event')->assertOk();
+    }
+
+    /** The count must apply the reading rule too, or an unreadable topic adds a page. */
+    public function test_an_unreadable_topic_adds_no_page(): void
+    {
+        $open = $this->group();
+        for ($i = 0; $i < 20; $i++) {
+            $this->topic($open, "open {$i}");
+        }
+        $this->topic($this->group(TopicReadAccess::MembersOnly), 'closed');
+
+        $this->actingAs($this->viewer)->get('/communityTopic/search')
+            ->assertOk()
+            ->assertDontSee('page=2', false);
+    }
+
     public function test_a_result_links_to_its_record_and_names_its_group(): void
     {
         $group = Group::factory()->create(['name' => 'Hikers']);
