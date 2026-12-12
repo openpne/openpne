@@ -20,6 +20,6 @@ class NeutralPasswordResetLinkResponse implements FailedPasswordResetLinkRequest
 
         return $request->wantsJson()
             ? new JsonResponse(['status' => $message], 200)
-            : back()->with('status', $message);
+            : redirect()->route('password.request')->with('status', $message);
     }
 }

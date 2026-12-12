@@ -76,6 +76,6 @@ class NotificationFeedController extends Controller
     {
         VisibleNotifications::apply($this->viewer()->unreadNotifications())->update(['read_at' => now()]);
 
-        return back();
+        return redirect()->route('notifications.index');
     }
 }

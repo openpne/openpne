@@ -339,7 +339,8 @@ class GroupController extends Controller
                 $update($this->viewer(), $group, $request->toData(), $request->file('image'), $request->boolean('remove_image'));
             }
         } catch (GroupActionException $e) {
-            return back()->withInput()->with('error', $this->messageFor($e->reason));
+            return redirect()->route('group.edit', $group === null ? [] : ['id' => $group->getKey()])
+                ->withInput()->with('error', $this->messageFor($e->reason));
         }
 
         return $this->redirectToShow($group)

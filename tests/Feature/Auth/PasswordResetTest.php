@@ -91,6 +91,12 @@ class PasswordResetTest extends TestCase
         Notification::assertNothingSent();
     }
 
+    public function test_the_neutral_reply_returns_to_the_request_form_whatever_the_referer(): void
+    {
+        $this->from('https://elsewhere.example/page')->post('/forgot-password', ['email' => 'stranger@example.com'])
+            ->assertRedirect('/forgot-password');
+    }
+
     public function test_the_reset_notification_is_queued(): void
     {
         // Queued so a known address does not pay a synchronous SMTP send (a timing oracle).

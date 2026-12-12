@@ -437,6 +437,20 @@ class GroupRoutesTest extends TestCase
         ]);
     }
 
+    public function test_a_refused_save_returns_to_the_form_whatever_the_referer(): void
+    {
+        $member = Member::factory()->create();
+        $category = GroupCategory::factory()->adminOnly()->create();
+        $group = Group::factory()->create();
+        GroupMember::factory()->create(['group_id' => $group->getKey(), 'member_id' => $member->getKey(), 'role' => GroupRole::Admin]);
+        $fields = ['name' => 'Club', 'description' => 'Hello', 'register_policy' => 'open', 'topic_read_access' => 'everyone', 'topic_post_authority' => 'members', 'group_category_id' => $category->getKey()];
+
+        $this->actingAs($member)->from('https://elsewhere.example/page')->post('/groups/edit', $fields)
+            ->assertRedirect('/groups/edit')->assertSessionHas('error')->assertSessionHasInput('name', 'Club');
+        $this->from('https://elsewhere.example/page')->post('/groups/edit', ['id' => $group->getKey()] + $fields)
+            ->assertRedirect('/groups/edit?id='.$group->getKey())->assertSessionHas('error');
+    }
+
     public function test_edit_page_is_available_to_admin_and_sub_admin_but_not_others(): void
     {
         $group = Group::factory()->create();
