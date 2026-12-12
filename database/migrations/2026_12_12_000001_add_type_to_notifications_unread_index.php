@@ -6,25 +6,28 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    private const WITH_TYPE = 'notifications_notifiable_unread_type_index';
+
+    private const WITHOUT_TYPE = 'notifications_notifiable_read_at_index';
+
+    // Every step checks the schema first, so a run interrupted between the two DDL statements resumes where it stopped.
     public function up(): void
     {
-        Schema::table('notifications', function (Blueprint $table) {
-            $table->index(['notifiable_type', 'notifiable_id', 'read_at', 'type'], 'notifications_notifiable_unread_type_index');
-        });
-
-        Schema::table('notifications', function (Blueprint $table) {
-            $table->dropIndex('notifications_notifiable_read_at_index');
-        });
+        if (! Schema::hasIndex('notifications', self::WITH_TYPE)) {
+            Schema::table('notifications', fn (Blueprint $table) => $table->index(['notifiable_type', 'notifiable_id', 'read_at', 'type'], self::WITH_TYPE));
+        }
+        if (Schema::hasIndex('notifications', self::WITHOUT_TYPE)) {
+            Schema::table('notifications', fn (Blueprint $table) => $table->dropIndex(self::WITHOUT_TYPE));
+        }
     }
 
     public function down(): void
     {
-        Schema::table('notifications', function (Blueprint $table) {
-            $table->index(['notifiable_type', 'notifiable_id', 'read_at'], 'notifications_notifiable_read_at_index');
-        });
-
-        Schema::table('notifications', function (Blueprint $table) {
-            $table->dropIndex('notifications_notifiable_unread_type_index');
-        });
+        if (! Schema::hasIndex('notifications', self::WITHOUT_TYPE)) {
+            Schema::table('notifications', fn (Blueprint $table) => $table->index(['notifiable_type', 'notifiable_id', 'read_at'], self::WITHOUT_TYPE));
+        }
+        if (Schema::hasIndex('notifications', self::WITH_TYPE)) {
+            Schema::table('notifications', fn (Blueprint $table) => $table->dropIndex(self::WITH_TYPE));
+        }
     }
 };
