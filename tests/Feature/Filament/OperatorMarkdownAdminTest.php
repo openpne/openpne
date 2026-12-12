@@ -279,4 +279,19 @@ class OperatorMarkdownAdminTest extends TestCase
             Livewire::test(EditGadget::class, ['record' => $home->getKey()])->assertDontSee($pointer);
         }
     }
+
+    public function test_only_the_login_free_area_points_at_the_modern_login_message(): void
+    {
+        app()->setLocale('en');
+        $pointer = 'The Modern login screen shows a message of its own';
+        $login = Gadget::create(['context' => 'login', 'zone' => 'top', 'name' => 'freeArea', 'sort_order' => 0]);
+        $homeFreeArea = Gadget::create(['context' => 'home', 'zone' => 'top', 'name' => 'freeArea', 'sort_order' => 0]);
+
+        config(['openpne.surface_mode' => 'classic_default']);
+        Livewire::test(EditGadget::class, ['record' => $login->getKey()])->assertSee($pointer);
+        Livewire::test(EditGadget::class, ['record' => $homeFreeArea->getKey()])->assertDontSee($pointer);
+
+        config(['openpne.surface_mode' => 'classic_only']);
+        Livewire::test(EditGadget::class, ['record' => $login->getKey()])->assertDontSee($pointer);
+    }
 }

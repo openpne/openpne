@@ -584,7 +584,10 @@ HTML, gadgets, navigation, banners, theme): the brand color and logo under *Bran
 logo shows in the Classic header too), the login message under *Login page settings*, and the home
 notice under *Landing page settings*, which the upgrade copied once from the information boxes at
 the top of the OpenPNE 3 home (not needed on a `classic_only` site, where phones get the PC layout).
-Then migrate the data people will actually keep using:
+The home notice and the login message are separate from their Classic counterparts, the home's and
+the login page's gadgets under *Appearance (Classic) → Gadgets*: change both before the cutover and
+each time you edit one. Links you add to the Classic navigation have no Modern counterpart; put one
+that phone visitors need in the home notice. Then migrate the data people will actually keep using:
 
 1. Stop writes to OpenPNE 3 — maintenance mode, or however that site takes traffic. From here on,
    nothing new is being written that the dump could miss.

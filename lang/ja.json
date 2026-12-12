@@ -1644,6 +1644,7 @@
     "The message was sent successfully.": "メッセージを送信しました。",
     "The message you are replying to has been deleted.": "返信先のメッセージは削除されています。",
     "The Modern home shows a notice of its own, edited under Settings > Landing page settings.": "モダンのホームには別のお知らせが表示されます。「設定」＞「入口ページ設定」で編集します。",
+    "The Modern login screen shows a message of its own, edited under Settings > Login page settings.": "モダンのログイン画面には別のメッセージが表示されます。「設定」＞「ログイン画面設定」で編集します。",
     "The name of the member who accepted.": "承認したメンバーの名前。",
     "The new email address.": "新しいメールアドレス。",
     "The optional message from the inviter.": "招待者からの任意メッセージ。",
