@@ -11,6 +11,8 @@ use App\Features\Member\Actions\GrantAdministrator;
 use App\Features\Member\Actions\RejectMemberLogin;
 use App\Features\Member\Actions\RevokeAdministrator;
 use App\Features\Member\Actions\WithdrawMember;
+use App\Features\Member\Export\MemberCsv;
+use App\Features\Member\ListedSecondFactor;
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Support\CollatedSearch;
 use App\Filament\Support\FreshAdminEntry;
@@ -18,6 +20,8 @@ use App\Filament\Support\IdSearch;
 use App\Models\Member;
 use App\Support\Database\SearchCollation;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
@@ -43,36 +47,43 @@ class MembersTable
                     ->sortable(),
 
                 TextColumn::make('name')
+                    ->toggleable()
                     ->label(__('Name'))
                     ->searchable(query: CollatedSearch::on('name'))
                     ->sortable(query: fn (Builder $query, string $direction): Builder => SearchCollation::orderBy($query, 'name', $direction)),
 
                 TextColumn::make('email')
+                    ->toggleable()
                     ->label(__('Email'))
                     ->default('-')
                     ->searchable(query: CollatedSearch::on('email')),
 
                 IconColumn::make('administrator')
+                    ->toggleable()
                     ->label(__('Administrator'))
                     ->boolean()
                     ->getStateUsing(fn (Member $record): bool => $record->isAdministrator()),
 
                 IconColumn::make('is_login_rejected')
+                    ->toggleable()
                     ->label(__('Login rejected'))
                     ->boolean()
                     ->sortable(),
 
                 IconColumn::make('two_factor')
+                    ->toggleable()
                     ->label(__('Two-factor authentication'))
                     ->boolean()
-                    ->getStateUsing(fn (Member $record): bool => self::holdsSecondFactor($record)),
+                    ->getStateUsing(fn (Member $record): bool => ListedSecondFactor::held($record)),
 
                 TextColumn::make('created_at')
+                    ->toggleable()
                     ->label(__('Created At'))
                     ->dateTime()
                     ->sortable(),
 
                 TextColumn::make('last_login_at')
+                    ->toggleable()
                     ->label(__('Last login'))
                     ->dateTime()
                     ->placeholder('-')
@@ -107,7 +118,42 @@ class MembersTable
                         return true;
                     }),
             ])
+            ->toolbarActions([
+                BulkActionGroup::make([self::exportSelectedAction()]),
+            ])
+            ->selectCurrentPageOnly()
+            ->maxSelectableRecords(MemberCsv::MAX_SELECTED)
+            ->trackDeselectedRecords(false)
             ->defaultSort('id', 'desc');
+    }
+
+    public static function exportAction(): Action
+    {
+        return Action::make('export')
+            ->label(__('Export as CSV'))
+            ->icon(Heroicon::OutlinedArrowDownTray)
+            ->color('gray')
+            ->modalHeading(__('Export members as CSV'))
+            ->modalDescription(__('Each member with their email address and every profile item, including items they show to no one. The search and filters of the list do not apply.'))
+            ->modalContent(fn () => view('filament.members.export-form'))
+            ->modalSubmitAction(false)
+            ->formWrapper(false)
+            ->mountUsing(fn (Action $action, Component $livewire) => FreshAdminEntry::require($action, $livewire));
+    }
+
+    private static function exportSelectedAction(): BulkAction
+    {
+        return BulkAction::make('exportSelected')
+            ->label(__('Export selected members as CSV'))
+            ->icon(Heroicon::OutlinedArrowDownTray)
+            ->modalHeading(__('Export the selected members as CSV'))
+            ->modalDescription(__('Each member with their email address and every profile item, including items they show to no one.'))
+            ->modalContent(fn (BulkAction $action) => view('filament.members.export-form', [
+                'ids' => $action->getSelectedRecordsQuery()->reorder()->orderBy('members.id')->pluck('members.id')->implode(','),
+            ]))
+            ->modalSubmitAction(false)
+            ->formWrapper(false)
+            ->mountUsing(fn (BulkAction $action, Component $livewire) => FreshAdminEntry::require($action, $livewire));
     }
 
     /** Called outside any transaction, which the action's own retry needs (docs/internals/administrators.md, "Locks"). */
@@ -224,7 +270,7 @@ class MembersTable
             ->modalHeading(__('Remove two-factor authentication'))
             ->modalDescription(fn (Member $record): HtmlString => self::disableMfaDescription($record))
             ->modalSubmitActionLabel(__('Remove two-factor authentication'))
-            ->visible(fn (Member $record): bool => self::holdsSecondFactor($record) && (int) $record->getKey() !== (int) self::actor()->getKey())
+            ->visible(fn (Member $record): bool => ListedSecondFactor::held($record) && (int) $record->getKey() !== (int) self::actor()->getKey())
             ->mountUsing(fn (Action $action, Component $livewire) => FreshAdminEntry::require($action, $livewire))
             ->before(fn (Action $action, Component $livewire) => FreshAdminEntry::require($action, $livewire))
             ->action(function (Member $record): void {
@@ -249,18 +295,5 @@ class MembersTable
                 ? __('The member is told by email.')
                 : __('The member has no email address, so no email tells them.'),
         ])));
-    }
-
-    /** `passkeys_exists` comes from the table query, so a row costs no query of its own. */
-    private static function holdsSecondFactor(Member $record): bool
-    {
-        return self::hasLiveFactor($record) || (bool) $record->getAttribute('passkeys_exists');
-    }
-
-    /** Read from the raw columns, so drawing the list decrypts no secret. */
-    private static function hasLiveFactor(Member $record): bool
-    {
-        return filled($record->getRawOriginal('two_factor_secret'))
-            && filled($record->getRawOriginal('two_factor_confirmed_at'));
     }
 }

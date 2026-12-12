@@ -526,8 +526,8 @@ class MemberResourceTest extends TestCase
         $actions = array_keys($table->getFlatActions());
         sort($actions);
         $this->assertSame(['ban', 'delete', 'disableMfa', 'grantAdministrator', 'revokeAdministrator', 'unban'], $actions);
-        $this->assertSame([], $table->getFlatBulkActions());
-        $this->assertSame([], $list->getCachedHeaderActions());
+        $this->assertSame(['exportSelected'], array_keys($table->getFlatBulkActions()));
+        $this->assertSame(['export'], array_map(fn ($action): string => $action->getName(), $list->getCachedHeaderActions()));
         $this->assertSame([], array_keys(array_filter($table->getColumns(), fn (Column $column): bool => $column instanceof Editable)));
     }
 

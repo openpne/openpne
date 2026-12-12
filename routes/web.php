@@ -51,6 +51,7 @@ use App\Features\Timeline\TimelineController;
 use App\Features\Timeline\TimelineReactionController;
 use App\Files\AppIcon;
 use App\Http\Controllers\Admin\AdminFileController;
+use App\Http\Controllers\Admin\MemberExportController;
 use App\Http\Controllers\Admin\SiteIconRasterController;
 use App\Http\Controllers\AppIconController;
 use App\Http\Controllers\BannerImageController;
@@ -133,6 +134,9 @@ Route::post('/admin/locale/session', function (Request $request) {
 
     return response()->noContent();
 })->name('locale.switch.session');
+
+// Under /admin so EnsureAdministrator gates it.
+Route::post('/admin/members/export', MemberExportController::class)->name('admin.members.export');
 
 // Under /admin so EnsureAdministrator gates it.
 Route::post('/admin/site-icon/raster', [SiteIconRasterController::class, 'store'])->name('admin.site_icon.raster');

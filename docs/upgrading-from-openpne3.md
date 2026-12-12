@@ -539,6 +539,10 @@ change from a problem when you go through it.
   one; a password reset goes to the PC address. A member with neither (one who signed up through
   OpenID, say) arrives with no address and can neither sign in nor reset a password until one is set in
   `members.email`; the run counts them (`W-MEMBER-NO-EMAIL`).
+- **Member CSV** — *Members → Member list → Export as CSV* writes OpenPNE 4's own file, not
+  opCsvExportPlugin's: UTF-8 with a byte order mark (no Shift_JIS), its own column names and order,
+  one address per member, and no inviter or photo columns. Adjust anything that read the old file.
+  On a large site that hits the host's time limit, export by ID range.
 - **Member count** — expect it to be lower than the number of rows in OpenPNE 3's `member` table, and
   to match what OpenPNE 3's own member list showed. The difference is the registrations below.
 
