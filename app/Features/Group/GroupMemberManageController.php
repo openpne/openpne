@@ -294,7 +294,7 @@ class GroupMemberManageController extends Controller
             GroupActionFailure::TransferAlreadyRequested => __('An admin transfer to this member is already pending.'),
             GroupActionFailure::NoTransferPending => __('No admin transfer is pending for you.'),
             GroupActionFailure::NotPending => __('That admin transfer request is no longer pending.'),
-            GroupActionFailure::TooManyRequests => RequestRepeatLimit::refusal('You can ask this member to take over up to :max times in 24 hours. You can ask again after :time.', $retryAfter),
+            GroupActionFailure::TooManyRequests => __('You can ask this member to take over up to :max times in 24 hours. You can ask again after :time.', ['max' => RequestRepeatLimit::max(), 'time' => RequestRepeatLimit::retryTime($retryAfter)]),
             default => __('You are not allowed to manage this %community%.'),
         };
     }

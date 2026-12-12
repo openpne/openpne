@@ -38,12 +38,8 @@ final class RequestRepeatLimit
         return 0;
     }
 
-    /** The refusal a member reads: the limit, then when the pair may send again. */
-    public static function refusal(string $key, int $retryAfter): string
+    public static function retryTime(int $retryAfter): string
     {
-        return __($key, [
-            'max' => self::max(),
-            'time' => LocalizedDate::dateTime(now()->addSeconds($retryAfter)),
-        ]);
+        return LocalizedDate::dateTime(now()->addSeconds($retryAfter));
     }
 }

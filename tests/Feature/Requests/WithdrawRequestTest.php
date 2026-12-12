@@ -228,9 +228,11 @@ class WithdrawRequestTest extends TestCase
         app(RequestAdminTransfer::class)($admin, $group, $second);
         $this->assertSame($second->getKey(), $group->fresh()->pending_admin_member_id);
 
-        [$otherGroup, $otherAdmin] = $this->groupWith('admin');
-        GroupMember::forceCreate(['group_id' => $otherGroup->getKey(), 'member_id' => $first->getKey(), 'role' => GroupRole::Member]);
-        app(RequestAdminTransfer::class)($otherAdmin, $otherGroup, $first);
+        [$otherGroup] = $this->groupWith();
+        foreach ([[$admin, GroupRole::Admin], [$first, GroupRole::Member]] as [$who, $role]) {
+            GroupMember::forceCreate(['group_id' => $otherGroup->getKey(), 'member_id' => $who->getKey(), 'role' => $role]);
+        }
+        app(RequestAdminTransfer::class)($admin, $otherGroup, $first);
         $this->assertSame($first->getKey(), $otherGroup->fresh()->pending_admin_member_id);
 
         app(CancelAdminTransfer::class)($admin, $group, $second);

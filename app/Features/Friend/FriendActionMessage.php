@@ -19,7 +19,7 @@ class FriendActionMessage
             FriendActionFailure::RequestNotFound => __('No pending %friend% request found.'),
             // OpenPNE 3's unlink notice, verbatim.
             FriendActionFailure::NotFriends => __('This member is not your %friend%.'),
-            FriendActionFailure::TooManyRequests => RequestRepeatLimit::refusal('You can send this member up to :max %friend% requests in 24 hours. You can send one again after :time.', $retryAfter),
+            FriendActionFailure::TooManyRequests => __('You can send this member up to :max %friend% requests in 24 hours. You can send one again after :time.', ['max' => RequestRepeatLimit::max(), 'time' => RequestRepeatLimit::retryTime($retryAfter)]),
         };
     }
 }

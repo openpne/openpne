@@ -611,7 +611,7 @@ class GroupController extends Controller
             GroupActionFailure::AdminCannotQuit => __('The admin must transfer the role before leaving.'),
             GroupActionFailure::NotManager, GroupActionFailure::NotAdmin => __('You are not allowed to manage this %community%.'),
             GroupActionFailure::CategoryNotAllowed => __('You cannot create a %community% in this category.'),
-            GroupActionFailure::TooManyRequests => RequestRepeatLimit::refusal('You can send this %community% up to :max join requests in 24 hours. You can send one again after :time.', $retryAfter),
+            GroupActionFailure::TooManyRequests => __('You can send this %community% up to :max join requests in 24 hours. You can send one again after :time.', ['max' => RequestRepeatLimit::max(), 'time' => RequestRepeatLimit::retryTime($retryAfter)]),
         };
     }
 }
