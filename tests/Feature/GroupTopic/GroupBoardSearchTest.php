@@ -157,14 +157,16 @@ class GroupBoardSearchTest extends TestCase
             ->assertSessionHas('error');
     }
 
-    public function test_a_keyword_too_long_from_the_search_bar_returns_to_the_bar_keeping_its_module(): void
+    public function test_a_keyword_too_long_on_the_search_form_url_returns_there_keeping_its_module(): void
     {
         $this->setSnsSetting(SnsSettingKey::FeatureGroupTopicEnabled, false);
 
         $this->actingAs($this->viewer)
             ->get('/communityTopic/searchForm?search_module=event&keyword='.str_repeat('a', 101))
             ->assertRedirect('/communityTopic/searchForm?search_module=event');
-        $this->actingAs($this->viewer)->get('/communityTopic/searchForm?search_module=event')->assertOk();
+        $this->actingAs($this->viewer)->get('/communityTopic/searchForm?search_module=event')
+            ->assertOk()
+            ->assertSee('Search with up to 100 characters.');
     }
 
     /** The count must apply the reading rule too, or an unreadable topic adds a page. */
