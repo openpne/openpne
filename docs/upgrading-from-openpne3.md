@@ -516,6 +516,8 @@ change from a problem when you go through it.
   group, which OpenPNE 3 left to the admin alone. Editing another member's topic or event is still
   the admin's. When a community's admin leaves the site, the member who takes over is no longer
   replaced by an admin hand-over that the leaving admin had asked for; that request is withdrawn.
+  A hand-over request still pending in OpenPNE 3 is carried as it is, even one the current admin
+  did not make.
 - **Messages** — every OpenPNE 3 message arrives in the inbox with its subject and body, each
   recipient keeping their own read and trash state: personal messages, community messages (a letter
   to a community's members), and the letters a member wrote with a friend request, a join request,

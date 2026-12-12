@@ -54,8 +54,8 @@ shown under the admin who wrote it.
 These edges are accepted rather than closed:
 
 - An admin who withdraws while another admin remains leaves the pending transfer in place, and an
-  accept then demotes every remaining admin. No action makes a second admin; only OpenPNE 3 data
-  that held two `admin` positions arrives that way.
+  accept then demotes every remaining admin. A second admin comes from OpenPNE 3 data that held two
+  `admin` positions.
 - A post's delete (a talk message, a topic, an event or a board comment) checks the deleter's role
   once, before it takes any lock, so a demotion or transfer that commits in between counts as coming
   after the delete; the harm equals a delete done a moment before it.
