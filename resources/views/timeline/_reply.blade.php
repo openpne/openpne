@@ -1,6 +1,6 @@
 {{-- One reply row (OpenPNE 3 timelineCommentTemplate). Also rendered on its own — by the replies
-     fragment and by the JSON a posted reply answers with — so it reads nothing but $reply and who
-     is looking, and pushes no @once asset of its own. --}}
+     fragment and by the JSON a posted reply answers with — so it reads nothing but $reply, who is
+     looking and the reaction data, and pushes no @once asset of its own. --}}
 <div class="timeline-post-comment" data-timeline-id="{{ $reply->getKey() }}">
     @if ($reply->member->is(auth()->user()))
         @include('timeline._delete-dialog', ['post' => $reply, 'ajaxDelete' => true])
@@ -20,5 +20,6 @@
             @endif
             <x-timeline-timestamp :date="$reply->created_at" />
         </div>
+        <x-classic.reactions :item="$reply" :chips="$timelineReactions[$reply->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="timeline.reactions" :params="$reply" :can-react="true" :can-list="true" />
     </div>
 </div>

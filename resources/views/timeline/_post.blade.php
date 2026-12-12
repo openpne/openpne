@@ -46,6 +46,7 @@
                 @if ($canPost) | @endif<a class="timeline-post-delete-confirm-link" href="{{ route('timeline.delete.show', $post) }}" data-dialog="timeline-post-delete-confirm-{{ $post->getKey() }}">{{ __('Delete') }}</a>
             @endif
             @if ($canPost || $post->member->is(auth()->user())) | @endif<a href="{{ route('timeline.show', $post) }}"><x-timeline-timestamp :date="$post->created_at" /></a>
+            <x-classic.reactions :item="$post" :chips="$timelineReactions[$post->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="timeline.reactions" :params="$post" :can-react="true" :can-list="true" />
 
             @if (! $thread && $post->replies_count > \App\Features\Timeline\Queries\RecentReplies::LIMIT)
                 <a id="timeline-comment-loadmore-{{ $post->getKey() }}" class="timeline-comment-loadmore" href="{{ route('timeline.show', $post) }}"

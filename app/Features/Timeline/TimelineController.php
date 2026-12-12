@@ -11,6 +11,7 @@ use App\Features\Reactions\ReactionVocabulary;
 use App\Features\Timeline\Actions\CreateReply;
 use App\Features\Timeline\Actions\CreateTimelinePost;
 use App\Features\Timeline\Actions\DeleteTimelinePost;
+use App\Features\Timeline\Queries\ClassicRowReactions;
 use App\Features\Timeline\Queries\HomeFeed;
 use App\Features\Timeline\Queries\MemberTimeline;
 use App\Features\Timeline\Queries\MentionCandidates;
@@ -45,7 +46,7 @@ class TimelineController extends Controller
 {
     use RespondsWithSurface;
 
-    public function index(Request $request, HomeFeed $query, RecentReplies $recentReplies, ReactionAggregates $reactions): View|InertiaResponse|RedirectResponse
+    public function index(Request $request, HomeFeed $query, RecentReplies $recentReplies, ReactionAggregates $reactions, ClassicRowReactions $rowReactions): View|InertiaResponse|RedirectResponse
     {
         if ($redirect = StreamRequest::legacyPageRedirect($request)) {
             return $redirect;
@@ -58,6 +59,7 @@ class TimelineController extends Controller
             SurfaceResolver::CLASSIC => fn () => view('timeline.index', [
                 'viewer' => $viewer,
                 'posts' => $this->withInlineReplies($page, $recentReplies)->rows,
+                ...$rowReactions($viewer, $page->rows),
                 ...$this->streamLinks($page, $before, 'timeline.index', 'timeline.index.rows'),
             ]),
             SurfaceResolver::MODERN => fn () => Inertia::render('timeline/index', [
@@ -71,7 +73,7 @@ class TimelineController extends Controller
         ]);
     }
 
-    public function member(Request $request, MemberTimeline $query, Member $member, RecentReplies $recentReplies, ReactionAggregates $reactions): View|InertiaResponse|RedirectResponse
+    public function member(Request $request, MemberTimeline $query, Member $member, RecentReplies $recentReplies, ReactionAggregates $reactions, ClassicRowReactions $rowReactions): View|InertiaResponse|RedirectResponse
     {
         $viewer = $this->viewer();
         // The subject first: a blocked viewer gets the uniform 404 before any redirect could say the member exists.
@@ -86,6 +88,7 @@ class TimelineController extends Controller
             SurfaceResolver::CLASSIC => fn () => view('timeline.member', [
                 'owner' => $owner,
                 'posts' => $this->withInlineReplies($page, $recentReplies)->rows,
+                ...$rowReactions($viewer, $page->rows),
                 ...$this->streamLinks($page, $before, 'timeline.member', 'timeline.member.rows', ['member' => $owner]),
             ]),
             SurfaceResolver::MODERN => function () use ($owner, $viewer, $page, $before, $reactions) {
@@ -111,7 +114,7 @@ class TimelineController extends Controller
      * query, so `#Tag` and `#ＴＡＧ` reach the same page; the normalized form is what the page shows,
      * since that is the topic the reader is actually on.
      */
-    public function tag(Request $request, string $tag, TagFeed $query, RecentReplies $recentReplies, ReactionAggregates $reactions): View|InertiaResponse|RedirectResponse
+    public function tag(Request $request, string $tag, TagFeed $query, RecentReplies $recentReplies, ReactionAggregates $reactions, ClassicRowReactions $rowReactions): View|InertiaResponse|RedirectResponse
     {
         if ($redirect = StreamRequest::legacyPageRedirect($request)) {
             return $redirect;
@@ -126,6 +129,7 @@ class TimelineController extends Controller
                 'viewer' => $viewer,
                 'tag' => $normalized,
                 'posts' => $this->withInlineReplies($page, $recentReplies)->rows,
+                ...$rowReactions($viewer, $page->rows),
                 ...$this->streamLinks($page, $before, 'timeline.tag', 'timeline.tag.rows', ['tag' => $normalized]),
             ]),
             SurfaceResolver::MODERN => fn () => Inertia::render('timeline/tag', [
@@ -139,7 +143,7 @@ class TimelineController extends Controller
         ]);
     }
 
-    public function show(Request $request, int $timelinePost, ShowTimelinePost $query, LinkCardSync $linkCards, ConsumeNotificationRows $feedRows, ReactionAggregates $reactions): View|InertiaResponse|RedirectResponse
+    public function show(Request $request, int $timelinePost, ShowTimelinePost $query, LinkCardSync $linkCards, ConsumeNotificationRows $feedRows, ReactionAggregates $reactions, ClassicRowReactions $rowReactions): View|InertiaResponse|RedirectResponse
     {
         $viewer = $this->viewer();
         $post = $query($viewer, $timelinePost);
@@ -175,7 +179,7 @@ class TimelineController extends Controller
         );
 
         return $this->respondWith($request, 'timeline', [
-            SurfaceResolver::CLASSIC => fn () => view('timeline.show', ['post' => $post]),
+            SurfaceResolver::CLASSIC => fn () => view('timeline.show', ['post' => $post, ...$rowReactions($viewer, [$post])]),
             SurfaceResolver::MODERN => function () use ($post, $viewer, $reactions) {
                 $chips = $reactions($viewer, TimelinePost::class, [(int) $post->getKey(), ...$post->replies->modelKeys()]);
 
@@ -238,7 +242,7 @@ class TimelineController extends Controller
             ->with('status', __('Posted.'));
     }
 
-    public function storeReply(StoreReplyRequest $request, int $timelinePost, ShowTimelinePost $query, CreateReply $action): JsonResponse|RedirectResponse
+    public function storeReply(StoreReplyRequest $request, int $timelinePost, ShowTimelinePost $query, CreateReply $action, ClassicRowReactions $rowReactions): JsonResponse|RedirectResponse
     {
         $viewer = $this->viewer();
         // Replying requires viewing the thread; ShowTimelinePost re-centers to the root and applies
@@ -253,7 +257,7 @@ class TimelineController extends Controller
             $reply->load(RecentReplies::WITH);
 
             return response()
-                ->json(['html' => view('timeline._reply', ['reply' => $reply])->render()], 201)
+                ->json(['html' => view('timeline._reply', ['reply' => $reply, ...$rowReactions($viewer, [$reply])])->render()], 201)
                 ->header('Cache-Control', 'private, no-store');
         }
 
@@ -262,33 +266,33 @@ class TimelineController extends Controller
             ->with('status', __('Reply posted.'));
     }
 
-    public function indexRows(Request $request, HomeFeed $query, RecentReplies $recentReplies): Response
+    public function indexRows(Request $request, HomeFeed $query, RecentReplies $recentReplies, ClassicRowReactions $rowReactions): Response
     {
         $perPage = $this->rowsPerPage($request);
         $page = $this->withInlineReplies($query($this->viewer(), StreamRequest::before($request), $perPage), $recentReplies);
 
-        return $this->rows($page, 'timeline.index.rows', ['per_page' => $perPage]);
+        return $this->rows($page, $rowReactions, 'timeline.index.rows', ['per_page' => $perPage]);
     }
 
-    public function memberRows(Request $request, MemberTimeline $query, Member $member, RecentReplies $recentReplies): Response
+    public function memberRows(Request $request, MemberTimeline $query, Member $member, RecentReplies $recentReplies, ClassicRowReactions $rowReactions): Response
     {
         // The subject first: a blocked viewer gets the uniform 404 before any input error could say the member exists.
         $owner = $this->memberSubject($member);
         $perPage = $this->rowsPerPage($request);
         $page = $this->withInlineReplies($query($this->viewer(), $owner, StreamRequest::before($request), $perPage), $recentReplies);
 
-        return $this->rows($page, 'timeline.member.rows', ['member' => $owner, 'per_page' => $perPage]);
+        return $this->rows($page, $rowReactions, 'timeline.member.rows', ['member' => $owner, 'per_page' => $perPage]);
     }
 
-    public function tagRows(Request $request, string $tag, TagFeed $query, RecentReplies $recentReplies): Response
+    public function tagRows(Request $request, string $tag, TagFeed $query, RecentReplies $recentReplies, ClassicRowReactions $rowReactions): Response
     {
         $perPage = $this->rowsPerPage($request);
         $page = $this->withInlineReplies($query($this->viewer(), $tag, StreamRequest::before($request), $perPage), $recentReplies);
 
-        return $this->rows($page, 'timeline.tag.rows', ['tag' => HashtagParser::normalize($tag), 'per_page' => $perPage]);
+        return $this->rows($page, $rowReactions, 'timeline.tag.rows', ['tag' => HashtagParser::normalize($tag), 'per_page' => $perPage]);
     }
 
-    public function replies(int $timelinePost, ShowTimelinePost $query): Response
+    public function replies(int $timelinePost, ShowTimelinePost $query, ClassicRowReactions $rowReactions): Response
     {
         $post = $query($this->viewer(), $timelinePost);
         // A reply's id addresses no list of its own: ShowTimelinePost would re-center it to the
@@ -297,7 +301,7 @@ class TimelineController extends Controller
         $post->load(['replies.member.avatar.file', 'replies.mentions', 'replies.tags', 'replies.linkCard.image']);
 
         return response()
-            ->view('timeline._replies', ['replies' => $post->replies])
+            ->view('timeline._replies', ['replies' => $post->replies, ...$rowReactions($this->viewer(), $post->replies)])
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -346,10 +350,10 @@ class TimelineController extends Controller
      * @param  StreamPage<TimelinePost>  $page
      * @param  array<string, mixed>  $params
      */
-    private function rows(StreamPage $page, string $route, array $params): Response
+    private function rows(StreamPage $page, ClassicRowReactions $rowReactions, string $route, array $params): Response
     {
         $response = response()
-            ->view('timeline._rows', ['posts' => $page->rows])
+            ->view('timeline._rows', ['posts' => $page->rows, ...$rowReactions($this->viewer(), $page->rows)])
             ->header('Cache-Control', 'private, no-store');
 
         if ($page->hasOlder) {

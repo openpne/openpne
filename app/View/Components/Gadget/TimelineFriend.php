@@ -2,6 +2,7 @@
 
 namespace App\View\Components\Gadget;
 
+use App\Features\Timeline\Queries\ClassicRowReactions;
 use App\Features\Timeline\Queries\FriendFeed;
 use App\Features\Timeline\Queries\RecentReplies;
 use App\Models\Member;
@@ -14,12 +15,13 @@ class TimelineFriend extends TimelineBox
     public function __construct(
         FriendFeed $feed,
         RecentReplies $recentReplies,
+        ClassicRowReactions $rowReactions,
         public ?Member $subject = null,
         public array $config = [],
         public ?string $partId = null,
     ) {
         $this->posts = $subject !== null ? $feed->take($subject, self::limit($config)) : collect();
-        $this->attachInlineReplies($recentReplies);
+        $this->attachInlineReplies($recentReplies, $rowReactions);
     }
 
     public function render(): View

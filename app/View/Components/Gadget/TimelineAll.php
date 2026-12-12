@@ -2,6 +2,7 @@
 
 namespace App\View\Components\Gadget;
 
+use App\Features\Timeline\Queries\ClassicRowReactions;
 use App\Features\Timeline\Queries\HomeFeed;
 use App\Features\Timeline\Queries\RecentReplies;
 use App\Models\Member;
@@ -14,6 +15,7 @@ class TimelineAll extends TimelineBox
     public function __construct(
         HomeFeed $feed,
         RecentReplies $recentReplies,
+        ClassicRowReactions $rowReactions,
         public ?Member $subject = null,
         public array $config = [],
         public ?string $partId = null,
@@ -24,7 +26,7 @@ class TimelineAll extends TimelineBox
         if ($subject !== null) {
             $this->keep($feed($subject, null, $this->limit));
         }
-        $this->attachInlineReplies($recentReplies);
+        $this->attachInlineReplies($recentReplies, $rowReactions);
     }
 
     public function render(): View

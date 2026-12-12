@@ -265,7 +265,8 @@ class TimelineRowParityTest extends TestCase
         // The Classic pager parts, not Laravel's default pagination view (whose unstyled SVG
         // arrows rendered building-sized on this page).
         $response->assertSee('class="pagerRelative"', false);
-        $response->assertDontSee('<svg', false);
+        $response->assertDontSee('<nav role="navigation"', false);
+        $this->assertSame(0, substr_count((string) $response->getContent(), '<svg') - substr_count((string) $response->getContent(), 'class="reactionAdd"'));
     }
 
     public function test_the_timeline_screens_push_the_plugin_stylesheets_into_the_cascade(): void
