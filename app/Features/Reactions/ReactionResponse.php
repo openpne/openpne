@@ -2,6 +2,7 @@
 
 namespace App\Features\Reactions;
 
+use App\Support\SameOriginReferer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
@@ -32,7 +33,7 @@ final class ReactionResponse
             return (string) $request->validate($rules)['emoji'];
         } catch (ValidationException $e) {
             if (self::wantsPage($request)) {
-                throw new HttpResponseException(self::back($request, $reactable, $fallback));
+                throw new HttpResponseException(self::toPage($request, $reactable, $fallback));
             }
 
             throw $e;
@@ -47,7 +48,7 @@ final class ReactionResponse
     public static function written(Request $request, Model $reactable, callable $chips, string $fallback): JsonResponse|RedirectResponse
     {
         if (self::wantsPage($request)) {
-            return self::back($request, $reactable, $fallback);
+            return self::toPage($request, $reactable, $fallback);
         }
 
         return response()->json(['reactions' => $chips()]);
@@ -58,16 +59,8 @@ final class ReactionResponse
         return $request->input('respond') === 'page' && ! $request->wantsJson();
     }
 
-    /**
-     * The Referer only when it is this origin (never a raw back(), which follows any absolute URL);
-     * otherwise the content's own screen.
-     */
-    private static function back(Request $request, Model $reactable, string $fallback): RedirectResponse
+    private static function toPage(Request $request, Model $reactable, string $fallback): RedirectResponse
     {
-        $referer = $request->headers->get('referer');
-        $origin = rtrim(url('/'), '/').'/';
-        $target = is_string($referer) && str_starts_with($referer, $origin) ? strtok($referer, '#') : $fallback;
-
-        return redirect()->to($target.'#'.self::anchor($reactable));
+        return redirect()->to(strtok(SameOriginReferer::or($request, $fallback), '#').'#'.self::anchor($reactable));
     }
 }

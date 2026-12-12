@@ -57,7 +57,7 @@ class ClassicAdminBarTest extends TestCase
     {
         $admin = Member::factory()->administrator()->create();
 
-        $this->actingAs($admin, 'member')->from('/diary')->post('/member/config/admin-bar/hide')
+        $this->actingAs($admin, 'member')->from(url('/diary'))->post('/member/config/admin-bar/hide')
             ->assertRedirect('/diary');
         $this->assertSame(ClassicAdminBar::Hidden, $admin->fresh()->classicAdminBar());
 
@@ -69,13 +69,26 @@ class ClassicAdminBarTest extends TestCase
             ->assertSee('<li id="pageNav_adminBar"><button type="submit" form="pageNav_adminBarForm">'.e(__('Show the admin bar')).'</button></li>', false)
             ->assertSee('<form id="pageNav_adminBarForm" method="post" action="'.e(route('member.config.admin_bar.show')).'" hidden><input type="hidden" name="_token"', false);
 
-        $this->from('/block/list')->post('/member/config/admin-bar/show')->assertRedirect('/block/list');
+        $this->from(url('/block/list'))->post('/member/config/admin-bar/show')->assertRedirect('/block/list');
         $this->assertSame(ClassicAdminBar::Shown, $admin->fresh()->classicAdminBar());
 
         $this->get('/member/config')
             ->assertSee('<nav id="opAdminBar"', false)
             ->assertSee('<li id="pageNav_admin">', false)
             ->assertDontSee('pageNav_adminBar', false);
+    }
+
+    public function test_a_referer_from_another_site_lands_on_this_sites_own_page(): void
+    {
+        $this->actingAs(Member::factory()->administrator()->create(), 'member');
+
+        $this->withHeader('Referer', 'https://elsewhere.example/page')->post('/member/config/admin-bar/hide')->assertRedirect(route('home'));
+        $this->post('/member/config/admin-bar/show')->assertRedirect(route('member.config'));
+        session()->setPreviousUrl(url('/diary'));
+        $this->post('/member/config/admin-bar/hide')->assertRedirect('/diary');
+        $this->post('/member/config/admin-bar/show')->assertRedirect('/diary');
+        $this->withHeader('Referer', url('/search'))->post('/member/config/admin-bar/hide')->assertRedirect('/search');
+        $this->withHeader('Referer', url('/search'))->post('/member/config/admin-bar/show')->assertRedirect('/search');
     }
 
     public function test_a_member_who_cannot_enter_the_panel_is_refused_and_stores_nothing(): void

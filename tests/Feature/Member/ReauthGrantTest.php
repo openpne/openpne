@@ -131,6 +131,18 @@ class ReauthGrantTest extends TestCase
         $this->withHeader('X-Inertia', 'true')->save('x')->assertSessionHasErrors(['reauth' => __('Some time has passed, so please confirm it is you again.')]);
     }
 
+    public function test_a_modern_save_asked_again_returns_to_its_form_only_on_this_site(): void
+    {
+        $this->logInMember(Member::factory()->create());
+        $this->withHeader('X-Inertia', 'true');
+
+        session()->setPreviousUrl(url('/member/config'));
+        $this->withHeader('Referer', url('/member/config/email'))->post('/member/config/email', ['reauth_grant' => 'x', 'new_email' => 'new@example.com'])
+            ->assertRedirect('/member/config/email');
+        $this->withHeader('Referer', 'https://elsewhere.example/page')->post('/member/config/email', ['reauth_grant' => 'x', 'new_email' => 'new@example.com'])
+            ->assertRedirect('/member/config');
+    }
+
     public function test_a_later_check_leaves_an_expired_grant_as_it_was(): void
     {
         $this->stayWithinTheDay();

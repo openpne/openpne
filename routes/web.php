@@ -85,6 +85,7 @@ use App\Support\BrandColor;
 use App\Support\ClassicErrorPage;
 use App\Support\Feature;
 use App\Support\GuestLoginRedirect;
+use App\Support\SameOriginReferer;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -115,7 +116,7 @@ Route::post('/locale', function (Request $request) {
 
     // A full page load: the React i18n provider reads `locale` only at app boot, so an XHR-followed
     // 302 would leave it on the old locale.
-    $target = url()->previous();
+    $target = SameOriginReferer::or($request, $request->session()->previousUrl() ?? route('home'));
     if ($request->header('X-Inertia')) {
         return Inertia::location($target);
     }

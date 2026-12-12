@@ -4,6 +4,7 @@ namespace App\Http\Requests\Concerns;
 
 use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Support\SameOriginReferer;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\ValidationException;
 
@@ -52,7 +53,7 @@ trait ClaimsReauthGrant
             return $exception;
         }
         $to = $this->hasHeader('X-Inertia')
-            ? url()->previous()
+            ? SameOriginReferer::or($this, $this->session()->previousUrl() ?? route('home'))
             : route('member.reauth.show', ['purpose' => $this->reauthPurpose()->value, 'subject' => $this->reauthSubject()]);
 
         // Answered here, not by the exception handler, which would flash the input into the session.

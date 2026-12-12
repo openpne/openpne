@@ -7,6 +7,7 @@ use App\Features\Notifications\Queries\VisibleNotifications;
 use App\Features\Notifications\Serializers\NotificationFeedSerializer;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
+use App\Support\SameOriginReferer;
 use App\Support\Stream\StreamProps;
 use App\Support\Stream\StreamQuery;
 use App\Support\Stream\StreamRequest;
@@ -72,10 +73,10 @@ class NotificationFeedController extends Controller
         return redirect(NotificationFeedSerializer::targetUrl($row) ?? route('notifications.index'));
     }
 
-    public function readAll(): RedirectResponse
+    public function readAll(Request $request): RedirectResponse
     {
         VisibleNotifications::apply($this->viewer()->unreadNotifications())->update(['read_at' => now()]);
 
-        return back();
+        return redirect(SameOriginReferer::or($request, route('notifications.index')));
     }
 }
