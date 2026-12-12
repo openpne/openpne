@@ -675,7 +675,7 @@
     "Expand": "展開",
     "Expand All": "すべて展開",
     "Expectation Failed": "指定された要件を満たしていません",
-    "Expires at": "有効期限",
+    "Expires :time": "期限 :time",
     "Explanation": "説明",
     "Export": "エクスポート",
     "Export :name": ":nameをエクスポート",

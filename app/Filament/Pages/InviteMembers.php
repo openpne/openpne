@@ -16,6 +16,7 @@ use App\Rules\NewEmailAddress;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
@@ -128,9 +129,11 @@ class InviteMembers extends Page implements HasTable
                 TextColumn::make('source')->label(__('Type'))->badge()->color('gray')
                     ->formatStateUsing(fn (RegistrationTokenSource $state): string => $state->label()),
                 TextColumn::make('inviter.name')->label(__('Invited by'))->placeholder('—'),
-                TextColumn::make('created_at')->label(__('Sent at'))->dateTime(),
-                TextColumn::make('expires_at')->label(__('Expires at'))->dateTime()
-                    ->state(fn (RegistrationToken $record): mixed => $record->created_at?->copy()->addMinutes($ttl)),
+                TextColumn::make('created_at')->label(__('Sent at'))->dateTime()
+                    ->description(fn (RegistrationToken $record, TextColumn $column): string => __('Expires :time', [
+                        'time' => $record->created_at?->copy()->addMinutes($ttl)->setTimezone($column->getTimezone())
+                            ->format($table->getDefaultDateTimeDisplayFormat()) ?? '',
+                    ])),
             ])
             ->defaultSort('created_at', 'desc')
             ->recordActions([
@@ -144,7 +147,7 @@ class InviteMembers extends Page implements HasTable
                     ->modalSubmitActionLabel(__('Revoke link'))
                     ->action(fn (RegistrationToken $record) => $this->revokeOne((int) $record->getKey())),
             ])
-            ->toolbarActions([
+            ->toolbarActions([BulkActionGroup::make([
                 BulkAction::make('revokeSelected')
                     ->label(__('Revoke selected links'))
                     ->icon(Heroicon::OutlinedXCircle)
@@ -157,7 +160,7 @@ class InviteMembers extends Page implements HasTable
                     // meanwhile must count as not revoked rather than vanish from the tally.
                     ->action(fn () => $this->revokeMany(array_map(intval(...), array_values($this->selectedTableRecords))))
                     ->deselectRecordsAfterCompletion(),
-            ])
+            ])])
             ->selectCurrentPageOnly()
             ->trackDeselectedRecords(false)
             ->emptyStateHeading(__('No pending links'));

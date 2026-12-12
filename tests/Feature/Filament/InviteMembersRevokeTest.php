@@ -53,6 +53,7 @@ class InviteMembersRevokeTest extends TestCase
             ->assertCanSeeTableRecords([$self, $member, $admin])
             ->assertCanNotSeeTableRecords([$role, $expired, $marked])
             ->assertSee('Inviting Member')
+            ->assertSee(__('Expires :time', ['time' => $admin->created_at->copy()->addMinutes($this->ttl())->format('Y-m-d H:i')]))
             ->assertDontSee($member->token);
     }
 
