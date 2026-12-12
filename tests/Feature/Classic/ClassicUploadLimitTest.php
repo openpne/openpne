@@ -40,11 +40,15 @@ class ClassicUploadLimitTest extends TestCase
             ->assertSee(__('A file can be up to :size, and a picture up to :image_size.', ['size' => '3 MB', 'image_size' => '5 MB']));
     }
 
-    public function test_the_compose_box_carries_the_file_cap_for_its_script(): void
+    public function test_the_compose_box_carries_the_larger_cap_for_its_script(): void
     {
-        config(['openpne.files.max_upload_kilobytes' => 3072]);
+        config(['openpne.files.max_upload_kilobytes' => 3072, 'openpne.images.max_upload_kilobytes' => 1536]);
 
         $this->actingAs(Member::factory()->create(['locale' => 'ja']))->get(route('timeline.index'))->assertOk()
-            ->assertSee('data-upload-max-bytes="'.(3072 * 1024).'" data-upload-accept="'.e(image_upload_accept()).'" data-upload-too-large="'.e(__('A file can be up to :size.', ['size' => '3 MB'])).'"', false);
+            ->assertSee('data-upload-max-bytes="'.(3072 * 1024).'" data-upload-too-large="'.e(__('A file can be up to :size, and a picture up to :image_size.', ['size' => '3 MB', 'image_size' => '1536 KB'])).'"', false);
+
+        config(['openpne.images.max_upload_kilobytes' => 4096]);
+        $this->actingAs(Member::factory()->create(['locale' => 'ja']))->get(route('timeline.index'))
+            ->assertSee('data-upload-max-bytes="'.(4096 * 1024).'"', false);
     }
 }

@@ -37,14 +37,15 @@ test('the submit gate', () => {
     assert.equal(canSubmit('a'.repeat(141), false, 140, false), false, 'the timeline cap');
 });
 
-test('only a file that is not a picture is refused over the cap', () => {
-    const accept = 'image/jpeg,image/png,.heic';
+test('only what the server refuses whatever its type is refused at pick time', () => {
     const file = (name, type, size) => ({ name, type, size });
 
-    assert.equal(oversized([file('a.pdf', 'application/pdf', 11)], accept, 10), true);
-    assert.equal(oversized([file('a.pdf', 'application/pdf', 10)], accept, 10), false);
-    assert.equal(oversized([file('a.jpg', 'image/jpeg', 11)], accept, 10), false);
-    assert.equal(oversized([file('a.heic', '', 11)], accept, 10), false);
-    assert.equal(oversized([file('a.svg', 'image/svg+xml', 11)], accept, 10), true);
-    assert.equal(oversized([file('a.jpg', 'image/jpeg', 1), file('b.zip', '', 11)], accept, 10), true);
+    assert.equal(oversized([file('a.pdf', 'application/pdf', 11)], 10), true);
+    assert.equal(oversized([file('a.pdf', 'application/pdf', 10)], 10), false);
+    assert.equal(oversized([file('a.jpg', 'application/octet-stream', 11)], 10), true, 'over both caps, whatever it is');
+    assert.equal(oversized([file('a.jpg', 'application/octet-stream', 9)], 10), false, 'may be a picture under its cap');
+    assert.equal(oversized([file('a.jpg', 'image/jpeg', 11)], 10), false, 'may yet be shrunk');
+    assert.equal(oversized([file('a.heic', 'IMAGE/HEIC', 11)], 10), false);
+    assert.equal(oversized([file('a.heic', '', 11)], 10), false, 'typeless, which the shrink still tries');
+    assert.equal(oversized([file('a.jpg', 'image/jpeg', 1), file('b.zip', 'application/zip', 11)], 10), true);
 });
