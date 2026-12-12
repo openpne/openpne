@@ -53,17 +53,26 @@ class NotificationCenterTest extends TestCase
             ->assertSee('id="notificationCenterLoading"', false)
             ->assertSee('id="notificationCenterError"', false)
             ->assertSee(__('There is no new notification.'))
-            // Inside the panel, after its rows' insertion point, so the rest of the feed is a click away.
-            ->assertSeeInOrder([
-                'id="notificationCenterError"',
-                '<div class="notificationCenterFooter"><a href="'.e(route('notifications.index')).'">'.e(__('View all notifications')).'</a></div>',
-                '</div>',
-            ], false)
             ->assertSee('aria-expanded="false"', false)
             ->assertSee('aria-controls="notificationCenterDetail"', false)
             // The sprite carries no alt, so the name has to live on the trigger.
             ->assertSee('aria-label="'.e(__('Notification Center')).'"', false)
             ->assertSee(e(asset('js/classic-notification-center.js')), false);
+    }
+
+    public function test_the_panel_ends_with_a_link_to_the_feed(): void
+    {
+        $html = (string) $this->actingAs(Member::factory()->create())->get('/')->assertOk()->getContent();
+
+        $dom = new \DOMDocument;
+        @$dom->loadHTML($html);
+        $last = (new \DOMXPath($dom))->query('//div[@id="notificationCenterDetail"]/*[last()]')->item(0);
+
+        $this->assertInstanceOf(\DOMElement::class, $last);
+        $this->assertSame('notificationCenterFooter', $last->getAttribute('class'));
+        $link = $last->getElementsByTagName('a')->item(0);
+        $this->assertSame(route('notifications.index'), $link?->getAttribute('href'));
+        $this->assertSame(__('View all notifications'), $link->textContent);
     }
 
     /** The hole: badges counted off three separate sources would count an unread message under its own badge and under the third one. */
