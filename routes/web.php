@@ -747,15 +747,15 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     // OpenPNE 3 member/search.
     Route::get('/member/search', [MemberSearchController::class, 'search'])->middleware('throttle:search')->name('member.search');
 
-    // OpenPNE 3 global_search: the searchBox gadget's select picks which search runs.
+    // OpenPNE 3 global_search.
     Route::get('/search', function (Request $request) {
         $term = $request->query('search_query');
         $term = is_string($term) ? $term : '';
 
         return match ($request->query('search_module')) {
-            'member' => redirect()->route('member.search', array_filter(['name' => $term])),
+            'member' => redirect()->route('member.search', $term === '' ? [] : ['name' => $term]),
             'community' => Feature::Group->enabled()
-                ? redirect()->route('group.search', array_filter(['search_query' => $term]))
+                ? redirect()->route('group.search', $term === '' ? [] : ['search_query' => $term])
                 : abort(404),
             default => abort(404),
         };

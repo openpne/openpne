@@ -196,7 +196,7 @@
     "A passkey signs you in without this code, so adding one needs it once.": "パスキーでログインするときは、このコードは必要ありません。そのため、登録のときだけ確認します。",
     "A pending request already exists.": "すでに申請中です。",
     "A request was made to change your :app email address to :email.": ":app のメールアドレスを :email に変更するリクエストがありました。",
-    "A search box for members or %community%.": "メンバーや%community%を探す検索ボックス。",
+    "A search box for members or %communities%.": "メンバーや%communities%を探す検索ボックス。",
     "A separate account marked as AI takes part. Posts appear under its name.": "AIだとわかる別のアカウントで参加します。投稿はAIアカウントの名前で出ます。",
     "A switched-off feature answers 404 and disappears from navigation and feeds. Nothing is deleted: switching it back on restores the feature as it was.": "オフにした機能はページが404になり、ナビゲーションやフィードからも消えます。データは削除されないため、オンに戻せば元どおりに使えます。",
     "A Timeout Occurred": "タイムアウト発生",

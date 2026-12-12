@@ -228,7 +228,7 @@ class GadgetResourceTest extends TestCase
         Livewire::test(CreateGadget::class)
             ->fillForm(['context' => 'home'])
             ->assertSee(__('A free area for a custom title and HTML/text.'))
-            ->assertSee(__('A search box for members or %community%.'));
+            ->assertSee(__('A search box for members or %communities%.'));
     }
 
     public function test_list_table_shows_the_kind_description(): void

@@ -47,6 +47,28 @@ class SearchBoxGadgetTest extends TestCase
             ->assertRedirect(route('member.search'));
     }
 
+    public function test_the_keyword_arrives_intact(): void
+    {
+        $member = Member::factory()->create();
+
+        // "0" is falsy in PHP; the OpenPNE 3 form also sent search=action, which is dropped.
+        foreach (['0', '田中+佐藤 & #1'] as $word) {
+            foreach (['member' => ['member.search', 'name'], 'community' => ['group.search', 'search_query']] as $module => [$route, $key]) {
+                $location = $this->actingAs($member)
+                    ->get('/search?'.http_build_query(['search' => 'action', 'search_query' => $word, 'search_module' => $module]))
+                    ->assertRedirect()
+                    ->headers->get('Location');
+                parse_str((string) parse_url((string) $location, PHP_URL_QUERY), $query);
+
+                $this->assertSame(route($route), strtok((string) $location, '?'));
+                $this->assertSame([$key => $word], $query);
+            }
+        }
+
+        $this->actingAs($member)->get('/search?search_module=member&search_query[]=x')
+            ->assertRedirect(route('member.search'));
+    }
+
     public function test_the_dispatcher_only_knows_its_two_searches(): void
     {
         $member = Member::factory()->create();

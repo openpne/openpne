@@ -21,7 +21,7 @@ class SearchBoxGadget extends GadgetKind
 
     public function description(): string
     {
-        return __('A search box for members or %community%.');
+        return __('A search box for members or %communities%.');
     }
 
     public function contexts(): array

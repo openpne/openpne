@@ -4,7 +4,12 @@
     <div class="sortHandle">
         <form method="GET" action="{{ route('search.dispatch') }}">
             <ul>
-                <li><input type="text" class="input_text" name="search_query" value="" aria-label="{{ __('Search') }}"></li>
+                <li>
+                    @unless (\App\Support\Feature::Group->enabled())
+                        <input type="hidden" name="search_module" value="member">
+                    @endunless
+                    <input type="text" class="input_text" name="search_query" value="" aria-label="{{ __('Search') }}">
+                </li>
                 @if (\App\Support\Feature::Group->enabled())
                     <li>
                         <select name="search_module" aria-label="{{ __('Search target') }}">
@@ -12,8 +17,6 @@
                             <option value="community">{{ __('%Community%') }}</option>
                         </select>
                     </li>
-                @else
-                    <input type="hidden" name="search_module" value="member">
                 @endif
                 <li><input type="submit" class="input_submit" value="{{ __('Search') }}"></li>
             </ul>
