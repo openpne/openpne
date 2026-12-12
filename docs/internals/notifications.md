@@ -49,9 +49,9 @@ document covers the delivery model around it.
 
    Classic lists each row as a POST to the open route, which keeps target resolution — and its
    access checks — on that request rather than on every listed row. Classic also reaches these rows
-   from the header notification center, whose badges and panel share one capped window
-   ([`NotificationCenterWindow`](../../app/Features/Notifications/NotificationCenterWindow.php));
-   the feed's own mark-all still counts everything, since it pages past that window. See
+   from the header notification center, whose panel lists one capped window
+   ([`NotificationCenterWindow`](../../app/Features/Notifications/NotificationCenterWindow.php))
+   while its badges count every unread row, as the Modern bell does. See
    [classic-compatibility.md](classic-compatibility.md).
 
 ### Liveness

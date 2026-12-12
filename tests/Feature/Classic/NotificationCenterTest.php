@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Classic;
 
+use App\Features\Notifications\NotificationCenterCategory;
 use App\Features\Notifications\NotificationCenterWindow;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
@@ -59,6 +60,21 @@ class NotificationCenterTest extends TestCase
             ->assertSee(e(asset('js/classic-notification-center.js')), false);
     }
 
+    public function test_the_panel_ends_with_a_link_to_the_feed(): void
+    {
+        $html = (string) $this->actingAs(Member::factory()->create())->get('/')->assertOk()->getContent();
+
+        $dom = new \DOMDocument;
+        @$dom->loadHTML($html);
+        $last = (new \DOMXPath($dom))->query('//div[@id="notificationCenterDetail"]/*[last()]')->item(0);
+
+        $this->assertInstanceOf(\DOMElement::class, $last);
+        $this->assertSame('notificationCenterFooter', $last->getAttribute('class'));
+        $link = $last->getElementsByTagName('a')->item(0);
+        $this->assertSame(route('notifications.index'), $link?->getAttribute('href'));
+        $this->assertSame(__('View all notifications'), $link->textContent);
+    }
+
     /** The hole: badges counted off three separate sources would count an unread message under its own badge and under the third one. */
     public function test_the_three_badges_partition_the_panels_rows_without_overlap(): void
     {
@@ -76,42 +92,21 @@ class NotificationCenterTest extends TestCase
         $this->assertStringContainsString('<span id="nc_icon3">1</span>', $content);
     }
 
-    /** OpenPNE 3 sliced its store to 20 as it wrote, so its counts and its list saw the same items by construction. */
-    public function test_an_unread_event_older_than_the_panels_window_is_not_badged(): void
-    {
-        $viewer = Member::factory()->create();
-        // Explicitly a second older: created_at is second-granular, so an implicit "seeded first =
-        // oldest" would lean on insertion order the window does not promise.
-        $this->seedRow($viewer, DiaryCommentedNotification::class, ['kind' => 'diary_commented'], createdAt: now()->subSecond());
-        foreach (range(1, NotificationCenterWindow::LIMIT) as $ignored) {
-            $this->seedRow($viewer, DiaryCommentedNotification::class, ['kind' => 'diary_commented'], readAt: now(), createdAt: now());
-        }
-
-        // The one unread row is the oldest, so the newest 20 — all read — are the whole window.
-        $this->actingAs($viewer)->get('/')
-            ->assertOk()
-            ->assertSee('id="notificationCenter"', false)
-            ->assertDontSee('id="nc_icon3"', false);
-    }
-
-    public function test_only_the_unread_rows_inside_the_window_are_partitioned(): void
+    /** The Modern bell counts every unread row; the badges must not stop at the panel's window. */
+    public function test_an_unread_row_older_than_the_panels_window_is_still_badged(): void
     {
         $viewer = Member::factory()->create();
         $actor = Member::factory()->create();
-        // Exactly LIMIT rows share the newer second: one more would tie them into an id eviction, and
-        // which row loses must not decide this test.
         $this->seedRow($viewer, DirectMessageReceivedNotification::class, ['kind' => 'direct_message_received', 'sender_id' => $actor->getKey()], createdAt: now()->subSecond());
-        foreach (range(1, NotificationCenterWindow::LIMIT - 2) as $ignored) {
+        foreach (range(1, NotificationCenterWindow::LIMIT) as $ignored) {
             $this->seedRow($viewer, DiaryCommentedNotification::class, ['kind' => 'diary_commented'], readAt: now(), createdAt: now());
         }
-        // Inside the window: one unread, one read.
-        $this->seedRow($viewer, DiaryCommentedNotification::class, ['kind' => 'diary_commented'], readAt: now(), createdAt: now());
-        $this->seedRow($viewer, DirectMessageReceivedNotification::class, ['kind' => 'direct_message_received', 'sender_id' => $actor->getKey()], createdAt: now());
 
         $content = (string) $this->actingAs($viewer)->get('/')->assertOk()->getContent();
 
         $this->assertStringContainsString('<span id="nc_icon1">1</span>', $content);
         $this->assertStringNotContainsString('id="nc_icon3"', $content);
+        $this->assertSame(['nc_icon1' => 1, 'nc_icon2' => 0, 'nc_icon3' => 0], $this->actingAs($viewer)->getJson(route('notifications.center.counts'))->assertOk()->json('badges'));
     }
 
     public function test_a_same_second_overflow_evicts_by_id_not_by_chance(): void
@@ -119,8 +114,7 @@ class NotificationCenterTest extends TestCase
         $viewer = Member::factory()->create();
         $actor = Member::factory()->create();
         $moment = now();
-        // The lexically smallest id in the tie, and the only message kind: if it survives the
-        // window, nc_icon1 appears and this fails.
+        // The lexically smallest id in the tie, so the window has to evict this one and no other.
         $viewer->notifications()->create([
             'id' => '00000000-0000-0000-0000-000000000000',
             'type' => DirectMessageReceivedNotification::class,
@@ -136,10 +130,10 @@ class NotificationCenterTest extends TestCase
             ]);
         }
 
-        $content = (string) $this->actingAs($viewer)->get('/')->assertOk()->getContent();
+        $panel = (string) $this->actingAs($viewer)->get(route('notifications.center'))->assertOk()->getContent();
 
-        $this->assertStringContainsString('<span id="nc_icon3">'.NotificationCenterWindow::LIMIT.'</span>', $content);
-        $this->assertStringNotContainsString('id="nc_icon1"', $content);
+        $this->assertSame(NotificationCenterWindow::LIMIT, substr_count($panel, 'data-notify-id='));
+        $this->assertStringNotContainsString('data-notify-id="00000000-0000-0000-0000-000000000000"', $panel);
     }
 
     public function test_an_unclassified_row_lands_in_the_third_badge(): void
@@ -162,18 +156,34 @@ class NotificationCenterTest extends TestCase
             ->assertDontSee('id="nc_icon3"', false);
     }
 
-    /** The window is the ceiling, so a badge never has more digits than the skin sized it for. */
-    public function test_a_badge_cannot_exceed_the_windows_cap(): void
+    public function test_a_badge_counts_past_the_window_and_clamps_at_99(): void
     {
         $viewer = Member::factory()->create();
         $actor = Member::factory()->create();
-        foreach (range(1, NotificationCenterWindow::LIMIT + 30) as $ignored) {
+        foreach (range(1, 99) as $ignored) {
             $this->seedRow($viewer, DirectMessageReceivedNotification::class, ['kind' => 'direct_message_received', 'sender_id' => $actor->getKey()]);
         }
 
-        $this->actingAs($viewer)->get('/')
-            ->assertOk()
-            ->assertSee('<span id="nc_icon1">'.NotificationCenterWindow::LIMIT.'</span>', false);
+        $this->actingAs($viewer)->get('/')->assertOk()->assertSee('<span id="nc_icon1">99</span>', false);
+
+        $this->seedRow($viewer, DirectMessageReceivedNotification::class, ['kind' => 'direct_message_received', 'sender_id' => $actor->getKey()]);
+        $this->freshRequestState();
+
+        $this->actingAs($viewer)->get('/')->assertOk()->assertSee('<span id="nc_icon1">99+</span>', false);
+    }
+
+    public function test_each_classified_class_writes_a_kind_of_its_own_badge(): void
+    {
+        [$viewer, $actor] = Member::factory()->count(2)->create();
+        $message = DirectMessage::factory()->create(['sender_id' => $actor->getKey()]);
+
+        foreach ([new DirectMessageReceivedNotification($actor, $message), new FriendRequestedNotification($actor)] as $notification) {
+            $this->assertSame(
+                NotificationCenterCategory::for($notification->toArray($viewer)['kind']),
+                NotificationCenterCategory::forType($notification::class),
+            );
+            $this->assertNotSame(NotificationCenterCategory::Other, NotificationCenterCategory::forType($notification::class));
+        }
     }
 
     public function test_reading_everything_clears_the_badges(): void

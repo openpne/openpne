@@ -143,11 +143,12 @@ instead, fetching the rows on first open as OpenPNE 3 did. The two inline `%frie
 who they are about from the member's own notification row rather than from the request body, and
 follow the request's own state, so marking the panel read never retracts a decision still owed.
 
-The badges count the rows that panel lists
-([`NotificationCenterCounts`](../../app/Features/Notifications/NotificationCenterCounts.php)).
-Deliberately not the layer-1 counts behind the home cautions: a badge heading a panel has to count
-what is in it, or opting a kind out of the web channel leaves a badge standing over an empty list and the third
-badge re-counts the first two.
+The badges count every unread row the feed shows
+([`NotificationCenterCounts`](../../app/Features/Notifications/NotificationCenterCounts.php)), so they
+agree with the Modern bell; the panel lists only the newest 20, so it ends with a link to the feed,
+where the rest and mark-all-read are. Deliberately not the layer-1 counts behind the home cautions:
+opting a kind out of the web channel would leave a badge standing over rows the feed never gets, and the
+third badge would re-count the first two.
 The cautions keep asking layer 1 and the two are not reconciled — OpenPNE 3's diverged the same way.
 The home cautions are OpenPNE 3's `information` parts customizations on `member/homeSuccess`,
 [one box holding the set](../../resources/views/home/partials/cautions.blade.php) in the order
@@ -165,10 +166,9 @@ Carried gaps:
 - OpenPNE 4 has no `#SmtSwitch` smartphone-view toggle: a phone client is served Modern
   ([feature-modules.md](feature-modules.md#surface-selection)) and the browser's desktop-site mode
   is the way back, or the site is `classic_only` and a phone gets the scaled skin like everyone.
-- The notification center's badges count unread notification rows rather than OpenPNE 3's
-  `member_config` event store, so they are clamped at `99+` with the number kept in the title, and
-  its panel answers a decision by replacing the buttons with the outcome rather than OpenPNE 3's
-  hardcoded Japanese.
+- The notification center's badges count the feed's unread rows (above) rather than OpenPNE 3's
+  20-item `member_config` event store and clamp at `99+`, and its panel answers a decision by
+  replacing the buttons with the outcome rather than OpenPNE 3's hardcoded Japanese.
 - The unread-`%diary%`-comment caution has nothing to port to (OpenPNE 4 tracks no per-entry
   comment read state).
 - The group talk that replaced the OpenPNE 3 community timeline is reached from a link box on the

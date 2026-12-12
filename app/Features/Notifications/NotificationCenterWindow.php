@@ -10,23 +10,19 @@ use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
 
 /**
- * The cap is the center's whole world, not a page of it: OpenPNE 3 sliced its stored array to
- * `op_notification_limit` as it wrote, so badges and panel read the same items by construction. Bound
- * request-scoped, so the window is read once however many surfaces ask.
+ * The panel's whole list, not a page of it: OpenPNE 3 sliced its stored array to `op_notification_limit`
+ * as it wrote.
  */
 class NotificationCenterWindow
 {
     public const LIMIT = 20;
 
-    /** @var array<int, Collection<int, DatabaseNotification>> */
-    private array $cache = [];
-
     /** @return Collection<int, DatabaseNotification> */
     public function for(Member $viewer): Collection
     {
         // created_at is second-granular, so without the UUID tiebreak "the newest N" is not a defined
-        // set and the badge request and the panel request could window differently.
-        return $this->cache[$viewer->getKey()] ??= VisibleNotifications::newestFirst(VisibleNotifications::apply($viewer->notifications()))
+        // set and two opens of the panel could list different rows.
+        return VisibleNotifications::newestFirst(VisibleNotifications::apply($viewer->notifications()))
             ->limit(self::LIMIT)
             ->get();
     }

@@ -18,6 +18,7 @@
 
     var loading = document.getElementById('notificationCenterLoading');
     var empty = document.getElementById('notificationCenterError');
+    var footer = panel.querySelector('.notificationCenterFooter');
     var loaded = false;
 
     function open() {
@@ -72,7 +73,11 @@
                     return;
                 }
                 if (empty) empty.style.display = 'none';
-                panel.insertAdjacentHTML('beforeend', html);
+                if (footer) {
+                    footer.insertAdjacentHTML('beforebegin', html);
+                } else {
+                    panel.insertAdjacentHTML('beforeend', html);
+                }
                 bindRows();
             })
             .catch(function () {
@@ -193,7 +198,7 @@
                     badge.id = id;
                     container.appendChild(badge);
                 }
-                if (badge) badge.textContent = String(count);
+                if (badge) badge.textContent = count > 99 ? '99+' : String(count);
             } else if (badge && badge.parentNode) {
                 badge.parentNode.removeChild(badge);
             }

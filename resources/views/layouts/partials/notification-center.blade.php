@@ -42,14 +42,16 @@
             <div id="notificationCenterDetailHeader">{{ __('Notification Center') }}</div>
             <div id="notificationCenterLoading"><img src="{{ asset('images/ajax-loader.gif') }}" alt=""></div>
             <div id="notificationCenterError">{{ __('There is no new notification.') }}</div>
+            {{-- OpenPNE 4's own: the badges count past the panel's rows, and with script on the trigger opens
+                 the panel instead of the feed, so this is the visible way to the rest and to mark-all-read. --}}
+            <div class="notificationCenterFooter"><a href="{{ route('notifications.index') }}">{{ __('View all notifications') }}</a></div>
         </div>
-        {{-- A badge is absent at zero, as OpenPNE 3's was, and shows what its own compartment of
-             the panel holds. It needs no clamp: the window caps the whole center at 20, which is
-             what the skin sizes these for. --}}
+        {{-- A badge is absent at zero, as OpenPNE 3's was. It counts past the panel's 20 rows, so it
+             clamps at 99+ as the Modern bell does. --}}
         @foreach (\App\Features\Notifications\NotificationCenterCategory::cases() as $ncCategory)
             @php($ncCount = $ncCounts[$ncCategory->value] ?? 0)
             @if ($ncCount > 0)
-                <span id="{{ $ncCategory->badgeId() }}">{{ $ncCount }}</span>
+                <span id="{{ $ncCategory->badgeId() }}">{{ $ncCount > 99 ? '99+' : $ncCount }}</span>
             @endif
         @endforeach
     </{{ $ncThemed ? 'li' : 'div' }}>
