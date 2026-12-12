@@ -46,12 +46,13 @@ class RefererRedirectTest extends TestCase
             return Redirect::back();
             $to = url()->previous();
             $to = app('url')->previous();
+            $to = url()->previousPath();
             // back() in a comment
             $js = 'history.back()';
             $session->previousUrl();
             PHP;
 
-        $this->assertSame([2 => 'back(', 3 => 'back(', 4 => '->back(', 5 => '::back(', 6 => '->previous(', 7 => '->previous('], $this->calls($source));
+        $this->assertSame([2 => 'back(', 3 => 'back(', 4 => '->back(', 5 => '::back(', 6 => '->previous(', 7 => '->previous(', 8 => '->previouspath('], $this->calls($source));
         $this->assertSame([2 => "'Referer'", 3 => '"HTTP_REFERER"'], $this->refererReads("<?php\n\$request->headers->get('Referer');\n\$request->server(\"HTTP_REFERER\");\n// referer\n"));
     }
 
@@ -65,7 +66,7 @@ class RefererRedirectTest extends TestCase
         $calls = [];
         foreach ($tokens as $i => $token) {
             $name = strtolower(ltrim($token->text, '\\'));
-            if (! $token->is([T_STRING, T_NAME_FULLY_QUALIFIED]) || ! in_array($name, ['back', 'previous'], true) || ($tokens[$i + 1]->text ?? null) !== '(') {
+            if (! $token->is([T_STRING, T_NAME_FULLY_QUALIFIED]) || ! in_array($name, ['back', 'previous', 'previouspath'], true) || ($tokens[$i + 1]->text ?? null) !== '(') {
                 continue;
             }
             $before = $tokens[$i - 1] ?? null;
@@ -73,7 +74,7 @@ class RefererRedirectTest extends TestCase
             if ($before !== null && $before->is(T_FUNCTION)) {
                 continue;
             }
-            if ($name === 'previous' && $operator === '') {
+            if ($name !== 'back' && $operator === '') {
                 continue;
             }
             $calls[$token->line] = $operator.$name.'(';

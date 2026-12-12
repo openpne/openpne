@@ -124,7 +124,8 @@ made the request, or only its origin, so the one outside site a third party can 
 back to is its own. The app's own code in `app/` and `routes/` does not call it: it redirects to a
 fixed route, or through [`SameOriginReferer`](../../app/Support/SameOriginReferer.php), which follows
 the `Referer` only when it is under `url('/')`; `RefererRedirectTest` keeps it that way, and the
-framework's validation-failure redirect and vendor packages still call it.
+framework's validation-failure redirect, `redirect()->guest()` on a non-GET request, and vendor
+packages still call it.
 [`App\Http\Middleware\StartSession`](../../app/Http/Middleware/StartSession.php) records the
 session's URL only for a page the visitor is on. Its check of the response is what keeps a client
 without Fetch Metadata from recording an image, a stylesheet, the manifest or a JSON poll. What it
