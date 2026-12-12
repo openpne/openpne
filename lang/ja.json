@@ -1743,6 +1743,7 @@
     "Trash": "ゴミ箱",
     "Tue": "火",
     "Turn on push notifications to know when something new arrives, even when this site is closed.": "サイトを閉じていても新着に気づけるよう、プッシュ通知をオンにしましょう。",
+    "Turning off In-app notifications for a kind also stops its push notifications to your devices.": "「サイト内通知」のチェックを外した種類は、端末へのプッシュ通知も届かなくなります。",
     "Two-factor authentication": "2要素認証",
     "Two-factor authentication is no longer active for this member": "このメンバーの2要素認証は有効ではなくなりました",
     "Two-factor authentication methods removed": "2要素認証の手段の削除",
