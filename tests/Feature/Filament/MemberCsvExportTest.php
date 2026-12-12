@@ -11,14 +11,18 @@ use App\Models\Member;
 use App\Models\MemberProfile;
 use App\Models\Profile;
 use App\Models\ProfileOption;
+use App\Services\CountryListService;
 use App\Support\Visibility;
 use Dom\HTMLDocument;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
+use Illuminate\Cache\Events\CacheHit;
+use Illuminate\Cache\Events\CacheMissed;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
@@ -222,19 +226,20 @@ class MemberCsvExportTest extends TestCase
         $this->assertStringNotContainsString('@', json_encode([$started, $completed]));
     }
 
-    /** @return array<string, array{string, int}> */
+    /** @return array<string, array{string, int, int}> */
     public static function refusingStreams(): array
     {
         return [
-            'a refused row' => ['refuse', 3],
-            'a row taken in part' => ['short', 3],
-            'a refused flush with no member rows' => ['flush', 0],
-            'a refused flush after rows' => ['flush', 3],
+            'a refused byte-order mark' => ['refuse', 0, 0],
+            'a refused row' => ['refuse', 3, 2],
+            'a row taken in part' => ['short', 3, 2],
+            'a refused flush with no member rows' => ['flush', 0, 2],
+            'a refused flush after rows' => ['flush', 3, 2],
         ];
     }
 
     #[DataProvider('refusingStreams')]
-    public function test_a_stream_that_gives_way_midway_throws_rather_than_counting_the_file_whole(string $mode, int $members): void
+    public function test_a_stream_that_gives_way_midway_throws_rather_than_counting_the_file_whole(string $mode, int $members, int $whole): void
     {
         Member::factory()->count($members)->create();
         $stream = new class
@@ -242,6 +247,8 @@ class MemberCsvExportTest extends TestCase
             public $context;
 
             public static string $mode = '';
+
+            public static int $whole = 0;
 
             public static int $writes = 0;
 
@@ -253,12 +260,12 @@ class MemberCsvExportTest extends TestCase
             public function stream_write(string $data): int
             {
                 $write = ++self::$writes;
-                if ($write <= 2 || self::$mode === 'flush') {
+                if ($write <= self::$whole || self::$mode === 'flush') {
                     return strlen($data);
                 }
 
                 // PHP retries a partial write, so "in part" means one byte and then nothing.
-                return self::$mode === 'short' && $write === 3 ? 1 : 0;
+                return self::$mode === 'short' && $write === self::$whole + 1 ? 1 : 0;
             }
 
             public function stream_flush(): bool
@@ -267,6 +274,7 @@ class MemberCsvExportTest extends TestCase
             }
         };
         $stream::$mode = $mode;
+        $stream::$whole = $whole;
         $stream::$writes = 0;
         stream_wrapper_register('refusing', $stream::class);
 
@@ -276,6 +284,32 @@ class MemberCsvExportTest extends TestCase
         } finally {
             stream_wrapper_unregister('refusing');
         }
+    }
+
+    public function test_the_export_lifts_the_execution_time_limit(): void
+    {
+        set_time_limit(5);
+
+        try {
+            $this->export(['scope' => 'all'])->streamedContent();
+            $this->assertSame('0', ini_get('max_execution_time'));
+        } finally {
+            set_time_limit(0);
+        }
+    }
+
+    public function test_the_country_list_is_read_from_the_cache_once_per_request(): void
+    {
+        $reads = 0;
+        Event::listen([CacheHit::class, CacheMissed::class], function (CacheHit|CacheMissed $event) use (&$reads): void {
+            $reads += str_starts_with($event->key, 'country_options.') ? 1 : 0;
+        });
+
+        foreach (range(1, 3) as $_) {
+            app(CountryListService::class)->getName('JP', 'en');
+        }
+
+        $this->assertSame(1, $reads);
     }
 
     public function test_an_export_the_writer_gives_up_on_logs_only_its_start(): void
