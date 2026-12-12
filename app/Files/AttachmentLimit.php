@@ -25,8 +25,13 @@ final class AttachmentLimit
         return self::kilobytes() * 1024;
     }
 
+    public static function statedBytes(): int
+    {
+        return PhpUploadLimit::within(self::bytes());
+    }
+
     public static function label(): string
     {
-        return UploadLimit::labelFor(self::kilobytes());
+        return UploadLimit::labelFor(intdiv(self::statedBytes(), 1024));
     }
 }

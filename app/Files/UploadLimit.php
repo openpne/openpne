@@ -36,10 +36,16 @@ final class UploadLimit
         return self::kilobytes() * 1024;
     }
 
-    /** The cap as shown to a member: whole megabytes when it is one, else kilobytes, so the stated size is never above the enforced one. */
+    /** The cap as a member meets it: the setting, or PHP's own limit where that is smaller. */
+    public static function statedBytes(): int
+    {
+        return PhpUploadLimit::within(self::bytes());
+    }
+
+    /** The stated cap as shown to a member: whole megabytes when it is one, else kilobytes, so the stated size is never above the enforced one. */
     public static function label(): string
     {
-        return self::labelFor(self::kilobytes());
+        return self::labelFor(intdiv(self::statedBytes(), 1024));
     }
 
     public static function labelFor(int $kilobytes): string

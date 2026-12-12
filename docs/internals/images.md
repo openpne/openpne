@@ -169,7 +169,9 @@ format only the sidecar decodes (HEIC, HEIF, AVIF) whose header PHP cannot read 
 sidecar's budget.
 
 PHP's ini limits are not folded into the upload cap, because they belong to the deployment and
-differ between the FPM pool that serves uploads and the CLI that runs tests and commands. Those
+differ between the FPM pool that serves uploads and the CLI that runs tests and commands. What a
+member is told, and what the browser shrinks to or refuses at pick time, is the smaller of the cap
+and the web request's own `upload_max_filesize` (`PhpUploadLimit`); `post_max_size` is not read. Those
 limits, and the reverse proxy's, are prerequisites the operator sets alongside the cap, and the
 shipped `docker/` stack sizes them for the default only. `upload_max_filesize` must be at least the
 cap: above it PHP discards the file before validation runs, and the form reports a failed upload

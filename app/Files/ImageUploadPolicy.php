@@ -16,7 +16,7 @@ final class ImageUploadPolicy
         return [
             'accept' => image_upload_accept(),
             'shrink' => self::shrink(),
-            'attachmentMaxBytes' => AttachmentLimit::bytes(),
+            'attachmentMaxBytes' => AttachmentLimit::statedBytes(),
         ];
     }
 
@@ -36,7 +36,7 @@ final class ImageUploadPolicy
         return [
             'maxEdge' => self::maxEdge(),
             'passthroughBytes' => self::passthroughBytes(),
-            'maxBytes' => UploadLimit::bytes(),
+            'maxBytes' => UploadLimit::statedBytes(),
             'quality' => (float) ((int) config('openpne.images.browser_shrink.jpeg_quality') / 100),
             // An animated WebP is worth sending whole only where the processor keeps its frames.
             'keepsFrames' => $processor->preservesAnimation(),
@@ -54,6 +54,6 @@ final class ImageUploadPolicy
 
     public static function passthroughBytes(): int
     {
-        return min((int) config('openpne.images.browser_shrink.passthrough_kb') * 1024, UploadLimit::bytes());
+        return min((int) config('openpne.images.browser_shrink.passthrough_kb') * 1024, UploadLimit::statedBytes());
     }
 }
