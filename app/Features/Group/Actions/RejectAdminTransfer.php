@@ -17,7 +17,7 @@ class RejectAdminTransfer
     {
         $cleared = Group::whereKey($group->getKey())
             ->where('pending_admin_member_id', $actor->getKey())
-            ->update(['pending_admin_member_id' => null]);
+            ->update(['pending_admin_member_id' => null, 'pending_admin_note' => null]);
 
         if ($cleared === 0) {
             throw new GroupActionException(GroupActionFailure::NoTransferPending);

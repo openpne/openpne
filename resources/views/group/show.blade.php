@@ -41,7 +41,10 @@
                  OpenPNE 3 routed the decision through its confirmation center, so this box is
                  OpenPNE 4-native and keeps its own id; the yes/no shape is the OpenPNE 3 one. --}}
             <x-classic.parts id="community_changeAdminRequest" name="yesNo">
-                <div class="block">{{ __('The administrator of this %community% asks you to take over the administration.') }}</div>
+                <div class="block">
+                    {{ __('The administrator of this %community% asks you to take over the administration.') }}
+                    @include('partials.request-note-text', ['note' => $transferNote])
+                </div>
                 <div class="operation">
                     <ul class="moreInfo button">
                         <li>

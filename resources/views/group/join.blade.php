@@ -16,8 +16,8 @@
                     {{ __('Join :name?', ['name' => $group->name]) }}
                 @endif
             </div>
-            {{-- joinInput.php's firstRow: the form kind's table carries no fields here, only the
-                 preview of what is being joined. --}}
+            {{-- joinInput.php's firstRow previews what is being joined; an approval group adds
+                 opMessagePlugin's optional message field. --}}
             <table>
                 <tr>
                     <th>{{ __('Photo') }}</th>
@@ -27,6 +27,9 @@
                     <th>{{ __('%Community%') }}</th>
                     <td><a href="{{ route('group.show', $group) }}">{{ $group->name }}</a></td>
                 </tr>
+                @if ($group->register_policy === \App\Features\Group\JoinPolicy::Approval)
+                    @include('partials.request-note-field', ['form' => 'community_join'])
+                @endif
             </table>
             <div class="operation">
                 <ul class="moreInfo button">

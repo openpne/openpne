@@ -23,6 +23,7 @@ use App\Http\Requests\Friend\AcceptRequest;
 use App\Http\Requests\Friend\LinkRequest;
 use App\Http\Requests\Friend\RejectRequest;
 use App\Models\Member;
+use App\Support\RequestNote;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -86,7 +87,7 @@ class FriendController extends Controller
                 'sent' => $sent,
             ]),
             self::SURFACE_MODERN => fn () => Inertia::render('friend/requests', [
-                'received' => FriendSerializer::paginator($received),
+                'received' => FriendSerializer::receivedPaginator($received),
                 'sent' => FriendSerializer::paginator($sent),
             ]),
         ]);
@@ -120,8 +121,10 @@ class FriendController extends Controller
 
     public function submitLink(LinkRequest $request, SendFriendRequest $action): RedirectResponse
     {
+        $note = RequestNote::from($request, 'friend_link');
+
         try {
-            $action($this->viewer(), $request->target());
+            $action($this->viewer(), $request->target(), $note);
         } catch (FriendActionException $e) {
             return $this->redirectAfterSubmit('friend.list', error: $this->messageFor($e->reason, $e->retryAfter));
         }

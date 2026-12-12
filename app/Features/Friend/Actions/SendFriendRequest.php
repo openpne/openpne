@@ -15,13 +15,13 @@ use Illuminate\Support\Facades\DB;
 
 class SendFriendRequest
 {
-    public function __invoke(Member $requester, Member $target): void
+    public function __invoke(Member $requester, Member $target, ?string $note = null): void
     {
         if ($requester->is($target)) {
             throw new FriendActionException(FriendActionFailure::SelfFriendship);
         }
 
-        DB::transaction(function () use ($requester, $target) {
+        DB::transaction(function () use ($requester, $target, $note) {
             FriendRequestLock::acquire($requester, $target);
 
             if ($requester->isFriendsWith($target)) {
@@ -45,6 +45,7 @@ class SendFriendRequest
             DB::table('friend_requests')->insert([
                 'requester_id' => $requester->getKey(),
                 'target_id' => $target->getKey(),
+                'note' => $note,
                 'created_at' => now(),
             ]);
 

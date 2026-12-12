@@ -39,4 +39,9 @@ class FriendRequestUpgrade extends UpgradeStep
     {
         return ['member_id_from', 'member_id_to'];
     }
+
+    public function targetDefaults(): array
+    {
+        return ['note'];
+    }
 }

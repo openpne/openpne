@@ -17,6 +17,7 @@
                 @foreach ($received as $requester)
                     <tr>
                         <td class="photo"><a href="{{ route('member.profile.show', $requester) }}"><x-classic.image :file="$requester->avatar?->file" :size="76" :alt="$requester->name" /></a><br /><a href="{{ route('member.profile.show', $requester) }}">{{ $requester->name }}</a></td>
+                        <td>@include('partials.request-note-text', ['note' => $requester->pivot->note])</td>
                         <td>
                             <form method="POST" action="{{ route('friend.accept') }}">
                                 @csrf

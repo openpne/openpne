@@ -18,6 +18,7 @@ use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\Member;
+use App\Support\RequestNote;
 use App\Support\RequestRepeatLimit;
 use App\Support\SurfaceResolver;
 use Closure;
@@ -149,13 +150,14 @@ class GroupMemberManageController extends Controller
             actionRoute: 'group.members.transfer',
             boxKind: 'form',
             boxId: 'communityAdminRequest',
+            noteForm: 'admin_request',
         );
     }
 
     public function transfer(Request $request, RequestAdminTransfer $action): RedirectResponse
     {
         return $this->operate($request, 'manageMembers',
-            fn (Group $c, Member $t) => $action($this->viewer(), $c, $t),
+            fn (Group $c, Member $t) => $action($this->viewer(), $c, $t, RequestNote::from($request, 'admin_request')),
             __('Admin transfer requested.'));
     }
 
@@ -202,7 +204,7 @@ class GroupMemberManageController extends Controller
      * $boxKind / $boxId are the Classic parts kind and id of the OpenPNE 3 input page this confirm
      * replaces, which a site's skin targets.
      */
-    private function confirm(Request $request, string $ability, Closure $targetOk, string $title, string $messageKey, string $submitLabel, string $actionRoute, string $boxKind, string $boxId): View|RedirectResponse
+    private function confirm(Request $request, string $ability, Closure $targetOk, string $title, string $messageKey, string $submitLabel, string $actionRoute, string $boxKind, string $boxId, ?string $noteForm = null): View|RedirectResponse
     {
         $group = $this->groupFrom($request);
         $target = Member::findOrFail($request->integer('member_id'));
@@ -223,6 +225,7 @@ class GroupMemberManageController extends Controller
             'actionUrl' => route($actionRoute, ['group' => $group]),
             'boxKind' => $boxKind,
             'boxId' => $boxId,
+            'noteForm' => $noteForm,
         ]);
     }
 

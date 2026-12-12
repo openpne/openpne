@@ -39,4 +39,9 @@ class GroupJoinRequestUpgrade extends UpgradeStep
     {
         return ['member_id'];
     }
+
+    public function targetDefaults(): array
+    {
+        return ['note'];
+    }
 }

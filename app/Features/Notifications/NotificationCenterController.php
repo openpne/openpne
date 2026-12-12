@@ -15,6 +15,7 @@ use App\Models\Member;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Fetched on the first open rather than with every page, as OpenPNE 3 did. The list answers in HTML
@@ -22,10 +23,21 @@ use Illuminate\Notifications\DatabaseNotification;
  */
 class NotificationCenterController extends Controller
 {
+    /** A request's note is read from the pending request itself, so it never rides in a notification's data. */
     public function panel(ListNotificationCenterRows $rows): Response
     {
+        $viewer = $this->viewer();
+        $list = $rows($viewer);
+        $asking = collect($list)->filter(fn ($row) => $row->awaitingDecision)->pluck('actorId')->filter()->all();
+        $notes = $asking === [] ? [] : DB::table('friend_requests')
+            ->where('target_id', $viewer->getKey())
+            ->whereIn('requester_id', $asking)
+            ->whereNotNull('note')
+            ->pluck('note', 'requester_id')
+            ->all();
+
         return response()
-            ->view('layouts.partials.notification-center-rows', ['rows' => $rows($this->viewer())])
+            ->view('layouts.partials.notification-center-rows', ['rows' => $list, 'notes' => $notes])
             // Somebody else's notifications must never come out of a shared cache.
             ->header('Cache-Control', 'private, no-store');
     }

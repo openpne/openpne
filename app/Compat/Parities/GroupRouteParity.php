@@ -168,6 +168,7 @@ class GroupRouteParity extends RouteParity
             // joinInput.php / joinError.php → group/join.blade.php
             'join' => [
                 new ScreenElement('join confirmation form', L::One, S::Ported, "op_include_form('communityJoining', \$form, body + title)", 'OpenPNE 4 words the question per register policy and adds a Cancel link'),
+                new ScreenElement('optional note field (approval groups)', L::One, S::Ported, "opMessagePlugin's community_join[message] textarea", 'kept on the join request and shown to the admin in the approval queue; no message is sent to the inbox'),
                 new ScreenElement('community preview rows (photo 76×76 + name link)', L::Two, S::Ported, 'joinInput.php firstRow slot'),
                 new ScreenElement('already-joined error page', L::Three, S::Ported, 'joinError.php', 'group/error.blade.php: the error box + the history-back line; Modern still returns to the community'),
             ],
@@ -212,6 +213,7 @@ class GroupRouteParity extends RouteParity
             // changeAdminRequestInput.php → group/member-action.blade.php (form kind)
             'changeAdminRequest' => [
                 new ScreenElement('take-over request form', L::One, S::Ported, "op_include_form('communityAdminRequest', \$form, title)", 'OpenPNE 4 adds the question paragraph OpenPNE 3 left to the title, plus a Cancel link'),
+                new ScreenElement('optional note field', L::One, S::Ported, "opMessagePlugin's admin_request[message] textarea", "kept on the pending transfer and shown on the nominee's banner on the community home; no message is sent to the inbox"),
                 new ScreenElement('nominee preview rows (photo 76×76 + nickname link)', L::Two, S::Ported, 'changeAdminRequestInput.php firstRow slot', 'the confirm form opens with the photo and %nickname% rows, both linking to the profile'),
             ],
         ];

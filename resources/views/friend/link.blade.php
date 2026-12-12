@@ -3,8 +3,8 @@
 @section('title', __('Add %my_friends%'))
 
 @section('content')
-    {{-- OpenPNE 3 linkInput.php: a form parts whose firstRow names the target (photo + %nickname%)
-         and whose FriendLinkForm has no field of its own. --}}
+    {{-- OpenPNE 3 linkInput.php: a form parts whose firstRow names the target (photo + %nickname%),
+         with opMessagePlugin's optional message field. --}}
     <x-classic.parts id="friendLink" name="form" :title="__('Add %my_friends%')">
         <form method="POST" action="{{ route('friend.link') }}">
             @csrf
@@ -18,6 +18,7 @@
                     <th>{{ __('%Nickname%') }}</th>
                     <td><a href="{{ route('member.profile.show', $target) }}">{{ $target->name }}</a></td>
                 </tr>
+                @include('partials.request-note-field', ['form' => 'friend_link'])
             </table>
             <div class="operation">
                 <ul class="moreInfo button">

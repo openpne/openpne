@@ -3,6 +3,7 @@
 namespace App\Features\Group;
 
 use App\Compat\RouteParityRegistry;
+use App\Features\Block\BlockLookup;
 use App\Features\Group\Actions\ApproveMember;
 use App\Features\Group\Actions\CancelGroupJoinRequest;
 use App\Features\Group\Actions\CreateGroup;
@@ -42,11 +43,13 @@ use App\Models\Member;
 use App\Support\ChatPreview;
 use App\Support\Database\SearchCollation;
 use App\Support\Feature;
+use App\Support\RequestNote;
 use App\Support\RequestRepeatLimit;
 use App\Support\SurfaceResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Inertia\Inertia;
@@ -99,9 +102,10 @@ class GroupController extends Controller
         $staff = $found->members()
             ->whereIn('role', [GroupRole::Admin, GroupRole::SubAdmin])
             ->with('member')->orderByDesc('role')->orderBy('id')->get();
+        $transferNote = $isTransferNominee ? $this->transferNote($found, $viewer, $staff->firstWhere('role', GroupRole::Admin)?->member) : null;
 
         return $this->respondWith($request, 'group', [
-            SurfaceResolver::CLASSIC => function () use ($found, $role, $isPending, $isTransferNominee, $sidebarMembers, $staff, $topics, $canPostTopic, $events, $canPostEvent, $canViewTalk) {
+            SurfaceResolver::CLASSIC => function () use ($found, $role, $isPending, $isTransferNominee, $transferNote, $sidebarMembers, $staff, $topics, $canPostTopic, $events, $canPostEvent, $canViewTalk) {
                 $this->markLocalNavGroup($found);
 
                 return view('group.show', [
@@ -110,6 +114,7 @@ class GroupController extends Controller
                     'role' => $role,
                     'isPending' => $isPending,
                     'isTransferNominee' => $isTransferNominee,
+                    'transferNote' => $transferNote,
                     'adminMember' => $staff->firstWhere('role', GroupRole::Admin)?->member,
                     'subAdminMembers' => $staff->where('role', GroupRole::SubAdmin)->pluck('member'),
                     'recentTopics' => $topics,
@@ -119,7 +124,7 @@ class GroupController extends Controller
                     'canViewTalk' => $canViewTalk,
                 ]);
             },
-            SurfaceResolver::MODERN => function () use ($found, $viewer, $role, $isPending, $isTransferNominee, $sidebarMembers, $staff, $topics, $canPostTopic, $events, $canPostEvent, $canViewTalk, $talkPreview, $talkUnreadCount) {
+            SurfaceResolver::MODERN => function () use ($found, $viewer, $role, $isPending, $isTransferNominee, $transferNote, $sidebarMembers, $staff, $topics, $canPostTopic, $events, $canPostEvent, $canViewTalk, $talkPreview, $talkUnreadCount) {
                 $canManage = $role?->canManage() ?? false;
                 $canJoin = $role === null && ! $isPending;
                 $canLeave = $role !== null && $role !== GroupRole::Admin;
@@ -136,6 +141,7 @@ class GroupController extends Controller
                     role: $role,
                     isPending: $isPending,
                     isTransferNominee: $isTransferNominee,
+                    transferNote: $transferNote,
                     canManage: $canManage,
                     canJoin: $canJoin,
                     canLeave: $canLeave,
@@ -364,9 +370,10 @@ class GroupController extends Controller
     public function join(Request $request, JoinGroup $action): RedirectResponse
     {
         $group = $this->groupFrom($request);
+        $note = RequestNote::from($request, 'community_join');
 
         try {
-            $requested = $action($this->viewer(), $group);
+            $requested = $action($this->viewer(), $group, $note);
         } catch (GroupActionException $e) {
             return $this->redirectToShow($group)->with('error', $this->messageFor($e->reason, $e->retryAfter));
         }
@@ -457,23 +464,56 @@ class GroupController extends Controller
         $group = $this->groupFrom($request);
         abort_unless(Gate::allows('manageMembers', $group), 404);
         $applicants = ($this->pendingList)($group);
+        $notes = $this->joinRequestNotes($group, $applicants->getCollection()->modelKeys());
         $feedRows->markTargetsRead((int) $this->viewer()->getKey(), NotificationTarget::groupJoinRequests((int) $group->getKey()));
 
         return $this->respondWith($request, 'group', [
-            SurfaceResolver::CLASSIC => function () use ($group, $applicants) {
+            SurfaceResolver::CLASSIC => function () use ($group, $applicants, $notes) {
                 $this->markLocalNavGroup($group);
 
                 return view('group.pending', [
                     'group' => $group,
                     'applicants' => $applicants,
+                    'notes' => $notes,
                 ]);
             },
             SurfaceResolver::MODERN => fn () => Inertia::render('community/pending', [
                 'group' => GroupSerializer::summary($group),
-                'applicants' => GroupSerializer::applicantPaginator($applicants),
+                'applicants' => GroupSerializer::applicantPaginator($applicants, $notes),
                 'openSections' => GroupPlace::openSections($group, $this->viewer()),
             ]),
         ]);
+    }
+
+    /** Passed to the nominee's own screen only; hidden while the current admin and the nominee have a block between them. */
+    private function transferNote(Group $group, Member $nominee, ?Member $admin): ?string
+    {
+        if ($group->pending_admin_note === null || $admin === null || BlockLookup::hasAnyBlockBetween($admin, $nominee)) {
+            return null;
+        }
+
+        return $group->pending_admin_note;
+    }
+
+    /**
+     * A blocked pair's note stays hidden while the request itself stays answerable.
+     *
+     * @param  list<int>  $memberIds
+     * @return array<int, string>
+     */
+    private function joinRequestNotes(Group $group, array $memberIds): array
+    {
+        if ($memberIds === []) {
+            return [];
+        }
+
+        $query = DB::table('group_join_requests')
+            ->where('group_id', $group->getKey())
+            ->whereIn('member_id', $memberIds)
+            ->whereNotNull('note');
+        BlockLookup::excludeBlockedBetween($query, $this->viewer(), 'group_join_requests.member_id');
+
+        return $query->pluck('note', 'member_id')->all();
     }
 
     public function approve(Request $request, ApproveMember $action): RedirectResponse

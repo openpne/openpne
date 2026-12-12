@@ -306,6 +306,7 @@ class WithdrawMember
                 // A transfer nominating the leaving member dies with the seat.
                 if ((int) $group->pending_admin_member_id === (int) $member->getKey()) {
                     $group->pending_admin_member_id = null;
+                    $group->pending_admin_note = null;
                     $group->save();
                 }
 

@@ -15,6 +15,7 @@
                 @foreach ($applicants as $applicant)
                     <tr>
                         <td class="photo"><a href="{{ route('member.profile.show', $applicant) }}"><x-classic.image :file="$applicant->avatar?->file" :size="76" :alt="$applicant->name" /></a><br /><a href="{{ route('member.profile.show', $applicant) }}">{{ $applicant->name }}</a></td>
+                        <td>@include('partials.request-note-text', ['note' => $notes[$applicant->getKey()] ?? null])</td>
                         <td>
                             <form method="POST" action="{{ route('group.members.approve', ['group' => $group->getKey()]) }}">
                                 @csrf

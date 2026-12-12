@@ -1453,6 +1453,8 @@
     "Settings updated.": "設定を更新しました。",
     "Setup": "セットアップ",
     "Sex": "性別",
+    "Short note": "ひとこと",
+    "Short note (optional)": "ひとこと(任意)",
     "Show": "表示",
     "Show :name": ":nameを表示",
     "Show a part only when a condition holds (==, !=, <, >, and, or).": "条件が成り立つ時だけ表示します（==, !=, <, >, and, or）。",
