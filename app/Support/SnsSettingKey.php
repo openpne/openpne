@@ -226,7 +226,7 @@ enum SnsSettingKey: string
 
     /**
      * The OpenPNE 3 `sns_config.name` this setting upgrades from, or null when there is no single
-     * source column; RegistrationMode is decided from two rows by App\Upgrade\Runner\RegistrationModeSelection.
+     * source column; RegistrationMode is decided by App\Upgrade\Runner\RegistrationModeSelection.
      */
     public function op3SourceName(): ?string
     {

@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * Post-walk pass writing `registration_mode` from the two `sns_config` rows OpenPNE 3 decided
+ * Post-walk pass writing `registration_mode` from the `sns_config` and `plugin` rows OpenPNE 3 decided
  * registration by, which no single-row copy can express. The invite mode is the mail-address
  * login's, so it is read only while OpenPNE 3 offered that login on PC.
  */
@@ -42,9 +42,10 @@ final class RegistrationModeSelection implements Phase
         return "OpenPNE 3 did not offer the mail-address login on PC ({$cause}), so its invite mode is not the one the site used; registration starts as {$mode->value}, the narrower reading. Check it on Settings > Registration settings.";
     }
 
-    public function plan(string $sourcePrefix, ?string $sourceDatabase, RunReport $report): void
+    /** @param  bool  $forceRestart  the real run resets the checkpoint first, so the plan must not honour it */
+    public function plan(string $sourcePrefix, ?string $sourceDatabase, bool $forceRestart, RunReport $report): void
     {
-        if ($this->completed()) {
+        if (! $forceRestart && $this->completed()) {
             $report->line('PLAN would leave registration_mode as it is (set by an earlier run).');
 
             return;
@@ -220,6 +221,6 @@ final class RegistrationModeSelection implements Phase
 
     private static function quote(?string $value): string
     {
-        return $value === null ? 'NULL' : (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+        return $value === null ? 'NULL' : (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
     }
 }

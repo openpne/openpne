@@ -244,7 +244,7 @@ final class UpgradeRunner
                 (new ClassicThemeSelection)->plan($report);
             }
             if ((new RegistrationModeSelection)->checkpointKeys($this->targetTables(), $this->sourceTables()) !== []) {
-                (new RegistrationModeSelection)->plan($options->sourcePrefix, $options->sourceDatabase, $report);
+                (new RegistrationModeSelection)->plan($options->sourcePrefix, $options->sourceDatabase, $options->forceRestart, $report);
             }
             $report->line('PLAN would set surface_mode=classic_default if unset (keep the migrated site on the Classic surface).');
             $report->line('PLAN would set brand_favicon_fallback=none if unset (no browser-tab icon, as in OpenPNE 3).');

@@ -102,7 +102,7 @@ class SnsSettingServiceTest extends TestCase
 
     public function test_registration_mode_has_no_single_op3_source_column(): void
     {
-        // A post-walk pass composes it from two rows; a 1:1 copy of either would bypass that mapping.
+        // A post-walk pass composes it from several source rows; a 1:1 copy of one would bypass that mapping.
         $this->assertNull(SnsSettingKey::RegistrationMode->op3SourceName());
         $this->assertNull(SnsSettingKey::fromOp3SourceName('enable_registration'));
         $this->assertNull(SnsSettingKey::fromOp3SourceName('op_auth_MailAddress_plugin_invite_mode'));

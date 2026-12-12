@@ -81,6 +81,36 @@ class RegistrationModeSelectionTest extends UpgradeSqlTestCase
         $this->assertNull($this->stored());
     }
 
+    public function test_the_runner_skips_the_passes_after_a_failed_step(): void
+    {
+        $this->seedConfig('sns_name', 'Example');
+        $this->seedConfig('op_auth_MailAddress_plugin_invite_mode', '2');
+        DB::unprepared("CREATE TRIGGER refuse_sns_name BEFORE INSERT ON `sns_settings` FOR EACH ROW BEGIN IF NEW.`key` = 'sns_name' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'step refused'; END IF; END");
+
+        try {
+            [$ok, $output] = $this->upgrade(new RunOptions);
+        } finally {
+            DB::unprepared('DROP TRIGGER IF EXISTS refuse_sns_name');
+        }
+
+        $this->assertFalse($ok, $output);
+        $this->assertNull($this->stored());
+        $this->assertStringNotContainsString('registration_mode_selection', $output);
+    }
+
+    public function test_the_runner_force_restart_dry_run_plans_over_a_completed_checkpoint(): void
+    {
+        $this->seedConfig('op_auth_MailAddress_plugin_invite_mode', '2');
+        $this->assertTrue($this->runPass());
+        DB::table('sns_settings')->where('key', 'registration_mode')->update(['value' => 'closed']);
+
+        [$ok, $output] = $this->upgrade(new RunOptions(dryRun: true, forceRestart: true));
+
+        $this->assertTrue($ok, $output);
+        $this->assertStringContainsString('PLAN would set registration_mode=open from', $output);
+        $this->assertSame('closed', $this->stored());
+    }
+
     public function test_a_name_differing_only_in_case_or_a_trailing_space_is_ignored(): void
     {
         // utf8mb3_unicode_ci returns these rows for the exact names; OpenPNE 3 looked them up in PHP arrays.
@@ -120,6 +150,7 @@ class RegistrationModeSelectionTest extends UpgradeSqlTestCase
         $this->assertTrue($this->runPass());
 
         $this->assertSame('admin_only', $this->stored());
+        $this->assertStringContainsString('op_auth_MailAddress_plugin_invite_mode: "2", op_auth_MailAddress_plugin_enable_pc: "0")', implode("\n", $this->out));
         $this->assertContains('WARN '.RegistrationModeSelection::W_UNREADABLE.': '.RegistrationModeSelection::mailLoginOffMessage('op_auth_MailAddress_plugin_enable_pc: "0"', RegistrationMode::AdminOnly), $this->out);
     }
 
@@ -166,7 +197,7 @@ class RegistrationModeSelectionTest extends UpgradeSqlTestCase
         $this->seedConfig('op_auth_MailAddress_plugin_invite_mode', '2');
         $this->seedConfig('enable_registration', 'x');
 
-        (new RegistrationModeSelection)->plan('', null, $this->collector());
+        (new RegistrationModeSelection)->plan('', null, false, $this->collector());
 
         $this->assertContains("PLAN would set registration_mode=closed from OpenPNE 3's enable_registration: \"x\", op_auth_MailAddress_plugin_invite_mode: \"2\".", $this->out);
         $this->assertContains('WARN '.RegistrationModeSelection::W_UNREADABLE.': '.RegistrationModeSelection::unreadableMessage('enable_registration', 'x', RegistrationMode::Closed), $this->out);
@@ -175,7 +206,7 @@ class RegistrationModeSelectionTest extends UpgradeSqlTestCase
 
         $this->assertTrue($this->runPass());
         $this->out = [];
-        (new RegistrationModeSelection)->plan('', null, $this->collector());
+        (new RegistrationModeSelection)->plan('', null, false, $this->collector());
         $this->assertSame(['PLAN would leave registration_mode as it is (set by an earlier run).'], $this->out);
     }
 
