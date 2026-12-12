@@ -123,6 +123,9 @@ enum SnsSettingKey: string
      */
     case FeatureMcpEnabled = 'feature_mcp_enabled';
 
+    /** Upgrades from opLikePlugin's `plugin.is_enabled` through App\Upgrade\Steps\PluginFeatureUpgrade. */
+    case FeatureReactionsEnabled = 'feature_reactions_enabled';
+
     /**
      * Off by default: it makes the server request URLs written in bodies, private bodies as well as
      * open ones (docs/internals/link-cards.md, "The setting").
@@ -209,7 +212,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled => SettingGroup::Features,
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled => SettingGroup::Features,
             self::LinkCardEnabled => SettingGroup::LinkCard,
             self::AiAccountsEnabled, self::AiAccountLimit => SettingGroup::Ai,
             self::BrandColor, self::BrandLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback => SettingGroup::Branding,
@@ -274,7 +277,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled => null,
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled => null,
             self::AiAccountsEnabled, self::AiAccountLimit => null,
             self::BrandColor, self::BrandLogoFile, self::BrandFaviconFile => null,
             // Not a copied value: the upgrade stamps `none` for a migrated site (App\Upgrade\Runner\UpgradeRunner).
@@ -414,7 +417,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled => true,
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled => true,
             // Unbranded until an administrator sets it: the Modern shell keeps its built-in color and
             // both surfaces show the generated icon.
             self::BrandColor, self::BrandLogoFile, self::BrandFaviconFile => '',
@@ -453,6 +456,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
+            self::FeatureReactionsEnabled,
             self::LinkCardEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost,
             self::AiAccountsEnabled, self::ImageUploadBrowserShrink => (bool) $value,
@@ -479,6 +483,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
+            self::FeatureReactionsEnabled,
             self::LinkCardEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost,
             self::AiAccountsEnabled, self::ImageUploadBrowserShrink => $value ? '1' : '0',
@@ -532,7 +537,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled => $value !== '0',
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled => $value !== '0',
             // The same direction: the shrink is on unless an operator turned it off.
             self::ImageUploadBrowserShrink => $value !== '0',
             // The value is a path segment: a package not on disk, or a name outside OpenPNE 3's rule, reads as the default skin.
@@ -590,6 +595,7 @@ enum SnsSettingKey: string
             self::FeatureGroupTalkEnabled => __('Talk'),
             self::FeatureFriendEnabled => __('%Friend%'),
             self::FeatureMcpEnabled => __('MCP server'),
+            self::FeatureReactionsEnabled => __('Reactions'),
             self::BrandColor => __('Brand color'),
             self::BrandLogoFile => __('Logo'),
             self::BrandFaviconFile => __('Favicon'),
@@ -627,6 +633,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
+            self::FeatureReactionsEnabled,
             self::BrandColor, self::BrandLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback,
             self::LoginMessage, self::UserAgreement, self::PrivacyPolicy, self::HomeNotice,
             self::GroupTalkNotifyDefault, self::GroupTopicCommentReply, self::GroupEventCommentReply,

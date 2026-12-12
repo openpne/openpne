@@ -11,6 +11,7 @@ use App\Features\Home\Queries\TalkBurstCandidates;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Support\Feature;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -157,5 +158,27 @@ class TalkBurstCandidatesTest extends TestCase
         $items = app(TalkBurstCandidates::class)($window, 10);
 
         $this->assertSame([$talkative->getKey(), $reacted->getKey(), $pair->getKey(), $alone->getKey()], $this->ids($items));
+    }
+
+    public function test_reactions_score_nothing_while_the_unit_is_off(): void
+    {
+        $window = $this->window();
+        $member = Member::factory()->create();
+        // On, the reacted room's 1 + 1 + 3 outranks the pair's 2 + 2; off, the pair leads.
+        $reacted = Group::factory()->create();
+        $once = $this->said($reacted, $member, $window->end->subHours(5));
+        foreach (Member::factory()->count(3)->create() as $reader) {
+            $this->reacted($once, $reader);
+        }
+        $pair = Group::factory()->create();
+        $this->said($pair, Member::factory()->create(), $window->end->subHours(6));
+        $this->said($pair, Member::factory()->create(), $window->end->subHours(6));
+        $this->assertSame([$reacted->getKey(), $pair->getKey()], $this->ids(app(TalkBurstCandidates::class)($window, 10)));
+
+        $this->setSnsSetting(Feature::Reactions->settingKey(), false);
+        $items = app(TalkBurstCandidates::class)($window, 10);
+
+        $this->assertSame([$pair->getKey(), $reacted->getKey()], $this->ids($items));
+        $this->assertSame(0, $items->firstWhere('sourceId', $reacted->getKey())->stats['reactions']);
     }
 }

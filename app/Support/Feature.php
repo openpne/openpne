@@ -31,6 +31,9 @@ enum Feature: string
     /** The MCP endpoint — not a screen, so it owns no route name and no navigation. */
     case Mcp = 'mcp';
 
+    /** Owns no route name: each surface's reaction routes carry this gate beside their owner's. */
+    case Reactions = 'reactions';
+
     /** The `sns_settings` key holding this unit's flag. */
     public function settingKey(): SnsSettingKey
     {
@@ -44,6 +47,7 @@ enum Feature: string
             self::GroupTalk => SnsSettingKey::FeatureGroupTalkEnabled,
             self::Friend => SnsSettingKey::FeatureFriendEnabled,
             self::Mcp => SnsSettingKey::FeatureMcpEnabled,
+            self::Reactions => SnsSettingKey::FeatureReactionsEnabled,
         };
     }
 
@@ -109,6 +113,7 @@ enum Feature: string
             // The `/mcp` routes come from the package unnamed and carry the gate by hand (routes/ai.php);
             // the named ones are the OAuth sign-in surface.
             self::Mcp => ['passport.', 'mcp.oauth.'],
+            self::Reactions => [],
         };
     }
 

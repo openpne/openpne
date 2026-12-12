@@ -27,6 +27,7 @@ const allOn: Record<FeatureKey, boolean> = {
     groupTalk: true,
     friend: true,
     mcp: true,
+    reactions: true,
 };
 
 const hrefs = (enabled: Record<FeatureKey, boolean>) => visibleNavSections(enabled, 'issue').map((section) => section.href);

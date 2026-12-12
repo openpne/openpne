@@ -5,6 +5,7 @@ namespace Tests\Feature\GroupTalk;
 use App\Features\GroupTalk\Queries\GroupTalkMessages;
 use App\Models\Group;
 use App\Models\Member;
+use App\Support\Feature;
 use Illuminate\Testing\TestResponse;
 
 class TalkReactionPollTest extends TalkReactionTestCase
@@ -146,6 +147,34 @@ class TalkReactionPollTest extends TalkReactionTestCase
         $this->actingAs($this->memberOf($group))
             ->get("/groups/{$group->getKey()}/talk")
             ->assertInertia(fn ($page) => $page->where('reactionVocabulary.0', $this->emoji(0)));
+    }
+
+    public function test_switched_off_neither_the_page_nor_a_poll_carries_the_version_or_touched_rows(): void
+    {
+        $group = $this->group();
+        $message = $this->message($group);
+        $member = $this->memberOf($group);
+        $this->react($member, $group, $message)->assertOk();
+        $this->assertGreaterThan(0, $this->seq($group));
+
+        $this->setSnsSetting(Feature::Reactions->settingKey(), false);
+
+        $this->actingAs($member)->get("/groups/{$group->getKey()}/talk")
+            ->assertInertia(fn ($page) => $page
+                ->missing('reactionsVersion')
+                ->where('reactionVocabulary', [])
+                ->where('page.messages.0.reactions', [])
+                ->etc());
+        $body = $this->poll($member, $group, 0)->assertOk()->json();
+        $this->assertArrayNotHasKey('touched', $body);
+        $this->assertArrayNotHasKey('reactionsVersion', $body);
+        $this->assertSame([], $body['messages'][0]['reactions']);
+
+        // Back on, the page hands out the version again and a poll from it reads deltas as before.
+        $this->setSnsSetting(Feature::Reactions->settingKey(), true);
+        $this->actingAs($member)->get("/groups/{$group->getKey()}/talk")
+            ->assertInertia(fn ($page) => $page->where('reactionsVersion', $this->seq($group))->etc());
+        $this->assertSame([$message->getKey()], array_column($this->poll($member, $group, 0)->json('touched'), 'id'));
     }
 
     public function test_reacting_moves_no_unread_count(): void

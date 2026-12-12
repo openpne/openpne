@@ -40,8 +40,8 @@ export interface ChatStreamEndpoints {
 
 /** Optional: without reactions the poll asks what it always asked and `react` refuses. */
 export interface ChatReactions {
-    /** The conversation's reaction version at render — where the poll starts reading changes from. */
-    initialVersion: number;
+    /** The conversation's reaction version at render — where the poll starts reading changes from; absent, it reads none. */
+    initialVersion?: number;
     add: (messageId: number) => string;
     remove: (messageId: number) => string;
 }

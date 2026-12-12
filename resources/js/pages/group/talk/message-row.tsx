@@ -184,10 +184,12 @@ export function TalkMessageRow({
     const author = message.author;
     const hasBody = message.body.trim() !== '';
     const row = useRef<HTMLLIElement>(null);
+    // An empty vocabulary is reactions switched off: no way to add, wherever the row offers one.
+    const canReact = reactions.canReact && reactions.vocabulary.length > 0;
     const pressOpens = rowSheetOpens({
         body: message.body,
         chips: reactions.chips,
-        canReact: reactions.canReact,
+        canReact,
         onShowReactors: reactions.onShowReactors,
         onReply: canReply ? () => {} : undefined,
         onDelete: message.canDelete ? () => {} : undefined,
@@ -209,7 +211,7 @@ export function TalkMessageRow({
             <FileChips files={message.files} className="mt-2" />
             <ReactionChips
                 chips={reactions.chips}
-                onToggle={reactions.canReact ? reactions.onToggle : undefined}
+                onToggle={canReact ? reactions.onToggle : undefined}
                 onShowReactors={reactions.onShowReactors}
                 reactorsUrl={reactions.reactorsUrl}
             />
@@ -218,9 +220,9 @@ export function TalkMessageRow({
 
     // canCopyLink puts the bar on rows whose reader has no other power — an Everyone room's
     // non-member — deliberately: an address is takeable by anyone who may read the message.
-    const actions = (reactions.canReact || canReply || message.canDelete || canCopyLink()) && (
+    const actions = (canReact || canReply || message.canDelete || canCopyLink()) && (
         <div className={REVEAL_BAR}>
-            {reactions.canReact && (
+            {canReact && (
                 <>
                     {/* Gone entirely on coarse pointers rather than invisible: a screen reader would
                         otherwise hear each one beside the same emoji's chip, two same-named toggles

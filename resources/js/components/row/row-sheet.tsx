@@ -108,7 +108,7 @@ export function RowSheet({ body, author, createdAt, images, files, chips, vocabu
 
     return (
         <ActionSheet open openedByPress onOpenChange={(next) => !next && onClose()} title={title ?? t('Post actions')} subject={subject} scrim="light" returnFocusTo={{ current: returnFocusTo }}>
-            {canReact && (
+            {canReact && vocabulary.length > 0 && (
                 // Four to a row rather than wrapping: a set meant to be scanned should not
                 // change shape with its own length.
                 <div className="grid grid-cols-4 justify-items-center gap-y-2 pb-2">

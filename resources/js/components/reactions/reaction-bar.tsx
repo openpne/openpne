@@ -63,9 +63,12 @@ export function ReactionChips({
     /** Absent for a reader the names are not offered to. */
     onShowReactors?: (emoji?: string) => void;
     reactorsUrl?: string;
-    /** Given, the add button closes the row and the row is drawn even with no chips. */
+    /** Given with a vocabulary, the add button closes the row and the row is drawn even with no chips. */
     add?: { vocabulary: string[]; onPick: (emoji: string, mine: boolean) => void };
 }) {
+    if (add !== undefined && add.vocabulary.length === 0) {
+        add = undefined;
+    }
     if (chips.length === 0 && add === undefined) {
         return null;
     }
@@ -274,6 +277,10 @@ export function ReactionAdd({
     // Each row's picker holds its own: pressing another row's button is an outside press to this one,
     // so one is open at a time without the page closing it from outside.
     const [open, setOpen] = useState(false);
+    // An empty set is reactions switched off: nothing to add.
+    if (vocabulary.length === 0) {
+        return null;
+    }
 
     return (
         <Popover open={open} onOpenChange={setOpen}>

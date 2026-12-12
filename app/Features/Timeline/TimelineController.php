@@ -63,7 +63,7 @@ class TimelineController extends Controller
             SurfaceResolver::MODERN => fn () => Inertia::render('timeline/index', [
                 'viewerId' => $viewer->getKey(),
                 'posts' => $this->stream($page, $before, $viewer, $reactions),
-                'reactionVocabulary' => ReactionVocabulary::all(),
+                'reactionVocabulary' => ReactionVocabulary::offered(),
                 'streamGeneration' => StreamProps::generation(),
                 'headUrl' => $before === null ? null : route('timeline.index'),
                 'canPost' => TimelinePosting::enabled(),
@@ -98,7 +98,7 @@ class TimelineController extends Controller
                     'canPost' => TimelinePosting::enabled(),
                     'viewerId' => $viewer->getKey(),
                     'posts' => $this->stream($page, $before, $viewer, $reactions),
-                    'reactionVocabulary' => ReactionVocabulary::all(),
+                    'reactionVocabulary' => ReactionVocabulary::offered(),
                     'streamGeneration' => StreamProps::generation(),
                     'headUrl' => $before === null ? null : route('timeline.member', ['member' => $owner]),
                 ]);
@@ -132,7 +132,7 @@ class TimelineController extends Controller
                 'viewerId' => $viewer->getKey(),
                 'tag' => $normalized,
                 'posts' => $this->stream($page, $before, $viewer, $reactions),
-                'reactionVocabulary' => ReactionVocabulary::all(),
+                'reactionVocabulary' => ReactionVocabulary::offered(),
                 'streamGeneration' => StreamProps::generation(),
                 'headUrl' => $before === null ? null : route('timeline.tag', ['tag' => $normalized]),
             ]),
@@ -184,7 +184,7 @@ class TimelineController extends Controller
                     'replies' => array_map(fn (TimelinePost $reply): array => TimelinePostSerializer::entry($reply, $viewer, $chips[$reply->getKey()] ?? []), $post->replies->all()),
                     'viewerId' => $viewer->getKey(),
                     'canPost' => TimelinePosting::enabled(),
-                    'reactionVocabulary' => ReactionVocabulary::all(),
+                    'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
                 ]);
             },

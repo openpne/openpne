@@ -2,6 +2,8 @@
 
 namespace App\Features\Reactions;
 
+use App\Support\Feature;
+
 /**
  * Every entry is Unicode 6.1 (2012) or older: the bytes are stored and the glyph is the reader's own
  * font, so anything newer arrives as tofu on a device that stopped receiving font updates. The only
@@ -25,5 +27,16 @@ final class ReactionVocabulary
             "\u{1F389}",        // party popper
             "\u{2705}",         // check mark button
         ];
+    }
+
+    /**
+     * What a page offers to add: empty while the reactions unit is off, which every surface reads as
+     * "draw no add control". The request rule keeps all(), since the gate closes the write routes.
+     *
+     * @return list<string>
+     */
+    public static function offered(): array
+    {
+        return Feature::Reactions->enabled() ? self::all() : [];
     }
 }

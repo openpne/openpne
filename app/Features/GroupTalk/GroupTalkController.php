@@ -27,6 +27,7 @@ use App\LinkCard\LinkCardSync;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Support\Feature;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -106,7 +107,6 @@ class GroupTalkController extends Controller
 
     private function modernScreen(Group $group, Member $viewer, GroupTalkPermissions $permissions, ?GroupMessage $anchor, GroupTalkMessages $query, TalkUnreadSnapshot $unread, ReactionAggregates $reactions, TalkAbsenceDigest $digest, ReplyReferences $replies, LinkCardSync $linkCards): InertiaResponse
     {
-        $reactionsVersion = TalkReactionVersion::of($group);
         $page = $anchor === null ? $query->latest($group) : $query->around($group, GroupTalkCursor::of($anchor));
         // Talk has no detail page, so its reads are where a card is asked for, and only for the rows
         // they render (docs/internals/link-cards.md, "The conversation page is talk's detail page").
@@ -124,11 +124,15 @@ class GroupTalkController extends Controller
             // Fixed at render time: the divider names the line the reader opened on, while the
             // shared `unread` badge prop goes on tracking the live count.
             'talkUnreadSnapshot' => GroupMessageSerializer::unreadSnapshot($snapshot),
-            'reactionsVersion' => $reactionsVersion,
             // The set travels with the page so that nothing in the bundle holds a copy of it.
-            'reactionVocabulary' => ReactionVocabulary::all(),
+            'reactionVocabulary' => ReactionVocabulary::offered(),
             'openSections' => GroupPlace::openSections($group, $viewer),
         ];
+
+        // Absent while reactions are off, so the client never asks for reaction deltas.
+        if (Feature::Reactions->enabled()) {
+            $props['reactionsVersion'] = TalkReactionVersion::of($group);
+        }
 
         // Absent rather than null below the threshold, where no digest query runs at all.
         $absence = $digest($group, $viewer, $snapshot);
@@ -193,7 +197,8 @@ class GroupTalkController extends Controller
         $context = GroupTalkCursor::tryParse($request->query('context'));
         $after = GroupTalkCursor::tryParse($request->query('after'));
         $before = GroupTalkCursor::tryParse($request->query('before'));
-        $reactionsAfter = $this->reactionsAfter($request->query('reactionsAfter'));
+        // With reactions off no watermark is honoured, so no touched rows and no version go back.
+        $reactionsAfter = Feature::Reactions->enabled() ? $this->reactionsAfter($request->query('reactionsAfter')) : null;
 
         $snapshot = $reactionsAfter === null ? null : TalkReactionVersion::of($group);
 

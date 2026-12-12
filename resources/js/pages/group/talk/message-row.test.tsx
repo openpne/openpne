@@ -157,6 +157,26 @@ test.each([false, true])('a row (grouped: %s) offers reacting, replying and dele
     expect(screen.getByRole('button', { name: 'Delete message' })).toBeTruthy();
 });
 
+test('an empty vocabulary (reactions switched off) takes the reaction controls out of a row its reader may post in', () => {
+    renderWithProviders(
+        <ul>
+            <TalkMessageRow
+                message={message}
+                onDelete={vi.fn()}
+                onOpenActions={vi.fn()}
+                onReply={vi.fn()}
+                onJumpToReply={vi.fn()}
+                canReply={true}
+                reactions={{ chips: [], vocabulary: [], canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
+            />
+        </ul>,
+    );
+
+    expect(screen.queryByRole('button', { name: '👍' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add a reaction' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reply' })).toBeTruthy();
+});
+
 test('a reply draws its reference above the row: the parent author, the excerpt, and a live jump', () => {
     const onJumpToReply = vi.fn();
     renderRow({ inReplyTo: liveReply }, { onJumpToReply });

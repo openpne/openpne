@@ -22,7 +22,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('read-talk-messages')]
 #[Title('Read talk messages')]
-#[Description('One page of a group talk room, oldest message first. Read the newest page, then walk back with mode=before or forward with mode=after, handing back a cursor the previous page returned. Each message carries its reactions: every emoji on it, how many members hold it, and whether you are one of them. A reaction moves no cursor, so read the page again to see new ones.')]
+#[Description('One page of a group talk room, oldest message first. Read the newest page, then walk back with mode=before or forward with mode=after, handing back a cursor the previous page returned. Each message carries its reactions: every emoji on it, how many members hold it, and whether you are one of them (always none while the site has reactions switched off). A reaction moves no cursor, so read the page again to see new ones.')]
 #[IsReadOnly]
 class ReadTalkMessagesTool extends TalkTool
 {

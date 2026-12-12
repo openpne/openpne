@@ -49,9 +49,9 @@ interface TalkProps extends PageProps {
     unreadDigest?: TalkUnreadDigest;
     /**
      * Where the poll starts reading reaction changes from
-     * (docs/internals/group-talk.md, "The version is the second watermark").
+     * (docs/internals/group-talk.md, "The version is the second watermark"); absent while reactions are off.
      */
-    reactionsVersion: number;
+    reactionsVersion?: number;
     /** The one set the site offers (docs/internals/reactions.md, "The vocabulary"). */
     reactionVocabulary: string[];
 }

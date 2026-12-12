@@ -133,7 +133,7 @@ class GroupEventController extends Controller
                     'event' => GroupEventSerializer::detail($found, $viewer, $reactions->of($viewer, $found)),
                     'thread' => GroupEventSerializer::thread($thread, $viewer, $reactions($viewer, GroupEventComment::class, $thread->comments->modelKeys())),
                     'canComment' => GroupEventAccess::canComment($found, $viewer),
-                    'reactionVocabulary' => ReactionVocabulary::all(),
+                    'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
                     'canEdit' => GroupEventAccess::canEditEvent($found, $viewer),
                     'canDelete' => GroupEventAccess::canDeleteEvent($found, $viewer),
