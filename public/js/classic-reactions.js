@@ -58,7 +58,15 @@
         });
     }
 
+    // By key, not by box: a fragment can swap in a fresh box for the same item mid-request.
+    var pendingKeys = {};
+
     function setPending(key, pending) {
+        if (pending) {
+            pendingKeys[key] = true;
+        } else {
+            delete pendingKeys[key];
+        }
         boxesOf(key).forEach(function (box) {
             if (pending) {
                 box.setAttribute(PENDING, '');
@@ -169,11 +177,11 @@
         if (picker) {
             closePicker(picker, true);
         }
-        if (box.hasAttribute(PENDING)) {
+        var key = box.getAttribute('data-reactions');
+        if (pendingKeys[key]) {
             return;
         }
 
-        var key = box.getAttribute('data-reactions');
         var emoji = submitter.value;
         var body = new FormData(form);
         body.delete('respond');
@@ -194,6 +202,7 @@
                 var chips = payload.reactions || [];
                 boxesOf(key).forEach(function (each) {
                     redraw(each, chips);
+                    each.dispatchEvent(new Event('classic-reactions:changed', { bubbles: true }));
                 });
                 if (!picker) {
                     refocus(box, emoji);
@@ -217,12 +226,28 @@
         return bottom;
     }
 
+    // A page that scrolls sideways reaches past the viewport, so only a clipping ancestor cuts there.
+    function clipSides(element) {
+        var root = document.documentElement;
+        var scrolls = root.scrollWidth > root.clientWidth;
+        var sides = { left: scrolls ? -Infinity : 0, right: scrolls ? Infinity : root.clientWidth };
+        for (var node = element.parentElement; node; node = node.parentElement) {
+            if (window.getComputedStyle(node).overflowX !== 'visible') {
+                var box = node.getBoundingClientRect();
+                sides.left = Math.max(sides.left, box.left);
+                sides.right = Math.min(sides.right, box.right);
+            }
+        }
+
+        return sides;
+    }
+
     document.addEventListener('toggle', function (event) {
         var details = event.target;
         if (!details.classList || !details.classList.contains('reactionAdd')) {
             return;
         }
-        details.classList.remove('reactionAddUp');
+        details.classList.remove('reactionAddUp', 'reactionAddLeft');
         if (!details.open) {
             return;
         }
@@ -232,8 +257,13 @@
             }
         });
         var picker = details.querySelector('.reactionPicker');
-        if (picker.getBoundingClientRect().bottom > clipBottom(details)) {
+        var rect = picker.getBoundingClientRect();
+        if (rect.bottom > clipBottom(details)) {
             details.classList.add('reactionAddUp');
+        }
+        var sides = clipSides(details);
+        if (rect.right > sides.right && details.getBoundingClientRect().right - rect.width >= sides.left) {
+            details.classList.add('reactionAddLeft');
         }
     }, true);
 

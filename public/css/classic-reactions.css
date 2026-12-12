@@ -14,6 +14,11 @@ td:has(> .like) {
     overflow: visible;
 }
 
+.timeline-post:has(.like) {
+    display: flow-root;
+    overflow: visible;
+}
+
 .like form,
 .like > .reactionChips {
     display: flex;
@@ -110,6 +115,11 @@ td:has(> .like) {
 .like .reactionAdd.reactionAddUp .reactionPicker {
     top: auto;
     bottom: 30px;
+}
+
+.like .reactionAdd.reactionAddLeft .reactionPicker {
+    right: 0;
+    left: auto;
 }
 
 .like .reactionPicker button {

@@ -2,6 +2,7 @@
 
 namespace App\View\Components\Gadget;
 
+use App\Features\Timeline\Queries\ClassicRowReactions;
 use App\Features\Timeline\Queries\MemberTimeline;
 use App\Features\Timeline\Queries\RecentReplies;
 use App\Features\Timeline\Queries\RowsPage;
@@ -21,6 +22,7 @@ class TimelineProfile extends TimelineBox
     public function __construct(
         MemberTimeline $query,
         RecentReplies $recentReplies,
+        ClassicRowReactions $rowReactions,
         public ?Member $subject = null,
         public array $config = [],
         public ?string $partId = null,
@@ -31,7 +33,7 @@ class TimelineProfile extends TimelineBox
         if ($viewer !== null && $subject !== null) {
             $this->keep($query($viewer, $subject, null, self::LIMIT));
         }
-        $this->attachInlineReplies($recentReplies);
+        $this->attachInlineReplies($recentReplies, $rowReactions);
     }
 
     public function render(): View

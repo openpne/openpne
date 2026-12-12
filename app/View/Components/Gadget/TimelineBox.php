@@ -2,8 +2,10 @@
 
 namespace App\View\Components\Gadget;
 
+use App\Features\Timeline\Queries\ClassicRowReactions;
 use App\Features\Timeline\Queries\RecentReplies;
 use App\Features\Timeline\Queries\RowsPage;
+use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Support\Stream\StreamPage;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -22,6 +24,12 @@ abstract class TimelineBox extends Component
     /** The load-more cursor, null when the rows end here. */
     public ?string $olderCursor = null;
 
+    /** @var array<int, list<array{emoji: string, count: int, mine: bool}>> */
+    public array $timelineReactions = [];
+
+    /** @var list<string> */
+    public array $reactionVocabulary = [];
+
     /** @param array<string, mixed> $config */
     protected static function limit(array $config): int
     {
@@ -36,14 +44,16 @@ abstract class TimelineBox extends Component
     }
 
     /**
-     * Give the rows their inline reply layer, as the timeline screens do — the gadgets render the
-     * same partial. Skipped when there are no rows: the empty case is a plain `collect()`, which is
-     * not the Eloquent collection an eager load runs on.
+     * The gadgets render the screens' `_post` partial, so they load what it reads. The reply load is
+     * skipped when there are no rows: the empty case is a plain `collect()`, not an Eloquent collection.
      */
-    protected function attachInlineReplies(RecentReplies $recentReplies): void
+    protected function attachInlineReplies(RecentReplies $recentReplies, ClassicRowReactions $rowReactions): void
     {
         if ($this->posts instanceof EloquentCollection) {
             $recentReplies($this->posts);
         }
+        /** @var Member|null $viewer */
+        $viewer = auth()->user();
+        ['timelineReactions' => $this->timelineReactions, 'reactionVocabulary' => $this->reactionVocabulary] = $rowReactions($viewer, $this->posts);
     }
 }

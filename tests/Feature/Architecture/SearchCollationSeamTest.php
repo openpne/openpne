@@ -75,6 +75,11 @@ class SearchCollationSeamTest extends TestCase
             'like / cancel like' => 'prose in a parity element',
             'rather than the like alone' => 'prose in a parity note',
         ],
+        'app/Compat/Parities/TimelineRouteParity.php' => [
+            'opLikePlugin' => 'the OpenPNE 3 plugin a parity source names',
+            'like / cancel like' => 'prose in a parity element',
+            'rather than the like alone' => 'prose in a parity note',
+        ],
         'app/Compat/Parities/GroupTopicRouteParity.php' => [
             'opLikePlugin' => 'the OpenPNE 3 plugin a parity source names',
             'like / cancel like' => 'prose in a parity element',
