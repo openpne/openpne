@@ -68,12 +68,14 @@ route it gates, and each request it lets through starts the period again.
   ([security.md](security.md), "Grants"), even in a session saved back by a request still running at
   the logout. A revoke followed by a grant, or a new password, voids it; a passkey proof given for the entry but
   not yet spent is voided by any grant or revoke, or a new password.
-- **A fresh proof for two actions.** Making an administrator and removing a member's two-factor
-  authentication leave a way in that outlives the session, and are rare, so they also need the
+- **A fresh proof for three actions.** Making an administrator and removing a member's two-factor
+  authentication leave a way in that outlives the session, and exporting the member list carries
+  every address and profile value off the site; all three are rare, so they also need the
   mark's `proven_at` to be within 15 minutes (`AdminEntry::provenRecently()`). Only a stamp sets `proven_at`; the
   requests that keep the mark alive do not move it, and a mark stamped before it existed has none.
   `FreshAdminEntry` checks it when the action opens and again when it runs, since a modal can stay
-  open past the window. A stale proof changes nothing and moves the window to the entry with
+  open past the window; the export runs as a plain POST that streams the file, so its controller
+  makes the second check. A stale proof changes nothing and moves the window to the entry with
   `?again`, which shows the form over a live mark, and from there back to the page. The
   administrator chooses the action again; carrying it over would skip its confirmation.
 - **A lapsed mark** sends a GET page visit or a Livewire update to the entry screen; Livewire

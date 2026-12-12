@@ -1,0 +1,300 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Filament;
+
+use App\Auth\AdminEntry;
+use App\Features\Member\Export\MemberCsv;
+use App\Filament\Resources\Members\Pages\ListMembers;
+use App\Models\Member;
+use App\Models\MemberProfile;
+use App\Models\Profile;
+use App\Models\ProfileOption;
+use App\Support\Visibility;
+use Filament\Actions\Testing\TestAction;
+use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
+use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\CapturesSecurityLog;
+use Tests\TestCase;
+
+class MemberCsvExportTest extends TestCase
+{
+    use CapturesSecurityLog;
+    use RefreshDatabase;
+
+    private Member $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Filament::setCurrentPanel('admin');
+        $this->admin = $this->createAdmin();
+        // The entry mark's proof time is read to the second.
+        $this->freezeSecond();
+        $this->actingAsAdmin($this->admin);
+        $this->captureSecurityLog();
+    }
+
+    public function test_everyone_comes_out_once_in_id_order_with_the_list_columns(): void
+    {
+        $members = Member::factory()->count(3)->create();
+
+        $response = $this->export(['scope' => 'all'])->assertOk();
+
+        $this->assertStringStartsWith('text/csv', (string) $response->headers->get('Content-Type'));
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+        $this->assertStringStartsWith('attachment; filename=members-', (string) $response->headers->get('Content-Disposition'));
+        $body = $response->streamedContent();
+        $this->assertStringStartsWith("\u{FEFF}", $body);
+
+        $rows = $this->rows($body);
+        $this->assertSame(['ID', 'Name', 'Email', 'Created At', 'Last login', 'Login rejected', 'Administrator', 'Two-factor authentication'], $rows[0]);
+        $this->assertSame(
+            [$this->admin->id, ...$members->pluck('id')->all()],
+            array_map(intval(...), array_column(array_slice($rows, 1), 0)),
+        );
+        $this->assertSame([(string) $members[0]->id, $members[0]->name, $members[0]->email, $members[0]->created_at->format('Y-m-d H:i:s'), '', '0', '0', '0'], $rows[2]);
+        $this->assertSame(['0', '1'], [$rows[1][5], $rows[1][6]]);
+    }
+
+    public function test_rows_span_chunks_in_id_order_each_once(): void
+    {
+        $ids = Member::factory()->count(4)->create()->pluck('id')->prepend($this->admin->id)->all();
+
+        $out = fopen('php://memory', 'w+b');
+        $written = (new MemberCsv('en', chunk: 2))->write($out, Member::query()->orderByDesc('id'));
+        rewind($out);
+
+        $this->assertSame(5, $written);
+        $this->assertSame($ids, array_map(intval(...), array_column(array_slice($this->rows((string) stream_get_contents($out)), 1), 0)));
+    }
+
+    public function test_a_range_bounds_the_ids_and_an_empty_end_runs_to_that_edge(): void
+    {
+        [$a, $b, $c] = Member::factory()->count(3)->create();
+
+        $this->assertSame([$b->id], $this->exportedIds(['scope' => 'range', 'from' => (string) $b->id, 'to' => (string) $b->id]));
+        $this->assertSame([$b->id, $c->id], $this->exportedIds(['scope' => 'range', 'from' => (string) $b->id, 'to' => '']));
+        $this->assertSame([$this->admin->id, $a->id], $this->exportedIds(['scope' => 'range', 'to' => (string) $a->id]));
+    }
+
+    public function test_only_the_selected_ids_come_out_and_a_gone_one_drops_silently(): void
+    {
+        [$a, , $c] = Member::factory()->count(3)->create();
+
+        $this->assertSame([$a->id, $c->id], $this->exportedIds(['scope' => 'selected', 'ids' => $c->id.','.$a->id.',999999']));
+    }
+
+    /** @return array<string, array{array<string, mixed>}> */
+    public static function refusedRequests(): array
+    {
+        return [
+            'no scope' => [[]],
+            'an unknown scope' => [['scope' => 'everyone']],
+            'a range with no ends' => [['scope' => 'range', 'from' => '', 'to' => '']],
+            'a reversed range' => [['scope' => 'range', 'from' => '5', 'to' => '2']],
+            'a range that is not a number' => [['scope' => 'range', 'from' => '1e3']],
+            'a zero bound' => [['scope' => 'range', 'from' => '0']],
+            'an array bound' => [['scope' => 'range', 'from' => ['1']]],
+            'an empty selection' => [['scope' => 'selected', 'ids' => '']],
+            'a malformed selection' => [['scope' => 'selected', 'ids' => '1,,2']],
+            'a selection past the cap' => [['scope' => 'selected', 'ids' => implode(',', range(1, 1001))]],
+        ];
+    }
+
+    #[DataProvider('refusedRequests')]
+    public function test_a_bad_scope_returns_to_the_list_rather_than_exporting_everyone(array $body): void
+    {
+        $this->export($body)
+            ->assertStatus(303)
+            ->assertRedirect(route('filament.admin.resources.members.index'));
+
+        $this->assertSame([], $this->securityRecords());
+        Notification::assertNotified('Nothing was exported');
+    }
+
+    public function test_a_value_that_opens_like_a_formula_is_written_as_text(): void
+    {
+        $profile = $this->profile('+caption');
+        foreach (['=SUM(1)', '－3', '@x', "\nline", '-3', '1-2'] as $value) {
+            $member = Member::factory()->create(['name' => $value]);
+            MemberProfile::factory()->create(['member_id' => $member->id, 'profile_id' => $profile->id, 'value' => $value]);
+        }
+
+        $rows = $this->rows($this->export(['scope' => 'all'])->streamedContent());
+
+        $this->assertSame("'+caption", end($rows[0]));
+        $this->assertSame(["'=SUM(1)", "'－3", "'@x", "'\nline", "'-3", '1-2'], array_column(array_slice($rows, 2), 1));
+        $this->assertSame(["'=SUM(1)", "'－3", "'@x", "'\nline", "'-3", '1-2'], array_map(fn (array $row) => end($row), array_slice($rows, 2)));
+    }
+
+    public function test_the_birthday_carries_its_year_whatever_the_member_shows(): void
+    {
+        $birthday = Profile::factory()->preset('birthday')->create(['form_type' => 'date']);
+        // A yearless date opens with a minus, so it takes the formula guard's apostrophe like any such value.
+        $values = ['1990-04-05' => '1990-04-05', '0000-04-05' => "'--04-05", 'not a date' => ''];
+        foreach (array_keys($values) as $value) {
+            $member = Member::factory()->create();
+            MemberProfile::factory()->create(['member_id' => $member->id, 'profile_id' => $birthday->id, 'value' => $value, 'visibility' => Visibility::Private]);
+        }
+
+        $rows = $this->rows($this->export(['scope' => 'all'])->streamedContent());
+
+        $this->assertSame(array_values($values), array_map(fn (array $row) => end($row), array_slice($rows, 2)));
+    }
+
+    public function test_profile_values_read_as_on_the_profile_page_private_ones_included(): void
+    {
+        $text = $this->profile('Hobby', default: Visibility::Private);
+        $checkbox = $this->profile('Pets', formType: 'checkbox');
+        [$cat, $dog] = [$this->option($checkbox, 'Cat'), $this->option($checkbox, 'Dog')];
+        $member = Member::factory()->create();
+        MemberProfile::factory()->create(['member_id' => $member->id, 'profile_id' => $text->id, 'value' => 'chess', 'visibility' => Visibility::Private]);
+        foreach ([$cat, $dog] as $option) {
+            MemberProfile::factory()->create(['member_id' => $member->id, 'profile_id' => $checkbox->id, 'profile_option_id' => $option->id]);
+        }
+
+        $rows = $this->rows($this->export(['scope' => 'selected', 'ids' => (string) $member->id])->streamedContent());
+
+        $this->assertSame(['Hobby', 'Pets'], array_slice($rows[0], 8));
+        $this->assertSame(['chess', 'Cat, Dog'], array_slice($rows[1], 8));
+    }
+
+    public function test_the_two_factor_column_reads_as_the_list_does(): void
+    {
+        $passkey = Member::factory()->create();
+        $passkey->passkeys()->create(['name' => 'key', 'credential_id' => Str::random(16), 'credential' => []]);
+        $live = Member::factory()->create();
+        app(EnableTwoFactorAuthentication::class)($live, force: true);
+        $live->forceFill(['two_factor_confirmed_at' => now()])->save();
+        $unconfirmed = Member::factory()->create();
+        app(EnableTwoFactorAuthentication::class)($unconfirmed, force: true);
+
+        $rows = $this->rows($this->export(['scope' => 'selected', 'ids' => "{$passkey->id},{$live->id},{$unconfirmed->id}"])->streamedContent());
+
+        $this->assertSame(['1', '1', '0'], array_column(array_slice($rows, 1), 7));
+    }
+
+    public function test_a_finished_export_logs_its_start_and_end_without_addresses(): void
+    {
+        Member::factory()->count(2)->create();
+
+        $this->export(['scope' => 'range', 'from' => '1'])->streamedContent();
+
+        $started = $this->assertOneSecurityEvent('members.export_started');
+        $completed = $this->assertOneSecurityEvent('members.export_completed');
+        $this->assertSame(['range', '3', (string) $this->admin->id], [$started['scope'], $started['count'], $started['actor']]);
+        $this->assertSame(['3', $started['export_id']], [$completed['count'], $completed['export_id']]);
+        $this->assertStringNotContainsString('@', json_encode([$started, $completed]));
+    }
+
+    public function test_an_export_whose_file_is_never_written_logs_only_its_start(): void
+    {
+        $this->export(['scope' => 'all'])->assertOk();
+
+        $this->assertOneSecurityEvent('members.export_started');
+        $this->assertSame([], $this->securityRecords('members.export_completed'));
+    }
+
+    public function test_a_stale_proof_writes_nothing_and_goes_to_the_entry_and_back_to_the_list(): void
+    {
+        $this->travel(16)->minutes();
+
+        $this->export(['scope' => 'all'])
+            ->assertStatus(303)
+            ->assertRedirect(route('member.admin_entry', ['again' => 1]));
+
+        $this->assertSame(route('filament.admin.resources.members.index'), session('url.intended'));
+        $this->assertSame([], $this->securityRecords());
+    }
+
+    public function test_a_mark_without_a_proof_time_is_never_fresh(): void
+    {
+        session()->forget(AdminEntry::SESSION_KEY.'.proven_at');
+
+        $this->export(['scope' => 'all'])->assertRedirect(route('member.admin_entry', ['again' => 1]));
+    }
+
+    public function test_both_modals_refuse_to_open_on_a_stale_proof(): void
+    {
+        $member = Member::factory()->create();
+        $this->travel(16)->minutes();
+
+        Livewire::test(ListMembers::class)
+            ->mountAction('export')
+            ->assertActionNotMounted('export')
+            ->assertRedirect(route('member.admin_entry', ['again' => 1]));
+
+        Livewire::test(ListMembers::class)
+            ->selectTableRecords([$member->id])
+            ->mountAction(TestAction::make('exportSelected')->table()->bulk())
+            ->assertActionNotMounted(TestAction::make('exportSelected')->table()->bulk())
+            ->assertRedirect(route('member.admin_entry', ['again' => 1]));
+    }
+
+    public function test_the_selection_modal_posts_the_ticked_ids_to_the_export(): void
+    {
+        [$a, , $c] = Member::factory()->count(3)->create();
+
+        Livewire::test(ListMembers::class)
+            ->selectTableRecords([$c->id, $a->id])
+            ->mountAction(TestAction::make('exportSelected')->table()->bulk())
+            ->assertMountedActionModalSeeHtml(['action="'.route('admin.members.export').'"', 'name="ids" value="'.$a->id.','.$c->id.'"']);
+    }
+
+    public function test_the_list_modal_offers_everyone_or_a_range(): void
+    {
+        Livewire::test(ListMembers::class)
+            ->mountAction('export')
+            ->assertMountedActionModalSeeHtml(['name="scope" value="all" checked', 'name="from"', 'name="to"']);
+    }
+
+    private function export(array $body): TestResponse
+    {
+        return $this->post(route('admin.members.export'), $body);
+    }
+
+    /** @return list<int> */
+    private function exportedIds(array $body): array
+    {
+        return array_map(intval(...), array_column(array_slice($this->rows($this->export($body)->streamedContent()), 1), 0));
+    }
+
+    /** @return list<list<string>> */
+    private function rows(string $csv): array
+    {
+        $out = fopen('php://memory', 'w+b');
+        fwrite($out, (string) preg_replace('/\A\x{FEFF}/u', '', $csv));
+        rewind($out);
+        $rows = [];
+        while (($row = fgetcsv($out, escape: '')) !== false) {
+            $rows[] = $row;
+        }
+
+        return $rows;
+    }
+
+    private function profile(string $caption, Visibility $default = Visibility::Members, string $formType = 'input'): Profile
+    {
+        $profile = Profile::factory()->create(['form_type' => $formType, 'default_visibility' => $default, 'sort_order' => Profile::count()]);
+        $profile->setTranslation('en', $caption);
+
+        return $profile->fresh();
+    }
+
+    private function option(Profile $profile, string $label): ProfileOption
+    {
+        $option = ProfileOption::factory()->create(['profile_id' => $profile->id]);
+        $option->setLabel('en', $label);
+
+        return $option;
+    }
+}

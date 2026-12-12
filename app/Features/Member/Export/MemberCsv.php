@@ -1,0 +1,137 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Features\Member\Export;
+
+use App\Features\Profile\Data\ProfileFieldValue;
+use App\Filament\Resources\Members\Tables\MembersTable;
+use App\Models\Member;
+use App\Models\MemberProfile;
+use App\Models\Profile;
+use App\Services\PresetProfileService;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+
+final class MemberCsv
+{
+    /** Leading characters a spreadsheet may read as the start of a formula, full-width forms included. */
+    private const FORMULA_LEADS = ['=', '+', '-', '@', "\t", "\r", "\n", '＝', '＋', '－', '＠'];
+
+    /** @var Collection<int, Profile> */
+    private Collection $profiles;
+
+    private string $birthday;
+
+    public function __construct(private readonly string $lang, private readonly int $chunk = 500)
+    {
+        $this->profiles = Profile::query()->with('translations')->orderBy('id')->get()
+            ->sortBy(fn (Profile $profile): int => $profile->sort_order ?? PHP_INT_MAX)
+            ->values();
+        $this->birthday = app(PresetProfileService::class)->nameForKey('birthday')['name'];
+    }
+
+    /**
+     * Writes the header and every member of the query in id order, a chunk at a time, and returns
+     * how many rows it wrote.
+     *
+     * @param  resource  $out
+     * @param  Builder<Member>  $members
+     */
+    public function write($out, Builder $members): int
+    {
+        fwrite($out, "\u{FEFF}");
+        $this->put($out, $this->header());
+
+        $written = 0;
+        $members->withExists('passkeys')
+            ->with(['memberProfiles.option.translations'])
+            ->chunkById($this->chunk, function (Collection $chunk) use ($out, &$written): void {
+                foreach ($chunk as $member) {
+                    $this->put($out, $this->row($member));
+                    $written++;
+                }
+                fflush($out);
+                flush();
+            });
+
+        return $written;
+    }
+
+    /** @return list<string> */
+    private function header(): array
+    {
+        return [
+            'ID', __('Name'), __('Email'), __('Created At'), __('Last login'),
+            __('Login rejected'), __('Administrator'), __('Two-factor authentication'),
+            ...$this->profiles->map(fn (Profile $profile): string => $profile->getCaption($this->lang))->all(),
+        ];
+    }
+
+    /** @return list<string> */
+    private function row(Member $member): array
+    {
+        $values = $member->memberProfiles->groupBy('profile_id');
+
+        return [
+            (string) $member->getKey(),
+            (string) $member->name,
+            (string) $member->email,
+            self::dateTime($member->created_at),
+            self::dateTime($member->last_login_at),
+            $member->is_login_rejected ? '1' : '0',
+            $member->isAdministrator() ? '1' : '0',
+            MembersTable::holdsSecondFactor($member) ? '1' : '0',
+            ...$this->profiles->map(fn (Profile $profile): string => $this->profileValue($profile, $values->get($profile->getKey())))->all(),
+        ];
+    }
+
+    /** @param  Collection<int, MemberProfile>|null  $rows */
+    private function profileValue(Profile $profile, ?Collection $rows): string
+    {
+        if ($rows === null) {
+            return '';
+        }
+        $rows->each(fn (MemberProfile $row) => $row->setRelation('profile', $profile));
+
+        // The year too, unlike the profile page: the hide-my-age choice is a publishing choice like visibility, which the export also ignores.
+        if ($profile->name === $this->birthday) {
+            $date = $rows->first()->storedDate();
+
+            return match (true) {
+                $date === null => '',
+                $date->year === 0 => $date->format('--m-d'),
+                default => $date->format('Y-m-d'),
+            };
+        }
+
+        return (new ProfileFieldValue($profile, $rows))->display($this->lang);
+    }
+
+    private static function dateTime(?CarbonInterface $at): string
+    {
+        return $at?->format('Y-m-d H:i:s') ?? '';
+    }
+
+    /**
+     * @param  resource  $out
+     * @param  list<string>  $cells
+     */
+    private function put($out, array $cells): void
+    {
+        fputcsv($out, array_map(self::cell(...), $cells), ',', '"', '', "\r\n");
+    }
+
+    /** A value that opens like a formula gets a leading apostrophe, so a spreadsheet shows it as text on first open. */
+    public static function cell(string $value): string
+    {
+        foreach (self::FORMULA_LEADS as $lead) {
+            if (str_starts_with($value, $lead)) {
+                return "'".$value;
+            }
+        }
+
+        return $value;
+    }
+}

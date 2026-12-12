@@ -31,6 +31,7 @@ class AdministratorGateTest extends TestCase
             'a resource' => ['GET', '/admin/members'],
             'the panel language' => ['POST', '/admin/locale/session'],
             'the site icon' => ['POST', '/admin/site-icon/raster'],
+            'the member export' => ['POST', '/admin/members/export'],
         ];
     }
 
