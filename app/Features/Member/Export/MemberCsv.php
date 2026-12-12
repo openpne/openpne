@@ -132,11 +132,14 @@ class MemberCsv
         $this->line ??= fopen('php://memory', 'w+b');
         ftruncate($this->line, 0);
         rewind($this->line);
-        fputcsv($this->line, array_map(self::cell(...), $cells), ',', '"', '', "\r\n");
-        $bytes = (string) stream_get_contents($this->line, -1, 0);
+        $length = fputcsv($this->line, array_map(self::cell(...), $cells), ',', '"', '', "\r\n");
+        $bytes = stream_get_contents($this->line, -1, 0);
+        if ($length === false || $bytes === false || strlen($bytes) !== $length) {
+            throw new RuntimeException('The CSV row could not be built.');
+        }
 
-        // Whole or not at all: a stream may take part of a row and report the part as written.
-        if (fwrite($out, $bytes) !== strlen($bytes)) {
+        // A row counts only when written whole: a stream may take part of it and report the part as written.
+        if (fwrite($out, $bytes) !== $length) {
             throw new RuntimeException('The CSV stream refused a write.');
         }
     }
