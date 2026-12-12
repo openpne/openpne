@@ -442,8 +442,6 @@ change from a problem when you go through it.
   setting hides a section from members, so a member can change their address and password),
   `op_timeline_plugin_timeline_comment_reply` (a reply names someone with an @mention instead) and
   `enable_language` (every member can pick the language; a member's time zone is not carried).
-  The dry run names any other `sns_config` row (a third-party plugin's, say) as `W-UNKNOWN-NAME`;
-  `php artisan openpne:upgrade-matrix` lists what happens to each name it knows.
   `enable_cmd` is dropped too, and with it the embedded player or map
   OpenPNE 3's PC pages drew for a YouTube, niconico or Google Maps URL in diaries, community
   topics and events, their comments and community descriptions: here every URL in a body is a
@@ -462,7 +460,9 @@ change from a problem when you go through it.
   set and the report says to copy that package in and choose it. A theme of your own, one
   not among the vendored packages, is kept by name with a warning and shows the default skin until you
   copy its directory into `public/opSkinThemePlugin/` (`openpne:verify-upgrade` fails until then);
-  see "Bringing an OpenPNE 3 theme" below.
+  see "Bringing an OpenPNE 3 theme" below. The dry run and the run name any other `sns_config` row (a
+  third-party plugin's, say) as `W-UNKNOWN-NAME`; `php artisan openpne:upgrade-matrix` lists what
+  happens to each name it knows.
 - **Friends** — a site that had `enable_friend_link = 0` has the friend feature off here too: no friend
   requests, no friend list, and the friends-only audience is gone from every picker (existing
   friendships still decide who may read what was already published). Switch it on under *Settings →

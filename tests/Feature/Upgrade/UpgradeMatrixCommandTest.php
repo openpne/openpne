@@ -91,7 +91,7 @@ class UpgradeMatrixCommandTest extends TestCase
             ->expectsOutputToContain('`sns_config` name coverage')
             ->expectsOutputToContain('`sns_name` — sns_settings[sns_name], SnsSettingUpgrade.')
             ->expectsOutputToContain('`Theme_used`')
-            ->expectsOutputToContain('`*_revision`')
+            ->expectsOutputToContain('`*Plugin_revision`')
             ->expectsOutputToContain('`op_vendor_option` — Registered by an installed package: Migrated by the vendor package.');
     }
 

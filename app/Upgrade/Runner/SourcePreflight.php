@@ -400,21 +400,21 @@ final class SourcePreflight
 
             // LEFT() / RIGHT(), not LIKE: a prefix or suffix holds `_`, which LIKE would read as a
             // single-character wildcard and let `mobilex_foo` pass as recognised.
-            $prefixCondition = '';
+            $familyCondition = '';
             foreach (self::knownPrefixes($table) as $knownPrefix) {
-                $prefixCondition .= ' and left(`name`, ?) <> ?';
+                $familyCondition .= ' and left(`name`, ?) <> ?';
                 $bindings[] = strlen($knownPrefix);
                 $bindings[] = $knownPrefix;
             }
             foreach (self::NAME_SCAN_SUFFIXES[$table] ?? [] as $knownSuffix) {
-                $prefixCondition .= ' and right(`name`, ?) <> ?';
+                $familyCondition .= ' and right(`name`, ?) <> ?';
                 $bindings[] = strlen($knownSuffix);
                 $bindings[] = $knownSuffix;
             }
 
             $rows = DB::select(
                 'select `name`, count(*) as `rows` from '.InsertSelectCompiler::qualify($database, $prefix, $table)
-                .' where `name` not in ('.implode(', ', array_fill(0, count($known), '?')).')'.$prefixCondition
+                .' where `name` not in ('.implode(', ', array_fill(0, count($known), '?')).')'.$familyCondition
                 .' group by `name` order by `rows` desc, `name` asc',
                 $bindings,
             );

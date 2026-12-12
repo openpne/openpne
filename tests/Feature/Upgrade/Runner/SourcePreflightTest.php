@@ -452,9 +452,11 @@ class SourcePreflightTest extends TestCase
         $names = [
             'sns_name', 'is_use_captcha', 'Theme_used', 'enable_language',   // copied, read by a pass, dropped
             'richtextarea_default_mode', 'mobile_frontend_core_color_3',      // the prefix families
-            'OpenPNE_revision', 'opVendorPlugin_needs_data_load',             // the per-plugin bookkeeping
+            'OpenPNE_revision', 'opVendorPlugin_revision', 'opVendorPlugin_needs_data_load', // the bookkeeping
+            'op_auth_OpenID_plugin_enable_pc', 'op_auth_OpenID_plugin_invite_mode', // the OpenID admin form
             'op_vendor_option',                                               // registered by a package
-            'op_vendor_revision_note', 'richtextareax_mode', 'site_banner_text',
+            'google_AJAX_search_api_key',                                     // left by an OpenPNE 3 before 3.8.27
+            'site_policy_revision', 'opFooPluginXrevision', 'richtextareax_mode', 'site_banner_text',
         ];
         DB::table('sns_config')->insert(array_map(static fn (string $name): array => ['name' => $name, 'value' => '1'], $names));
 
@@ -462,10 +464,11 @@ class SourcePreflightTest extends TestCase
 
         $this->assertTrue($ok);
         $this->assertStringContainsString(SourcePreflight::unknownSourceNameMessage('sns_config', 'site_banner_text', 1), $output);
-        // A suffix must end the name, and `richtextarea_` is a prefix, not a LIKE pattern.
-        $this->assertStringContainsString(SourcePreflight::unknownSourceNameMessage('sns_config', 'op_vendor_revision_note', 1), $output);
+        // The bookkeeping suffix names a plugin, and neither family is a LIKE pattern.
+        $this->assertStringContainsString(SourcePreflight::unknownSourceNameMessage('sns_config', 'site_policy_revision', 1), $output);
+        $this->assertStringContainsString(SourcePreflight::unknownSourceNameMessage('sns_config', 'opFooPluginXrevision', 1), $output);
         $this->assertStringContainsString(SourcePreflight::unknownSourceNameMessage('sns_config', 'richtextareax_mode', 1), $output);
-        $this->assertSame(3, substr_count($output, 'W-UNKNOWN-NAME'), $output);
+        $this->assertSame(4, substr_count($output, 'W-UNKNOWN-NAME'), $output);
     }
 
     public function test_a_source_holding_only_recognised_names_reports_nothing(): void

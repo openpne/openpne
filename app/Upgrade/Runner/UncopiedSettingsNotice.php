@@ -17,6 +17,8 @@ final class UncopiedSettingsNotice
 {
     public const ENV = 'OPENPNE_IMAGE_MAX_UPLOAD_KB';
 
+    public const IMAGE_MAX_FILESIZE = 'image_max_filesize';
+
     public const W_SETTING_IN_ENV = 'W-SETTING-IN-ENV';
 
     public const W_SETTING_UNREADABLE = 'W-SETTING-UNREADABLE';
@@ -41,7 +43,7 @@ final class UncopiedSettingsNotice
 
     private function imageMaxFilesizeKilobytes(string $table): ?int
     {
-        $rows = DB::select('select `value` from '.$table.' where `name` = ? limit 1', ['image_max_filesize']);
+        $rows = DB::select('select `value` from '.$table.' where `name` = ? limit 1', [self::IMAGE_MAX_FILESIZE]);
 
         return $rows === [] || $rows[0]->value === null ? null : self::kilobytes((string) $rows[0]->value);
     }
@@ -49,7 +51,7 @@ final class UncopiedSettingsNotice
     /** @return list<Warning> */
     private function imageMaxFilesize(string $table): array
     {
-        $rows = DB::select('select `value` from '.$table.' where `name` = ? limit 1', ['image_max_filesize']);
+        $rows = DB::select('select `value` from '.$table.' where `name` = ? limit 1', [self::IMAGE_MAX_FILESIZE]);
 
         // A NULL value went through opConfig::get in OpenPNE 3, so it read as the default, like no row.
         if ($rows === [] || $rows[0]->value === null) {
