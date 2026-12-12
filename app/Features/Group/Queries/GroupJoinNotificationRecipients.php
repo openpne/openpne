@@ -9,8 +9,8 @@ use App\Models\GroupMember;
 use App\Models\Member;
 
 /**
- * A blocked pair chose mutual invisibility, so the join stays hidden from an admin who still governs
- * the group through the member list.
+ * A blocked pair chose mutual invisibility, so a join or request stays hidden from an admin who still
+ * governs the group through the member list.
  */
 class GroupJoinNotificationRecipients
 {

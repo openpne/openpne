@@ -35,7 +35,7 @@ final class NotificationTarget
 {
     private function __construct(
         public readonly NotificationTargetType $type,
-        /** The entity the target names; 0 where the target is a page rather than an entity. */
+        /** The entity the target names or whose page it is; 0 for a page of the reader's own. */
         public readonly int $id,
     ) {}
 

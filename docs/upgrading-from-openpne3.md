@@ -505,7 +505,8 @@ change from a problem when you go through it.
   of them, and the "<community> 参加者" line OpenPNE 3 showed in place of the names is not carried.
   A new request to join a community that needs approval sends no letter: its admins get a
   notification instead, and its mail is the `group-join-request` template rather than the
-  new-message mail.
+  new-message mail. Without opMessagePlugin, OpenPNE 3 sent the admins nothing for a request, so
+  on such a site this mail is new; it is on by default.
 - **Last login** — each member's OpenPNE 3 `lastLogin` (its last-access time) is carried as the
   member's last login, and moves on as they use the site; a member OpenPNE 3 never recorded
   starts empty.
