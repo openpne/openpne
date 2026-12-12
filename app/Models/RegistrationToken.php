@@ -49,8 +49,6 @@ class RegistrationToken extends Model
     }
 
     /**
-     * Links within their lifetime: each holds a member-capacity seat (MemberCapacity::pending()).
-     *
      * @param  Builder<RegistrationToken>  $query
      * @return Builder<RegistrationToken>
      */

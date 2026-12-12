@@ -123,13 +123,13 @@ class InviteMembers extends Page implements HasTable
         return $table
             ->query(RevokeRegistrationLink::revocable()->with('inviter'))
             ->heading(__('Pending registration links'))
-            ->description(__('Invitations and sign-up requests whose link has not been used yet. Each link works until it is used or expires.'))
+            ->description(__('Invitations and sign-up requests whose link has not been used yet. Each link works until it is used, expires or is revoked.'))
             ->columns([
                 TextColumn::make('email')->label(__('Email address')),
                 TextColumn::make('source')->label(__('Type'))->badge()->color('gray')
                     ->formatStateUsing(fn (RegistrationTokenSource $state): string => $state->label()),
                 TextColumn::make('inviter.name')->label(__('Invited by'))->placeholder('—'),
-                TextColumn::make('created_at')->label(__('Sent at'))->dateTime()
+                TextColumn::make('created_at')->label(__('Issued at'))->dateTime()
                     ->description(fn (RegistrationToken $record, TextColumn $column): string => __('Expires :time', [
                         'time' => $record->created_at?->copy()->addMinutes($ttl)->setTimezone($column->getTimezone())
                             ->format($table->getDefaultDateTimeDisplayFormat()) ?? '',
@@ -154,8 +154,8 @@ class InviteMembers extends Page implements HasTable
                     ->color('danger')
                     ->requiresConfirmation()
                     ->modalHeading(__('Revoke the selected links?'))
-                    ->modalDescription(__('The selected links stop working. The people they were sent to are not told.'))
-                    ->modalSubmitActionLabel(__('Revoke link'))
+                    ->modalDescription(__('The selected links stop working, as does a link mailed again to the same address since. The people they were sent to are not told.'))
+                    ->modalSubmitActionLabel(__('Revoke selected links'))
                     // The ids the admin ticked, not the rows Filament still finds: one that left the list
                     // meanwhile must count as not revoked rather than vanish from the tally.
                     ->action(fn () => $this->revokeMany(array_map(intval(...), array_values($this->selectedTableRecords))))
@@ -179,6 +179,7 @@ class InviteMembers extends Page implements HasTable
     private function revokeOne(int $id): void
     {
         if (app(RevokeRegistrationLink::class)($id, self::actor())) {
+            $this->seatFreed();
             Notification::make()->success()->title(__('The link was revoked'))->send();
 
             return;
@@ -200,13 +201,22 @@ class InviteMembers extends Page implements HasTable
             $revoked += $revoke($id, $actor) ? 1 : 0;
         }
         $missed = count($ids) - $revoked;
+        if ($revoked > 0) {
+            $this->seatFreed();
+        }
 
         Notification::make()->{$missed > 0 ? 'warning' : 'success'}()
-            ->title(__('Links revoked'))
+            ->title($revoked > 0 ? __('Links revoked') : __('The links could not be revoked'))
             ->body($missed > 0
                 ? __(':revoked revoked, :missed not revoked: used, expired or changed meanwhile.', ['revoked' => $revoked, 'missed' => $missed])
                 : __(':revoked revoked.', ['revoked' => $revoked]))
             ->send();
+    }
+
+    /** The content schema was built before the action ran, so a page at capacity would keep hiding the form until the next request. */
+    private function seatFreed(): void
+    {
+        unset($this->cachedSchemas['content']);
     }
 
     private static function actor(): Member

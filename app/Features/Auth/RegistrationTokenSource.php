@@ -20,7 +20,7 @@ enum RegistrationTokenSource: string
             self::Selfservice => __('Sign-up request'),
             self::MemberInvite => __('Member invite'),
             self::AdminInvite => __('Admin invite'),
-            self::AdminRoleInvite => __('Administrator invite'),
+            self::AdminRoleInvite => __('Administrator role invite'),
         };
     }
 }
