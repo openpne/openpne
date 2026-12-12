@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Call it right after the new request's row is written, in the same transaction, and throw on a
- * refusal so the row rolls back: a refused or failed write then spends nothing on any cache store.
+ * refusal so the row rolls back. A commit failing after the spend keeps it spent unless the cache
+ * store writes through that same database connection.
  */
 final class RequestRepeatLimit
 {
