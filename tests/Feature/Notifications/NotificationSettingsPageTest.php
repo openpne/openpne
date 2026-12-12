@@ -11,6 +11,7 @@ use App\Models\Member;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\Feature;
+use App\Support\PushDelivery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\FakesWebPushTransport;
@@ -235,6 +236,10 @@ class NotificationSettingsPageTest extends TestCase
 
         $this->actingAs($subscribed)->get('/member/config?category=notification')->assertOk()->assertSee($note);
         $this->actingAs(Member::factory()->create())->get('/member/config?category=notification')->assertOk()->assertDontSee($note);
+
+        $subscribed->setPushDelivery(PushDelivery::Disabled);
+        $this->actingAs($subscribed)->get('/member/config?category=notification')->assertOk()->assertDontSee($note);
+        $subscribed->setPushDelivery(PushDelivery::Enabled);
 
         config(['webpush.vapid.public_key' => '', 'webpush.vapid.private_key' => '']);
         $this->actingAs($subscribed)->get('/member/config?category=notification')->assertOk()->assertDontSee($note);
