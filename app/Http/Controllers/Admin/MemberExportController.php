@@ -38,11 +38,13 @@ class MemberExportController extends Controller
             return redirect()->route('member.admin_entry', [AdminEntryController::AGAIN => 1], 303);
         }
 
-        $scope = (string) $request->input('scope');
+        // The body alone: a value the form did not send must not come in from the query string.
+        $scope = $request->post('scope');
+        $scope = is_string($scope) ? $scope : '';
         $members = match ($scope) {
             'all' => Member::query(),
-            'range' => self::range($request->input('from'), $request->input('to')),
-            'selected' => self::selected($request->input('ids')),
+            'range' => self::range($request->post('from'), $request->post('to')),
+            'selected' => self::selected($request->post('ids')),
             default => null,
         };
         if ($members === null) {
@@ -54,12 +56,15 @@ class MemberExportController extends Controller
             'export_id' => $exportId, 'actor' => (int) $actor->getKey(), 'scope' => $scope, 'count' => (clone $members)->count(),
         ]);
 
-        $csv = new MemberCsv(app()->getLocale() === 'ja' ? 'ja_JP' : 'en');
+        $csv = app(MemberCsv::class, ['lang' => app()->getLocale() === 'ja' ? 'ja_JP' : 'en']);
 
         return response()->streamDownload(function () use ($csv, $members, $exportId, $actor): void {
             $out = fopen('php://output', 'wb');
             $written = $csv->write($out, $members);
             fclose($out);
+            if (connection_aborted() === 1) {
+                return;
+            }
 
             SecurityLog::event('members.export_completed', ['export_id' => $exportId, 'actor' => (int) $actor->getKey(), 'count' => $written]);
         }, 'members-'.now()->format('Ymd-His').'.csv', [

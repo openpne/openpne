@@ -13,8 +13,9 @@ use App\Services\PresetProfileService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use RuntimeException;
 
-final class MemberCsv
+class MemberCsv
 {
     /** Leading characters a spreadsheet may read as the start of a formula, full-width forms included. */
     private const FORMULA_LEADS = ['=', '+', '-', '@', "\t", "\r", "\n", '＝', '＋', '－', '＠'];
@@ -34,14 +35,16 @@ final class MemberCsv
 
     /**
      * Writes the header and every member of the query in id order, a chunk at a time, and returns
-     * how many rows it wrote.
+     * how many rows it wrote; a write the stream refuses throws, so a cut-off file is never counted as whole.
      *
      * @param  resource  $out
      * @param  Builder<Member>  $members
      */
     public function write($out, Builder $members): int
     {
-        fwrite($out, "\u{FEFF}");
+        if (fwrite($out, "\u{FEFF}") !== 3) {
+            throw new RuntimeException('The CSV stream refused a write.');
+        }
         $this->put($out, $this->header());
 
         $written = 0;
@@ -120,7 +123,9 @@ final class MemberCsv
      */
     private function put($out, array $cells): void
     {
-        fputcsv($out, array_map(self::cell(...), $cells), ',', '"', '', "\r\n");
+        if (! fputcsv($out, array_map(self::cell(...), $cells), ',', '"', '', "\r\n")) {
+            throw new RuntimeException('The CSV stream refused a write.');
+        }
     }
 
     /** A value that opens like a formula gets a leading apostrophe, so a spreadsheet shows it as text on first open. */

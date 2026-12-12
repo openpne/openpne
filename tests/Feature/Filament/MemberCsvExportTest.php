@@ -15,6 +15,7 @@ use App\Support\Visibility;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -107,7 +108,26 @@ class MemberCsvExportTest extends TestCase
             'an empty selection' => [['scope' => 'selected', 'ids' => '']],
             'a malformed selection' => [['scope' => 'selected', 'ids' => '1,,2']],
             'a selection past the cap' => [['scope' => 'selected', 'ids' => implode(',', range(1, 1001))]],
+            'an array scope' => [['scope' => ['all']]],
         ];
+    }
+
+    /** @return array<string, array{string, array<string, string>}> */
+    public static function queryStringRequests(): array
+    {
+        return [
+            'the scope' => ['?scope=all', []],
+            'a range bound' => ['?from=1', ['scope' => 'range']],
+            'the selection' => ['?ids=1', ['scope' => 'selected']],
+        ];
+    }
+
+    #[DataProvider('queryStringRequests')]
+    public function test_a_value_in_the_query_string_alone_is_ignored(string $query, array $body): void
+    {
+        $this->post(route('admin.members.export').$query, $body)->assertStatus(303);
+
+        $this->assertSame([], $this->securityRecords());
     }
 
     #[DataProvider('refusedRequests')]
@@ -194,6 +214,64 @@ class MemberCsvExportTest extends TestCase
         $this->assertSame(['range', '3', (string) $this->admin->id], [$started['scope'], $started['count'], $started['actor']]);
         $this->assertSame(['3', $started['export_id']], [$completed['count'], $completed['export_id']]);
         $this->assertStringNotContainsString('@', json_encode([$started, $completed]));
+    }
+
+    public function test_a_write_the_stream_refuses_midway_throws_rather_than_counting_the_file_whole(): void
+    {
+        Member::factory()->count(3)->create();
+        $stream = new class
+        {
+            public $context;
+
+            public static int $writes = 0;
+
+            public function stream_open(): bool
+            {
+                return true;
+            }
+
+            public function stream_write(string $data): int
+            {
+                return ++self::$writes <= 3 ? strlen($data) : 0;
+            }
+
+            public function stream_flush(): bool
+            {
+                return true;
+            }
+        };
+        stream_wrapper_register('refusing', $stream::class);
+
+        try {
+            $this->expectException(\RuntimeException::class);
+            (new MemberCsv('en', chunk: 1))->write(fopen('refusing://csv', 'wb'), Member::query());
+        } finally {
+            stream_wrapper_unregister('refusing');
+        }
+    }
+
+    public function test_an_export_the_writer_gives_up_on_logs_only_its_start(): void
+    {
+        $this->app->bind(MemberCsv::class, fn () => new class('en') extends MemberCsv
+        {
+            public function write($out, Builder $members): int
+            {
+                throw new \RuntimeException('refused');
+            }
+        });
+
+        $level = ob_get_level();
+        try {
+            $this->export(['scope' => 'all'])->streamedContent();
+            $this->fail('The stream should have thrown.');
+        } catch (\RuntimeException) {
+            while (ob_get_level() > $level) {
+                ob_end_clean();
+            }
+        }
+
+        $this->assertOneSecurityEvent('members.export_started');
+        $this->assertSame([], $this->securityRecords('members.export_completed'));
     }
 
     public function test_an_export_whose_file_is_never_written_logs_only_its_start(): void
