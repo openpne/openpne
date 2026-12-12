@@ -8,10 +8,7 @@ const LONG_PRESS_MS = 500;
  * scrolling is left alone; this is the backstop for a finger that drifts without scrolling anything.
  */
 const MOVE_SLOP_PX = 10;
-/**
- * How long after the finger lifts the click it synthesises can still arrive. Bounded rather than
- * held until the next press: on a device with both, a real cursor click has to keep working.
- */
+/** How long after the finger lifts the click it synthesises can still arrive. */
 const SYNTHETIC_CLICK_MS = 700;
 
 /**
@@ -142,7 +139,7 @@ export function useLongPress(onLongPress: () => void, { enabled = true, own = fa
         [],
     );
 
-    // On the document: once a sheet opens over the element, the lift may not reach it.
+    // On the document, so the press is tied to its own finger's lift wherever that pointerup is dispatched.
     useEffect(() => {
         if (!enabled || !coarse) {
             return;
@@ -189,6 +186,7 @@ export function useLongPress(onLongPress: () => void, { enabled = true, own = fa
     return {
         ...(own ? { [OWN_ATTRIBUTE]: '' } : {}),
         onPointerDown: (e) => {
+            // Before the own-element return: a tap on a chip inside the row is a new gesture for the row too.
             landed.current = landedReducer(landed.current, { type: 'down' }).landed;
             if (!own && e.target instanceof Element && e.target.closest(`[${OWN_ATTRIBUTE}]`) !== null) {
                 return;

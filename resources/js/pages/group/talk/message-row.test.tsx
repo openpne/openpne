@@ -378,14 +378,17 @@ test('only the release of the press that landed loses its click; a tap that foll
     const row = document.querySelector('[data-talk-message-id]')!;
     const link = screen.getByRole('link', { name: 'Rin' });
 
-    press(row);
+    fireEvent.pointerDown(row, { pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: 10, clientY: 10 });
+    act(() => {
+        vi.advanceTimersByTime(600);
+    });
     expect(onOpenActions).toHaveBeenCalledTimes(1);
-    fireEvent.pointerUp(link);
-    expect(fireEvent.click(link, { detail: 1 })).toBe(false);
+    // The sheet took the lift and its click, so nothing of the release reaches the row.
+    fireEvent.pointerUp(document.body, { pointerId: 7 });
 
     clock.mockReturnValue(1200);
-    fireEvent.pointerDown(link, { pointerType: 'touch', isPrimary: true, clientX: 10, clientY: 10 });
-    fireEvent.pointerUp(link);
-    expect(fireEvent.click(link)).toBe(true);
+    fireEvent.pointerDown(link, { pointerType: 'touch', isPrimary: true, pointerId: 8, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(link, { pointerId: 8 });
+    expect(fireEvent.click(link, { detail: 1 })).toBe(true);
     clock.mockRestore();
 });

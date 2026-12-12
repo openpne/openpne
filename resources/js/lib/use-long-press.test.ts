@@ -101,3 +101,7 @@ test("a keyboard's click is never the release, and leaves the release's swallow 
 test('a press a scroll took over leaves nothing for a tap that reuses its id', () => {
     assert.equal(run({ type: 'fire', pointerId: 0 }, { type: 'cancel', pointerId: 0, at: 900 }, { type: 'down' }, { type: 'up', pointerId: 0, at: 2000 }, { type: 'click', detail: 1, at: 2010 }).swallow, false);
 });
+
+test("another finger's cancel leaves the held press landed", () => {
+    assert.deepEqual(run({ type: 'fire', pointerId: 2 }, { type: 'cancel', pointerId: 3, at: 800 }).landed, { pointerId: 2, releasedAt: 0 });
+});
