@@ -584,10 +584,11 @@ HTML, gadgets, navigation, banners, theme): the brand color and logo under *Bran
 logo shows in the Classic header too), the login message under *Login page settings*, and the home
 notice under *Landing page settings*, which the upgrade copied once from the information boxes at
 the top of the OpenPNE 3 home (not needed on a `classic_only` site, where phones get the PC layout).
-The home notice and the login message are separate from their Classic counterparts, the home's and
-the login page's gadgets under *Appearance (Classic) → Gadgets*: change both before the cutover and
-each time you edit one. Links you add to the Classic navigation have no Modern counterpart; put one
-that phone visitors need in the home notice. Then migrate the data people will actually keep using:
+While a site serves both surfaces, the login message is separate from the login page's Free Area
+gadget under *Appearance (Classic) → Gadgets*, as the home notice is from the home's gadgets: edit
+the other each time you change one. Links added to the Classic navigation have no Modern
+counterpart; put one that signed-in phone visitors need in the home notice, and one guests need in
+the login message. Then migrate the data people will actually keep using:
 
 1. Stop writes to OpenPNE 3 — maintenance mode, or however that site takes traffic. From here on,
    nothing new is being written that the dump could miss.
@@ -603,7 +604,8 @@ that phone visitors need in the home notice. Then migrate the data people will a
 6. Reapply anything you had fixed only inside OpenPNE 4 during the rehearsal. This site is built from
    a different dump into a different database, so none of it is here. Mail templates are the usual
    case — the editor re-renders each one as you save it, so a fix that no longer works is refused
-   rather than carried into a live site.
+   rather than carried into a live site. The login message and an edited home notice are two more:
+   the upgrade leaves the first empty and copies the second again from the information boxes.
 7. Point traffic at OpenPNE 4. A site that was under a path moves to a host name of its own and
    redirects the old address ([installing.md](installing.md#moving-from-an-address-under-a-path)).
 
