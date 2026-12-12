@@ -3,6 +3,7 @@
 namespace App\Features\Notifications\Serializers;
 
 use App\Features\Diary\DiaryAccess;
+use App\Features\Group\GroupMembership;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTopic\GroupTopicAccess;
@@ -106,7 +107,7 @@ class NotificationFeedSerializer
             'diary_commented', 'group_topic_commented', 'group_event_commented' => $data['commenter_id'] ?? null,
             'timeline_replied' => $data['replier_id'] ?? null,
             'group_joined' => $data['new_member_id'] ?? null,
-            'group_admin_transfer_requested' => $data['requester_id'] ?? null,
+            'group_admin_transfer_requested', 'group_join_requested' => $data['requester_id'] ?? null,
             'group_sub_admin_appointed' => $data['appointer_id'] ?? null,
             'diary_posted', 'group_talk_mention', 'group_talk_new_message', 'group_topic_posted', 'group_event_posted', 'timeline_mentioned', 'timeline_posted' => $data['author_id'] ?? null,
             default => null,
@@ -131,6 +132,7 @@ class NotificationFeedSerializer
             NotificationTargetType::Topic => self::topicUrl($row, $target->id),
             NotificationTargetType::Event => self::eventUrl($row, $target->id),
             NotificationTargetType::Group => self::groupUrl($target->id),
+            NotificationTargetType::GroupJoinRequests => self::groupJoinRequestsUrl($row, $target->id),
             NotificationTargetType::TalkMessage => self::groupTalkUrl($row, $target->id),
             NotificationTargetType::TalkRoom => self::groupTalkRoomUrl($row, $target->id),
             NotificationTargetType::TimelinePost => self::timelineUrl($row, $target->id),
@@ -177,7 +179,7 @@ class NotificationFeedSerializer
             NotificationTargetType::Diary => 'diary',
             NotificationTargetType::Topic => 'topic',
             NotificationTargetType::Event => 'event',
-            NotificationTargetType::Group => 'group',
+            NotificationTargetType::Group, NotificationTargetType::GroupJoinRequests => 'group',
             NotificationTargetType::TalkMessage, NotificationTargetType::TalkRoom => 'talk',
             NotificationTargetType::TimelinePost => 'timeline',
             null => null,
@@ -211,6 +213,21 @@ class NotificationFeedSerializer
         }
 
         return '/groups/'.$groupId;
+    }
+
+    /** The page 404s for anyone but an admin, so a recipient who has since handed the group over counts as gone. */
+    private static function groupJoinRequestsUrl(DatabaseNotification $row, int $groupId): ?string
+    {
+        $group = Group::find($groupId);
+        if ($group === null) {
+            return null;
+        }
+
+        $viewer = Member::find($row->notifiable_id);
+
+        return $viewer !== null && GroupMembership::isAdmin($group, $viewer)
+            ? '/groups/'.$group->getKey().'/members/pending'
+            : null;
     }
 
     /** A deleted diary — or one the recipient can no longer view — counts as gone. */

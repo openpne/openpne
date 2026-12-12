@@ -11,6 +11,7 @@ use App\Notifications\Friend\FriendRequestAcceptedNotification;
 use App\Notifications\Friend\FriendRequestedNotification;
 use App\Notifications\Group\AdminTransferRequestedNotification;
 use App\Notifications\Group\GroupJoinedNotification;
+use App\Notifications\Group\GroupJoinRequestedNotification;
 use App\Notifications\Group\SubAdminAppointedNotification;
 use App\Notifications\GroupEvent\EventCommentBroadcastNotification;
 use App\Notifications\GroupEvent\EventCommentedNotification;
@@ -36,6 +37,7 @@ final class FeatureNotificationMap
     public const CLASSES = [
         AdminTransferRequestedNotification::class,
         GroupJoinedNotification::class,
+        GroupJoinRequestedNotification::class,
         SubAdminAppointedNotification::class,
         EventCommentBroadcastNotification::class,
         EventCommentedNotification::class,

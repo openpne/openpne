@@ -28,6 +28,7 @@ enum MailTemplate: string
     case TimelinePostingNotified = 'timeline-posting';
     case GroupPostingNotified = 'group-posting';
     case GroupJoinNotice = 'group-join';
+    case GroupJoinRequestNotice = 'group-join-request';
     case RegistrationCompleted = 'registration-complete';
     case WithdrawalCompleted = 'withdrawal-complete';
     case WithdrawalAdminNotice = 'withdrawal-admin-notice';
@@ -214,6 +215,17 @@ enum MailTemplate: string
                     'new_member.id' => ['help' => 'The joining member’s ID.', 'sample' => 1],
                     'community.name' => ['help' => 'The %community% name.', 'sample' => 'Example community'],
                     'community.id' => ['help' => 'The %community% ID.', 'sample' => 1],
+                ],
+            ),
+            self::GroupJoinRequestNotice => new MailTemplateDefinition(
+                // OpenPNE 3 sent a message for this (opMessagePlugin), not a notification mail.
+                op3SourceName: null,
+                isConfigurable: true,
+                caption: 'Request to Join Your %Community%',
+                variables: [
+                    'member.name' => ['help' => 'The requesting member’s name.', 'sample' => 'Example'],
+                    'community.name' => ['help' => 'The %community% name.', 'sample' => 'Example community'],
+                    'url' => ['help' => 'The URL of the %community%’s pending requests.', 'sample' => 'https://example.test'],
                 ],
             ),
             self::RegistrationCompleted => new MailTemplateDefinition(

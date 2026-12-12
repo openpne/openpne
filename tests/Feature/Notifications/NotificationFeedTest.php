@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Notifications;
 
+use App\Features\Group\GroupRole;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Models\Diary;
 use App\Models\DirectMessage;
@@ -65,6 +66,7 @@ class NotificationFeedTest extends TestCase
             'group_event_commented' => [['event_id' => 1], 'event'],
             'group_event_posted' => [['event_id' => 1], 'event'],
             'group_joined' => [['group_id' => 1], 'group'],
+            'group_join_requested' => [['group_id' => 1], 'group'],
             'group_admin_transfer_requested' => [['group_id' => 1], 'group'],
             'group_sub_admin_appointed' => [['group_id' => 1], 'group'],
             'group_talk_mention' => [['message_id' => 1], 'talk'],
@@ -356,6 +358,28 @@ class NotificationFeedTest extends TestCase
         $row = $this->seedRow($viewer, 'group_joined', ['new_member_id' => $joiner->getKey(), 'group_id' => 424242]);
 
         $this->actingAs($viewer)->post("/notifications/{$row->getKey()}/open")
+            ->assertRedirect(route('notifications.index'));
+    }
+
+    public function test_a_join_request_hydrates_the_requester_and_opens_the_pending_page_for_an_admin_only(): void
+    {
+        [$admin, $formerAdmin, $requester] = Member::factory()->count(3)->create()->all();
+        $group = Group::factory()->create();
+        $group->members()->create(['member_id' => $admin->getKey(), 'role' => GroupRole::Admin]);
+        $group->members()->create(['member_id' => $formerAdmin->getKey(), 'role' => GroupRole::Member]);
+        $data = ['requester_id' => $requester->getKey(), 'group_id' => $group->getKey()];
+        $row = $this->seedRow($admin, 'group_join_requested', $data);
+        $stale = $this->seedRow($formerAdmin, 'group_join_requested', $data);
+        $dissolved = $this->seedRow($admin, 'group_join_requested', ['requester_id' => $requester->getKey(), 'group_id' => 424242]);
+
+        $this->actingOnModern($admin)->get('/notifications')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('feed.data.0.actor.name', $requester->name));
+
+        $this->actingAs($admin)->post("/notifications/{$row->getKey()}/open")
+            ->assertRedirect('/groups/'.$group->getKey().'/members/pending');
+        $this->actingAs($formerAdmin)->post("/notifications/{$stale->getKey()}/open")
+            ->assertRedirect(route('notifications.index'));
+        $this->actingAs($admin)->post("/notifications/{$dissolved->getKey()}/open")
             ->assertRedirect(route('notifications.index'));
     }
 

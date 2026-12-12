@@ -77,6 +77,10 @@ final class MailTemplateDefaults
             'en' => '{{ new_member.name }} registered your {{ op_term.community }}, {{ community.name }}',
             'ja' => '{{ new_member.name }} さんがあなたの{{ op_term.community }}に参加しました',
         ],
+        'group-join-request' => [
+            'en' => '{{ member.name }} asked to join your {{ op_term.community }}, {{ community.name }}',
+            'ja' => '{{ member.name }} さんからあなたの{{ op_term.community }}に参加申請が届きました',
+        ],
         'registration-complete' => [
             'en' => 'Information of the completion of registration',
             'ja' => '登録完了のお知らせ',

@@ -24,6 +24,7 @@ use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
 use App\Notifications\Friend\FriendRequestAcceptedNotification;
 use App\Notifications\Friend\FriendRequestedNotification;
 use App\Notifications\Group\GroupJoinedNotification;
+use App\Notifications\Group\GroupJoinRequestedNotification;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
 use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
 use App\Notifications\GroupTopic\TopicCommentedNotification;
@@ -105,6 +106,7 @@ class MailTemplateDriftGuardTest extends TestCase
             [new DiaryPostedNotification($diary, $sender, ['mail']), $recipient],
             [new TopicCommentedNotification($sender, $topic, $topicComment, CommentReason::Reply), $recipient],
             [new GroupJoinedNotification($group, $sender), $recipient],
+            [new GroupJoinRequestedNotification($group, $sender), $recipient],
             [new RegistrationCompletedNotification('en'), $recipient],
             [new WithdrawalCompletedNotification('Sender', 'en'), new AnonymousNotifiable],
             [new WithdrawalAdminNotification('Sender', 'sender@example.test', (int) $sender->getKey(), 'en'), new AnonymousNotifiable],

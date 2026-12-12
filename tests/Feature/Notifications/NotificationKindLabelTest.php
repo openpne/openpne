@@ -45,6 +45,7 @@ class NotificationKindLabelTest extends TestCase
             'event comment on one I commented on' => ['group_event_commented', 'related', 'Alice commented on an event you commented on.'],
             'event comment in my group' => ['group_event_commented', 'group', 'Alice commented on an event in your group.'],
             'community joined' => ['group_joined', null, 'Alice joined your group.'],
+            'join requested' => ['group_join_requested', null, 'Alice asked to join your group.'],
             'admin transfer requested' => ['group_admin_transfer_requested', null, 'Alice asked you to take over a group administration.'],
             'sub-admin appointed' => ['group_sub_admin_appointed', null, 'Alice appointed you as a group sub-administrator.'],
             'new diary' => ['diary_posted', null, 'Alice posted a new diary.'],
