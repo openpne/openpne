@@ -66,18 +66,27 @@
         dialog.returnFocusTo = null;
     }, true);
 
-    // A click on the backdrop lands on the dialog element itself; a click inside lands on a child.
-    // Both ends of the click have to be the backdrop, or a drag that starts on the text and ends
-    // outside would close it.
+    // A click on the backdrop lands on the dialog element itself, but so does one on its padding:
+    // only a point outside its box is the backdrop. Both ends of the click have to be the
+    // backdrop, or a drag that starts on the text and ends outside would close it.
+    function onBackdrop(event) {
+        var dialog = event.target;
+        if (!(dialog instanceof HTMLDialogElement)) {
+            return false;
+        }
+        var box = dialog.getBoundingClientRect();
+
+        return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+    }
     document.addEventListener('pointerdown', function (event) {
         if (event.target instanceof HTMLDialogElement) {
-            event.target.pointerDownOnBackdrop = true;
+            event.target.pointerDownOnBackdrop = onBackdrop(event);
         }
     });
     document.addEventListener('click', function (event) {
         var dialog = event.target;
         if (dialog instanceof HTMLDialogElement) {
-            if (dialog.open && dialog.pointerDownOnBackdrop) {
+            if (dialog.open && dialog.pointerDownOnBackdrop && onBackdrop(event)) {
                 dialog.close();
             }
             dialog.pointerDownOnBackdrop = false;

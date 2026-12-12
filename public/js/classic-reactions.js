@@ -58,7 +58,15 @@
         });
     }
 
+    // By key, not by box: a fragment can swap in a fresh box for the same item mid-request.
+    var pendingKeys = {};
+
     function setPending(key, pending) {
+        if (pending) {
+            pendingKeys[key] = true;
+        } else {
+            delete pendingKeys[key];
+        }
         boxesOf(key).forEach(function (box) {
             if (pending) {
                 box.setAttribute(PENDING, '');
@@ -169,11 +177,11 @@
         if (picker) {
             closePicker(picker, true);
         }
-        if (box.hasAttribute(PENDING)) {
+        var key = box.getAttribute('data-reactions');
+        if (pendingKeys[key]) {
             return;
         }
 
-        var key = box.getAttribute('data-reactions');
         var emoji = submitter.value;
         var body = new FormData(form);
         body.delete('respond');
@@ -194,6 +202,7 @@
                 var chips = payload.reactions || [];
                 boxesOf(key).forEach(function (each) {
                     redraw(each, chips);
+                    each.dispatchEvent(new Event('classic-reactions:changed', { bubbles: true }));
                 });
                 if (!picker) {
                     refocus(box, emoji);
@@ -217,12 +226,23 @@
         return bottom;
     }
 
+    function clipRight(element) {
+        var right = document.documentElement.clientWidth;
+        for (var node = element.parentElement; node; node = node.parentElement) {
+            if (window.getComputedStyle(node).overflowX !== 'visible') {
+                right = Math.min(right, node.getBoundingClientRect().right);
+            }
+        }
+
+        return right;
+    }
+
     document.addEventListener('toggle', function (event) {
         var details = event.target;
         if (!details.classList || !details.classList.contains('reactionAdd')) {
             return;
         }
-        details.classList.remove('reactionAddUp');
+        details.classList.remove('reactionAddUp', 'reactionAddLeft');
         if (!details.open) {
             return;
         }
@@ -232,8 +252,12 @@
             }
         });
         var picker = details.querySelector('.reactionPicker');
-        if (picker.getBoundingClientRect().bottom > clipBottom(details)) {
+        var rect = picker.getBoundingClientRect();
+        if (rect.bottom > clipBottom(details)) {
             details.classList.add('reactionAddUp');
+        }
+        if (rect.right > clipRight(details)) {
+            details.classList.add('reactionAddLeft');
         }
     }, true);
 

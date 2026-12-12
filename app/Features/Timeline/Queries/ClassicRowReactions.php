@@ -7,7 +7,6 @@ use App\Features\Reactions\ReactionVocabulary;
 use App\Models\Member;
 use App\Models\TimelinePost;
 
-/** The view data `timeline._post` and `timeline._reply` draw their reaction boxes from, read once for the page. */
 class ClassicRowReactions
 {
     public function __construct(private readonly ReactionAggregates $reactions) {}

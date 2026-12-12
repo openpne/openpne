@@ -101,6 +101,14 @@
         comments.setAttribute('data-generation', String(generation(comments) + 1));
     }
 
+    // A reaction answered while the earlier comments were on their way: that list is older too.
+    document.addEventListener('classic-reactions:changed', function (event) {
+        var comments = event.target.closest('.timeline-post-comments');
+        if (comments) {
+            bumpGeneration(comments);
+        }
+    });
+
     /** The comment box of the row an element sits in, or null when that row has none. */
     function replyForm(element) {
         var row = element.closest ? element.closest('.timeline-post') : null;

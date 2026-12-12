@@ -101,7 +101,9 @@ test('a press is sent once with the token and emoji, and the box stays busy unti
 });
 
 test('a press while busy from the picker still closes the picker', async () => {
-    box.setAttribute('data-reactions-pending', '');
+    const before = sent.length;
+    press(box.querySelector('.reactionChip'));
+    await settle();
     const details = box.querySelector('details');
     details.open = true;
 
@@ -109,7 +111,32 @@ test('a press while busy from the picker still closes the picker', async () => {
     await settle();
 
     assert.equal(details.open, false);
-    box.removeAttribute('data-reactions-pending');
+    assert.equal(sent.length, before + 1);
+    finishBody();
+    await settle();
+    await settle();
+});
+
+test('a box a fragment swapped in while its item was busy stays busy, and the answer reaches it', async () => {
+    const before = sent.length;
+    press(box.querySelector('.reactionChip'));
+    await settle();
+    const fresh = box.cloneNode(true);
+    fresh.removeAttribute('data-reactions-pending');
+    box.after(fresh);
+    const changed = [];
+    fresh.addEventListener('classic-reactions:changed', () => changed.push(true));
+
+    press(fresh.querySelector('.reactionChip'));
+    await settle();
+    assert.equal(sent.length, before + 1);
+
+    finishBody();
+    await settle();
+    await settle();
+    assert.equal(fresh.querySelector('.reactionCount').textContent, '2');
+    assert.equal(changed.length, 1);
+    fresh.remove();
 });
 
 test('a fetch that fails sends nothing more and leaves the box free', async () => {
@@ -132,11 +159,13 @@ test('a fetch that fails sends nothing more and leaves the box free', async () =
 });
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// Reads never answer; a press fails at once, so its item is not left busy for the next test.
+const hang = (url, init) => (init?.method === 'POST' ? Promise.reject(new TypeError('offline')) : new Promise(() => {}));
 const lists = [];
 const serveList = (members) => {
     window.fetch = (url, init) => {
         if (init.method === 'POST') {
-            return new Promise(() => {});
+            return hang(url, init);
         }
         lists.push(String(url));
         assert.equal(init.headers['X-Requested-With'], 'XMLHttpRequest');
@@ -349,7 +378,7 @@ test('a press held well past the long press still loses its release click, even 
             posts.push(String(url));
         }
 
-        return new Promise(() => {});
+        return hang(url, init);
     };
     const touch = (type, id = 3) => chip.dispatchEvent(new window.PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: id }));
 
@@ -365,7 +394,7 @@ test('a press held well past the long press still loses its release click, even 
 
 test('when a long press makes no click, the next tap is still a press', async () => {
     const chip = box.querySelector('.reactionChip');
-    window.fetch = () => new Promise(() => {});
+    window.fetch = hang;
     const touch = (type, id) => chip.dispatchEvent(new window.PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: id }));
 
     touch('pointerdown', 4);
@@ -394,7 +423,6 @@ test('focus put back on the chip after a press opens no tip', async () => {
         return Promise.resolve({ ok: true, json: () => Promise.resolve({ reactions: [{ emoji: LIKE, count: 3, mine: true }] }) });
     };
     document.body.focus();
-    box.removeAttribute('data-reactions-pending');
 
     assert.equal(press(chip), true);
     await settle();
@@ -408,7 +436,7 @@ test('only a held, still finger opens the list, and the list leads with the pres
     const chip = box.querySelector('.reactionChip');
     let groups = [];
     window.fetch = (url, init) => (init?.method === 'POST'
-        ? new Promise(() => {})
+        ? Promise.reject(new TypeError('offline'))
         : Promise.resolve({ ok: true, json: () => Promise.resolve({ groups }) }));
     const dialog = document.querySelector('dialog.reactionsDialog');
     const pointer = (type, extra = {}) => chip.dispatchEvent(new window.PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: 9, clientX: 5, clientY: 5, ...extra }));
@@ -462,7 +490,7 @@ test('only a held, still finger opens the list, and the list leads with the pres
 
 test('a keyboard click right after a long press is still a press, and a second finger does not end the held one', async () => {
     const chip = box.querySelector('.reactionChip');
-    window.fetch = () => new Promise(() => {});
+    window.fetch = hang;
     const touch = (type, id, primary = true) => chip.dispatchEvent(new window.PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: primary, pointerId: id }));
 
     touch('pointerdown', 20);
@@ -491,7 +519,7 @@ test('a long press holds back only its own release click, and the native menu wh
             reads.push(String(url));
         }
 
-        return new Promise(() => {});
+        return hang(url, init);
     };
     const touch = (type, id) => chip.dispatchEvent(new window.PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: id }));
     const click = () => {
@@ -529,12 +557,11 @@ test('a long press holds back only its own release click, and the native menu wh
     touch('pointerdown', 41);
     touch('pointerup', 41);
     assert.equal(click(), false);
-    box.removeAttribute('data-reactions-pending');
 });
 
 test('a second finger lifted while a long press is held keeps its own click', async () => {
     const chip = box.querySelector('.reactionChip');
-    window.fetch = () => new Promise(() => {});
+    window.fetch = hang;
     const touch = (type, id, primary) => chip.dispatchEvent(new window.PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: primary, pointerId: id }));
 
     touch('pointerdown', 50, true);
@@ -545,5 +572,4 @@ test('a second finger lifted while a long press is held keeps its own click', as
     chip.dispatchEvent(other);
     assert.equal(other.defaultPrevented, false);
     touch('pointerup', 50, true);
-    box.removeAttribute('data-reactions-pending');
 });

@@ -52,6 +52,7 @@ class TimelineReactionsClassicTest extends TestCase
         $this->assertSame("/timeline/{$post->getKey()}/reactions", $this->path($box->getAttribute('data-reactions-list')));
         $this->assertSame('page', $box->querySelector('input[name="respond"]')?->getAttribute('value'));
         $this->assertSame([[ReactionVocabulary::LIKE, '1', 'false', "/timeline/{$reacted->getKey()}/reactions"]], $this->chips($this->box($page, $reacted)));
+        $this->assertSame("/timeline/{$reacted->getKey()}/reactions", $this->path($this->box($page, $reacted)->getAttribute('data-reactions-list')));
         // No chip yet, and still a way to add the first one.
         $this->assertSame([], $this->chips($this->box($page, $bare)));
         $this->assertNotNull($this->box($page, $bare)->querySelector('details.reactionAdd summary'));
@@ -64,9 +65,12 @@ class TimelineReactionsClassicTest extends TestCase
         [$post, $reacted] = $this->thread($viewer);
         $this->react($reacted, $viewer, ReactionVocabulary::LIKE);
 
-        $rows = $this->fragment($viewer, route('timeline.index.rows'));
-        $this->assertNotNull($this->box($rows, $post)->querySelector('details.reactionAdd'));
-        $this->assertSame([[ReactionVocabulary::LIKE, '1', 'true', "/timeline/{$reacted->getKey()}/reactions/delete"]], $this->chips($this->box($rows, $reacted)));
+        $fragments = [];
+        foreach ([route('timeline.index.rows'), route('timeline.member.rows', $viewer), route('timeline.tag.rows', 'op4')] as $url) {
+            $rows = $fragments[] = $this->fragment($viewer, $url);
+            $this->assertNotNull($this->box($rows, $post)->querySelector('details.reactionAdd'), $url);
+            $this->assertSame([[ReactionVocabulary::LIKE, '1', 'true', "/timeline/{$reacted->getKey()}/reactions/delete"]], $this->chips($this->box($rows, $reacted)), $url);
+        }
 
         $replies = $this->fragment($viewer, route('timeline.replies', $post));
         $this->assertSame([[ReactionVocabulary::LIKE, '1', 'true', "/timeline/{$reacted->getKey()}/reactions/delete"]], $this->chips($this->box($replies, $reacted)));
@@ -76,7 +80,7 @@ class TimelineReactionsClassicTest extends TestCase
         $box = $this->box(HTMLDocument::createFromString('<!DOCTYPE html><body>'.$html, LIBXML_NOERROR), $answered);
         $this->assertNotNull($box->querySelector('details.reactionAdd'));
 
-        foreach ([$rows->saveHtml(), $replies->saveHtml(), $html] as $fragment) {
+        foreach ([...array_map(fn (HTMLDocument $rows): string => $rows->saveHtml(), $fragments), $replies->saveHtml(), $html] as $fragment) {
             $this->assertStringNotContainsString('classic-reactions.js', $fragment);
         }
     }
@@ -88,14 +92,16 @@ class TimelineReactionsClassicTest extends TestCase
         }
         app(GadgetService::class)->clearCache();
         $viewer = Member::factory()->create();
-        $post = TimelinePost::factory()->create(['member_id' => $viewer->getKey()]);
+        [$post, $reacted] = $this->thread($viewer);
         $this->react($post, $viewer, ReactionVocabulary::LIKE);
+        $this->react($reacted, $viewer, self::HEART);
 
         $html = (string) $this->actingAs($viewer)->get('/')->assertOk()->getContent();
 
         $this->assertSame(2, substr_count($html, 'id="'.ReactionResponse::anchor($post).'"'));
+        $this->assertSame(2, substr_count($html, 'id="'.ReactionResponse::anchor($reacted).'"'));
         $pressed = HTMLDocument::createFromString($html, LIBXML_NOERROR)->querySelectorAll('.like .reactionChips [aria-pressed="true"]');
-        $this->assertCount(2, $pressed);
+        $this->assertCount(4, $pressed);
         $this->assertScriptsOnce($html);
     }
 
