@@ -55,7 +55,11 @@ final class SourcePreflight
         'community_config' => [StepRegistry::COMMUNITY_CONFIG_ADMIN_INVITED_PREFIX],
         'notification_mail' => [StepRegistry::NOTIFICATION_MAIL_MOBILE_PREFIX],
         'sns_term' => [],
+        'sns_config' => StepRegistry::SNS_CONFIG_PREFIXES,
     ];
+
+    /** The name suffixes recognised without enumerating, per NAME_SCAN_TABLES table. */
+    private const NAME_SCAN_SUFFIXES = ['sns_config' => StepRegistry::SNS_CONFIG_SUFFIXES];
 
     /** @param  list<UpgradeStep>  $steps */
     public function __construct(
@@ -241,6 +245,7 @@ final class SourcePreflight
             'community_config' => StepRegistry::knownCommunityConfigNames(),
             'notification_mail' => StepRegistry::knownNotificationMailNames(),
             'sns_term' => TermOverrideUpgrade::SOURCE_NAMES,
+            'sns_config' => StepRegistry::knownSnsConfigNames(),
         };
 
         return array_values(array_unique([...$names, ...self::registry()->names($table)]));
@@ -393,13 +398,18 @@ final class SourcePreflight
             $known = self::knownNames($table);
             $bindings = $known;
 
-            // LEFT(), not LIKE: the prefix ends in `_`, which LIKE would read as a single-character
-            // wildcard and let `mobilex_foo` pass as recognised.
+            // LEFT() / RIGHT(), not LIKE: a prefix or suffix holds `_`, which LIKE would read as a
+            // single-character wildcard and let `mobilex_foo` pass as recognised.
             $prefixCondition = '';
             foreach (self::knownPrefixes($table) as $knownPrefix) {
                 $prefixCondition .= ' and left(`name`, ?) <> ?';
                 $bindings[] = strlen($knownPrefix);
                 $bindings[] = $knownPrefix;
+            }
+            foreach (self::NAME_SCAN_SUFFIXES[$table] ?? [] as $knownSuffix) {
+                $prefixCondition .= ' and right(`name`, ?) <> ?';
+                $bindings[] = strlen($knownSuffix);
+                $bindings[] = $knownSuffix;
             }
 
             $rows = DB::select(

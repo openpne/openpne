@@ -82,6 +82,19 @@ class UpgradeMatrixCommandTest extends TestCase
             ->expectsOutputToContain('`mobile_*`');
     }
 
+    public function test_renders_sns_config_coverage(): void
+    {
+        $this->app->make(SourceNameRegistry::class)->recognise('sns_config', 'op_vendor_option', 'Migrated by the vendor package.');
+
+        $this->artisan('openpne:upgrade-matrix')
+            ->assertSuccessful()
+            ->expectsOutputToContain('`sns_config` name coverage')
+            ->expectsOutputToContain('`sns_name` — sns_settings[sns_name], SnsSettingUpgrade.')
+            ->expectsOutputToContain('`Theme_used`')
+            ->expectsOutputToContain('`*_revision`')
+            ->expectsOutputToContain('`op_vendor_option` — Registered by an installed package: Migrated by the vendor package.');
+    }
+
     public function test_renders_community_topic_board_and_image_steps(): void
     {
         // The topic board steps and their image-join steps must all appear (no silent drop).

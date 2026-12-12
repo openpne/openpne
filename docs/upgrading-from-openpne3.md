@@ -442,6 +442,8 @@ change from a problem when you go through it.
   setting hides a section from members, so a member can change their address and password),
   `op_timeline_plugin_timeline_comment_reply` (a reply names someone with an @mention instead) and
   `enable_language` (every member can pick the language; a member's time zone is not carried).
+  The dry run names any other `sns_config` row (a third-party plugin's, say) as `W-UNKNOWN-NAME`;
+  `php artisan openpne:upgrade-matrix` lists what happens to each name it knows.
   `enable_cmd` is dropped too, and with it the embedded player or map
   OpenPNE 3's PC pages drew for a YouTube, niconico or Google Maps URL in diaries, community
   topics and events, their comments and community descriptions: here every URL in a body is a
