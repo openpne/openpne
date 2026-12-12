@@ -17,7 +17,9 @@ use Illuminate\Notifications\Notification;
  */
 class AdminTransferRequestedNotification extends Notification implements FeatureNotification, ShouldQueue
 {
-    use GatedByFeature;
+    use GatedByFeature {
+        shouldSend as private featureShouldSend;
+    }
     use Queueable;
 
     public function __construct(
@@ -28,6 +30,13 @@ class AdminTransferRequestedNotification extends Notification implements Feature
     public static function feature(): Feature
     {
         return Feature::Group;
+    }
+
+    /** Only while the recipient is still the nominee: a withdrawn, answered or replaced request sends nothing. */
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        return $this->featureShouldSend($notifiable, $channel)
+            && (int) Group::whereKey($this->group->getKey())->value('pending_admin_member_id') === (int) $notifiable->getKey();
     }
 
     /** @return list<string> */

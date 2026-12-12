@@ -225,6 +225,9 @@ return [
         'friend_ip' => (int) env('OPENPNE_THROTTLE_FRIEND_IP', 40),
         'group' => (int) env('OPENPNE_THROTTLE_GROUP', 15),
         'group_ip' => (int) env('OPENPNE_THROTTLE_GROUP_IP', 40),
+        // Pending requests one member may open toward the same member, group or nominee per 24
+        // hours, so withdrawing and re-sending cannot keep notifying them (App\Support\RequestRepeatLimit).
+        'request_repeat' => (int) env('OPENPNE_THROTTLE_REQUEST_REPEAT', 3),
         // A reaction is a tap, and catching up on a room is a run of them, so it is capped looser
         // than a post — it writes one small row and notifies nobody.
         'reaction' => (int) env('OPENPNE_THROTTLE_REACTION', 60),

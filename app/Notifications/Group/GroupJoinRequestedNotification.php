@@ -2,6 +2,8 @@
 
 namespace App\Notifications\Group;
 
+use App\Features\Group\GroupMembership;
+use App\Features\Group\Queries\GroupJoinNotificationRecipients;
 use App\Features\Member\MemberDisplayName;
 use App\Mail\Template\MailTemplate;
 use App\Models\Group;
@@ -21,7 +23,9 @@ use Illuminate\Notifications\Notification;
  */
 class GroupJoinRequestedNotification extends Notification implements FeatureNotification, ShouldQueue
 {
-    use GatedByFeature;
+    use GatedByFeature {
+        shouldSend as private featureShouldSend;
+    }
     use Queueable;
     use RendersMailTemplate;
 
@@ -33,6 +37,20 @@ class GroupJoinRequestedNotification extends Notification implements FeatureNoti
     public static function feature(): Feature
     {
         return Feature::Group;
+    }
+
+    /** A request withdrawn or answered while this was queued sends nothing, nor does one to a member the recipient query would no longer pick. */
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        if (! $this->featureShouldSend($notifiable, $channel)
+            || ! $notifiable instanceof Member
+            || ! GroupMembership::isPending($this->group, $this->requester)) {
+            return false;
+        }
+
+        $admins = app(GroupJoinNotificationRecipients::class)->admins($this->group, $this->requester);
+
+        return collect($admins)->contains(fn (Member $admin): bool => $admin->is($notifiable));
     }
 
     /** @return list<string> */

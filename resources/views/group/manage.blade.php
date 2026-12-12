@@ -41,13 +41,21 @@
                                 @endif
                             </td>
 
-                            {{-- Admin-transfer cell (admin viewer only): the pending nominee shows a status,
+                            {{-- Admin-transfer cell (admin viewer only): the pending nominee shows a status and a withdraw form,
                                  the admin row is blank, every other row offers the take-over request. A pending
                                  transfer does not freeze other rows' links — a new request replaces the old
                                  nominee (OpenPNE 3 parity). --}}
                             <td class="admin_request">
                                 @if ((int) $rowMember->getKey() === (int) $pendingAdminId)
                                     {{ __("You are taking over this %community%'s administrator to this member now.") }}
+                                    <form method="POST" action="{{ route('group.members.transfer.cancel', ['group' => $group]) }}">
+                                        @csrf
+                                        <input type="hidden" name="member_id" value="{{ $rowMember->getKey() }}">
+                                        @if ($members->currentPage() > 1)
+                                            <input type="hidden" name="page" value="{{ $members->currentPage() }}">
+                                        @endif
+                                        <input type="submit" class="input_submit" value="{{ __('Cancel transfer request') }}">
+                                    </form>
                                 @elseif ($membership->role !== \App\Features\Group\GroupRole::Admin)
                                     <a href="{{ route('group.members.transfer.show', ['group' => $group->getKey(), 'member_id' => $rowMember->getKey()] + $pageQuery) }}">{{ __("Take over this %community%'s administrator to this member") }}</a>
                                 @else

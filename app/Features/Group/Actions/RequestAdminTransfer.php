@@ -9,6 +9,7 @@ use App\Features\Group\GroupMembership;
 use App\Features\Group\GroupRole;
 use App\Models\Group;
 use App\Models\Member;
+use App\Support\RequestRepeatLimit;
 use Illuminate\Support\Facades\DB;
 
 /** See docs/internals/group-boards.md, "The group row is the lock". */
@@ -40,6 +41,11 @@ class RequestAdminTransfer
             // pending state rather than that row.
             $locked->pending_admin_member_id = $nominee->getKey();
             $locked->save();
+
+            $wait = RequestRepeatLimit::spend('admin-transfer', $actor->getKey(), $locked->getKey(), $nominee->getKey());
+            if ($wait > 0) {
+                throw new GroupActionException(GroupActionFailure::TooManyRequests, $wait);
+            }
 
             AdminTransferRequested::dispatch($locked, $actor, $nominee);
         });

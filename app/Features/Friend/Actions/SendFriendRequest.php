@@ -9,6 +9,7 @@ use App\Features\Friend\Exceptions\FriendActionException;
 use App\Features\Friend\Exceptions\FriendActionFailure;
 use App\Features\Friend\FriendRequestLock;
 use App\Models\Member;
+use App\Support\RequestRepeatLimit;
 use App\Support\ViewerRelations;
 use Illuminate\Support\Facades\DB;
 
@@ -46,6 +47,11 @@ class SendFriendRequest
                 'target_id' => $target->getKey(),
                 'created_at' => now(),
             ]);
+
+            $wait = RequestRepeatLimit::spend('friend', $requester->getKey(), $target->getKey());
+            if ($wait > 0) {
+                throw new FriendActionException(FriendActionFailure::TooManyRequests, $wait);
+            }
 
             FriendRequested::dispatch($requester, $target);
         });

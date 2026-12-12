@@ -37,6 +37,10 @@ export default function FriendRequests() {
         router.post('/friend/reject', { requester_id: requesterId });
     }
 
+    function cancel(targetId: number) {
+        router.post('/friend/cancel', { target_id: targetId });
+    }
+
     const headTitle = t('Pending %friend% requests');
 
     return (
@@ -77,6 +81,9 @@ export default function FriendRequests() {
                                 {sent.data.map((target) => (
                                     <ListRow key={target.id}>
                                         <MemberCell member={target} />
+                                        <Button type="button" size="sm" variant="secondary" className="shrink-0" onClick={() => cancel(target.id)}>
+                                            {t('Cancel request')}
+                                        </Button>
                                     </ListRow>
                                 ))}
                             </List>

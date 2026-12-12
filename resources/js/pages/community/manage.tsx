@@ -30,7 +30,7 @@ export default function CommunityManage() {
     const confirm = useConfirm();
     const { members, group, viewerRole, pendingAdminId } = usePage<ManageProps>().props;
 
-    const post = (path: 'appoint' | 'demote' | 'drop' | 'transfer', memberId: number) =>
+    const post = (path: 'appoint' | 'demote' | 'drop' | 'transfer' | 'transfer/cancel', memberId: number) =>
         router.post(`/groups/${group.id}/members/${path}`, { member_id: memberId, page: members.meta.currentPage }, { preserveScroll: true });
 
     const appoint = async (member: CommunityMemberRow) => {
@@ -92,7 +92,12 @@ export default function CommunityManage() {
                                         </Button>
                                     )}
                                     {viewerRole === 'admin' && member.id === pendingAdminId && (
-                                        <span className="shrink-0 text-xs text-muted-foreground">{t('Transfer pending')}</span>
+                                        <>
+                                            <span className="shrink-0 text-xs text-muted-foreground">{t('Transfer pending')}</span>
+                                            <Button type="button" size="sm" variant="secondary" onClick={() => post('transfer/cancel', member.id)}>
+                                                {t('Cancel transfer request')}
+                                            </Button>
+                                        </>
                                     )}
                                     {viewerRole === 'admin' && member.role !== 'admin' && member.id !== pendingAdminId && (
                                         <Button type="button" size="sm" variant="secondary" onClick={() => transfer(member)}>

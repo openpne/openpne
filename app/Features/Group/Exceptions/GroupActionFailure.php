@@ -17,4 +17,5 @@ enum GroupActionFailure: string
     case TransferAlreadyRequested = 'transfer_already_requested';
     case NoTransferPending = 'no_transfer_pending';
     case CategoryNotAllowed = 'category_not_allowed';
+    case TooManyRequests = 'too_many_requests';
 }

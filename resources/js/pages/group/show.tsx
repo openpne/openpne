@@ -101,7 +101,14 @@ export default function GroupShow() {
                 actions={
                     hasActions ? (
                         <div className="mt-3 space-y-3">
-                            {isPending && <p className="text-sm text-muted-foreground">{t('Your join request is awaiting approval.')}</p>}
+                            {isPending && (
+                                <div className="flex flex-col items-center gap-2">
+                                    <p className="text-sm text-muted-foreground">{t('Your join request is awaiting approval.')}</p>
+                                    <Button type="button" size="sm" variant="secondary" onClick={() => router.post(`/groups/${group.id}/join/cancel`)}>
+                                        {t('Cancel request')}
+                                    </Button>
+                                </div>
+                            )}
 
                             {(canJoin || canLeave) && (
                                 <div className="flex flex-wrap justify-center gap-3">

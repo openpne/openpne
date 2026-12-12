@@ -495,6 +495,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/link', 'submitLink')->middleware('throttle:friend-request')->name('friend.link');
         Route::post('/accept', 'submitAccept')->middleware('throttle:friend-request')->name('friend.accept');
         Route::post('/reject', 'submitReject')->name('friend.reject');
+        Route::post('/cancel', 'submitCancel')->middleware('throttle:friend-request')->name('friend.cancel');
         // A scalar id, not an implicit binding: OpenPNE 3 answers a vanished member the same way
         // it answers a non-friend — a notice on the manage page — and a binding would 404 first.
         Route::get('/unlink/{member}', 'showUnlink')->whereNumber('member')->name('friend.unlink.show');
@@ -697,7 +698,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
                 Route::post('/member/config/ai/{member}/groups/{group}/quit', 'quitGroup')
                     ->whereNumber(['member', 'group'])->name('member.config.ai.groups.quit');
                 Route::post('/member/config/ai/{member}/groups/{group}/cancel', 'cancelGroupRequest')
-                    ->whereNumber(['member', 'group'])->name('member.config.ai.groups.cancel');
+                    ->whereNumber(['member', 'group'])->middleware('throttle:group-join')->name('member.config.ai.groups.cancel');
             });
         });
     });
@@ -801,6 +802,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         // join / quit / delete: GET confirm, POST submit.
         Route::get('/{group}/join', 'showJoin')->whereNumber('group')->name('group.join.show');
         Route::post('/{group}/join', 'join')->whereNumber('group')->middleware('throttle:group-join')->name('group.join');
+        Route::post('/{group}/join/cancel', 'cancelJoin')->whereNumber('group')->middleware('throttle:group-join')->name('group.join.cancel');
         Route::get('/{group}/quit', 'showQuit')->whereNumber('group')->name('group.quit.show');
         Route::post('/{group}/quit', 'quit')->whereNumber('group')->name('group.quit');
         Route::get('/{group}/delete', 'showDelete')->whereNumber('group')->name('group.delete.show');
@@ -824,7 +826,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             // Admin transfer: request (GET confirm + POST) from the roster, then the nominee
             // accepts/rejects from a banner on the group home (POST only — no confirm page).
             Route::get('/{group}/members/transfer', 'showTransfer')->whereNumber('group')->name('group.members.transfer.show');
-            Route::post('/{group}/members/transfer', 'transfer')->whereNumber('group')->name('group.members.transfer');
+            Route::post('/{group}/members/transfer', 'transfer')->whereNumber('group')->middleware('throttle:group-join')->name('group.members.transfer');
+            Route::post('/{group}/members/transfer/cancel', 'cancelTransfer')->whereNumber('group')->middleware('throttle:group-join')->name('group.members.transfer.cancel');
             Route::post('/{group}/members/transfer/accept', 'acceptTransfer')->whereNumber('group')->name('group.members.transfer.accept');
             Route::post('/{group}/members/transfer/reject', 'rejectTransfer')->whereNumber('group')->name('group.members.transfer.reject');
         });

@@ -121,8 +121,10 @@ class NotifyGroupJoinRequestedTest extends TestCase
         $this->assertStringContainsString($pending, $en);
     }
 
+    /** The notice re-checks the request before it sends, so the fixture holds a real one. */
     private function handle(Group $group, Member $requester): void
     {
+        DB::table('group_join_requests')->insertOrIgnore(['group_id' => $group->getKey(), 'member_id' => $requester->getKey(), 'created_at' => now()]);
         app(NotifyGroupJoinRequested::class)->handle(new GroupJoinRequested($group, $requester));
     }
 

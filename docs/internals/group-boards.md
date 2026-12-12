@@ -35,14 +35,14 @@ serialization point, so concurrent appoint / demote / drop / transfer / quit and
 cannot interleave, and each sees the others' committed effects. That is what keeps "exactly one
 admin per group" true when two members accept a transfer at once, or a transfer is accepted while
 the old admin withdraws ([`AcceptAdminTransfer`](../../app/Features/Group/Actions/AcceptAdminTransfer.php)).
-Approving, declining, deleting the group and editing its settings re-run their role check under
-this lock too.
+Approving, declining, withdrawing a transfer, deleting the group and editing its settings re-run
+their role check under this lock too.
 
-[`AddAllMembers`](../../app/Features/Group/Actions/AddAllMembers.php),
-[`JoinDefaultGroups`](../../app/Features/Group/Actions/JoinDefaultGroups.php) and
-[`JoinGroup`](../../app/Features/Group/Actions/JoinGroup.php) write to a live group outside the
-protocol on purpose: they only insert plain Member rows and touch neither a role nor
-`pending_admin_member_id`. [`RejectAdminTransfer`](../../app/Features/Group/Actions/RejectAdminTransfer.php)
+[`AddAllMembers`](../../app/Features/Group/Actions/AddAllMembers.php) and
+[`JoinDefaultGroups`](../../app/Features/Group/Actions/JoinDefaultGroups.php) write to a live group
+outside the protocol on purpose: they only insert plain Member rows and touch neither a role nor
+`pending_admin_member_id`. [`JoinGroup`](../../app/Features/Group/Actions/JoinGroup.php) takes the
+lock to read membership, a pending request and the join policy as an approval would leave them. [`RejectAdminTransfer`](../../app/Features/Group/Actions/RejectAdminTransfer.php)
 clears the nominee without the lock, as its own compare-and-set.
 
 These edges are accepted rather than closed:

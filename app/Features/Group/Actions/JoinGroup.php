@@ -12,48 +12,65 @@ use App\Features\Group\JoinPolicy;
 use App\Features\GroupTalk\TalkReadCursor;
 use App\Models\Group;
 use App\Models\Member;
+use App\Support\RequestRepeatLimit;
 use App\Support\ViewerRelations;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Membership, the pending request and the join policy are read under the group-row lock, so an
+ * approval landing meanwhile is refused rather than counted or re-requested (on MySQL; SQLite takes no row lock).
+ */
 class JoinGroup
 {
-    public function __invoke(Member $member, Group $group): void
+    /** True when it opened a request to an approval group, false when the member joined outright. */
+    public function __invoke(Member $member, Group $group): bool
     {
-        if (GroupMembership::isMember($group, $member)) {
-            throw new GroupActionException(GroupActionFailure::AlreadyMember);
-        }
+        $requested = DB::transaction(function () use ($member, $group): bool {
+            $locked = Group::whereKey($group->getKey())->lockForUpdate()->firstOrFail();
 
-        // Guarded here rather than only in the Approval branch: a policy flipped Approval→Open
-        // between applying and re-joining must not leave both a membership and a stale request.
-        if (GroupMembership::isPending($group, $member)) {
-            throw new GroupActionException(GroupActionFailure::AlreadyRequested);
-        }
+            if (GroupMembership::isMember($locked, $member)) {
+                throw new GroupActionException(GroupActionFailure::AlreadyMember);
+            }
 
-        if ($group->register_policy === JoinPolicy::Approval) {
-            DB::transaction(function () use ($member, $group) {
+            // Refused under either policy: one flipped Approval→Open between applying and re-joining
+            // must not leave both a membership and a stale request.
+            if (GroupMembership::isPending($locked, $member)) {
+                throw new GroupActionException(GroupActionFailure::AlreadyRequested);
+            }
+
+            if ($locked->register_policy === JoinPolicy::Approval) {
                 DB::table('group_join_requests')->insert([
-                    'group_id' => $group->getKey(),
+                    'group_id' => $locked->getKey(),
                     'member_id' => $member->getKey(),
                     'created_at' => now(),
                 ]);
 
-                GroupJoinRequested::dispatch($group, $member);
-            });
+                $wait = RequestRepeatLimit::spend('group-join', $member->getKey(), $locked->getKey());
+                if ($wait > 0) {
+                    throw new GroupActionException(GroupActionFailure::TooManyRequests, $wait);
+                }
 
-            return;
-        }
+                GroupJoinRequested::dispatch($locked, $member);
 
-        DB::transaction(function () use ($member, $group) {
-            $group->members()->forceCreate([
+                return true;
+            }
+
+            $locked->members()->forceCreate([
                 'member_id' => $member->getKey(),
                 'role' => GroupRole::Member,
                 // Everything said before joining counts as read (TalkReadCursor).
-                ...TalkReadCursor::snapshot((int) $group->getKey()),
+                ...TalkReadCursor::snapshot((int) $locked->getKey()),
             ]);
 
-            GroupJoined::dispatch($group, $member);
+            GroupJoined::dispatch($locked, $member);
+
+            return false;
         });
 
-        ViewerRelations::flush();
+        if (! $requested) {
+            ViewerRelations::flush();
+        }
+
+        return $requested;
     }
 }

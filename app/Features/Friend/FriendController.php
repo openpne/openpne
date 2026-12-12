@@ -5,6 +5,7 @@ namespace App\Features\Friend;
 use App\Compat\RouteParityRegistry;
 use App\Features\Block\BlockLookup;
 use App\Features\Friend\Actions\AcceptFriendRequest;
+use App\Features\Friend\Actions\CancelFriendRequest;
 use App\Features\Friend\Actions\RejectFriendRequest;
 use App\Features\Friend\Actions\SendFriendRequest;
 use App\Features\Friend\Actions\Unfriend;
@@ -122,7 +123,7 @@ class FriendController extends Controller
         try {
             $action($this->viewer(), $request->target());
         } catch (FriendActionException $e) {
-            return $this->redirectAfterSubmit('friend.list', error: $this->messageFor($e->reason));
+            return $this->redirectAfterSubmit('friend.list', error: $this->messageFor($e->reason, $e->retryAfter));
         }
 
         return $this->redirectAfterSubmit('friend.list', status: __('%Friend% request sent.'));
@@ -148,6 +149,17 @@ class FriendController extends Controller
         }
 
         return $this->redirectAfterSubmit('friend.requests', status: __('%Friend% request rejected.'));
+    }
+
+    public function submitCancel(LinkRequest $request, CancelFriendRequest $action): RedirectResponse
+    {
+        try {
+            $action($this->viewer(), $request->target());
+        } catch (FriendActionException $e) {
+            return $this->redirectAfterSubmit('friend.requests', error: $this->messageFor($e->reason));
+        }
+
+        return $this->redirectAfterSubmit('friend.requests', status: __('%Friend% request cancelled.'));
     }
 
     public function showUnlink(Request $request, string $member): View|RedirectResponse
@@ -222,8 +234,8 @@ class FriendController extends Controller
         return $route !== null ? (string) $route->getName() : '';
     }
 
-    private function messageFor(FriendActionFailure $reason): string
+    private function messageFor(FriendActionFailure $reason, int $retryAfter = 0): string
     {
-        return FriendActionMessage::for($reason);
+        return FriendActionMessage::for($reason, $retryAfter);
     }
 }

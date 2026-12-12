@@ -4,6 +4,7 @@ namespace App\Features\Group;
 
 use App\Compat\RouteParityRegistry;
 use App\Features\Group\Actions\ApproveMember;
+use App\Features\Group\Actions\CancelGroupJoinRequest;
 use App\Features\Group\Actions\CreateGroup;
 use App\Features\Group\Actions\DeclinePendingMember;
 use App\Features\Group\Actions\DeleteGroup;
@@ -41,6 +42,7 @@ use App\Models\Member;
 use App\Support\ChatPreview;
 use App\Support\Database\SearchCollation;
 use App\Support\Feature;
+use App\Support\RequestRepeatLimit;
 use App\Support\SurfaceResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -364,16 +366,29 @@ class GroupController extends Controller
         $group = $this->groupFrom($request);
 
         try {
+            $requested = $action($this->viewer(), $group);
+        } catch (GroupActionException $e) {
+            return $this->redirectToShow($group)->with('error', $this->messageFor($e->reason, $e->retryAfter));
+        }
+
+        $status = $requested
+            ? __('Your join request has been sent.')
+            : __('You have joined this %community%.');
+
+        return $this->redirectToShow($group)->with('status', $status);
+    }
+
+    public function cancelJoin(Request $request, CancelGroupJoinRequest $action): RedirectResponse
+    {
+        $group = $this->groupFrom($request);
+
+        try {
             $action($this->viewer(), $group);
         } catch (GroupActionException $e) {
             return $this->redirectToShow($group)->with('error', $this->messageFor($e->reason));
         }
 
-        $status = $group->register_policy === JoinPolicy::Approval
-            ? __('Your join request has been sent.')
-            : __('You have joined this %community%.');
-
-        return $this->redirectToShow($group)->with('status', $status);
+        return $this->redirectToShow($group)->with('status', __('Join request cancelled.'));
     }
 
     public function showQuit(Request $request): View|RedirectResponse
@@ -586,7 +601,7 @@ class GroupController extends Controller
         return $route !== null ? (string) $route->getName() : '';
     }
 
-    private function messageFor(GroupActionFailure $reason): string
+    private function messageFor(GroupActionFailure $reason, int $retryAfter = 0): string
     {
         return match ($reason) {
             GroupActionFailure::AlreadyMember => __('You are already a member of this %community%.'),
@@ -596,6 +611,7 @@ class GroupController extends Controller
             GroupActionFailure::AdminCannotQuit => __('The admin must transfer the role before leaving.'),
             GroupActionFailure::NotManager, GroupActionFailure::NotAdmin => __('You are not allowed to manage this %community%.'),
             GroupActionFailure::CategoryNotAllowed => __('You cannot create a %community% in this category.'),
+            GroupActionFailure::TooManyRequests => __('You can send this %community% up to :max join requests in 24 hours. You can send one again after :time.', ['max' => RequestRepeatLimit::max(), 'time' => RequestRepeatLimit::retryTime($retryAfter)]),
         };
     }
 }

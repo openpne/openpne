@@ -10,6 +10,7 @@ use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\Member;
 use App\Support\Feature;
+use App\Support\LocalizedDate;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -66,6 +67,20 @@ class AiAccountGroupsTest extends TestCase
         $this->showPage()->assertInertia(fn (AssertableInertia $page) => $page
             ->where('groups.joined.0.id', $group->getKey())
             ->where('groups.joinedIds', [$group->getKey()]));
+    }
+
+    public function test_the_repeat_limit_names_the_ai_account_and_when_it_may_try_again(): void
+    {
+        $this->freezeTime();
+        config(['openpne.throttle.request_repeat' => 1]);
+        $group = Group::factory()->create(['register_policy' => JoinPolicy::Approval]);
+        $this->join($group);
+        $this->cancel($group);
+
+        $this->join($group)->assertSessionHas('error', __('This AI account can send this %community% up to :max join requests in 24 hours. It can send one again after :time.', [
+            'max' => 1,
+            'time' => LocalizedDate::dateTime(now()->addDay()),
+        ]));
     }
 
     public function test_an_approval_group_takes_an_application_the_owner_can_withdraw(): void

@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\ChannelManager;
 use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -94,6 +95,7 @@ class FeatureNotificationSuppressionTest extends TestCase
     {
         [$requester, $target] = Member::factory()->count(2)->create()->all();
 
+        DB::table('friend_requests')->insert(['requester_id' => $requester->getKey(), 'target_id' => $target->getKey(), 'created_at' => now()]);
         $this->switchOff(Feature::Friend);
         FriendRequested::dispatch($requester, $target);
 
@@ -104,6 +106,7 @@ class FeatureNotificationSuppressionTest extends TestCase
     public function test_the_same_event_records_a_row_while_the_unit_is_on(): void
     {
         [$requester, $target] = Member::factory()->count(2)->create()->all();
+        DB::table('friend_requests')->insert(['requester_id' => $requester->getKey(), 'target_id' => $target->getKey(), 'created_at' => now()]);
 
         FriendRequested::dispatch($requester, $target);
 

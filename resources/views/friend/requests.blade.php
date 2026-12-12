@@ -47,9 +47,13 @@
                 @foreach ($sent as $target)
                     <tr>
                         <td class="photo"><a href="{{ route('member.profile.show', $target) }}"><x-classic.image :file="$target->avatar?->file" :size="76" :alt="$target->name" /></a><br /><a href="{{ route('member.profile.show', $target) }}">{{ $target->name }}</a></td>
-                        {{-- The sender cannot withdraw a request yet, so the operation cell stays the
-                             empty one _partsManageList.php renders for an unavailable menu. --}}
-                        <td>&nbsp;</td>
+                        <td>
+                            <form method="POST" action="{{ route('friend.cancel') }}">
+                                @csrf
+                                <input type="hidden" name="target_id" value="{{ $target->getKey() }}">
+                                <input type="submit" class="input_submit" value="{{ __('Cancel request') }}">
+                            </form>
+                        </td>
                     </tr>
                 @endforeach
             </tbody></table></div>

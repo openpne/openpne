@@ -223,6 +223,12 @@ target spends its rows: a direct message whose receipt is already read, and a ta
 recipient's cursor has passed, write no feed row — the row would otherwise arrive already spent. Mail
 still goes in both cases, so the branch is on the channel rather than folded into the shared gate.
 
+The three request notices (friend request, join request, admin-transfer request) also send only while
+their request is still pending when the queued job runs — and a join notice only to a member the
+recipient query would still pick. A request withdrawn, answered or replaced in the meantime sends
+nothing unless the same pair has a request pending again by then (requests carry no id); a row or
+mail already sent stays, and withdrawing touches no row.
+
 ## Web push
 
 A layer-3 row only reaches a member who is looking. Web push delivers the same event a second time,
