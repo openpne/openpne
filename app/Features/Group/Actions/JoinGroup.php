@@ -39,16 +39,16 @@ class JoinGroup
             }
 
             if ($locked->register_policy === JoinPolicy::Approval) {
-                $wait = RequestRepeatLimit::spend('group-join', $member->getKey(), $locked->getKey());
-                if ($wait > 0) {
-                    throw new GroupActionException(GroupActionFailure::TooManyRequests, $wait);
-                }
-
                 DB::table('group_join_requests')->insert([
                     'group_id' => $locked->getKey(),
                     'member_id' => $member->getKey(),
                     'created_at' => now(),
                 ]);
+
+                $wait = RequestRepeatLimit::spend('group-join', $member->getKey(), $locked->getKey());
+                if ($wait > 0) {
+                    throw new GroupActionException(GroupActionFailure::TooManyRequests, $wait);
+                }
 
                 GroupJoinRequested::dispatch($locked, $member);
 

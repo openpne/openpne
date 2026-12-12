@@ -42,16 +42,16 @@ class SendFriendRequest
                 throw new FriendActionException(FriendActionFailure::DuplicateRequest);
             }
 
-            $wait = RequestRepeatLimit::spend('friend', $requester->getKey(), $target->getKey());
-            if ($wait > 0) {
-                throw new FriendActionException(FriendActionFailure::TooManyRequests, $wait);
-            }
-
             DB::table('friend_requests')->insert([
                 'requester_id' => $requester->getKey(),
                 'target_id' => $target->getKey(),
                 'created_at' => now(),
             ]);
+
+            $wait = RequestRepeatLimit::spend('friend', $requester->getKey(), $target->getKey());
+            if ($wait > 0) {
+                throw new FriendActionException(FriendActionFailure::TooManyRequests, $wait);
+            }
 
             FriendRequested::dispatch($requester, $target);
         });

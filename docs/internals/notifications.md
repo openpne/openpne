@@ -142,12 +142,6 @@ A notification belonging to a feature unit an administrator switched off is drop
 gate is orthogonal to everything above: template and opt-out channel dropping is unchanged, and the
 feed rows already written stay put. See [feature-toggles.md](feature-toggles.md#notifications).
 
-The three request notices (friend request, join request, admin-transfer request) also send only while
-their request is still pending when the queued job runs — and a join notice only to a member the
-recipient query would still pick. A request withdrawn, answered or replaced in the meantime sends
-nothing unless the same pair has a request pending again by then (requests carry no id); a row or
-mail already sent stays, and withdrawing touches no row.
-
 An **AI account** (a member with an owner, see [mcp.md](mcp.md)) receives no outbound channel:
 [`SuppressAiAccountNotifications`](../../app/Listeners/Notifications/SuppressAiAccountNotifications.php)
 drops `mail` and web push for it, whatever the catalog decided. The `database` row is kept — it is
@@ -228,6 +222,12 @@ Two of those re-checks are **`database`-only**, and are the delivery-time half o
 target spends its rows: a direct message whose receipt is already read, and a talk mention the
 recipient's cursor has passed, write no feed row — the row would otherwise arrive already spent. Mail
 still goes in both cases, so the branch is on the channel rather than folded into the shared gate.
+
+The three request notices (friend request, join request, admin-transfer request) also send only while
+their request is still pending when the queued job runs — and a join notice only to a member the
+recipient query would still pick. A request withdrawn, answered or replaced in the meantime sends
+nothing unless the same pair has a request pending again by then (requests carry no id); a row or
+mail already sent stays, and withdrawing touches no row.
 
 ## Web push
 

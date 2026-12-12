@@ -7,9 +7,8 @@ namespace App\Support;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
- * Call it only once a new pending request is certain, inside the lock that decided so: a refused or
- * already-pending request must not spend an attempt. An attempt spent in a transaction that rolls back
- * stays spent unless the cache store writes through that same database connection.
+ * Call it right after the new request's row is written, in the same transaction, and throw on a
+ * refusal so the row rolls back: a refused or failed write then spends nothing on any cache store.
  */
 final class RequestRepeatLimit
 {

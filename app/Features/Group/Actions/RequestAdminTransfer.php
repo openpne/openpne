@@ -37,15 +37,15 @@ class RequestAdminTransfer
                 throw new GroupActionException(GroupActionFailure::TransferAlreadyRequested);
             }
 
-            $wait = RequestRepeatLimit::spend('admin-transfer', $actor->getKey(), $locked->getKey(), $nominee->getKey());
-            if ($wait > 0) {
-                throw new GroupActionException(GroupActionFailure::TooManyRequests, $wait);
-            }
-
             // A replaced nominee's earlier feed row stays as history; their banner keys off live
             // pending state rather than that row.
             $locked->pending_admin_member_id = $nominee->getKey();
             $locked->save();
+
+            $wait = RequestRepeatLimit::spend('admin-transfer', $actor->getKey(), $locked->getKey(), $nominee->getKey());
+            if ($wait > 0) {
+                throw new GroupActionException(GroupActionFailure::TooManyRequests, $wait);
+            }
 
             AdminTransferRequested::dispatch($locked, $actor, $nominee);
         });
