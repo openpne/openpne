@@ -96,8 +96,12 @@ class FriendController extends Controller
 
     public function showLink(Request $request): View|InertiaResponse|RedirectResponse
     {
+        return $this->linkScreen($request, Member::findOrFail((int) $request->query('id')));
+    }
+
+    private function linkScreen(Request $request, Member $target): View|InertiaResponse|RedirectResponse
+    {
         $viewer = $this->viewer();
-        $target = Member::findOrFail((int) $request->query('id'));
 
         if ($viewer->is($target) || BlockLookup::hasAnyBlockBetween($viewer, $target)) {
             abort(404);
@@ -123,11 +127,7 @@ class FriendController extends Controller
     public function submitLink(LinkRequest $request, SendFriendRequest $action): Response
     {
         $target = $request->target();
-        $again = RequestNote::again($request, 'friend', route('friend.link.show', ['id' => $target->getKey()]), function () use ($target) {
-            $this->markLocalNavSubject($target);
-
-            return view('friend.link', ['target' => $target]);
-        });
+        $again = RequestNote::again($request, 'friend', route('friend.link.show', ['id' => $target->getKey()]), fn () => $this->linkScreen($request, $target));
         $note = RequestNote::from($request, 'friend_link', $again);
 
         try {

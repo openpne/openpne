@@ -359,6 +359,19 @@ class RequestNoteTest extends TestCase
         $this->actingAs($alice)->get("/friend/link?id={$carol->getKey()}")->assertOk()->assertDontSee('bbbb')->assertDontSee('class="error"', false);
     }
 
+    public function test_a_refused_note_answers_as_the_form_itself_would_for_a_blocked_or_already_asked_member(): void
+    {
+        [$alice, $bob, $carol] = Member::factory()->count(3)->create()->all();
+        app(BlockMember::class)($bob, $alice);
+        app(SendFriendRequest::class)($alice, $carol, null);
+        $over = ['friend_link' => ['message' => str_repeat('b', RequestNote::MAX_LENGTH + 1)]];
+
+        $this->actingAs($alice)->get("/friend/link?id={$bob->getKey()}")->assertNotFound();
+        $this->actingAs($alice)->post('/friend/link', ['target_id' => $bob->getKey()] + $over)->assertNotFound();
+        $this->actingAs($alice)->get("/friend/link?id={$carol->getKey()}")->assertRedirect(route('friend.requests'));
+        $this->actingAs($alice)->post('/friend/link', ['target_id' => $carol->getKey()] + $over)->assertRedirect(route('friend.requests'));
+    }
+
     public function test_a_note_that_is_not_text_is_refused_without_being_shown_back(): void
     {
         [$alice, $bob] = Member::factory()->count(2)->create()->all();
