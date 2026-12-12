@@ -70,6 +70,16 @@ class SearchCollationSeamTest extends TestCase
             'like / cancel like' => 'prose in a parity element',
             'rather than the like alone' => 'prose in a parity note',
         ],
+        'app/Compat/Parities/GroupEventRouteParity.php' => [
+            'opLikePlugin' => 'the OpenPNE 3 plugin a parity source names',
+            'like / cancel like' => 'prose in a parity element',
+            'rather than the like alone' => 'prose in a parity note',
+        ],
+        'app/Compat/Parities/GroupTopicRouteParity.php' => [
+            'opLikePlugin' => 'the OpenPNE 3 plugin a parity source names',
+            'like / cancel like' => 'prose in a parity element',
+            'rather than the like alone' => 'prose in a parity note',
+        ],
         'app/Features/Reactions/ReactionResponse.php' => [
             "'like-'" => 'the id prefix of the Classic box, after OpenPNE 3\'s like class',
         ],
