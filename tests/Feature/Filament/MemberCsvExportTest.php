@@ -230,11 +230,13 @@ class MemberCsvExportTest extends TestCase
     public static function refusingStreams(): array
     {
         return [
-            'a refused byte-order mark' => ['refuse', 0, 0],
+            'a refused byte-order mark alone' => ['first', 0, 0],
             'a refused row' => ['refuse', 3, 2],
             'a row taken in part' => ['short', 3, 2],
+            'the last row taken in part' => ['short', 3, 4],
             'a refused flush with no member rows' => ['flush', 0, 2],
             'a refused flush after rows' => ['flush', 3, 2],
+            'one refused flush between chunks' => ['flushonce', 3, 0],
         ];
     }
 
@@ -252,6 +254,8 @@ class MemberCsvExportTest extends TestCase
 
             public static int $writes = 0;
 
+            public static int $flushes = 0;
+
             public function stream_open(): bool
             {
                 return true;
@@ -260,7 +264,10 @@ class MemberCsvExportTest extends TestCase
             public function stream_write(string $data): int
             {
                 $write = ++self::$writes;
-                if ($write <= self::$whole || self::$mode === 'flush') {
+                if (self::$mode === 'first') {
+                    return $write === 1 ? 0 : strlen($data);
+                }
+                if ($write <= self::$whole || str_starts_with(self::$mode, 'flush')) {
                     return strlen($data);
                 }
 
@@ -270,12 +277,17 @@ class MemberCsvExportTest extends TestCase
 
             public function stream_flush(): bool
             {
-                return self::$mode !== 'flush';
+                return match (self::$mode) {
+                    'flush' => false,
+                    'flushonce' => ++self::$flushes > 1,
+                    default => true,
+                };
             }
         };
         $stream::$mode = $mode;
         $stream::$whole = $whole;
         $stream::$writes = 0;
+        $stream::$flushes = 0;
         stream_wrapper_register('refusing', $stream::class);
 
         try {

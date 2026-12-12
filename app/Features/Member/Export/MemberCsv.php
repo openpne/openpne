@@ -14,6 +14,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use RuntimeException;
+use SplTempFileObject;
 
 class MemberCsv
 {
@@ -129,12 +130,13 @@ class MemberCsv
      */
     private function put($out, array $cells): void
     {
-        $this->line ??= fopen('php://memory', 'w+b');
-        ftruncate($this->line, 0);
-        rewind($this->line);
-        $length = fputcsv($this->line, array_map(self::cell(...), $cells), ',', '"', '', "\r\n");
-        $bytes = stream_get_contents($this->line, -1, 0);
-        if ($length === false || $bytes === false || strlen($bytes) !== $length) {
+        $this->line ??= new SplTempFileObject(0);
+        $this->line->ftruncate(0);
+        $this->line->rewind();
+        $length = $this->line->fputcsv(array_map(self::cell(...), $cells), ',', '"', '', "\r\n");
+        $this->line->rewind();
+        $bytes = $length === false ? false : $this->line->fread($length);
+        if ($bytes === false || strlen($bytes) !== $length) {
             throw new RuntimeException('The CSV row could not be built.');
         }
 
