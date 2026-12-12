@@ -30,6 +30,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 class FriendController extends Controller
 {
@@ -119,11 +120,15 @@ class FriendController extends Controller
         ]);
     }
 
-    public function submitLink(LinkRequest $request, SendFriendRequest $action): RedirectResponse
+    public function submitLink(LinkRequest $request, SendFriendRequest $action): Response
     {
         $target = $request->target();
-        $form = route('friend.link.show', ['id' => $target->getKey()]);
-        $note = RequestNote::from($request, 'friend_link', $form);
+        $again = RequestNote::again($request, 'friend', route('friend.link.show', ['id' => $target->getKey()]), function () use ($target) {
+            $this->markLocalNavSubject($target);
+
+            return view('friend.link', ['target' => $target]);
+        });
+        $note = RequestNote::from($request, 'friend_link', $again);
 
         try {
             $action($this->viewer(), $target, $note);
@@ -131,7 +136,7 @@ class FriendController extends Controller
             $error = $this->messageFor($e->reason, $e->retryAfter);
 
             return $e->reason === FriendActionFailure::TooManyRequests
-                ? RequestNote::refused($request, 'friend_link', $form, $error)
+                ? RequestNote::refused($request, 'friend_link', $again, $error)
                 : $this->redirectAfterSubmit('friend.list', error: $error);
         }
 

@@ -28,7 +28,7 @@
                     <td><a href="{{ route('group.show', $group) }}">{{ $group->name }}</a></td>
                 </tr>
                 @if ($group->register_policy === \App\Features\Group\JoinPolicy::Approval)
-                    @include('partials.request-note-field', ['form' => 'community_join', 'for' => $group->getKey()])
+                    @include('partials.request-note-field', ['form' => 'community_join'])
                 @endif
             </table>
             <div class="operation">

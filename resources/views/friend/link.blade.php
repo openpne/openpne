@@ -18,7 +18,7 @@
                     <th>{{ __('%Nickname%') }}</th>
                     <td><a href="{{ route('member.profile.show', $target) }}">{{ $target->name }}</a></td>
                 </tr>
-                @include('partials.request-note-field', ['form' => 'friend_link', 'for' => $target->getKey()])
+                @include('partials.request-note-field', ['form' => 'friend_link'])
             </table>
             <div class="operation">
                 <ul class="moreInfo button">

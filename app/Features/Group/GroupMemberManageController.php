@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * A Modern GET confirm redirects to the roster only after the same state guards Classic runs, so a
@@ -83,7 +84,7 @@ class GroupMemberManageController extends Controller
         );
     }
 
-    public function appoint(Request $request, AppointSubAdmin $action): RedirectResponse
+    public function appoint(Request $request, AppointSubAdmin $action): Response
     {
         return $this->operate($request, 'manageMembers',
             fn (Group $c, Member $t) => $action($this->viewer(), $c, $t),
@@ -105,7 +106,7 @@ class GroupMemberManageController extends Controller
         );
     }
 
-    public function demote(Request $request, DemoteSubAdmin $action): RedirectResponse
+    public function demote(Request $request, DemoteSubAdmin $action): Response
     {
         return $this->operate($request, 'manageMembers',
             fn (Group $c, Member $t) => $action($this->viewer(), $c, $t),
@@ -127,7 +128,7 @@ class GroupMemberManageController extends Controller
         );
     }
 
-    public function drop(Request $request, DropMember $action): RedirectResponse
+    public function drop(Request $request, DropMember $action): Response
     {
         return $this->operate($request, 'moderateMembers',
             fn (Group $c, Member $t) => $action($this->viewer(), $c, $t),
@@ -154,23 +155,21 @@ class GroupMemberManageController extends Controller
         );
     }
 
-    public function transfer(Request $request, RequestAdminTransfer $action): RedirectResponse
+    public function transfer(Request $request, RequestAdminTransfer $action): Response
     {
         return $this->operate($request, 'manageMembers',
-            fn (Group $c, Member $t) => $action($this->viewer(), $c, $t, RequestNote::from($request, 'admin_request', $this->transferForm($request, $c, $t))),
+            fn (Group $c, Member $t) => $action($this->viewer(), $c, $t, RequestNote::from($request, 'admin_request', $this->transferAgain($request, $c))),
             __('Admin transfer requested.'),
-            fn (Group $c, Member $t, string $error) => RequestNote::refused($request, 'admin_request', $this->transferForm($request, $c, $t), $error));
+            fn (Group $c, Member $t, string $error) => RequestNote::refused($request, 'admin_request', $this->transferAgain($request, $c), $error));
     }
 
     /** Modern asks for the note in a dialog on the roster. */
-    private function transferForm(Request $request, Group $group, Member $nominee): string
+    private function transferAgain(Request $request, Group $group): Closure
     {
-        return SurfaceResolver::resolve($request, 'group') === SurfaceResolver::MODERN
-            ? $this->redirectToManage($group, $this->pageFrom($request))->getTargetUrl()
-            : route('group.members.transfer.show', ['group' => $group->getKey(), 'member_id' => $nominee->getKey()]);
+        return RequestNote::again($request, 'group', $this->redirectToManage($group, $this->pageFrom($request))->getTargetUrl(), fn () => $this->showTransfer($request));
     }
 
-    public function cancelTransfer(Request $request, CancelAdminTransfer $action): RedirectResponse
+    public function cancelTransfer(Request $request, CancelAdminTransfer $action): Response
     {
         return $this->operate($request, 'manageMembers',
             fn (Group $c, Member $t) => $action($this->viewer(), $c, $t),
@@ -238,8 +237,8 @@ class GroupMemberManageController extends Controller
         ]);
     }
 
-    /** @param  (Closure(Group, Member, string): RedirectResponse)|null  $refused  answers a repeat-limit refusal instead of the roster */
-    private function operate(Request $request, string $ability, Closure $run, string $status, ?Closure $refused = null): RedirectResponse
+    /** @param  (Closure(Group, Member, string): Response)|null  $refused  answers a repeat-limit refusal instead of the roster */
+    private function operate(Request $request, string $ability, Closure $run, string $status, ?Closure $refused = null): Response
     {
         $group = $this->groupFrom($request);
         abort_unless(Gate::allows($ability, $group), 404);

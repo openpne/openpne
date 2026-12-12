@@ -55,6 +55,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 class GroupController extends Controller
 {
@@ -368,14 +369,12 @@ class GroupController extends Controller
         return $this->classic('group.join', ['group' => $group]);
     }
 
-    public function join(Request $request, JoinGroup $action): RedirectResponse
+    public function join(Request $request, JoinGroup $action): Response
     {
         $group = $this->groupFrom($request);
         // Modern asks for the note in a dialog on the group home.
-        $form = SurfaceResolver::resolve($request, 'group') === SurfaceResolver::MODERN
-            ? route('group.show', $group)
-            : route('group.join.show', $group);
-        $note = RequestNote::from($request, 'community_join', $form);
+        $again = RequestNote::again($request, 'group', route('group.show', $group), fn () => $this->showJoin($request));
+        $note = RequestNote::from($request, 'community_join', $again);
 
         try {
             $requested = $action($this->viewer(), $group, $note);
@@ -383,7 +382,7 @@ class GroupController extends Controller
             $error = $this->messageFor($e->reason, $e->retryAfter);
 
             return $e->reason === GroupActionFailure::TooManyRequests
-                ? RequestNote::refused($request, 'community_join', $form, $error)
+                ? RequestNote::refused($request, 'community_join', $again, $error)
                 : $this->redirectToShow($group)->with('error', $error);
         }
 

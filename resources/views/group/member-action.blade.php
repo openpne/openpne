@@ -52,7 +52,7 @@
                         <td><a href="{{ route('member.profile.show', $target) }}">{{ $target->name }}</a></td>
                     </tr>
                     @if ($noteForm !== null)
-                        @include('partials.request-note-field', ['form' => $noteForm, 'for' => $target->getKey()])
+                        @include('partials.request-note-field', ['form' => $noteForm])
                     @endif
                 </table>
                 <p>{{ $message }}</p>

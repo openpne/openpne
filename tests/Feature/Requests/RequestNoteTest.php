@@ -85,11 +85,11 @@ class RequestNoteTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->assertTrue($bob->hasPendingRequestFrom($alice));
 
-        $this->actingAs($alice)->from("/friend/link?id={$carol->getKey()}")
-            ->post('/friend/link', ['target_id' => $carol->getKey(), 'friend_link' => ['message' => $over, 'for' => $carol->getKey()]])
-            ->assertSessionHasErrors('friend_link.message');
+        $this->actingAs($alice)->post('/friend/link', ['target_id' => $carol->getKey(), 'friend_link' => ['message' => $over]])
+            ->assertStatus(422)
+            ->assertSee($over)
+            ->assertSee('class="error"', false);
         $this->assertFalse($carol->hasPendingRequestFrom($alice));
-        $this->actingAs($alice)->get("/friend/link?id={$carol->getKey()}")->assertSee($over);
     }
 
     public function test_modern_over_long_note_answers_on_the_note_key(): void
@@ -292,6 +292,17 @@ class RequestNoteTest extends TestCase
         $this->assertNull($group->fresh()->pending_admin_note);
     }
 
+    public function test_a_sub_admin_leaving_leaves_the_note_alone(): void
+    {
+        Member::factory()->create(); // the primary member, who cannot withdraw
+        [$group, $admin, $subAdmin, $nominee] = $this->groupWith([GroupRole::Admin, GroupRole::SubAdmin, GroupRole::Member]);
+        app(RequestAdminTransfer::class)($admin, $group, $nominee, 'still here');
+
+        app(WithdrawMember::class)($subAdmin);
+
+        $this->assertSame('still here', $group->fresh()->pending_admin_note);
+    }
+
     public function test_an_admin_leaving_takes_their_note_but_not_the_nomination(): void
     {
         Member::factory()->create(); // the primary member, who cannot withdraw
@@ -316,56 +327,66 @@ class RequestNoteTest extends TestCase
         [$alice, $bob] = Member::factory()->count(2)->create()->all();
         [$approval] = $this->groupWith(GroupRole::Admin, JoinPolicy::Approval);
         $forms = [
-            ["/friend/link?id={$bob->getKey()}", '/friend/link', ['target_id' => $bob->getKey()], 'friend_link', $bob->getKey(), $alice, fn () => $this->actingAs($alice)->post('/friend/cancel', ['target_id' => $bob->getKey()])],
-            ["/groups/{$approval->getKey()}/join", "/groups/{$approval->getKey()}/join", [], 'community_join', $approval->getKey(), $alice, fn () => $this->actingAs($alice)->post("/groups/{$approval->getKey()}/join/cancel")],
-            ["/groups/{$group->getKey()}/members/transfer?member_id={$nominee->getKey()}", "/groups/{$group->getKey()}/members/transfer", ['member_id' => $nominee->getKey()], 'admin_request', $nominee->getKey(), $admin, fn () => $this->actingAs($admin)->post("/groups/{$group->getKey()}/members/transfer/cancel", ['member_id' => $nominee->getKey()])],
+            ["/friend/link?id={$bob->getKey()}", '/friend/link', ['target_id' => $bob->getKey()], 'friend_link', $alice, fn () => $this->actingAs($alice)->post('/friend/cancel', ['target_id' => $bob->getKey()])],
+            ["/groups/{$approval->getKey()}/join", "/groups/{$approval->getKey()}/join", [], 'community_join', $alice, fn () => $this->actingAs($alice)->post("/groups/{$approval->getKey()}/join/cancel")],
+            ["/groups/{$group->getKey()}/members/transfer?member_id={$nominee->getKey()}", "/groups/{$group->getKey()}/members/transfer", ['member_id' => $nominee->getKey()], 'admin_request', $admin, fn () => $this->actingAs($admin)->post("/groups/{$group->getKey()}/members/transfer/cancel", ['member_id' => $nominee->getKey()])],
         ];
 
-        foreach ($forms as [$form, $action, $fields, $name, $for, $actor, $withdraw]) {
+        foreach ($forms as [$form, $action, $fields, $name, $actor, $withdraw]) {
             $this->actingAs($actor)->post($action, $fields + [$name => ['message' => 'first']])->assertSessionHasNoErrors();
             $withdraw();
 
-            $this->actingAs($actor)->from('https://elsewhere.example/')->post($action, $fields + [$name => ['message' => 'second draft', 'for' => $for]])
-                ->assertRedirect($form)
-                ->assertSessionHas('error');
-            $this->actingAs($actor)->get($form)->assertOk()->assertSee('second draft')->assertSee('role="alert"', false);
+            $this->actingAs($actor)->post($action, $fields + [$name => ['message' => 'second draft']])
+                ->assertStatus(422)
+                ->assertSee("id=\"{$name}_message\"", false)
+                ->assertSee('second draft')
+                ->assertSee('role="alert"', false)
+                ->assertSessionMissing('_old_input')
+                ->assertSessionMissing('error');
+            $this->actingAs($actor)->get($form)->assertOk()->assertDontSee('second draft');
         }
     }
 
-    public function test_a_draft_returns_only_to_the_form_for_its_own_destination(): void
+    public function test_an_over_long_note_is_answered_on_its_own_form_and_kept_out_of_the_session(): void
     {
-        config(['openpne.throttle.request_repeat' => 1]);
         [$alice, $bob, $carol] = Member::factory()->count(3)->create()->all();
-        $this->actingAs($alice)->post('/friend/link', ['target_id' => $bob->getKey()]);
-        $this->actingAs($alice)->post('/friend/cancel', ['target_id' => $bob->getKey()]);
 
         $this->actingAs($alice)->from("/friend/link?id={$carol->getKey()}")
-            ->post('/friend/link', ['target_id' => $bob->getKey(), 'friend_link' => ['message' => 'meant for bob', 'for' => $bob->getKey()]])
-            ->assertRedirect(route('friend.link.show', ['id' => $bob->getKey()]));
-        $this->actingAs($alice)->get("/friend/link?id={$carol->getKey()}")->assertOk()->assertDontSee('meant for bob');
+            ->post('/friend/link', ['target_id' => $bob->getKey(), 'friend_link' => ['message' => str_repeat('b', RequestNote::MAX_LENGTH + 1)]])
+            ->assertStatus(422)
+            ->assertSee($bob->name)
+            ->assertSessionMissing('_old_input');
+        $this->actingAs($alice)->get("/friend/link?id={$carol->getKey()}")->assertOk()->assertDontSee('bbbb')->assertDontSee('class="error"', false);
     }
 
-    public function test_an_over_long_note_returns_to_its_own_form_whatever_the_referer(): void
+    public function test_a_note_that_is_not_text_is_refused_without_being_shown_back(): void
     {
         [$alice, $bob] = Member::factory()->count(2)->create()->all();
 
-        $this->actingAs($alice)->from('https://elsewhere.example/')
-            ->post('/friend/link', ['target_id' => $bob->getKey(), 'friend_link' => ['message' => str_repeat('b', RequestNote::MAX_LENGTH + 1)]])
-            ->assertRedirect(route('friend.link.show', ['id' => $bob->getKey()]))
-            ->assertSessionHasErrors('friend_link.message');
+        $this->actingAs($alice)->post('/friend/link', ['target_id' => $bob->getKey(), 'friend_link' => ['message' => ['smuggled']]])
+            ->assertStatus(422)
+            ->assertDontSee('smuggled');
+        $this->assertFalse($bob->hasPendingRequestFrom($alice));
     }
 
     public function test_modern_refusals_return_to_where_the_dialog_was(): void
     {
         config(['openpne.surface_mode' => 'modern_default', 'openpne.throttle.request_repeat' => 1]);
         [$group, $admin, $nominee] = $this->groupWith([GroupRole::Admin, GroupRole::Member]);
-        $manage = "/groups/{$group->getKey()}/members/manage";
+        $manage = "/groups/{$group->getKey()}/members/manage?page=2";
         $this->actingAs($admin)->post("/groups/{$group->getKey()}/members/transfer", ['member_id' => $nominee->getKey()]);
         $this->actingAs($admin)->post("/groups/{$group->getKey()}/members/transfer/cancel", ['member_id' => $nominee->getKey()]);
 
-        $this->actingAs($admin)->from('https://elsewhere.example/')->post("/groups/{$group->getKey()}/members/transfer", ['member_id' => $nominee->getKey(), 'note' => 'again'])
+        $this->actingAs($admin)->from('https://elsewhere.example/')->post("/groups/{$group->getKey()}/members/transfer", ['member_id' => $nominee->getKey(), 'page' => 2, 'note' => 'again'])
             ->assertRedirect($manage)
-            ->assertSessionHas('error');
+            ->assertSessionHas('error')
+            ->assertSessionMissing('_old_input');
+
+        [$approval] = $this->groupWith(GroupRole::Admin, JoinPolicy::Approval);
+        $this->actingAs($nominee)->post("/groups/{$approval->getKey()}/join", ['note' => str_repeat('b', RequestNote::MAX_LENGTH + 1)])
+            ->assertRedirect("/groups/{$approval->getKey()}")
+            ->assertSessionHasErrors('note')
+            ->assertSessionMissing('_old_input');
     }
 
     private function assertNoteNotInNotifications(): void
