@@ -33,6 +33,7 @@
                     @endif
                     <x-link-card :record="$topic" />
                 </div>
+                <x-classic.reactions :item="$topic" :chips="$topicReactions" :vocabulary="$reactionVocabulary" route="group.topics.reactions" :params="$topic" :can-react="$canComment" :can-list="$canComment" />
             </dd>
         </dl>
         @if ($canEdit)
@@ -94,6 +95,7 @@
                             <p class="text"><x-user-text :value="$comment->body" /></p>
                             <x-link-card :record="$comment" />
                         </div>
+                        <x-classic.reactions :item="$comment" :chips="$commentReactions[$comment->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="group.topics.comment.reactions" :params="$comment" :can-react="$canComment" :can-list="$canComment" />
                     </dd>
                 </dl>
             @endforeach
@@ -130,6 +132,10 @@
                 </div>
             </form>
         </x-classic.parts>
+    @endif
+
+    @if ($reactionVocabulary !== [])
+        @include('reactions._classic-scripts')
     @endif
 
     {{-- OpenPNE 3 closes the page with this line box, linking to the community top page. --}}

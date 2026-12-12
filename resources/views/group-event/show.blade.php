@@ -45,6 +45,7 @@
                     @include('group-topic._files', ['images' => $event->images])
                     <x-user-text :value="$event->body" :format="$event->format" />
                     <x-link-card :record="$event" />
+                    <x-classic.reactions :item="$event" :chips="$eventReactions" :vocabulary="$reactionVocabulary" route="group.events.reactions" :params="$event" :can-react="$canComment" :can-list="$canComment" />
                 </td>
             </tr>
             <tr>
@@ -125,6 +126,7 @@
                             <p class="text"><x-user-text :value="$comment->body" /></p>
                             <x-link-card :record="$comment" />
                         </div>
+                        <x-classic.reactions :item="$comment" :chips="$commentReactions[$comment->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="group.events.comment.reactions" :params="$comment" :can-react="$canComment" :can-list="$canComment" />
                     </dd>
                 </dl>
             @endforeach
@@ -173,6 +175,10 @@
                 </div>
             </x-classic.parts>
         </form>
+    @endif
+
+    @if ($reactionVocabulary !== [])
+        @include('reactions._classic-scripts')
     @endif
 
     {{-- OpenPNE 3 closes the page with this line box, linking to the community top page. --}}
