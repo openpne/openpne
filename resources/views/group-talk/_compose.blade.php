@@ -7,7 +7,8 @@
      hidden: talk has no standalone compose page to fall back to, so the form stands without the
      script and classic-timeline-compose.js only enhances it (timeline-nojs leaves when it does). --}}
 <form method="POST" action="{{ route('group.talk.store', $group) }}" enctype="multipart/form-data" class="timeline-nojs"
-      data-timeline-compose data-max-length="{{ \App\Features\GroupTalk\TalkBody::MAX }}" data-allow-image-only
+      data-timeline-compose data-upload-max-bytes="{{ \App\Files\AttachmentLimit::bytes() }}" data-upload-accept="{{ image_upload_accept() }}" data-upload-too-large="{{ __('A file can be up to :size.', ['size' => \App\Files\AttachmentLimit::label()]) }}"
+      data-max-length="{{ \App\Features\GroupTalk\TalkBody::MAX }}" data-allow-image-only
       data-timeline-mention data-mention-candidates-url="{{ route('group.talk.mention_candidates', $group) }}" data-mention-label="{{ __('Mention candidates') }}">
     @csrf
     @include('timeline._mention-draft')

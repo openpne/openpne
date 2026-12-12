@@ -9,6 +9,7 @@ use App\Features\Group\Data\GroupFormData;
 use App\Features\Group\JoinPolicy;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Files\UploadLimit;
 use App\Models\File;
 use App\Models\Group;
 use App\Models\GroupMember;
@@ -146,7 +147,8 @@ class GroupImageTest extends TestCase
 
         $this->actingAs($admin)->get(route('group.edit', ['id' => $group->getKey()]))
             ->assertOk()
-            ->assertSee('name="remove_image"', escape: false);
+            ->assertSee('name="remove_image"', escape: false)
+            ->assertSee(__('An image can be up to :size.', ['size' => UploadLimit::label()]));
     }
 
     public function test_a_non_image_attachment_is_rejected(): void

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Profiles\Schemas;
 
 use App\Models\Profile;
+use App\Rules\MaxBytes;
 use App\Services\CountryListService;
 use App\Services\PresetProfileService;
 use App\Support\Visibility;
@@ -306,7 +307,8 @@ class ProfileForm
     {
         return match ($formType) {
             'date' => ['nullable', 'date_format:Y-m-d'],
-            'input', 'textarea' => ['nullable', 'integer', 'min:0'],
+            // A string(32) column: `max:` would compare the integer's value, not its length.
+            'input', 'textarea' => ['nullable', 'integer', 'min:0', new MaxBytes(32)],
             default => ['nullable'],
         };
     }

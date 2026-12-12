@@ -386,6 +386,26 @@ class ClassicTalkScreenTest extends TalkTestCase
             ->assertSee('name="mentions[0][offset]" value="0"', false);
     }
 
+    public function test_a_malformed_images_field_is_refused_on_the_picker_and_keeps_the_draft(): void
+    {
+        $group = $this->group();
+        $member = $this->memberOf($group);
+
+        foreach (['scalar', ['nested' => ['a']]] as $images) {
+            $this->actingAs($member)
+                ->post(route('group.talk.store', $group), ['body' => 'kept draft', 'images' => $images])
+                ->assertRedirect($this->talk($group));
+
+            $this->actingAs($member)->get($this->talk($group))
+                ->assertOk()
+                ->assertSee('id="timeline-upload-error"', false)
+                ->assertSee('>kept draft</textarea>', false);
+        }
+
+        $this->assertDatabaseCount('group_messages', 0);
+        $this->assertDatabaseCount('files', 0);
+    }
+
     public function test_an_empty_head_page_and_a_non_member_leave_cursors_alone(): void
     {
         $group = $this->group(TopicReadAccess::Everyone);

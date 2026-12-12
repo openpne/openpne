@@ -10,6 +10,7 @@ use App\Filament\Forms\Components\BannerImagePicker;
 use App\Filament\Resources\BannerImages\BannerImageResource;
 use App\Models\Banner;
 use App\Models\BannerImage;
+use App\Rules\MaxBytes;
 use App\Support\OperatorContent;
 use App\Support\OperatorContentConversion;
 use BackedEnum;
@@ -193,6 +194,7 @@ class BannerSettings extends Page
                     ->label($raw ? __('HTML') : __('Previous HTML'))
                     ->helperText($raw ? null : __('HTML stored before this site used Markdown. It is not shown on the site.'))
                     ->rows(4)
+                    ->rule(new MaxBytes(65535))
                     // Disabled outside raw mode, so it is never dehydrated and a save cannot write the column.
                     ->disabled(! $raw)
                     ->visible(fn (Get $get): bool => $get($name.'_mode') === 'html' && ($raw || (string) $get($name.'_html') !== '')),

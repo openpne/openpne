@@ -26,6 +26,9 @@
                     @endif
                 </li>
             </ul>
+            @if ($n === \App\Files\PostImages::MAX_IMAGES)
+                @include('partials.classic-upload-limit', ['kind' => 'post'])
+            @endif
         </td>
     </tr>
 @endfor

@@ -36,10 +36,30 @@
     return body !== '' || (allowImageOnly && hasFile);
   }
 
+  // Modern's withinAttachmentCap: a picture is shrunk or answered by the server's image rule, so
+  // only a file that is not one is refused here, sparing a POST the server would refuse.
+  function isPicture(file, accept) {
+    var entries = accept.split(',').map(function (entry) {
+      return entry.trim().toLowerCase();
+    });
+    if (file.type !== '') {
+      return entries.indexOf(file.type.toLowerCase()) !== -1 && file.type.indexOf('image/') === 0;
+    }
+    var dot = file.name.lastIndexOf('.');
+
+    return dot > 0 && entries.indexOf(file.name.slice(dot).toLowerCase()) !== -1;
+  }
+
+  function oversized(files, accept, maxBytes) {
+    return Array.prototype.some.call(files, function (file) {
+      return !isPicture(file, accept) && file.size > maxBytes;
+    });
+  }
+
   // `node --test` evaluates this file with a `module` in scope and takes the pure half alone —
   // here, so the inline reply layer's copy of this rule can be pinned against it.
   if (typeof module !== 'undefined') {
-    module.exports = { bodyLength: bodyLength, limits: limits, canSubmit: canSubmit };
+    module.exports = { bodyLength: bodyLength, limits: limits, canSubmit: canSubmit, isPicture: isPicture, oversized: oversized };
 
     return;
   }
@@ -58,6 +78,9 @@
       return false;
     }
     var rules = limits(form);
+    var maxBytes = parseInt(form.getAttribute('data-upload-max-bytes') || '', 10);
+    var accept = form.getAttribute('data-upload-accept') || '';
+    var tooLarge = form.getAttribute('data-upload-too-large') || '';
 
     function hasFile() {
       return !!(fileInput.files && fileInput.files.length > 0);
@@ -85,6 +108,20 @@
       });
     }
     fileInput.addEventListener('change', function () {
+      var uploadError = form.querySelector('#timeline-upload-error');
+      if (maxBytes > 0 && oversized(fileInput.files || [], accept, maxBytes)) {
+        fileInput.value = '';
+        if (!uploadError) {
+          uploadError = document.createElement('div');
+          uploadError.id = 'timeline-upload-error';
+          uploadError.setAttribute('role', 'alert');
+          area.parentNode.insertBefore(uploadError, area);
+        }
+        uploadError.textContent = tooLarge;
+        uploadError.style.display = 'block';
+      } else if (uploadError) {
+        uploadError.style.display = 'none';
+      }
       var names = Array.prototype.map.call(fileInput.files || [], function (file) {
         return file.name;
       });

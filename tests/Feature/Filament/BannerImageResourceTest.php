@@ -114,4 +114,12 @@ class BannerImageResourceTest extends TestCase
             ->assertSee('open-image-lightbox')
             ->assertSee('data-lb-src');
     }
+
+    public function test_a_link_url_longer_than_its_column_is_an_error(): void
+    {
+        Livewire::test(CreateBannerImage::class)
+            ->fillForm(['url' => 'https://ad.example.test/'.str_repeat('a', 65536)])
+            ->call('create')
+            ->assertHasFormErrors(['url']);
+    }
 }

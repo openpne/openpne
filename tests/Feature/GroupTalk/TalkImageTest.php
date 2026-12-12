@@ -252,6 +252,42 @@ class TalkImageTest extends TalkTestCase
         $this->assertEmpty(Storage::disk('local')->allFiles(), 'the stored bytes must be compensated off the disk');
     }
 
+    public function test_a_second_file_failing_to_store_takes_the_first_with_it(): void
+    {
+        config(['openpne.files.disk' => 'local']);
+        Storage::fake('local');
+        $real = new DiskFileStorage('local');
+        $writes = 0;
+        $this->instance(FileStorage::class, Mockery::mock(FileStorage::class, function ($mock) use ($real, &$writes) {
+            $mock->shouldReceive('writeStream')->andReturnUsing(function ($file, $stream) use ($real, &$writes) {
+                if (++$writes === 2) {
+                    throw new RuntimeException('boom');
+                }
+
+                return $real->writeStream($file, $stream);
+            });
+            $mock->shouldReceive('delete')->andReturnUsing(fn ($file) => $real->delete($file));
+            $mock->shouldReceive('readStream')->andReturnUsing(fn ($file) => $real->readStream($file));
+            $mock->shouldReceive('exists')->andReturnUsing(fn ($file) => $real->exists($file));
+        }));
+
+        $group = $this->group();
+        $author = $this->memberOf($group);
+
+        try {
+            app(CreateGroupMessage::class)($author, $group, 'look', [], [$this->upload('a.png'), $this->upload('b.png')]);
+            $this->fail('the write should have thrown');
+        } catch (RuntimeException $e) {
+            $this->assertSame('boom', $e->getMessage(), 'the write failed for the wrong reason');
+        }
+
+        $this->assertSame(2, $writes);
+        $this->assertDatabaseCount('group_messages', 0);
+        $this->assertDatabaseCount('group_message_images', 0);
+        $this->assertDatabaseCount('files', 0);
+        $this->assertEmpty(Storage::disk('local')->allFiles(), 'the first file\'s bytes must be compensated off the disk');
+    }
+
     /** Every slot, not just the first: a purge that stopped at one would strand two files' bytes. */
     public function test_deleting_the_message_purges_every_slots_bytes(): void
     {

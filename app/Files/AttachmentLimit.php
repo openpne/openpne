@@ -24,4 +24,9 @@ final class AttachmentLimit
     {
         return self::kilobytes() * 1024;
     }
+
+    public static function label(): string
+    {
+        return UploadLimit::labelFor(self::kilobytes());
+    }
 }

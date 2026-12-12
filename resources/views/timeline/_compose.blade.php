@@ -5,6 +5,7 @@
     @endpush
 @endonce
 <form method="POST" action="{{ route('timeline.store') }}" enctype="multipart/form-data" data-timeline-compose hidden
+     data-upload-max-bytes="{{ \App\Files\AttachmentLimit::bytes() }}" data-upload-accept="{{ image_upload_accept() }}" data-upload-too-large="{{ __('A file can be up to :size.', ['size' => \App\Files\AttachmentLimit::label()]) }}"
       data-timeline-mention data-mention-candidates-url="{{ route('timeline.mention_candidates') }}" data-mention-label="{{ __('Mention candidates') }}">
     @csrf
     @include('timeline._mention-draft')
