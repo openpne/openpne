@@ -44,10 +44,12 @@ class FeatureRouteMiddlewarePinTest extends TestCase
         'member.config.ai.groups.cancel' => ['group'],
     ];
 
-    /** A route whose name carries this segment is a reaction route, gated by the reactions unit beside its owner. */
+    /** A route whose name carries this segment, or whose controller's name ends so, is a reaction route, gated by the reactions unit beside its owner. */
     private const REACTION_NAME_SEGMENT = '.reactions.';
 
-    /** The reaction routes on main (eight targets × store, delete, index); fewer means the name rule stopped matching. */
+    private const REACTION_CONTROLLER_SUFFIX = 'ReactionController';
+
+    /** The reaction routes on main (eight targets × store, delete, index); fewer means both rules stopped matching. */
     private const MIN_REACTION_ROUTES = 24;
 
     /**
@@ -70,7 +72,7 @@ class FeatureRouteMiddlewarePinTest extends TestCase
                 continue;
             }
 
-            foreach ([...($feature === null ? [] : [$feature->value]), ...$this->dependencies($name)] as $required) {
+            foreach ([...($feature === null ? [] : [$feature->value]), ...$this->dependencies($route)] as $required) {
                 if (! in_array(EnsureFeatureEnabled::class.':'.$required, $route->gatherMiddleware(), true)) {
                     $offenders[] = ($name === '' ? '(unnamed)' : $name)." [{$route->uri()}] expects {$required}";
                 }
@@ -94,7 +96,7 @@ class FeatureRouteMiddlewarePinTest extends TestCase
                 $declared = substr($middleware, strlen(EnsureFeatureEnabled::class) + 1);
                 $unit = Feature::tryFrom($declared);
                 $allowed = $unit !== null
-                    && ($unit === $this->owner($route) || in_array($declared, $this->dependencies((string) $route->getName()), true));
+                    && ($unit === $this->owner($route) || in_array($declared, $this->dependencies($route), true));
                 if (! $allowed) {
                     $offenders[] = ($route->getName() ?? '(unnamed)')." [{$route->uri()}] gated as {$declared}";
                 }
@@ -155,7 +157,7 @@ class FeatureRouteMiddlewarePinTest extends TestCase
     {
         $matched = 0;
         foreach (Route::getRoutes() as $route) {
-            if (str_contains((string) $route->getName(), self::REACTION_NAME_SEGMENT)) {
+            if ($this->isReactionRoute($route)) {
                 $matched++;
             }
         }
@@ -174,12 +176,18 @@ class FeatureRouteMiddlewarePinTest extends TestCase
     }
 
     /** @return list<string> the gates a route needs beyond its owner's */
-    private function dependencies(string $name): array
+    private function dependencies(RoutingRoute $route): array
     {
         return [
-            ...(self::DEPENDENCIES[$name] ?? []),
-            ...(str_contains($name, self::REACTION_NAME_SEGMENT) ? [Feature::Reactions->value] : []),
+            ...(self::DEPENDENCIES[(string) $route->getName()] ?? []),
+            ...($this->isReactionRoute($route) ? [Feature::Reactions->value] : []),
         ];
+    }
+
+    private function isReactionRoute(RoutingRoute $route): bool
+    {
+        return str_contains((string) $route->getName(), self::REACTION_NAME_SEGMENT)
+            || str_ends_with((string) $route->getControllerClass(), self::REACTION_CONTROLLER_SUFFIX);
     }
 
     /** The unit a route belongs to: its name prefix, its URL's first segment, or the explicit map. */

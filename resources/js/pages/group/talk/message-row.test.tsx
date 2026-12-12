@@ -158,7 +158,7 @@ test.each([false, true])('a row (grouped: %s) offers reacting, replying and dele
 });
 
 test('an empty vocabulary (reactions switched off) takes the reaction controls out of a row its reader may post in', () => {
-    renderWithProviders(
+    const { container } = renderWithProviders(
         <ul>
             <TalkMessageRow
                 message={message}
@@ -174,6 +174,7 @@ test('an empty vocabulary (reactions switched off) takes the reaction controls o
 
     expect(screen.queryByRole('button', { name: '👍' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add a reaction' })).toBeNull();
+    expect(container.querySelector('.pointer-coarse\\:hidden')).toBeNull();
     expect(screen.getByRole('button', { name: 'Reply' })).toBeTruthy();
 });
 

@@ -222,6 +222,19 @@ class BoardReactionTest extends BoardReactionTestCase
         $this->assertMatchesRegularExpression('/group by/i', $reads[1]);
     }
 
+    public function test_switched_off_the_topic_and_event_pages_offer_no_vocabulary(): void
+    {
+        $group = $this->group();
+        $viewer = $this->joined($group);
+        $topic = $this->topicComment($group);
+        $event = $this->eventComment($group);
+        $this->setSnsSetting(SnsSettingKey::FeatureReactionsEnabled, false);
+
+        foreach (["/topics/{$topic->group_topic_id}", "/events/{$event->group_event_id}"] as $url) {
+            $this->actingAs($viewer)->get($url)->assertInertia(fn ($page) => $page->where('reactionVocabulary', [])->etc());
+        }
+    }
+
     public function test_the_event_page_gives_the_body_and_each_comment_their_chips(): void
     {
         $group = $this->group();

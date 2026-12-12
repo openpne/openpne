@@ -3,9 +3,14 @@
 namespace Tests\Feature\GroupTalk;
 
 use App\Features\GroupTalk\Queries\GroupTalkMessages;
+use App\Features\GroupTalk\TalkReactionVersion;
+use App\Features\Reactions\Queries\ReactionAggregates;
+use App\Features\Reactions\ReactionVocabulary;
 use App\Models\Group;
+use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Support\Feature;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 
 class TalkReactionPollTest extends TalkReactionTestCase
@@ -138,6 +143,35 @@ class TalkReactionPollTest extends TalkReactionTestCase
         $this->poll($member, $group, $rendered)
             ->assertJsonCount(1, 'touched')
             ->assertJsonPath('touched.0.reactions.0.count', 2);
+    }
+
+    public function test_a_reaction_landing_while_the_page_renders_reaches_the_first_poll(): void
+    {
+        $group = $this->group();
+        $message = $this->message($group);
+        $member = $this->memberOf($group);
+        $other = $this->memberOf($group);
+        $this->app->bind(ReactionAggregates::class, fn () => new class($message, $other) extends ReactionAggregates
+        {
+            public function __construct(private GroupMessage $message, private Member $other) {}
+
+            public function __invoke(?Member $viewer, string $reactable, array $ids): array
+            {
+                $read = parent::__invoke($viewer, $reactable, $ids);
+                DB::table('reactions')->insert(['reactable_type' => $this->message->getMorphClass(), 'reactable_id' => $this->message->getKey(), 'member_id' => $this->other->getKey(), 'emoji' => ReactionVocabulary::all()[0], 'created_at' => now()]);
+                TalkReactionVersion::bump($this->message);
+
+                return $read;
+            }
+        });
+
+        $rendered = $this->actingAs($member)->get("/groups/{$group->getKey()}/talk")->assertOk()->viewData('page')['props'];
+        $this->app->offsetUnset(ReactionAggregates::class);
+
+        $this->assertSame([], $rendered['page']['messages'][0]['reactions']);
+        $this->poll($member, $group, $rendered['reactionsVersion'])
+            ->assertJsonCount(1, 'touched')
+            ->assertJsonPath('touched.0.reactions.0.count', 1);
     }
 
     public function test_the_page_ships_the_vocabulary(): void

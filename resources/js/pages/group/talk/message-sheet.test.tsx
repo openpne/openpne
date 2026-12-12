@@ -147,6 +147,7 @@ test('an empty vocabulary (reactions switched off) offers no emoji in the sheet'
     for (const emoji of VOCABULARY) {
         expect(screen.queryByRole('button', { name: emoji })).toBeNull();
     }
+    expect(document.querySelector('.grid-cols-4')).toBeNull();
     expect(screen.getByRole('button', { name: 'Reply' })).toBeTruthy();
 });
 

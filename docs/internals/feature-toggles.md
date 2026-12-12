@@ -132,4 +132,4 @@ so each step declares the rows it owns
 [verify](../../app/Upgrade/Verify/UpgradeVerifier.php) counts only those. A feature step owns its
 own keys **at `'0'`**, which also keeps out of the count the enabled rows `FeatureSettings`
 materializes for every unit on its first save — verify is the pre-switchover gate, so an operator
-switching something off between the run and the check is outside its window.
+switching a unit either way between the run and the check is outside its window.
