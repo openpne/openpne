@@ -193,7 +193,7 @@
                     badge.id = id;
                     container.appendChild(badge);
                 }
-                if (badge) badge.textContent = String(count);
+                if (badge) badge.textContent = count > 99 ? '99+' : String(count);
             } else if (badge && badge.parentNode) {
                 badge.parentNode.removeChild(badge);
             }

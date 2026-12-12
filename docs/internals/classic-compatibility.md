@@ -165,10 +165,10 @@ Carried gaps:
 - OpenPNE 4 has no `#SmtSwitch` smartphone-view toggle: a phone client is served Modern
   ([feature-modules.md](feature-modules.md#surface-selection)) and the browser's desktop-site mode
   is the way back, or the site is `classic_only` and a phone gets the scaled skin like everyone.
-- The notification center's badges count unread notification rows rather than OpenPNE 3's
-  `member_config` event store, so they are clamped at `99+` with the number kept in the title, and
-  its panel answers a decision by replacing the buttons with the outcome rather than OpenPNE 3's
-  hardcoded Japanese.
+- The notification center's badges count every unread notification row rather than OpenPNE 3's
+  20-item `member_config` event store, so a badge can stand over more rows than the panel lists and
+  clamps at `99+`, and its panel answers a decision by replacing the buttons with the outcome
+  rather than OpenPNE 3's hardcoded Japanese.
 - The unread-`%diary%`-comment caution has nothing to port to (OpenPNE 4 tracks no per-entry
   comment read state).
 - The group talk that replaced the OpenPNE 3 community timeline is reached from a link box on the

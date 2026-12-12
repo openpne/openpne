@@ -7,7 +7,9 @@ namespace Tests\Feature\Notifications\Classic;
 use App\Features\Member\MemberConfigCategory;
 use App\Features\Notifications\NotificationCenterWindow;
 use App\Models\Member;
+use App\Notifications\Diary\DiaryCommentedNotification;
 use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
+use App\Notifications\Friend\FriendRequestAcceptedNotification;
 use App\Notifications\Friend\FriendRequestedNotification;
 use App\Support\Stream\StreamCursor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -143,10 +145,10 @@ class NotificationFeedListTest extends TestCase
             $this->seedRow($viewer, 'diary_commented', [], readAt: now());
         }
 
-        // The center's window is the newest 20, all read, so its badges are empty.
+        // The center's panel lists the newest 20, all read; its badge and the feed's mark-all still reach the older row.
         $this->actingAs($viewer)->get('/notifications')
             ->assertOk()
-            ->assertDontSee('id="nc_icon', false)
+            ->assertSee('<span id="nc_icon3">1</span>', false)
             ->assertSee('action="'.route('notifications.readAll').'"', false);
     }
 
@@ -220,7 +222,12 @@ class NotificationFeedListTest extends TestCase
         /** @var DatabaseNotification $row */
         $row = $member->notifications()->create([
             'id' => (string) Str::uuid(),
-            'type' => $kind === 'direct_message_received' ? DirectMessageReceivedNotification::class : FriendRequestedNotification::class,
+            'type' => match ($kind) {
+                'direct_message_received' => DirectMessageReceivedNotification::class,
+                'friend_requested' => FriendRequestedNotification::class,
+                'friend_request_accepted' => FriendRequestAcceptedNotification::class,
+                'diary_commented' => DiaryCommentedNotification::class,
+            },
             'data' => ['kind' => $kind, ...$data],
             'read_at' => $readAt,
             'created_at' => $createdAt ?? now(),

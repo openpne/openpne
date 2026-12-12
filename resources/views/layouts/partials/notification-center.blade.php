@@ -43,13 +43,12 @@
             <div id="notificationCenterLoading"><img src="{{ asset('images/ajax-loader.gif') }}" alt=""></div>
             <div id="notificationCenterError">{{ __('There is no new notification.') }}</div>
         </div>
-        {{-- A badge is absent at zero, as OpenPNE 3's was, and shows what its own compartment of
-             the panel holds. It needs no clamp: the window caps the whole center at 20, which is
-             what the skin sizes these for. --}}
+        {{-- A badge is absent at zero, as OpenPNE 3's was. It counts past the panel's 20 rows, so it
+             clamps at 99+ (as the Modern bell does) to stay within the two digits the skin sizes it for. --}}
         @foreach (\App\Features\Notifications\NotificationCenterCategory::cases() as $ncCategory)
             @php($ncCount = $ncCounts[$ncCategory->value] ?? 0)
             @if ($ncCount > 0)
-                <span id="{{ $ncCategory->badgeId() }}">{{ $ncCount }}</span>
+                <span id="{{ $ncCategory->badgeId() }}">{{ $ncCount > 99 ? '99+' : $ncCount }}</span>
             @endif
         @endforeach
     </{{ $ncThemed ? 'li' : 'div' }}>

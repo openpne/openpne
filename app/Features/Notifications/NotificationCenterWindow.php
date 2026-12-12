@@ -10,9 +10,8 @@ use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
 
 /**
- * The cap is the center's whole world, not a page of it: OpenPNE 3 sliced its stored array to
- * `op_notification_limit` as it wrote, so badges and panel read the same items by construction. Bound
- * request-scoped, so the window is read once however many surfaces ask.
+ * The panel's whole list, not a page of it: OpenPNE 3 sliced its stored array to `op_notification_limit`
+ * as it wrote. The badges count past it (NotificationCenterCounts).
  */
 class NotificationCenterWindow
 {
