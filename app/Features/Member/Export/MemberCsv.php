@@ -17,6 +17,9 @@ use RuntimeException;
 
 class MemberCsv
 {
+    /** The most member ids one selection export accepts. */
+    public const MAX_SELECTED = 1000;
+
     /** Leading characters a spreadsheet may read as the start of a formula, full-width forms included. */
     private const FORMULA_LEADS = ['=', '+', '-', '@', "\t", "\r", "\n", '＝', '＋', '－', '＠'];
 
@@ -24,6 +27,9 @@ class MemberCsv
     private Collection $profiles;
 
     private string $birthday;
+
+    /** @var resource|null */
+    private $line = null;
 
     public function __construct(private readonly string $lang, private readonly int $chunk = 500)
     {
@@ -34,7 +40,7 @@ class MemberCsv
     }
 
     /**
-     * Rows come in id order whatever the query's own order; a write the stream refuses throws, so a cut-off file is never counted as whole.
+     * Rows come in id order whatever the query's own order; a write or flush the stream refuses throws, so a cut-off file is never counted as whole.
      *
      * @param  resource  $out
      * @param  Builder<Member>  $members
@@ -54,9 +60,10 @@ class MemberCsv
                     $this->put($out, $this->row($member));
                     $written++;
                 }
-                fflush($out);
-                flush();
+                $this->flush($out);
             });
+
+        $this->flush($out);
 
         return $written;
     }
@@ -122,9 +129,25 @@ class MemberCsv
      */
     private function put($out, array $cells): void
     {
-        if (! fputcsv($out, array_map(self::cell(...), $cells), ',', '"', '', "\r\n")) {
+        $this->line ??= fopen('php://memory', 'w+b');
+        ftruncate($this->line, 0);
+        rewind($this->line);
+        fputcsv($this->line, array_map(self::cell(...), $cells), ',', '"', '', "\r\n");
+        $bytes = (string) stream_get_contents($this->line, -1, 0);
+
+        // Whole or not at all: a stream may take part of a row and report the part as written.
+        if (fwrite($out, $bytes) !== strlen($bytes)) {
             throw new RuntimeException('The CSV stream refused a write.');
         }
+    }
+
+    /** @param  resource  $out */
+    private function flush($out): void
+    {
+        if (! fflush($out)) {
+            throw new RuntimeException('The CSV stream refused a flush.');
+        }
+        flush();
     }
 
     /** A value that opens like a formula gets a leading apostrophe, so a spreadsheet shows it as text on first open. */

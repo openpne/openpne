@@ -11,12 +11,12 @@ use App\Features\Member\Actions\GrantAdministrator;
 use App\Features\Member\Actions\RejectMemberLogin;
 use App\Features\Member\Actions\RevokeAdministrator;
 use App\Features\Member\Actions\WithdrawMember;
+use App\Features\Member\Export\MemberCsv;
 use App\Features\Member\ListedSecondFactor;
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Support\CollatedSearch;
 use App\Filament\Support\FreshAdminEntry;
 use App\Filament\Support\IdSearch;
-use App\Http\Controllers\Admin\MemberExportController;
 use App\Models\Member;
 use App\Support\Database\SearchCollation;
 use Filament\Actions\Action;
@@ -122,7 +122,7 @@ class MembersTable
                 BulkActionGroup::make([self::exportSelectedAction()]),
             ])
             ->selectCurrentPageOnly()
-            ->maxSelectableRecords(MemberExportController::MAX_SELECTED)
+            ->maxSelectableRecords(MemberCsv::MAX_SELECTED)
             ->trackDeselectedRecords(false)
             ->defaultSort('id', 'desc');
     }

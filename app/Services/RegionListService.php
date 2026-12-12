@@ -11,9 +11,6 @@ use Illuminate\Support\Facades\Lang;
  */
 class RegionListService
 {
-    /** @var array<string, array<string, string|array<string, string>>> */
-    private array $read = [];
-
     /**
      * Options for a <select>.
      *
@@ -29,15 +26,14 @@ class RegionListService
         if ($valueType !== 'string') {
             $list = $regions[$valueType] ?? [];
 
-            $key = "region_options.country.{$valueType}.{$localeCode}";
-
-            return $this->read[$key] ??= Cache::rememberForever($key, fn (): array => $this->buildFlatOptions($list, $localeCode));
+            return Cache::rememberForever(
+                "region_options.country.{$valueType}.{$localeCode}",
+                fn (): array => $this->buildFlatOptions($list, $localeCode),
+            );
         }
 
-        $key = "region_options.grouped.{$cacheLocale}";
-
-        return $this->read[$key] ??= Cache::rememberForever(
-            $key,
+        return Cache::rememberForever(
+            "region_options.grouped.{$cacheLocale}",
             function () use ($regions, $cacheLocale, $localeCode): array {
                 $countryNames = app(CountryListService::class)->getOptions($cacheLocale);
                 $grouped = [];

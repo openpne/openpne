@@ -25,8 +25,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class MemberExportController extends Controller
 {
-    public const MAX_SELECTED = 1000;
-
     public function __invoke(Request $request): StreamedResponse|RedirectResponse
     {
         $actor = $request->user('member');
@@ -104,12 +102,12 @@ class MemberExportController extends Controller
     /** @return Builder<Member>|null */
     private static function selected(mixed $ids): ?Builder
     {
-        if (! is_string($ids) || $ids === '' || strlen($ids) > self::MAX_SELECTED * 19) {
+        if (! is_string($ids) || $ids === '' || strlen($ids) > MemberCsv::MAX_SELECTED * 19) {
             return null;
         }
 
         $parts = explode(',', $ids);
-        if (count($parts) > self::MAX_SELECTED) {
+        if (count($parts) > MemberCsv::MAX_SELECTED) {
             return null;
         }
         foreach ($parts as $part) {

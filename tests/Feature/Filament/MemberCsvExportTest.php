@@ -7,7 +7,6 @@ namespace Tests\Feature\Filament;
 use App\Auth\AdminEntry;
 use App\Features\Member\Export\MemberCsv;
 use App\Filament\Resources\Members\Pages\ListMembers;
-use App\Http\Controllers\Admin\MemberExportController;
 use App\Models\Member;
 use App\Models\MemberProfile;
 use App\Models\Profile;
@@ -223,12 +222,26 @@ class MemberCsvExportTest extends TestCase
         $this->assertStringNotContainsString('@', json_encode([$started, $completed]));
     }
 
-    public function test_a_write_the_stream_refuses_midway_throws_rather_than_counting_the_file_whole(): void
+    /** @return array<string, array{string, int}> */
+    public static function refusingStreams(): array
     {
-        Member::factory()->count(3)->create();
+        return [
+            'a refused row' => ['refuse', 3],
+            'a row taken in part' => ['short', 3],
+            'a refused flush with no member rows' => ['flush', 0],
+            'a refused flush after rows' => ['flush', 3],
+        ];
+    }
+
+    #[DataProvider('refusingStreams')]
+    public function test_a_stream_that_gives_way_midway_throws_rather_than_counting_the_file_whole(string $mode, int $members): void
+    {
+        Member::factory()->count($members)->create();
         $stream = new class
         {
             public $context;
+
+            public static string $mode = '';
 
             public static int $writes = 0;
 
@@ -239,19 +252,27 @@ class MemberCsvExportTest extends TestCase
 
             public function stream_write(string $data): int
             {
-                return ++self::$writes <= 3 ? strlen($data) : 0;
+                $write = ++self::$writes;
+                if ($write <= 2 || self::$mode === 'flush') {
+                    return strlen($data);
+                }
+
+                // PHP retries a partial write, so "in part" means one byte and then nothing.
+                return self::$mode === 'short' && $write === 3 ? 1 : 0;
             }
 
             public function stream_flush(): bool
             {
-                return true;
+                return self::$mode !== 'flush';
             }
         };
+        $stream::$mode = $mode;
+        $stream::$writes = 0;
         stream_wrapper_register('refusing', $stream::class);
 
         try {
             $this->expectException(\RuntimeException::class);
-            (new MemberCsv('en', chunk: 1))->write(fopen('refusing://csv', 'wb'), Member::query());
+            (new MemberCsv('en', chunk: 1))->write(fopen('refusing://csv', 'wb'), Member::query()->whereKeyNot($this->admin->id));
         } finally {
             stream_wrapper_unregister('refusing');
         }
@@ -349,7 +370,7 @@ class MemberCsvExportTest extends TestCase
     {
         $table = Livewire::test(ListMembers::class)->instance()->getTable();
 
-        $this->assertSame(MemberExportController::MAX_SELECTED, $table->getMaxSelectableRecords());
+        $this->assertSame(MemberCsv::MAX_SELECTED, $table->getMaxSelectableRecords());
     }
 
     public function test_the_list_modal_form_exports_everyone_unless_a_range_is_chosen(): void
@@ -367,11 +388,11 @@ class MemberCsvExportTest extends TestCase
     }
 
     /**
-     * Posts the drawn form's own fields, with the given scope radio ticked; text inputs stay as drawn unless typed.
+     * Posts the drawn form's own fields, with the given scope radio ticked (by default the one drawn checked); text inputs stay as drawn unless typed.
      *
      * @param  array<string, string>  $typed
      */
-    private function submitModalForm(Testable $page, string $scope = 'all', array $typed = []): TestResponse
+    private function submitModalForm(Testable $page, ?string $scope = null, array $typed = []): TestResponse
     {
         $content = $page->instance()->getMountedAction()->getModalContent();
         $document = HTMLDocument::createFromString('<!doctype html>'.($content instanceof Htmlable ? $content->toHtml() : (string) $content), LIBXML_NOERROR);
@@ -382,8 +403,9 @@ class MemberCsvExportTest extends TestCase
         foreach ($form->querySelectorAll('input') as $input) {
             $name = (string) $input->getAttribute('name');
             if ($input->getAttribute('type') === 'radio') {
-                if ($input->getAttribute('value') === $scope) {
-                    $fields[$name] = $scope;
+                $value = (string) $input->getAttribute('value');
+                if ($scope === null ? $input->hasAttribute('checked') : $value === $scope) {
+                    $fields[$name] = $value;
                 }
 
                 continue;
