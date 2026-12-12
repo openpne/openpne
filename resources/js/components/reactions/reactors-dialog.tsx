@@ -51,11 +51,6 @@ export function ReactorsDialog({
                 closeLabel={t('Close')}
                 aria-describedby={undefined}
                 className="max-h-[70vh] overflow-y-auto"
-                onInteractOutside={(event) => {
-                    if (stillReleasing()) {
-                        event.preventDefault();
-                    }
-                }}
                 onClickCapture={(event) => {
                     if (stillReleasing()) {
                         event.preventDefault();

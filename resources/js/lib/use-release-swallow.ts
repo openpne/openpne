@@ -11,7 +11,7 @@ if (typeof document !== 'undefined') {
     }
 }
 
-/** True while a finger is on the screen, for a layer that opens under a press still held. */
+/** True while any pointer other than a mouse is down. */
 export function fingerDown(): boolean {
     return fingers.size > 0;
 }
@@ -22,7 +22,7 @@ export function fingerDown(): boolean {
  */
 export function useReleaseSwallow(armed: boolean): () => boolean {
     const press = useRef<{ down: boolean; releasedAt: number }>({ down: false, releasedAt: 0 });
-    // A layout effect: a passive effect ran 15ms after the sheet's node on a phone, and a finger lifts in that frame (not reproducible under act(), which flushes both).
+    // A layout effect: a passive effect ran 15ms after the layer's node on a phone, and a finger lifts in that frame (not reproducible under act(), which flushes both).
     useLayoutEffect(() => {
         if (!armed) {
             return;

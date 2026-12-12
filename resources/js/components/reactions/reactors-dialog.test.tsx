@@ -10,6 +10,7 @@ vi.mock('@inertiajs/react', () => ({ Link: ({ href, children }: { href: string; 
 afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
 });
 
 const member = (id: number, name: string) => ({ id, name, imageUrl: null, avatarColor: null, isAi: false });
@@ -76,11 +77,10 @@ test('opened under a held press, the click its release lands is swallowed; a lat
     fireEvent.pointerUp(document.body, { pointerId: 7, pointerType: 'touch' });
     expect(fireEvent.click(link)).toBe(false);
 
-    clock.mockReturnValue(1500);
+    clock.mockReturnValue(1200);
     fireEvent.pointerDown(link, { pointerId: 8, pointerType: 'touch' });
     fireEvent.pointerUp(link, { pointerId: 8, pointerType: 'touch' });
     expect(fireEvent.click(link)).toBe(true);
-    clock.mockRestore();
 });
 
 test('opened with no finger down, the first click is taken', async () => {
