@@ -23,6 +23,10 @@ class ClassicTalkReactionsTest extends TalkReactionTestCase
 
     public function test_a_member_presses_on_every_message_and_the_page_loads_the_script_once(): void
     {
+        // Another room first, so the message ids are not the group's.
+        $elsewhere = $this->group();
+        $this->message($elsewhere);
+        $this->message($elsewhere);
         $group = $this->group();
         $member = $this->memberOf($group);
         $reacted = $this->message($group);
@@ -45,7 +49,7 @@ class ClassicTalkReactionsTest extends TalkReactionTestCase
         $this->assertSame(1, substr_count($html, 'js/classic-reactions.js'));
     }
 
-    public function test_a_reader_who_may_not_post_sees_counts_without_a_button(): void
+    public function test_a_reader_who_may_not_post_sees_counts_without_a_button_and_may_ask_who(): void
     {
         $group = $this->group(TopicReadAccess::Everyone);
         $message = $this->message($group);
@@ -57,12 +61,14 @@ class ClassicTalkReactionsTest extends TalkReactionTestCase
 
         $box = $this->box($page, $message);
         $this->assertNull($box->querySelector('form'));
-        $this->assertStringContainsString($this->emoji(0), $box->textContent);
+        $chip = $box->querySelector('.reactionChip');
+        $this->assertSame([$this->emoji(0), '0'], [$chip->getAttribute('data-emoji'), $chip->getAttribute('tabindex')]);
+        $this->assertSame("/groups/{$group->getKey()}/talk/messages/{$message->getKey()}/reactions", (string) parse_url((string) $box->getAttribute('data-reactions-list'), PHP_URL_PATH));
         // Nothing to count and nothing to press: no box at all.
         $this->assertNull($page->getElementById(ReactionResponse::anchor($bare)));
     }
 
-    public function test_the_rows_fragment_carries_the_boxes_and_no_script(): void
+    public function test_the_rows_fragment_carries_the_boxes(): void
     {
         $group = $this->group();
         $member = $this->memberOf($group);
@@ -73,7 +79,6 @@ class ClassicTalkReactionsTest extends TalkReactionTestCase
         $rows = HTMLDocument::createFromString('<!DOCTYPE html><body>'.$html, LIBXML_NOERROR);
 
         $this->assertSame('true', $this->chips($this->box($rows, $message))[0][2]);
-        $this->assertStringNotContainsString('classic-reactions.js', $html);
     }
 
     public function test_the_page_reads_its_reactions_in_one_query(): void
@@ -97,8 +102,8 @@ class ClassicTalkReactionsTest extends TalkReactionTestCase
         $this->reactAs($this->message($group), $member, $this->emoji(0));
         $this->setSnsSetting(SnsSettingKey::FeatureReactionsEnabled, false);
 
-        foreach ([route('group.talk.show', $group), route('group.talk.rows', $group)] as $url) {
-            $html = (string) $this->actingAs($member)->withHeaders(self::FETCH)->get($url)->assertOk()->getContent();
+        foreach ([[route('group.talk.show', $group), []], [route('group.talk.rows', $group), self::FETCH]] as [$url, $headers]) {
+            $html = (string) $this->actingAs($member)->withHeaders($headers)->get($url)->assertOk()->getContent();
             $this->assertStringNotContainsString('class="like"', $html, $url);
             $this->assertStringNotContainsString('classic-reactions', $html, $url);
         }

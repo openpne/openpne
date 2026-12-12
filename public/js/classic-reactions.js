@@ -287,7 +287,7 @@
     });
 
     function emojiOf(chip) {
-        return chip.value;
+        return chip.tagName === 'BUTTON' ? chip.value : chip.getAttribute('data-emoji');
     }
 
     function readList(box) {
@@ -340,9 +340,9 @@
         chip.setAttribute('aria-describedby', tip.id);
     }
 
-    /** Only a chip the viewer may press names its reactors, as on Modern. */
+    /** A box offering the list names its reactors on every chip, pressable or not. */
     function chipOf(target) {
-        return target.closest ? target.closest('[data-reactions-list] form .reactionChips .reactionChip') : null;
+        return target.closest ? target.closest('[data-reactions-list] .reactionChips .reactionChip') : null;
     }
 
     function openTip(chip) {

@@ -27,7 +27,7 @@
         @else
             <span class="reactionChips">
                 @foreach ($chips as $chip)
-                    <span class="reactionChip">{{ $chip['emoji'] }} <span class="reactionCount">{{ $chip['count'] }}</span></span>
+                    <span class="reactionChip" data-emoji="{{ $chip['emoji'] }}"@if ($canList) tabindex="0"@endif>{{ $chip['emoji'] }} <span class="reactionCount">{{ $chip['count'] }}</span></span>
                 @endforeach
             </span>
         @endif
