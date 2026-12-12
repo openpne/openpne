@@ -43,6 +43,13 @@ class RegistrationModeSelectionTest extends TestCase
         $this->assertSame([$mode, $unreadable], RegistrationModeSelection::decide($rows));
     }
 
+    public function test_report_values_stay_ascii(): void
+    {
+        $message = RegistrationModeSelection::unreadableMessage(self::IM, "\u{FF12}\u{202E}", RegistrationMode::AdminOnly);
+
+        $this->assertStringContainsString('= "\\uff12\\u202e" is not', $message);
+    }
+
     public function test_the_invite_mode_of_a_mail_address_login_switched_off_is_not_read(): void
     {
         $off = RegistrationModeSelection::MAIL_AUTH_PLUGIN;
