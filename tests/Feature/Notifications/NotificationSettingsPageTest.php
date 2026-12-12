@@ -226,6 +226,20 @@ class NotificationSettingsPageTest extends TestCase
             ->assertDontSee(NotificationKind::TimelineNewPostCommunity->caption());
     }
 
+    public function test_classic_page_says_in_app_also_gates_push_only_to_a_member_with_a_device(): void
+    {
+        $note = 'Turning off In-app notifications for a kind also stops its push notifications to your devices.';
+        $this->configureVapid();
+        $subscribed = Member::factory()->create();
+        $subscribed->updatePushSubscription('https://push.example.com/a', str_repeat('k', 87), str_repeat('a', 22), 'aes128gcm');
+
+        $this->actingAs($subscribed)->get('/member/config?category=notification')->assertOk()->assertSee($note);
+        $this->actingAs(Member::factory()->create())->get('/member/config?category=notification')->assertOk()->assertDontSee($note);
+
+        config(['webpush.vapid.public_key' => '', 'webpush.vapid.private_key' => '']);
+        $this->actingAs($subscribed)->get('/member/config?category=notification')->assertOk()->assertDontSee($note);
+    }
+
     public function test_with_friends_off_neither_surface_offers_a_friends_only_variant(): void
     {
         $this->setSnsSetting(Feature::Friend->settingKey(), false);
