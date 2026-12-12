@@ -94,3 +94,10 @@ dialog.timeline-lightbox form {
 .timeline-post-reply-to {
     color: #666;
 }
+
+/* The vendored rule pins the picked-file label to the bar's bottom, so a wrapped list grows up over the textarea. */
+#photo-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

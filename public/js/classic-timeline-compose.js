@@ -90,6 +90,7 @@
       });
       if (fileName) {
         fileName.textContent = names.join(', ');
+        fileName.title = names.join(', ');
       }
       if (photoRemove) {
         photoRemove.style.display = names.length > 0 ? 'inline' : 'none';
@@ -101,6 +102,7 @@
         fileInput.value = '';
         if (fileName) {
           fileName.textContent = '';
+          fileName.title = '';
         }
         photoRemove.style.display = 'none';
         sync();

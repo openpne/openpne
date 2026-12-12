@@ -8,6 +8,7 @@ use App\Features\GroupTalk\GroupTalkController;
 use App\Features\GroupTalk\GroupTalkCursor;
 use App\Features\GroupTalk\TalkBody;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Files\AttachmentLimit;
 use App\Files\PostImages;
 use App\Models\Group;
 use App\Models\GroupMessage;
@@ -468,7 +469,26 @@ class ClassicTalkScreenTest extends TalkTestCase
         $this->actingAs($member)->get($this->talk($group))
             ->assertSee('id="timeline-upload-error"', false)
             ->assertDontSee('id="timeline-submit-error"', false)
-            ->assertSee('four');
+            ->assertSee('>four</textarea>', false);
+        $this->assertDatabaseCount('group_messages', 0);
+    }
+
+    public function test_a_refused_file_among_the_attachments_names_itself_under_the_upload_button(): void
+    {
+        $group = $this->group();
+        $member = $this->memberOf($group);
+
+        $this->actingAs($member)
+            ->post(route('group.talk.store', $group), ['body' => 'mixed', 'images' => [
+                UploadedFile::fake()->image('shot.png', 40, 40),
+                UploadedFile::fake()->create('minutes.pdf', AttachmentLimit::kilobytes() + 1, 'application/pdf'),
+            ]])
+            ->assertRedirect($this->talk($group));
+
+        $this->actingAs($member)->get($this->talk($group))
+            ->assertSee('<div id="timeline-upload-error" style="display: block;">'.e(__('validation.max.file', ['attribute' => __('Attachments'), 'max' => AttachmentLimit::kilobytes()])).'</div>', false)
+            ->assertDontSee('id="timeline-submit-error"', false)
+            ->assertSee('>mixed</textarea>', false);
         $this->assertDatabaseCount('group_messages', 0);
     }
 
