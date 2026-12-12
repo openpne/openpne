@@ -69,14 +69,18 @@ class BoardReactionsClassicTest extends BoardReactionTestCase
         [$body, $reacted] = $this->thread($group, $board);
         $bare = $this->comment($body, 2);
         $this->insert($reacted, $this->joined($group), $this->emoji(0));
+        $reader = Member::factory()->create();
+        $this->insert($reacted, $reader, $this->emoji(1));
 
-        $page = $this->page(Member::factory()->create(), $body);
+        $page = $this->page($reader, $body);
 
         $box = $this->box($page, $reacted);
         $this->assertNull($box->querySelector('form'));
         $this->assertNull($box->getAttribute('data-reactions-list'));
-        $this->assertNull($box->querySelector('.reactionChip')->getAttribute('tabindex'));
-        $this->assertSame($this->emoji(0).' 1', trim($box->querySelector('.reactionChip')->textContent));
+        [$theirs, $mine] = iterator_to_array($box->querySelectorAll('.reactionChip'));
+        $this->assertNull($theirs->getAttribute('tabindex'));
+        $this->assertSame($this->emoji(0).' 1', trim($theirs->textContent));
+        $this->assertSame(['reactionChip', 'reactionChip reactionChipMine'], [$theirs->getAttribute('class'), $mine->getAttribute('class')]);
         $this->assertNull($page->getElementById(ReactionResponse::anchor($body)));
         $this->assertNull($page->getElementById(ReactionResponse::anchor($bare)));
     }

@@ -58,13 +58,16 @@ class ClassicTalkReactionsTest extends TalkReactionTestCase
         $this->reactAs($message, $this->memberOf($group), $this->emoji(0));
         $bare = $this->message($group);
         $outsider = Member::factory()->create();
+        // Reacted while a member, then left: the chip is still theirs.
+        $this->reactAs($message, $outsider, $this->emoji(1));
 
         $page = HTMLDocument::createFromString((string) $this->actingAs($outsider)->get(route('group.talk.show', $group))->assertOk()->getContent(), LIBXML_NOERROR);
 
         $box = $this->box($page, $message);
         $this->assertNull($box->querySelector('form'));
-        $chip = $box->querySelector('.reactionChip');
-        $this->assertSame([$this->emoji(0), '0'], [$chip->getAttribute('data-emoji'), $chip->getAttribute('tabindex')]);
+        [$theirs, $mine] = iterator_to_array($box->querySelectorAll('.reactionChip'));
+        $this->assertSame([$this->emoji(0), '0'], [$theirs->getAttribute('data-emoji'), $theirs->getAttribute('tabindex')]);
+        $this->assertSame(['reactionChip', 'reactionChip reactionChipMine'], [$theirs->getAttribute('class'), $mine->getAttribute('class')]);
         $this->assertSame("/groups/{$group->getKey()}/talk/messages/{$message->getKey()}/reactions", (string) parse_url((string) $box->getAttribute('data-reactions-list'), PHP_URL_PATH));
         // Nothing to count and nothing to press: no box at all.
         $this->assertNull($page->getElementById(ReactionResponse::anchor($bare)));
