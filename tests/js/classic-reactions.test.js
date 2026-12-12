@@ -130,3 +130,209 @@ test('a fetch that fails sends nothing more and leaves the box free', async () =
     assert.equal(submitted.length, 1); // only the press itself; no native resend follows
     assert.equal(box.hasAttribute('data-reactions-pending'), false);
 });
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const lists = [];
+const serveList = (members) => {
+    window.fetch = (url, init) => {
+        if (init.method === 'POST') {
+            return new Promise(() => {});
+        }
+        lists.push(String(url));
+        assert.equal(init.headers['X-Requested-With'], 'XMLHttpRequest');
+
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ groups: [{ emoji: LIKE, count: members.length, members }] }) });
+    };
+};
+const hover = (element) => element.dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true }));
+const away = () => document.body.dispatchEvent(new window.MouseEvent('mouseover', { bubbles: true }));
+
+test('a tip names the reactors, and asks again once its names are a while old', async () => {
+    const tip = document.getElementById('reaction-tip');
+    const chip = box.querySelector('.reactionChip');
+    serveList([{ id: 7, name: 'みどり', imageUrl: null }, { id: 8, name: 'けんた', imageUrl: null }]);
+
+    hover(chip);
+    await wait(300);
+    assert.equal(tip.hidden, false);
+    assert.equal(tip.textContent, 'みどり, けんた');
+    assert.equal(chip.getAttribute('aria-describedby'), 'reaction-tip');
+    away();
+    assert.equal(tip.hidden, true);
+
+    // Same count, same mark: another member may have swapped in, so old names are not kept for the whole visit.
+    const asked = lists.length;
+    const realNow = Date.now;
+    Date.now = () => realNow() + 31000;
+    serveList([{ id: 9, name: 'さくら', imageUrl: null }, { id: 8, name: 'けんた', imageUrl: null }]);
+    hover(chip);
+    await wait(300);
+    Date.now = realNow;
+    assert.equal(lists.length, asked + 1);
+    assert.equal(tip.textContent, 'さくら, けんた');
+    away();
+});
+
+test('a chip the viewer cannot press opens no tip', async () => {
+    const readOnly = document.createElement('div');
+    readOnly.className = 'like';
+    readOnly.setAttribute('data-reactions', 'diary-2');
+    readOnly.setAttribute('data-reactions-list', '/diary/2/reactions');
+    readOnly.innerHTML = `<span class="reactionChips"><span class="reactionChip">${LIKE} <span class="reactionCount">1</span></span></span>`;
+    document.body.appendChild(readOnly);
+    const asked = lists.length;
+
+    hover(readOnly.querySelector('.reactionChip'));
+    await wait(300);
+    assert.equal(lists.length, asked);
+    assert.equal(document.getElementById('reaction-tip').hidden, true);
+    readOnly.remove();
+});
+
+test('a tip waits before reading, and a refused read is asked again next time', async () => {
+    const tip = document.getElementById('reaction-tip');
+    const chip = box.querySelector('.reactionChip');
+    chip.querySelector('.reactionCount').textContent = '5'; // a state no earlier test kept
+    let status = 429;
+    window.fetch = (url) => {
+        lists.push(String(url));
+
+        return Promise.resolve({ ok: status === 200, json: () => Promise.resolve({ groups: [{ emoji: LIKE, count: 1, members: [{ id: 7, name: 'みどり' }] }] }) });
+    };
+    const asked = lists.length;
+
+    // Passing over a chip reads nothing.
+    hover(chip);
+    await wait(100);
+    away();
+    await wait(250);
+    assert.equal(lists.length, asked);
+
+    hover(chip);
+    await wait(300);
+    assert.equal(lists.length, asked + 1);
+    assert.equal(tip.hidden, true);
+    away();
+
+    status = 200;
+    hover(chip);
+    await wait(300);
+    assert.equal(lists.length, asked + 2);
+    assert.equal(tip.textContent, 'みどり');
+    away();
+
+    // A new count is a new state.
+    chip.querySelector('.reactionCount').textContent = '6';
+    hover(chip);
+    await wait(300);
+    assert.equal(lists.length, asked + 3);
+    away();
+});
+
+test('a tip opens below a chip at the top of the screen', async () => {
+    const tip = document.getElementById('reaction-tip');
+    const chip = box.querySelector('.reactionChip');
+    chip.querySelector('.reactionCount').textContent = '7';
+    serveList([{ id: 7, name: 'みどり', imageUrl: null }]);
+    chip.getBoundingClientRect = () => ({ top: 2, bottom: 28, left: 10, right: 50, width: 40, height: 26 });
+
+    hover(chip);
+    await wait(300);
+    assert.equal(tip.hidden, false);
+    assert.equal(tip.style.top, '34px');
+    away();
+    delete chip.getBoundingClientRect;
+});
+
+test('the mouseover from a finger tap opens no tip', async () => {
+    const chip = box.querySelector('.reactionChip');
+    chip.querySelector('.reactionCount').textContent = '8';
+    serveList([{ id: 7, name: 'みどり', imageUrl: null }]);
+    const asked = lists.length;
+
+    chip.dispatchEvent(new window.PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', isPrimary: true }));
+    chip.dispatchEvent(new window.PointerEvent('pointerup', { bubbles: true, pointerType: 'touch', isPrimary: true }));
+    hover(chip);
+    await wait(300);
+    assert.equal(lists.length, asked);
+    assert.equal(document.getElementById('reaction-tip').hidden, true);
+    away();
+    await wait(1000);
+});
+
+test('an answer that comes after the pointer left shows no tip', async () => {
+    const tip = document.getElementById('reaction-tip');
+    const chip = box.querySelector('.reactionChip');
+    chip.querySelector('.reactionCount').textContent = '9';
+    let answer = null;
+    window.fetch = () => new Promise((resolve) => {
+        answer = () => resolve({ ok: true, json: () => Promise.resolve({ groups: [{ emoji: LIKE, count: 1, members: [{ id: 7, name: 'みどり' }] }] }) });
+    });
+
+    hover(chip);
+    await wait(300);
+    away();
+    answer();
+    await settle();
+    await settle();
+    assert.equal(tip.hidden, true);
+});
+
+test('the picker closes on a press outside and on Escape, and opens upward where it would be cut off', async () => {
+    const details = box.querySelector('details');
+    // happy-dom fires no toggle when `open` is set.
+    const toggled = async () => details.dispatchEvent(new window.Event('toggle'));
+
+    details.open = true;
+    await toggled();
+    document.body.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    assert.equal(details.open, false);
+
+    details.open = true;
+    await toggled();
+    const summary = details.querySelector('summary');
+    details.querySelector('.reactionPicker button').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    assert.equal(details.open, false);
+    assert.equal(document.activeElement, summary);
+
+    const picker = details.querySelector('.reactionPicker');
+    picker.getBoundingClientRect = () => ({ top: window.innerHeight - 10, bottom: window.innerHeight + 60, left: 0, right: 140 });
+    details.open = true;
+    await toggled();
+    assert.equal(details.classList.contains('reactionAddUp'), true);
+    details.open = false;
+    await toggled();
+    delete picker.getBoundingClientRect;
+});
+
+test('a long touch on a chip lists the reactors with links in a dialog, and the touch does not toggle', async () => {
+    const chip = box.querySelector('.reactionChip');
+    serveList([{ id: 7, name: 'みどり', imageUrl: null }]);
+    const touch = (type) => chip.dispatchEvent(new window.PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: true, clientX: 5, clientY: 5 }));
+
+    touch('pointerdown');
+    await wait(550);
+    await settle();
+    touch('pointerup');
+    const dialog = document.querySelector('dialog.reactionsDialog');
+    // The lift's click lands on the modal's backdrop, not on the chip.
+    const click = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+    dialog.dispatchEvent(click);
+    await settle();
+
+    assert.ok(dialog);
+    assert.equal(dialog.open, true);
+    const link = dialog.querySelector('li a');
+    assert.equal(link.textContent, 'みどり');
+    assert.match(link.getAttribute('href'), /\/member\/7$/);
+    assert.equal(click.defaultPrevented, true);
+    dialog.close();
+
+    // A short tap is still a press.
+    touch('pointerdown');
+    await wait(50);
+    touch('pointerup');
+    const tap = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+    chip.dispatchEvent(tap);
+    assert.equal(tap.defaultPrevented, false);
+});

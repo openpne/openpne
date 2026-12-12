@@ -104,9 +104,10 @@ a page by name ([`ReactionResponse`](../../app/Features/Reactions/ReactionRespon
 sends no `Accept` header has always had JSON, so the missing header cannot be what selects the page.
 
 - A write carrying `respond=page`, and not asking for JSON, is redirected after the gate and the
-  write: to the Referer when it is under the site's configured URL, otherwise to the content's own
-  screen, with the box's id as the fragment. An invalid one goes to the same place having written
-  nothing. A comment on a later page of a paginated thread is not on the screen the fallback lands on.
+  write: to the Referer when it is under the root the site builds its own links from (`url('/')`,
+  so a forced root or scheme counts), otherwise to the content's own screen, with the box's id as
+  the fragment. An invalid one goes to the same place having written nothing. A comment on a later
+  page of a paginated thread is not on the screen the fallback lands on.
 - Every button in the box carries its own `formaction` (add for an emoji the viewer does not hold,
   remove for one it does). The script posts to the pressed button's `formAction`, and a button
   without the attribute reports the page's own URL.

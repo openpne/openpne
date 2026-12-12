@@ -3,5 +3,10 @@
     @push('pluginCss')
         <link rel="stylesheet" href="{{ versioned_asset('css/classic-reactions.css') }}">
     @endpush
-    <script src="{{ versioned_asset('js/classic-reactions.js') }}" data-more-label="{{ __('and :count more') }}" defer></script>
+    <script src="{{ versioned_asset('js/classic-reactions.js') }}" defer
+            data-more-label="{{ __('and :count more') }}"
+            data-reactions-label="{{ __('Reactions') }}"
+            data-close-label="{{ __('Close') }}"
+            data-profile-url="{{ route('member.profile.show', ['member' => '__member__']) }}"
+            data-no-image="{{ asset('images/no_image.gif') }}"></script>
 @endonce

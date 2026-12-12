@@ -134,3 +134,55 @@
 .reactionTip[hidden] {
     display: none;
 }
+
+.like form .reactionChip {
+    -webkit-touch-callout: none;
+    user-select: none;
+}
+
+dialog.reactionsDialog {
+    width: 360px;
+    max-width: 90vw;
+    max-height: 70vh;
+    overflow: auto;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+}
+
+dialog.reactionsDialog::backdrop {
+    background: rgba(0, 0, 0, .5);
+}
+
+dialog.reactionsDialog h3 {
+    margin: 0 0 8px;
+    font-size: 14px;
+}
+
+.reactionsDialog section {
+    margin-bottom: 10px;
+}
+
+.reactionsDialog .reactorsHeading,
+.reactionsDialog .reactorsMore {
+    margin: 0;
+    color: #666;
+}
+
+.reactionsDialog ul {
+    margin: 2px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.reactionsDialog li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 0;
+}
+
+.reactionsDialog form {
+    margin-top: 8px;
+    text-align: center;
+}

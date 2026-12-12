@@ -136,9 +136,9 @@ class ReactionResponseTest extends TestCase
         $this->assertSame([], $this->emojiOn($target));
     }
 
-    public function test_the_referer_is_this_site_by_its_configured_url_not_the_scheme_php_saw(): void
+    public function test_the_referer_is_this_site_by_the_root_its_links_use_not_the_scheme_php_saw(): void
     {
-        // TLS ended in front of PHP with no trusted proxy: the request is http, the browser's Referer https.
+        // A site that forces https for its links while PHP sees http: the browser's Referer is https.
         ['reactor' => $reactor, 'target' => $target, 'path' => $path] = $this->fixture('diary');
         URL::forceScheme('https');
         $page = url('/diary/list?page=2');

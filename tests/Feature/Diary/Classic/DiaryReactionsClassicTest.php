@@ -87,6 +87,13 @@ class DiaryReactionsClassicTest extends TestCase
 
         $this->assertSame(1, substr_count($html, 'js/classic-reactions.js'));
         $this->assertSame(1, substr_count($html, 'css/classic-reactions.css'));
+
+        // The script reads its words from its own tag; without them a tip ends in a bare number.
+        $script = HTMLDocument::createFromString($html, LIBXML_NOERROR)->querySelector('script[src*="js/classic-reactions.js"]');
+        $this->assertSame(__('and :count more'), $script?->getAttribute('data-more-label'));
+        $this->assertSame(__('Reactions'), $script->getAttribute('data-reactions-label'));
+        $this->assertSame(__('Close'), $script->getAttribute('data-close-label'));
+        $this->assertStringEndsWith('/member/__member__', (string) $script->getAttribute('data-profile-url'));
     }
 
     public function test_a_guest_on_a_web_public_entry_is_shown_no_reactions(): void
