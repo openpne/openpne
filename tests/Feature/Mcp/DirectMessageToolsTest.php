@@ -73,6 +73,18 @@ class DirectMessageToolsTest extends McpTestCase
         Notification::assertSentTo($owner, DirectMessageReceivedNotification::class);
     }
 
+    public function test_a_send_answers_the_read_message_it_follows(): void
+    {
+        [$sender, $other] = Member::factory()->count(2)->create();
+        $this->acting($sender);
+        $question = $this->deliver($other, $sender, 'a question');
+        DirectMessageRecipient::query()->where('direct_message_id', $question->getKey())->update(['read_at' => now()]);
+
+        OpenPneServer::tool(SendDirectMessageTool::class, ['member_id' => $other->getKey(), 'body' => 'an answer'])->assertOk();
+
+        $this->assertDatabaseHas('direct_messages', ['body' => 'an answer', 'parent_id' => $question->getKey()]);
+    }
+
     public function test_an_ai_account_may_write_to_its_owner_and_to_whoever_wrote_first_but_not_to_strangers(): void
     {
         Notification::fake();
