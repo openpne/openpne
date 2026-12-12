@@ -518,9 +518,32 @@ test('a long press holds back only its own release click, and the native menu wh
     await wait(450);
     assert.equal(click(), false);
 
+    // A press a scroll took over makes no click; nothing of it outlives the cancel.
     touch('pointerdown', 41);
     await wait(550);
     touch('pointercancel', 41);
+    const rightClick = new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    chip.dispatchEvent(rightClick);
+    assert.equal(rightClick.defaultPrevented, false);
+    // A browser that gives the next finger the same id: its tap is still a press.
+    touch('pointerdown', 41);
+    touch('pointerup', 41);
     assert.equal(click(), false);
+    box.removeAttribute('data-reactions-pending');
+});
+
+test('a second finger lifted while a long press is held keeps its own click', async () => {
+    const chip = box.querySelector('.reactionChip');
+    window.fetch = () => new Promise(() => {});
+    const touch = (type, id, primary) => chip.dispatchEvent(new window.PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: primary, pointerId: id }));
+
+    touch('pointerdown', 50, true);
+    await wait(550);
+    touch('pointerdown', 51, false);
+    touch('pointerup', 51, false);
+    const other = new window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
+    chip.dispatchEvent(other);
+    assert.equal(other.defaultPrevented, false);
+    touch('pointerup', 50, true);
     box.removeAttribute('data-reactions-pending');
 });

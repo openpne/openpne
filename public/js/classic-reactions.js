@@ -524,7 +524,7 @@
     }
 
     document.addEventListener('pointerdown', function (event) {
-        // A new press is a new gesture: only the release of the press that landed loses its click.
+        // A press after the landed one was lifted is a new gesture; a second finger while it is held is not.
         if (landed && landed.releasedAt > 0) {
             landed = null;
         }
@@ -557,7 +557,13 @@
             landed.releasedAt = Date.now();
         }
     });
-    document.addEventListener('pointercancel', cancelPress);
+    // A press taken over by a scroll makes no click, so nothing of it is held for the next tap.
+    document.addEventListener('pointercancel', function (event) {
+        cancelPress();
+        if (landed && landed.pointerId === event.pointerId) {
+            landed = null;
+        }
+    });
     // The click a landed press's release makes is neither a toggle nor, once the dialog is up, a press on its backdrop.
     document.addEventListener('click', function (event) {
         // A keyboard's click has no detail and is never the release's.
