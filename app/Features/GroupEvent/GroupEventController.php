@@ -102,7 +102,7 @@ class GroupEventController extends Controller
         $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::event((int) $found->getKey()));
 
         return $this->respondWith($request, 'group', [
-            SurfaceResolver::CLASSIC => function () use ($request, $found, $viewer, $linkCards) {
+            SurfaceResolver::CLASSIC => function () use ($request, $found, $viewer, $linkCards, $reactions) {
                 $this->markLocalNavGroup($found->group);
 
                 $thread = GroupEventCommentThread::paginate($found, $request->query('order'), $request->query('page'));
@@ -111,6 +111,9 @@ class GroupEventController extends Controller
                 $linkCards->ensureAll($thread->comments);
 
                 return view('group-event.show', [
+                    'reactionVocabulary' => ReactionVocabulary::offered(),
+                    'eventReactions' => $reactions->of($viewer, $found),
+                    'commentReactions' => $reactions($viewer, GroupEventComment::class, $thread->comments->modelKeys()),
                     'commentReplyLink' => (bool) app(SnsSettingService::class)->get(SnsSettingKey::GroupEventCommentReply),
                     'event' => $found,
                     'thread' => $thread,

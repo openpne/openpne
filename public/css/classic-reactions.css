@@ -4,6 +4,16 @@
     overflow: visible;
 }
 
+/* The skin clips these to hold their floats, which would cut the picker off. */
+.commentList dl:has(.like) {
+    display: flow-root;
+    overflow: visible;
+}
+
+td:has(> .like) {
+    overflow: visible;
+}
+
 .like form,
 .like > .reactionChips {
     display: flex;
