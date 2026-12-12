@@ -178,6 +178,24 @@ class GroupUpgradeSqlTest extends UpgradeSqlTestCase
         );
     }
 
+    public function test_categories_under_roots_never_sorted_stay_grouped_by_root(): void
+    {
+        // A site that never used the sort screen has NULL everywhere, so only the tie-breaks order it.
+        $this->seedCategory(10, 'Hobby', allow: 1, lft: 1, treeKey: 10);
+        $this->seedCategory(13, 'Music', allow: 1, lft: 2, treeKey: 10);
+        $this->seedCategory(11, 'Books', allow: 1, lft: 4, treeKey: 10);
+        $this->seedCategory(5, 'Area', allow: 1, lft: 1, treeKey: 5);
+        $this->seedCategory(12, 'Tokyo', allow: 1, lft: 2, treeKey: 5);
+        $this->seedCategory(14, 'Osaka', allow: 1, lft: 4, treeKey: 5, sortOrder: 0);
+
+        $this->runUpgrade(new GroupCategoryUpgrade);
+
+        $this->assertSame(
+            [12 => 0, 14 => 10, 11 => 20, 13 => 30],
+            DB::table('group_categories')->orderBy('sort_order')->pluck('sort_order', 'id')->map(fn ($v) => (int) $v)->all(),
+        );
+    }
+
     private function runUpgrade(UpgradeStep $step): void
     {
         DB::statement((new InsertSelectCompiler)->compile($step));

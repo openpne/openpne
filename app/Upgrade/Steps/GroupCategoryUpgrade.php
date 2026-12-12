@@ -7,8 +7,8 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `community_category` → OpenPNE 4 `group_categories`, a flat master. OpenPNE 3 stored a
- * NestedSet tree with a synthetic root at lft=1 that is never a selectable category, so the root is
+ * OpenPNE 3 `community_category` → OpenPNE 4 `group_categories`, a flat master. OpenPNE 3 stored one
+ * NestedSet tree per big category, whose root (lft=1) is never a selectable category, so the roots are
  * dropped and the tree columns are not carried (parent_id stays null).
  */
 class GroupCategoryUpgrade extends UpgradeStep
@@ -30,9 +30,9 @@ class GroupCategoryUpgrade extends UpgradeStep
     }
 
     /**
-     * OpenPNE 3's admin numbered each root's children from 0 on their own, and listed them root by root
-     * (CommunityCategoryTable::getAllChildren()), so the flat order is renumbered in that sequence; a child
-     * whose root is gone, which OpenPNE 3 never listed, goes last.
+     * OpenPNE 3's admin numbered each root's children from 0 on their own, and its pickers listed them root by
+     * root (CommunityCategoryTable::getAllChildren()), so the flat order is renumbered in that sequence; a
+     * child whose root is gone, which OpenPNE 3 never listed, goes last.
      */
     private function flatSortOrder(): string
     {
@@ -47,7 +47,7 @@ class GroupCategoryUpgrade extends UpgradeStep
 
     public function filter(): ?string
     {
-        // Drop the synthetic root; only lft>1 children are real, selectable categories.
+        // Drop the roots; only lft>1 children are real, selectable categories.
         return 'lft > 1';
     }
 
@@ -65,9 +65,9 @@ class GroupCategoryUpgrade extends UpgradeStep
     public function gaps(): array
     {
         return [
-            'tree_key' => 'NestedSet tree key; OpenPNE 4 categories are flat, ordered root by root (sort_order).',
             'rgt' => 'NestedSet right bound; the tree is dropped.',
             'level' => 'NestedSet depth; the tree is dropped.',
+            // tree_key is read by the sort_order renumbering, so it is consumed rather than gapped.
         ];
     }
 }
