@@ -371,7 +371,11 @@ class GroupController extends Controller
     public function join(Request $request, JoinGroup $action): RedirectResponse
     {
         $group = $this->groupFrom($request);
-        $note = RequestNote::from($request, 'community_join');
+        // Modern asks for the note in a dialog on the group home.
+        $form = SurfaceResolver::resolve($request, 'group') === SurfaceResolver::MODERN
+            ? route('group.show', $group)
+            : route('group.join.show', $group);
+        $note = RequestNote::from($request, 'community_join', $form);
 
         try {
             $requested = $action($this->viewer(), $group, $note);
@@ -379,7 +383,7 @@ class GroupController extends Controller
             $error = $this->messageFor($e->reason, $e->retryAfter);
 
             return $e->reason === GroupActionFailure::TooManyRequests
-                ? back()->withInput()->with('error', $error)
+                ? RequestNote::refused($request, 'community_join', $form, $error)
                 : $this->redirectToShow($group)->with('error', $error);
         }
 

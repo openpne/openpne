@@ -121,15 +121,17 @@ class FriendController extends Controller
 
     public function submitLink(LinkRequest $request, SendFriendRequest $action): RedirectResponse
     {
-        $note = RequestNote::from($request, 'friend_link');
+        $target = $request->target();
+        $form = route('friend.link.show', ['id' => $target->getKey()]);
+        $note = RequestNote::from($request, 'friend_link', $form);
 
         try {
-            $action($this->viewer(), $request->target(), $note);
+            $action($this->viewer(), $target, $note);
         } catch (FriendActionException $e) {
             $error = $this->messageFor($e->reason, $e->retryAfter);
 
             return $e->reason === FriendActionFailure::TooManyRequests
-                ? back()->withInput()->with('error', $error)
+                ? RequestNote::refused($request, 'friend_link', $form, $error)
                 : $this->redirectAfterSubmit('friend.list', error: $error);
         }
 

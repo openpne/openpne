@@ -31,6 +31,7 @@ vi.mock('@inertiajs/react', async () => {
                 processing: false,
                 errors: form.outcome === 'error' ? { note: 'Too long' } : {},
                 reset: () => setAll(initial),
+                clearErrors: () => {},
             };
         },
     };
@@ -65,6 +66,17 @@ test('a refusal flashed on the redirect back keeps the dialog open and says why'
     expect(screen.getByRole('alert').textContent).toBe('Try again later.');
     expect(onOpenChange).not.toHaveBeenCalled();
     expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('kept');
+});
+
+test('a refusal is gone when the dialog is closed and opened again', () => {
+    form.outcome = 'flashed';
+    const { rerender } = renderWithProviders(<RequestNoteDialog open onOpenChange={() => {}} title="Ask" submitLabel="Send" url="/x" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    rerender(<RequestNoteDialog open onOpenChange={() => {}} title="Ask" submitLabel="Send" url="/x" />);
+
+    expect(screen.queryByRole('alert')).toBeNull();
 });
 
 test('a sent note closes the dialog', () => {

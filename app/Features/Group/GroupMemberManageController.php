@@ -157,8 +157,17 @@ class GroupMemberManageController extends Controller
     public function transfer(Request $request, RequestAdminTransfer $action): RedirectResponse
     {
         return $this->operate($request, 'manageMembers',
-            fn (Group $c, Member $t) => $action($this->viewer(), $c, $t, RequestNote::from($request, 'admin_request')),
-            __('Admin transfer requested.'));
+            fn (Group $c, Member $t) => $action($this->viewer(), $c, $t, RequestNote::from($request, 'admin_request', $this->transferForm($request, $c, $t))),
+            __('Admin transfer requested.'),
+            fn (Group $c, Member $t, string $error) => RequestNote::refused($request, 'admin_request', $this->transferForm($request, $c, $t), $error));
+    }
+
+    /** Modern asks for the note in a dialog on the roster. */
+    private function transferForm(Request $request, Group $group, Member $nominee): string
+    {
+        return SurfaceResolver::resolve($request, 'group') === SurfaceResolver::MODERN
+            ? $this->redirectToManage($group, $this->pageFrom($request))->getTargetUrl()
+            : route('group.members.transfer.show', ['group' => $group->getKey(), 'member_id' => $nominee->getKey()]);
     }
 
     public function cancelTransfer(Request $request, CancelAdminTransfer $action): RedirectResponse
@@ -229,7 +238,8 @@ class GroupMemberManageController extends Controller
         ]);
     }
 
-    private function operate(Request $request, string $ability, Closure $run, string $status): RedirectResponse
+    /** @param  (Closure(Group, Member, string): RedirectResponse)|null  $refused  answers a repeat-limit refusal instead of the roster */
+    private function operate(Request $request, string $ability, Closure $run, string $status, ?Closure $refused = null): RedirectResponse
     {
         $group = $this->groupFrom($request);
         abort_unless(Gate::allows($ability, $group), 404);
@@ -241,9 +251,8 @@ class GroupMemberManageController extends Controller
             $run($group, $target);
         } catch (GroupActionException $e) {
             $error = $this->messageFor($e->reason, $e->retryAfter);
-            // Only the transfer form carries a draft, and only this refusal leaves the form worth sending again.
-            if ($e->reason === GroupActionFailure::TooManyRequests) {
-                return back()->withInput()->with('error', $error);
+            if ($refused !== null && $e->reason === GroupActionFailure::TooManyRequests) {
+                return $refused($group, $target, $error);
             }
         }
 

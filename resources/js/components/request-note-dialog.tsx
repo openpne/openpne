@@ -23,13 +23,21 @@ export function RequestNoteDialog({ open, onOpenChange, title, description, subm
     const form = useForm({ note: '' });
     const [refusal, setRefusal] = useState<string | null>(null);
 
+    function setOpen(next: boolean) {
+        if (!next) {
+            setRefusal(null);
+            form.clearErrors();
+        }
+        onOpenChange(next);
+    }
+
     function submit(event: FormEvent) {
         event.preventDefault();
         setRefusal(null);
         form.transform((fields) => ({ ...data, ...fields }));
         form.post(url, {
             preserveScroll: true,
-            // The server answers a refusal it can be retried after with a redirect back here and a flash error.
+            // A refused request comes back here with a flash error; the dialog stays open so the draft survives.
             preserveState: true,
             onSuccess: (page) => {
                 const error = (page.props as { flash?: { error?: string | null } }).flash?.error ?? null;
@@ -39,13 +47,13 @@ export function RequestNoteDialog({ open, onOpenChange, title, description, subm
                     return;
                 }
                 form.reset();
-                onOpenChange(false);
+                setOpen(false);
             },
         });
     }
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent closeLabel={t('Close')}>
                 <form onSubmit={submit} className="space-y-4">
                     <div className="space-y-2 pr-8">
@@ -69,7 +77,7 @@ export function RequestNoteDialog({ open, onOpenChange, title, description, subm
                         <Textarea rows={4} value={form.data.note} onChange={(e) => form.setData('note', e.target.value)} />
                     </Field>
                     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                        <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
+                        <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
                             {t('Cancel')}
                         </Button>
                         <Button type="submit" loading={form.processing}>
