@@ -82,8 +82,10 @@ class ClassicAdminBarTest extends TestCase
     {
         $this->actingAs(Member::factory()->administrator()->create(), 'member');
 
-        $this->from('https://elsewhere.example/page')->post('/member/config/admin-bar/hide')->assertRedirect(route('home'));
-        $this->from('https://elsewhere.example/page')->post('/member/config/admin-bar/show')->assertRedirect(route('member.config'));
+        $this->withHeader('Referer', 'https://elsewhere.example/page')->post('/member/config/admin-bar/hide')->assertRedirect(route('home'));
+        $this->post('/member/config/admin-bar/show')->assertRedirect(route('member.config'));
+        session()->setPreviousUrl(url('/diary'));
+        $this->post('/member/config/admin-bar/hide')->assertRedirect('/diary');
     }
 
     public function test_a_member_who_cannot_enter_the_panel_is_refused_and_stores_nothing(): void

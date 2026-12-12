@@ -10,28 +10,28 @@ use RecursiveIteratorIterator;
 use SplFileInfo;
 use Tests\TestCase;
 
-/** A redirect back to where a form was goes through SameOriginReferer, never back(), url()->previous() or a Referer read of its own. */
 class RefererRedirectTest extends TestCase
 {
     public function test_app_code_never_redirects_to_the_raw_referer(): void
     {
         $found = [];
         $scanned = 0;
-        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(app_path())) as $file) {
-            /** @var SplFileInfo $file */
-            if ($file->getExtension() !== 'php') {
-                continue;
-            }
-            $scanned++;
-            $source = (string) file_get_contents($file->getPathname());
-            $reads = $file->getFilename() === 'SameOriginReferer.php' ? [] : $this->refererReads($source);
-            foreach ([$this->calls($source), $reads] as $hits) {
-                foreach ($hits as $line => $hit) {
-                    $found[] = substr($file->getPathname(), strlen(base_path()) + 1).":{$line} {$hit}";
+        foreach ([app_path(), base_path('routes')] as $dir) {
+            foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir)) as $file) {
+                /** @var SplFileInfo $file */
+                if ($file->getExtension() !== 'php') {
+                    continue;
+                }
+                $scanned++;
+                $source = (string) file_get_contents($file->getPathname());
+                $reads = $file->getFilename() === 'SameOriginReferer.php' ? [] : $this->refererReads($source);
+                foreach ([$this->calls($source), $reads] as $hits) {
+                    foreach ($hits as $line => $hit) {
+                        $found[] = substr($file->getPathname(), strlen(base_path()) + 1).":{$line} {$hit}";
+                    }
                 }
             }
         }
-
         $this->assertGreaterThan(500, $scanned, 'Scanned too few files — the walk is broken.');
         $this->assertSame([], $found, 'Use '.SameOriginReferer::class.'::or() or a route() instead.');
     }

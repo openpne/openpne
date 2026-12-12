@@ -59,6 +59,16 @@ class SetLocaleTest extends TestCase
         $this->assertSame('en', $member->fresh()->locale);
     }
 
+    public function test_post_locale_returns_to_the_page_it_was_on_only_on_this_site(): void
+    {
+        session()->setPreviousUrl(url('/diary'));
+
+        $this->withHeader('Referer', url('/search'))->post('/locale', ['locale' => 'en'])->assertRedirect('/search');
+        $this->withHeader('Referer', 'https://elsewhere.example/page')->post('/locale', ['locale' => 'en'])->assertRedirect('/diary');
+        $this->withHeader('X-Inertia', 'true')->withHeader('Referer', 'https://elsewhere.example/page')->post('/locale', ['locale' => 'en'])
+            ->assertStatus(409)->assertHeader('X-Inertia-Location', url('/diary'));
+    }
+
     public function test_post_locale_ignores_an_unsupported_value(): void
     {
         $member = Member::factory()->create(['locale' => 'ja']);

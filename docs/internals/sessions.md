@@ -121,9 +121,9 @@ Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
 to the request's `Referer` (the framework's `UrlGenerator::previous()`), and to the URL the session
 recorded last only when the request has none. A browser's cross-origin `Referer` names the page that
 made the request, or only its origin, so the one outside site a third party can send the visitor
-back to is its own. The app's own controllers do not call it: they redirect to a fixed route, or
-through [`SameOriginReferer`](../../app/Support/SameOriginReferer.php), which follows the `Referer`
-only when it is under `url('/')`; `RefererRedirectTest` keeps it that way for `app/`, and the
+back to is its own. The app's own code in `app/` and `routes/` does not call it: it redirects to a
+fixed route, or through [`SameOriginReferer`](../../app/Support/SameOriginReferer.php), which follows
+the `Referer` only when it is under `url('/')`; `RefererRedirectTest` keeps it that way, and the
 framework's validation-failure redirect and vendor packages still call it.
 [`App\Http\Middleware\StartSession`](../../app/Http/Middleware/StartSession.php) records the
 session's URL only for a page the visitor is on. Its check of the response is what keeps a client

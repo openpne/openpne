@@ -136,9 +136,9 @@ class ReauthGrantTest extends TestCase
         $this->logInMember(Member::factory()->create());
         $this->withHeader('X-Inertia', 'true');
 
-        $this->from('/member/config/email')->post('/member/config/email', ['reauth_grant' => 'x', 'new_email' => 'new@example.com'])
-            ->assertRedirect('/member/config/email');
         session()->setPreviousUrl(url('/member/config'));
+        $this->withHeader('Referer', url('/member/config/email'))->post('/member/config/email', ['reauth_grant' => 'x', 'new_email' => 'new@example.com'])
+            ->assertRedirect('/member/config/email');
         $this->withHeader('Referer', 'https://elsewhere.example/page')->post('/member/config/email', ['reauth_grant' => 'x', 'new_email' => 'new@example.com'])
             ->assertRedirect('/member/config');
     }
