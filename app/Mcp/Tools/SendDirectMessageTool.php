@@ -6,8 +6,8 @@ namespace App\Mcp\Tools;
 
 use App\Features\DirectMessage\Actions\SendDirectMessage;
 use App\Features\DirectMessage\DirectMessageAccess;
-use App\Features\DirectMessage\DirectMessageComposeData;
 use App\Features\DirectMessage\Exceptions\DirectMessageActionException;
+use App\Features\DirectMessage\Queries\ChatReplyLineage;
 use App\Features\DirectMessage\Serializers\McpConversationSerializer;
 use App\Http\Requests\Concerns\MentionRules;
 use App\Http\Requests\DirectMessage\StoreChatMessageRequest;
@@ -32,7 +32,7 @@ class SendDirectMessageTool extends DirectMessageTool
 {
     private const DECAY_SECONDS = 60;
 
-    public function handle(Request $request, SendDirectMessage $send): Response|ResponseFactory
+    public function handle(Request $request, SendDirectMessage $send, ChatReplyLineage $lineage): Response|ResponseFactory
     {
         $sender = $this->member($request);
 
@@ -69,7 +69,7 @@ class SendDirectMessageTool extends DirectMessageTool
         try {
             $message = $send(
                 $sender,
-                new DirectMessageComposeData((int) $recipient->getKey(), subject: null, body: $validated['body']),
+                $lineage($sender, $recipient, $validated['body']),
                 asDraft: false,
             );
         } catch (DirectMessageActionException) {

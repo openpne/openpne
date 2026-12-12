@@ -6,6 +6,7 @@ use App\Features\DirectMessage\Actions\DeleteConversation;
 use App\Features\DirectMessage\Actions\MarkConversationRead;
 use App\Features\DirectMessage\Actions\SendDirectMessage;
 use App\Features\DirectMessage\Exceptions\DirectMessageActionException;
+use App\Features\DirectMessage\Queries\ChatReplyLineage;
 use App\Features\DirectMessage\Queries\ConversationList;
 use App\Features\DirectMessage\Queries\ConversationMessages;
 use App\Features\DirectMessage\Queries\ConversationUnreadSnapshot;
@@ -79,7 +80,7 @@ class ConversationController extends Controller
      * message comes back in the shape the paging endpoint uses, so the composer appends it rather
      * than re-reading the page.
      */
-    public function store(StoreChatMessageRequest $request, Member $member, SendDirectMessage $action): JsonResponse
+    public function store(StoreChatMessageRequest $request, Member $member, SendDirectMessage $action, ChatReplyLineage $lineage): JsonResponse
     {
         $viewer = $this->viewer();
         $counterpart = $this->counterpart($member);
@@ -87,7 +88,7 @@ class ConversationController extends Controller
         try {
             $message = $action(
                 $viewer,
-                new DirectMessageComposeData($counterpart->getKey(), subject: null, body: $request->validated('body')),
+                $lineage($viewer, $counterpart, $request->validated('body')),
                 asDraft: false,
                 images: $request->pickedImages(),
             );

@@ -4,6 +4,7 @@ namespace Tests\Feature\DirectMessage\Conversation;
 
 use App\Http\Requests\DirectMessage\StoreChatMessageRequest;
 use App\Models\DirectMessage;
+use App\Models\DirectMessageRecipient;
 use App\Models\Member;
 use App\Support\SnsSettingKey;
 use Illuminate\Http\UploadedFile;
@@ -23,7 +24,7 @@ class ConversationSendTest extends ConversationTestCase
         return UploadedFile::fake()->image($name, 40, 40);
     }
 
-    public function test_a_send_writes_one_delivered_message_with_no_subject_and_no_lineage(): void
+    public function test_a_send_with_nothing_received_writes_one_delivered_message_with_no_subject_and_no_lineage(): void
     {
         Notification::fake();
         [$viewer, $counterpart] = Member::factory()->count(2)->create();
@@ -48,6 +49,46 @@ class ConversationSendTest extends ConversationTestCase
             DB::table('direct_message_recipients')->where('direct_message_id', $id)
                 ->get(['recipient_id', 'read_at'])->map(fn ($row) => (array) $row)->all(),
         );
+    }
+
+    public function test_a_send_answers_the_top_read_row_from_that_member_in_the_inbox(): void
+    {
+        Notification::fake();
+        [$viewer, $counterpart, $stranger] = Member::factory()->count(3)->create();
+        $read = ['read_at' => now()];
+        // The lower ids, message and receipt, whose receipt date still tops the inbox (an upgraded row, say).
+        $answered = DirectMessage::factory()->create(['sender_id' => $counterpart->getKey(), 'thread_id' => null]);
+        DirectMessageRecipient::factory()->create(['direct_message_id' => $answered->getKey(), 'recipient_id' => $viewer->getKey(), 'created_at' => now()->subMinute()] + $read);
+        $this->deliver($counterpart, $viewer, receipt: $read + ['created_at' => now()->subMinutes(2)]);
+        $this->deliver($counterpart, $viewer);
+        $this->deliver($counterpart, $viewer, receipt: $read + ['recipient_deleted_at' => now()]);
+        $this->deliver($stranger, $viewer, receipt: $read);
+        $this->deliver($counterpart, $stranger, receipt: $read);
+        $this->deliver($viewer, $counterpart, receipt: $read);
+        $this->deliver($counterpart, $viewer, ['is_draft' => true], $read);
+
+        $id = $this->actingAs($viewer)
+            ->postJson("/messages/{$counterpart->getKey()}", ['body' => 'on my way'])
+            ->assertCreated()
+            ->json('id');
+
+        $sent = DirectMessage::find($id);
+        $this->assertSame($answered->getKey(), $sent->parent_id);
+        $this->assertSame($answered->getKey(), $sent->thread_id);
+    }
+
+    public function test_a_send_joins_the_thread_of_the_message_it_answers(): void
+    {
+        Notification::fake();
+        [$viewer, $counterpart] = Member::factory()->count(2)->create();
+        $root = $this->deliver($viewer, $counterpart);
+        $this->deliver($counterpart, $viewer, ['parent_id' => $root->getKey(), 'thread_id' => $root->getKey()], ['read_at' => now()]);
+
+        $id = $this->actingAs($viewer)
+            ->postJson("/messages/{$counterpart->getKey()}", ['body' => 'on my way'])
+            ->json('id');
+
+        $this->assertSame($root->getKey(), DirectMessage::find($id)->thread_id);
     }
 
     /** The composer appends the reply, so it has to be the row shape the paging endpoint serves. */

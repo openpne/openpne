@@ -53,6 +53,18 @@ class DirectMessageListParityTest extends TestCase
             ->assertSee('<div class="pagerRelativeMulti"></div>', false);
     }
 
+    public function test_a_reply_sent_from_the_chat_marks_the_inbox_row_replied(): void
+    {
+        [$sender, $recipient] = Member::factory()->count(2)->create();
+        $this->deliver($sender, $recipient, receipt: ['read_at' => now()]);
+
+        $this->actingAs($recipient)->postJson("/messages/{$sender->getKey()}", ['body' => 'got it'])->assertCreated();
+
+        $body = (string) $this->actingAs($recipient)->get('/message/receiveList')->assertOk()->getContent();
+        // The replied row plus the legend band above the table.
+        $this->assertSame(2, substr_count($body, $this->icon('icon_mail_4.gif')));
+    }
+
     public function test_the_inbox_icon_reports_unread_read_and_replied(): void
     {
         [$sender, $recipient] = Member::factory()->count(2)->create();
