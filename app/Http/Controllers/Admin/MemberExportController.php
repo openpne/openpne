@@ -59,6 +59,10 @@ class MemberExportController extends Controller
         $csv = app(MemberCsv::class, ['lang' => app()->getLocale() === 'ja' ? 'ja_JP' : 'en']);
 
         return response()->streamDownload(function () use ($csv, $members, $exportId, $actor): void {
+            // A host's max_execution_time would otherwise cut a large file off mid-row with a 200 already sent.
+            if (function_exists('set_time_limit')) {
+                set_time_limit(0);
+            }
             $out = fopen('php://output', 'wb');
             $written = $csv->write($out, $members);
             fclose($out);

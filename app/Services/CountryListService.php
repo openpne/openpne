@@ -12,12 +12,15 @@ class CountryListService
 {
     private const LANG_MAP = ['ja' => 'ja', 'ja_JP' => 'ja', 'en' => 'en'];
 
+    /** @var array<string, array<string, string>> */
+    private array $read = [];
+
     /** @return array<string, string> ISO 3166-1 alpha-2 code => localised country name */
     public function getOptions(?string $locale = null): array
     {
         $lang = self::LANG_MAP[$locale ?? app()->getLocale()] ?? 'en';
 
-        return Cache::rememberForever("country_options.{$lang}", fn (): array => Countries::getNames($lang));
+        return $this->read[$lang] ??= Cache::rememberForever("country_options.{$lang}", fn (): array => Countries::getNames($lang));
     }
 
     public function getName(string $code, ?string $locale = null): string

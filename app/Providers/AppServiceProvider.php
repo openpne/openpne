@@ -43,6 +43,8 @@ use App\Policies\MemberPolicy;
 use App\Rules\MaxBytes;
 use App\Rules\NotCommonPassword;
 use App\Rules\NotContextWord;
+use App\Services\CountryListService;
+use App\Services\RegionListService;
 use App\Services\SnsSettingService;
 use App\Services\TermService;
 use App\Session\MemberSessionLifetime;
@@ -115,6 +117,10 @@ class AppServiceProvider extends ServiceProvider
 
         // Request-scoped so the shell's nav badges and the dashboard notices reuse one set of counts.
         $this->app->scoped(UnreadCounts::class);
+
+        // Each holds the option lists read from the cache store, so a member export reads them once rather than per row.
+        $this->app->scoped(CountryListService::class);
+        $this->app->scoped(RegionListService::class);
 
         // Scoped, not singleton: a queue worker outlives its jobs, and a job's re-read of this setting
         // must see an operator's switch-off rather than what the worker booted with.

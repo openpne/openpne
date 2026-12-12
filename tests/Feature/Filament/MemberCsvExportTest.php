@@ -13,14 +13,17 @@ use App\Models\MemberProfile;
 use App\Models\Profile;
 use App\Models\ProfileOption;
 use App\Support\Visibility;
+use Dom\HTMLDocument;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\CapturesSecurityLog;
@@ -48,6 +51,7 @@ class MemberCsvExportTest extends TestCase
     public function test_everyone_comes_out_once_in_id_order_with_the_list_columns(): void
     {
         $members = Member::factory()->count(3)->create();
+        $members[1]->forceFill(['is_login_rejected' => true])->save();
 
         $response = $this->export(['scope' => 'all'])->assertOk();
 
@@ -65,6 +69,7 @@ class MemberCsvExportTest extends TestCase
         );
         $this->assertSame([(string) $members[0]->id, $members[0]->name, $members[0]->email, $members[0]->created_at->format('Y-m-d H:i:s'), '', '0', '0', '0'], $rows[2]);
         $this->assertSame(['0', '1'], [$rows[1][5], $rows[1][6]]);
+        $this->assertSame('1', $rows[3][5]);
     }
 
     public function test_rows_span_chunks_in_id_order_each_once(): void
@@ -145,7 +150,7 @@ class MemberCsvExportTest extends TestCase
     public function test_a_value_that_opens_like_a_formula_is_written_as_text(): void
     {
         $profile = $this->profile('+caption');
-        foreach (['=SUM(1)', '－3', '@x', "\nline", '-3', '1-2'] as $value) {
+        foreach (['=SUM(1)', '－3', '@x', "\nline", "\tx", "\rx", '-3', '1-2'] as $value) {
             $member = Member::factory()->create(['name' => $value]);
             MemberProfile::factory()->create(['member_id' => $member->id, 'profile_id' => $profile->id, 'value' => $value]);
         }
@@ -153,8 +158,9 @@ class MemberCsvExportTest extends TestCase
         $rows = $this->rows($this->export(['scope' => 'all'])->streamedContent());
 
         $this->assertSame("'+caption", end($rows[0]));
-        $this->assertSame(["'=SUM(1)", "'－3", "'@x", "'\nline", "'-3", '1-2'], array_column(array_slice($rows, 2), 1));
-        $this->assertSame(["'=SUM(1)", "'－3", "'@x", "'\nline", "'-3", '1-2'], array_map(fn (array $row) => end($row), array_slice($rows, 2)));
+        $guarded = ["'=SUM(1)", "'－3", "'@x", "'\nline", "'\tx", "'\rx", "'-3", '1-2'];
+        $this->assertSame($guarded, array_column(array_slice($rows, 2), 1));
+        $this->assertSame($guarded, array_map(fn (array $row) => end($row), array_slice($rows, 2)));
     }
 
     public function test_the_birthday_carries_its_year_whatever_the_member_shows(): void
@@ -327,14 +333,15 @@ class MemberCsvExportTest extends TestCase
             ->assertRedirect(route('member.admin_entry', ['again' => 1]));
     }
 
-    public function test_the_selection_modal_posts_the_ticked_ids_to_the_export(): void
+    public function test_the_selection_modal_form_exports_the_ticked_members_only(): void
     {
         [$a, , $c] = Member::factory()->count(3)->create();
 
-        Livewire::test(ListMembers::class)
+        $page = Livewire::test(ListMembers::class)
             ->selectTableRecords([$c->id, $a->id])
-            ->mountAction(TestAction::make('exportSelected')->table()->bulk())
-            ->assertMountedActionModalSeeHtml(['action="'.route('admin.members.export').'"', 'name="ids" value="'.$a->id.','.$c->id.'"']);
+            ->mountAction(TestAction::make('exportSelected')->table()->bulk());
+
+        $this->assertSame([$a->id, $c->id], $this->idsOf($this->submitModalForm($page)));
     }
 
     /** Ticks survive paging, so without the cap a long selection would reach the export only to be refused as empty. */
@@ -345,16 +352,53 @@ class MemberCsvExportTest extends TestCase
         $this->assertSame(MemberExportController::MAX_SELECTED, $table->getMaxSelectableRecords());
     }
 
-    public function test_the_list_modal_offers_everyone_or_a_range(): void
+    public function test_the_list_modal_form_exports_everyone_unless_a_range_is_chosen(): void
     {
-        Livewire::test(ListMembers::class)
-            ->mountAction('export')
-            ->assertMountedActionModalSeeHtml(['name="scope" value="all" checked', 'name="from"', 'name="to"']);
+        $others = Member::factory()->count(2)->create();
+        $page = Livewire::test(ListMembers::class)->mountAction('export');
+
+        $this->assertSame([$this->admin->id, ...$others->pluck('id')], $this->idsOf($this->submitModalForm($page)));
+        $this->assertSame([$others[1]->id], $this->idsOf($this->submitModalForm($page, 'range', ['from' => (string) $others[1]->id])));
     }
 
     private function export(array $body): TestResponse
     {
         return $this->post(route('admin.members.export'), $body);
+    }
+
+    /**
+     * Posts the drawn form's own fields, with the given scope radio ticked; text inputs stay as drawn unless typed.
+     *
+     * @param  array<string, string>  $typed
+     */
+    private function submitModalForm(Testable $page, string $scope = 'all', array $typed = []): TestResponse
+    {
+        $content = $page->instance()->getMountedAction()->getModalContent();
+        $document = HTMLDocument::createFromString('<!doctype html>'.($content instanceof Htmlable ? $content->toHtml() : (string) $content), LIBXML_NOERROR);
+        $form = $document->querySelector('form');
+        $this->assertSame('post', strtolower((string) $form?->getAttribute('method')));
+
+        $fields = [];
+        foreach ($form->querySelectorAll('input') as $input) {
+            $name = (string) $input->getAttribute('name');
+            if ($input->getAttribute('type') === 'radio') {
+                if ($input->getAttribute('value') === $scope) {
+                    $fields[$name] = $scope;
+                }
+
+                continue;
+            }
+            $fields[$name] = $typed[$name] ?? (string) $input->getAttribute('value');
+        }
+        $this->assertNotSame('', $fields['_token'] ?? '', 'the form carries its CSRF token');
+
+        return $this->post((string) $form->getAttribute('action'), $fields);
+    }
+
+    /** @return list<int> */
+    private function idsOf(TestResponse $response): array
+    {
+        return array_map(intval(...), array_column(array_slice($this->rows($response->streamedContent()), 1), 0));
     }
 
     /** @return list<int> */
