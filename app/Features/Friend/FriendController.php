@@ -23,12 +23,14 @@ use App\Http\Requests\Friend\AcceptRequest;
 use App\Http\Requests\Friend\LinkRequest;
 use App\Http\Requests\Friend\RejectRequest;
 use App\Models\Member;
+use App\Support\RequestNote;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 class FriendController extends Controller
 {
@@ -86,7 +88,7 @@ class FriendController extends Controller
                 'sent' => $sent,
             ]),
             self::SURFACE_MODERN => fn () => Inertia::render('friend/requests', [
-                'received' => FriendSerializer::paginator($received),
+                'received' => FriendSerializer::receivedPaginator($received),
                 'sent' => FriendSerializer::paginator($sent),
             ]),
         ]);
@@ -94,8 +96,12 @@ class FriendController extends Controller
 
     public function showLink(Request $request): View|InertiaResponse|RedirectResponse
     {
+        return $this->linkScreen($request, Member::findOrFail((int) $request->query('id')));
+    }
+
+    private function linkScreen(Request $request, Member $target): View|InertiaResponse|RedirectResponse
+    {
         $viewer = $this->viewer();
-        $target = Member::findOrFail((int) $request->query('id'));
 
         if ($viewer->is($target) || BlockLookup::hasAnyBlockBetween($viewer, $target)) {
             abort(404);
@@ -118,12 +124,20 @@ class FriendController extends Controller
         ]);
     }
 
-    public function submitLink(LinkRequest $request, SendFriendRequest $action): RedirectResponse
+    public function submitLink(LinkRequest $request, SendFriendRequest $action): Response
     {
+        $target = $request->target();
+        $again = RequestNote::again($request, 'friend', route('friend.link.show', ['id' => $target->getKey()]), 'friend.link.show', fn () => $this->linkScreen($request, $target));
+        $note = RequestNote::from($request, 'friend_link', $again);
+
         try {
-            $action($this->viewer(), $request->target());
+            $action($this->viewer(), $target, $note);
         } catch (FriendActionException $e) {
-            return $this->redirectAfterSubmit('friend.list', error: $this->messageFor($e->reason, $e->retryAfter));
+            $error = $this->messageFor($e->reason, $e->retryAfter);
+
+            return $e->reason === FriendActionFailure::TooManyRequests
+                ? RequestNote::refused($request, 'friend_link', $again, $error)
+                : $this->redirectAfterSubmit('friend.list', error: $error);
         }
 
         return $this->redirectAfterSubmit('friend.list', status: __('%Friend% request sent.'));

@@ -15,9 +15,9 @@ use Illuminate\Support\Facades\DB;
 /** See docs/internals/group-boards.md, "The group row is the lock". */
 class RequestAdminTransfer
 {
-    public function __invoke(Member $actor, Group $group, Member $nominee): void
+    public function __invoke(Member $actor, Group $group, Member $nominee, ?string $note = null): void
     {
-        DB::transaction(function () use ($actor, $group, $nominee): void {
+        DB::transaction(function () use ($actor, $group, $nominee, $note): void {
             $locked = Group::whereKey($group->getKey())->lockForUpdate()->firstOrFail();
 
             if (! GroupMembership::isAdmin($locked, $actor)) {
@@ -40,6 +40,7 @@ class RequestAdminTransfer
             // A replaced nominee's earlier feed row stays as history; their banner keys off live
             // pending state rather than that row.
             $locked->pending_admin_member_id = $nominee->getKey();
+            $locked->pending_admin_note = $note;
             $locked->save();
 
             $wait = RequestRepeatLimit::spend('admin-transfer', $actor->getKey(), $locked->getKey(), $nominee->getKey());

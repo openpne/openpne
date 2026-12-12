@@ -2,14 +2,15 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { AiChip } from '@/components/ai-chip';
 import { Avatar } from '@/components/avatar';
 import { Pagination } from '@/components/pagination';
+import { RequestNoteText } from '@/components/request-note-text';
 import { Button } from '@/components/ui/button';
 import { List, ListRow, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import type { PageProps } from '@/types';
-import type { FriendMember, PaginatedFriends } from './types';
+import type { FriendMember, PaginatedFriends, PaginatedReceivedRequests } from './types';
 
 interface ManageProps extends PageProps {
-    received: PaginatedFriends;
+    received: PaginatedReceivedRequests;
     sent: PaginatedFriends;
 }
 
@@ -55,7 +56,10 @@ export default function FriendRequests() {
                             <List>
                                 {received.data.map((requester) => (
                                     <ListRow key={requester.id}>
-                                        <MemberCell member={requester} />
+                                        <div className="min-w-0 flex-1 space-y-1">
+                                            <MemberCell member={requester} />
+                                            <RequestNoteText note={requester.note} />
+                                        </div>
                                         <div className="flex shrink-0 gap-2">
                                             <Button type="button" size="sm" onClick={() => accept(requester.id)}>
                                                 {t('Accept')}

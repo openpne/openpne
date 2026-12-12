@@ -40,6 +40,7 @@ class DropMember
 
             if ((int) $locked->pending_admin_member_id === (int) $target->getKey()) {
                 $locked->pending_admin_member_id = null;
+                $locked->pending_admin_note = null;
                 $locked->save();
             }
         });

@@ -142,12 +142,13 @@ class GroupSerializer
 
     /**
      * @param  LengthAwarePaginator<int, Member>  $paginator
+     * @param  array<int, string>  $notes  by applicant id, already cleared for the viewer to read
      * @return array{data: list<array>, meta: array{currentPage: int, lastPage: int, perPage: int, total: int}}
      */
-    public static function applicantPaginator(LengthAwarePaginator $paginator): array
+    public static function applicantPaginator(LengthAwarePaginator $paginator, array $notes = []): array
     {
         return [
-            'data' => array_map([self::class, 'applicant'], $paginator->items()),
+            'data' => array_map(fn (Member $m) => self::applicant($m) + ['note' => $notes[$m->getKey()] ?? null], $paginator->items()),
             'meta' => self::meta($paginator),
         ];
     }

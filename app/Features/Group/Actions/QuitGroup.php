@@ -38,6 +38,7 @@ class QuitGroup
 
             if ((int) $locked->pending_admin_member_id === (int) $member->getKey()) {
                 $locked->pending_admin_member_id = null;
+                $locked->pending_admin_note = null;
                 $locked->save();
             }
         });

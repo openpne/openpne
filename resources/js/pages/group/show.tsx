@@ -1,6 +1,9 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useConfirm } from '@/components/confirm-dialog';
+import { RequestNoteDialog } from '@/components/request-note-dialog';
+import { RequestNoteText } from '@/components/request-note-text';
 import { CountPill } from '@/components/count-pill';
 import { CivilDate, Timestamp } from '@/components/timestamp';
 import { BoardStamp, EventBoardStamp } from '@/pages/community/board-stamp';
@@ -30,6 +33,7 @@ interface GroupShowProps extends PageProps {
     viewerRole: CommunityRoleSlug | null;
     isPending: boolean;
     isTransferNominee: boolean; // the viewer is the pending admin-transfer nominee → the accept/reject card
+    transferNote: string | null;
     canManage: boolean;
     canJoin: boolean;
     canLeave: boolean;
@@ -51,12 +55,13 @@ export default function GroupShow() {
     const t = useT();
     const confirm = useConfirm();
     const {
-        group, viewerRole, isPending, isTransferNominee, canManage, canJoin, canLeave, members,
+        group, viewerRole, isPending, isTransferNominee, transferNote, canManage, canJoin, canLeave, members,
         categoryGroups, recentTopics, canPostTopic, recentEvents, canPostEvent, canViewTalk,
         talkPreview, talkUnread, recentPhotos, about,
     } = usePage<GroupShowProps>().props;
 
-    const join = () => router.post(`/groups/${group.id}/join`);
+    const [asking, setAsking] = useState(false);
+    const join = () => (group.registerPolicy === 'approval' ? setAsking(true) : router.post(`/groups/${group.id}/join`));
     const leave = async () => {
         if (await confirm({ title: t('Leave this %community%?'), confirmLabel: t('Leave this %community%'), danger: true })) {
             router.post(`/groups/${group.id}/quit`);
@@ -73,6 +78,7 @@ export default function GroupShow() {
             {isTransferNominee && (
                 <section className={`${HOME_CARD} space-y-3 px-4 py-4 sm:px-5`}>
                     <p className="text-sm">{t('The administrator of this %community% asks you to take over the administration.')}</p>
+                    <RequestNoteText note={transferNote} />
                     <div className="flex gap-3">
                         <Button type="button" onClick={() => router.post(`/groups/${group.id}/members/transfer/accept`)}>
                             {t('Accept')}
@@ -271,6 +277,14 @@ export default function GroupShow() {
                     <PhotoGrid photos={recentPhotos} />
                 </HomeSection>
             )}
+            <RequestNoteDialog
+                open={asking}
+                onOpenChange={setAsking}
+                title={t('Request to join')}
+                description={t('This %community% requires admin approval. Send a join request to :name?', { name: group.name })}
+                submitLabel={t('Request to join')}
+                url={`/groups/${group.id}/join`}
+            />
         </>
     );
 }

@@ -1,0 +1,91 @@
+import { useForm } from '@inertiajs/react';
+import { type FormEvent, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Field } from '@/components/ui/field';
+import { Heading } from '@/components/ui/heading';
+import { Textarea } from '@/components/ui/textarea';
+import { useT } from '@/lib/i18n';
+
+interface Props {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    title: string;
+    description?: string;
+    submitLabel: string;
+    url: string;
+    data?: Record<string, number>;
+}
+
+/** Sends a request with its optional note; a refused request keeps the dialog open with what was written. */
+export function RequestNoteDialog({ open, onOpenChange, title, description, submitLabel, url, data = {} }: Props) {
+    const t = useT();
+    const form = useForm({ note: '' });
+    const [refusal, setRefusal] = useState<string | null>(null);
+
+    function setOpen(next: boolean) {
+        if (!next) {
+            setRefusal(null);
+            form.clearErrors();
+        }
+        onOpenChange(next);
+    }
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        setRefusal(null);
+        form.transform((fields) => ({ ...data, ...fields }));
+        form.post(url, {
+            preserveScroll: true,
+            // A refused request comes back here with a flash error; the dialog stays open so the draft survives.
+            preserveState: true,
+            onSuccess: (page) => {
+                const error = (page.props as { flash?: { error?: string | null } }).flash?.error ?? null;
+                if (error) {
+                    setRefusal(error);
+
+                    return;
+                }
+                form.setData('note', '');
+                setOpen(false);
+            },
+        });
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogContent closeLabel={t('Close')}>
+                <form onSubmit={submit} className="space-y-4">
+                    <div className="space-y-2 pr-8">
+                        <DialogTitle asChild>
+                            <Heading as="h2" variant="section">
+                                {title}
+                            </Heading>
+                        </DialogTitle>
+                        {description && (
+                            <DialogDescription asChild>
+                                <p className="text-sm text-muted-foreground">{description}</p>
+                            </DialogDescription>
+                        )}
+                    </div>
+                    {refusal && (
+                        <p className="text-sm text-destructive" role="alert">
+                            {refusal}
+                        </p>
+                    )}
+                    <Field label={t('Short note (optional)')} error={form.errors.note}>
+                        <Textarea rows={4} value={form.data.note} onChange={(e) => form.setData('note', e.target.value)} />
+                    </Field>
+                    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                        <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+                            {t('Cancel')}
+                        </Button>
+                        <Button type="submit" loading={form.processing}>
+                            {submitLabel}
+                        </Button>
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}

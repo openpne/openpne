@@ -23,9 +23,9 @@ use Illuminate\Support\Facades\DB;
 class JoinGroup
 {
     /** True when it opened a request to an approval group, false when the member joined outright. */
-    public function __invoke(Member $member, Group $group): bool
+    public function __invoke(Member $member, Group $group, ?string $note = null): bool
     {
-        $requested = DB::transaction(function () use ($member, $group): bool {
+        $requested = DB::transaction(function () use ($member, $group, $note): bool {
             $locked = Group::whereKey($group->getKey())->lockForUpdate()->firstOrFail();
 
             if (GroupMembership::isMember($locked, $member)) {
@@ -42,6 +42,7 @@ class JoinGroup
                 DB::table('group_join_requests')->insert([
                     'group_id' => $locked->getKey(),
                     'member_id' => $member->getKey(),
+                    'note' => $note,
                     'created_at' => now(),
                 ]);
 

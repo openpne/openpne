@@ -18,7 +18,7 @@ class ListPendingRequests
             PendingRequestDirection::Sent => $viewer->friendRequestsSent()->with('avatar.file')
                 ->orderByPivot('created_at', 'desc')->orderByPivot('target_id', 'desc')
                 ->paginate($perPage, ['*'], $pageName),
-            PendingRequestDirection::Received => $viewer->friendRequestsReceived()->with('avatar.file')
+            PendingRequestDirection::Received => $viewer->friendRequestsReceived()->withPivot('note')->with('avatar.file')
                 ->orderByPivot('created_at', 'desc')->orderByPivot('requester_id', 'desc')
                 ->paginate($perPage, ['*'], $pageName),
         };

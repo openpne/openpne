@@ -15,3 +15,7 @@ export interface PaginatedFriends {
         total: number;
     };
 }
+
+export interface PaginatedReceivedRequests extends Omit<PaginatedFriends, 'data'> {
+    data: (FriendMember & { note: string | null })[];
+}

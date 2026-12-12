@@ -168,6 +168,7 @@ class GroupRouteParity extends RouteParity
             // joinInput.php / joinError.php → group/join.blade.php
             'join' => [
                 new ScreenElement('join confirmation form', L::One, S::Ported, "op_include_form('communityJoining', \$form, body + title)", 'OpenPNE 4 words the question per register policy and adds a Cancel link'),
+                new ScreenElement('optional note field (approval groups)', L::One, S::Ported, "opMessagePlugin's community_join[message] textarea", 'kept on the join request and shown to the admin in the approval queue; no message is sent to the inbox'),
                 new ScreenElement('community preview rows (photo 76×76 + name link)', L::Two, S::Ported, 'joinInput.php firstRow slot'),
                 new ScreenElement('already-joined error page', L::Three, S::Ported, 'joinError.php', 'group/error.blade.php: the error box + the history-back line; Modern still returns to the community'),
             ],
@@ -191,8 +192,8 @@ class GroupRouteParity extends RouteParity
                 new ScreenElement('sub-administrator appoint / demote links', L::One, S::Partial, "td.sub_admin_request link_to('community/subAdminRequest' or 'community/removeSubAdmin')", "appointment takes effect on confirm, so OpenPNE 3's \"requesting … now\" holding state has no counterpart"),
                 new ScreenElement('admin take-over link + pending status', L::One, S::Ported, "td.admin_request link_to('community/changeAdminRequest')"),
                 new ScreenElement('pager navigation (above and below)', L::Two, S::Ported, 'memberManageSuccess.php pager slot rendered twice'),
-                new ScreenElement('join-request approval queue', L::Two, S::Partial, 'community/_cautionAboutCommunityMemberPre.php → confirmation_list?category=community_confirm', 'an OpenPNE 4-native per-community queue (group.members.pending) borrowing this body id, with the manageList roster and approve / decline buttons; OpenPNE 3 approved joins from the global confirmation center, which is not ported'),
-                new ScreenElement('sub-admin / admin-transfer request notices', L::Two, S::Partial, '_cautionAboutSubAdminRequest.php + _cautionAboutChangeAdminRequest.php p.caution', 'the nominee decides from a banner on the community home plus a feed notification; there is no confirmation center to link to'),
+                new ScreenElement('join-request approval queue', L::Two, S::Partial, 'community/_cautionAboutCommunityMemberPre.php → confirmation_list?category=community_confirm', 'an OpenPNE 4-native per-community queue (group.members.pending) borrowing this body id, with the manageList roster and approve / decline buttons; OpenPNE 3 approved joins from the global confirmation center, which is not ported. The note on each join request shows beside the applicant, as opMessagePlugin showed it in that center'),
+                new ScreenElement('sub-admin / admin-transfer request notices', L::Two, S::Partial, '_cautionAboutSubAdminRequest.php + _cautionAboutChangeAdminRequest.php p.caution', 'the nominee decides from a banner on the community home plus a feed notification, the banner carrying the admin\'s note as opMessagePlugin put it in the confirmation center; there is no confirmation center to link to'),
             ],
             // subAdminRequestInput.php → group/member-action.blade.php (form kind)
             'subAdminRequest' => [
@@ -212,6 +213,7 @@ class GroupRouteParity extends RouteParity
             // changeAdminRequestInput.php → group/member-action.blade.php (form kind)
             'changeAdminRequest' => [
                 new ScreenElement('take-over request form', L::One, S::Ported, "op_include_form('communityAdminRequest', \$form, title)", 'OpenPNE 4 adds the question paragraph OpenPNE 3 left to the title, plus a Cancel link'),
+                new ScreenElement('optional note field', L::One, S::Ported, "opMessagePlugin's admin_request[message] textarea", "kept on the pending transfer and shown on the nominee's banner on the community home; no message is sent to the inbox"),
                 new ScreenElement('nominee preview rows (photo 76×76 + nickname link)', L::Two, S::Ported, 'changeAdminRequestInput.php firstRow slot', 'the confirm form opens with the photo and %nickname% rows, both linking to the profile'),
             ],
         ];

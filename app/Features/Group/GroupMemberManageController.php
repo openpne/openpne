@@ -18,6 +18,7 @@ use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\Member;
+use App\Support\RequestNote;
 use App\Support\RequestRepeatLimit;
 use App\Support\SurfaceResolver;
 use Closure;
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * A Modern GET confirm redirects to the roster only after the same state guards Classic runs, so a
@@ -82,7 +84,7 @@ class GroupMemberManageController extends Controller
         );
     }
 
-    public function appoint(Request $request, AppointSubAdmin $action): RedirectResponse
+    public function appoint(Request $request, AppointSubAdmin $action): Response
     {
         return $this->operate($request, 'manageMembers',
             fn (Group $c, Member $t) => $action($this->viewer(), $c, $t),
@@ -104,7 +106,7 @@ class GroupMemberManageController extends Controller
         );
     }
 
-    public function demote(Request $request, DemoteSubAdmin $action): RedirectResponse
+    public function demote(Request $request, DemoteSubAdmin $action): Response
     {
         return $this->operate($request, 'manageMembers',
             fn (Group $c, Member $t) => $action($this->viewer(), $c, $t),
@@ -126,7 +128,7 @@ class GroupMemberManageController extends Controller
         );
     }
 
-    public function drop(Request $request, DropMember $action): RedirectResponse
+    public function drop(Request $request, DropMember $action): Response
     {
         return $this->operate($request, 'moderateMembers',
             fn (Group $c, Member $t) => $action($this->viewer(), $c, $t),
@@ -149,17 +151,25 @@ class GroupMemberManageController extends Controller
             actionRoute: 'group.members.transfer',
             boxKind: 'form',
             boxId: 'communityAdminRequest',
+            noteForm: 'admin_request',
         );
     }
 
-    public function transfer(Request $request, RequestAdminTransfer $action): RedirectResponse
+    public function transfer(Request $request, RequestAdminTransfer $action): Response
     {
         return $this->operate($request, 'manageMembers',
-            fn (Group $c, Member $t) => $action($this->viewer(), $c, $t),
-            __('Admin transfer requested.'));
+            fn (Group $c, Member $t) => $action($this->viewer(), $c, $t, RequestNote::from($request, 'admin_request', $this->transferAgain($request, $c))),
+            __('Admin transfer requested.'),
+            fn (Group $c, Member $t, string $error) => RequestNote::refused($request, 'admin_request', $this->transferAgain($request, $c), $error));
     }
 
-    public function cancelTransfer(Request $request, CancelAdminTransfer $action): RedirectResponse
+    /** Modern asks for the note in a dialog on the roster. */
+    private function transferAgain(Request $request, Group $group): Closure
+    {
+        return RequestNote::again($request, 'group', $this->redirectToManage($group, $this->pageFrom($request))->getTargetUrl(), 'group.members.transfer.show', fn () => $this->showTransfer($request));
+    }
+
+    public function cancelTransfer(Request $request, CancelAdminTransfer $action): Response
     {
         return $this->operate($request, 'manageMembers',
             fn (Group $c, Member $t) => $action($this->viewer(), $c, $t),
@@ -202,7 +212,7 @@ class GroupMemberManageController extends Controller
      * $boxKind / $boxId are the Classic parts kind and id of the OpenPNE 3 input page this confirm
      * replaces, which a site's skin targets.
      */
-    private function confirm(Request $request, string $ability, Closure $targetOk, string $title, string $messageKey, string $submitLabel, string $actionRoute, string $boxKind, string $boxId): View|RedirectResponse
+    private function confirm(Request $request, string $ability, Closure $targetOk, string $title, string $messageKey, string $submitLabel, string $actionRoute, string $boxKind, string $boxId, ?string $noteForm = null): View|RedirectResponse
     {
         $group = $this->groupFrom($request);
         $target = Member::findOrFail($request->integer('member_id'));
@@ -223,10 +233,12 @@ class GroupMemberManageController extends Controller
             'actionUrl' => route($actionRoute, ['group' => $group]),
             'boxKind' => $boxKind,
             'boxId' => $boxId,
+            'noteForm' => $noteForm,
         ]);
     }
 
-    private function operate(Request $request, string $ability, Closure $run, string $status): RedirectResponse
+    /** @param  (Closure(Group, Member, string): Response)|null  $refused  answers a repeat-limit refusal instead of the roster */
+    private function operate(Request $request, string $ability, Closure $run, string $status, ?Closure $refused = null): Response
     {
         $group = $this->groupFrom($request);
         abort_unless(Gate::allows($ability, $group), 404);
@@ -238,6 +250,9 @@ class GroupMemberManageController extends Controller
             $run($group, $target);
         } catch (GroupActionException $e) {
             $error = $this->messageFor($e->reason, $e->retryAfter);
+            if ($refused !== null && $e->reason === GroupActionFailure::TooManyRequests) {
+                return $refused($group, $target, $error);
+            }
         }
 
         $page = $page > 1 ? min($page, ($this->members)($group)->lastPage()) : 1;

@@ -5,8 +5,8 @@
 @section('content')
     {{-- Pending requests: no OpenPNE 3 page behind this — its requests were answered from the
          notification center and the home cautions — so its ids do not carry over. The roster shape
-         does: _partsManageList.php, a 76×76 photo over the name then one operation per cell. Those
-         cells go unclassed, as connection/listSuccess.php's three do; the `delete` class sizes a
+         does: _partsManageList.php, a 76×76 photo over the name then one operation per cell, after a
+         cell for the request's note. Those cells go unclassed, as connection/listSuccess.php's three do; the `delete` class sizes a
          lone operation cell, not a pair. --}}
     <x-classic.parts id="friend_requests_received" name="manageList" :title="__('Requests received')">
         @if ($received->isEmpty())
@@ -17,6 +17,7 @@
                 @foreach ($received as $requester)
                     <tr>
                         <td class="photo"><a href="{{ route('member.profile.show', $requester) }}"><x-classic.image :file="$requester->avatar?->file" :size="76" :alt="$requester->name" /></a><br /><a href="{{ route('member.profile.show', $requester) }}">{{ $requester->name }}</a></td>
+                        <td>@include('partials.request-note-text', ['note' => $requester->pivot->note])</td>
                         <td>
                             <form method="POST" action="{{ route('friend.accept') }}">
                                 @csrf

@@ -15,6 +15,7 @@
             @if ($row->awaitingDecision)
                 {{ __('%Friend% request from') }}&nbsp;<a href="{{ route('member.profile.show', $row->actorId) }}">{{ $row->actorName }}</a><br>
                 {{ __('Do you accept %friend% link request?') }}
+                @include('partials.request-note-text', ['note' => $notes[$row->actorId] ?? null])
                 {{-- OpenPNE 3's own three parts: the two buttons, the spinner it showed while the
                      answer was in flight, and where the outcome lands. The outcome is a status so a
                      reader hears it without the panel stealing focus, and is reachable so the

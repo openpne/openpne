@@ -70,7 +70,7 @@ class WithdrawRequestRoutesTest extends TestCase
         $this->actingAs($alice)->post('/friend/cancel', ['target_id' => $bob->getKey()]);
 
         $this->actingAs($alice)->post('/friend/link', ['target_id' => $bob->getKey()])
-            ->assertSessionHas('error', __('You can send this member up to :max %friend% requests in 24 hours. You can send one again after :time.', [
+            ->assertStatus(422)->assertSee(__('You can send this member up to :max %friend% requests in 24 hours. You can send one again after :time.', [
                 'max' => 1,
                 'time' => LocalizedDate::dateTime(now()->addDay()),
             ]));
@@ -88,7 +88,7 @@ class WithdrawRequestRoutesTest extends TestCase
         $this->actingAs($member)->post("/groups/{$group->getKey()}/join/cancel");
 
         $this->actingAs($member)->post("/groups/{$group->getKey()}/join")
-            ->assertSessionHas('error', __('You can send this %community% up to :max join requests in 24 hours. You can send one again after :time.', ['max' => 1, 'time' => $time]));
+            ->assertStatus(422)->assertSee(__('You can send this %community% up to :max join requests in 24 hours. You can send one again after :time.', ['max' => 1, 'time' => $time]));
 
         $admin = $this->join($group, GroupRole::Admin);
         $nominee = $this->join($group, GroupRole::Member);
@@ -96,7 +96,7 @@ class WithdrawRequestRoutesTest extends TestCase
         $this->actingAs($admin)->post("/groups/{$group->getKey()}/members/transfer/cancel", ['member_id' => $nominee->getKey()]);
 
         $this->actingAs($admin)->post("/groups/{$group->getKey()}/members/transfer", ['member_id' => $nominee->getKey()])
-            ->assertSessionHas('error', __('You can ask this member to take over up to :max times in 24 hours. You can ask again after :time.', ['max' => 1, 'time' => $time]));
+            ->assertStatus(422)->assertSee(__('You can ask this member to take over up to :max times in 24 hours. You can ask again after :time.', ['max' => 1, 'time' => $time]));
     }
 
     public function test_the_join_status_says_whether_it_joined_or_requested(): void

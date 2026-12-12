@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import CommunityManage from './manage';
@@ -10,16 +10,38 @@ vi.mock('@/components/confirm-dialog', () => ({ useConfirm: () => () => Promise.
 
 const inertia = vi.hoisted(() => ({ page: {} as { url: string; props: Record<string, unknown> }, post: vi.fn() }));
 
-vi.mock('@inertiajs/react', () => ({
-    usePage: () => inertia.page,
-    Link: ({ href, children, ...rest }: { href: string; children?: ReactNode }) => (
-        <a href={href} {...rest}>
-            {children}
-        </a>
-    ),
-    Head: () => null,
-    router: { post: inertia.post },
-}));
+vi.mock('@inertiajs/react', async () => {
+    const { useRef, useState } = await import('react');
+
+    return {
+        usePage: () => inertia.page,
+        useForm: <T extends Record<string, string>>(initial: T) => {
+            const [data, setAll] = useState(initial);
+            const shape = useRef<(fields: T) => object>((fields) => fields);
+
+            return {
+                data,
+                setData: (key: keyof T, value: string) => setAll({ ...data, [key]: value }),
+                transform: (fn: (fields: T) => object) => {
+                    shape.current = fn;
+                },
+                post: (url: string, options: object) => inertia.post(url, shape.current(data), options),
+                processing: false,
+                errors: {},
+                reset: () => setAll(initial),
+                setDefaults: () => {},
+                clearErrors: () => {},
+            };
+        },
+        Link: ({ href, children, ...rest }: { href: string; children?: ReactNode }) => (
+            <a href={href} {...rest}>
+                {children}
+            </a>
+        ),
+        Head: () => null,
+        router: { post: inertia.post },
+    };
+});
 
 afterEach(() => {
     cleanup();
@@ -55,7 +77,7 @@ test.each([
     await waitFor(() => expect(inertia.post).toHaveBeenCalledWith(`/groups/2/members/${path}`, { member_id: memberId, page: 2 }, expect.anything()));
 });
 
-test('Transfer sends the page the member was listed on', async () => {
+test('Transfer asks in a dialog and sends the note with the page the member was listed on', async () => {
     inertia.page = {
         url: '/groups/2/members/manage?page=2',
         props: {
@@ -71,6 +93,38 @@ test('Transfer sends the page the member was listed on', async () => {
     renderWithProviders(<CommunityManage />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Transfer' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Please\nthanks' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Transfer' }));
 
-    await waitFor(() => expect(inertia.post).toHaveBeenCalledWith('/groups/2/members/transfer', { member_id: 7, page: 2 }, expect.anything()));
+    await waitFor(() =>
+        expect(inertia.post).toHaveBeenCalledWith('/groups/2/members/transfer', { member_id: 7, page: 2, note: 'Please\nthanks' }, expect.anything()),
+    );
+});
+
+test('a note drafted for one nominee is not carried to the next', async () => {
+    inertia.page = {
+        url: '/groups/2/members/manage',
+        props: {
+            group: { id: 2, name: 'A group', description: '', memberCount: 3, imageUrl: null, category: null },
+            members: {
+                data: [
+                    { ...row, id: 7, name: 'Aoi', role: 'member' },
+                    { ...row, id: 9, name: 'Ren', role: 'member' },
+                ],
+                meta: { currentPage: 1, lastPage: 1, perPage: 20, total: 3 },
+            },
+            viewerRole: 'admin',
+            pendingAdminId: null,
+        },
+    };
+    renderWithProviders(<CommunityManage />);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Transfer' })[0]!);
+    fireEvent.change(within(await screen.findByRole('dialog')).getByRole('textbox'), { target: { value: 'only for Aoi' } });
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getAllByRole('button', { name: 'Transfer' })[1]!);
+
+    expect((within(await screen.findByRole('dialog')).getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
 });

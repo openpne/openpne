@@ -2,6 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { AiChip } from '@/components/ai-chip';
 import { Avatar } from '@/components/avatar';
 import { Pagination } from '@/components/pagination';
+import { RequestNoteText } from '@/components/request-note-text';
 import { Button } from '@/components/ui/button';
 import { List, ListRow, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
@@ -14,6 +15,7 @@ interface Applicant {
     imageUrl: string | null;
     avatarColor: string | null;
     isAi: boolean;
+    note: string | null;
 }
 
 interface PendingProps extends PageProps {
@@ -45,11 +47,14 @@ export default function CommunityPending() {
                             {applicants.data.map((applicant) => (
                                 <ListRow key={applicant.id}>
                                     <Avatar id={applicant.id} name={applicant.name} src={applicant.imageUrl} color={applicant.avatarColor} isAi={applicant.isAi} size="md" decorative />
-                                    <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                                        <Link href={`/member/${applicant.id}`} className="min-w-0 truncate text-link hover:underline">
-                                            {applicant.name}
-                                        </Link>
-                                        <AiChip isAi={applicant.isAi} />
+                                    <div className="min-w-0 flex-1 space-y-1">
+                                        <div className="flex min-w-0 items-center gap-1.5">
+                                            <Link href={`/member/${applicant.id}`} className="min-w-0 truncate text-link hover:underline">
+                                                {applicant.name}
+                                            </Link>
+                                            <AiChip isAi={applicant.isAi} />
+                                        </div>
+                                        <RequestNoteText note={applicant.note} />
                                     </div>
                                     <Button type="button" size="sm" onClick={() => act('approve', applicant.id)}>
                                         {t('Approve')}

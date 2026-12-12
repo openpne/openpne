@@ -42,12 +42,12 @@ class GroupUpgrade extends UpgradeStep
     }
 
     /**
-     * The talk's reaction counter is issued at run time and OpenPNE 3 has nothing to carry into it,
-     * so an upgraded group starts at the schema default (docs/internals/group-talk.md, "The version is the second watermark").
+     * The talk's reaction counter is issued at run time (docs/internals/group-talk.md, "The version is the second watermark").
+     * A transfer's note has no OpenPNE 3 column: OpenPNE 3 sent it as a letter, which migrates with the direct messages.
      */
     public function targetDefaults(): array
     {
-        return ['talk_reaction_seq'];
+        return ['talk_reaction_seq', 'pending_admin_note'];
     }
 
     public function audiences(): array

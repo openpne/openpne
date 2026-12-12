@@ -30,6 +30,7 @@ class CancelAdminTransfer
             }
 
             $locked->pending_admin_member_id = null;
+            $locked->pending_admin_note = null;
             $locked->save();
         });
     }

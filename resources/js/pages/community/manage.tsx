@@ -1,8 +1,10 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { Avatar } from '@/components/avatar';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Pagination } from '@/components/pagination';
+import { RequestNoteDialog } from '@/components/request-note-dialog';
 import { Button } from '@/components/ui/button';
 import { List, ListRow, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
@@ -48,11 +50,7 @@ export default function CommunityManage() {
             post('drop', member.id);
         }
     };
-    const transfer = async (member: CommunityMemberRow) => {
-        if (await confirm({ title: t("Ask :name to take over this %community%'s administration?", { name: member.name }), confirmLabel: t('Transfer') })) {
-            post('transfer', member.id);
-        }
-    };
+    const [nominee, setNominee] = useState<CommunityMemberRow | null>(null);
 
     return (
         <>
@@ -100,7 +98,7 @@ export default function CommunityManage() {
                                         </>
                                     )}
                                     {viewerRole === 'admin' && member.role !== 'admin' && member.id !== pendingAdminId && (
-                                        <Button type="button" size="sm" variant="secondary" onClick={() => transfer(member)}>
+                                        <Button type="button" size="sm" variant="secondary" onClick={() => setNominee(member)}>
                                             {t('Transfer')}
                                         </Button>
                                     )}
@@ -111,6 +109,15 @@ export default function CommunityManage() {
                 </List>
             </Panel>
             <Pagination meta={members.meta} />
+            <RequestNoteDialog
+                key={nominee?.id}
+                open={nominee !== null}
+                onOpenChange={(open) => !open && setNominee(null)}
+                title={nominee ? t("Ask :name to take over this %community%'s administration?", { name: nominee.name }) : ''}
+                submitLabel={t('Transfer')}
+                url={`/groups/${group.id}/members/transfer`}
+                data={nominee ? { member_id: nominee.id, page: members.meta.currentPage } : {}}
+            />
         </>
     );
 }

@@ -227,7 +227,9 @@ The three request notices (friend request, join request, admin-transfer request)
 their request is still pending when the queued job runs — and a join notice only to a member the
 recipient query would still pick. A request withdrawn, answered or replaced in the meantime sends
 nothing unless the same pair has a request pending again by then (requests carry no id); a row or
-mail already sent stays, and withdrawing touches no row.
+mail already sent stays, and withdrawing touches no row. A request's optional note stays on the
+pending request and is read only where the request is answered, never copied into a notice's data,
+mail or push, so it goes with the request.
 
 ## Web push
 
