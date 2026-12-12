@@ -7,6 +7,7 @@ namespace Tests\Feature\Filament;
 use App\Auth\AdminEntry;
 use App\Features\Member\Export\MemberCsv;
 use App\Filament\Resources\Members\Pages\ListMembers;
+use App\Http\Controllers\Admin\MemberExportController;
 use App\Models\Member;
 use App\Models\MemberProfile;
 use App\Models\Profile;
@@ -209,8 +210,8 @@ class MemberCsvExportTest extends TestCase
 
         $this->export(['scope' => 'range', 'from' => '1'])->streamedContent();
 
-        $started = $this->assertOneSecurityEvent('members.export_started');
-        $completed = $this->assertOneSecurityEvent('members.export_completed');
+        $started = $this->assertOneSecurityEvent('member.export_started');
+        $completed = $this->assertOneSecurityEvent('member.export_completed');
         $this->assertSame(['range', '3', (string) $this->admin->id], [$started['scope'], $started['count'], $started['actor']]);
         $this->assertSame(['3', $started['export_id']], [$completed['count'], $completed['export_id']]);
         $this->assertStringNotContainsString('@', json_encode([$started, $completed]));
@@ -270,16 +271,16 @@ class MemberCsvExportTest extends TestCase
             }
         }
 
-        $this->assertOneSecurityEvent('members.export_started');
-        $this->assertSame([], $this->securityRecords('members.export_completed'));
+        $this->assertOneSecurityEvent('member.export_started');
+        $this->assertSame([], $this->securityRecords('member.export_completed'));
     }
 
     public function test_an_export_whose_file_is_never_written_logs_only_its_start(): void
     {
         $this->export(['scope' => 'all'])->assertOk();
 
-        $this->assertOneSecurityEvent('members.export_started');
-        $this->assertSame([], $this->securityRecords('members.export_completed'));
+        $this->assertOneSecurityEvent('member.export_started');
+        $this->assertSame([], $this->securityRecords('member.export_completed'));
     }
 
     public function test_a_stale_proof_writes_nothing_and_goes_to_the_entry_and_back_to_the_list(): void
@@ -291,6 +292,14 @@ class MemberCsvExportTest extends TestCase
             ->assertRedirect(route('member.admin_entry', ['again' => 1]));
 
         $this->assertSame(route('filament.admin.resources.members.index'), session('url.intended'));
+        $this->assertSame([], $this->securityRecords());
+    }
+
+    public function test_a_lapsed_entry_is_refused_outright(): void
+    {
+        session()->forget(AdminEntry::SESSION_KEY);
+
+        $this->export(['scope' => 'all'])->assertForbidden();
         $this->assertSame([], $this->securityRecords());
     }
 
@@ -326,6 +335,14 @@ class MemberCsvExportTest extends TestCase
             ->selectTableRecords([$c->id, $a->id])
             ->mountAction(TestAction::make('exportSelected')->table()->bulk())
             ->assertMountedActionModalSeeHtml(['action="'.route('admin.members.export').'"', 'name="ids" value="'.$a->id.','.$c->id.'"']);
+    }
+
+    /** Ticks survive paging, so without the cap a long selection would reach the export only to be refused as empty. */
+    public function test_the_list_stops_ticking_at_the_export_cap(): void
+    {
+        $table = Livewire::test(ListMembers::class)->instance()->getTable();
+
+        $this->assertSame(MemberExportController::MAX_SELECTED, $table->getMaxSelectableRecords());
     }
 
     public function test_the_list_modal_offers_everyone_or_a_range(): void

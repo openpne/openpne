@@ -11,10 +11,12 @@ use App\Features\Member\Actions\GrantAdministrator;
 use App\Features\Member\Actions\RejectMemberLogin;
 use App\Features\Member\Actions\RevokeAdministrator;
 use App\Features\Member\Actions\WithdrawMember;
+use App\Features\Member\ListedSecondFactor;
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Support\CollatedSearch;
 use App\Filament\Support\FreshAdminEntry;
 use App\Filament\Support\IdSearch;
+use App\Http\Controllers\Admin\MemberExportController;
 use App\Models\Member;
 use App\Support\Database\SearchCollation;
 use Filament\Actions\Action;
@@ -72,7 +74,7 @@ class MembersTable
                     ->toggleable()
                     ->label(__('Two-factor authentication'))
                     ->boolean()
-                    ->getStateUsing(fn (Member $record): bool => self::holdsSecondFactor($record)),
+                    ->getStateUsing(fn (Member $record): bool => ListedSecondFactor::held($record)),
 
                 TextColumn::make('created_at')
                     ->toggleable()
@@ -120,6 +122,7 @@ class MembersTable
                 BulkActionGroup::make([self::exportSelectedAction()]),
             ])
             ->selectCurrentPageOnly()
+            ->maxSelectableRecords(MemberExportController::MAX_SELECTED)
             ->trackDeselectedRecords(false)
             ->defaultSort('id', 'desc');
     }
@@ -267,7 +270,7 @@ class MembersTable
             ->modalHeading(__('Remove two-factor authentication'))
             ->modalDescription(fn (Member $record): HtmlString => self::disableMfaDescription($record))
             ->modalSubmitActionLabel(__('Remove two-factor authentication'))
-            ->visible(fn (Member $record): bool => self::holdsSecondFactor($record) && (int) $record->getKey() !== (int) self::actor()->getKey())
+            ->visible(fn (Member $record): bool => ListedSecondFactor::held($record) && (int) $record->getKey() !== (int) self::actor()->getKey())
             ->mountUsing(fn (Action $action, Component $livewire) => FreshAdminEntry::require($action, $livewire))
             ->before(fn (Action $action, Component $livewire) => FreshAdminEntry::require($action, $livewire))
             ->action(function (Member $record): void {
@@ -292,18 +295,5 @@ class MembersTable
                 ? __('The member is told by email.')
                 : __('The member has no email address, so no email tells them.'),
         ])));
-    }
-
-    /** `passkeys_exists` comes from the caller's query (withExists('passkeys')), so a row costs no query of its own. */
-    public static function holdsSecondFactor(Member $record): bool
-    {
-        return self::hasLiveFactor($record) || (bool) $record->getAttribute('passkeys_exists');
-    }
-
-    /** Read from the raw columns, so drawing the list decrypts no secret. */
-    private static function hasLiveFactor(Member $record): bool
-    {
-        return filled($record->getRawOriginal('two_factor_secret'))
-            && filled($record->getRawOriginal('two_factor_confirmed_at'));
     }
 }

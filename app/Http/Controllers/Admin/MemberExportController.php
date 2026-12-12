@@ -52,7 +52,7 @@ class MemberExportController extends Controller
         }
 
         $exportId = Str::random(16);
-        SecurityLog::event('members.export_started', [
+        SecurityLog::event('member.export_started', [
             'export_id' => $exportId, 'actor' => (int) $actor->getKey(), 'scope' => $scope, 'count' => (clone $members)->count(),
         ]);
 
@@ -66,7 +66,7 @@ class MemberExportController extends Controller
                 return;
             }
 
-            SecurityLog::event('members.export_completed', ['export_id' => $exportId, 'actor' => (int) $actor->getKey(), 'count' => $written]);
+            SecurityLog::event('member.export_completed', ['export_id' => $exportId, 'actor' => (int) $actor->getKey(), 'count' => $written]);
         }, 'members-'.now()->format('Ymd-His').'.csv', [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Cache-Control' => 'no-store',

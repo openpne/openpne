@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Member\Export;
 
+use App\Features\Member\ListedSecondFactor;
 use App\Features\Profile\Data\ProfileFieldValue;
-use App\Filament\Resources\Members\Tables\MembersTable;
 use App\Models\Member;
 use App\Models\MemberProfile;
 use App\Models\Profile;
@@ -34,8 +34,7 @@ class MemberCsv
     }
 
     /**
-     * Writes the header and every member of the query in id order, a chunk at a time, and returns
-     * how many rows it wrote; a write the stream refuses throws, so a cut-off file is never counted as whole.
+     * Rows come in id order whatever the query's own order; a write the stream refuses throws, so a cut-off file is never counted as whole.
      *
      * @param  resource  $out
      * @param  Builder<Member>  $members
@@ -85,7 +84,7 @@ class MemberCsv
             self::dateTime($member->last_login_at),
             $member->is_login_rejected ? '1' : '0',
             $member->isAdministrator() ? '1' : '0',
-            MembersTable::holdsSecondFactor($member) ? '1' : '0',
+            ListedSecondFactor::held($member) ? '1' : '0',
             ...$this->profiles->map(fn (Profile $profile): string => $this->profileValue($profile, $values->get($profile->getKey())))->all(),
         ];
     }
