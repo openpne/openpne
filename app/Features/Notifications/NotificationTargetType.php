@@ -13,6 +13,7 @@ enum NotificationTargetType
     case Topic;
     case Event;
     case Group;
+    case GroupJoinRequests;
     case TalkMessage;
     case TalkRoom;
     case TimelinePost;

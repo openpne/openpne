@@ -437,11 +437,12 @@ class GroupController extends Controller
             ->with('status', __('%Community% deleted.'));
     }
 
-    public function pendingMembers(Request $request): View|InertiaResponse
+    public function pendingMembers(Request $request, ConsumeNotificationRows $feedRows): View|InertiaResponse
     {
         $group = $this->groupFrom($request);
         abort_unless(Gate::allows('manageMembers', $group), 404);
         $applicants = ($this->pendingList)($group);
+        $feedRows->markTargetsRead((int) $this->viewer()->getKey(), NotificationTarget::groupJoinRequests((int) $group->getKey()));
 
         return $this->respondWith($request, 'group', [
             SurfaceResolver::CLASSIC => function () use ($group, $applicants) {

@@ -9,19 +9,33 @@ use App\Models\GroupMember;
 use App\Models\Member;
 
 /**
- * Empty when the group opted out of join notifications (OpenPNE 3 per-community
- * is_send_pc_joinCommunity_mail). A blocked pair chose mutual invisibility, so the join stays
- * hidden from an admin who still governs the group through the member list.
+ * A blocked pair chose mutual invisibility, so the join stays hidden from an admin who still governs
+ * the group through the member list.
  */
 class GroupJoinNotificationRecipients
 {
-    /** @return list<Member> */
+    /**
+     * Empty when the group opted out of join notifications (OpenPNE 3 per-community
+     * is_send_pc_joinCommunity_mail).
+     *
+     * @return list<Member>
+     */
     public function __invoke(Group $group, Member $joiner): array
     {
         if (! $group->is_join_notification_enabled) {
             return [];
         }
 
+        return $this->admins($group, $joiner);
+    }
+
+    /**
+     * Not behind the per-group opt-out: OpenPNE 3 applied it to joins only, never to the letter a request sent.
+     *
+     * @return list<Member>
+     */
+    public function admins(Group $group, Member $joiner): array
+    {
         $adminIds = GroupMember::query()
             ->where('group_id', $group->getKey())
             ->where('role', GroupRole::Admin->value)

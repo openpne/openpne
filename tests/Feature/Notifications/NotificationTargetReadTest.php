@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Notifications;
 
+use App\Features\Group\GroupRole;
 use App\Features\Notifications\NotificationTarget;
 use App\Models\Diary;
 use App\Models\DirectMessage;
@@ -23,6 +24,7 @@ use App\Notifications\Friend\FriendRequestAcceptedNotification;
 use App\Notifications\Friend\FriendRequestedNotification;
 use App\Notifications\Group\AdminTransferRequestedNotification;
 use App\Notifications\Group\GroupJoinedNotification;
+use App\Notifications\Group\GroupJoinRequestedNotification;
 use App\Notifications\Group\SubAdminAppointedNotification;
 use App\Notifications\GroupEvent\EventCommentBroadcastNotification;
 use App\Notifications\GroupEvent\EventCommentedNotification;
@@ -177,6 +179,7 @@ class NotificationTargetReadTest extends TestCase
             AdminTransferRequestedNotification::class => $this->groupScenario($class, $viewer, 'group_admin_transfer_requested'),
             GroupJoinedNotification::class => $this->groupScenario($class, $viewer, 'group_joined'),
             SubAdminAppointedNotification::class => $this->groupScenario($class, $viewer, 'group_sub_admin_appointed'),
+            GroupJoinRequestedNotification::class => $this->joinRequestScenario($class, $viewer),
 
             TopicCommentedNotification::class, TopicCommentBroadcastNotification::class => $this->topicScenario($class, $viewer, 'group_topic_commented'),
             TopicPostedNotification::class => $this->topicScenario($class, $viewer, 'group_topic_posted'),
@@ -313,6 +316,29 @@ class NotificationTargetReadTest extends TestCase
             'data' => ['kind' => 'friend_requested', 'requester_id' => $requester->getKey()],
             'decoys' => [[DiaryPostedNotification::class, ['kind' => 'diary_posted', 'diary_id' => $diary->getKey()]]],
             'read' => fn () => $this->actingAs($viewer)->get('/friend/requests')->assertOk(),
+        ];
+    }
+
+    /**
+     * The pending page is every request's target in its group, so the decoys are another group's request
+     * and the group's own join row.
+     *
+     * @return array{data: array<string, mixed>, decoys: list<array{0: class-string, 1: array<string, mixed>}>, read: Closure}
+     */
+    private function joinRequestScenario(string $class, Member $viewer): array
+    {
+        $group = Group::factory()->create();
+        $elsewhere = Group::factory()->create();
+        GroupMember::factory()->create(['group_id' => $group->getKey(), 'member_id' => $viewer->getKey(), 'role' => GroupRole::Admin]);
+        $requester = Member::factory()->create();
+
+        return [
+            'data' => ['kind' => 'group_join_requested', 'group_id' => $group->getKey(), 'requester_id' => $requester->getKey()],
+            'decoys' => [
+                [$class, ['kind' => 'group_join_requested', 'group_id' => $elsewhere->getKey(), 'requester_id' => $requester->getKey()]],
+                [GroupJoinedNotification::class, ['kind' => 'group_joined', 'group_id' => $group->getKey(), 'new_member_id' => $requester->getKey()]],
+            ],
+            'read' => fn () => $this->actingAs($viewer)->get("/groups/{$group->getKey()}/members/pending")->assertOk(),
         ];
     }
 

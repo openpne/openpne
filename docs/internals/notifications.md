@@ -133,7 +133,9 @@ set-up sends nothing.
 
 The group-join notice to admins is no catalog kind either, and is `['mail', 'database']`: its opt-out
 is the **per-group** `groups.is_join_notification_enabled`, applied by the recipient query, plus the
-`group-join` template toggle for the mail part.
+`group-join` template toggle for the mail part. A request to join an approval group notifies the same
+admins the same way, but only the `group-join-request` template toggle stops its mail: the per-group
+switch is for joins, and an admin who chose approval has to hear about requests to answer them.
 
 A notification belonging to a feature unit an administrator switched off is dropped by its
 `shouldSend()`, not here — `via()` runs too early for a queued notification to see the change. That

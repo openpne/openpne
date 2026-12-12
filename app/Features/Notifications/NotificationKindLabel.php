@@ -35,6 +35,7 @@ final class NotificationKindLabel
                 default => __(':name commented on your event.', ['name' => $name]),
             },
             'group_joined' => __(':name joined your %community%.', ['name' => $name]),
+            'group_join_requested' => __(':name asked to join your %community%.', ['name' => $name]),
             'group_admin_transfer_requested' => __(':name asked you to take over a %community% administration.', ['name' => $name]),
             'group_sub_admin_appointed' => __(':name appointed you as a %community% sub-administrator.', ['name' => $name]),
             'diary_posted' => __(':name posted a new %diary%.', ['name' => $name]),
