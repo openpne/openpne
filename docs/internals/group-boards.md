@@ -45,8 +45,8 @@ outside the protocol on purpose: they only insert plain Member rows and touch ne
 lock to read membership, a pending request and the join policy as an approval would leave them. [`RejectAdminTransfer`](../../app/Features/Group/Actions/RejectAdminTransfer.php)
 clears the nominee without the lock, as its own compare-and-set.
 
-When an admin withdraws, [`WithdrawMember`](../../app/Features/Member/Actions/WithdrawMember.php)
-promotes the longest-tenured member and clears the pending transfer under the same lock: the
+When the last admin withdraws and [`WithdrawMember`](../../app/Features/Member/Actions/WithdrawMember.php)
+promotes the longest-tenured member, it clears the pending transfer under the same lock: the
 successor did not ask for it, and accepting it would demote them. OpenPNE 3 kept the nominee. The
 old admin's note (`pending_admin_note`) is cleared whenever an admin leaves, so a note is only ever
 shown under the admin who wrote it.
