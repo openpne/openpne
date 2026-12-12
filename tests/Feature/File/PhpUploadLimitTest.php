@@ -23,7 +23,8 @@ class PhpUploadLimitTest extends TestCase
         $this->assertSame(10, (new PhpUploadLimit('fpm-fcgi', '10F'))->bytes(), 'PHP keeps the number of a malformed value');
         $this->assertSame(2 * 1024 * 1024, (new PhpUploadLimit('fpm-fcgi', '2.5M'))->bytes(), 'PHP drops the fraction');
         $this->assertSame(2 * 1024 * 1024, (new PhpUploadLimit('fpm-fcgi', '+2M'))->bytes());
-        $this->assertSame(@ini_parse_quantity((string) ini_get('upload_max_filesize')), (new PhpUploadLimit('fpm-fcgi'))->bytes(), 'the running ini');
+        $running = @ini_parse_quantity((string) ini_get('upload_max_filesize'));
+        $this->assertSame($running > 0 ? $running : null, (new PhpUploadLimit('fpm-fcgi'))->bytes(), 'the running ini');
         foreach (['0', '', '-1', 'lots'] as $none) {
             $this->assertNull((new PhpUploadLimit('fpm-fcgi', $none))->bytes(), "`{$none}` is no limit");
         }

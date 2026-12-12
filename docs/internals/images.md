@@ -170,10 +170,11 @@ sidecar's budget.
 
 PHP's ini limits are not folded into the upload cap, because they belong to the deployment and
 differ between the FPM pool that serves uploads and the CLI that runs tests and commands. The size
-a member is told, the size under which the browser sends a picture without re-encoding it, and the
-size it refuses at pick time are the smaller of the cap and `upload_max_filesize` as read inside the
-web request (`PhpUploadLimit`), the limit where PHP itself receives the upload body; the browser
-shrinks by side length, so a re-encoded picture is not held under either, and `post_max_size` is not read. Those
+a member is told, the largest PNG the browser sends without re-encoding (other formats also stop at
+`passthrough_kb`), and the size it refuses at pick time are the smaller of the cap and
+`upload_max_filesize` as read inside the web request (`PhpUploadLimit`), the limit where PHP itself
+receives the upload body; the browser shrinks by side length, so a re-encoded picture is not held
+under either, and `post_max_size` is not read. Those
 limits, and the reverse proxy's, are prerequisites the operator sets alongside the cap, and the
 shipped `docker/` stack sizes them for the default only. `upload_max_filesize` must be at least the
 cap: above it PHP discards the file before validation runs, and the form reports a failed upload
