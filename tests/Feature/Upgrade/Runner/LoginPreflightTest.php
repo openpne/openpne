@@ -75,9 +75,57 @@ class LoginPreflightTest extends UpgradeSqlTestCase
     public function test_it_is_silent_without_padded_logins(): void
     {
         $this->seedMember(1, ['pc_address' => 'plain@example.com']);
-        $this->seedMember(2, []);
+        $this->seedMember(2, ['mobile_address' => 'mobile@example.com']);
 
         $this->assertSame([], (new LoginPreflight)->inspect([new MemberUpgrade], '', null)->warnings);
+    }
+
+    public function test_it_counts_the_members_that_would_migrate_with_no_address(): void
+    {
+        $this->seedMember(1, ['pc_address' => 'plain@example.com']);
+        $this->seedMember(2, []);
+        $this->seedMember(3, ['pc_address' => '', 'mobile_address' => '']);
+        $this->seedMember(4, ['openid' => 'https://id.example.com/taro']);
+        $this->seedMember(5, [], isActive: 0);
+        // The latest row is what migrates, so a blank one over an older address counts.
+        $this->seedMember(6, ['pc_address' => 'old@example.com']);
+        $this->seedMember(6, ['pc_address' => '']);
+        $this->seedMember(7, ['pc_address' => '', 'mobile_address' => 'mobile@example.com']);
+        foreach ([8, 9, 10] as $id) {
+            $this->seedMember($id, []);
+        }
+
+        $this->assertEquals([
+            new Warning(LoginPreflight::W_MEMBER_NO_EMAIL, LoginPreflight::message(LoginPreflight::W_MEMBER_NO_EMAIL, 7, [2, 3, 4, 6, 8]), 7),
+        ], (new LoginPreflight)->inspect([new MemberUpgrade], '', null)->warnings);
+    }
+
+    public function test_a_run_warns_of_a_member_with_no_address_and_migrates_them_without_one(): void
+    {
+        $this->seedMember(1, ['pc_address' => 'plain@example.com', 'password' => md5('x')]);
+        $this->seedMember(2, ['password' => md5('x')]);
+        $warning = 'WARN '.LoginPreflight::W_MEMBER_NO_EMAIL.': '.LoginPreflight::message(LoginPreflight::W_MEMBER_NO_EMAIL, 1, [2]);
+        $planned = [];
+        (new UpgradeRunner(new InsertSelectCompiler, [new MemberUpgrade]))->run(
+            new RunOptions(dryRun: true),
+            function (string $line) use (&$planned): void {
+                $planned[] = $line;
+            },
+        );
+        $this->assertContains($warning, $planned);
+        $lines = [];
+
+        $ok = (new UpgradeRunner(new InsertSelectCompiler, [new MemberUpgrade]))->run(
+            new RunOptions,
+            function (string $line) use (&$lines): void {
+                $lines[] = $line;
+            },
+        );
+
+        $this->assertTrue($ok, implode("\n", $lines));
+        $this->assertContains($warning, $lines);
+        $this->assertTrue(DB::table('members')->where('id', 2)->exists());
+        $this->assertNull(DB::table('members')->where('id', 2)->value('email'));
     }
 
     public function test_the_source_administrators_are_counted_and_none_is_copied(): void

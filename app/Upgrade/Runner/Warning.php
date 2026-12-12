@@ -54,6 +54,7 @@ final class Warning
         LoginPreflight::W_MEMBER_EMAIL => self::REVIEW,
         LoginPreflight::W_MEMBER_EMAIL_NON_ASCII => self::REVIEW,
         LoginPreflight::W_ADMIN_USER_NOT_COPIED => self::DROPPED,
+        LoginPreflight::W_MEMBER_NO_EMAIL => self::REVIEW,
         ActivityTemplateTransform::W_KEPT_UNKNOWN => self::REVIEW,
         ActivityTemplateTransform::W_KEPT_BAD_PARAMS => self::REVIEW,
         ActivityTemplateTransform::W_KEPT_NO_LINK => self::REVIEW,
