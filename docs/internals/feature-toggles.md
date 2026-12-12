@@ -29,6 +29,10 @@ the vocabulary a page is handed ([reactions.md](reactions.md#the-vocabulary)).
 Deliberately **not** gated: the shared compose preview (its store path gates per feature), blocks,
 member profiles, and the `/m/*` compat redirects (their canonical target answers).
 
+OpenPNE 3's shared topic / event search URLs carry only the `group` gate: the board they search is a
+query parameter, so the controller answers 404 for a disabled one, after the search limiter has
+counted the request.
+
 ## Classic surface
 
 A 404 is the answer of last resort; the Classic screens stop offering the unit in the first place.

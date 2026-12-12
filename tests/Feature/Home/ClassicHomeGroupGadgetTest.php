@@ -154,7 +154,7 @@ class ClassicHomeGroupGadgetTest extends TestCase
             ->assertSee('PublicTopic(0)')
             ->assertSee('(PublicGroup)')
             ->assertDontSee('PrivateTopic')                                     // members-only community excluded
-            ->assertDontSee('moreInfo', false);                                 // OpenPNE 3's More here led to the search page
+            ->assertSee('href="'.route('group.board_search.topics').'"', false);
     }
 
     public function test_recent_community_event_comment_sns_shows_public_communities_with_its_own_part_class(): void
@@ -172,7 +172,7 @@ class ClassicHomeGroupGadgetTest extends TestCase
             ->assertSee('Latest group events across the SNS')
             ->assertSee('PublicEvent(0)')
             ->assertDontSee('PrivateEvent')
-            ->assertDontSee('moreInfo', false);
+            ->assertSee('href="'.e(route('group.board_search.events', ['type' => 'event'])).'"', false);
     }
 
     public function test_japanese_headings_render_the_default_term(): void

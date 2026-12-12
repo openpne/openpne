@@ -16,6 +16,8 @@ class GroupEventRouteParity extends RouteParity
     {
         return [
             new RouteMap('communityEvent_list_community', '/communityEvent/listCommunity/:id', 'group.events.index', 'GET', op3Action: 'listCommunity'),
+            // The communityTopic module's search action, listing events.
+            new RouteMap('communityEvent_search_all', '/communityEvent/search', 'group.board_search.events', 'GET', op3Action: 'search', op3Module: 'communityTopic'),
             new RouteMap('communityEvent_new', '/communityEvent/new/:id', 'group.events.new', 'GET', op3Action: 'new'),
             new RouteMap('communityEvent_create', '/communityEvent/create/:id', 'group.events.store', 'POST'),
             new RouteMap('communityEvent_show', '/communityEvent/:id', 'group.events.show', 'GET', op3Action: 'show'),
@@ -36,9 +38,7 @@ class GroupEventRouteParity extends RouteParity
 
     public function gaps(): array
     {
-        return [
-            'communityEvent_search_all' => 'Global event search; routes to the shared topic/event search form, a separate surface the board adapter does not provide.',
-        ];
+        return [];
     }
 
     public function compatRedirects(): array
@@ -68,6 +68,10 @@ class GroupEventRouteParity extends RouteParity
     public function screens(): array
     {
         return [
+            // The communityTopic search screen with type=event; its elements are inventoried there.
+            'group.board_search.events' => [
+                new ScreenElement('event results in the topic search screen', L::Two, S::Ported, 'communityTopic searchSuccess.php with type event (link_to_detail communityEvent/show)', 'group-topic/search.blade.php; GroupTopicRouteParity screens() search lists the elements'),
+            ],
             // listCommunitySuccess.php → group-event/index.blade.php
             'listCommunity' => [
                 new ScreenElement('event list (dl: last-activity datetime / name(count) link)', L::Two, S::Ported, 'listCommunitySuccess.php recentList dl > dt + dd', 'one dl per row: the last-comment datetime (bumped_at; OpenPNE 3 drew updated_at, which its cascade-save moved on comments and edits) in the dt, the name(count) link alone in the dd'),

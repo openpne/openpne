@@ -6,6 +6,7 @@
         <div class="partsHeading"><h3>{{ __('Latest %community% %topics% across the SNS') }}</h3></div>
         <div class="block">
             @include('components.gadget._group-recent-rows', ['entries' => $entries])
+            <div class="moreInfo"><ul class="moreInfo"><li><a href="{{ route('group.board_search.topics') }}">{{ __('More') }}</a></li></ul></div>
         </div>
     </div></div>
 @endif

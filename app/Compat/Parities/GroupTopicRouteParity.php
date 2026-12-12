@@ -24,6 +24,10 @@ class GroupTopicRouteParity extends RouteParity
             new RouteMap('communityTopic_delete_confirm', '/communityTopic/deleteConfirm/:id', 'group.topics.delete.show', 'GET', op3Action: 'deleteConfirm'),
             new RouteMap('communityTopic_delete', '/communityTopic/delete/:id', 'group.topics.delete', 'POST'),
             new RouteMap('communityTopic_recently_topic_list', '/communityTopic/recentlyTopicList', 'group.topics.recent', 'GET', op3Action: 'recentlyTopicList'),
+            new RouteMap('communityTopic_search', '/communityTopic/search/:id', 'group.board_search.in_group', 'GET', op3Action: 'search'),
+            new RouteMap('communityTopic_search_all', '/communityTopic/search', 'group.board_search.topics', 'GET', op3Action: 'search'),
+            // searchForm forwards to search, so the page it renders carries search's body id.
+            new RouteMap('communityTopic_search_form', '/communityTopic/searchForm', 'group.board_search.form', 'GET', op3Action: 'search'),
 
             // communityTopicComment module (op3Module override).
             new RouteMap('communityTopic_comment_create', '/communityTopic/:id/comment/create', 'group.topics.comment.store', 'POST'),
@@ -36,9 +40,6 @@ class GroupTopicRouteParity extends RouteParity
     public function gaps(): array
     {
         return [
-            'communityTopic_search' => 'Per-community topic search; routes to the shared topic/event search form, a separate surface the board adapter does not provide.',
-            'communityTopic_search_all' => 'Global topic search; routes to the shared topic/event search form, a separate surface the board adapter does not provide.',
-            'communityTopic_search_form' => 'The shared topic/event search form page; a separate search surface the board adapter does not provide.',
             'config_community_topic_notification_mail' => 'Per-community topic notification-mail opt-in; OpenPNE 4 notification opt-outs are member-level, with no per-community toggle.',
         ];
     }
@@ -124,6 +125,14 @@ class GroupTopicRouteParity extends RouteParity
                 new ScreenElement('save button', L::Two, S::Ported, "op_include_form('formCommunityTopic') button", 'relabelled from Send, with a Cancel link beside it'),
                 new ScreenElement('delete-topic box', L::Two, S::Ported, "op_include_parts('buttonBox', 'toDelete')", 'GET form to the delete confirm page'),
                 new ScreenElement('required-field markers', L::Three, S::Ported, "_partsForm.php mark_required_field + '%0% is required field.'", 'x-classic.required-mark in the label, x-classic.required-notice above the table'),
+            ],
+            // searchSuccess.php + _partsSearchResultList.php → group-topic/search.blade.php
+            'search' => [
+                new ScreenElement('search form (keyword / target / type)', L::Two, S::Ported, "op_include_form('searchCommunityTopic', PluginCommunityTopicSearchForm, method get)", 'the target row only with a group, as OpenPNE 3 unset it without an id; the type choices list the enabled boards only'),
+                new ScreenElement('result list (name / community / body / updated)', L::Two, S::Partial, "op_include_parts('searchResultList', 'searchResultCommunityTopic')", 'x-classic.search-result-list; the date is the last comment (bumped_at), where OpenPNE 3 drew updated_at, and the photo links to the topic or event, where OpenPNE 3 filled the detail URL with the community id'),
+                new ScreenElement('no-result box', L::Two, S::Ported, "op_include_box('searchCommunityTopicResult', message)"),
+                new ScreenElement('pager navigation (above and below)', L::Two, S::Ported, 'op_include_pager_navigation($pager, $link_to_page, use_current_query_string)', 'the query string rides along, type and target included'),
+                new ScreenElement('readable boards only', L::One, S::Ported, 'getSearchQuery andWhereIn(community_id, public ids + joined ids)', 'GroupTopicAccess::canViewBoard as a query; an event search follows it too, where OpenPNE 3 kept only public communities'),
             ],
             // deleteConfirmSuccess.php → group-topic/delete.blade.php
             'deleteConfirm' => [

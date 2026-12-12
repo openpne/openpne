@@ -154,10 +154,8 @@ class GroupEventRoutesTest extends TestCase
 
     public function test_a_non_numeric_literal_is_not_swallowed_by_the_event_wildcard(): void
     {
-        // Both the canonical show and the OpenPNE 3 compat redirect are digit-constrained, so the
-        // un-ported shared search URL resolves as neither an event id nor a redirect.
+        // The canonical show is digit-constrained, so a literal segment is not read as an event id.
         $this->actingAs(Member::factory()->create())->get('/events/search')->assertNotFound();
-        $this->actingAs(Member::factory()->create())->get('/communityEvent/search')->assertNotFound();
     }
 
     public function test_new_event_is_admin_only_when_posting_is_restricted(): void

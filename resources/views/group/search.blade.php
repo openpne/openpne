@@ -39,6 +39,15 @@
         </div>
     </x-classic.parts>
 
+    @if (\App\Support\Feature::GroupTopic->enabled())
+        {{-- OpenPNE 3 communityTopic/_topicSearchLink.php. --}}
+        <div class="parts">
+            <ul class="moreInfo">
+                <li><a href="{{ route('group.board_search.topics') }}">{{ __('Search %Community% %Topics%') }}</a></li>
+            </ul>
+        </div>
+    @endif
+
     @if ($groups->isEmpty())
         {{-- OpenPNE 3 searchSuccess.php swaps the result list for a plain box once the pager is
              empty, keeping the same id. --}}

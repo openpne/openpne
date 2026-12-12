@@ -181,6 +181,11 @@
         </table>
     </x-classic.parts>
 
+    @isset($recentTopics)
+        {{-- OpenPNE 3 communityTopic/_searchFormLine.php: this group's topic search. --}}
+        <a href="{{ route('group.board_search.in_group', $group) }}">{{ __('Search %Community% %Topics%') }}</a>
+    @endisset
+
     {{-- OpenPNE 3 homeSuccess.php closes the page with a class-less ul after the listBox, holding
          only the membership operations: the roster lives in the sidemenu and delete inside the edit
          screen. The administrator cannot leave (they must hand the community over first); the join

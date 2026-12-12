@@ -67,6 +67,9 @@ class ModernOnlyCoverageTest extends TestCase
         'group.members.demote.show',
         'group.members.drop.show',
         'group.members.transfer.show',
+        'group.board_search.topics',
+        'group.board_search.events',
+        'group.board_search.form',
         // The mailbox's reading pages: Modern reads the same store as chat, so each lands in the
         // conversation list or in one conversation.
         'message.index',
