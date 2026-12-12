@@ -112,6 +112,9 @@ class DiaryRouteParity extends RouteParity
                 new ScreenElement('LayoutB two-column + sidemenu (author, recent diaries)', L::Two, S::Ported, "decorate_with('layoutB') + get_component('diary','sidemenu')", 'x-diary.sidemenu; author avatar links to the profile'),
                 new ScreenElement('calendar archive sidemenu', L::Two, S::Ported, '_sidemenu.php Calendar_Month_Weekdays', 'DiaryCalendar month grid + prev/next month + day-archive links (MemberDiaryDays)'),
                 new ScreenElement('diary images', L::Three, S::Ported, '$diary->getDiaryImagesJoinFile()', 'DiaryImage thumbnails via the shared _images partial; each fetch FilePolicy-gated by diary visibility'),
+                new ScreenElement('like / cancel like on the entry and each comment', L::Two, S::Ported, 'opLikePlugin opDiaryPlugin.patch + web/js/like.js', "x-classic.reactions: the site's whole reaction vocabulary rather than the like alone, as Modern offers it; a working form without the script. The like/you-like wording is not drawn"),
+                new ScreenElement('who liked list', L::Three, S::Partial, 'opLikePlugin like.js modal, 20 at a time with read-more', "as Modern's: the chip's tip names up to twenty and counts the rest, and a long touch lists them with profile links; needs the script, as it did in OpenPNE 3"),
+                new ScreenElement('friends who liked (up to five names)', L::Three, S::Deferred, 'opLikePlugin like.js judgeFriend / totalShow', 'not reproduced yet'),
             ],
             // newSuccess.php + _form.php (PluginDiaryForm) → diary/new.blade.php
             'new' => [

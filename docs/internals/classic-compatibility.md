@@ -224,7 +224,8 @@ as a gap.
 Where Classic does ship a script of its own it follows one rule: every control is a working link or
 form first, the script keeps the reader on the page but takes only a plain click (a modified or
 non-primary one stays the browser's, as on Modern), lists arrive as HTML fragments and mutations
-answer JSON, and a fragment carries no script. The timeline's contracts are in
+answer JSON, and a fragment carries no script. Who reacted is the exception
+([reactions](reactions.md#classic)). The timeline's contracts are in
 [timeline](timeline.md#classic-inline-replies).
 
 ## Design-customization compatibility

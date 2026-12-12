@@ -1,0 +1,584 @@
+/*
+ * Boxes are found by their data-reactions key, never by id: the same item may be drawn twice on a
+ * page, and the ids repeat.
+ */
+(function () {
+    'use strict';
+
+    var NATIVE = 'data-reactions-native';
+    var PENDING = 'data-reactions-pending';
+    var TIP_NAMES = 20;
+    var TIP_AFTER_MS = 250;
+    var KEEP_MS = 30000;
+    var TOUCH_QUIET_MS = 1000;
+    var LONG_PRESS_MS = 500;
+    var MOVE_SLOP_PX = 10;
+    var SYNTHETIC_CLICK_MS = 700;
+
+    /** Whether the viewer holds this emoji on the item. */
+    function holds(chips, emoji) {
+        return chips.some(function (chip) {
+            return chip.emoji === emoji && chip.mine;
+        });
+    }
+
+    /** "Rin, Aoi and 3 more", the way Modern's chip tip reads. */
+    function names(group, moreLabel) {
+        var listed = group.members.slice(0, TIP_NAMES).map(function (member) {
+            return member.name;
+        }).join(', ');
+        var rest = group.count - Math.min(group.members.length, TIP_NAMES);
+        if (listed === '') {
+            return '';
+        }
+
+        return rest > 0 ? listed + ' ' + moreLabel.replace(':count', String(rest)) : listed;
+    }
+
+    // `node --test` evaluates this file with a `module` in scope for the pure half, and without one for the DOM half.
+    if (typeof module !== 'undefined') {
+        module.exports = { holds: holds, names: names };
+
+        return;
+    }
+
+    if (!window.fetch || !window.FormData) {
+        return;
+    }
+
+    var script = document.currentScript;
+    function label(name, fallback) {
+        return (script && script.getAttribute(name)) || fallback;
+    }
+    var moreLabel = label('data-more-label', ':count');
+
+    function boxesOf(key) {
+        return Array.prototype.filter.call(document.querySelectorAll('[data-reactions]'), function (box) {
+            return box.getAttribute('data-reactions') === key;
+        });
+    }
+
+    function setPending(key, pending) {
+        boxesOf(key).forEach(function (box) {
+            if (pending) {
+                box.setAttribute(PENDING, '');
+            } else {
+                box.removeAttribute(PENDING);
+            }
+        });
+    }
+
+    function chipButton(form, chip) {
+        var button = document.createElement('button');
+        var count = document.createElement('span');
+        button.type = 'submit';
+        button.className = 'reactionChip';
+        button.name = 'emoji';
+        button.value = chip.emoji;
+        button.setAttribute('formaction', form.getAttribute(chip.mine ? 'data-reactions-delete' : 'data-reactions-store'));
+        button.setAttribute('aria-pressed', chip.mine ? 'true' : 'false');
+        count.className = 'reactionCount';
+        count.textContent = String(chip.count);
+        button.appendChild(document.createTextNode(chip.emoji + ' '));
+        button.appendChild(count);
+
+        return button;
+    }
+
+    function chipText(chip) {
+        var span = document.createElement('span');
+        var count = document.createElement('span');
+        span.className = 'reactionChip';
+        count.className = 'reactionCount';
+        count.textContent = String(chip.count);
+        span.appendChild(document.createTextNode(chip.emoji + ' '));
+        span.appendChild(count);
+
+        return span;
+    }
+
+    function redraw(box, chips) {
+        var form = box.querySelector('form');
+        var row = box.querySelector('.reactionChips');
+        while (row.firstChild) {
+            row.removeChild(row.firstChild);
+        }
+        chips.forEach(function (chip) {
+            row.appendChild(form ? chipButton(form, chip) : chipText(chip));
+        });
+        if (form) {
+            Array.prototype.forEach.call(box.querySelectorAll('.reactionPicker button'), function (button) {
+                var mine = holds(chips, button.value);
+                button.setAttribute('aria-pressed', mine ? 'true' : 'false');
+                button.setAttribute('formaction', form.getAttribute(mine ? 'data-reactions-delete' : 'data-reactions-store'));
+            });
+        }
+    }
+
+    var quietFocus = false;
+
+    /** Focus stays on the chip that was pressed, or goes to the add control when that chip is gone; moving it opens no tip. */
+    function refocus(box, emoji) {
+        var chip = Array.prototype.find.call(box.querySelectorAll('.reactionChips button'), function (button) {
+            return button.value === emoji;
+        });
+        quietFocus = true;
+        (chip || box.querySelector('.reactionAdd summary')).focus();
+        quietFocus = false;
+    }
+
+    function closePicker(details, focus) {
+        details.open = false;
+        if (focus) {
+            details.querySelector('summary').focus();
+        }
+    }
+
+    // A modified press is the browser's (a new tab for the answer), so it goes as a plain submit.
+    document.addEventListener('click', function (event) {
+        var button = event.target.closest ? event.target.closest('[data-reactions] form button[type="submit"]') : null;
+        if (!button || !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button)) {
+            return;
+        }
+        var form = button.form;
+        form.setAttribute(NATIVE, '');
+        window.setTimeout(function () {
+            form.removeAttribute(NATIVE);
+        }, 0);
+    }, true);
+
+    // A failed or refused press leaves the box as it was, as Modern does: sending the form again
+    // after a rejected fetch would also undo a navigation the member started meanwhile.
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        var box = form.closest ? form.closest('[data-reactions]') : null;
+        if (!box || box.querySelector('form') !== form) {
+            return;
+        }
+        if (form.hasAttribute(NATIVE)) {
+            form.removeAttribute(NATIVE);
+
+            return;
+        }
+        var submitter = event.submitter;
+        if (!submitter || submitter.name !== 'emoji') {
+            return;
+        }
+        event.preventDefault();
+        var picker = submitter.closest('details');
+        if (picker) {
+            closePicker(picker, true);
+        }
+        if (box.hasAttribute(PENDING)) {
+            return;
+        }
+
+        var key = box.getAttribute('data-reactions');
+        var emoji = submitter.value;
+        var body = new FormData(form);
+        body.delete('respond');
+        body.set('emoji', emoji);
+
+        setPending(key, true);
+        fetch(submitter.formAction, {
+            method: 'POST',
+            body: body,
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+        }).then(function (response) {
+            if (!response.ok) {
+                return null;
+            }
+
+            return response.json().then(function (payload) {
+                var chips = payload.reactions || [];
+                boxesOf(key).forEach(function (each) {
+                    redraw(each, chips);
+                });
+                if (!picker) {
+                    refocus(box, emoji);
+                }
+            });
+        }).catch(function () {
+            // Nothing to undo: the box was never changed ahead of the answer.
+        }).then(function () {
+            setPending(key, false);
+        });
+    });
+
+    function clipBottom(element) {
+        var bottom = window.innerHeight;
+        for (var node = element.parentElement; node; node = node.parentElement) {
+            if (window.getComputedStyle(node).overflowY !== 'visible') {
+                bottom = Math.min(bottom, node.getBoundingClientRect().bottom);
+            }
+        }
+
+        return bottom;
+    }
+
+    document.addEventListener('toggle', function (event) {
+        var details = event.target;
+        if (!details.classList || !details.classList.contains('reactionAdd')) {
+            return;
+        }
+        details.classList.remove('reactionAddUp');
+        if (!details.open) {
+            return;
+        }
+        Array.prototype.forEach.call(document.querySelectorAll('details.reactionAdd[open]'), function (other) {
+            if (other !== details) {
+                other.open = false;
+            }
+        });
+        var picker = details.querySelector('.reactionPicker');
+        if (picker.getBoundingClientRect().bottom > clipBottom(details)) {
+            details.classList.add('reactionAddUp');
+        }
+    }, true);
+
+    document.addEventListener('click', function (event) {
+        Array.prototype.forEach.call(document.querySelectorAll('details.reactionAdd[open]'), function (details) {
+            if (!details.contains(event.target)) {
+                closePicker(details, false);
+            }
+        });
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape') {
+            return;
+        }
+        var details = event.target.closest ? event.target.closest('details.reactionAdd[open]') : null;
+        if (details) {
+            closePicker(details, true);
+        }
+        hideTip();
+    });
+
+    function emojiOf(chip) {
+        return chip.value;
+    }
+
+    function readList(box) {
+        return fetch(box.getAttribute('data-reactions-list'), {
+            // Marked as script, so the session does not keep this JSON as the page to go back to.
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin',
+        }).then(function (response) {
+            return response.ok ? response.json() : null;
+        }).then(function (payload) {
+            return payload && payload.groups ? payload.groups : [];
+        });
+    }
+
+    var tip = document.createElement('div');
+    tip.className = 'reactionTip';
+    tip.id = 'reaction-tip';
+    tip.setAttribute('role', 'tooltip');
+    tip.hidden = true;
+    document.body.appendChild(tip);
+
+    var tipChip = null;
+    var tipTimer = null;
+    var tipAsked = 0;
+    var kept = {};
+
+    function hideTip() {
+        if (tipTimer !== null) {
+            window.clearTimeout(tipTimer);
+            tipTimer = null;
+        }
+        tipAsked += 1;
+        if (tipChip) {
+            tipChip.removeAttribute('aria-describedby');
+        }
+        tipChip = null;
+        tip.hidden = true;
+    }
+
+    function showTip(chip, text) {
+        if (text === '') {
+            return;
+        }
+        var rect = chip.getBoundingClientRect();
+        tip.textContent = text;
+        tip.hidden = false;
+        var above = rect.top - tip.offsetHeight - 6;
+        tip.style.left = (rect.left + window.pageXOffset) + 'px';
+        tip.style.top = ((above < 0 ? rect.bottom + 6 : above) + window.pageYOffset) + 'px';
+        chip.setAttribute('aria-describedby', tip.id);
+    }
+
+    /** Only a chip the viewer may press names its reactors, as on Modern. */
+    function chipOf(target) {
+        return target.closest ? target.closest('[data-reactions-list] form .reactionChips .reactionChip') : null;
+    }
+
+    function openTip(chip) {
+        if (chip === tipChip) {
+            return;
+        }
+        hideTip();
+        tipChip = chip;
+        var box = chip.closest('[data-reactions]');
+        var emoji = emojiOf(chip);
+        // Kept briefly, and only while the chip's count and the viewer's own mark stand.
+        var state = box.getAttribute('data-reactions') + '|' + emoji + '|' + chip.textContent + '|' + chip.getAttribute('aria-pressed');
+        if (kept[state] && Date.now() - kept[state].at < KEEP_MS) {
+            showTip(chip, kept[state].text);
+
+            return;
+        }
+        var asked = tipAsked;
+        tipTimer = window.setTimeout(function () {
+            tipTimer = null;
+            readList(box).then(function (groups) {
+                var group = groups.find(function (candidate) {
+                    return candidate.emoji === emoji;
+                });
+                var text = group ? names(group, moreLabel) : '';
+                if (text !== '') {
+                    kept[state] = { text: text, at: Date.now() };
+                }
+                if (asked === tipAsked) {
+                    showTip(chip, text);
+                }
+            }).catch(function () {
+                // No names, no tip.
+            });
+        }, TIP_AFTER_MS);
+    }
+
+    // A finger's tap also sends mouseover and focus; a tip shown then can cost the tap its click on iOS.
+    var touchedAt = -Infinity;
+    function touched() {
+        return Date.now() - touchedAt < TOUCH_QUIET_MS;
+    }
+    function noteTouch(event) {
+        if (event.pointerType !== 'mouse') {
+            touchedAt = Date.now();
+        }
+    }
+    document.addEventListener('pointerdown', noteTouch, true);
+    document.addEventListener('pointerup', noteTouch, true);
+
+    document.addEventListener('mouseover', function (event) {
+        var chip = chipOf(event.target);
+        if (chip && touched()) {
+            return;
+        }
+        if (chip) {
+            openTip(chip);
+        } else if (tipChip) {
+            hideTip();
+        }
+    });
+    document.addEventListener('focusin', function (event) {
+        var chip = chipOf(event.target);
+        if (chip && (touched() || quietFocus)) {
+            return;
+        }
+        if (chip) {
+            openTip(chip);
+        } else if (tipChip) {
+            hideTip();
+        }
+    });
+    document.addEventListener('focusout', function (event) {
+        if (event.target === tipChip) {
+            hideTip();
+        }
+    });
+    document.addEventListener('submit', function (event) {
+        if (tipChip && event.target.contains(tipChip)) {
+            hideTip();
+        }
+    }, true);
+
+    if (typeof window.HTMLDialogElement === 'undefined') {
+        return;
+    }
+
+    var dialog = null;
+    var dialogBody = null;
+    var opener = null;
+    var dialogAsked = 0;
+
+    function ensureDialog() {
+        if (dialog) {
+            return;
+        }
+        dialog = document.createElement('dialog');
+        dialog.className = 'reactionsDialog';
+        dialog.setAttribute('aria-labelledby', 'reactions-dialog-heading');
+        var heading = document.createElement('h3');
+        heading.id = 'reactions-dialog-heading';
+        heading.textContent = label('data-reactions-label', 'Reactions');
+        dialogBody = document.createElement('div');
+        var close = document.createElement('form');
+        close.method = 'dialog';
+        var button = document.createElement('button');
+        button.type = 'submit';
+        button.textContent = label('data-close-label', 'Close');
+        close.appendChild(button);
+        dialog.appendChild(heading);
+        dialog.appendChild(dialogBody);
+        dialog.appendChild(close);
+        document.body.appendChild(dialog);
+        dialog.addEventListener('close', function () {
+            dialogAsked += 1;
+            if (opener && opener.isConnected) {
+                opener.focus();
+            }
+            opener = null;
+        });
+        // The dialog's own padding is the dialog too: only a press outside its box is the backdrop.
+        dialog.addEventListener('click', function (event) {
+            var box = dialog.getBoundingClientRect();
+            if (event.target === dialog && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom)) {
+                dialog.close();
+            }
+        });
+    }
+
+    function member(person) {
+        var item = document.createElement('li');
+        var image = document.createElement('img');
+        var link = document.createElement('a');
+        image.src = person.imageUrl || label('data-no-image', '');
+        image.alt = '';
+        image.width = 24;
+        image.height = 24;
+        link.href = label('data-profile-url', '/member/__member__').replace('__member__', encodeURIComponent(String(person.id)));
+        link.textContent = person.name;
+        item.appendChild(image);
+        item.appendChild(link);
+        if (person.isAi) {
+            var mark = document.createElement('span');
+            mark.className = 'aiMark';
+            mark.textContent = '(' + label('data-ai-label', 'AI') + ')';
+            item.appendChild(document.createTextNode('\u00a0'));
+            item.appendChild(mark);
+        }
+
+        return item;
+    }
+
+    function drawGroups(groups, emoji) {
+        while (dialogBody.firstChild) {
+            dialogBody.removeChild(dialogBody.firstChild);
+        }
+        var lead = groups.filter(function (group) {
+            return group.emoji === emoji;
+        });
+        lead.concat(groups.filter(function (group) {
+            return group.emoji !== emoji;
+        })).forEach(function (group) {
+            var section = document.createElement('section');
+            var heading = document.createElement('p');
+            var list = document.createElement('ul');
+            heading.className = 'reactorsHeading';
+            heading.textContent = group.emoji + ' ' + group.count;
+            group.members.forEach(function (person) {
+                list.appendChild(member(person));
+            });
+            section.appendChild(heading);
+            section.appendChild(list);
+            if (group.count > group.members.length) {
+                var more = document.createElement('p');
+                more.className = 'reactorsMore';
+                more.textContent = moreLabel.replace(':count', String(group.count - group.members.length));
+                section.appendChild(more);
+            }
+            dialogBody.appendChild(section);
+        });
+    }
+
+    function openDialog(chip) {
+        ensureDialog();
+        var asked = ++dialogAsked;
+        readList(chip.closest('[data-reactions]')).then(function (groups) {
+            if (asked !== dialogAsked || groups.length === 0) {
+                return;
+            }
+            drawGroups(groups, emojiOf(chip));
+            opener = chip;
+            if (!dialog.open) {
+                dialog.showModal();
+            }
+        }).catch(function () {
+            // A refusal opens nothing.
+        });
+    }
+
+    var press = null;
+    // The press that landed, until the click its release makes: { pointerId, releasedAt }.
+    var landed = null;
+
+    function cancelPress() {
+        if (press) {
+            window.clearTimeout(press.timer);
+            press = null;
+        }
+    }
+
+    document.addEventListener('pointerdown', function (event) {
+        // A press after the landed one was lifted is a new gesture; a second finger while it is held is not.
+        if (landed && landed.releasedAt > 0) {
+            landed = null;
+        }
+        var chip = chipOf(event.target);
+        if (!chip || event.pointerType === 'mouse' || !event.isPrimary) {
+            return;
+        }
+        cancelPress();
+        var pointerId = event.pointerId;
+        press = {
+            pointerId: pointerId,
+            x: event.clientX,
+            y: event.clientY,
+            timer: window.setTimeout(function () {
+                press = null;
+                landed = { pointerId: pointerId, releasedAt: 0 };
+                hideTip();
+                openDialog(chip);
+            }, LONG_PRESS_MS),
+        };
+    }, true);
+    document.addEventListener('pointermove', function (event) {
+        if (press && Math.max(Math.abs(event.clientX - press.x), Math.abs(event.clientY - press.y)) >= MOVE_SLOP_PX) {
+            cancelPress();
+        }
+    });
+    document.addEventListener('pointerup', function (event) {
+        cancelPress();
+        if (landed && landed.pointerId === event.pointerId) {
+            landed.releasedAt = Date.now();
+        }
+    });
+    // A press taken over by a scroll makes no click, so nothing of it is held for the next tap.
+    document.addEventListener('pointercancel', function (event) {
+        cancelPress();
+        if (landed && landed.pointerId === event.pointerId) {
+            landed = null;
+        }
+    });
+    // The click a landed press's release makes is neither a toggle nor, once the dialog is up, a press on its backdrop.
+    document.addEventListener('click', function (event) {
+        // A keyboard's click has no detail and is never the release's.
+        if (event.detail === 0) {
+            return;
+        }
+        if (landed && landed.releasedAt > 0 && Date.now() - landed.releasedAt < SYNTHETIC_CLICK_MS) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+        landed = null;
+    }, true);
+    document.addEventListener('contextmenu', function (event) {
+        if (chipOf(event.target) && (press || landed)) {
+            event.preventDefault();
+        }
+    });
+})();

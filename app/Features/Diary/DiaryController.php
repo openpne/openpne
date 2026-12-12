@@ -274,7 +274,7 @@ class DiaryController extends Controller
         ['older' => $older, 'newer' => $newer] = $adjacent($viewer, $found);
 
         return $this->respondWith($request, 'diary', [
-            SurfaceResolver::CLASSIC => function () use ($request, $found, $older, $newer, $linkCards) {
+            SurfaceResolver::CLASSIC => function () use ($request, $found, $viewer, $older, $newer, $linkCards, $reactions) {
                 $thread = DiaryCommentThread::paginate(
                     $found, $request->query('size'), $request->query('order'), $request->query('page'),
                 );
@@ -289,6 +289,10 @@ class DiaryController extends Controller
                     'thread' => $thread,
                     'previousDiary' => $older,
                     'nextDiary' => $newer,
+                    // A guest is shown no reactions on Classic, as OpenPNE 3 showed its likes to members only.
+                    'reactionVocabulary' => $viewer !== null ? ReactionVocabulary::all() : [],
+                    'diaryReactions' => $viewer !== null ? $reactions->of($viewer, $found) : [],
+                    'commentReactions' => $viewer !== null ? $reactions($viewer, DiaryComment::class, $thread->comments->modelKeys()) : [],
                 ]);
             },
             SurfaceResolver::MODERN => function () use ($request, $found, $viewer, $older, $newer, $linkCards, $reactions) {
