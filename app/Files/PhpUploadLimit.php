@@ -26,7 +26,6 @@ final class PhpUploadLimit
         return $bytes > 0 ? $bytes : null;
     }
 
-    /** The smaller of an app cap and PHP's, for what a member is told and what the browser aims at. */
     public static function within(int $bytes): int
     {
         $php = app(self::class)->bytes();

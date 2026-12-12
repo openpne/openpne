@@ -21,6 +21,9 @@ class PhpUploadLimitTest extends TestCase
         $this->assertSame(2 * 1024 * 1024, (new PhpUploadLimit('fpm-fcgi', '2m'))->bytes());
         $this->assertSame(512 * 1024, (new PhpUploadLimit('fpm-fcgi', '0x200k'))->bytes(), 'a notation PHP accepts');
         $this->assertSame(10, (new PhpUploadLimit('fpm-fcgi', '10F'))->bytes(), 'PHP keeps the number of a malformed value');
+        $this->assertSame(2 * 1024 * 1024, (new PhpUploadLimit('fpm-fcgi', '2.5M'))->bytes(), 'PHP drops the fraction');
+        $this->assertSame(2 * 1024 * 1024, (new PhpUploadLimit('fpm-fcgi', '+2M'))->bytes());
+        $this->assertSame(@ini_parse_quantity((string) ini_get('upload_max_filesize')), (new PhpUploadLimit('fpm-fcgi'))->bytes(), 'the running ini');
         foreach (['0', '', '-1', 'lots'] as $none) {
             $this->assertNull((new PhpUploadLimit('fpm-fcgi', $none))->bytes(), "`{$none}` is no limit");
         }
@@ -28,7 +31,7 @@ class PhpUploadLimitTest extends TestCase
 
     public function test_a_smaller_php_limit_is_what_a_member_is_told_and_the_browser_aims_at(): void
     {
-        config(['openpne.files.max_upload_kilobytes' => 10240, 'openpne.images.max_upload_kilobytes' => 5120]);
+        config(['openpne.files.max_upload_kilobytes' => 10240, 'openpne.images.max_upload_kilobytes' => 5120, 'openpne.images.browser_shrink.passthrough_kb' => 4096]);
         $this->app->instance(PhpUploadLimit::class, new PhpUploadLimit('fpm-fcgi', '2M'));
 
         $this->assertSame('2 MB', UploadLimit::label());
@@ -37,6 +40,7 @@ class PhpUploadLimitTest extends TestCase
         $shared = ImageUploadPolicy::shared();
         $this->assertSame(2 * 1024 * 1024, $shared['attachmentMaxBytes']);
         $this->assertSame(2 * 1024 * 1024, $shared['shrink']['maxBytes'] ?? null);
+        $this->assertSame(2 * 1024 * 1024, $shared['shrink']['passthroughBytes'] ?? null);
 
         $member = Member::factory()->create(['locale' => 'ja']);
         $this->actingAs($member)->get(route('diary.new'))->assertOk()

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Files;
 
 /**
- * The per-file cap on every image upload; PHP's own ini limits are not folded
- * in, so a cap above `upload_max_filesize` refuses as a failed upload rather than as a size
+ * The per-file cap on every image upload; validation does not fold in PHP's ini limits, so a cap above
+ * `upload_max_filesize` refuses as a failed upload rather than as a size, and only statedBytes() does
  * (docs/internals/images.md, "Upload size"). A blank or non-positive setting is the shipped default,
  * not a cap of zero that would refuse every upload on the site.
  */
@@ -36,7 +36,6 @@ final class UploadLimit
         return self::kilobytes() * 1024;
     }
 
-    /** The cap as a member meets it: the setting, or PHP's own limit where that is smaller. */
     public static function statedBytes(): int
     {
         return PhpUploadLimit::within(self::bytes());

@@ -169,10 +169,11 @@ format only the sidecar decodes (HEIC, HEIF, AVIF) whose header PHP cannot read 
 sidecar's budget.
 
 PHP's ini limits are not folded into the upload cap, because they belong to the deployment and
-differ between the FPM pool that serves uploads and the CLI that runs tests and commands. What a
-member is told, and what the browser aims a shrink at or refuses at pick time, is the smaller of the
-cap and `upload_max_filesize` as read inside the web request (`PhpUploadLimit`), which is the limit
-where PHP itself receives the upload body; `post_max_size` is not read. Those
+differ between the FPM pool that serves uploads and the CLI that runs tests and commands. The size
+a member is told, the size under which the browser sends a picture without re-encoding it, and the
+size it refuses at pick time are the smaller of the cap and `upload_max_filesize` as read inside the
+web request (`PhpUploadLimit`), the limit where PHP itself receives the upload body; the browser
+shrinks by side length, so a re-encoded picture is not held under either, and `post_max_size` is not read. Those
 limits, and the reverse proxy's, are prerequisites the operator sets alongside the cap, and the
 shipped `docker/` stack sizes them for the default only. `upload_max_filesize` must be at least the
 cap: above it PHP discards the file before validation runs, and the form reports a failed upload
@@ -191,7 +192,7 @@ a picture on the member's device before it is sent, through a canvas, when it is
 pixels alone: the EXIF block, GPS included, does not, and a wide-gamut profile lands on sRGB. Sent
 as picked, with whatever metadata they carry, are a GIF, an animated WebP where the processor keeps
 frames (elsewhere it is shrunk to a still, the only form of it the server reads), and a PNG the
-canvas would not downscale, up to the upload cap — its re-encode gains nothing, a canvas writing an
+canvas would not downscale, up to the smaller of the upload cap and PHP's — its re-encode gains nothing, a canvas writing an
 unoptimised PNG. Such a PNG reaches the proxy and PHP at its own size, so their limits must admit
 the cap. The canonical strips metadata on the way out ([security](security.md), "Inline delivery is
 re-encoded"); the stored bytes keep it.
