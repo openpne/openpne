@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Compat\RouteParityRegistry;
 use Closure;
 use Illuminate\Contracts\Support\MessageBag;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -46,15 +47,16 @@ final class RequestNote
     }
 
     /**
-     * Classic answers on the request's own form, rendered in this response with the draft, so no draft is
-     * ever put in the session for another form to pick up; Modern returns to the screen whose dialog kept it.
+     * Classic answers on the request's own form with the draft in this response, never in the session;
+     * Modern returns to the screen whose dialog kept the draft.
      *
-     * @param  Closure(): (View|Response)  $classicForm
+     * @param  string  $formRoute  the form's GET route, for its Classic body id
+     * @param  Closure(): (View|Response)  $classicForm  the form's GET handler, so its guards still apply
      * @return Closure(?string, ?MessageBag, ?string): Response
      */
-    public static function again(Request $request, string $feature, string $modernScreen, Closure $classicForm): Closure
+    public static function again(Request $request, string $feature, string $modernScreen, string $formRoute, Closure $classicForm): Closure
     {
-        return function (?string $draft, ?MessageBag $errors, ?string $error) use ($request, $feature, $modernScreen, $classicForm): Response {
+        return function (?string $draft, ?MessageBag $errors, ?string $error) use ($request, $feature, $modernScreen, $formRoute, $classicForm): Response {
             if (SurfaceResolver::resolve($request, $feature) === SurfaceResolver::MODERN) {
                 $redirect = redirect()->to($modernScreen);
                 if ($errors !== null) {
@@ -72,7 +74,9 @@ final class RequestNote
                 session()->now('error', $error);
             }
 
-            return response($form->with('draft', $draft)->withErrors($errors?->toArray() ?? []), 422);
+            $form->with(['draft' => $draft, 'pageId' => RouteParityRegistry::bodyId($formRoute)])->withErrors($errors?->toArray() ?? []);
+
+            return response($form, 422);
         };
     }
 

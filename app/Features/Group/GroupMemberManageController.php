@@ -166,7 +166,7 @@ class GroupMemberManageController extends Controller
     /** Modern asks for the note in a dialog on the roster. */
     private function transferAgain(Request $request, Group $group): Closure
     {
-        return RequestNote::again($request, 'group', $this->redirectToManage($group, $this->pageFrom($request))->getTargetUrl(), fn () => $this->showTransfer($request));
+        return RequestNote::again($request, 'group', $this->redirectToManage($group, $this->pageFrom($request))->getTargetUrl(), 'group.members.transfer.show', fn () => $this->showTransfer($request));
     }
 
     public function cancelTransfer(Request $request, CancelAdminTransfer $action): Response

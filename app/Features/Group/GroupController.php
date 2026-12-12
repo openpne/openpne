@@ -373,7 +373,7 @@ class GroupController extends Controller
     {
         $group = $this->groupFrom($request);
         // Modern asks for the note in a dialog on the group home.
-        $again = RequestNote::again($request, 'group', route('group.show', $group), fn () => $this->showJoin($request));
+        $again = RequestNote::again($request, 'group', route('group.show', $group), 'group.join.show', fn () => $this->showJoin($request));
         $note = RequestNote::from($request, 'community_join', $again);
 
         try {

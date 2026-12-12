@@ -127,7 +127,7 @@ class FriendController extends Controller
     public function submitLink(LinkRequest $request, SendFriendRequest $action): Response
     {
         $target = $request->target();
-        $again = RequestNote::again($request, 'friend', route('friend.link.show', ['id' => $target->getKey()]), fn () => $this->linkScreen($request, $target));
+        $again = RequestNote::again($request, 'friend', route('friend.link.show', ['id' => $target->getKey()]), 'friend.link.show', fn () => $this->linkScreen($request, $target));
         $note = RequestNote::from($request, 'friend_link', $again);
 
         try {

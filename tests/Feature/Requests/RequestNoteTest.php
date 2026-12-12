@@ -327,17 +327,18 @@ class RequestNoteTest extends TestCase
         [$alice, $bob] = Member::factory()->count(2)->create()->all();
         [$approval] = $this->groupWith(GroupRole::Admin, JoinPolicy::Approval);
         $forms = [
-            ["/friend/link?id={$bob->getKey()}", '/friend/link', ['target_id' => $bob->getKey()], 'friend_link', $alice, fn () => $this->actingAs($alice)->post('/friend/cancel', ['target_id' => $bob->getKey()])],
-            ["/groups/{$approval->getKey()}/join", "/groups/{$approval->getKey()}/join", [], 'community_join', $alice, fn () => $this->actingAs($alice)->post("/groups/{$approval->getKey()}/join/cancel")],
-            ["/groups/{$group->getKey()}/members/transfer?member_id={$nominee->getKey()}", "/groups/{$group->getKey()}/members/transfer", ['member_id' => $nominee->getKey()], 'admin_request', $admin, fn () => $this->actingAs($admin)->post("/groups/{$group->getKey()}/members/transfer/cancel", ['member_id' => $nominee->getKey()])],
+            ["/friend/link?id={$bob->getKey()}", '/friend/link', ['target_id' => $bob->getKey()], 'friend_link', 'page_friend_link', $alice, fn () => $this->actingAs($alice)->post('/friend/cancel', ['target_id' => $bob->getKey()])],
+            ["/groups/{$approval->getKey()}/join", "/groups/{$approval->getKey()}/join", [], 'community_join', 'page_community_join', $alice, fn () => $this->actingAs($alice)->post("/groups/{$approval->getKey()}/join/cancel")],
+            ["/groups/{$group->getKey()}/members/transfer?member_id={$nominee->getKey()}", "/groups/{$group->getKey()}/members/transfer", ['member_id' => $nominee->getKey()], 'admin_request', 'page_community_changeAdminRequest', $admin, fn () => $this->actingAs($admin)->post("/groups/{$group->getKey()}/members/transfer/cancel", ['member_id' => $nominee->getKey()])],
         ];
 
-        foreach ($forms as [$form, $action, $fields, $name, $actor, $withdraw]) {
+        foreach ($forms as [$form, $action, $fields, $name, $bodyId, $actor, $withdraw]) {
             $this->actingAs($actor)->post($action, $fields + [$name => ['message' => 'first']])->assertSessionHasNoErrors();
             $withdraw();
 
             $this->actingAs($actor)->post($action, $fields + [$name => ['message' => 'second draft']])
                 ->assertStatus(422)
+                ->assertSee('<body id="'.$bodyId.'"', false)
                 ->assertSee("id=\"{$name}_message\"", false)
                 ->assertSee('second draft')
                 ->assertSee('role="alert"', false)
