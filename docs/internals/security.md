@@ -375,7 +375,9 @@ under `MAIL_MAILER=log`). Which source a `registration_mode` admits is `Registra
   transaction that creates the member, so a mode change commits wholly before or after the
   registration.
 - **One link per address, used once.** A newer link replaces the older one whoever issued either, and
-  completing the registration deletes it in the transaction that creates the member.
+  completing the registration deletes it in the transaction that creates the member. An administrator
+  can revoke a live link from the invite page, except one for an address with a live administrator
+  invite ([administrators.md](administrators.md#inviting-an-administrator)).
 - **Why the address is believed.** Mailed links show the registrant reads that mailbox. The links
   `openpne:member:invite` and `openpne:admin:invite` print are vouched for by the operator who ran
   the command, as for an administrator they create. Only those commands may print one

@@ -25,8 +25,8 @@ they still print a new link for an address that holds one. The link still comple
 members alone are below the cap.
 
 A link is a seat whoever asked for it: on an open site, addresses that never complete hold seats
-until their links expire, bounded by the `register-email` limiter and the TTL. That is
-accepted: the host's cap is the business lever, not a defence.
+until their links expire or an administrator revokes them, bounded by the `register-email` limiter
+and the TTL. That is accepted: the host's cap is the business lever, not a defence.
 
 ### Reservation
 

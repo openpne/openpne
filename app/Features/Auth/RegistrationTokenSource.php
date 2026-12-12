@@ -13,4 +13,14 @@ enum RegistrationTokenSource: string
     case MemberInvite = 'member_invite'; // A member invited the address; completion auto-friends the inviter while friends are on.
     case AdminInvite = 'admin_invite';   // An administrator invited the address, or an operator did with openpne:member:invite.
     case AdminRoleInvite = 'admin_role_invite'; // An operator invited the address to be an administrator, with openpne:admin:invite.
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Selfservice => __('Sign-up request'),
+            self::MemberInvite => __('Member invite'),
+            self::AdminInvite => __('Admin invite'),
+            self::AdminRoleInvite => __('Administrator role invite'),
+        };
+    }
 }
