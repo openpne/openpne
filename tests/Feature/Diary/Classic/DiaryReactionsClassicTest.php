@@ -93,6 +93,8 @@ class DiaryReactionsClassicTest extends TestCase
         $this->assertSame(__('and :count more'), $script?->getAttribute('data-more-label'));
         $this->assertSame(__('Reactions'), $script->getAttribute('data-reactions-label'));
         $this->assertSame(__('Close'), $script->getAttribute('data-close-label'));
+        $this->assertSame(__('AI'), $script->getAttribute('data-ai-label'));
+        $this->assertStringEndsWith('/images/no_image.gif', (string) $script->getAttribute('data-no-image'));
         $this->assertStringEndsWith('/member/__member__', (string) $script->getAttribute('data-profile-url'));
     }
 

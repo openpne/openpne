@@ -307,7 +307,7 @@ test('the picker closes on a press outside and on Escape, and opens upward where
 
 test('a long touch on a chip lists the reactors with links in a dialog, and the touch does not toggle', async () => {
     const chip = box.querySelector('.reactionChip');
-    serveList([{ id: 7, name: 'みどり', imageUrl: null }]);
+    serveList([{ id: 7, name: 'みどり', imageUrl: null }, { id: 12, name: 'しらべ', imageUrl: null, isAi: true }]);
     const touch = (type) => chip.dispatchEvent(new window.PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: true, clientX: 5, clientY: 5 }));
 
     touch('pointerdown');
@@ -325,6 +325,9 @@ test('a long touch on a chip lists the reactors with links in a dialog, and the 
     const link = dialog.querySelector('li a');
     assert.equal(link.textContent, 'みどり');
     assert.match(link.getAttribute('href'), /\/member\/7$/);
+    const rows = dialog.querySelectorAll('li');
+    assert.equal(rows[0].querySelector('.aiMark'), null);
+    assert.equal(rows[1].querySelector('.aiMark').textContent, '\u00a0(AI)');
     assert.equal(click.defaultPrevented, true);
     dialog.close();
 
@@ -335,4 +338,123 @@ test('a long touch on a chip lists the reactors with links in a dialog, and the 
     const tap = new window.MouseEvent('click', { bubbles: true, cancelable: true });
     chip.dispatchEvent(tap);
     assert.equal(tap.defaultPrevented, false);
+});
+
+test('a press held well past the long press still loses its release click, even while the list is on its way', async () => {
+    const chip = box.querySelector('.reactionChip');
+    const posts = [];
+    window.fetch = (url, init) => {
+        if (init?.method === 'POST') {
+            posts.push(String(url));
+        }
+
+        return new Promise(() => {});
+    };
+    const touch = (type, id = 3) => chip.dispatchEvent(new window.PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: id }));
+
+    touch('pointerdown');
+    await wait(1300);
+    touch('pointerup');
+    const click = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+    chip.dispatchEvent(click);
+    assert.equal(click.defaultPrevented, true);
+    await settle();
+    assert.equal(posts.length, 0);
+});
+
+test('when a long press makes no click, the next tap is still a press', async () => {
+    const chip = box.querySelector('.reactionChip');
+    window.fetch = () => new Promise(() => {});
+    const touch = (type, id) => chip.dispatchEvent(new window.PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: id }));
+
+    touch('pointerdown', 4);
+    await wait(550);
+    touch('pointerup', 4);
+    // No click from the browser; a separate tap follows at once.
+    touch('pointerdown', 5);
+    touch('pointerup', 5);
+    const tap = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+    chip.dispatchEvent(tap);
+    assert.equal(tap.defaultPrevented, false);
+});
+
+test('focus put back on the chip after a press opens no tip', async () => {
+    await wait(1000); // past the quiet after the touches above
+    const chip = box.querySelector('.reactionChip');
+    chip.querySelector('.reactionCount').textContent = '1';
+    const reads = [];
+    window.fetch = (url, init) => {
+        if (init?.method !== 'POST') {
+            reads.push(String(url));
+
+            return new Promise(() => {});
+        }
+
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ reactions: [{ emoji: LIKE, count: 3, mine: true }] }) });
+    };
+    document.body.focus();
+    box.removeAttribute('data-reactions-pending');
+
+    assert.equal(press(chip), true);
+    await settle();
+    await settle();
+    assert.equal(document.activeElement, box.querySelector('.reactionChip'));
+    await wait(300);
+    assert.equal(reads.length, 0);
+});
+
+test('only a held, still finger opens the list, and the list leads with the pressed emoji and closes back to the chip', async () => {
+    const chip = box.querySelector('.reactionChip');
+    let groups = [];
+    window.fetch = (url, init) => (init?.method === 'POST'
+        ? new Promise(() => {})
+        : Promise.resolve({ ok: true, json: () => Promise.resolve({ groups }) }));
+    const dialog = document.querySelector('dialog.reactionsDialog');
+    const pointer = (type, extra = {}) => chip.dispatchEvent(new window.PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: 9, clientX: 5, clientY: 5, ...extra }));
+    groups = [{ emoji: HEART, count: 1, members: [{ id: 3, name: 'ひろし' }] }, { emoji: LIKE, count: 1, members: [{ id: 7, name: 'みどり' }] }];
+
+    // A tap, a drag and a mouse hold are not long presses.
+    pointer('pointerdown');
+    await wait(50);
+    pointer('pointerup');
+    await wait(550);
+    assert.equal(dialog.open, false);
+    pointer('pointerdown');
+    pointer('pointermove', { clientX: 30 });
+    await wait(550);
+    pointer('pointerup');
+    assert.equal(dialog.open, false);
+    pointer('pointerdown', { pointerType: 'mouse' });
+    await wait(550);
+    pointer('pointerup', { pointerType: 'mouse' });
+    assert.equal(dialog.open, false);
+
+    // Nobody left to list: nothing opens.
+    groups = [];
+    pointer('pointerdown');
+    await wait(550);
+    pointer('pointerup');
+    await settle();
+    assert.equal(dialog.open, false);
+
+    groups = [{ emoji: HEART, count: 1, members: [{ id: 3, name: 'ひろし' }] }, { emoji: LIKE, count: 4, members: [{ id: 7, name: 'みどり' }] }];
+    document.activeElement?.blur();
+    pointer('pointerdown');
+    await wait(550);
+    pointer('pointerup');
+    await settle();
+    assert.equal(dialog.open, true);
+    const headings = [...dialog.querySelectorAll('.reactorsHeading')].map((heading) => heading.textContent);
+    assert.deepEqual(headings, [`${LIKE} 4`, `${HEART} 1`]);
+    assert.equal(dialog.querySelector('.reactorsMore').textContent, '3'); // no script tag here, so the label is the bare `:count`
+
+    dialog.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true })); // the release's own, swallowed
+    // A press on the padding is inside the box; one beyond it is the backdrop.
+    dialog.getBoundingClientRect = () => ({ left: 100, right: 300, top: 100, bottom: 400 });
+    dialog.dispatchEvent(new window.MouseEvent('click', { bubbles: true, clientX: 104, clientY: 200 }));
+    assert.equal(dialog.open, true);
+    dialog.dispatchEvent(new window.MouseEvent('click', { bubbles: true, clientX: 20, clientY: 200 }));
+    assert.equal(dialog.open, false);
+    delete dialog.getBoundingClientRect;
+    assert.equal(document.activeElement, chip);
 });

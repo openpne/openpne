@@ -115,12 +115,16 @@
         }
     }
 
-    /** Focus stays on the chip that was pressed, or goes to the add control when that chip is gone. */
+    var quietFocus = false;
+
+    /** Focus stays on the chip that was pressed, or goes to the add control when that chip is gone; moving it opens no tip. */
     function refocus(box, emoji) {
         var chip = Array.prototype.find.call(box.querySelectorAll('.reactionChips button'), function (button) {
             return button.value === emoji;
         });
+        quietFocus = true;
         (chip || box.querySelector('.reactionAdd summary')).focus();
+        quietFocus = false;
     }
 
     function closePicker(details, focus) {
@@ -202,8 +206,6 @@
         });
     });
 
-    // --- the picker: one open at a time, closed by a press outside or Escape, turned upward where it would be cut off
-
     function clipBottom(element) {
         var bottom = window.innerHeight;
         for (var node = element.parentElement; node; node = node.parentElement) {
@@ -253,8 +255,6 @@
         }
         hideTip();
     });
-
-    // --- who reacted: the chip's tip for a pointer or the keyboard, and a long press's dialog for a finger, as Modern's chip does
 
     function emojiOf(chip) {
         return chip.value;
@@ -374,7 +374,7 @@
     });
     document.addEventListener('focusin', function (event) {
         var chip = chipOf(event.target);
-        if (chip && touched()) {
+        if (chip && (touched() || quietFocus)) {
             return;
         }
         if (chip) {
@@ -431,8 +431,10 @@
             }
             opener = null;
         });
+        // The dialog's own padding is the dialog too: only a press outside its box is the backdrop.
         dialog.addEventListener('click', function (event) {
-            if (event.target === dialog) {
+            var box = dialog.getBoundingClientRect();
+            if (event.target === dialog && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom)) {
                 dialog.close();
             }
         });
@@ -450,6 +452,12 @@
         link.textContent = person.name;
         item.appendChild(image);
         item.appendChild(link);
+        if (person.isAi) {
+            var mark = document.createElement('span');
+            mark.className = 'aiMark';
+            mark.textContent = '\u00a0(' + label('data-ai-label', 'AI') + ')';
+            item.appendChild(mark);
+        }
 
         return item;
     }
@@ -502,7 +510,8 @@
     }
 
     var press = null;
-    var swallow = null;
+    // The press that landed, until the click its release makes: { pointerId, releasedAt }.
+    var landed = null;
 
     function cancelPress() {
         if (press) {
@@ -512,45 +521,53 @@
     }
 
     document.addEventListener('pointerdown', function (event) {
+        // A new press is a new gesture: only the release of the press that landed loses its click.
+        landed = null;
         var chip = chipOf(event.target);
         if (!chip || event.pointerType === 'mouse' || !event.isPrimary) {
             return;
         }
         cancelPress();
+        var pointerId = event.pointerId;
         press = {
-            chip: chip,
+            pointerId: pointerId,
             x: event.clientX,
             y: event.clientY,
             timer: window.setTimeout(function () {
                 press = null;
-                swallow = chip;
-                window.setTimeout(function () {
-                    if (swallow === chip) {
-                        swallow = null;
-                    }
-                }, SYNTHETIC_CLICK_MS);
+                landed = { pointerId: pointerId, releasedAt: 0 };
                 hideTip();
                 openDialog(chip);
             }, LONG_PRESS_MS),
         };
-    });
+    }, true);
     document.addEventListener('pointermove', function (event) {
         if (press && Math.max(Math.abs(event.clientX - press.x), Math.abs(event.clientY - press.y)) >= MOVE_SLOP_PX) {
             cancelPress();
         }
     });
-    document.addEventListener('pointerup', cancelPress);
-    document.addEventListener('pointercancel', cancelPress);
-    // The click that ends a long press is neither a toggle nor, once the dialog is up, a press on its backdrop.
+    document.addEventListener('pointerup', function (event) {
+        cancelPress();
+        if (landed && landed.pointerId === event.pointerId) {
+            landed.releasedAt = Date.now();
+        }
+    });
+    document.addEventListener('pointercancel', function (event) {
+        cancelPress();
+        if (landed && landed.pointerId === event.pointerId) {
+            landed = null;
+        }
+    });
+    // The click a landed press's release makes is neither a toggle nor, once the dialog is up, a press on its backdrop.
     document.addEventListener('click', function (event) {
-        if (swallow) {
+        if (landed && landed.releasedAt > 0 && Date.now() - landed.releasedAt < SYNTHETIC_CLICK_MS) {
             event.preventDefault();
             event.stopPropagation();
         }
-        swallow = null;
+        landed = null;
     }, true);
     document.addEventListener('contextmenu', function (event) {
-        if (chipOf(event.target) && (press || swallow)) {
+        if (chipOf(event.target) && (press || landed)) {
             event.preventDefault();
         }
     });

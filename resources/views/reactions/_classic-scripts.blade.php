@@ -7,6 +7,7 @@
             data-more-label="{{ __('and :count more') }}"
             data-reactions-label="{{ __('Reactions') }}"
             data-close-label="{{ __('Close') }}"
+            data-ai-label="{{ __('AI') }}"
             data-profile-url="{{ route('member.profile.show', ['member' => '__member__']) }}"
             data-no-image="{{ asset('images/no_image.gif') }}"></script>
 @endonce
