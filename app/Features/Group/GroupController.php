@@ -49,6 +49,7 @@ use App\Support\SurfaceResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
@@ -102,7 +103,7 @@ class GroupController extends Controller
         $staff = $found->members()
             ->whereIn('role', [GroupRole::Admin, GroupRole::SubAdmin])
             ->with('member')->orderByDesc('role')->orderBy('id')->get();
-        $transferNote = $isTransferNominee ? $this->transferNote($found, $viewer, $staff->firstWhere('role', GroupRole::Admin)?->member) : null;
+        $transferNote = $isTransferNominee ? $this->transferNote($found, $viewer, $staff->where('role', GroupRole::Admin)->pluck('member')->filter()) : null;
 
         return $this->respondWith($request, 'group', [
             SurfaceResolver::CLASSIC => function () use ($found, $role, $isPending, $isTransferNominee, $transferNote, $sidebarMembers, $staff, $topics, $canPostTopic, $events, $canPostEvent, $canViewTalk) {
@@ -375,7 +376,11 @@ class GroupController extends Controller
         try {
             $requested = $action($this->viewer(), $group, $note);
         } catch (GroupActionException $e) {
-            return $this->redirectToShow($group)->with('error', $this->messageFor($e->reason, $e->retryAfter));
+            $error = $this->messageFor($e->reason, $e->retryAfter);
+
+            return $e->reason === GroupActionFailure::TooManyRequests
+                ? back()->withInput()->with('error', $error)
+                : $this->redirectToShow($group)->with('error', $error);
         }
 
         $status = $requested
@@ -485,10 +490,16 @@ class GroupController extends Controller
         ]);
     }
 
-    /** Passed to the nominee's own screen only; hidden while the current admin and the nominee have a block between them. */
-    private function transferNote(Group $group, Member $nominee, ?Member $admin): ?string
+    /**
+     * Passed to the nominee's own screen only, and hidden while any current admin and the nominee have a
+     * block between them: the writer is an admin still in the seat, as a leaving admin's note is cleared.
+     *
+     * @param  Collection<int, Member>  $admins
+     */
+    private function transferNote(Group $group, Member $nominee, Collection $admins): ?string
     {
-        if ($group->pending_admin_note === null || $admin === null || BlockLookup::hasAnyBlockBetween($admin, $nominee)) {
+        if ($group->pending_admin_note === null || $admins->isEmpty()
+            || $admins->contains(fn (Member $admin) => BlockLookup::hasAnyBlockBetween($admin, $nominee))) {
             return null;
         }
 

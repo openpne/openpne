@@ -9,8 +9,8 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * The optional note a member adds to a friend, join or admin-transfer request. Classic posts it as
- * OpenPNE 3's `<form>[message]`, Modern as `note`; a line break counts as one character.
+ * Classic posts OpenPNE 3's `<form>[message]` and Modern posts `note`. Line breaks are normalized
+ * before the length is counted, so one counts as one character.
  */
 final class RequestNote
 {

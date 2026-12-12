@@ -50,7 +50,8 @@ These edges are accepted rather than closed:
 - A transfer pending across the old admin's withdrawal survives it.
   [`WithdrawMember`](../../app/Features/Member/Actions/WithdrawMember.php) auto-promotes the
   longest-tenured member, and a later accept then demotes that successor: the nominee wins, as in
-  OpenPNE 3.
+  OpenPNE 3. The old admin's note (`pending_admin_note`) does not survive: it is cleared whenever an
+  admin leaves, so a note is only ever shown under the admin who wrote it.
 - A post's delete (a talk message, a topic, an event or a board comment) checks the deleter's role
   once, before it takes any lock, so a demotion or transfer that commits in between counts as coming
   after the delete; the harm equals a delete done a moment before it.

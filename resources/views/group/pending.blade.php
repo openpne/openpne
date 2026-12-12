@@ -5,7 +5,7 @@
 @section('content')
     {{-- Join approvals, which OpenPNE 3 served from confirmation/list rather than per community, so
          the OpenPNE 3 id does not carry over. The roster shape does: _partsManageList.php is
-         OpenPNE 3's per-member operation list (76×76 photo over the name, one operation per cell). --}}
+         OpenPNE 3's per-member operation list (76×76 photo over the name, one operation per cell), after a cell for the join request's note. --}}
     <x-classic.parts id="community_memberManage" name="manageList" :title="__('Pending members')">
         @if ($applicants->isEmpty())
             <p>{{ __('No pending requests.') }}</p>

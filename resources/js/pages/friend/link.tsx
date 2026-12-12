@@ -18,7 +18,7 @@ export default function FriendLink() {
     const form = useForm({ target_id: target.id, note: '' });
 
     function submit() {
-        form.post('/friend/link');
+        form.post('/friend/link', { preserveState: true });
     }
 
     const title = t('Send a %friend% request');

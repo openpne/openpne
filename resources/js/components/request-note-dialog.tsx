@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { type FormEvent, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
@@ -14,21 +14,30 @@ interface Props {
     description?: string;
     submitLabel: string;
     url: string;
-    /** Sent beside the note, such as the nominee's id. */
     data?: Record<string, number>;
 }
 
-/** Sends a request with its optional note; a refused note keeps the dialog open with what was written. */
+/** Sends a request with its optional note; a refused request keeps the dialog open with what was written. */
 export function RequestNoteDialog({ open, onOpenChange, title, description, submitLabel, url, data = {} }: Props) {
     const t = useT();
     const form = useForm({ note: '' });
+    const [refusal, setRefusal] = useState<string | null>(null);
 
     function submit(event: FormEvent) {
         event.preventDefault();
+        setRefusal(null);
         form.transform((fields) => ({ ...data, ...fields }));
         form.post(url, {
             preserveScroll: true,
-            onSuccess: () => {
+            // The server answers a refusal it can be retried after with a redirect back here and a flash error.
+            preserveState: true,
+            onSuccess: (page) => {
+                const error = (page.props as { flash?: { error?: string | null } }).flash?.error ?? null;
+                if (error) {
+                    setRefusal(error);
+
+                    return;
+                }
                 form.reset();
                 onOpenChange(false);
             },
@@ -51,6 +60,11 @@ export function RequestNoteDialog({ open, onOpenChange, title, description, subm
                             </DialogDescription>
                         )}
                     </div>
+                    {refusal && (
+                        <p className="text-sm text-destructive" role="alert">
+                            {refusal}
+                        </p>
+                    )}
                     <Field label={t('Short note (optional)')} error={form.errors.note}>
                         <Textarea rows={4} value={form.data.note} onChange={(e) => form.setData('note', e.target.value)} />
                     </Field>

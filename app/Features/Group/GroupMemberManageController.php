@@ -241,6 +241,10 @@ class GroupMemberManageController extends Controller
             $run($group, $target);
         } catch (GroupActionException $e) {
             $error = $this->messageFor($e->reason, $e->retryAfter);
+            // Only the transfer form carries a draft, and only this refusal leaves the form worth sending again.
+            if ($e->reason === GroupActionFailure::TooManyRequests) {
+                return back()->withInput()->with('error', $error);
+            }
         }
 
         $page = $page > 1 ? min($page, ($this->members)($group)->lastPage()) : 1;

@@ -99,3 +99,30 @@ test('Transfer asks in a dialog and sends the note with the page the member was 
         expect(inertia.post).toHaveBeenCalledWith('/groups/2/members/transfer', { member_id: 7, page: 2, note: 'Please\nthanks' }, expect.anything()),
     );
 });
+
+test('a note drafted for one nominee is not carried to the next', async () => {
+    inertia.page = {
+        url: '/groups/2/members/manage',
+        props: {
+            group: { id: 2, name: 'A group', description: '', memberCount: 3, imageUrl: null, category: null },
+            members: {
+                data: [
+                    { ...row, id: 7, name: 'Aoi', role: 'member' },
+                    { ...row, id: 9, name: 'Ren', role: 'member' },
+                ],
+                meta: { currentPage: 1, lastPage: 1, perPage: 20, total: 3 },
+            },
+            viewerRole: 'admin',
+            pendingAdminId: null,
+        },
+    };
+    renderWithProviders(<CommunityManage />);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Transfer' })[0]!);
+    fireEvent.change(within(await screen.findByRole('dialog')).getByRole('textbox'), { target: { value: 'only for Aoi' } });
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getAllByRole('button', { name: 'Transfer' })[1]!);
+
+    expect((within(await screen.findByRole('dialog')).getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+});

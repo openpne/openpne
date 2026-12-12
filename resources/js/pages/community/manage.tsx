@@ -110,6 +110,7 @@ export default function CommunityManage() {
             </Panel>
             <Pagination meta={members.meta} />
             <RequestNoteDialog
+                key={nominee?.id}
                 open={nominee !== null}
                 onOpenChange={(open) => !open && setNominee(null)}
                 title={nominee ? t("Ask :name to take over this %community%'s administration?", { name: nominee.name }) : ''}

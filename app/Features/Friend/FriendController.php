@@ -126,7 +126,11 @@ class FriendController extends Controller
         try {
             $action($this->viewer(), $request->target(), $note);
         } catch (FriendActionException $e) {
-            return $this->redirectAfterSubmit('friend.list', error: $this->messageFor($e->reason, $e->retryAfter));
+            $error = $this->messageFor($e->reason, $e->retryAfter);
+
+            return $e->reason === FriendActionFailure::TooManyRequests
+                ? back()->withInput()->with('error', $error)
+                : $this->redirectAfterSubmit('friend.list', error: $error);
         }
 
         return $this->redirectAfterSubmit('friend.list', status: __('%Friend% request sent.'));

@@ -77,7 +77,7 @@ class RequestNoteTest extends TestCase
     public function test_the_limit_counts_a_line_break_as_one_character_and_keeps_an_over_long_note_in_the_form(): void
     {
         [$alice, $bob, $carol] = Member::factory()->count(3)->create()->all();
-        $fits = str_repeat('a', RequestNote::MAX_LENGTH - 1)."\r\n";
+        $fits = str_repeat('a', RequestNote::MAX_LENGTH - 2)."\r\na"; // mid-text, so TrimStrings cannot remove it first
         $over = str_repeat('b', RequestNote::MAX_LENGTH + 1);
 
         $this->actingAs($alice)->post('/friend/link', ['target_id' => $bob->getKey(), 'friend_link' => ['message' => $fits]])
@@ -228,13 +228,35 @@ class RequestNoteTest extends TestCase
         }
     }
 
-    public function test_a_block_between_admin_and_nominee_hides_the_transfer_note(): void
+    /** @return iterable<string, array{0: bool}> */
+    public static function blockDirections(): iterable
+    {
+        yield 'nominee blocks admin' => [true];
+        yield 'admin blocks nominee' => [false];
+    }
+
+    #[DataProvider('blockDirections')]
+    public function test_a_block_between_admin_and_nominee_hides_the_transfer_note(bool $nomineeBlocks): void
     {
         [$group, $admin, $nominee] = $this->groupWith([GroupRole::Admin, GroupRole::Member]);
         app(RequestAdminTransfer::class)($admin, $group, $nominee, 'hidden by block');
-        app(BlockMember::class)($nominee, $admin);
+        $nomineeBlocks ? app(BlockMember::class)($nominee, $admin) : app(BlockMember::class)($admin, $nominee);
 
         $this->actingAs($nominee)->get("/groups/{$group->getKey()}")->assertOk()->assertDontSee('hidden by block');
+    }
+
+    public function test_notes_meant_for_someone_else_or_another_group_stay_out(): void
+    {
+        [$alice, $bob, $carol] = Member::factory()->count(3)->create()->all();
+        app(SendFriendRequest::class)($alice, $bob, 'for bob');
+        app(SendFriendRequest::class)($alice, $carol, 'for carol');
+        [$mine, $admin] = $this->groupWith(GroupRole::Admin, JoinPolicy::Approval);
+        [$other] = $this->groupWith(GroupRole::Admin, JoinPolicy::Approval);
+        app(JoinGroup::class)($alice, $mine, 'to mine');
+        app(JoinGroup::class)($alice, $other, 'to the other');
+
+        $this->actingAs($bob)->get('/notifications/center')->assertSee('for bob')->assertDontSee('for carol');
+        $this->actingAs($admin)->get("/groups/{$mine->getKey()}/members/pending")->assertSee('to mine')->assertDontSee('to the other');
     }
 
     public function test_a_new_transfer_request_rewrites_the_note(): void
@@ -267,6 +289,57 @@ class RequestNoteTest extends TestCase
         $end($group, $admin, $nominee);
 
         $this->assertNull($group->fresh()->pending_admin_note);
+    }
+
+    public function test_an_admin_leaving_takes_their_note_but_not_the_nomination(): void
+    {
+        Member::factory()->create(); // the primary member, who cannot withdraw
+        [$group, $admin, $nominee, $successor] = $this->groupWith([GroupRole::Admin, GroupRole::Member, GroupRole::Member]);
+        app(RequestAdminTransfer::class)($admin, $group, $nominee, 'from the old admin');
+        app(BlockMember::class)($nominee, $admin);
+
+        app(WithdrawMember::class)($admin);
+
+        $fresh = $group->fresh();
+        $this->assertSame($nominee->getKey(), $fresh->pending_admin_member_id);
+        $this->assertNull($fresh->pending_admin_note);
+        $this->actingAs($nominee)->get("/groups/{$group->getKey()}")->assertOk()->assertDontSee('from the old admin');
+    }
+
+    public function test_classic_forms_come_back_with_the_draft_and_the_limit_when_a_repeat_is_refused(): void
+    {
+        config(['openpne.throttle.request_repeat' => 1]);
+        [$group, $admin, $nominee] = $this->groupWith([GroupRole::Admin, GroupRole::Member]);
+        [$alice, $bob] = Member::factory()->count(2)->create()->all();
+        [$approval] = $this->groupWith(GroupRole::Admin, JoinPolicy::Approval);
+        $forms = [
+            ["/friend/link?id={$bob->getKey()}", '/friend/link', ['target_id' => $bob->getKey()], 'friend_link', $alice, fn () => $this->actingAs($alice)->post('/friend/cancel', ['target_id' => $bob->getKey()])],
+            ["/groups/{$approval->getKey()}/join", "/groups/{$approval->getKey()}/join", [], 'community_join', $alice, fn () => $this->actingAs($alice)->post("/groups/{$approval->getKey()}/join/cancel")],
+            ["/groups/{$group->getKey()}/members/transfer?member_id={$nominee->getKey()}", "/groups/{$group->getKey()}/members/transfer", ['member_id' => $nominee->getKey()], 'admin_request', $admin, fn () => $this->actingAs($admin)->post("/groups/{$group->getKey()}/members/transfer/cancel", ['member_id' => $nominee->getKey()])],
+        ];
+
+        foreach ($forms as [$form, $action, $fields, $name, $actor, $withdraw]) {
+            $this->actingAs($actor)->post($action, $fields + [$name => ['message' => 'first']])->assertSessionHasNoErrors();
+            $withdraw();
+
+            $this->actingAs($actor)->from($form)->post($action, $fields + [$name => ['message' => 'second draft']])
+                ->assertRedirect($form)
+                ->assertSessionHas('error');
+            $this->actingAs($actor)->get($form)->assertOk()->assertSee('second draft')->assertSee('role="alert"', false);
+        }
+    }
+
+    public function test_modern_refusals_return_to_where_the_dialog_was(): void
+    {
+        config(['openpne.surface_mode' => 'modern_default', 'openpne.throttle.request_repeat' => 1]);
+        [$group, $admin, $nominee] = $this->groupWith([GroupRole::Admin, GroupRole::Member]);
+        $manage = "/groups/{$group->getKey()}/members/manage";
+        $this->actingAs($admin)->post("/groups/{$group->getKey()}/members/transfer", ['member_id' => $nominee->getKey()]);
+        $this->actingAs($admin)->post("/groups/{$group->getKey()}/members/transfer/cancel", ['member_id' => $nominee->getKey()]);
+
+        $this->actingAs($admin)->from($manage)->post("/groups/{$group->getKey()}/members/transfer", ['member_id' => $nominee->getKey(), 'note' => 'again'])
+            ->assertRedirect($manage)
+            ->assertSessionHas('error');
     }
 
     private function assertNoteNotInNotifications(): void
