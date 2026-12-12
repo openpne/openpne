@@ -130,7 +130,7 @@ class MemberCsv
      */
     private function put($out, array $cells): void
     {
-        $this->line ??= new SplTempFileObject(0);
+        $this->line ??= new SplTempFileObject(-1);
         $this->line->ftruncate(0);
         $this->line->rewind();
         $length = $this->line->fputcsv(array_map(self::cell(...), $cells), ',', '"', '', "\r\n");

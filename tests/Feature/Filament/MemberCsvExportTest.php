@@ -298,6 +298,16 @@ class MemberCsvExportTest extends TestCase
         }
     }
 
+    /** A row is built in memory only: on disk it would leave member data in the temp directory. */
+    public function test_rows_are_built_in_memory_only(): void
+    {
+        $csv = new MemberCsv('en');
+        $out = fopen('php://memory', 'w+b');
+        $csv->write($out, Member::query());
+
+        $this->assertSame('php://memory', (new \ReflectionProperty(MemberCsv::class, 'line'))->getValue($csv)->getPathname());
+    }
+
     public function test_the_export_lifts_the_execution_time_limit(): void
     {
         set_time_limit(5);
