@@ -56,7 +56,7 @@ class GroupTalkController extends Controller
         $anchor = $this->liveMessage($group, $request->query('m'));
 
         return $this->respondWith($request, 'group', [
-            SurfaceResolver::CLASSIC => fn (): View => $this->classicScreen($request, $group, $viewer, $permissions, $anchor, $query, $replies, $linkCards, $markRead),
+            SurfaceResolver::CLASSIC => fn (): View => $this->classicScreen($request, $group, $viewer, $permissions, $anchor, $query, $reactions, $replies, $linkCards, $markRead),
             SurfaceResolver::MODERN => fn (): InertiaResponse => $this->modernScreen($group, $viewer, $permissions, $anchor, $query, $unread, $reactions, $digest, $replies, $linkCards),
         ]);
     }
@@ -66,7 +66,7 @@ class GroupTalkController extends Controller
      * head page is what the member has now seen, so it is marked read as far as it rendered
      * (docs/internals/group-talk.md, "The Classic screen").
      */
-    private function classicScreen(Request $request, Group $group, Member $viewer, GroupTalkPermissions $permissions, ?GroupMessage $anchor, GroupTalkMessages $query, ReplyReferences $replies, LinkCardSync $linkCards, MarkTalkRead $markRead): View
+    private function classicScreen(Request $request, Group $group, Member $viewer, GroupTalkPermissions $permissions, ?GroupMessage $anchor, GroupTalkMessages $query, ReactionAggregates $reactions, ReplyReferences $replies, LinkCardSync $linkCards, MarkTalkRead $markRead): View
     {
         $this->markLocalNavGroup($group);
 
@@ -95,6 +95,8 @@ class GroupTalkController extends Controller
             'group' => $group,
             'messages' => $messages,
             'parents' => $replies($group, $page->messages),
+            'talkReactions' => $reactions($viewer, GroupMessage::class, $page->messages->modelKeys()),
+            'reactionVocabulary' => ReactionVocabulary::offered(),
             'permissions' => $permissions,
             'canPost' => $permissions->canPost,
             'isMuted' => $permissions->canPost && GroupTalkPermissions::isMuted($group, $viewer),
@@ -161,7 +163,7 @@ class GroupTalkController extends Controller
     }
 
     /** A page of Classic rows, the next page named in a Link header. */
-    public function rows(Request $request, Group $group, GroupTalkMessages $query, ReplyReferences $replies, LinkCardSync $linkCards): Response
+    public function rows(Request $request, Group $group, GroupTalkMessages $query, ReactionAggregates $reactions, ReplyReferences $replies, LinkCardSync $linkCards): Response
     {
         $viewer = $this->viewer();
         abort_unless(GroupTalkAccess::canView($group, $viewer), 404);
@@ -174,6 +176,8 @@ class GroupTalkController extends Controller
             ->view('group-talk._rows', [
                 'messages' => $page->messages->reverse()->values(),
                 'parents' => $replies($group, $page->messages),
+                'talkReactions' => $reactions($viewer, GroupMessage::class, $page->messages->modelKeys()),
+                'reactionVocabulary' => ReactionVocabulary::offered(),
                 'permissions' => GroupTalkPermissions::for($group, $viewer),
             ])
             ->header('Cache-Control', 'private, no-store');
