@@ -180,7 +180,7 @@ class GroupUpgradeSqlTest extends UpgradeSqlTestCase
 
     public function test_categories_under_roots_never_sorted_stay_grouped_by_root(): void
     {
-        // A site that never used the sort screen has NULL everywhere, so only the tie-breaks order it.
+        // A site that never used the sort screen has NULL everywhere; one sorted child pins NULL-first.
         $this->seedCategory(10, 'Hobby', allow: 1, lft: 1, treeKey: 10);
         $this->seedCategory(13, 'Music', allow: 1, lft: 2, treeKey: 10);
         $this->seedCategory(11, 'Books', allow: 1, lft: 4, treeKey: 10);
