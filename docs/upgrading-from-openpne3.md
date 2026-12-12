@@ -437,8 +437,8 @@ change from a problem when you go through it.
   gadget upgrade carries), the other feature-phone settings (`font_size`, `mobile_image_max_size`,
   `mobile_html_head`, `mobile_header`, `mobile_footer`), the external login page
   (`external_pc_login_url`, `external_mobile_login_url`; signing out or a failed sign-in stays on this
-  site's login page), `ignored_sns_config` (the member settings members could not change: here every
-  member can change each of them, address and password included),
+  site's login page), `ignored_sns_config` (the member settings members could not change: here no settings
+  section is hidden, so a member can change their address and password),
   `op_timeline_plugin_timeline_comment_reply` (a reply names someone with an @mention instead) and
   `enable_language` (every member can pick the language; a member's time zone is not carried).
   `enable_cmd` is dropped too, and with it the embedded player or map
@@ -530,7 +530,8 @@ change from a problem when you go through it.
 - **Sign-in address** — a member signs in with one address: the OpenPNE 3 PC address, or the mobile
   address when there was no PC address. A member who had both can no longer sign in with the mobile
   one; a password reset goes to the PC address. A member with neither (one who signed up through
-  OpenID, say) arrives with no address and can neither sign in nor reset a password.
+  OpenID, say) arrives with no address and can neither sign in nor reset a password until one is set in
+  `members.email`.
 - **Member count** — expect it to be lower than the number of rows in OpenPNE 3's `member` table, and
   to match what OpenPNE 3's own member list showed. The difference is the registrations below.
 
