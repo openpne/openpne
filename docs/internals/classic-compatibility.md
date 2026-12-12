@@ -254,14 +254,15 @@ A link target an administrator typed outside those content fields — a banner i
 accepts it, and the two admin forms accept nothing else; any other value, which the upgrade still
 carries over, shows the image or the text without a link.
 
-Modern does not apply the same CSS/HTML. It offers its own settings: the logo, the header image,
+Modern does not apply the same CSS/HTML. It offers its own settings: the header image,
 the login-screen message, which Classic instead carries in its login gadgets, and the home notice,
 which Classic carries in the home's `informationBox` gadgets; the Gadgets list names where the Modern
 two are edited. The login message is Markdown through the member-body sanitizer
 ([`MarkdownText`](../../app/Support/MarkdownText.php)), not an operator-HTML seam. Some settings
 reach both surfaces — the SNS name, terms, navigation labels and policy URLs, and on the
-[`BrandingSettings`](../../app/Filament/Pages/BrandingSettings.php) page the site icon and the brand
-color, which the generated icon and the web manifest read ([site-icon.md](site-icon.md)). The admin
+[`BrandingSettings`](../../app/Filament/Pages/BrandingSettings.php) page the site icon, the logo
+and the brand color, which the generated icon and the web manifest read
+([site-icon.md](site-icon.md)). The admin
 UI MUST label which
 surface a setting affects, so an operator is never misled that a Classic-only custom CSS applies to
 Modern — except on a single-surface install (`modern_only`, `classic_only`), where helper copy must

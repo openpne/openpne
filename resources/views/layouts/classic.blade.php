@@ -5,12 +5,13 @@
     <meta charset="utf-8">
     {{-- No viewport meta, like the OpenPNE 3 PC layout: a narrow screen scales the fixed-width skin instead of overflowing it. --}}
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    {{-- The site icon applies to both surfaces; the brand color and logo are Modern-only. --}}
+    {{-- The site icon applies to both surfaces; the brand color is Modern-only. --}}
     @include('partials.site-icons')
     <title>@yield('title') | {{ sns_title() ?: sns_name() }}</title>
     @php($classicTheme = classic_theme())
     {{-- Default skin, served statically. A theme replaces it and is linked last, after the module and
          custom CSS, as OpenPNE 3 stacked it. --}}
+    @php($brandLogoUrl = brand_logo_url())
     @if ($classicTheme === null)
         <link rel="stylesheet" href="{{ versioned_asset('opSkinBasicPlugin/css/main.css') }}">
     @endif
@@ -25,6 +26,14 @@
          view.yml (OpenPNE 3 addStylesheet from the partial): pushed by the page, same cascade
          slot as the module link above. --}}
     @stack('pluginCss')
+    {{-- Before the custom CSS, so a site that restyled the header logo there keeps its own. --}}
+    @if ($brandLogoUrl !== null)
+        @if ($classicTheme === null)
+            <style>#Header h1{background:transparent url("{{ $brandLogoUrl }}") no-repeat center/contain}</style>
+        @else
+            <style>.brand-logo{width:1.5em;height:1.5em;margin:-.25em .4em -.25em 0;object-fit:cover;vertical-align:middle}</style>
+        @endif
+    @endif
     {{-- Admin custom CSS, linked after the skin so it overrides it. --}}
     @if ($customCssUrl = classic_custom_css_url())
         <link rel="stylesheet" href="{{ $customCssUrl }}">
