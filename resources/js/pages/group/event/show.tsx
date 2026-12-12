@@ -137,7 +137,7 @@ export default function GroupEventShow() {
 
             </Panel>
 
-            {canComment && thread.comments.length > 0 && <FirstUseHint visible={hint.visible} reacts={reactionVocabulary.length > 0} onDismiss={hint.dismiss} />}
+            {canComment && thread.comments.length > 0 && <FirstUseHint visible={hint.visible && reactionVocabulary.length > 0} onDismiss={hint.dismiss} />}
             <Panel title={commentsPhrase(t, thread.total)} flush>
                 {thread.lastPage > 1 && (
                     <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5 text-sm sm:px-5">

@@ -92,7 +92,7 @@ export default function TimelineShow() {
 
             {replies.length > 0 && (
                 <>
-                <FirstUseHint visible={hint.visible} reacts={reactionVocabulary.length > 0} onDismiss={hint.dismiss} />
+                <FirstUseHint visible={hint.visible && reactionVocabulary.length > 0} onDismiss={hint.dismiss} />
                 <Panel flush>
                     <List>
                         {replies.map((reply) => (

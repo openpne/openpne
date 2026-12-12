@@ -87,6 +87,13 @@ test('a fresh render of the same thread shows the rows it was rendered with, not
     expect(screen.getByRole('button', { pressed: true }).textContent).toContain('2');
 });
 
+test('with reactions switched off the hint is not drawn, as most rows then have nothing under the pointer', () => {
+    const reply = { ...post, id: 8 };
+    renderShow(true, { replies: [reply], rowActionsHint: 'shown', reactionVocabulary: [] });
+
+    expect(screen.queryByText('Hover to react and more.')).toBeNull();
+});
+
 test('a reaction on the post itself is not the hint followed; one on a reply is', () => {
     const fetch = vi.fn(() => new Promise<Response>(() => {}));
     vi.stubGlobal('fetch', fetch);
