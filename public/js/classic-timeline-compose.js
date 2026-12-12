@@ -89,7 +89,7 @@
         return file.name;
       });
       if (fileName) {
-        fileName.textContent = names.join(', ');
+        fileName.textContent = (names.length > 1 ? '(' + names.length + ') ' : '') + names.join(', ');
         fileName.title = names.join(', ');
       }
       if (photoRemove) {
