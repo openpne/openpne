@@ -91,6 +91,47 @@ test('a finger held on the row hands the row to the page; a press on a chip does
     expect(onOpenActions).toHaveBeenCalledWith(row);
 });
 
+test('the release of a press held well past the window loses its click, wherever the lift was seen', () => {
+    vi.useFakeTimers();
+    stubCoarsePointer();
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    renderWithProviders(<DiaryCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: ['\u{1F44D}'] }} onOpenActions={vi.fn()} />);
+    const row = screen.getByRole('listitem');
+
+    fireEvent.pointerDown(row, { pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: 10, clientY: 10 });
+    act(() => {
+        vi.advanceTimersByTime(2000);
+    });
+    clock.mockReturnValue(3000);
+    fireEvent.pointerUp(document.body, { pointerId: 7 });
+    expect(fireEvent.click(row, { detail: 1 })).toBe(false);
+    clock.mockRestore();
+});
+
+test('a keyboard click right after the lift, or a second finger lifting first, is not the release', () => {
+    vi.useFakeTimers();
+    stubCoarsePointer();
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    renderWithProviders(<DiaryCommentRow comment={comment} onDelete={vi.fn()} reactions={{ chips: comment.reactions, vocabulary: ['\u{1F44D}'] }} onOpenActions={vi.fn()} />);
+    const row = screen.getByRole('listitem');
+
+    fireEvent.pointerDown(row, { pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: 10, clientY: 10 });
+    act(() => {
+        vi.advanceTimersByTime(600);
+    });
+    fireEvent.pointerUp(document.body, { pointerId: 9 });
+    expect(fireEvent.click(row, { detail: 1 })).toBe(true);
+
+    fireEvent.pointerDown(row, { pointerType: 'touch', isPrimary: true, pointerId: 10, clientX: 10, clientY: 10 });
+    act(() => {
+        vi.advanceTimersByTime(600);
+    });
+    fireEvent.pointerUp(document.body, { pointerId: 10 });
+    expect(fireEvent.click(row, { detail: 0 })).toBe(true);
+    expect(fireEvent.click(row, { detail: 1 })).toBe(false);
+    clock.mockRestore();
+});
+
 test('a chip tapped right after the row\'s press keeps its toggle: the row swallows only its own release', () => {
     vi.useFakeTimers();
     stubCoarsePointer();
@@ -100,17 +141,17 @@ test('a chip tapped right after the row\'s press keeps its toggle: the row swall
     const row = screen.getByRole('listitem');
     const chip = screen.getByRole('button', { name: /1/ });
 
-    fireEvent.pointerDown(row, { pointerType: 'touch', isPrimary: true, clientX: 10, clientY: 10 });
+    fireEvent.pointerDown(row, { pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: 10, clientY: 10 });
     act(() => {
         vi.advanceTimersByTime(600);
     });
-    fireEvent.pointerUp(row);
-    expect(fireEvent.click(row)).toBe(false);
+    // The sheet took the lift and its click, so nothing of the release reaches the row.
+    fireEvent.pointerUp(document.body, { pointerId: 7 });
 
     clock.mockReturnValue(1200);
-    fireEvent.pointerDown(chip, { pointerType: 'touch', isPrimary: true, clientX: 10, clientY: 10 });
-    fireEvent.pointerUp(chip);
-    fireEvent.click(chip);
+    fireEvent.pointerDown(chip, { pointerType: 'touch', isPrimary: true, pointerId: 8, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(chip, { pointerId: 8 });
+    expect(fireEvent.click(chip, { detail: 1 })).toBe(true);
     expect(onToggle).toHaveBeenCalledWith('\u{1F44D}', false);
     clock.mockRestore();
 });

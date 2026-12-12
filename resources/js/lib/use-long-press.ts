@@ -8,10 +8,7 @@ const LONG_PRESS_MS = 500;
  * scrolling is left alone; this is the backstop for a finger that drifts without scrolling anything.
  */
 const MOVE_SLOP_PX = 10;
-/**
- * How long after firing the click a released finger synthesises can still arrive. Bounded rather than
- * held until the next press: on a device with both, a real cursor click has to keep working.
- */
+/** How long after the finger lifts the click it synthesises can still arrive. */
 const SYNTHETIC_CLICK_MS = 700;
 
 /**
@@ -75,6 +72,49 @@ export function pressReducer(state: PressState, event: PressEvent): PressResult 
     }
 }
 
+/** The finger of a press that fired, and when it lifted (0 while it is still down). */
+export type Landed = { pointerId: number; releasedAt: number } | null;
+
+export type LandedEvent =
+    | { type: 'fire'; pointerId: number }
+    | { type: 'down' }
+    | { type: 'up' | 'cancel'; pointerId: number; at: number }
+    | { type: 'click'; detail: number; at: number };
+
+/**
+ * Only the click the landed finger's release synthesises is swallowed, however long the finger was
+ * held: a second finger while it is held, a keyboard's click (`detail` 0) and anything after the
+ * window pass, and a press a scroll took over leaves nothing behind for the next tap.
+ */
+export function landedReducer(landed: Landed, event: LandedEvent): { landed: Landed; swallow: boolean } {
+    switch (event.type) {
+        case 'fire':
+            return { landed: { pointerId: event.pointerId, releasedAt: 0 }, swallow: false };
+
+        case 'down':
+            return { landed: landed !== null && landed.releasedAt > 0 ? null : landed, swallow: false };
+
+        case 'up':
+            return {
+                landed: landed !== null && landed.pointerId === event.pointerId ? { ...landed, releasedAt: event.at } : landed,
+                swallow: false,
+            };
+
+        case 'cancel':
+            return { landed: landed !== null && landed.pointerId === event.pointerId ? null : landed, swallow: false };
+
+        case 'click':
+            if (event.detail === 0) {
+                return { landed, swallow: false };
+            }
+
+            return {
+                landed: null,
+                swallow: landed !== null && landed.releasedAt > 0 && event.at - landed.releasedAt < SYNTHETIC_CLICK_MS,
+            };
+    }
+}
+
 const OWN_ATTRIBUTE = 'data-press-own';
 
 /**
@@ -86,7 +126,8 @@ const OWN_ATTRIBUTE = 'data-press-own';
 export function useLongPress(onLongPress: () => void, { enabled = true, own = false }: { enabled?: boolean; own?: boolean } = {}): DOMAttributes<HTMLElement> & Record<string, unknown> {
     const press = useRef<PressState>(IDLE);
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const firedAt = useRef(0);
+    const pointer = useRef(0);
+    const landed = useRef<Landed>(null);
     const coarse = useCoarsePointer();
 
     useEffect(
@@ -97,6 +138,25 @@ export function useLongPress(onLongPress: () => void, { enabled = true, own = fa
         },
         [],
     );
+
+    // On the document, so the press is tied to its own finger's lift wherever that pointerup is dispatched.
+    useEffect(() => {
+        if (!enabled || !coarse) {
+            return;
+        }
+        const end = (e: PointerEvent) => {
+            if (landed.current !== null) {
+                landed.current = landedReducer(landed.current, { type: e.type === 'pointerup' ? 'up' : 'cancel', pointerId: e.pointerId, at: performance.now() }).landed;
+            }
+        };
+        document.addEventListener('pointerup', end, true);
+        document.addEventListener('pointercancel', end, true);
+
+        return () => {
+            document.removeEventListener('pointerup', end, true);
+            document.removeEventListener('pointercancel', end, true);
+        };
+    }, [enabled, coarse]);
 
     if (!enabled || !coarse) {
         return {};
@@ -116,7 +176,7 @@ export function useLongPress(onLongPress: () => void, { enabled = true, own = fa
             disarm();
         }
         if (next.fire) {
-            firedAt.current = performance.now();
+            landed.current = landedReducer(landed.current, { type: 'fire', pointerId: pointer.current }).landed;
             // Absent on iOS, where the press landing is felt through the sheet arriving instead.
             navigator.vibrate?.(10);
             onLongPress();
@@ -126,11 +186,12 @@ export function useLongPress(onLongPress: () => void, { enabled = true, own = fa
     return {
         ...(own ? { [OWN_ATTRIBUTE]: '' } : {}),
         onPointerDown: (e) => {
-            // A new press is a new gesture, a chip's included: only the release of the press that landed loses its click.
-            firedAt.current = 0;
+            // Before the own-element return: a tap on a chip inside the row is a new gesture for the row too.
+            landed.current = landedReducer(landed.current, { type: 'down' }).landed;
             if (!own && e.target instanceof Element && e.target.closest(`[${OWN_ATTRIBUTE}]`) !== null) {
                 return;
             }
+            pointer.current = e.pointerId;
             advance({ type: 'down', pointerType: e.pointerType, x: e.clientX, y: e.clientY, primary: e.isPrimary });
             if (press.current.phase === 'pending') {
                 timer.current = setTimeout(() => advance({ type: 'timer' }), LONG_PRESS_MS);
@@ -149,7 +210,9 @@ export function useLongPress(onLongPress: () => void, { enabled = true, own = fa
         // The release of a press that landed synthesises a click on whatever sits under the finger —
         // a link, a mention, a chip — and that click was never asked for.
         onClickCapture: (e) => {
-            if (firedAt.current > 0 && performance.now() - firedAt.current < SYNTHETIC_CLICK_MS) {
+            const next = landedReducer(landed.current, { type: 'click', detail: e.detail, at: performance.now() });
+            landed.current = next.landed;
+            if (next.swallow) {
                 e.preventDefault();
                 e.stopPropagation();
             }
