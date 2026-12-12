@@ -226,15 +226,20 @@
         return bottom;
     }
 
-    function clipRight(element) {
-        var right = document.documentElement.clientWidth;
+    // A page that scrolls sideways reaches past the viewport, so only a clipping ancestor cuts there.
+    function clipSides(element) {
+        var root = document.documentElement;
+        var scrolls = root.scrollWidth > root.clientWidth;
+        var sides = { left: scrolls ? -Infinity : 0, right: scrolls ? Infinity : root.clientWidth };
         for (var node = element.parentElement; node; node = node.parentElement) {
             if (window.getComputedStyle(node).overflowX !== 'visible') {
-                right = Math.min(right, node.getBoundingClientRect().right);
+                var box = node.getBoundingClientRect();
+                sides.left = Math.max(sides.left, box.left);
+                sides.right = Math.min(sides.right, box.right);
             }
         }
 
-        return right;
+        return sides;
     }
 
     document.addEventListener('toggle', function (event) {
@@ -256,7 +261,8 @@
         if (rect.bottom > clipBottom(details)) {
             details.classList.add('reactionAddUp');
         }
-        if (rect.right > clipRight(details)) {
+        var sides = clipSides(details);
+        if (rect.right > sides.right && details.getBoundingClientRect().right - rect.width >= sides.left) {
             details.classList.add('reactionAddLeft');
         }
     }, true);

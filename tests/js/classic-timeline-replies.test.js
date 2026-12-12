@@ -200,3 +200,39 @@ test('a modified or non-primary click is left to the browser', () => {
         assert.equal(commentBox.value, '', label);
     }
 });
+
+test('only a press beyond the dialog box closes it, not one on its padding', () => {
+    confirmDialog.showModal();
+    confirmDialog.getBoundingClientRect = () => ({ left: 100, right: 300, top: 100, bottom: 200 });
+    const press = (x, y) => {
+        confirmDialog.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: x, clientY: y }));
+        click(confirmDialog, { clientX: x, clientY: y });
+    };
+
+    press(105, 105);
+    assert.equal(confirmDialog.open, true);
+    press(50, 50);
+    assert.equal(confirmDialog.open, false);
+    delete confirmDialog.getBoundingClientRect;
+});
+
+test('a reaction answered while the earlier comments are on their way leaves that list undrawn', async () => {
+    const comments = document.querySelector('.timeline-post-comments');
+    const row = document.createElement('div');
+    row.className = 'timeline-post-comment';
+    row.innerHTML = '<div class="like" data-reactions="timelinePost-2"></div>';
+    comments.prepend(row);
+    let answer;
+    window.fetch = () => new Promise((resolve) => { answer = resolve; });
+
+    click(loadMore);
+    row.querySelector('.like').dispatchEvent(new Event('classic-reactions:changed', { bubbles: true }));
+    answer({ ok: true, redirected: false, headers: new Headers({ 'Content-Type': 'text/html' }), text: () => Promise.resolve('<div class="timeline-post-comment">older</div>') });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    assert.equal(comments.querySelector('.timeline-post-comment'), row);
+    assert.equal(loadMore.hasAttribute('data-pending'), false);
+    row.remove();
+    window.fetch = () => new Promise(() => {});
+});
+

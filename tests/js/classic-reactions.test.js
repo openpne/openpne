@@ -331,7 +331,31 @@ test('the picker closes on a press outside and on Escape, and opens upward where
     assert.equal(details.classList.contains('reactionAddUp'), true);
     details.open = false;
     await toggled();
+
+    // Cut off on the right: it opens leftward only where the left has room for it. happy-dom lays
+    // nothing out, so the viewport is the only clip here.
+    const width = 800;
+    const computed = window.getComputedStyle;
+    window.getComputedStyle = () => ({ overflowX: 'visible', overflowY: 'visible' });
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: width });
+    picker.getBoundingClientRect = () => ({ top: 0, bottom: 70, left: width - 40, right: width + 110, width: 150 });
+    details.getBoundingClientRect = () => ({ top: 0, bottom: 24, left: width - 64, right: width - 40 });
+    details.open = true;
+    await toggled();
+    assert.equal(details.classList.contains('reactionAddLeft'), true);
+    details.open = false;
+    await toggled();
+    assert.equal(details.classList.contains('reactionAddLeft'), false);
+    details.getBoundingClientRect = () => ({ top: 0, bottom: 24, left: 76, right: 100 });
+    details.open = true;
+    await toggled();
+    assert.equal(details.classList.contains('reactionAddLeft'), false);
+    details.open = false;
+    await toggled();
     delete picker.getBoundingClientRect;
+    delete details.getBoundingClientRect;
+    window.getComputedStyle = computed;
+    delete document.documentElement.clientWidth;
 });
 
 test('a long touch on a chip lists the reactors with links in a dialog, and the touch does not toggle', async () => {
