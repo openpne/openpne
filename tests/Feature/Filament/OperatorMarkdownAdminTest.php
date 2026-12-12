@@ -213,6 +213,21 @@ class OperatorMarkdownAdminTest extends TestCase
             ->assertHasErrors('data.top_after_html');
     }
 
+    public function test_the_gadget_text_cap_counts_bytes_not_characters(): void
+    {
+        $atCap = str_repeat('😀', 16383).'abc';
+
+        Livewire::test(CreateGadget::class)
+            ->fillForm(['context' => 'home', 'name' => 'linkListBox', 'zone' => 'contents', 'sort_order' => 10, 'config_title' => $atCap])
+            ->call('create')
+            ->assertHasNoFormErrors(['config_title']);
+
+        Livewire::test(CreateGadget::class)
+            ->fillForm(['context' => 'home', 'name' => 'linkListBox', 'zone' => 'contents', 'sort_order' => 10, 'config_title' => $atCap.'a'])
+            ->call('create')
+            ->assertHasFormErrors(['config_title']);
+    }
+
     public function test_a_gadget_is_created_with_a_markdown_body(): void
     {
         Livewire::test(CreateGadget::class)

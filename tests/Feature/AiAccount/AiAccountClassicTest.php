@@ -273,4 +273,16 @@ class AiAccountClassicTest extends TestCase
             ->assertRedirect(route('member.config', ['category' => 'ai']));
         $this->assertNull(Member::find($aiAccount->getKey()));
     }
+
+    public function test_the_picture_field_states_the_cap_when_pictures_are_not_shrunk(): void
+    {
+        config(['openpne.images.max_upload_kilobytes' => 1536]);
+        $this->setSnsSetting(SnsSettingKey::ImageUploadBrowserShrink, false);
+        $owner = Member::factory()->create(['locale' => 'ja']);
+        $aiAccount = Member::factory()->aiAccount($owner)->create();
+
+        $this->logInMember($owner)->get(route('member.config.ai.show', ['member' => $aiAccount->getKey()]))
+            ->assertOk()
+            ->assertSee(__('An image can be up to :size.', ['size' => '1536 KB']));
+    }
 }

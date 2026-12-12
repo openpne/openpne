@@ -307,7 +307,7 @@ class ProfileForm
     {
         return match ($formType) {
             'date' => ['nullable', 'date_format:Y-m-d'],
-            // A string(32) column: `max:` would compare the integer's value, not its length.
+            // A string(32) column: `integer` accepts an integer padded with whitespace, which Livewire does not trim.
             'input', 'textarea' => ['nullable', 'integer', 'min:0', new MaxBytes(32)],
             default => ['nullable'],
         };

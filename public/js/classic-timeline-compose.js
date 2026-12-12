@@ -114,9 +114,9 @@
         if (!uploadError) {
           uploadError = document.createElement('div');
           uploadError.id = 'timeline-upload-error';
-          uploadError.setAttribute('role', 'alert');
           area.parentNode.insertBefore(uploadError, area);
         }
+        uploadError.setAttribute('role', 'alert');
         uploadError.textContent = tooLarge;
         uploadError.style.display = 'block';
       } else if (uploadError) {

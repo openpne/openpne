@@ -391,7 +391,7 @@ class ClassicTalkScreenTest extends TalkTestCase
         $group = $this->group();
         $member = $this->memberOf($group);
 
-        foreach (['scalar', ['nested' => ['a']]] as $images) {
+        foreach (['x', ['nested' => ['a']]] as $images) {
             $this->actingAs($member)
                 ->post(route('group.talk.store', $group), ['body' => 'kept draft', 'images' => $images])
                 ->assertRedirect($this->talk($group));
@@ -610,5 +610,15 @@ class ClassicTalkScreenTest extends TalkTestCase
 
         $this->actingAs($member)->get(route('group.talk.legacy_compat', ['group' => $group->getKey()]))
             ->assertRedirect($this->talk($group));
+    }
+
+    public function test_the_compose_box_carries_the_file_cap_for_its_script(): void
+    {
+        config(['openpne.files.max_upload_kilobytes' => 3072, 'openpne.images.max_upload_kilobytes' => 1536]);
+        $group = $this->group();
+
+        $this->actingAs($this->memberOf($group))->get($this->talk($group))
+            ->assertOk()
+            ->assertSee('data-upload-max-bytes="'.(3072 * 1024).'"', false);
     }
 }

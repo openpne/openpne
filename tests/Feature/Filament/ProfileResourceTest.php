@@ -267,7 +267,7 @@ class ProfileResourceTest extends TestCase
                 'caption_ja' => '好きな色',
                 'caption_en' => 'Favorite color',
                 'default_visibility' => Visibility::Friends->value,
-                'value_min' => str_repeat('9', 33),
+                'value_min' => '5'.str_repeat(' ', 40),
             ])
             ->call('create')
             ->assertHasFormErrors(['value_min']);
