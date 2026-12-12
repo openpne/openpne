@@ -45,7 +45,12 @@ final class UploadLimit
     /** The stated cap as shown to a member: whole megabytes when it is one, else kilobytes, so the stated size is never above the enforced one. */
     public static function label(): string
     {
-        return self::labelFor(intdiv(self::statedBytes(), 1024));
+        return self::labelForBytes(self::statedBytes());
+    }
+
+    public static function labelForBytes(int $bytes): string
+    {
+        return $bytes < 1024 ? $bytes.' B' : self::labelFor(intdiv($bytes, 1024));
     }
 
     public static function labelFor(int $kilobytes): string

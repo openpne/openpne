@@ -18,8 +18,12 @@ class PhpUploadLimitTest extends TestCase
     {
         $this->assertNull((new PhpUploadLimit('cli', '2M'))->bytes());
         $this->assertSame(2 * 1024 * 1024, (new PhpUploadLimit('fpm-fcgi', '2M'))->bytes());
-        $this->assertNull((new PhpUploadLimit('fpm-fcgi', '0'))->bytes(), 'no limit');
-        $this->assertNull((new PhpUploadLimit('fpm-fcgi', 'lots'))->bytes());
+        $this->assertSame(2 * 1024 * 1024, (new PhpUploadLimit('fpm-fcgi', '2m'))->bytes());
+        $this->assertSame(512 * 1024, (new PhpUploadLimit('fpm-fcgi', '0x200k'))->bytes(), 'a notation PHP accepts');
+        $this->assertSame(10, (new PhpUploadLimit('fpm-fcgi', '10F'))->bytes(), 'PHP keeps the number of a malformed value');
+        foreach (['0', '', '-1', 'lots'] as $none) {
+            $this->assertNull((new PhpUploadLimit('fpm-fcgi', $none))->bytes(), "`{$none}` is no limit");
+        }
     }
 
     public function test_a_smaller_php_limit_is_what_a_member_is_told_and_the_browser_aims_at(): void
@@ -39,6 +43,14 @@ class PhpUploadLimitTest extends TestCase
             ->assertSee(__('A file can be up to :size, and a picture up to :image_size.', ['size' => '2 MB', 'image_size' => '2 MB']));
         $this->actingAs($member)->get(route('timeline.index'))->assertOk()
             ->assertSee('data-upload-max-bytes="'.(2 * 1024 * 1024).'"', false);
+    }
+
+    public function test_a_limit_under_a_kilobyte_is_stated_in_bytes(): void
+    {
+        $this->app->instance(PhpUploadLimit::class, new PhpUploadLimit('fpm-fcgi', '512'));
+
+        $this->assertSame('512 B', UploadLimit::label());
+        $this->assertSame('512 B', AttachmentLimit::label());
     }
 
     public function test_a_larger_php_limit_leaves_the_setting(): void

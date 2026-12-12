@@ -32,6 +32,6 @@ final class AttachmentLimit
 
     public static function label(): string
     {
-        return UploadLimit::labelFor(intdiv(self::statedBytes(), 1024));
+        return UploadLimit::labelForBytes(self::statedBytes());
     }
 }
