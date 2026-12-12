@@ -123,6 +123,23 @@ class DirectMessageListParityTest extends TestCase
         $this->assertSame(1, substr_count($body, $this->icon('icon_mail_1.gif')));
     }
 
+    public function test_a_subjectless_message_still_links_from_every_box(): void
+    {
+        [$viewer, $other] = Member::factory()->count(2)->create();
+        $received = $this->deliver($other, $viewer, ['subject' => null]);
+        $sent = $this->deliver($viewer, $other, ['subject' => null]);
+        $trashed = $this->deliver($other, $viewer, ['subject' => null], ['recipient_deleted_at' => now()]);
+
+        foreach ([
+            ['/message/receiveList', route('message.receive.show', ['message' => $received->getKey()])],
+            ['/message/sendList', route('message.send.show', ['message' => $sent->getKey()])],
+            ['/message/dustList', route('message.trash.show', ['message' => $trashed->getKey()])],
+        ] as [$list, $show]) {
+            $this->actingAs($viewer)->get($list)->assertOk()
+                ->assertSee('<a href="'.$show.'">(No subject)</a>', false);
+        }
+    }
+
     public function test_the_operation_block_offers_check_all_and_clear_all(): void
     {
         [$sender, $recipient] = Member::factory()->count(2)->create();
