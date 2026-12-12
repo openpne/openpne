@@ -42,11 +42,13 @@ class ClassicBrandLogoTest extends TestCase
     {
         $this->setSnsSetting(SnsSettingKey::BrandLogoFile, 'brand-logo-token.png');
         $this->setSnsSetting(SnsSettingKey::ClassicTheme, 'cerulean');
+        $this->setSnsSetting(SnsSettingKey::CustomCss, 'body{}');
 
         $html = $this->home();
 
         $this->assertStringContainsString('<a href="'.url('/').'" class="brand"><img src="'.$this->logoUrl().'" alt="" class="brand-logo">'.e(sns_name()).'</a>', $html);
-        $this->assertStringContainsString('<style>.brand-logo{', $html);
+        $this->assertNotFalse($style = strpos($html, '<style>.brand-logo{'));
+        $this->assertLessThan(strpos($html, '/cache/css/customizing.css'), $style, 'the logo rule precedes the custom CSS');
         $this->assertStringNotContainsString('#Header h1{', $html);
     }
 

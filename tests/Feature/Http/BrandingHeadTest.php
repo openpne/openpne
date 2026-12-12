@@ -19,7 +19,7 @@ use Tests\TestCase;
 /**
  * What the per-site branding puts in each shell's <head>. The surface mode is set per case so the
  * Modern root view and the Classic layout are each definitely the one that rendered: the brand color
- * and logo are Modern-only, the favicon applies to both.
+ * is Modern-only, the favicon applies to both.
  */
 class BrandingHeadTest extends TestCase
 {

@@ -14,10 +14,6 @@
     @php($brandLogoUrl = brand_logo_url())
     @if ($classicTheme === null)
         <link rel="stylesheet" href="{{ versioned_asset('opSkinBasicPlugin/css/main.css') }}">
-        {{-- Before the custom CSS, so a site that restyled the header logo there keeps its own. --}}
-        @if ($brandLogoUrl !== null)
-            <style>#Header h1{background:transparent url("{{ $brandLogoUrl }}") no-repeat center/contain}</style>
-        @endif
     @endif
     {{-- The page module's OpenPNE 3 plugin stylesheet, linked after the skin it overrides.
          $suppressPluginCss is for a screen rendered over a route it is not the screen of (the
@@ -30,6 +26,14 @@
          view.yml (OpenPNE 3 addStylesheet from the partial): pushed by the page, same cascade
          slot as the module link above. --}}
     @stack('pluginCss')
+    {{-- Before the custom CSS, so a site that restyled the header logo there keeps its own. --}}
+    @if ($brandLogoUrl !== null)
+        @if ($classicTheme === null)
+            <style>#Header h1{background:transparent url("{{ $brandLogoUrl }}") no-repeat center/contain}</style>
+        @else
+            <style>.brand-logo{width:1.5em;height:1.5em;margin:-.25em .4em -.25em 0;object-fit:cover;vertical-align:middle}</style>
+        @endif
+    @endif
     {{-- Admin custom CSS, linked after the skin so it overrides it. --}}
     @if ($customCssUrl = classic_custom_css_url())
         <link rel="stylesheet" href="{{ $customCssUrl }}">
@@ -38,9 +42,6 @@
         @foreach ($classicTheme->stylesheetUrls() as $themeCssUrl)
             <link rel="stylesheet" href="{{ $themeCssUrl }}">
         @endforeach
-        @if ($brandLogoUrl !== null)
-            <style>.brand-logo{width:1.5em;height:1.5em;margin:-.25em .4em -.25em 0;object-fit:cover;vertical-align:middle}</style>
-        @endif
     @endif
     {{-- The OpenPNE 3 skin has no visually-hidden class or new-tab notice rule, both of which the body
          HTML the server renders for both surfaces relies on (docs/internals/body-text.md, "Where a link opens"). --}}

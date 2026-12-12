@@ -260,9 +260,7 @@ which Classic carries in the home's `informationBox` gadgets; the Gadgets list n
 two are edited. The login message is Markdown through the member-body sanitizer
 ([`MarkdownText`](../../app/Support/MarkdownText.php)), not an operator-HTML seam. Some settings
 reach both surfaces — the SNS name, terms, navigation labels and policy URLs, and on the
-[`BrandingSettings`](../../app/Filament/Pages/BrandingSettings.php) page the site icon, the logo
-(Classic paints it over the default skin's header image, ahead of the custom CSS, or puts it beside a
-theme's site name) and the brand color, which the generated icon and the web manifest read
+[`BrandingSettings`](../../app/Filament/Pages/BrandingSettings.php) page the site icon, the logo and the brand color, which the generated icon and the web manifest read
 ([site-icon.md](site-icon.md)). The admin
 UI MUST label which
 surface a setting affects, so an operator is never misled that a Classic-only custom CSS applies to

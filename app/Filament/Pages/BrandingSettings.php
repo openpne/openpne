@@ -106,7 +106,7 @@ class BrandingSettings extends Page
                     SnsSettingKey::BrandLogoFile,
                     brand_logo_url(...),
                     SurfaceResolver::modernAvailable() ? self::surfaceScoped(
-                        __('Shown as the brand mark in the Modern member screens, which every phone visitor gets, and in the Classic header: in place of the default skin\'s logo, or beside the site name under a theme. A square image is recommended: Modern crops it to fill a square slot.'),
+                        __('Shown as the brand mark in the Modern member screens, which every phone visitor gets, and in the Classic header: in place of the default skin\'s logo, or beside the site name under a theme. A square image is recommended: Modern, and Classic under a theme, crop it to fill a square.'),
                         __('Shown as the brand mark in the member screens. A square image is recommended: it renders in a square slot and is cropped to fill.'),
                     ) : __('Shown in the header of the member screens: in place of the default skin\'s logo, or beside the site name under a theme. A square image is recommended.'),
                     FileUpload::make(SnsSettingKey::BrandLogoFile->value)
