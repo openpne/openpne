@@ -97,18 +97,16 @@ coarse lane, where `not-sr-only`'s `position: static` would otherwise drop it in
 
 ## Classic
 
-Classic draws the same chips and vocabulary in the places Modern does, through
-[`x-classic.reactions`](../../resources/views/components/classic/reactions.blade.php), and only for a
-signed-in member. It talks to the same routes, which answer JSON unless the request names another
-answer ([`ReactionResponse`](../../app/Features/Reactions/ReactionResponse.php)); a caller that sends
-no `Accept` header has always had JSON, so neither an `Accept` header nor its absence selects one.
+A Classic screen draws the chips with
+[`x-classic.reactions`](../../resources/views/components/classic/reactions.blade.php), for a signed-in
+member only, against the same routes as Modern. Those routes answer JSON unless the request asks for
+a page by name ([`ReactionResponse`](../../app/Features/Reactions/ReactionResponse.php)): a caller that
+sends no `Accept` header has always had JSON, so the missing header cannot be what selects the page.
 
 - A write carrying `respond=page`, and not asking for JSON, is redirected after the gate and the
-  write: to the Referer when it is this origin, otherwise to the content's own screen, with the
-  box's id as the fragment. An invalid one goes to the same place having written nothing. A
-  comment on a later page of a paginated thread is not on the screen the fallback lands on.
-- A reactor read with `fragment=classic` (that exact string) answers the list as an HTML fragment
-  for the script's dialog.
+  write: to the Referer when it is under the site's configured URL, otherwise to the content's own
+  screen, with the box's id as the fragment. An invalid one goes to the same place having written
+  nothing. A comment on a later page of a paginated thread is not on the screen the fallback lands on.
 - Every button in the box carries its own `formaction` (add for an emoji the viewer does not hold,
   remove for one it does). The script posts to the pressed button's `formAction`, and a button
   without the attribute reports the page's own URL.

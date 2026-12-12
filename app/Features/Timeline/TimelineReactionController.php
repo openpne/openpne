@@ -14,7 +14,6 @@ use App\Models\TimelinePost;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 
 /**
  * Reacting takes the thread's clearance, not the posting switch: the switch stops authoring, and
@@ -51,11 +50,11 @@ class TimelineReactionController extends Controller
         return $this->state($request, $timelinePost, $reactions);
     }
 
-    public function index(Request $request, TimelinePost $timelinePost, Reactors $reactors): JsonResponse|Response
+    public function index(TimelinePost $timelinePost, Reactors $reactors): JsonResponse
     {
         $this->authorizeThread($timelinePost);
 
-        return ReactionResponse::reactors($request, $reactors($timelinePost));
+        return response()->json(['groups' => $reactors($timelinePost)]);
     }
 
     private function authorizeThread(TimelinePost $post): void

@@ -15,7 +15,6 @@ use App\Models\GroupMessage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 
 /**
  * Adding and removing are two URLs rather than one toggle, so a tap that is retried, doubled or
@@ -56,12 +55,12 @@ class GroupTalkReactionController extends Controller
         return $this->state($request, $group, $message, $reactions);
     }
 
-    public function index(Request $request, Group $group, GroupMessage $message, Reactors $reactors): JsonResponse|Response
+    public function index(Group $group, GroupMessage $message, Reactors $reactors): JsonResponse
     {
         abort_unless($message->group_id === $group->getKey(), 404);
         abort_unless(GroupTalkAccess::canView($group, $this->viewer()), 404);
 
-        return ReactionResponse::reactors($request, $reactors($message));
+        return response()->json(['groups' => $reactors($message)]);
     }
 
     private function authorizeWrite(Group $group, GroupMessage $message): void

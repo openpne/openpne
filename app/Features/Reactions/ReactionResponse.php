@@ -7,7 +7,6 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -54,18 +53,6 @@ final class ReactionResponse
         return response()->json(['reactions' => $chips()]);
     }
 
-    /** @param  list<array{emoji: string, count: int, members: list<array<string, mixed>>}>  $groups */
-    public static function reactors(Request $request, array $groups): JsonResponse|Response
-    {
-        if ($request->query('fragment') === 'classic') {
-            return response()
-                ->view('reactions._classic-reactors', ['groups' => $groups])
-                ->header('Cache-Control', 'private, no-store');
-        }
-
-        return response()->json(['groups' => $groups]);
-    }
-
     private static function wantsPage(Request $request): bool
     {
         return $request->input('respond') === 'page' && ! $request->wantsJson();
@@ -78,7 +65,7 @@ final class ReactionResponse
     private static function back(Request $request, Model $reactable, string $fallback): RedirectResponse
     {
         $referer = $request->headers->get('referer');
-        $origin = $request->getSchemeAndHttpHost().'/';
+        $origin = rtrim(url('/'), '/').'/';
         $target = is_string($referer) && str_starts_with($referer, $origin) ? strtok($referer, '#') : $fallback;
 
         return redirect()->to($target.'#'.self::anchor($reactable));

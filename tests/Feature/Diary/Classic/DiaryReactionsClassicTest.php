@@ -42,7 +42,10 @@ class DiaryReactionsClassicTest extends TestCase
         $this->assertSame([[ReactionVocabulary::LIKE, '1', 'false', "/diary/comment/{$reacted->getKey()}/reactions"]], $this->chips($this->box($page, $reacted)));
         // No chip yet, and still a way to add the first one.
         $this->assertSame([], $this->chips($this->box($page, $bare)));
-        $this->assertNotNull($this->box($page, $bare)->querySelector('details.reactionAdd summary'));
+        $summary = $this->box($page, $bare)->querySelector('details.reactionAdd summary');
+        // An icon on screen, named for a screen reader and a pointer's tip.
+        $this->assertSame(__('Add a reaction'), $summary->getAttribute('title'));
+        $this->assertSame(__('Add a reaction'), trim($summary->textContent));
     }
 
     public function test_every_button_names_its_own_target_and_the_form_asks_for_the_page_back(): void
@@ -74,7 +77,7 @@ class DiaryReactionsClassicTest extends TestCase
         }
     }
 
-    public function test_the_script_dialog_and_stylesheet_ship_once_with_the_box(): void
+    public function test_the_script_and_stylesheet_ship_once_with_the_box(): void
     {
         $viewer = Member::factory()->create();
         $diary = Diary::factory()->create(['visibility' => Visibility::Members]);
@@ -84,7 +87,6 @@ class DiaryReactionsClassicTest extends TestCase
 
         $this->assertSame(1, substr_count($html, 'js/classic-reactions.js'));
         $this->assertSame(1, substr_count($html, 'css/classic-reactions.css'));
-        $this->assertSame(1, substr_count($html, '<dialog class="reactionsDialog"'));
     }
 
     public function test_a_guest_on_a_web_public_entry_is_shown_no_reactions(): void

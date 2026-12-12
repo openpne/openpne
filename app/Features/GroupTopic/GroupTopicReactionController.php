@@ -16,7 +16,6 @@ use App\Models\GroupTopicComment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 
 /**
  * Reacting takes the board's write permission, as commenting does; the reactor list its read permission.
@@ -34,11 +33,11 @@ class GroupTopicReactionController extends Controller
         return $this->remove($request, $topic, $topic, $action, $reactions);
     }
 
-    public function index(Request $request, GroupTopic $topic, Reactors $reactors): JsonResponse|Response
+    public function index(GroupTopic $topic, Reactors $reactors): JsonResponse
     {
         abort_unless(GroupTopicAccess::canViewTopic($this->board($topic), $this->viewer()), 404);
 
-        return ReactionResponse::reactors($request, $reactors($topic));
+        return response()->json(['groups' => $reactors($topic)]);
     }
 
     public function storeComment(Request $request, GroupTopicComment $comment, AddReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
@@ -51,11 +50,11 @@ class GroupTopicReactionController extends Controller
         return $this->remove($request, $comment->topic, $comment, $action, $reactions);
     }
 
-    public function indexComment(Request $request, GroupTopicComment $comment, Reactors $reactors): JsonResponse|Response
+    public function indexComment(GroupTopicComment $comment, Reactors $reactors): JsonResponse
     {
         abort_unless(GroupTopicAccess::canViewTopic($this->board($comment->topic), $this->viewer()), 404);
 
-        return ReactionResponse::reactors($request, $reactors($comment));
+        return response()->json(['groups' => $reactors($comment)]);
     }
 
     private function add(Request $request, ?GroupTopic $topic, GroupTopic|GroupTopicComment $reactable, AddReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse

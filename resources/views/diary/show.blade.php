@@ -40,7 +40,7 @@
                     <x-user-text :value="$diary->body" :format="$diary->format" />
                     <x-link-card :record="$diary" />
                 </div>
-                <x-classic.reactions :item="$diary" :chips="$diaryReactions" :vocabulary="$reactionVocabulary" route="diary.reactions" :params="$diary" />
+                <x-classic.reactions :item="$diary" :chips="$diaryReactions" :vocabulary="$reactionVocabulary" route="diary.reactions" :params="$diary" :can-react="true" :can-list="true" />
             </dd>
         </dl>
 
@@ -110,7 +110,7 @@
                             <p class="text"><x-user-text :value="$comment->body" /></p>
                             <x-link-card :record="$comment" />
                         </div>
-                        <x-classic.reactions :item="$comment" :chips="$commentReactions[$comment->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="diary.comment.reactions" :params="$comment" />
+                        <x-classic.reactions :item="$comment" :chips="$commentReactions[$comment->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="diary.comment.reactions" :params="$comment" :can-react="true" :can-list="true" />
                     </dd>
                 </dl>
             @endforeach

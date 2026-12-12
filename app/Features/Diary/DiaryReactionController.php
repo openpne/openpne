@@ -15,7 +15,6 @@ use App\Models\DiaryComment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 
 /**
  * A comment is gated at its diary, as commenting is. The gate runs before the emoji is validated,
@@ -33,11 +32,11 @@ class DiaryReactionController extends Controller
         return $this->remove($request, $diary, $diary, $action, $reactions);
     }
 
-    public function index(Request $request, Diary $diary, Reactors $reactors): JsonResponse|Response
+    public function index(Diary $diary, Reactors $reactors): JsonResponse
     {
         $this->authorizeDiary($diary);
 
-        return ReactionResponse::reactors($request, $reactors($diary));
+        return response()->json(['groups' => $reactors($diary)]);
     }
 
     public function storeComment(Request $request, DiaryComment $comment, AddReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
@@ -50,11 +49,11 @@ class DiaryReactionController extends Controller
         return $this->remove($request, $comment->diary, $comment, $action, $reactions);
     }
 
-    public function indexComment(Request $request, DiaryComment $comment, Reactors $reactors): JsonResponse|Response
+    public function indexComment(DiaryComment $comment, Reactors $reactors): JsonResponse
     {
         $this->authorizeDiary($comment->diary);
 
-        return ReactionResponse::reactors($request, $reactors($comment));
+        return response()->json(['groups' => $reactors($comment)]);
     }
 
     private function add(Request $request, ?Diary $diary, Diary|DiaryComment $reactable, AddReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
@@ -86,7 +85,6 @@ class DiaryReactionController extends Controller
 
     /**
      * Null is a comment whose diary went between the route binding and this read: gone, so not found.
-     * Answers the diary's screen, where a page answer goes when the Referer cannot be used.
      */
     private function authorizeDiary(?Diary $diary): string
     {

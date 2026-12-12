@@ -19,10 +19,10 @@ use App\Support\SnsSettingKey;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-/** Every reaction route answers JSON unless a Classic form or script asks otherwise by name. */
 class ReactionResponseTest extends TestCase
 {
     use RefreshDatabase;
@@ -130,10 +130,23 @@ class ReactionResponseTest extends TestCase
             ->assertRedirect($page.$anchor);
         $this->assertSame([self::HEART], $this->emojiOn($target));
 
-        $this->actingAs($reactor)->withHeader('Referer', $page)
+        $this->actingAs($reactor)->withHeader('Referer', $page.'#like-elsewhere')
             ->post("{$path}/delete", ['emoji' => self::HEART, 'respond' => 'page'])
             ->assertRedirect($page.$anchor);
         $this->assertSame([], $this->emojiOn($target));
+    }
+
+    public function test_the_referer_is_this_site_by_its_configured_url_not_the_scheme_php_saw(): void
+    {
+        // TLS ended in front of PHP with no trusted proxy: the request is http, the browser's Referer https.
+        ['reactor' => $reactor, 'target' => $target, 'path' => $path] = $this->fixture('diary');
+        URL::forceScheme('https');
+        $page = url('/diary/list?page=2');
+        $this->assertStringStartsWith('https://', $page);
+
+        $this->actingAs($reactor)->withHeader('Referer', $page)
+            ->post(str_replace('https://', 'http://', url($path)), ['emoji' => self::HEART, 'respond' => 'page'])
+            ->assertRedirect($page.'#'.ReactionResponse::anchor($target));
     }
 
     #[DataProvider('surfaces')]
@@ -190,43 +203,13 @@ class ReactionResponseTest extends TestCase
             ->post($path, ['emoji' => 'not offered', 'respond' => 'page'])
             ->assertRedirect($page.'#'.ReactionResponse::anchor($target))
             ->assertSessionHasNoErrors();
+        $this->actingAs($reactor)->withHeader('Referer', $page)
+            ->post("{$path}/delete", ['emoji' => ['not', 'a', 'string'], 'respond' => 'page'])
+            ->assertRedirect($page.'#'.ReactionResponse::anchor($target))
+            ->assertSessionHasNoErrors();
         $this->actingAs($reactor)->postJson($path, ['emoji' => 'not offered', 'respond' => 'page'])->assertUnprocessable();
 
         $this->assertSame([], $this->emojiOn($target));
-    }
-
-    #[DataProvider('surfaces')]
-    public function test_the_reactor_list_is_a_fragment_only_for_the_classic_marker(string $surface): void
-    {
-        ['reactor' => $reactor, 'target' => $target, 'path' => $path] = $this->fixture($surface);
-        $this->actingAs($reactor)->postJson($path, ['emoji' => self::HEART])->assertOk();
-
-        $fragment = $this->actingAs($reactor)->get("{$path}?fragment=classic")
-            ->assertOk()
-            ->assertHeader('Content-Type', 'text/html; charset=utf-8');
-        $this->assertStringContainsString('private', (string) $fragment->headers->get('Cache-Control'));
-        $this->assertStringContainsString('no-store', (string) $fragment->headers->get('Cache-Control'));
-        $fragment->assertSee(self::HEART, false)
-            ->assertSee(route('member.profile.show', $reactor), false)
-            ->assertSee(e($reactor->name), false)
-            ->assertDontSee('<script', false);
-
-        foreach (['', '?fragment=json', '?fragment[]=classic', '?fragment=Classic'] as $query) {
-            $this->actingAs($reactor)->get("{$path}{$query}")
-                ->assertOk()
-                ->assertJsonPath('groups.0.emoji', self::HEART)
-                ->assertJsonPath('groups.0.members.0.id', $reactor->getKey());
-        }
-    }
-
-    public function test_past_the_cap_the_fragment_counts_the_rest(): void
-    {
-        $member = Member::factory()->create();
-        $groups = [['emoji' => self::HEART, 'count' => 3, 'members' => [['id' => $member->getKey(), 'name' => $member->name, 'imageUrl' => null, 'avatarColor' => null, 'isAi' => false]]]];
-
-        $html = view('reactions._classic-reactors', ['groups' => $groups])->render();
-
-        $this->assertStringContainsString(e(__('and :count more', ['count' => 2])), $html);
     }
 
     private function like(): string

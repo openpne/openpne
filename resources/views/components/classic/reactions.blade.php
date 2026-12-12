@@ -1,8 +1,5 @@
-{{-- One item's reactions on a Classic screen (docs/internals/reactions.md, "Classic"). Every button
-     names its own formaction, so the form works without classic-reactions.js and the script never
-     falls back to the form's action. An empty vocabulary draws nothing. `canList` decides only
-     whether the script offers the reactor list; the list's route keeps its own gate. --}}
-@props(['item', 'chips' => [], 'vocabulary' => [], 'route', 'params', 'canReact' => true, 'canList' => true])
+{{-- Every button names its own formaction, so the form works without classic-reactions.js (docs/internals/reactions.md, "Classic"). --}}
+@props(['item', 'chips' => [], 'vocabulary' => [], 'route', 'params', 'canReact', 'canList'])
 @auth
 @if ($vocabulary !== [] && ($canReact || $chips !== []))
     @php($store = route($route.'.store', $params))
@@ -18,7 +15,7 @@
                     @endforeach
                 </span>
                 <details class="reactionAdd">
-                    <summary>{{ __('Add a reaction') }}</summary>
+                    <summary title="{{ __('Add a reaction') }}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13.267 2.08a10 10 0 1 0 8.653 8.653"/><path d="M15 10V9"/><path d="M16 5h6"/><path d="M16.472 15a6 6 0 0 1-8.943 0"/><path d="M19 2v6"/><path d="M9 10V9"/></svg><span class="reactionLabel">{{ __('Add a reaction') }}</span></summary>
                     <span class="reactionPicker" role="group" aria-label="{{ __('Reactions') }}">
                         @foreach ($vocabulary as $emoji)
                             @php($mine = collect($chips)->contains(fn (array $chip): bool => $chip['emoji'] === $emoji && $chip['mine']))
