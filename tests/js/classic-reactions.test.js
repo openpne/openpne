@@ -316,7 +316,7 @@ test('a long touch on a chip lists the reactors with links in a dialog, and the 
     touch('pointerup');
     const dialog = document.querySelector('dialog.reactionsDialog');
     // The lift's click lands on the modal's backdrop, not on the chip.
-    const click = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+    const click = new window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
     dialog.dispatchEvent(click);
     await settle();
 
@@ -327,7 +327,8 @@ test('a long touch on a chip lists the reactors with links in a dialog, and the 
     assert.match(link.getAttribute('href'), /\/member\/7$/);
     const rows = dialog.querySelectorAll('li');
     assert.equal(rows[0].querySelector('.aiMark'), null);
-    assert.equal(rows[1].querySelector('.aiMark').textContent, '\u00a0(AI)');
+    assert.equal(rows[1].querySelector('.aiMark').textContent, '(AI)');
+    assert.equal(rows[1].querySelector('.aiMark').previousSibling.textContent, '\u00a0'); // outside the mark, as x-classic.ai-mark puts it
     assert.equal(click.defaultPrevented, true);
     dialog.close();
 
@@ -335,7 +336,7 @@ test('a long touch on a chip lists the reactors with links in a dialog, and the 
     touch('pointerdown');
     await wait(50);
     touch('pointerup');
-    const tap = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+    const tap = new window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
     chip.dispatchEvent(tap);
     assert.equal(tap.defaultPrevented, false);
 });
@@ -355,7 +356,7 @@ test('a press held well past the long press still loses its release click, even 
     touch('pointerdown');
     await wait(1300);
     touch('pointerup');
-    const click = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+    const click = new window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
     chip.dispatchEvent(click);
     assert.equal(click.defaultPrevented, true);
     await settle();
@@ -373,7 +374,7 @@ test('when a long press makes no click, the next tap is still a press', async ()
     // No click from the browser; a separate tap follows at once.
     touch('pointerdown', 5);
     touch('pointerup', 5);
-    const tap = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+    const tap = new window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
     chip.dispatchEvent(tap);
     assert.equal(tap.defaultPrevented, false);
 });
@@ -448,7 +449,7 @@ test('only a held, still finger opens the list, and the list leads with the pres
     assert.deepEqual(headings, [`${LIKE} 4`, `${HEART} 1`]);
     assert.equal(dialog.querySelector('.reactorsMore').textContent, '3'); // no script tag here, so the label is the bare `:count`
 
-    dialog.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true })); // the release's own, swallowed
+    dialog.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })); // the release's own, swallowed
     // A press on the padding is inside the box; one beyond it is the backdrop.
     dialog.getBoundingClientRect = () => ({ left: 100, right: 300, top: 100, bottom: 400 });
     dialog.dispatchEvent(new window.MouseEvent('click', { bubbles: true, clientX: 104, clientY: 200 }));
@@ -457,4 +458,69 @@ test('only a held, still finger opens the list, and the list leads with the pres
     assert.equal(dialog.open, false);
     delete dialog.getBoundingClientRect;
     assert.equal(document.activeElement, chip);
+});
+
+test('a keyboard click right after a long press is still a press, and a second finger does not end the held one', async () => {
+    const chip = box.querySelector('.reactionChip');
+    window.fetch = () => new Promise(() => {});
+    const touch = (type, id, primary = true) => chip.dispatchEvent(new window.PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: primary, pointerId: id }));
+
+    touch('pointerdown', 20);
+    await wait(550);
+    touch('pointerdown', 21, false);
+    touch('pointerup', 21, false);
+    touch('pointerup', 20);
+    const release = new window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
+    chip.dispatchEvent(release);
+    assert.equal(release.defaultPrevented, true);
+
+    touch('pointerdown', 22);
+    await wait(550);
+    touch('pointerup', 22);
+    const key = new window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 });
+    chip.dispatchEvent(key);
+    assert.equal(key.defaultPrevented, false);
+});
+
+test('a long press holds back only its own release click, and the native menu while it lasts', async () => {
+    await wait(1000);
+    const chip = box.querySelector('.reactionChip');
+    const reads = [];
+    window.fetch = (url, init) => {
+        if (init?.method !== 'POST') {
+            reads.push(String(url));
+        }
+
+        return new Promise(() => {});
+    };
+    const touch = (type, id) => chip.dispatchEvent(new window.PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: id }));
+    const click = () => {
+        const event = new window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 });
+        chip.dispatchEvent(event);
+
+        return event.defaultPrevented;
+    };
+
+    touch('pointerdown', 40);
+    await wait(550);
+    const menu = new window.MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    chip.dispatchEvent(menu);
+    assert.equal(menu.defaultPrevented, true);
+    // A finger held past a second: lifting it is a touch too, so its mouseover opens no tip.
+    await wait(600);
+    touch('pointerup', 40);
+    const before = reads.length;
+    hover(chip);
+    await wait(300);
+    assert.equal(reads.length, before);
+    away();
+    // The browser made no click for that release: a click long after it is someone else's.
+    await wait(450);
+    assert.equal(click(), false);
+
+    touch('pointerdown', 41);
+    await wait(550);
+    touch('pointercancel', 41);
+    assert.equal(click(), false);
+    box.removeAttribute('data-reactions-pending');
 });

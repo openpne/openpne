@@ -355,11 +355,13 @@
     function touched() {
         return Date.now() - touchedAt < TOUCH_QUIET_MS;
     }
-    document.addEventListener('pointerdown', function (event) {
+    function noteTouch(event) {
         if (event.pointerType !== 'mouse') {
             touchedAt = Date.now();
         }
-    }, true);
+    }
+    document.addEventListener('pointerdown', noteTouch, true);
+    document.addEventListener('pointerup', noteTouch, true);
 
     document.addEventListener('mouseover', function (event) {
         var chip = chipOf(event.target);
@@ -455,7 +457,8 @@
         if (person.isAi) {
             var mark = document.createElement('span');
             mark.className = 'aiMark';
-            mark.textContent = '\u00a0(' + label('data-ai-label', 'AI') + ')';
+            mark.textContent = '(' + label('data-ai-label', 'AI') + ')';
+            item.appendChild(document.createTextNode('\u00a0'));
             item.appendChild(mark);
         }
 
@@ -522,7 +525,9 @@
 
     document.addEventListener('pointerdown', function (event) {
         // A new press is a new gesture: only the release of the press that landed loses its click.
-        landed = null;
+        if (landed && landed.releasedAt > 0) {
+            landed = null;
+        }
         var chip = chipOf(event.target);
         if (!chip || event.pointerType === 'mouse' || !event.isPrimary) {
             return;
@@ -552,14 +557,13 @@
             landed.releasedAt = Date.now();
         }
     });
-    document.addEventListener('pointercancel', function (event) {
-        cancelPress();
-        if (landed && landed.pointerId === event.pointerId) {
-            landed = null;
-        }
-    });
+    document.addEventListener('pointercancel', cancelPress);
     // The click a landed press's release makes is neither a toggle nor, once the dialog is up, a press on its backdrop.
     document.addEventListener('click', function (event) {
+        // A keyboard's click has no detail and is never the release's.
+        if (event.detail === 0) {
+            return;
+        }
         if (landed && landed.releasedAt > 0 && Date.now() - landed.releasedAt < SYNTHETIC_CLICK_MS) {
             event.preventDefault();
             event.stopPropagation();

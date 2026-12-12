@@ -108,8 +108,7 @@ sends no `Accept` header has always had JSON, so the missing header cannot be wh
   so a forced root or scheme counts), otherwise to the content's own screen, with the box's id as
   the fragment. An invalid one goes to the same place having written nothing. A comment on a later
   page of a paginated thread is not on the screen the fallback lands on.
-- Who reacted needs the script, which draws it from the same JSON index as Modern: a chip's tip
-  for a pointer or the keyboard, and a long touch's dialog. Classic has no fragment for it.
+- Who reacted has no Classic fragment: the script draws it from the JSON index Modern reads.
 - Every button in the box carries its own `formaction` (add for an emoji the viewer does not hold,
   remove for one it does). The script posts to the pressed button's `formAction`, and a button
   without the attribute reports the page's own URL.
