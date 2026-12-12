@@ -75,6 +75,7 @@ class BoardReactionsClassicTest extends BoardReactionTestCase
         $box = $this->box($page, $reacted);
         $this->assertNull($box->querySelector('form'));
         $this->assertNull($box->getAttribute('data-reactions-list'));
+        $this->assertNull($box->querySelector('.reactionChip')->getAttribute('tabindex'));
         $this->assertSame($this->emoji(0).' 1', trim($box->querySelector('.reactionChip')->textContent));
         $this->assertNull($page->getElementById(ReactionResponse::anchor($body)));
         $this->assertNull($page->getElementById(ReactionResponse::anchor($bare)));

@@ -155,7 +155,8 @@ td:has(> .like) {
     display: none;
 }
 
-.like form .reactionChip {
+.like form .reactionChip,
+.like[data-reactions-list] .reactionChip {
     -webkit-touch-callout: none;
     user-select: none;
 }

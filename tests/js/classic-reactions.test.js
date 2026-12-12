@@ -74,6 +74,13 @@ const press = (button) => {
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 test('a press is sent once with the token and emoji, and the box stays busy until the answer is drawn', async () => {
+    // The same item drawn again for a reader who may not press it.
+    const twin = document.createElement('div');
+    twin.className = 'like';
+    twin.setAttribute('data-reactions', 'diary-1');
+    twin.setAttribute('data-reactions-list', '/diary/1/reactions');
+    twin.innerHTML = '<span class="reactionChips"></span>';
+    document.body.appendChild(twin);
     const chip = box.querySelector('.reactionChip');
     assert.equal(press(chip), true);
     await settle();
@@ -98,6 +105,9 @@ test('a press is sent once with the token and emoji, and the box stays busy unti
     assert.equal(redrawn.getAttribute('aria-pressed'), 'true');
     assert.equal(redrawn.getAttribute('formaction'), '/diary/1/reactions/delete');
     assert.equal(redrawn.querySelector('.reactionCount').textContent, '2');
+    const text = twin.querySelector('.reactionChip');
+    assert.deepEqual([text.tagName, text.getAttribute('data-emoji'), text.getAttribute('tabindex')], ['SPAN', LIKE, '0']);
+    twin.remove();
 });
 
 test('a press while busy from the picker still closes the picker', async () => {
@@ -202,20 +212,50 @@ test('a tip names the reactors, and asks again once its names are a while old', 
     away();
 });
 
-test('a chip the viewer cannot press opens no tip', async () => {
-    const readOnly = document.createElement('div');
-    readOnly.className = 'like';
-    readOnly.setAttribute('data-reactions', 'diary-2');
-    readOnly.setAttribute('data-reactions-list', '/diary/2/reactions');
-    readOnly.innerHTML = `<span class="reactionChips"><span class="reactionChip">${LIKE} <span class="reactionCount">1</span></span></span>`;
-    document.body.appendChild(readOnly);
-    const asked = lists.length;
+test('a chip the viewer cannot press names its reactors only where the box offers the list', async () => {
+    const readOnly = (list) => {
+        const element = document.createElement('div');
+        element.className = 'like';
+        element.setAttribute('data-reactions', 'groupMessage-2');
+        if (list) {
+            element.setAttribute('data-reactions-list', '/groups/1/talk/messages/2/reactions');
+        }
+        element.innerHTML = `<span class="reactionChips"><span class="reactionChip" data-emoji="${LIKE}" tabindex="0">${LIKE} <span class="reactionCount">1</span></span></span>`;
+        document.body.appendChild(element);
 
-    hover(readOnly.querySelector('.reactionChip'));
+        return element.querySelector('.reactionChip');
+    };
+    const tip = document.getElementById('reaction-tip');
+    serveList([{ id: 7, name: 'みどり', imageUrl: null }]);
+
+    const closed = readOnly(false);
+    const asked = lists.length;
+    hover(closed);
     await wait(300);
     assert.equal(lists.length, asked);
-    assert.equal(document.getElementById('reaction-tip').hidden, true);
-    readOnly.remove();
+    assert.equal(tip.hidden, true);
+    closed.closest('.like').remove();
+
+    const open = readOnly(true);
+    hover(open);
+    await wait(300);
+    assert.equal(lists.length, asked + 1);
+    assert.equal(tip.textContent, 'みどり');
+    away();
+
+    const touch = (type) => open.dispatchEvent(new window.PointerEvent(type, { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: 21, clientX: 5, clientY: 5 }));
+    touch('pointerdown');
+    await wait(550);
+    await settle();
+    touch('pointerup');
+    const dialog = document.querySelector('dialog.reactionsDialog');
+    dialog.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    assert.equal(dialog.open, true);
+    assert.equal(dialog.querySelector('li a').textContent, 'みどり');
+    dialog.close();
+    open.closest('.like').remove();
+    // Outlast the quiet after a touch, so the next test's hover is not taken for a finger's.
+    await wait(1000);
 });
 
 test('a tip waits before reading, and a refused read is asked again next time', async () => {
