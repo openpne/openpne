@@ -27,13 +27,13 @@ final class SourcePreflight
         'sns_term' => ['id', 'name', 'application'],
     ];
 
-    /** Source columns a post-walk pass reads by its own SELECT (ActivityTemplateTransform, ClassicThemeSelection). */
+    /** Source columns a post-walk pass reads by its own SELECT. */
     private const PASS_READ_COLUMNS = [
         'activity_data' => ['template', 'template_param', 'uri'],
         'plugin' => ['name', 'is_enabled'],
     ];
 
-    /** Source tables a post-walk pass reads beside a step's table (ClassicThemeSelection reads `plugin` with sns_config). */
+    /** Source tables a post-walk pass reads beside a step's table. */
     private const PASS_READ_TABLES = ['sns_config' => ['plugin']];
 
     public const W_ABSENT_PLUGIN = 'W-ABSENT-PLUGIN';

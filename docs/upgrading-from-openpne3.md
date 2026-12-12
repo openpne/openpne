@@ -190,6 +190,7 @@ data the upgrade does not recognise, not carried.
 | `W-ABSENT-PLUGIN` | A plugin's tables are not in the source at all: its step migrates nothing. |
 | `W-SETTING-IN-ENV` / `W-SETTING-UNREADABLE` | `image_max_filesize` lives in `.env` here; the `ENV_HINT` line gives the value, or the size could not be read and you set it yourself. |
 | `W-SETTING-NULL` | An `sns_config` row with a NULL value: OpenPNE 3 read its default there, and OpenPNE 4 keeps its own (or OpenPNE 3's, where the two differ — the message says which). |
+| `W-REGISTRATION-UNREADABLE` | `enable_registration` or the invite mode holds a value OpenPNE 3's settings pages never write, or the mail-address login (`opAuthMailAddressPlugin`) was switched off so its invite mode is not the one the site used. Registration starts at the narrower reading (*Registration closed* or *Admin invite only*); check it on *Settings → Registration settings*. |
 | `W-MAIL-BROKEN` / `W-MAIL-DEGRADED` | A mail template that does not render: broken means the mail cannot be sent until the template is fixed; degraded means it sends with the failing reference as empty text. An admin customised it into something OpenPNE 4 cannot render, or it links through an OpenPNE 3 address that no longer exists. |
 | `W-MAIL-INERT-LOCALE` | A mail translation in a locale OpenPNE 4 never reads. It migrates but is never sent: OpenPNE 4 sends each recipient `ja` or `en`. |
 | `W-ACTIVITY-DEEP-REPLY` / `W-ACTIVITY-UNRESOLVABLE-REPLY` | Timeline replies answering another reply, or nested deeper than 4. OpenPNE 4 threads are one level deep. A reply to a reply is attached to the thread's first post (where OpenPNE 3 showed it too); one nested deeper than 4 is not migrated — point its `in_reply_to_activity_id` at the first post in the source to carry it. |
@@ -413,10 +414,18 @@ change from a problem when you go through it.
   (the brand color with the site name's initial); choose it, or upload your own, on the Branding
   page.
 - **Site settings** — an `sns_config` value is copied only where this version has a matching
-  setting, and **the security settings are never copied**: CAPTCHA starts on and registration starts
-  invite-only whatever the OpenPNE 3 site had, so set them yourself before the cutover
-  (*Settings → Registration settings*). The dry-run report lists what the settings step copies. Values with no
-  counterpart are dropped; for example the PC / mobile split (`enable_pc`, `enable_mobile`), the
+  setting. Who may register (*Settings → Registration settings*) follows `enable_registration` and the
+  mail-address login's invite mode (`op_auth_MailAddress_plugin_invite_mode`): a site with
+  registration suspended or mobile-only is *Registration closed*; otherwise "invitations not allowed"
+  is *Admin invite only*, "members may invite" (or no row) *Invite only*, and "registration without
+  an invitation" *Anyone can register*. Where the database shows the mail-address login was off (the
+  `plugin` row or its PC setting), the site starts at *Admin invite only* with a warning; if you
+  switched it off only in `data/config/plugin.yml`, check the mode the dry run reports against
+  the registration you had. CAPTCHA starts on whatever the OpenPNE 3 site had. A site whose
+  upgrade completed under an earlier release keeps the registration setting it had then: check it
+  there. The dry-run report lists what
+  the settings step copies. Values with no counterpart are dropped; for example the PC / mobile
+  split (`enable_pc`, `enable_mobile`), the
   feature-phone options (`is_check_mobile_ip`, `retrieve_uid`), the OpenID / external-connection /
   JSON API options (including the diary API limits `op_diary_plugin_diary_api_limit` and
   `op_diary_plugin_diary_comment_api_limit`), the Google Maps options, `daily_news_day`, the

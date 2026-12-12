@@ -102,10 +102,9 @@ class SnsSettingServiceTest extends TestCase
 
     public function test_registration_mode_has_no_single_op3_source_column(): void
     {
-        // It is composed from OpenPNE 3's invite_mode + enable_registration, so no 1:1 column maps to
-        // it — guard against a regression that wires it to enable_registration alone.
+        // A post-walk pass composes it from two rows; a 1:1 copy of either would bypass that mapping.
         $this->assertNull(SnsSettingKey::RegistrationMode->op3SourceName());
         $this->assertNull(SnsSettingKey::fromOp3SourceName('enable_registration'));
-        $this->assertNull(SnsSettingKey::fromOp3SourceName('invite_mode'));
+        $this->assertNull(SnsSettingKey::fromOp3SourceName('op_auth_MailAddress_plugin_invite_mode'));
     }
 }
