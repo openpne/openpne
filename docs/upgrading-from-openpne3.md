@@ -514,7 +514,8 @@ change from a problem when you go through it.
   the timelines of communities already deleted, are not carried (the dry run counts them).
 - **Sub-admins** — a community's sub-admins can delete anyone's topic, event or comment in their
   group, which OpenPNE 3 left to the admin alone. Editing another member's topic or event is still
-  the admin's.
+  the admin's. When a community's admin leaves the site, the member who takes over is no longer
+  replaced by an admin hand-over that the leaving admin had asked for; that request is withdrawn.
 - **Messages** — every OpenPNE 3 message arrives in the inbox with its subject and body, each
   recipient keeping their own read and trash state: personal messages, community messages (a letter
   to a community's members), and the letters a member wrote with a friend request, a join request,

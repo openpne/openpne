@@ -51,10 +51,14 @@ successor did not ask for it, and accepting it would demote them. OpenPNE 3 kept
 old admin's note (`pending_admin_note`) is cleared whenever an admin leaves, so a note is only ever
 shown under the admin who wrote it.
 
-One edge is accepted rather than closed: a post's delete (a talk message, a topic, an event or a
-board comment) checks the deleter's role once, before it takes any lock, so a demotion or transfer
-that commits in between counts as coming after the delete; the harm equals a delete done a moment
-before it.
+These edges are accepted rather than closed:
+
+- An admin who withdraws while another admin remains leaves the pending transfer in place, and an
+  accept then demotes every remaining admin. No action makes a second admin; only OpenPNE 3 data
+  that held two `admin` positions arrives that way.
+- A post's delete (a talk message, a topic, an event or a board comment) checks the deleter's role
+  once, before it takes any lock, so a demotion or transfer that commits in between counts as coming
+  after the delete; the harm equals a delete done a moment before it.
 
 Being the nominee is state, not a role, so accept and reject carry no policy ability and the
 action's `NoTransferPending` check is authoritative. `AppointSubAdmin` refuses a nominee target, as

@@ -477,12 +477,16 @@ class WithdrawMemberTest extends TestCase
             'group_id' => $group->getKey(),
             'role' => GroupRole::Admin,
         ]);
+        $nominee = GroupMember::factory()->create(['group_id' => $group->getKey(), 'role' => GroupRole::Member]);
+        $group->forceFill(['pending_admin_member_id' => $nominee->member_id, 'pending_admin_note' => 'from the leaving admin'])->save();
 
         $this->withdraw($leaving);
 
         $this->assertModelExists($group);
         $other->refresh();
         $this->assertSame(GroupRole::Admin, $other->role); // unchanged
+        $this->assertSame($nominee->member_id, $group->fresh()->pending_admin_member_id);
+        $this->assertNull($group->fresh()->pending_admin_note);
     }
 
     public function test_an_admin_withdrawing_clears_their_transfer_so_it_cannot_demote_the_successor(): void
