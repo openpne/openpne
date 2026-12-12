@@ -40,6 +40,7 @@
                     <x-user-text :value="$diary->body" :format="$diary->format" />
                     <x-link-card :record="$diary" />
                 </div>
+                <x-classic.reactions :item="$diary" :chips="$diaryReactions" :vocabulary="$reactionVocabulary" route="diary.reactions" :params="$diary" />
             </dd>
         </dl>
 
@@ -109,6 +110,7 @@
                             <p class="text"><x-user-text :value="$comment->body" /></p>
                             <x-link-card :record="$comment" />
                         </div>
+                        <x-classic.reactions :item="$comment" :chips="$commentReactions[$comment->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="diary.comment.reactions" :params="$comment" />
                     </dd>
                 </dl>
             @endforeach
@@ -144,6 +146,10 @@
         </form>
     </x-classic.parts>
     @endauth
+
+    @if ($reactionVocabulary !== [])
+        @include('reactions._classic-scripts')
+    @endif
 
     {{-- Back to the author's diary list. --}}
     <x-classic.parts id="lineLinkToDiaryMemberList" name="line">

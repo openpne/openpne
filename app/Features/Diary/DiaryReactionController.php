@@ -7,12 +7,15 @@ use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\Queries\Reactors;
+use App\Features\Reactions\ReactionResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Reactions\StoreReactionRequest;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 /**
  * A comment is gated at its diary, as commenting is. The gate runs before the emoji is validated,
@@ -20,57 +23,57 @@ use Illuminate\Http\Request;
  */
 class DiaryReactionController extends Controller
 {
-    public function store(Request $request, Diary $diary, AddReaction $action, ReactionAggregates $reactions): JsonResponse
+    public function store(Request $request, Diary $diary, AddReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
     {
         return $this->add($request, $diary, $diary, $action, $reactions);
     }
 
-    public function delete(Request $request, Diary $diary, RemoveReaction $action, ReactionAggregates $reactions): JsonResponse
+    public function delete(Request $request, Diary $diary, RemoveReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
     {
         return $this->remove($request, $diary, $diary, $action, $reactions);
     }
 
-    public function index(Diary $diary, Reactors $reactors): JsonResponse
+    public function index(Request $request, Diary $diary, Reactors $reactors): JsonResponse|Response
     {
         $this->authorizeDiary($diary);
 
-        return response()->json(['groups' => $reactors($diary)]);
+        return ReactionResponse::reactors($request, $reactors($diary));
     }
 
-    public function storeComment(Request $request, DiaryComment $comment, AddReaction $action, ReactionAggregates $reactions): JsonResponse
+    public function storeComment(Request $request, DiaryComment $comment, AddReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
     {
         return $this->add($request, $comment->diary, $comment, $action, $reactions);
     }
 
-    public function deleteComment(Request $request, DiaryComment $comment, RemoveReaction $action, ReactionAggregates $reactions): JsonResponse
+    public function deleteComment(Request $request, DiaryComment $comment, RemoveReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
     {
         return $this->remove($request, $comment->diary, $comment, $action, $reactions);
     }
 
-    public function indexComment(DiaryComment $comment, Reactors $reactors): JsonResponse
+    public function indexComment(Request $request, DiaryComment $comment, Reactors $reactors): JsonResponse|Response
     {
         $this->authorizeDiary($comment->diary);
 
-        return response()->json(['groups' => $reactors($comment)]);
+        return ReactionResponse::reactors($request, $reactors($comment));
     }
 
-    private function add(Request $request, ?Diary $diary, Diary|DiaryComment $reactable, AddReaction $action, ReactionAggregates $reactions): JsonResponse
+    private function add(Request $request, ?Diary $diary, Diary|DiaryComment $reactable, AddReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
     {
-        $this->authorizeDiary($diary);
-        $emoji = (string) $request->validate((new StoreReactionRequest)->rules())['emoji'];
+        $back = $this->authorizeDiary($diary);
+        $emoji = ReactionResponse::emoji($request, (new StoreReactionRequest)->rules(), $reactable, $back);
 
-        return $this->answer(fn () => $action($this->viewer(), $reactable, $emoji, new DiaryReactionSurface), $reactable, $reactions);
+        return $this->answer($request, fn () => $action($this->viewer(), $reactable, $emoji, new DiaryReactionSurface), $reactable, $reactions, $back);
     }
 
-    private function remove(Request $request, ?Diary $diary, Diary|DiaryComment $reactable, RemoveReaction $action, ReactionAggregates $reactions): JsonResponse
+    private function remove(Request $request, ?Diary $diary, Diary|DiaryComment $reactable, RemoveReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
     {
-        $this->authorizeDiary($diary);
-        $emoji = (string) $request->validate(StoreReactionRequest::removeRules())['emoji'];
+        $back = $this->authorizeDiary($diary);
+        $emoji = ReactionResponse::emoji($request, StoreReactionRequest::removeRules(), $reactable, $back);
 
-        return $this->answer(fn () => $action($this->viewer(), $reactable, $emoji, new DiaryReactionSurface), $reactable, $reactions);
+        return $this->answer($request, fn () => $action($this->viewer(), $reactable, $emoji, new DiaryReactionSurface), $reactable, $reactions, $back);
     }
 
-    private function answer(callable $write, Diary|DiaryComment $reactable, ReactionAggregates $reactions): JsonResponse
+    private function answer(Request $request, callable $write, Diary|DiaryComment $reactable, ReactionAggregates $reactions, string $back): JsonResponse|RedirectResponse
     {
         try {
             $write();
@@ -78,12 +81,17 @@ class DiaryReactionController extends Controller
             abort(404);
         }
 
-        return response()->json(['reactions' => $reactions->of($this->viewer(), $reactable)]);
+        return ReactionResponse::written($request, $reactable, fn () => $reactions->of($this->viewer(), $reactable), $back);
     }
 
-    /** Null is a comment whose diary went between the route binding and this read: gone, so not found. */
-    private function authorizeDiary(?Diary $diary): void
+    /**
+     * Null is a comment whose diary went between the route binding and this read: gone, so not found.
+     * Answers the diary's screen, where a page answer goes when the Referer cannot be used.
+     */
+    private function authorizeDiary(?Diary $diary): string
     {
         abort_unless($diary !== null && DiaryAccess::canView($this->viewer(), $diary), 404);
+
+        return route('diary.show', $diary);
     }
 }
