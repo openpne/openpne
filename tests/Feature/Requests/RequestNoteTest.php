@@ -303,18 +303,16 @@ class RequestNoteTest extends TestCase
         $this->assertSame('still here', $group->fresh()->pending_admin_note);
     }
 
-    public function test_an_admin_leaving_takes_their_note_but_not_the_nomination(): void
+    public function test_an_admin_leaving_takes_their_note_with_the_nomination(): void
     {
         Member::factory()->create(); // the primary member, who cannot withdraw
-        // The member who joined first succeeds the admin, so the nominee stays a plain member under someone new.
         [$group, $admin, $successor, $nominee] = $this->groupWith([GroupRole::Admin, GroupRole::Member, GroupRole::Member]);
         app(RequestAdminTransfer::class)($admin, $group, $nominee, 'from the old admin');
-        app(BlockMember::class)($nominee, $admin);
 
         app(WithdrawMember::class)($admin);
 
         $fresh = $group->fresh();
-        $this->assertSame($nominee->getKey(), $fresh->pending_admin_member_id);
+        $this->assertNull($fresh->pending_admin_member_id);
         $this->assertNull($fresh->pending_admin_note);
         $this->assertSame(GroupRole::Admin, GroupMembership::roleOf($group, $successor));
         $this->actingAs($nominee)->get("/groups/{$group->getKey()}")->assertOk()->assertDontSee('from the old admin');

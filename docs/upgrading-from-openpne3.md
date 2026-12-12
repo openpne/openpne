@@ -515,15 +515,20 @@ change from a problem when you go through it.
 - **Sub-admins** — a community's sub-admins can delete anyone's topic, event or comment in their
   group, which OpenPNE 3 left to the admin alone. Editing another member's topic or event is still
   the admin's.
+- **Admin hand-over** — when a community's only admin leaves the site, the longest-standing member
+  takes over (OpenPNE 3 preferred a sub-admin), and any pending hand-over is cancelled rather than
+  left to replace that member. A hand-over request still pending in OpenPNE 3 is carried as it is,
+  even one the current admin did not make, until it is answered, withdrawn, or the community's only
+  admin leaves.
 - **Messages** — every OpenPNE 3 message arrives in the inbox with its subject and body, each
   recipient keeping their own read and trash state: personal messages, community messages (a letter
   to a community's members), and the letters a member wrote with a friend request, a join request,
   an admin hand-over or sub-admin nomination, or a community or event invitation. The request and
   invitation letters arrive as their stored subject and the note the member typed: the accept button
   and the frame OpenPNE 3 drew around them naming the community or event are not carried, what they
-  asked for was settled in OpenPNE 3, and a nomination or community invitation still open there has
-  to be made again. A letter of a type some other plugin defined arrives the same way, as its stored
-  text. A letter sent to many
+  asked for was settled in OpenPNE 3, and a sub-admin nomination or community invitation still open
+  there has to be made again. A letter of a type some other plugin defined arrives the same way, as
+  its stored text. A letter sent to many
   stays one letter with many recipients: in the Modern surface the sender sees it once per recipient
   (as OpenPNE 3's phone view did), deleting it from one of those conversations removes it from all
   of them, and the "<community> 参加者" line OpenPNE 3 showed in place of the names is not carried.
