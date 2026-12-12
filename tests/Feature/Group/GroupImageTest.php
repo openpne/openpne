@@ -14,8 +14,6 @@ use App\Models\File;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\Member;
-use App\Services\SnsSettingService;
-use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -150,12 +148,6 @@ class GroupImageTest extends TestCase
         $this->actingAs($admin)->get(route('group.edit', ['id' => $group->getKey()]))
             ->assertOk()
             ->assertSee('name="remove_image"', escape: false)
-            ->assertDontSee(__('An image can be up to :size.', ['size' => UploadLimit::label()]));
-
-        // The cap is stated only when the browser does not shrink an over-cap picture to fit it.
-        DB::table('sns_settings')->updateOrInsert(['key' => SnsSettingKey::ImageUploadBrowserShrink->value], ['value' => '0']);
-        app(SnsSettingService::class)->clearCache();
-        $this->actingAs($admin)->get(route('group.edit', ['id' => $group->getKey()]))
             ->assertSee(__('An image can be up to :size.', ['size' => UploadLimit::label()]));
     }
 

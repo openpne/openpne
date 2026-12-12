@@ -614,7 +614,7 @@ class ClassicTalkScreenTest extends TalkTestCase
 
     public function test_the_compose_box_carries_the_file_cap_for_its_script(): void
     {
-        config(['openpne.files.max_upload_kilobytes' => 3072, 'openpne.images.max_upload_kilobytes' => 1536]);
+        config(['openpne.files.max_upload_kilobytes' => 3072]);
         $group = $this->group();
 
         $this->actingAs($this->memberOf($group))->get($this->talk($group))

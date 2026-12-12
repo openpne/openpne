@@ -300,6 +300,6 @@ class DirectMessageComposeTest extends TestCase
 
         $this->actingAs($viewer)->get(route('message.compose', ['id' => $recipient->getKey()]))
             ->assertOk()
-            ->assertSee(__('A file can be up to :size.', ['size' => '3 MB']));
+            ->assertSee(__('A file can be up to :size, and a picture up to :image_size.', ['size' => '3 MB', 'image_size' => '5 MB']));
     }
 }

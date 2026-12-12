@@ -274,10 +274,9 @@ class AiAccountClassicTest extends TestCase
         $this->assertNull(Member::find($aiAccount->getKey()));
     }
 
-    public function test_the_picture_field_states_the_cap_when_pictures_are_not_shrunk(): void
+    public function test_the_picture_field_states_the_cap(): void
     {
         config(['openpne.images.max_upload_kilobytes' => 1536]);
-        $this->setSnsSetting(SnsSettingKey::ImageUploadBrowserShrink, false);
         $owner = Member::factory()->create(['locale' => 'ja']);
         $aiAccount = Member::factory()->aiAccount($owner)->create();
 
