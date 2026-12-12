@@ -4,9 +4,12 @@ namespace App\Filament\Resources\Groups\Tables;
 
 use App\Features\Group\Actions\AddAllMembers;
 use App\Features\Group\Actions\DeleteGroup;
+use App\Features\Group\GroupRole;
 use App\Features\Group\JoinPolicy;
 use App\Filament\Support\CollatedSearch;
+use App\Filament\Support\IdSearch;
 use App\Models\Group;
+use App\Models\GroupMember;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -14,6 +17,7 @@ use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,10 +27,11 @@ class GroupsTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('category'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['category', 'managers.member:id,name']))
             ->columns([
                 TextColumn::make('id')
                     ->label('ID')
+                    ->searchable(query: IdSearch::exact())
                     ->sortable(),
 
                 TextColumn::make('name')
@@ -36,6 +41,21 @@ class GroupsTable
 
                 TextColumn::make('category.name')
                     ->label(__('Category'))
+                    ->default('-'),
+
+                TextColumn::make('admin')
+                    ->label(__('Admin'))
+                    ->getStateUsing(fn (Group $record): ?string => $record->managers->firstWhere('role', GroupRole::Admin)?->member?->name)
+                    ->default('-'),
+
+                TextColumn::make('sub_admins')
+                    ->label(__('Sub-admin'))
+                    ->getStateUsing(fn (Group $record): array => $record->managers
+                        ->where('role', GroupRole::SubAdmin)
+                        ->map(fn (GroupMember $m): ?string => $m->member?->name)
+                        ->filter()
+                        ->values()
+                        ->all())
                     ->default('-'),
 
                 TextColumn::make('members_count')
@@ -59,6 +79,10 @@ class GroupsTable
                     ->sortable(),
             ])
             ->filters([
+                SelectFilter::make('group_category_id')
+                    ->label(__('Category'))
+                    ->relationship('category', 'name', fn (Builder $query): Builder => $query->orderBy('sort_order')->orderBy('name')->orderBy('id')),
+
                 TernaryFilter::make('is_default')
                     ->label(__('Default')),
             ])

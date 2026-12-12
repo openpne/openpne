@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Diaries\Tables;
 
 use App\Features\Diary\Actions\DeleteDiary;
 use App\Filament\Support\CollatedSearch;
+use App\Filament\Support\IdSearch;
 use App\Models\Diary;
 use App\Support\Database\SearchCollation;
 use App\Support\Visibility;
@@ -22,11 +23,13 @@ class DiariesTable
             ->columns([
                 TextColumn::make('id')
                     ->label('ID')
+                    ->searchable(query: IdSearch::exact())
                     ->sortable(),
 
                 TextColumn::make('title')
                     ->label(__('Title'))
-                    ->searchable(query: CollatedSearch::on('title'))
+                    // The body is searched through this column rather than shown as one of its own.
+                    ->searchable(query: fn (Builder $query, string $search): Builder => CollatedSearch::apply(CollatedSearch::apply($query, 'title', $search), 'body', $search, 'or'))
                     ->limit(40),
 
                 TextColumn::make('member.name')

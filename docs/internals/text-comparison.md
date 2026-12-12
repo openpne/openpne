@@ -84,9 +84,9 @@ accepts. The term is never shortened, so the results always answer what was type
 Filament's own search SQL compares through the column's collation, and told to fold case it lowers
 the column in SQL and the term in PHP, which disagree for some letters (`İstanbul`, `ΟΣ`) so that a
 name would not find itself. Filament also requires every word of the term, each in any column. The
-panel does not use its SQL: each searchable table column passes
-`searchable(query: CollatedSearch::on(...))`, and each globally searchable resource uses
-`CollatedGlobalSearch`.
+panel does not use its SQL: each searchable text column passes a `searchable(query:)` built on
+`CollatedSearch`, an ID column matches whole numbers exactly (`IdSearch`), and each globally
+searchable resource uses `CollatedGlobalSearch`.
 
 ### Guards
 

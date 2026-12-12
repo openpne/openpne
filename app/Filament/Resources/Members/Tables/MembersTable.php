@@ -14,6 +14,7 @@ use App\Features\Member\Actions\WithdrawMember;
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Support\CollatedSearch;
 use App\Filament\Support\FreshAdminEntry;
+use App\Filament\Support\IdSearch;
 use App\Models\Member;
 use App\Support\Database\SearchCollation;
 use Filament\Actions\Action;
@@ -38,6 +39,7 @@ class MembersTable
             ->columns([
                 TextColumn::make('id')
                     ->label('ID')
+                    ->searchable(query: IdSearch::exact())
                     ->sortable(),
 
                 TextColumn::make('name')
