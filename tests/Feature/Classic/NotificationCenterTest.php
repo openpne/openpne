@@ -105,8 +105,7 @@ class NotificationCenterTest extends TestCase
         $viewer = Member::factory()->create();
         $actor = Member::factory()->create();
         $moment = now();
-        // The lexically smallest id in the tie, and the only message kind: if it survives the
-        // window, nc_icon1 appears and this fails.
+        // The lexically smallest id in the tie, so the window has to evict this one and no other.
         $viewer->notifications()->create([
             'id' => '00000000-0000-0000-0000-000000000000',
             'type' => DirectMessageReceivedNotification::class,

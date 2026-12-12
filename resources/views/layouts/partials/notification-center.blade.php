@@ -47,7 +47,7 @@
             <div class="notificationCenterFooter"><a href="{{ route('notifications.index') }}">{{ __('View all notifications') }}</a></div>
         </div>
         {{-- A badge is absent at zero, as OpenPNE 3's was. It counts past the panel's 20 rows, so it
-             clamps at 99+ (as the Modern bell does) to stay within the two digits the skin sizes it for. --}}
+             clamps at 99+ as the Modern bell does. --}}
         @foreach (\App\Features\Notifications\NotificationCenterCategory::cases() as $ncCategory)
             @php($ncCount = $ncCounts[$ncCategory->value] ?? 0)
             @if ($ncCount > 0)

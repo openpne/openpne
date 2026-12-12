@@ -143,11 +143,12 @@ instead, fetching the rows on first open as OpenPNE 3 did. The two inline `%frie
 who they are about from the member's own notification row rather than from the request body, and
 follow the request's own state, so marking the panel read never retracts a decision still owed.
 
-The badges count the rows that panel lists
-([`NotificationCenterCounts`](../../app/Features/Notifications/NotificationCenterCounts.php)).
-Deliberately not the layer-1 counts behind the home cautions: a badge heading a panel has to count
-what is in it, or opting a kind out of the web channel leaves a badge standing over an empty list and the third
-badge re-counts the first two.
+The badges count every unread row the feed shows
+([`NotificationCenterCounts`](../../app/Features/Notifications/NotificationCenterCounts.php)), so they
+agree with the Modern bell; the panel lists only the newest 20, so it ends with a link to the feed,
+where the rest and mark-all-read are. Deliberately not the layer-1 counts behind the home cautions:
+opting a kind out of the web channel would leave a badge standing over rows the feed hides, and the
+third badge would re-count the first two.
 The cautions keep asking layer 1 and the two are not reconciled — OpenPNE 3's diverged the same way.
 The home cautions are OpenPNE 3's `information` parts customizations on `member/homeSuccess`,
 [one box holding the set](../../resources/views/home/partials/cautions.blade.php) in the order

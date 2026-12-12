@@ -7,10 +7,7 @@ namespace App\Features\Notifications;
 use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
 use App\Notifications\Friend\FriendRequestedNotification;
 
-/**
- * OpenPNE 3's three compartments in badge order; everything the center shows is classified here and
- * nowhere else, so a badge can never count an event its panel does not list.
- */
+/** OpenPNE 3's three compartments in badge order; the panel's rows and the badges are both classified here. */
 enum NotificationCenterCategory: string
 {
     case DirectMessage = 'direct_message';

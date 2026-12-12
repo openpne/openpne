@@ -11,7 +11,6 @@ use App\Captcha\ConfigurableCaptcha;
 use App\Database\SQLiteConnection;
 use App\Features\GroupTalk\GroupTalkNotifyDefault;
 use App\Features\Home\UnreadCounts;
-use App\Features\Notifications\NotificationCenterWindow;
 use App\Files\FileOwners;
 use App\Files\SniffedType;
 use App\Http\Middleware\PrefixSessionCookie;
@@ -116,10 +115,6 @@ class AppServiceProvider extends ServiceProvider
 
         // Request-scoped so the shell's nav badges and the dashboard notices reuse one set of counts.
         $this->app->scoped(UnreadCounts::class);
-
-        // Likewise for the Classic header sprite's window: read once per request, however many
-        // surfaces in that request ask (see NotificationCenterWindow).
-        $this->app->scoped(NotificationCenterWindow::class);
 
         // Scoped, not singleton: a queue worker outlives its jobs, and a job's re-read of this setting
         // must see an operator's switch-off rather than what the worker booted with.
