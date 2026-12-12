@@ -38,6 +38,8 @@ class ClassicTalkReactionsTest extends TalkReactionTestCase
         $page = HTMLDocument::createFromString($html, LIBXML_NOERROR);
 
         $box = $this->box($page, $reacted);
+        // Where OpenPNE 3's patch put div.like, so a site's CSS for it still matches.
+        $this->assertSame('timeline-post-control', $box->parentElement->getAttribute('class'));
         $base = "/groups/{$group->getKey()}/talk/messages/{$reacted->getKey()}/reactions";
         $this->assertSame([
             [$this->emoji(1), '1', 'true', "{$base}/delete"],

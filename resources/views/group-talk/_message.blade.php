@@ -49,7 +49,7 @@
                 @if ($permissions->canPost) | @endif<a class="timeline-post-delete-confirm-link" href="{{ route('group.talk.delete.show', ['group' => $message->group_id, 'message' => $message]) }}" data-dialog="timeline-post-delete-confirm-{{ $message->getKey() }}">{{ __('Delete') }}</a>
             @endif
             @if ($permissions->canPost || $canDelete) | @endif<a href="{{ route('group.talk.show', ['group' => $message->group_id, 'm' => $message->getKey()]) }}#timeline-{{ $message->getKey() }}"><x-timeline-timestamp :date="$message->created_at" /></a>
+            <x-classic.reactions :item="$message" :chips="$talkReactions[$message->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="group.talk.reactions" :params="['group' => $message->group_id, 'message' => $message->getKey()]" :can-react="$permissions->canPost" :can-list="true" />
         </div>
-        <x-classic.reactions :item="$message" :chips="$talkReactions[$message->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="group.talk.reactions" :params="['group' => $message->group_id, 'message' => $message->getKey()]" :can-react="$permissions->canPost" :can-list="true" />
     </div>
 </div>
