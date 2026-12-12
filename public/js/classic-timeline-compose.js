@@ -85,12 +85,15 @@
       });
     }
     fileInput.addEventListener('change', function () {
-      var file = fileInput.files && fileInput.files[0];
+      var names = Array.prototype.map.call(fileInput.files || [], function (file) {
+        return file.name;
+      });
       if (fileName) {
-        fileName.textContent = file ? file.name : '';
+        fileName.textContent = (names.length > 1 ? '(' + names.length + ') ' : '') + names.join(', ');
+        fileName.title = names.join(', ');
       }
       if (photoRemove) {
-        photoRemove.style.display = file ? 'inline' : 'none';
+        photoRemove.style.display = names.length > 0 ? 'inline' : 'none';
       }
       sync();
     });
@@ -99,6 +102,7 @@
         fileInput.value = '';
         if (fileName) {
           fileName.textContent = '';
+          fileName.title = '';
         }
         photoRemove.style.display = 'none';
         sync();
