@@ -256,4 +256,20 @@ class ProfileResourceTest extends TestCase
             ->assertCanNotSeeTableRecords([$option])
             ->assertTableActionDoesNotExist('create');
     }
+
+    public function test_a_length_bound_longer_than_its_column_is_an_error(): void
+    {
+        Livewire::test(CreateProfile::class)
+            ->fillForm([
+                '_creation_mode' => 'custom',
+                'name' => 'fav_color',
+                'form_type' => 'input',
+                'caption_ja' => '好きな色',
+                'caption_en' => 'Favorite color',
+                'default_visibility' => Visibility::Friends->value,
+                'value_min' => '5'.str_repeat(' ', 40),
+            ])
+            ->call('create')
+            ->assertHasFormErrors(['value_min']);
+    }
 }

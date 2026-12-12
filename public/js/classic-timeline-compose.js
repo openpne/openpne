@@ -36,10 +36,20 @@
     return body !== '' || (allowImageOnly && hasFile);
   }
 
+  // Refuses only what the server refuses whatever the file turns out to be (it sniffs the type): over
+  // both caps, and neither typed as a picture nor typeless, which image-shrink-classic may yet shrink.
+  function oversized(files, maxBytes) {
+    return Array.prototype.some.call(files, function (file) {
+      var type = String(file.type).toLowerCase();
+
+      return file.size > maxBytes && type !== '' && type.indexOf('image/') !== 0;
+    });
+  }
+
   // `node --test` evaluates this file with a `module` in scope and takes the pure half alone —
   // here, so the inline reply layer's copy of this rule can be pinned against it.
   if (typeof module !== 'undefined') {
-    module.exports = { bodyLength: bodyLength, limits: limits, canSubmit: canSubmit };
+    module.exports = { bodyLength: bodyLength, limits: limits, canSubmit: canSubmit, oversized: oversized };
 
     return;
   }
@@ -58,6 +68,8 @@
       return false;
     }
     var rules = limits(form);
+    var maxBytes = parseInt(form.getAttribute('data-upload-max-bytes') || '', 10);
+    var tooLarge = form.getAttribute('data-upload-too-large') || '';
 
     function hasFile() {
       return !!(fileInput.files && fileInput.files.length > 0);
@@ -85,6 +97,20 @@
       });
     }
     fileInput.addEventListener('change', function () {
+      var uploadError = form.querySelector('#timeline-upload-error');
+      if (maxBytes > 0 && oversized(fileInput.files || [], maxBytes)) {
+        fileInput.value = '';
+        if (!uploadError) {
+          uploadError = document.createElement('div');
+          uploadError.id = 'timeline-upload-error';
+          area.parentNode.insertBefore(uploadError, area);
+        }
+        uploadError.setAttribute('role', 'alert');
+        uploadError.textContent = tooLarge;
+        uploadError.style.display = 'block';
+      } else if (uploadError) {
+        uploadError.style.display = 'none';
+      }
       var names = Array.prototype.map.call(fileInput.files || [], function (file) {
         return file.name;
       });

@@ -292,4 +292,14 @@ class DirectMessageComposeTest extends TestCase
                 ->assertDontSee('<ul class="default">', false);
         }
     }
+
+    public function test_compose_form_states_the_file_cap(): void
+    {
+        config(['openpne.files.max_upload_kilobytes' => 3072]);
+        [$viewer, $recipient] = Member::factory()->count(2)->create(['locale' => 'ja']);
+
+        $this->actingAs($viewer)->get(route('message.compose', ['id' => $recipient->getKey()]))
+            ->assertOk()
+            ->assertSee(__('A file can be up to :size, and a picture up to :image_size.', ['size' => '3 MB', 'image_size' => '5 MB']));
+    }
 }

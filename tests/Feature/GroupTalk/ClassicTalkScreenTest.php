@@ -386,6 +386,26 @@ class ClassicTalkScreenTest extends TalkTestCase
             ->assertSee('name="mentions[0][offset]" value="0"', false);
     }
 
+    public function test_a_malformed_images_field_is_refused_on_the_picker_and_keeps_the_draft(): void
+    {
+        $group = $this->group();
+        $member = $this->memberOf($group);
+
+        foreach (['x', ['nested' => ['a']]] as $images) {
+            $this->actingAs($member)
+                ->post(route('group.talk.store', $group), ['body' => 'kept draft', 'images' => $images])
+                ->assertRedirect($this->talk($group));
+
+            $this->actingAs($member)->get($this->talk($group))
+                ->assertOk()
+                ->assertSee('id="timeline-upload-error"', false)
+                ->assertSee('>kept draft</textarea>', false);
+        }
+
+        $this->assertDatabaseCount('group_messages', 0);
+        $this->assertDatabaseCount('files', 0);
+    }
+
     public function test_an_empty_head_page_and_a_non_member_leave_cursors_alone(): void
     {
         $group = $this->group(TopicReadAccess::Everyone);
@@ -590,5 +610,19 @@ class ClassicTalkScreenTest extends TalkTestCase
 
         $this->actingAs($member)->get(route('group.talk.legacy_compat', ['group' => $group->getKey()]))
             ->assertRedirect($this->talk($group));
+    }
+
+    public function test_the_compose_box_carries_the_larger_cap_for_its_script(): void
+    {
+        config(['openpne.files.max_upload_kilobytes' => 3072, 'openpne.images.max_upload_kilobytes' => 1536]);
+        $group = $this->group();
+
+        $this->actingAs($this->memberOf($group))->get($this->talk($group))
+            ->assertOk()
+            ->assertSee('data-upload-max-bytes="'.(3072 * 1024).'"', false);
+
+        config(['openpne.images.max_upload_kilobytes' => 4096]);
+        $this->actingAs($this->memberOf($group))->get($this->talk($group))
+            ->assertSee('data-upload-max-bytes="'.(4096 * 1024).'"', false);
     }
 }
