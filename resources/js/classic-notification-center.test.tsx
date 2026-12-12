@@ -6,7 +6,20 @@ const source = readFileSync(resolve(__dirname, '../../public/js/classic-notifica
 
 const ROWS = '<div class="push nclink">one</div><div class="push nclink">two</div>';
 
+const listeners: Array<() => void> = [];
+
+// The script adds window and document listeners each run; the next test's dispatch must not reach these.
+function track(target: Window | Document): void {
+    const add = target.addEventListener.bind(target);
+    vi.spyOn(target, 'addEventListener').mockImplementation((type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
+        add(type, listener, options);
+        listeners.push(() => target.removeEventListener(type, listener, options));
+    });
+}
+
 function mount(): HTMLAnchorElement {
+    track(window);
+    track(document);
     document.body.innerHTML = `
         <div id="notificationCenter">
             <a href="/notifications" class="ncbuttonLink" aria-expanded="false"
@@ -37,6 +50,8 @@ function restore(): void {
 const childClasses = (): string[] => [...document.getElementById('notificationCenterDetail')!.children].map((el) => el.id || el.className);
 
 afterEach(() => {
+    listeners.splice(0).forEach((remove) => remove());
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     document.body.innerHTML = '';
 });
