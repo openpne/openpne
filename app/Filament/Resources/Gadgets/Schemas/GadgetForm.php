@@ -200,9 +200,12 @@ class GadgetForm
 
         if (in_array($field->name, [OperatorContentConversion::GADGET_HTML, OperatorContentConversion::GADGET_MARKDOWN], true)) {
             $base = $field->formType === 'markdown' ? __('Markdown is available.') : null;
-            $component->helperText(fn (Get $get): ?string => $get('context') === 'home' && $get('name') === 'informationBox' && SurfaceResolver::modernAvailable()
-                ? trim($base.' '.__('The Modern home shows a notice of its own, edited under Settings > Landing page settings.'))
-                : $base);
+            $component->helperText(fn (Get $get): ?string => match (true) {
+                ! SurfaceResolver::modernAvailable() => $base,
+                $get('context') === 'home' && $get('name') === 'informationBox' => trim($base.' '.__('The Modern home shows a notice of its own, edited under Settings > Landing page settings.')),
+                $get('context') === 'login' && $get('name') === 'freeArea' => trim($base.' '.__('The Modern login screen shows a message of its own, edited under Settings > Login page settings.')),
+                default => $base,
+            });
         }
 
         if ($field->required) {
