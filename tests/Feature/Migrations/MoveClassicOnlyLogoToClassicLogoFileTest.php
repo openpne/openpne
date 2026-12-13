@@ -99,4 +99,31 @@ class MoveClassicOnlyLogoToClassicLogoFileTest extends TestCase
             $this->assertNull($this->value(SnsSettingKey::ClassicLogoFile), $mode);
         }
     }
+
+    public function test_a_logo_both_keys_share_is_left_to_the_classic_header_alone(): void
+    {
+        $this->row(SnsSettingKey::SurfaceMode, 'classic_only');
+        $this->row(SnsSettingKey::BrandLogoFile, 'logo-token');
+        $this->row(SnsSettingKey::ClassicLogoFile, 'logo-token');
+
+        $this->migration()->up();
+
+        $this->assertSame('logo-token', $this->value(SnsSettingKey::ClassicLogoFile));
+        $this->assertSame('', $this->value(SnsSettingKey::BrandLogoFile));
+    }
+
+    public function test_a_rerun_clears_the_cache_a_failed_first_run_left_stale(): void
+    {
+        $this->row(SnsSettingKey::SurfaceMode, 'classic_only');
+        $this->row(SnsSettingKey::BrandLogoFile, 'logo-token');
+        app(SnsSettingService::class)->get(SnsSettingKey::BrandLogoFile);
+        // The rows as the first run committed them, with its cache clear lost.
+        $this->row(SnsSettingKey::ClassicLogoFile, 'logo-token');
+        $this->row(SnsSettingKey::BrandLogoFile, '');
+
+        $this->migration()->up();
+
+        $this->assertSame('logo-token', app(SnsSettingService::class)->get(SnsSettingKey::ClassicLogoFile));
+        $this->assertSame('', app(SnsSettingService::class)->get(SnsSettingKey::BrandLogoFile));
+    }
 }

@@ -94,8 +94,7 @@ class SaveBrandingSettingsTest extends TestCase
 
         $this->assertSame($current->name, $this->storedValue(SnsSettingKey::BrandLogoFile));
         $this->assertNotNull(File::find($current->getKey()));
-        // Save-all: every branding key gets a row, the blank ones included.
-        $this->assertSame('', $this->storedValue(SnsSettingKey::BrandFaviconFile));
+        $this->assertDatabaseMissing('sns_settings', ['key' => SnsSettingKey::BrandFaviconFile->value]);
     }
 
     public function test_the_fallback_is_written_only_when_it_changes_the_effective_value(): void

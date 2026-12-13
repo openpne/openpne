@@ -161,4 +161,21 @@ class ThemeSettingsTest extends TestCase
         Livewire::test(ThemeSettings::class)
             ->assertFormFieldExists(SnsSettingKey::ClassicLogoFile->value, checkFieldUsing: fn (FileUpload $field): bool => $field->getMaxSize() === 123);
     }
+
+    public function test_an_uploaded_logo_replaces_the_stored_one(): void
+    {
+        $old = app(FileUploader::class)->store(UploadedFile::fake()->image('old.png', 64, 64), explicitVisibility: File::VISIBILITY_PUBLIC);
+        $this->setSnsSetting(SnsSettingKey::ClassicLogoFile, $old->name);
+
+        Livewire::test(ThemeSettings::class)
+            ->set('data.'.SnsSettingKey::ClassicLogoFile->value, UploadedFile::fake()->image('new.png', 64, 64))
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $token = (string) DB::table('sns_settings')->where('key', SnsSettingKey::ClassicLogoFile->value)->value('value');
+        $this->assertNotSame('', $token);
+        $this->assertNotSame($old->name, $token);
+        $this->assertNull(File::find($old->getKey()));
+        $this->assertSame($token, File::sole()->name);
+    }
 }

@@ -19,27 +19,25 @@ return new class extends Migration
             return;
         }
 
-        $moved = DB::transaction(function (): bool {
+        DB::transaction(function (): void {
             $rows = DB::table('sns_settings')
                 ->whereIn('key', [SnsSettingKey::BrandLogoFile->value, SnsSettingKey::ClassicLogoFile->value])
                 ->lockForUpdate()
                 ->pluck('value', 'key');
 
             $token = (string) ($rows[SnsSettingKey::BrandLogoFile->value] ?? '');
+            $classic = (string) ($rows[SnsSettingKey::ClassicLogoFile->value] ?? '');
 
-            if ($token === '' || (string) ($rows[SnsSettingKey::ClassicLogoFile->value] ?? '') !== '') {
-                return false;
+            if ($token === '' || ($classic !== '' && $classic !== $token)) {
+                return;
             }
 
-            DB::table('sns_settings')->updateOrInsert(['key' => SnsSettingKey::ClassicLogoFile->value], ['value' => $token]);
+            DB::table('sns_settings')->upsert([['key' => SnsSettingKey::ClassicLogoFile->value, 'value' => $token]], ['key'], ['value']);
             DB::table('sns_settings')->where('key', SnsSettingKey::BrandLogoFile->value)->update(['value' => '']);
-
-            return true;
         });
 
-        if ($moved) {
-            app(SnsSettingService::class)->clearCache();
-        }
+        // Unconditional, so a rerun after a failed clear still drops the cache the first run left stale.
+        app(SnsSettingService::class)->clearCache();
     }
 
     // Kept where it moved: the older code reads only brand_logo_file, so a rollback shows no Classic logo until it is set again.

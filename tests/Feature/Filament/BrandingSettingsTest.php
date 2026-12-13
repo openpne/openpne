@@ -73,18 +73,15 @@ class BrandingSettingsTest extends TestCase
         $this->assertDatabaseMissing('sns_settings', ['key' => 'brand_color']);
     }
 
-    public function test_saving_writes_every_branding_key(): void
+    public function test_a_save_without_a_new_image_writes_only_the_brand_color(): void
     {
         Livewire::test(BrandingSettings::class)
             ->call('save')
             ->assertHasNoErrors();
 
         $this->assertDatabaseHas('sns_settings', ['key' => 'brand_color', 'value' => '']);
-        $this->assertDatabaseHas('sns_settings', ['key' => 'brand_logo_file', 'value' => '']);
-        $this->assertDatabaseHas('sns_settings', ['key' => 'classic_logo_file', 'value' => '']);
-        $this->assertDatabaseHas('sns_settings', ['key' => 'brand_favicon_file', 'value' => '']);
-        // The fallback is the one key written only when it changes: the form sent its default.
-        $this->assertSame(4, DB::table('sns_settings')->count());
+        // The fallback is written only when it changes: the form sent its default.
+        $this->assertSame(1, DB::table('sns_settings')->count());
     }
 
     public function test_choosing_no_icon_is_stored_and_read_back(): void

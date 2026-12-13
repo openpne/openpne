@@ -96,43 +96,37 @@ class SaveBrandingSettings
     }
 
     /**
+     * Only the keys this save changes are read and written, so a save of another key, like the Theme
+     * page's Classic logo, never contends with this one.
+     *
      * @param  array<string, string>  $tokens
      * @return list<string> the file tokens this save superseded
      */
     private function persist(?string $brandColor, array $tokens, ?FaviconFallback $fallback): array
     {
+        if ($brandColor !== null) {
+            $this->write(SnsSettingKey::BrandColor, $brandColor);
+        }
+
+        $this->persistFallback($fallback);
+
         $superseded = [];
 
         foreach (SnsSettingKey::inGroup(SettingGroup::Branding) as $key) {
-            if ($key === SnsSettingKey::BrandFaviconFallback) {
-                $this->persistFallback($fallback);
-
+            if (! array_key_exists($key->value, $tokens)) {
                 continue;
             }
 
-            if ($key === SnsSettingKey::BrandColor) {
-                if ($brandColor === null) {
-                    continue;
-                }
+            $current = (string) DB::table('sns_settings')
+                ->where('key', $key->value)
+                ->lockForUpdate()
+                ->value('value');
 
-                $value = $brandColor;
-            } else {
-                $current = (string) DB::table('sns_settings')
-                    ->where('key', $key->value)
-                    ->lockForUpdate()
-                    ->value('value');
-
-                $value = $tokens[$key->value] ?? $current;
-
-                if ($current !== '' && $current !== $value) {
-                    $superseded[] = $current;
-                }
+            if ($current !== '' && $current !== $tokens[$key->value]) {
+                $superseded[] = $current;
             }
 
-            DB::table('sns_settings')->updateOrInsert(
-                ['key' => $key->value],
-                ['value' => $key->encode($key->coerce($value))],
-            );
+            $this->write($key, $tokens[$key->value]);
         }
 
         return $superseded;
@@ -157,7 +151,17 @@ class SaveBrandingSettings
             return;
         }
 
-        DB::table('sns_settings')->updateOrInsert(['key' => $key->value], ['value' => $key->encode($fallback)]);
+        $this->write($key, $fallback);
+    }
+
+    /** An upsert, never updateOrInsert: under MySQL REPEATABLE READ its plain existence check reads a snapshot that misses a row a concurrent save has since inserted, and the insert then fails on the duplicate key. */
+    private function write(SnsSettingKey $key, mixed $value): void
+    {
+        DB::table('sns_settings')->upsert(
+            [['key' => $key->value, 'value' => $key->encode($key->coerce($value))]],
+            ['key'],
+            ['value'],
+        );
     }
 
     /** Only this page's own ownerless public uploads are purged: a setting corrupted into pointing at a member's file must not take it down. */
