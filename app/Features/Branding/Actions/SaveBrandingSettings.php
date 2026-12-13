@@ -63,7 +63,7 @@ class SaveBrandingSettings
                 $tokens[$key] = $file->name;
             }
 
-            $superseded = DB::transaction(fn (): array => $this->persist($brandColor, $tokens, $fallback));
+            $superseded = DB::transaction(fn (): array => $this->persist($brandColor, $tokens, $fallback), attempts: 3);
         } catch (Throwable $e) {
             foreach ($stored as $file) {
                 $file->delete();
@@ -96,8 +96,8 @@ class SaveBrandingSettings
     }
 
     /**
-     * Only the keys this save changes are read and written, so a save of another key, like the Theme
-     * page's Classic logo, never contends with this one.
+     * Only the keys this save changes are read and written, so a save of other keys never meets this
+     * one on a row; a deadlock on the gap between absent rows is retried by the caller's transaction.
      *
      * @param  array<string, string>  $tokens
      * @return list<string> the file tokens this save superseded
