@@ -41,6 +41,10 @@ class BrandingSettingsTest extends TestCase
         DB::table('sns_settings')->truncate();
         app(SnsSettingService::class)->clearCache();
 
+        // The refusals asserted here are GD's: the sidecar takes an animated WebP.
+        config()->set('openpne.images.processor', 'gd');
+        $this->app->forgetInstance(ImageProcessor::class);
+
         Filament::setCurrentPanel('admin');
         $this->actingAsAdmin();
     }
