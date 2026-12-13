@@ -1,7 +1,7 @@
 @php
     $bars = $theme === null
         ? [['label' => null, 'inverse' => false, 'height' => 80]]
-        : [['label' => __('Most pages'), 'inverse' => false, 'height' => 60], ['label' => __('Another member\'s pages'), 'inverse' => true, 'height' => 60]];
+        : [['label' => __('Most pages'), 'inverse' => false, 'height' => 44], ['label' => __('Another member\'s pages'), 'inverse' => true, 'height' => 44]];
 @endphp
 <div style="display:flex;flex-direction:column;gap:.5rem" data-classic-logo-preview>
     @foreach ($bars as $bar)

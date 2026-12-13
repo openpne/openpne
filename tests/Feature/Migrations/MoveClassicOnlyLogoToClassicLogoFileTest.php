@@ -126,4 +126,16 @@ class MoveClassicOnlyLogoToClassicLogoFileTest extends TestCase
         $this->assertSame('logo-token', app(SnsSettingService::class)->get(SnsSettingKey::ClassicLogoFile));
         $this->assertSame('', app(SnsSettingService::class)->get(SnsSettingKey::BrandLogoFile));
     }
+
+    public function test_the_mode_is_read_from_the_table_not_the_settings_cache(): void
+    {
+        $this->row(SnsSettingKey::SurfaceMode, 'classic_default');
+        app(SnsSettingService::class)->get(SnsSettingKey::SurfaceMode);
+        $this->row(SnsSettingKey::SurfaceMode, 'classic_only');
+        $this->row(SnsSettingKey::BrandLogoFile, 'logo-token');
+
+        $this->migration()->up();
+
+        $this->assertSame('logo-token', $this->value(SnsSettingKey::ClassicLogoFile));
+    }
 }

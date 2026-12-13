@@ -8,11 +8,13 @@ use App\Features\Branding\Actions\SaveBrandingSettings;
 use App\Filament\Pages\ThemeSettings;
 use App\Files\FileUploader;
 use App\Files\ImageProcessingException;
+use App\Files\SniffedType;
 use App\Models\File;
 use App\Services\SnsSettingService;
 use App\Support\SnsSettingKey;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Radio;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -97,9 +99,13 @@ class ThemeSettingsTest extends TestCase
     public function test_the_preview_follows_the_theme_picked_before_saving(): void
     {
         $this->setSnsSetting(SnsSettingKey::ClassicLogoFile, 'classic-logo-token.png');
+        $this->setSnsSetting(SnsSettingKey::CustomCss, '#Header h1{}');
         $logo = route('file.public', ['file' => 'classic-logo-token.png']);
 
         $page = Livewire::test(ThemeSettings::class)
+            ->assertFormFieldExists(SnsSettingKey::ClassicTheme->value, checkFieldUsing: fn (Radio $field): bool => $field->isLive())
+            ->assertSee('sandbox=""', false)
+            ->assertSee('/cache/css/customizing.css')
             ->assertSee('opSkinBasicPlugin/css/main.css')
             ->assertSee('#Header h1{background:transparent url(&quot;'.e($logo).'&quot;)', false)
             ->assertDontSee('navbar-inverse');
@@ -160,7 +166,20 @@ class ThemeSettingsTest extends TestCase
         config()->set('openpne.images.max_upload_kilobytes', 123);
 
         Livewire::test(ThemeSettings::class)
-            ->assertFormFieldExists(SnsSettingKey::ClassicLogoFile->value, checkFieldUsing: fn (FileUpload $field): bool => $field->getMaxSize() === 123);
+            ->assertFormFieldExists(SnsSettingKey::ClassicLogoFile->value, checkFieldUsing: fn (FileUpload $field): bool => $field->getMaxSize() === 123
+                && $field->getAcceptedFileTypes() === SniffedType::withRawNames(['image/jpeg', 'image/png', 'image/gif', 'image/webp']));
+    }
+
+    public function test_a_logo_over_the_dimension_cap_is_refused(): void
+    {
+        config()->set('openpne.images.max_upload_dimension', 50);
+
+        Livewire::test(ThemeSettings::class)
+            ->set('data.'.SnsSettingKey::ClassicLogoFile->value, UploadedFile::fake()->image('big.png', 64, 64))
+            ->call('save')
+            ->assertHasErrors();
+
+        $this->assertDatabaseMissing('sns_settings', ['key' => SnsSettingKey::ClassicLogoFile->value]);
     }
 
     public function test_an_uploaded_logo_replaces_the_stored_one(): void
