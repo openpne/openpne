@@ -138,6 +138,7 @@ class GroupUpgradeSqlTest extends UpgradeSqlTestCase
         $seat(200, $id(0), 'admin');
         $seat(200, $id(1), 'admin_confirm');
         $this->seedGroup(201, 'Earlier admin', categoryId: null);
+        $seat(201, $id(2), 'sub_admin'); // older than the request, so only an admin row can be its yardstick
         $seat(201, $id(1), 'admin_confirm');
         $seat(201, $id(0), 'admin');
         // 202: no admin row, so nothing tells who made it.

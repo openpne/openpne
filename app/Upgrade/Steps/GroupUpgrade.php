@@ -134,10 +134,9 @@ class GroupUpgrade extends UpgradeStep
      */
     public static function pendingAdminRowSelector(): string
     {
-        return self::latestAdminRequest().' AND NOT '.self::requestPredatesAdmin();
+        return self::latestAdminRequest().' AND NOT ('.self::requestPredatesAdmin().')';
     }
 
-    /** SQL boolean: the latest admin_confirm row the step drops because an earlier admin made it. */
     public static function droppedAdminRequestRowSelector(): string
     {
         return self::latestAdminRequest().' AND '.self::requestPredatesAdmin();

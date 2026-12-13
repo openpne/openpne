@@ -59,8 +59,9 @@ and an admin row is written fresh whenever someone takes office (`CommunityForm`
 `CommunityMemberTable::changeAdmin`, `Member::delete`), so `GroupUpgrade` drops a request older
 than every `admin` row of its community: an admin who has since left made it, and accepting it would
 demote the successor. A community with no `admin` row keeps its request. The 3.3.1 data migration
-(`Revision35_RemovePositionColumn`) wrote both rows at once in `community_member` order, so a request
-pending since then is judged by who joined first. Rows written by an OpenPNE 2 conversion are not
+(`Revision35_RemovePositionColumn`) wrote both rows in one pass, in the order an unordered SELECT
+over `community_member` returned them (in practice by id), so a request pending since then is
+judged by who joined first, in either direction. Rows written by an OpenPNE 2 conversion are not
 known. `AdminRequestPreflight` counts the dropped requests.
 
 ## Source preflight
