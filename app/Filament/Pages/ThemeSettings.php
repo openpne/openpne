@@ -4,15 +4,23 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Features\Branding\Actions\SaveBrandingSettings;
 use App\Filament\Concerns\HiddenWhenModernOnly;
 use App\Filament\Concerns\PhoneSurfaceSubheading;
+use App\Files\FormUpload;
+use App\Files\ImageProcessingException;
+use App\Files\ImageProcessorUnavailableException;
+use App\Files\SniffedType;
+use App\Files\UploadLimit;
 use App\Services\SnsSettingService;
 use App\Support\ClassicTheme;
 use App\Support\ClassicThemes;
 use App\Support\SnsSettingKey;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
@@ -20,6 +28,8 @@ use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
@@ -68,7 +78,7 @@ class ThemeSettings extends Page
     public function form(Schema $schema): Schema
     {
         return $schema
-            ->components([$this->buildSection()])
+            ->components([$this->buildSection(), $this->logoSection()])
             ->statePath('data');
     }
 
@@ -97,6 +107,24 @@ class ThemeSettings extends Page
         $data = $this->form->getState();
         $key = SnsSettingKey::ClassicTheme;
 
+        // The logo first: a refused picture halts the save before the theme changes under it.
+        $logo = FormUpload::single($data[SnsSettingKey::ClassicLogoFile->value] ?? null);
+        $files = match (true) {
+            $logo !== null => [SnsSettingKey::ClassicLogoFile->value => $logo],
+            (bool) ($data['remove_classic_logo'] ?? false) => [SnsSettingKey::ClassicLogoFile->value => null],
+            default => [],
+        };
+
+        if ($files !== []) {
+            try {
+                app(SaveBrandingSettings::class)(null, $files);
+            } catch (ImageProcessingException|ImageProcessorUnavailableException $e) {
+                Notification::make()->danger()->title($e::userMessage())->send();
+
+                return;
+            }
+        }
+
         DB::table('sns_settings')->updateOrInsert(
             ['key' => $key->value],
             ['value' => $key->encode($key->coerce($data[$key->value] ?? ''))],
@@ -113,11 +141,14 @@ class ThemeSettings extends Page
     }
 
     /**
-     * @return array<string, string>
+     * @return array<string, mixed>
      */
     private function currentValues(): array
     {
-        return [SnsSettingKey::ClassicTheme->value => (string) app(SnsSettingService::class)->get(SnsSettingKey::ClassicTheme)];
+        return [
+            SnsSettingKey::ClassicTheme->value => (string) app(SnsSettingService::class)->get(SnsSettingKey::ClassicTheme),
+            'remove_classic_logo' => false,
+        ];
     }
 
     private function buildSection(): Section
@@ -135,7 +166,39 @@ class ThemeSettings extends Page
                         static fn (ClassicTheme $theme): string => implode(' — ', array_filter([$theme->description, $theme->author], static fn (string $part): bool => $part !== '')),
                         $themes,
                     ))
-                    ->helperText(__('The cerulean themes load a font from Google Fonts in every visitor\'s browser.')),
+                    ->helperText(__('The cerulean themes load a font from Google Fonts in every visitor\'s browser.'))
+                    ->live(),
+            ]);
+    }
+
+    /** The preview reads the unsaved theme choice and the stored logo, at render: the request that saves has already built this schema. */
+    private function logoSection(): Section
+    {
+        $key = SnsSettingKey::ClassicLogoFile;
+
+        return Section::make($key->label())
+            ->description(__('Shown in the header of the member screens: in place of the default skin\'s logo, or beside the site name under a theme. A square image is recommended.'))
+            ->schema([
+                View::make('filament.pages.classic-logo-preview')
+                    ->viewData(static fn (Get $get): array => [
+                        'theme' => ClassicThemes::find((string) $get(SnsSettingKey::ClassicTheme->value)),
+                        'logoUrl' => classic_logo_url(),
+                        'customCssUrl' => classic_custom_css_url(),
+                        'snsName' => sns_name(),
+                    ]),
+
+                FileUpload::make($key->value)
+                    ->label(__('Upload a new logo'))
+                    ->image()
+                    ->acceptedFileTypes(SniffedType::withRawNames(['image/jpeg', 'image/png', 'image/gif', 'image/webp']))
+                    ->maxSize(UploadLimit::kilobytes())
+                    ->rules(['dimensions:max_width='.UploadLimit::dimension().',max_height='.UploadLimit::dimension()])
+                    ->storeFiles(false)
+                    ->helperText(static fn (): ?string => classic_logo_url() === null ? null : __('Upload a new image to replace the current one.')),
+
+                Toggle::make('remove_classic_logo')
+                    ->label(__('Remove the current logo'))
+                    ->visible(static fn (): bool => classic_logo_url() !== null),
             ]);
     }
 }

@@ -68,6 +68,16 @@ if (! function_exists('brand_logo_url')) {
     }
 }
 
+if (! function_exists('classic_logo_url')) {
+    /** Public URL of the Classic header's logo, or null when none is set (the skin or theme keeps its own header). */
+    function classic_logo_url(): ?string
+    {
+        $token = (string) app(SnsSettingService::class)->get(SnsSettingKey::ClassicLogoFile);
+
+        return $token === '' ? null : route('file.public', ['file' => $token]);
+    }
+}
+
 if (! function_exists('brand_favicon_url')) {
     /** Public URL of the uploaded favicon, or null when none is set. */
     function brand_favicon_url(): ?string

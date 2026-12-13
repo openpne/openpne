@@ -81,9 +81,10 @@ class BrandingSettingsTest extends TestCase
 
         $this->assertDatabaseHas('sns_settings', ['key' => 'brand_color', 'value' => '']);
         $this->assertDatabaseHas('sns_settings', ['key' => 'brand_logo_file', 'value' => '']);
+        $this->assertDatabaseHas('sns_settings', ['key' => 'classic_logo_file', 'value' => '']);
         $this->assertDatabaseHas('sns_settings', ['key' => 'brand_favicon_file', 'value' => '']);
         // The fallback is the one key written only when it changes: the form sent its default.
-        $this->assertSame(3, DB::table('sns_settings')->count());
+        $this->assertSame(4, DB::table('sns_settings')->count());
     }
 
     public function test_choosing_no_icon_is_stored_and_read_back(): void
@@ -139,7 +140,7 @@ class BrandingSettingsTest extends TestCase
 
         Livewire::test(BrandingSettings::class)
             ->assertSee('モダンの会員画面')
-            ->assertSee('クラシックのヘッダーにも出ます')
+            ->assertSee('クラシックのヘッダーのロゴは「デザイン（クラシック）」＞「テーマ」で設定します')
             ->assertSee('クラシック・モダン両方');
     }
 
@@ -155,29 +156,41 @@ class BrandingSettingsTest extends TestCase
             ->assertDontSee('モダン');
     }
 
-    public function test_under_classic_only_the_logo_names_the_header_and_the_color_copy_names_the_icon(): void
+    public function test_under_classic_only_the_logo_is_absent_and_the_color_copy_names_the_icon(): void
     {
         $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ClassicOnly);
 
         Livewire::test(BrandingSettings::class)
-            ->assertFormFieldVisible(SnsSettingKey::BrandLogoFile->value)
-            ->assertSee('会員画面のヘッダーに表示されます')
+            ->assertFormFieldHidden(SnsSettingKey::BrandLogoFile->value)
             ->assertSee('自動生成のサイトアイコン')
             ->assertDontSee('クラシック')
             ->assertDontSee('モダン');
     }
 
-    public function test_the_logo_can_be_removed_under_classic_only(): void
+    public function test_saving_under_classic_only_keeps_a_stored_logo(): void
     {
         $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ClassicOnly);
-        $this->setSnsSetting(SnsSettingKey::BrandLogoFile, 'old-logo-token');
+        $this->setSnsSetting(SnsSettingKey::BrandLogoFile, 'kept-logo-token');
+
+        // The hidden remove switch set anyway: a hidden section's state must not reach the save.
+        Livewire::test(BrandingSettings::class)
+            ->fillForm([SnsSettingKey::BrandColor->value => '#2563eb', 'remove_brand_logo' => true])
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('sns_settings', ['key' => SnsSettingKey::BrandLogoFile->value, 'value' => 'kept-logo-token']);
+    }
+
+    public function test_saving_keeps_the_classic_logo(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::ClassicLogoFile, 'classic-logo-token');
 
         Livewire::test(BrandingSettings::class)
             ->fillForm(['remove_brand_logo' => true])
             ->call('save')
             ->assertHasNoErrors();
 
-        $this->assertDatabaseHas('sns_settings', ['key' => SnsSettingKey::BrandLogoFile->value, 'value' => '']);
+        $this->assertDatabaseHas('sns_settings', ['key' => SnsSettingKey::ClassicLogoFile->value, 'value' => 'classic-logo-token']);
     }
 
     public function test_the_upload_fields_follow_the_configured_cap(): void

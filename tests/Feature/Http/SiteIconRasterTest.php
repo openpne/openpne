@@ -157,6 +157,16 @@ class SiteIconRasterTest extends TestCase
         Storage::disk('image_cache')->assertMissing('_site-icon/'.app(GeneratedIcon::class)->version().'/complete');
     }
 
+    public function test_a_save_that_leaves_the_brand_color_alone_keeps_the_raster(): void
+    {
+        $this->send()->assertNoContent();
+
+        app(SaveBrandingSettings::class)(null, [SnsSettingKey::ClassicLogoFile->value => null]);
+
+        $this->freshRequestState();
+        $this->assertTrue(app(GeneratedIcon::class)->hasRaster());
+    }
+
     public function test_a_raster_that_cannot_be_discarded_does_not_fail_the_save(): void
     {
         Exceptions::fake();

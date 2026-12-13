@@ -34,13 +34,14 @@ class SaveBrandingSettings
      * @param  array<string, UploadedFile|null>  $files  keyed by the file setting's stored key: an
      *                                                   UploadedFile replaces it, null clears it, an
      *                                                   absent key keeps the stored token.
+     * @param  ?string  $brandColor  null keeps the stored value and leaves the generated icon as drawn
      * @param  ?FaviconFallback  $fallback  null keeps the stored value
      */
-    public function __invoke(string $brandColor, array $files = [], ?FaviconFallback $fallback = null): void
+    public function __invoke(?string $brandColor, array $files = [], ?FaviconFallback $fallback = null): void
     {
         // Reject unknown keys before storing anything: persist() would silently drop them and the
         // uploaded file would outlive the save as an orphan.
-        $known = [SnsSettingKey::BrandLogoFile->value, SnsSettingKey::BrandFaviconFile->value];
+        $known = [SnsSettingKey::BrandLogoFile->value, SnsSettingKey::ClassicLogoFile->value, SnsSettingKey::BrandFaviconFile->value];
         if ($unknown = array_diff(array_keys($files), $known)) {
             throw new InvalidArgumentException('Not a branding file setting: '.implode(', ', $unknown));
         }
@@ -75,11 +76,13 @@ class SaveBrandingSettings
         // be handed a file that is already gone.
         $this->settings->clearCache();
 
-        // A save is the operator's one way to have the generated icon drawn again.
-        try {
-            $this->raster->prune('');
-        } catch (Throwable $e) {
-            report($e);
+        // A Branding save is the operator's one way to have the generated icon drawn again.
+        if ($brandColor !== null) {
+            try {
+                $this->raster->prune('');
+            } catch (Throwable $e) {
+                report($e);
+            }
         }
 
         // After the commit: a disk backend's byte deletion cannot be rolled back.
@@ -96,7 +99,7 @@ class SaveBrandingSettings
      * @param  array<string, string>  $tokens
      * @return list<string> the file tokens this save superseded
      */
-    private function persist(string $brandColor, array $tokens, ?FaviconFallback $fallback): array
+    private function persist(?string $brandColor, array $tokens, ?FaviconFallback $fallback): array
     {
         $superseded = [];
 
@@ -108,6 +111,10 @@ class SaveBrandingSettings
             }
 
             if ($key === SnsSettingKey::BrandColor) {
+                if ($brandColor === null) {
+                    continue;
+                }
+
                 $value = $brandColor;
             } else {
                 $current = (string) DB::table('sns_settings')

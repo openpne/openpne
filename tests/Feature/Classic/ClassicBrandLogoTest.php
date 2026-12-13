@@ -4,6 +4,7 @@ namespace Tests\Feature\Classic;
 
 use App\Models\Member;
 use App\Support\SnsSettingKey;
+use App\Support\SurfaceMode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -23,7 +24,7 @@ class ClassicBrandLogoTest extends TestCase
 
     public function test_the_default_skin_paints_the_logo_over_its_own_between_the_skin_and_the_custom_css(): void
     {
-        $this->setSnsSetting(SnsSettingKey::BrandLogoFile, 'brand-logo-token.png');
+        $this->setSnsSetting(SnsSettingKey::ClassicLogoFile, 'brand-logo-token.png');
         $this->setSnsSetting(SnsSettingKey::CustomCss, 'body{}');
 
         $html = $this->home();
@@ -40,7 +41,7 @@ class ClassicBrandLogoTest extends TestCase
 
     public function test_a_theme_shows_the_logo_beside_the_site_name(): void
     {
-        $this->setSnsSetting(SnsSettingKey::BrandLogoFile, 'brand-logo-token.png');
+        $this->setSnsSetting(SnsSettingKey::ClassicLogoFile, 'brand-logo-token.png');
         $this->setSnsSetting(SnsSettingKey::ClassicTheme, 'cerulean');
         $this->setSnsSetting(SnsSettingKey::CustomCss, 'body{}');
 
@@ -54,7 +55,7 @@ class ClassicBrandLogoTest extends TestCase
 
     public function test_a_guest_page_shows_the_logo_too(): void
     {
-        $this->setSnsSetting(SnsSettingKey::BrandLogoFile, 'brand-logo-token.png');
+        $this->setSnsSetting(SnsSettingKey::ClassicLogoFile, 'brand-logo-token.png');
         $this->setSnsSetting(SnsSettingKey::ClassicTheme, 'cerulean');
 
         $this->get(route('login'))->assertOk()->assertSee('<img src="'.$this->logoUrl().'" alt="" class="brand-logo">', false);
@@ -69,5 +70,25 @@ class ClassicBrandLogoTest extends TestCase
         $html = $this->home();
         $this->assertStringContainsString('<a href="'.url('/').'" class="brand">'.e(sns_name()).'</a>', $html);
         $this->assertStringNotContainsString('brand-logo', $html);
+    }
+
+    public function test_the_modern_logo_stays_out_of_the_classic_header(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::BrandLogoFile, 'modern-logo-token.png');
+
+        $this->assertStringNotContainsString('modern-logo-token', $this->home());
+
+        $this->setSnsSetting(SnsSettingKey::ClassicTheme, 'cerulean');
+        $this->assertStringNotContainsString('modern-logo-token', $this->home());
+    }
+
+    public function test_the_classic_logo_stays_out_of_modern(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ModernOnly);
+        $this->setSnsSetting(SnsSettingKey::ClassicLogoFile, 'brand-logo-token.png');
+
+        $response = $this->actingAs(Member::factory()->create())->get('/')->assertOk();
+
+        $this->assertStringNotContainsString('brand-logo-token', (string) $response->getContent());
     }
 }

@@ -145,6 +145,9 @@ enum SnsSettingKey: string
     /** Logo and favicon are `files.name` tokens, not paths. */
     case BrandLogoFile = 'brand_logo_file';
 
+    /** The Classic header's logo, kept apart from the Modern one: a mark drawn for the dark Classic bar can vanish on Modern's light chrome. */
+    case ClassicLogoFile = 'classic_logo_file';
+
     case BrandFaviconFile = 'brand_favicon_file';
 
     case BrandFaviconFallback = 'brand_favicon_fallback';
@@ -215,7 +218,7 @@ enum SnsSettingKey: string
             self::FeatureMcpEnabled, self::FeatureReactionsEnabled => SettingGroup::Features,
             self::LinkCardEnabled => SettingGroup::LinkCard,
             self::AiAccountsEnabled, self::AiAccountLimit => SettingGroup::Ai,
-            self::BrandColor, self::BrandLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback => SettingGroup::Branding,
+            self::BrandColor, self::BrandLogoFile, self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback => SettingGroup::Branding,
             self::LoginMessage => SettingGroup::LoginScreen,
             self::UserAgreement, self::PrivacyPolicy => SettingGroup::SitePolicy,
             self::ModernHome, self::ModernGroupList, self::HomeNotice => SettingGroup::LandingPage,
@@ -279,7 +282,7 @@ enum SnsSettingKey: string
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
             self::FeatureMcpEnabled, self::FeatureReactionsEnabled => null,
             self::AiAccountsEnabled, self::AiAccountLimit => null,
-            self::BrandColor, self::BrandLogoFile, self::BrandFaviconFile => null,
+            self::BrandColor, self::BrandLogoFile, self::ClassicLogoFile, self::BrandFaviconFile => null,
             // Not a copied value: the upgrade stamps `none` for a migrated site (App\Upgrade\Runner\UpgradeRunner).
             self::BrandFaviconFallback => null,
             // OpenPNE 4-native: OpenPNE 3 put this kind of copy on the login page through the login
@@ -420,7 +423,7 @@ enum SnsSettingKey: string
             self::FeatureMcpEnabled, self::FeatureReactionsEnabled => true,
             // Unbranded until an administrator sets it: the Modern shell keeps its built-in color and
             // both surfaces show the generated icon.
-            self::BrandColor, self::BrandLogoFile, self::BrandFaviconFile => '',
+            self::BrandColor, self::BrandLogoFile, self::ClassicLogoFile, self::BrandFaviconFile => '',
             self::BrandFaviconFallback => FaviconFallback::Generated,
             // No message until an administrator writes one; the login screen then shows nothing extra.
             self::LoginMessage => '',
@@ -598,6 +601,7 @@ enum SnsSettingKey: string
             self::FeatureReactionsEnabled => __('Reactions'),
             self::BrandColor => __('Brand color'),
             self::BrandLogoFile => __('Logo'),
+            self::ClassicLogoFile => __('Logo'),
             self::BrandFaviconFile => __('Favicon'),
             self::BrandFaviconFallback => __('Browser-tab icon when no favicon is uploaded'),
             self::LoginMessage => __('Login screen message'),
@@ -634,7 +638,7 @@ enum SnsSettingKey: string
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
             self::FeatureReactionsEnabled,
-            self::BrandColor, self::BrandLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback,
+            self::BrandColor, self::BrandLogoFile, self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback,
             self::LoginMessage, self::UserAgreement, self::PrivacyPolicy, self::HomeNotice,
             self::GroupTalkNotifyDefault, self::GroupTopicCommentReply, self::GroupEventCommentReply,
             self::ImageUploadBrowserShrink, self::ClassicTheme,
