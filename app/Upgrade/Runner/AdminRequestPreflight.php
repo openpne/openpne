@@ -38,7 +38,7 @@ final class AdminRequestPreflight
     /** @param  list<int>  $communityIds */
     public static function message(int $communities, array $communityIds): string
     {
-        return "source has {$communities} community(ies) whose pending admin hand-over row is older than every admin row, so an earlier admin made it (e.g. community ids ".implode(', ', $communityIds)
+        return "source has {$communities} community(ies) whose pending admin hand-over row is older than every admin row, which suggests an earlier admin made it (e.g. community ids ".implode(', ', $communityIds)
             .') — OpenPNE 3 does not record who made a request, so this goes by row order and a request pending since before OpenPNE 3.3.1 may be the current admin\'s; it is not carried, and the current admin can make the request again.';
     }
 }
