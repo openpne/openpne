@@ -31,7 +31,6 @@ use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Image;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Support\Exceptions\Halt;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Http\UploadedFile;
@@ -188,10 +187,10 @@ class BrandingSettings extends Page
                 FaviconFallback::tryFrom((string) ($data[SnsSettingKey::BrandFaviconFallback->value] ?? '')),
             );
         } catch (ImageProcessingException|ImageProcessorUnavailableException $e) {
-            // Don't 500 the panel on a refused picture: notify and halt the save.
+            // Not Halt: nothing catches it on a form submit handler, so it surfaces as a 500.
             Notification::make()->danger()->title($e::userMessage())->send();
 
-            throw new Halt;
+            return;
         }
 
         Notification::make()
