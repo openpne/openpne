@@ -8,11 +8,16 @@ use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Models\Member;
 use App\Upgrade\InsertSelectCompiler;
+use App\Upgrade\Runner\AdminRequestPreflight;
+use App\Upgrade\Runner\RunOptions;
+use App\Upgrade\Runner\UpgradeRunner;
+use App\Upgrade\Runner\Warning;
 use App\Upgrade\Steps\GroupCategoryUpgrade;
 use App\Upgrade\Steps\GroupJoinRequestUpgrade;
 use App\Upgrade\Steps\GroupMemberUpgrade;
 use App\Upgrade\Steps\GroupUpgrade;
 use App\Upgrade\UpgradeStep;
+use App\Upgrade\Verify\UpgradeVerifier;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\SeedsSourceMembers;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
@@ -115,6 +120,59 @@ class GroupUpgradeSqlTest extends UpgradeSqlTestCase
         // The is_pre=1 row is a join request, not a member.
         $this->assertDatabaseCount('group_join_requests', 1);
         $this->assertDatabaseHas('group_join_requests', ['group_id' => 100, 'member_id' => $applicant->id]);
+    }
+
+    public function test_a_hand_over_request_an_earlier_admin_made_is_not_carried(): void
+    {
+        $members = $this->activeMembers(3);
+        $id = fn (int $i): int => $members[$i]->id;
+        $position = 0;
+        $seat = function (int $group, int $member, string $name) use (&$position): void {
+            $position++;
+            $this->seedGroupMember(1000 + $position, $group, $member, isPre: 0);
+            $this->seedPosition($position, $group, $member, groupMemberId: 1000 + $position, name: $name);
+        };
+
+        // 200 holds the sitting admin's own request, 201 one made before the sitting admin took office.
+        $this->seedGroup(200, 'Current admin', categoryId: null);
+        $seat(200, $id(0), 'admin');
+        $seat(200, $id(1), 'admin_confirm');
+        $this->seedGroup(201, 'Earlier admin', categoryId: null);
+        $seat(201, $id(2), 'sub_admin'); // older than the request, so only an admin row can be its yardstick
+        $seat(201, $id(1), 'admin_confirm');
+        $seat(201, $id(0), 'admin');
+        // 202: no admin row, so nothing tells who made it.
+        $this->seedGroup(202, 'No admin', categoryId: null);
+        $seat(202, $id(1), 'admin_confirm');
+        // 203: the latest of two requests predates the admin; the older one is not promoted in its place.
+        $this->seedGroup(203, 'Two requests', categoryId: null);
+        $seat(203, $id(1), 'admin_confirm');
+        $seat(203, $id(2), 'admin_confirm');
+        $seat(203, $id(0), 'admin');
+        // 204: two admin rows; the request is newer than one of them, which could have made it.
+        $this->seedGroup(204, 'Two admins', categoryId: null);
+        $seat(204, $id(0), 'admin');
+        $seat(204, $id(1), 'admin_confirm');
+        $seat(204, $id(2), 'admin');
+
+        $steps = [new GroupCategoryUpgrade, new GroupUpgrade, new GroupMemberUpgrade, new GroupJoinRequestUpgrade];
+        $lines = [];
+        $out = function (string $line) use (&$lines): void {
+            $lines[] = $line;
+        };
+        $this->assertTrue((new UpgradeRunner(new InsertSelectCompiler, $steps))->run(new RunOptions, $out), implode("\n", $lines));
+
+        $this->assertSame(
+            [200 => $id(1), 201 => null, 202 => $id(1), 203 => null, 204 => $id(1)],
+            DB::table('groups')->orderBy('id')->pluck('pending_admin_member_id', 'id')->all(),
+        );
+        $this->assertContains(
+            (new Warning(AdminRequestPreflight::W_EARLIER_ADMIN, AdminRequestPreflight::message(2, [201, 203])))->line(),
+            array_map(static fn (string $line): string => preg_replace('/^WARN /', '', $line), $lines),
+        );
+
+        $lines = [];
+        $this->assertFalse((new UpgradeVerifier(new InsertSelectCompiler, $steps))->verify(new RunOptions, $out)->failed(), implode("\n", $lines));
     }
 
     public function test_preserves_the_top_image_file_id(): void

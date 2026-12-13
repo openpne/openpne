@@ -68,9 +68,8 @@ final class ActiveMember
             // send-list row folded onto a draft), not the FROM step's sent-only filter.
             'message_send_list.member_id' => ['treatment' => self::REFUSE,
                 'scope' => self::migratedSendListRow(), 'scopeColumns' => ['id', 'message_id']],
-            // Only the latest admin_confirm row per community becomes pending_admin_member_id; the
-            // other position names are read for the community role, which carries no member id, and an
-            // older admin_confirm duplicate is never read at all.
+            // Only the selector's admin_confirm row becomes pending_admin_member_id; the other position
+            // names are read for the community role, which carries no member id.
             'community_member_position.member_id' => ['treatment' => self::REFUSE,
                 'scope' => GroupUpgrade::pendingAdminRowSelector(), 'scopeColumns' => ['id', 'name', 'community_id']],
             // Three steps select FROM activity_data under different filters and fromStepFilter() would

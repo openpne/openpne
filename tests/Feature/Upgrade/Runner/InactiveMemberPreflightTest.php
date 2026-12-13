@@ -356,6 +356,21 @@ class InactiveMemberPreflightTest extends TestCase
         $this->assertTrue($ok, $output);
     }
 
+    public function test_an_admin_confirm_row_an_earlier_admin_made_is_not_an_abort(): void
+    {
+        // The step drops this request, so refusing over its inactive member would contradict the step.
+        $this->createGroupSources();
+        $this->seedMember(1, isActive: 1);
+        $this->seedMember(2, isActive: 0);
+        $this->seedGroup(100);
+        $this->seedPosition(1, groupId: 100, memberId: 2, name: 'admin_confirm');
+        $this->seedPosition(2, groupId: 100, memberId: 1, name: 'admin');
+
+        [$ok, $output] = $this->runSteps([new GroupCategoryUpgrade, new GroupUpgrade]);
+
+        $this->assertTrue($ok, $output);
+    }
+
     public function test_the_latest_admin_confirm_row_is_an_abort(): void
     {
         $this->createGroupSources();

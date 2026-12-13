@@ -40,6 +40,7 @@ class WarningTest extends TestCase
             ['W-LIKE-UNINSTALLED-TARGET', 'dropped'],
             ['W-LIKE-UNKNOWN-TABLE', 'unknown'],
             ['W-UPLOAD-OWNERLESS', 'review'],
+            ['W-ADMIN-REQUEST-EARLIER-ADMIN', 'dropped'],
             ['W-MEMBER-EMAIL-WHITESPACE', 'review'],
             ['W-MEMBER-EMAIL-NON-ASCII', 'review'],
             ['W-ADMIN-USER-NOT-COPIED', 'dropped'],

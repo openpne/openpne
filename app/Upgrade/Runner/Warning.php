@@ -51,6 +51,7 @@ final class Warning
         NicePreflight::W_UNINSTALLED_TARGET => self::DROPPED,
         NicePreflight::W_UNKNOWN_TABLE => self::UNKNOWN,
         UploadFileOwnerPreflight::W_OWNERLESS => self::REVIEW,
+        AdminRequestPreflight::W_EARLIER_ADMIN => self::DROPPED,
         LoginPreflight::W_MEMBER_EMAIL => self::REVIEW,
         LoginPreflight::W_MEMBER_EMAIL_NON_ASCII => self::REVIEW,
         LoginPreflight::W_ADMIN_USER_NOT_COPIED => self::DROPPED,
