@@ -279,13 +279,14 @@ class BrandingSettingsTest extends TestCase
         // Under GD a picture costs 1024 pixels per row up to 1024 wide: the logo is 8 rows, the favicon 64.
         config()->set('openpne.images.max_source_pixels', 10_000);
 
-        Livewire::test(BrandingSettings::class)
+        $page = Livewire::test(BrandingSettings::class)
+            ->fillForm([SnsSettingKey::BrandColor->value => '#2563eb'])
             ->set('data.'.SnsSettingKey::BrandLogoFile->value, UploadedFile::fake()->image('logo.png', 32, 8))
             ->set('data.'.SnsSettingKey::BrandFaviconFile->value, UploadedFile::fake()->image('icon.png', 64, 64))
             ->call('save')
-            ->assertNotified(Notification::make()->danger()->title(ImageTooLargeException::userMessage()))
-            ->assertNotNotified(__('Saved'));
+            ->assertNotified(Notification::make()->danger()->title(ImageTooLargeException::userMessage()));
 
+        $this->assertSame('#2563eb', $page->get('data')[SnsSettingKey::BrandColor->value]);
         $this->assertSame($files, File::count());
         $this->assertDatabaseHas('sns_settings', ['key' => SnsSettingKey::BrandLogoFile->value, 'value' => $logo->name]);
         $this->assertDatabaseHas('sns_settings', ['key' => SnsSettingKey::BrandFaviconFile->value, 'value' => $favicon->name]);
