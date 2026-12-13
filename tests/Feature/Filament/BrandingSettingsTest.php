@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Filament;
 
 use App\Filament\Pages\BrandingSettings;
+use App\Files\FileStorage;
 use App\Files\FileUploader;
 use App\Files\GeneratedIcon;
 use App\Files\ImageProcessingException;
@@ -264,6 +265,27 @@ class BrandingSettingsTest extends TestCase
             ->assertNotified(ImageTooLargeException::userMessage());
 
         $this->assertDatabaseMissing('sns_settings', ['key' => SnsSettingKey::BrandFaviconFile->value]);
+    }
+
+    public function test_a_refused_favicon_takes_back_the_logo_stored_before_it(): void
+    {
+        [$logo, $favicon] = $this->storeCurrentImages();
+        $files = File::count();
+        // Under GD a picture costs 1024 pixels per row up to 1024 wide: the logo is 8 rows, the favicon 64.
+        config()->set('openpne.images.max_source_pixels', 10_000);
+
+        Livewire::test(BrandingSettings::class)
+            ->set('data.'.SnsSettingKey::BrandLogoFile->value, UploadedFile::fake()->image('logo.png', 32, 8))
+            ->set('data.'.SnsSettingKey::BrandFaviconFile->value, UploadedFile::fake()->image('icon.png', 64, 64))
+            ->call('save')
+            ->assertNotified(ImageTooLargeException::userMessage())
+            ->assertNotNotified(__('Saved'));
+
+        $this->assertSame($files, File::count());
+        $this->assertDatabaseHas('sns_settings', ['key' => SnsSettingKey::BrandLogoFile->value, 'value' => $logo->name]);
+        $this->assertDatabaseHas('sns_settings', ['key' => SnsSettingKey::BrandFaviconFile->value, 'value' => $favicon->name]);
+        $this->assertTrue(app(FileStorage::class)->exists($logo));
+        $this->assertTrue(app(FileStorage::class)->exists($favicon));
     }
 
     public function test_an_unreachable_imgproxy_is_reported_as_unavailable(): void
