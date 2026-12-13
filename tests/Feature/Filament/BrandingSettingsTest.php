@@ -20,6 +20,7 @@ use App\Support\SurfaceMode;
 use Closure;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
+use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -250,7 +251,7 @@ class BrandingSettingsTest extends TestCase
             ->set('data.'.$field, $upload())
             ->call('save')
             ->assertHasNoErrors()
-            ->assertNotified(ImageProcessingException::userMessage());
+            ->assertNotified(Notification::make()->danger()->title(ImageProcessingException::userMessage()));
 
         $this->assertSame('#2563eb', $page->get('data')[SnsSettingKey::BrandColor->value]);
         $this->assertSame($files, File::count());
@@ -266,7 +267,7 @@ class BrandingSettingsTest extends TestCase
         Livewire::test(BrandingSettings::class)
             ->set('data.'.SnsSettingKey::BrandFaviconFile->value, UploadedFile::fake()->image('icon.png', 64, 64))
             ->call('save')
-            ->assertNotified(ImageTooLargeException::userMessage());
+            ->assertNotified(Notification::make()->danger()->title(ImageTooLargeException::userMessage()));
 
         $this->assertDatabaseMissing('sns_settings', ['key' => SnsSettingKey::BrandFaviconFile->value]);
     }
@@ -282,7 +283,7 @@ class BrandingSettingsTest extends TestCase
             ->set('data.'.SnsSettingKey::BrandLogoFile->value, UploadedFile::fake()->image('logo.png', 32, 8))
             ->set('data.'.SnsSettingKey::BrandFaviconFile->value, UploadedFile::fake()->image('icon.png', 64, 64))
             ->call('save')
-            ->assertNotified(ImageTooLargeException::userMessage())
+            ->assertNotified(Notification::make()->danger()->title(ImageTooLargeException::userMessage()))
             ->assertNotNotified(__('Saved'));
 
         $this->assertSame($files, File::count());
@@ -303,7 +304,7 @@ class BrandingSettingsTest extends TestCase
         Livewire::test(BrandingSettings::class)
             ->set('data.'.SnsSettingKey::BrandFaviconFile->value, UploadedFile::fake()->image('icon.png', 64, 64))
             ->call('save')
-            ->assertNotified(ImageProcessorUnavailableException::userMessage());
+            ->assertNotified(Notification::make()->danger()->title(ImageProcessorUnavailableException::userMessage()));
 
         $this->assertSame($files, File::count());
         $this->assertDatabaseMissing('sns_settings', ['key' => SnsSettingKey::BrandFaviconFile->value]);
