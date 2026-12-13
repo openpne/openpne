@@ -34,13 +34,14 @@ class SaveBrandingSettings
      * @param  array<string, UploadedFile|null>  $files  keyed by the file setting's stored key: an
      *                                                   UploadedFile replaces it, null clears it, an
      *                                                   absent key keeps the stored token.
+     * @param  ?string  $brandColor  null keeps the stored value and leaves the generated icon as drawn
      * @param  ?FaviconFallback  $fallback  null keeps the stored value
      */
-    public function __invoke(string $brandColor, array $files = [], ?FaviconFallback $fallback = null): void
+    public function __invoke(?string $brandColor, array $files = [], ?FaviconFallback $fallback = null): void
     {
         // Reject unknown keys before storing anything: persist() would silently drop them and the
         // uploaded file would outlive the save as an orphan.
-        $known = [SnsSettingKey::BrandLogoFile->value, SnsSettingKey::BrandFaviconFile->value];
+        $known = [SnsSettingKey::BrandLogoFile->value, SnsSettingKey::ClassicLogoFile->value, SnsSettingKey::BrandFaviconFile->value];
         if ($unknown = array_diff(array_keys($files), $known)) {
             throw new InvalidArgumentException('Not a branding file setting: '.implode(', ', $unknown));
         }
@@ -62,7 +63,7 @@ class SaveBrandingSettings
                 $tokens[$key] = $file->name;
             }
 
-            $superseded = DB::transaction(fn (): array => $this->persist($brandColor, $tokens, $fallback));
+            $superseded = DB::transaction(fn (): array => $this->persist($brandColor, $tokens, $fallback), attempts: 3);
         } catch (Throwable $e) {
             foreach ($stored as $file) {
                 $file->delete();
@@ -75,11 +76,13 @@ class SaveBrandingSettings
         // be handed a file that is already gone.
         $this->settings->clearCache();
 
-        // A save is the operator's one way to have the generated icon drawn again.
-        try {
-            $this->raster->prune('');
-        } catch (Throwable $e) {
-            report($e);
+        // A Branding save is the operator's one way to have the generated icon drawn again.
+        if ($brandColor !== null) {
+            try {
+                $this->raster->prune('');
+            } catch (Throwable $e) {
+                report($e);
+            }
         }
 
         // After the commit: a disk backend's byte deletion cannot be rolled back.
@@ -93,39 +96,37 @@ class SaveBrandingSettings
     }
 
     /**
+     * Only the keys this save changes are read and written, so a save of other keys never meets this
+     * one on a row; a deadlock on the gap between absent rows is retried by the caller's transaction.
+     *
      * @param  array<string, string>  $tokens
      * @return list<string> the file tokens this save superseded
      */
-    private function persist(string $brandColor, array $tokens, ?FaviconFallback $fallback): array
+    private function persist(?string $brandColor, array $tokens, ?FaviconFallback $fallback): array
     {
+        if ($brandColor !== null) {
+            $this->write(SnsSettingKey::BrandColor, $brandColor);
+        }
+
+        $this->persistFallback($fallback);
+
         $superseded = [];
 
         foreach (SnsSettingKey::inGroup(SettingGroup::Branding) as $key) {
-            if ($key === SnsSettingKey::BrandFaviconFallback) {
-                $this->persistFallback($fallback);
-
+            if (! array_key_exists($key->value, $tokens)) {
                 continue;
             }
 
-            if ($key === SnsSettingKey::BrandColor) {
-                $value = $brandColor;
-            } else {
-                $current = (string) DB::table('sns_settings')
-                    ->where('key', $key->value)
-                    ->lockForUpdate()
-                    ->value('value');
+            $current = (string) DB::table('sns_settings')
+                ->where('key', $key->value)
+                ->lockForUpdate()
+                ->value('value');
 
-                $value = $tokens[$key->value] ?? $current;
-
-                if ($current !== '' && $current !== $value) {
-                    $superseded[] = $current;
-                }
+            if ($current !== '' && $current !== $tokens[$key->value]) {
+                $superseded[] = $current;
             }
 
-            DB::table('sns_settings')->updateOrInsert(
-                ['key' => $key->value],
-                ['value' => $key->encode($key->coerce($value))],
-            );
+            $this->write($key, $tokens[$key->value]);
         }
 
         return $superseded;
@@ -150,7 +151,17 @@ class SaveBrandingSettings
             return;
         }
 
-        DB::table('sns_settings')->updateOrInsert(['key' => $key->value], ['value' => $key->encode($fallback)]);
+        $this->write($key, $fallback);
+    }
+
+    /** An upsert, never updateOrInsert: under MySQL REPEATABLE READ its plain existence check reads a snapshot that misses a row a concurrent save has since inserted, and the insert then fails on the duplicate key. */
+    private function write(SnsSettingKey $key, mixed $value): void
+    {
+        DB::table('sns_settings')->upsert(
+            [['key' => $key->value, 'value' => $key->encode($key->coerce($value))]],
+            ['key'],
+            ['value'],
+        );
     }
 
     /** Only this page's own ownerless public uploads are purged: a setting corrupted into pointing at a member's file must not take it down. */

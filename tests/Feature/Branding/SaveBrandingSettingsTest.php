@@ -94,8 +94,7 @@ class SaveBrandingSettingsTest extends TestCase
 
         $this->assertSame($current->name, $this->storedValue(SnsSettingKey::BrandLogoFile));
         $this->assertNotNull(File::find($current->getKey()));
-        // Save-all: every branding key gets a row, the blank ones included.
-        $this->assertSame('', $this->storedValue(SnsSettingKey::BrandFaviconFile));
+        $this->assertDatabaseMissing('sns_settings', ['key' => SnsSettingKey::BrandFaviconFile->value]);
     }
 
     public function test_the_fallback_is_written_only_when_it_changes_the_effective_value(): void
@@ -147,6 +146,29 @@ class SaveBrandingSettingsTest extends TestCase
         $this->assertSame('', $this->storedValue(SnsSettingKey::BrandLogoFile));
         $this->assertNotNull(File::find($owned->getKey()));
         $this->assertTrue(app(FileStorage::class)->exists($owned));
+    }
+
+    public function test_the_classic_logo_is_replaced_like_the_others_and_leaves_the_brand_color_alone(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::BrandColor, '#123456');
+        $modern = $this->storeCurrent(SnsSettingKey::BrandLogoFile);
+        $old = $this->storeCurrent(SnsSettingKey::ClassicLogoFile);
+
+        app(SaveBrandingSettings::class)(null, [SnsSettingKey::ClassicLogoFile->value => $this->png('new.png')]);
+
+        $this->assertNull(File::find($old->getKey()));
+        $this->assertFalse(app(FileStorage::class)->exists($old));
+        $this->assertNotSame('', $token = $this->storedValue(SnsSettingKey::ClassicLogoFile));
+        $this->assertNotSame($old->name, $token);
+        $this->assertSame($modern->name, $this->storedValue(SnsSettingKey::BrandLogoFile));
+        $this->assertSame('#123456', $this->storedValue(SnsSettingKey::BrandColor));
+    }
+
+    public function test_a_save_without_a_brand_color_writes_no_color_row(): void
+    {
+        app(SaveBrandingSettings::class)(null, [SnsSettingKey::ClassicLogoFile->value => null]);
+
+        $this->assertDatabaseMissing('sns_settings', ['key' => SnsSettingKey::BrandColor->value]);
     }
 
     private function png(string $name = 'logo.png'): UploadedFile
