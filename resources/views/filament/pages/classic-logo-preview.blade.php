@@ -11,7 +11,7 @@
         {{-- Sandboxed srcdoc: the theme's stylesheets style only this bar, never the admin page. --}}
         <iframe
             sandbox=""
-            title="{{ __('Header preview') }}"
+            title="{{ $bar['label'] === null ? __('Header preview') : __('Header preview').': '.$bar['label'] }}"
             style="display:block;width:100%;height:{{ $bar['height'] }}px;border:0"
             srcdoc="{{ view('filament.pages.classic-logo-bar', ['theme' => $theme, 'logoUrl' => $logoUrl, 'customCssUrl' => $customCssUrl, 'snsName' => $snsName, 'inverse' => $bar['inverse']])->render() }}"
         ></iframe>

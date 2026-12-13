@@ -157,7 +157,7 @@ class SnsSettingKeyTest extends TestCase
     {
         // OpenPNE 3 had no per-site logo/color/favicon, so there is nothing to copy: a fresh and an
         // upgraded install both start unbranded, and the value stays whatever the admin page stored.
-        foreach ([SnsSettingKey::BrandColor, SnsSettingKey::BrandLogoFile, SnsSettingKey::BrandFaviconFile] as $key) {
+        foreach ([SnsSettingKey::BrandColor, SnsSettingKey::BrandLogoFile, SnsSettingKey::ClassicLogoFile, SnsSettingKey::BrandFaviconFile] as $key) {
             $this->assertSame(SettingGroup::Branding, $key->group(), $key->value);
             $this->assertNull($key->op3SourceName(), $key->value);
             $this->assertFalse($key->isMigratedFromOp3(), $key->value);

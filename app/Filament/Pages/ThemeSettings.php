@@ -177,7 +177,7 @@ class ThemeSettings extends Page
         $key = SnsSettingKey::ClassicLogoFile;
 
         return Section::make($key->label())
-            ->description(__('Shown in the header of the member screens: in place of the default skin\'s logo, or beside the site name under a theme. A square image is recommended.'))
+            ->description(__('Shown in the header of the member screens. The default skin fits it into its 100×80 logo slot, so a wide wordmark suits it; a theme shows it beside the site name, cropped to a square.'))
             ->schema([
                 View::make('filament.pages.classic-logo-preview')
                     ->viewData(static fn (Get $get): array => [

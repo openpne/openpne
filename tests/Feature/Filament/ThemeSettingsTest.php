@@ -89,6 +89,7 @@ class ThemeSettingsTest extends TestCase
 
         Livewire::test(ThemeSettings::class)
             ->assertSee('会員画面のヘッダーに表示されます')
+            ->assertSee('100×80')
             ->assertFormFieldVisible(SnsSettingKey::ClassicLogoFile->value)
             ->assertDontSee('モダン');
     }

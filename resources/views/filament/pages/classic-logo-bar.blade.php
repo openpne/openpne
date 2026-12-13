@@ -1,6 +1,6 @@
-{{-- One Classic header bar for the Theme page's logo preview, linked in the same order as layouts/classic.blade.php. --}}
+{{-- Stylesheets in layouts/classic.blade.php's order, without the module plugin CSS and the operator's head HTML. --}}
 <!DOCTYPE html>
-<html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
 <meta charset="utf-8">
 @if ($theme === null)

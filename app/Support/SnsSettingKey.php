@@ -145,7 +145,7 @@ enum SnsSettingKey: string
     /** Logo and favicon are `files.name` tokens, not paths. */
     case BrandLogoFile = 'brand_logo_file';
 
-    /** The Classic header's logo, kept apart from the Modern one: a mark drawn for the dark Classic bar can vanish on Modern's light chrome. */
+    /** The Classic header's logo, kept apart from the Modern one on purpose: one image rarely suits both surfaces' backgrounds. */
     case ClassicLogoFile = 'classic_logo_file';
 
     case BrandFaviconFile = 'brand_favicon_file';
