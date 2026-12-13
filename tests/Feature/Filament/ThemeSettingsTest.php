@@ -106,6 +106,7 @@ class ThemeSettingsTest extends TestCase
             ->assertFormFieldExists(SnsSettingKey::ClassicTheme->value, checkFieldUsing: fn (Radio $field): bool => $field->isLive())
             ->assertSee('sandbox=""', false)
             ->assertSee('/cache/css/customizing.css')
+            ->assertSee('title="ヘッダーのプレビュー"', false)
             ->assertSee('opSkinBasicPlugin/css/main.css')
             ->assertSee('#Header h1{background:transparent url(&quot;'.e($logo).'&quot;)', false)
             ->assertDontSee('navbar-inverse');
@@ -113,6 +114,8 @@ class ThemeSettingsTest extends TestCase
         $page->set('data.'.SnsSettingKey::ClassicTheme->value, 'cerulean')
             ->assertSee('opSkinThemePlugin/cerulean/css/main.css')
             ->assertSee('navbar-inverse')
+            ->assertSee('title="ヘッダーのプレビュー(ふだんのページ)"', false)
+            ->assertSee('title="ヘッダーのプレビュー(ほかの人のページ)"', false)
             ->assertSee('class=&quot;brand-logo&quot;', false)
             ->assertDontSee('opSkinBasicPlugin/css/main.css');
 
