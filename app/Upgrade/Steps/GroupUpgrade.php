@@ -129,14 +129,36 @@ class GroupUpgrade extends UpgradeStep
     /**
      * SQL boolean: this `community_member_position` row is the one whose member becomes its
      * community's pending_admin_member_id — the latest admin_confirm row, since the UNIQUE is on
-     * (community_member_id, name) and a community can hold several. Public because ActiveMember's
-     * preflight scope must count exactly this row.
+     * (community_member_id, name) and a community can hold several, unless an earlier admin made it.
+     * Public because ActiveMember's preflight scope must count exactly this row.
      */
     public static function pendingAdminRowSelector(): string
+    {
+        return self::latestAdminRequest().' AND NOT '.self::requestPredatesAdmin();
+    }
+
+    /** SQL boolean: the latest admin_confirm row the step drops because an earlier admin made it. */
+    public static function droppedAdminRequestRowSelector(): string
+    {
+        return self::latestAdminRequest().' AND '.self::requestPredatesAdmin();
+    }
+
+    private static function latestAdminRequest(): string
     {
         return "`community_member_position`.`name` = 'admin_confirm' AND `community_member_position`.`id` = "
             .'(SELECT MAX(`latest`.`id`) FROM '.SourceRef::table('community_member_position').' `latest`'
             ." WHERE `latest`.`community_id` = `community_member_position`.`community_id` AND `latest`.`name` = 'admin_confirm')";
+    }
+
+    /**
+     * OpenPNE 3 let only the sitting admin make a request and wrote a fresh `admin` row whenever one took
+     * office, so a request older than every `admin` row was made by an admin who has since left
+     * (docs/internals/upgrade.md, "Admin hand-over requests").
+     */
+    private static function requestPredatesAdmin(): string
+    {
+        return '`community_member_position`.`id` < COALESCE((SELECT MIN(`seated`.`id`) FROM '.SourceRef::table('community_member_position').' `seated`'
+            ." WHERE `seated`.`community_id` = `community_member_position`.`community_id` AND `seated`.`name` = 'admin'), 0)";
     }
 
     /** The pending admin-transfer target (community_member_position[name=admin_confirm]), else NULL. */

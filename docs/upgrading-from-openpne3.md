@@ -204,6 +204,7 @@ data the upgrade does not recognise, not carried.
 | `W-LIKE-UNKNOWN-TABLE` | Likes under a `foreign_table` letter opLikePlugin never writes. A third-party plugin or a local customisation put them there; not migrated. |
 | `W-ACTIVITY-TEMPLATE-RENDERED` / `W-ACTIVITY-TEMPLATE-DROPPED` / `W-ACTIVITY-TEMPLATE-UNKNOWN` | Template activities (`diary` / `community_topic` / `community_event`), with where they land. The lines OpenPNE 3 wrote when a diary, topic or event was created. They are rewritten into the OpenPNE 4 wording, in the site's locale, with a link to the record; one in a thread that is not migrated goes with it; a template OpenPNE 4 does not know keeps its stored text. |
 | `W-ACTIVITY-TEMPLATE-KEPT-UNKNOWN` / `W-ACTIVITY-TEMPLATE-KEPT-BAD-PARAMS` / `W-ACTIVITY-TEMPLATE-KEPT-NO-LINK` / `W-ACTIVITY-TEMPLATE-KEPT-UNFIT` | After the copy, template rows whose line could not be rendered keep their stored text, counted by reason: a template OpenPNE 4 does not know, parameters that are not what OpenPNE 3 wrote, a link that names no OpenPNE 4 page, or a link alone longer than the body allows. |
+| `W-ADMIN-REQUEST-EARLIER-ADMIN` | Communities whose pending admin hand-over was made by an admin who has since left (the line gives some community ids). It is not carried, so accepting it cannot demote the admin who took over; the current admin can make the request again. See [Admin hand-over](#what-the-upgrade-changed). |
 | `W-UPLOAD-OWNERLESS` | Upload-plugin files whose member or community the upgrade does not carry. They arrive with no owner, so their `/f/show` links answer 404; delete them in the source, or afterwards with `php artisan openpne:prune-ownerless-files` (`--dry-run` first) or in the admin file list. |
 | `W-MEMBER-EMAIL-WHITESPACE` | Members whose email has whitespace at either end. OpenPNE 4 trims what is typed, so they cannot sign in nor reset the password. The value migrates as it is: trim it in the source, or afterwards in `members.email`. |
 | `W-ADMIN-USER-NOT-COPIED` | OpenPNE 3's administrator accounts (`admin_user`). None is copied: an administrator in OpenPNE 4 is a member holding the role, which [stage 4](#4-run-the-upgrade) gives after the run. |
@@ -517,9 +518,13 @@ change from a problem when you go through it.
   the admin's.
 - **Admin hand-over** — when a community's only admin leaves the site, the longest-standing member
   takes over (OpenPNE 3 preferred a sub-admin), and any pending hand-over is cancelled rather than
-  left to replace that member. A hand-over request still pending in OpenPNE 3 is carried as it is,
-  even one the current admin did not make, until it is answered, withdrawn, or the community's only
-  admin leaves.
+  left to replace that member. A hand-over request still pending in OpenPNE 3 is carried until it is
+  answered, withdrawn, or the community's only admin leaves, unless an earlier admin made it: such
+  a request is not carried (`W-ADMIN-REQUEST-EARLIER-ADMIN` counts them), and the current admin can
+  make it again. OpenPNE 3 does not record who made a request, so the upgrade goes by the order the
+  rows were written; a request pending since before OpenPNE 3.3.1 is judged by who joined the
+  community first and may be dropped even if the current admin made it, and the order of rows
+  converted from OpenPNE 2 has not been checked.
 - **Messages** — every OpenPNE 3 message arrives in the inbox with its subject and body, each
   recipient keeping their own read and trash state: personal messages, community messages (a letter
   to a community's members), and the letters a member wrote with a friend request, a join request,

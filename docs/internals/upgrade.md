@@ -52,6 +52,17 @@ rows on `/admin/term-settings`. That holds because each name fills the same slot
 A value with nothing left once `TermValue` trims it, or NULL, is not carried: OpenPNE 3 rendered it
 as nothing, but the admin page cannot hold it (a blank field means the default).
 
+## Admin hand-over requests
+
+OpenPNE 3 does not record who made an `admin_confirm` request. Only the sitting admin can make one,
+and an admin row is written fresh whenever someone takes office (`CommunityForm`,
+`CommunityMemberTable::changeAdmin`, `Member::delete`), so `GroupUpgrade` drops a request older
+than every `admin` row of its community: an admin who has since left made it, and accepting it would
+demote the successor. A community with no `admin` row keeps its request. The 3.3.1 data migration
+(`Revision35_RemovePositionColumn`) wrote both rows at once in `community_member` order, so a request
+pending since then is judged by who joined first. Rows written by an OpenPNE 2 conversion are not
+known. `AdminRequestPreflight` counts the dropped requests.
+
 ## Source preflight
 
 Runs before any write, on the dry run too, so a run that would fail mid-walk fails before it starts
