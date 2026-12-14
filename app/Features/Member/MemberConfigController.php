@@ -366,9 +366,10 @@ class MemberConfigController extends Controller
         $chosen = Surface::from($request->validated('preferred_surface'));
         $viewer = $this->viewer();
 
-        // Only an actual change pins: saving the surface the member already follows would strip the
-        // operator's ability to move them later.
-        $changed = $chosen->value !== SurfaceResolver::desktopSurface($request, 'member');
+        // Only an actual change pins: saving the surface the member already follows, or the one a page left
+        // open across a default change still shows, would strip the operator's ability to move them later.
+        $changed = $chosen->value !== SurfaceResolver::desktopSurface($request, 'member')
+            && $chosen !== Surface::tryFrom((string) $request->validated('shown_surface'));
         if ($changed) {
             $viewer->setPreferredSurface($chosen);
             $request->session()->flash('status', __('Settings updated.'));

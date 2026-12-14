@@ -22,6 +22,9 @@ class UpdatePreferredSurfaceRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return ['preferred_surface' => ['required', Rule::enum(Surface::class)]];
+        return [
+            'preferred_surface' => ['required', Rule::enum(Surface::class)],
+            'shown_surface' => ['nullable', Rule::enum(Surface::class)],
+        ];
     }
 }
