@@ -208,15 +208,35 @@ final class HomeNoticeStamp
     {
         $kept = self::kept($boxes);
         foreach ($kept as $box) {
-            $html = (string) MarkdownText::renderOperator($box['markdown']);
-            preg_match_all('/<img\b[^>]*\balt="([^"]*)"/', $html, $alts);
-            // An <img> the sanitizer left without a src draws only its alt text.
-            if (preg_match('/<img\b[^>]*\bsrc="[^"]+"/', $html) === 1 || ! self::blank(html_entity_decode(strip_tags($html).implode('', $alts[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'))) {
+            if (self::draws((string) MarkdownText::renderOperator($box['markdown']))) {
                 return $kept;
             }
         }
 
         return [];
+    }
+
+    /**
+     * Text, alt text included, or an image whose src names a host or a non-empty path: an empty,
+     * `#…` or `?…` src resolves to the page itself. A src that names something yet fails to load is
+     * not told apart.
+     */
+    private static function draws(string $html): bool
+    {
+        preg_match_all('/<img\b[^>]*\balt="([^"]*)"/', $html, $alts);
+        if (! self::blank(html_entity_decode(strip_tags($html).implode('', $alts[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'))) {
+            return true;
+        }
+
+        preg_match_all('/<img\b[^>]*\bsrc="([^"]*)"/', $html, $sources);
+        foreach ($sources[1] as $src) {
+            $url = parse_url(html_entity_decode($src, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            if ($url !== false && (($url['host'] ?? '') !== '' || ($url['path'] ?? '') !== '')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param list<array{markdown: string}> $phone */

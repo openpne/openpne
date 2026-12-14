@@ -304,6 +304,8 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
         $this->phoneBox(11, 'freeArea', 1, '<blockquote>&nbsp;</blockquote>');
         $this->phoneBox(12, 'informationBox', 2, '<a href="/help">&#8203;</a>');
         $this->phoneBox(13, 'informationBox', 3, '<img src="data:image/png;base64,AAAA" alt="">');
+        $this->phoneBox(14, 'informationBox', 4, '<img src="#" alt=""><img src="?size=1" alt=" ">');
+        $this->phoneBox(15, 'informationBox', 5, '<img src="data:image/png;base64,AAAA" alt="&nbsp;">');
 
         $planned = [];
         (new HomeNoticeStamp)->plan('', null, new RunReport(function (string $line) use (&$planned): void {
@@ -319,12 +321,12 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
     public function test_an_image_alone_on_the_smartphone_home_wins_and_a_box_drawing_nothing_rides_along(): void
     {
         $this->box(1, 'top', 0, '<p>PC</p>');
-        $this->phoneBox(10, 'informationBox', 0, '<img src="/images/notice.png" alt="">');
+        $this->phoneBox(10, 'informationBox', 0, '<img src="#" alt=""><img src="/images/notice.png" alt="">');
         $this->phoneBox(11, 'informationBox', 1, '<a href="/help">&nbsp;</a>');
 
         $this->stamp();
 
-        $this->assertStringStartsWith('![](/images/notice.png)', $this->notice());
+        $this->assertStringStartsWith('![](#)![](/images/notice.png)', $this->notice());
         $this->assertStringEndsWith("---\n\n[](/help)", $this->notice());
     }
 
