@@ -18,10 +18,6 @@ use InvalidArgumentException;
 use RuntimeException;
 use Tests\TestCase;
 
-/**
- * The Filament FileUpload field cannot be driven through a Livewire test (no real temp upload), so
- * the file behaviour is exercised at the action the page delegates to.
- */
 class SaveBrandingSettingsTest extends TestCase
 {
     use RefreshDatabase;

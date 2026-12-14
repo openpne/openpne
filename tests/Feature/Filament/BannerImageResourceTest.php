@@ -16,11 +16,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/**
- * storeFiles(false) temporary uploads cannot be driven through Livewire's test harness, so the
- * upload/replace/delete behaviour is asserted on the actions directly; this covers the form wiring
- * and validation.
- */
 class BannerImageResourceTest extends TestCase
 {
     use RefreshDatabase;
