@@ -38,13 +38,6 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
         }
     }
 
-    protected function tearDown(): void
-    {
-        DB::statement('DROP DATABASE IF EXISTS `'.$this->sourceDb().'`');
-
-        parent::tearDown();
-    }
-
     public function test_the_top_boxes_are_copied_in_the_order_classic_draws_them(): void
     {
         $this->box(1, 'top', null, '<p>Third</p>');
@@ -227,19 +220,24 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
     public function test_a_prefixed_source_in_another_database_is_read(): void
     {
         $db = $this->sourceDb();
-        DB::statement('CREATE DATABASE IF NOT EXISTS `'.$db.'`');
-        foreach (['gadget', 'gadget_config'] as $table) {
-            DB::statement(str_replace("`{$table}`", "`{$db}`.`op_{$table}`", SourceSchema::default()->createStatement($table, withoutForeignKeys: true)));
+        DB::statement('DROP DATABASE IF EXISTS `'.$db.'`');
+        DB::statement('CREATE DATABASE `'.$db.'`');
+        try {
+            foreach (['gadget', 'gadget_config'] as $table) {
+                DB::statement(str_replace("`{$table}`", "`{$db}`.`op_{$table}`", SourceSchema::default()->createStatement($table, withoutForeignKeys: true)));
+            }
+            $this->phoneBox(10, 'freeArea', 0, '<p>Unprefixed</p>');
+            $this->seedGadget(20, 'smartphoneContents', 'freeArea', 0, 'op_');
+            $this->seedConfig(20, 'value', '<p>This database</p>', null, 'op_');
+            $this->seedGadget(30, 'smartphoneContents', 'freeArea', 0, "{$db}.op_");
+            $this->seedConfig(30, 'value', '<p>The source database</p>', null, "{$db}.op_");
+
+            $this->stamp(prefix: 'op_', database: $db);
+
+            $this->assertSame('The source database', $this->notice());
+        } finally {
+            DB::statement('DROP DATABASE IF EXISTS `'.$db.'`');
         }
-        $this->phoneBox(10, 'freeArea', 0, '<p>Unprefixed</p>');
-        $this->seedGadget(20, 'smartphoneContents', 'freeArea', 0, 'op_');
-        $this->seedConfig(20, 'value', '<p>This database</p>', null, 'op_');
-        $this->seedGadget(30, 'smartphoneContents', 'freeArea', 0, "{$db}.op_");
-        $this->seedConfig(30, 'value', '<p>The source database</p>', null, "{$db}.op_");
-
-        $this->stamp(prefix: 'op_', database: $db);
-
-        $this->assertSame('The source database', $this->notice());
     }
 
     public function test_a_smartphone_home_that_converts_to_nothing_leaves_the_top_to_be_copied(): void

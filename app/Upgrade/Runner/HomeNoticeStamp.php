@@ -233,7 +233,7 @@ final class HomeNoticeStamp
         return array_values(array_filter($boxes, static fn (array $box): bool => $box['markdown'] !== ''));
     }
 
-    /** Blank as the settings form trims (Str::trim): a box of only U+3000 or &nbsp; would show an empty notice. */
+    /** Blank as a member sees it: a box of only U+3000, &nbsp; or zero-width characters would show an empty notice. */
     private static function blank(string $text): bool
     {
         return Str::trim($text) === '';
