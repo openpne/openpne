@@ -40,6 +40,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -254,6 +255,20 @@ class ReactionNotificationTest extends TestCase
         $this->assertSame(0, $author->notifications()->count());
     }
 
+    public function test_a_reaction_while_muted_stays_unsent_after_unmuting(): void
+    {
+        $author = Member::factory()->create();
+        [$message, $group] = $this->content('groupMessage', $author);
+        GroupMember::query()->where('member_id', $author->getKey())->update(['is_talk_muted' => true]);
+        $reactor = $this->reactorFor($group);
+
+        Queue::fake();
+        $this->react($reactor, $message);
+        GroupMember::query()->where('member_id', $author->getKey())->update(['is_talk_muted' => false]);
+
+        Queue::assertNothingPushed();
+    }
+
     public function test_a_switched_off_unit_sends_nothing_and_hides_the_row(): void
     {
         $author = Member::factory()->create();
@@ -293,6 +308,24 @@ class ReactionNotificationTest extends TestCase
 
         $this->react(Member::factory()->create(['name' => 'Third']), $diary);
         $this->assertFeedRow($author, fn () => __(':name and :count others reacted to :object.', ['name' => 'Third', 'count' => 2, 'object' => __('your %diary%')]), 'Third');
+    }
+
+    /** Past SQLite's 999 bound parameters before 3.32, if any query binds per reactor. */
+    public function test_five_hundred_reactors_render_with_blocks_either_way(): void
+    {
+        $author = Member::factory()->create();
+        $diary = $this->diary($author);
+        $reactors = Member::factory()->count(500)->create();
+        DB::table('reactions')->insert($reactors->map(fn (Member $m): array => [
+            'reactable_type' => 'diary', 'reactable_id' => $diary->getKey(), 'member_id' => $m->getKey(),
+            'emoji' => ReactionVocabulary::LIKE, 'created_at' => now(),
+        ])->all());
+        $newest = Member::factory()->create(['name' => 'Newest']);
+        $this->react($newest, $diary);
+        self::block($author, $reactors[0]);
+        self::block($reactors[1], $author);
+
+        $this->assertFeedRow($author, fn () => __(':name and :count others reacted to :object.', ['name' => 'Newest', 'count' => 498, 'object' => __('your %diary%')]), 'Newest');
     }
 
     public function test_a_blocked_reactor_with_nobody_else_leaves_a_nameless_row(): void

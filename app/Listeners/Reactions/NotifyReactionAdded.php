@@ -6,9 +6,9 @@ namespace App\Listeners\Reactions;
 
 use App\Features\Reactions\Events\ReactionAdded;
 use App\Features\Reactions\Notifications\ReactedContent;
+use App\Features\Reactions\Notifications\ReactionNotificationChannel;
 use App\Models\Member;
 
-/** Only what spares a job is checked here; every condition is decided when the row is written. */
 class NotifyReactionAdded
 {
     public function handle(ReactionAdded $event): void
@@ -23,9 +23,11 @@ class NotifyReactionAdded
             return;
         }
 
-        $recipient->notify(
-            (new ($content->notification)($event->reactionId, $event->reactableType, $event->reactableId, $event->reactorId))
-                ->locale($recipient->locale ?? app()->getLocale()),
-        );
+        $notification = new ($content->notification)($event->reactionId, $event->reactableType, $event->reactableId, $event->reactorId);
+        if (ReactionNotificationChannel::deliverable($recipient, $notification) === null) {
+            return;
+        }
+
+        $recipient->notify($notification->locale($recipient->locale ?? app()->getLocale()));
     }
 }

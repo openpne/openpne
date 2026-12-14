@@ -8,7 +8,6 @@ use App\Features\Reactions\Notifications\ReactedContent;
 use App\Models\Member;
 use App\Models\Reaction;
 use App\Notifications\Reactions\ReactionReceivedNotification;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -108,7 +107,8 @@ final class ReactionRowActors
     }
 
     /**
-     * Either direction counts, as everywhere a block hides a member.
+     * Either direction counts, as everywhere a block hides a member. Bound by the recipients alone, so the
+     * number of reactors on a page never reaches the driver's bind limit (docs/internals/runtime.md, "Bound parameters").
      *
      * @param  list<int>  $recipientIds
      * @param  list<int>  $memberIds
@@ -122,8 +122,8 @@ final class ReactionRowActors
 
         $out = [];
         DB::table('member_blocks')
-            ->where(static fn (Builder $q) => $q->whereIn('blocker_id', $recipientIds)->whereIn('blocked_id', $memberIds))
-            ->orWhere(static fn (Builder $q) => $q->whereIn('blocker_id', $memberIds)->whereIn('blocked_id', $recipientIds))
+            ->whereIn('blocker_id', $recipientIds)
+            ->orWhereIn('blocked_id', $recipientIds)
             ->get(['blocker_id', 'blocked_id'])
             ->each(static function (object $block) use (&$out, $recipientIds): void {
                 $blocker = (int) $block->blocker_id;

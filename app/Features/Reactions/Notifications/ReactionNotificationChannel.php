@@ -67,7 +67,8 @@ final class ReactionNotificationChannel
         }, self::ATTEMPTS);
     }
 
-    private static function deliverable(Member $recipient, ReactionReceivedNotification $notification): ?ReactedContent
+    /** Asked again when the row is written, so a check that passed before queueing decides nothing. */
+    public static function deliverable(Member $recipient, ReactionReceivedNotification $notification): ?ReactedContent
     {
         if (! FeatureNotificationMap::enabled($notification::class)
             || $recipient->is_login_rejected

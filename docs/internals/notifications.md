@@ -217,8 +217,8 @@ writes it in one transaction whose first statement locks the recipient's `member
 to one recipient run one at a time and a late one for an older reaction does nothing. The current row
 is read with a locking read: mark-read paths take no member lock, and under REPEATABLE READ a plain
 read would miss a mark-read committed after the snapshot. Every condition (units, opt-in, the reaction
-still held, block, access, talk mute) is decided inside that transaction, so a reaction withdrawn
-before it runs sends nothing. The channel is not `database`, so a reaction is never pushed
+still held, block, access, talk mute) is checked before queueing and decided again inside that
+transaction, so a reaction withdrawn before it runs sends nothing. The channel is not `database`, so a reaction is never pushed
 ([Web push](#web-push)) and has no mail.
 
 ## Delivery-time re-checks
