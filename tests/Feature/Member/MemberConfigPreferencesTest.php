@@ -8,6 +8,7 @@ use App\Models\Profile;
 use App\Support\PreferenceKey;
 use App\Support\SnsSettingKey;
 use App\Support\Surface;
+use App\Support\SurfaceMode;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -265,6 +266,33 @@ class MemberConfigPreferencesTest extends TestCase
         ]);
         $this->actingAs($member)->get('/friend/list')
             ->assertInertia(fn (Assert $page) => $page->component('friend/list'));
+    }
+
+    public function test_saving_a_classic_picker_left_open_across_a_default_change_keeps_an_unset_member_unset(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ClassicDefault);
+        $member = Member::factory()->create();
+        $this->actingAs($member)->get(route('member.config', ['category' => 'general']))
+            ->assertSee('<input type="hidden" name="shown_surface" value="classic">', false);
+
+        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ModernDefault);
+        $this->actingAs($member)->post('/member/config/surface', ['preferred_surface' => 'classic', 'shown_surface' => 'classic']);
+
+        $this->assertDatabaseMissing('member_preferences', [
+            'member_id' => $member->id, 'key' => 'preferred_surface',
+        ]);
+    }
+
+    public function test_choosing_the_other_surface_on_a_stale_picker_still_pins(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ModernDefault);
+        $member = Member::factory()->create();
+
+        $this->actingAs($member)->post('/member/config/surface', ['preferred_surface' => 'classic', 'shown_surface' => 'modern']);
+
+        $this->assertDatabaseHas('member_preferences', [
+            'member_id' => $member->id, 'key' => 'preferred_surface', 'value' => 'classic',
+        ]);
     }
 
     public function test_modern_ignores_the_category_query_and_stays_single_page(): void
