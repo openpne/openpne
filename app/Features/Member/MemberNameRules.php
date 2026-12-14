@@ -12,4 +12,10 @@ final class MemberNameRules
     {
         return ['required', 'string', 'max:255'];
     }
+
+    /** @return array<string, string> */
+    public static function nicknameAttribute(): array
+    {
+        return ['name' => __('%nickname%')];
+    }
 }

@@ -47,6 +47,12 @@ class UpdateProfileRequest extends FormRequest
         return $rules;
     }
 
+    /** @return array<string, string> */
+    public function attributes(): array
+    {
+        return MemberNameRules::nicknameAttribute();
+    }
+
     /** @return Collection<int, Profile> */
     public function editableProfiles(): Collection
     {

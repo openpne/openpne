@@ -46,7 +46,7 @@ class CreateNewMember implements CreatesNewUsers
             $rules += $this->fieldRules->forValue($profile) + $this->fieldRules->visibilityRule($profile);
         }
 
-        $validated = Validator::make($input, $rules)->validate();
+        $validated = Validator::make($input, $rules, [], MemberNameRules::nicknameAttribute())->validate();
 
         return DB::transaction(function () use ($validated, $profiles): Member {
             $member = Member::create([
