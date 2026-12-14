@@ -202,7 +202,9 @@ class CopyDatabaseCommand extends Command
     /** @return list<string> */
     private function tableNames(string $connection): array
     {
-        $tables = Schema::connection($connection)->getTableListing(schemaQualified: false);
+        $schema = Schema::connection($connection);
+        // Unscoped, MySQL lists every database the user can see, not only this connection's.
+        $tables = $schema->getTableListing($schema->getCurrentSchemaListing(), schemaQualified: false);
         sort($tables);
 
         return $tables;

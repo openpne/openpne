@@ -148,6 +148,24 @@ class CopyDatabaseTest extends TestCase
         );
     }
 
+    public function test_another_database_on_the_same_mysql_server_is_not_taken_for_the_targets_tables(): void
+    {
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            $this->markTestSkipped('Needs a MySQL server.');
+        }
+
+        $this->emptyMysqlDatabase('copy_neighbour');
+        DB::connection('copy_neighbour')->statement('create table neighbour_only (id int primary key)');
+
+        $this->temporaryConnection('copy_target');
+        $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])->assertSuccessful();
+
+        // Only the target side is asserted: the source reads information_schema inside the test's own
+        // transaction, whose snapshot predates the neighbour.
+        $this->emptyMysqlDatabase('copy_back');
+        $this->assertSame(0, Artisan::call('openpne:copy-database', ['--from' => 'copy_target', '--to' => 'copy_back']), Artisan::output());
+    }
+
     public function test_a_date_is_told_by_the_columns_type_and_not_by_its_name_or_its_value(): void
     {
         // A text column holding a date's shape is what a custom profile date is.
