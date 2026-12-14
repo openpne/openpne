@@ -24,6 +24,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Locked;
 
 /**
  * A value resolves to its default only while no `sns_settings` row exists. The talk default is a
@@ -39,6 +40,14 @@ class GroupSettings extends Page
      * @var array<string, mixed>|null
      */
     public ?array $data = [];
+
+    /**
+     * The keys the form was filled with; save() writes no other key, since a field the page did not load holds no stored value.
+     *
+     * @var list<string>
+     */
+    #[Locked]
+    public array $filledKeys = [];
 
     public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
     {
@@ -62,7 +71,7 @@ class GroupSettings extends Page
 
     public function mount(): void
     {
-        $this->form->fill($this->currentValues());
+        $this->fillFromStore();
     }
 
     public function form(Schema $schema): Schema
@@ -98,6 +107,10 @@ class GroupSettings extends Page
 
         DB::transaction(function () use ($data): void {
             foreach ($this->keys() as $key) {
+                if (! in_array($key->value, $this->filledKeys, true)) {
+                    continue;
+                }
+
                 DB::table('sns_settings')->updateOrInsert(
                     ['key' => $key->value],
                     ['value' => $key->encode($key->coerce($data[$key->value] ?? $key->default()))],
@@ -112,20 +125,18 @@ class GroupSettings extends Page
             ->title(__('Saved'))
             ->send();
 
-        $this->form->fill($this->currentValues());
+        $this->fillFromStore();
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function currentValues(): array
+    private function fillFromStore(): void
     {
         $values = [];
         foreach ($this->keys() as $key) {
             $values[$key->value] = app(SnsSettingService::class)->get($key);
         }
 
-        return $values;
+        $this->filledKeys = array_keys($values);
+        $this->form->fill($values);
     }
 
     /**

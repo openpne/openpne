@@ -9,6 +9,7 @@ use App\Features\GroupTalk\GroupTalkNotifyMode;
 use App\Filament\Pages\GroupSettings;
 use App\Services\SnsSettingService;
 use App\Support\SnsSettingKey;
+use App\Support\SurfaceMode;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -146,5 +147,36 @@ class GroupSettingsTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertDatabaseHas('sns_settings', ['key' => 'group_topic_comment_reply', 'value' => '1']);
+    }
+
+    public function test_a_tab_opened_on_modern_only_leaves_the_board_switches_alone_after_classic_comes_back(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ModernOnly);
+        $this->setSnsSetting(SnsSettingKey::GroupTopicCommentReply, true);
+        $this->setSnsSetting(SnsSettingKey::GroupEventCommentReply, true);
+        $page = Livewire::test(GroupSettings::class);
+
+        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ClassicDefault);
+        $page->fillForm(['group_talk_notify_default' => GroupTalkNotifyMode::All->value])
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('sns_settings', ['key' => 'group_talk_notify_default', 'value' => 'all']);
+        $this->assertDatabaseHas('sns_settings', ['key' => 'group_topic_comment_reply', 'value' => '1']);
+        $this->assertDatabaseHas('sns_settings', ['key' => 'group_event_comment_reply', 'value' => '1']);
+    }
+
+    public function test_a_tab_opened_with_classic_served_leaves_the_board_switches_alone_after_modern_only(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ClassicDefault);
+        $this->setSnsSetting(SnsSettingKey::GroupTopicCommentReply, true);
+        $page = Livewire::test(GroupSettings::class)
+            ->fillForm(['group_event_comment_reply' => true]);
+
+        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ModernOnly);
+        $page->call('save')->assertHasNoErrors();
+
+        $this->assertDatabaseHas('sns_settings', ['key' => 'group_topic_comment_reply', 'value' => '1']);
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'group_event_comment_reply']);
     }
 }
