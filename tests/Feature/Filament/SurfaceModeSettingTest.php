@@ -199,7 +199,10 @@ class SurfaceModeSettingTest extends TestCase
 
         $this->assertTrue($raced);
         $this->assertSame('modern_default', $this->storedMode());
-        $page->assertSee('クラシックとモダン（既定はモダン）');
+        $this->assertMatchesRegularExpression(
+            '/id="content\.surface_mode_section-description"[^>]*>\s*クラシックとモダン（既定はモダン）\s*</u',
+            $page->html(),
+        );
     }
 
     /** Through the real update route, so the admin panel's middleware runs on the confirm. */

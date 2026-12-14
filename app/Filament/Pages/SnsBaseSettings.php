@@ -114,7 +114,7 @@ class SnsBaseSettings extends Page
                     ? __('Current: :mode', ['mode' => __($this->shownSurfaceMode()->label())])
                     : __('Current: :mode → Switch to: :target', ['mode' => __($this->shownSurfaceMode()->label()), 'target' => __($target->label())])),
                 Radio::make('surface_mode')
-                    ->label(__(SnsSettingKey::SurfaceMode->label()))
+                    ->label(SnsSettingKey::SurfaceMode->label())
                     ->hiddenLabel()
                     ->options(array_combine(
                         array_map(static fn (SurfaceMode $mode): string => $mode->value, self::surfaceModeOrder()),
