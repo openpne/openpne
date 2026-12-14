@@ -16,13 +16,16 @@ final class AdjacentHomeIssues
     /** @return array{previous: ?HomeIssue, next: ?HomeIssue} */
     public function __invoke(HomeIssue $issue): array
     {
+        $day = $issue->issue_date->toDateString();
+
+        // A SQLite site copied before the copy normalised dates holds `Y-m-d` and `Y-m-d H:i:s` side by side, which only `whereDate` compares as days.
         return [
             'previous' => HomeIssue::query()
-                ->where('issue_date', '<', $issue->issue_date)
+                ->whereDate('issue_date', '<', $day)
                 ->orderByDesc('issue_date')
                 ->first(),
             'next' => HomeIssue::query()
-                ->where('issue_date', '>', $issue->issue_date)
+                ->whereDate('issue_date', '>', $day)
                 ->orderBy('issue_date')
                 ->first(),
         ];

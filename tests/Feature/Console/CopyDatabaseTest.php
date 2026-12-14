@@ -26,6 +26,9 @@ class CopyDatabaseTest extends TestCase
     /** @var list<array{0: string, 1: string}> connection name, database file */
     private array $temporary = [];
 
+    /** @var array<string, string> connection name => database */
+    private array $temporaryMysql = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -41,6 +44,13 @@ class CopyDatabaseTest extends TestCase
             DB::purge($connection);
             @unlink($path);
         }
+
+        foreach ($this->temporaryMysql as $connection => $database) {
+            DB::purge($connection);
+            DB::connection('copy_admin')->statement("drop database if exists `{$database}`");
+        }
+
+        DB::purge('copy_admin');
 
         parent::tearDown();
     }
@@ -100,6 +110,41 @@ class CopyDatabaseTest extends TestCase
         $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])->assertSuccessful();
 
         $this->assertGreaterThan($deleted->id, $this->insertMember('copy_target'));
+    }
+
+    /**
+     * The source's own rows stand for a MySQL site, which hands a date back as `Y-m-d`, and on the
+     * sqlite lane for a SQLite site copied before dates were normalised.
+     */
+    public function test_a_date_arrives_on_sqlite_in_the_form_eloquent_writes_there_and_goes_back_unchanged(): void
+    {
+        foreach (['2026-12-09', '2026-12-10 00:00:00'] as $number => $stored) {
+            DB::table('home_issues')->insert([
+                'number' => $number + 1,
+                'issue_date' => $stored,
+                'window_start' => '2026-12-01 06:00:00',
+                'published_at' => '2026-12-01 06:00:00',
+            ]);
+        }
+
+        $this->temporaryConnection('copy_target');
+
+        $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])->assertSuccessful();
+
+        $this->assertSame(
+            ['2026-12-09 00:00:00', '2026-12-10 00:00:00'],
+            DB::connection('copy_target')->table('home_issues')->orderBy('number')->pluck('issue_date')->all(),
+        );
+
+        $mysql = DB::connection()->getDriverName() === 'mysql';
+        $mysql ? $this->emptyMysqlDatabase('copy_back') : $this->temporaryConnection('copy_back');
+
+        $this->artisan('openpne:copy-database', ['--from' => 'copy_target', '--to' => 'copy_back'])->assertSuccessful();
+
+        $this->assertSame(
+            $mysql ? ['2026-12-09', '2026-12-10'] : ['2026-12-09 00:00:00', '2026-12-10 00:00:00'],
+            DB::connection('copy_back')->table('home_issues')->orderBy('number')->pluck('issue_date')->all(),
+        );
     }
 
     #[TestWith(['pgsql', '[copy_target] uses the [pgsql] driver; only SQLite and MySQL are supported.'])]
@@ -260,6 +305,24 @@ class CopyDatabaseTest extends TestCase
             'foreign_key_constraints' => true,
         ]]);
 
+        DB::purge($name);
+    }
+
+    /**
+     * Created over a connection of its own, since DDL on the default one would commit the test's
+     * transaction; dropped in tearDown.
+     */
+    private function emptyMysqlDatabase(string $name): void
+    {
+        $default = config('database.connections.'.config('database.default'));
+        config(['database.connections.copy_admin' => $default]);
+
+        $database = $default['database'].'_'.$name;
+        $this->temporaryMysql[$name] = $database;
+        DB::connection('copy_admin')->statement("drop database if exists `{$database}`");
+        DB::connection('copy_admin')->statement("create database `{$database}`");
+
+        config(["database.connections.{$name}" => ['database' => $database] + $default]);
         DB::purge($name);
     }
 
