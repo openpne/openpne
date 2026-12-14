@@ -42,7 +42,6 @@ class NotificationSettingDispositionsTest extends TestCase
 
     public function test_the_direct_message_mail_steps_run_after_the_generic_settings_step(): void
     {
-        // They take auto-increment ids, which the generic step's copied source ids would then collide with.
         $order = array_flip(StepRegistry::classes());
 
         $this->assertGreaterThan($order[MemberNotificationSettingUpgrade::class], $order[DirectMessageNewMailSettingUpgrade::class]);

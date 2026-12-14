@@ -84,7 +84,7 @@ gates the notification email, **web** gates the layer-3 `database` record. Rows 
 [`member_notification_settings`](../../database/migrations/2026_07_08_000001_create_member_notification_settings_table.php);
 an **absent row means the kind's per-channel default**. An explicit choice is stored even when it
 equals the default (the UI saves what the member picked; the upgrade writes one wherever the source
-recorded one), so a default flip later applies only to members with no stored row.
+has the kind's own key), so a default flip later applies only to members with no stored row.
 
 One kind's default is not fixed: `group_talk_new_message`'s **web** default is the administrator's
 `group_talk_notify_default` setting ([group-talk.md](group-talk.md#what-talk-notifies)) and its mail
