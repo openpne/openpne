@@ -327,9 +327,9 @@ nothing invalidates its card. The conversation page is the read trigger
 ## Reactions
 
 The table, vocabulary and write path are [reactions.md](reactions.md). Writing is `canPost` (reacting
-is speaking in the room), reading the reactor list is `canView`, and a refusal is the usual 404. Nothing
-notifies, and reactions are invisible to unread: they create no message row and no unread read looks at
-a version.
+is speaking in the room), reading the reactor list is `canView`, and a refusal is the usual 404. The
+author's notification row is not spent by reading the room ([notifications.md](notifications.md#reaction-rows)),
+and reactions are invisible to unread: they create no message row and no unread read looks at a version.
 
 ### The version is the second watermark
 

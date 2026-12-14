@@ -51,4 +51,32 @@ final class NotificationKindLabel
             default => __('New notification'),
         };
     }
+
+    /** A hidden reactor (a block between the two) leaves a sentence without a name. */
+    public static function reaction(?string $reactableType, ?string $actorName, int $others, bool $hidden): string
+    {
+        $object = match ($reactableType) {
+            'timelinePost' => __('your %activity% post'),
+            'diary' => __('your %diary%'),
+            'diaryComment' => __('your comment on a %diary%'),
+            'groupTopic' => __('your %topic%'),
+            'groupTopicComment' => __('your comment on a %topic%'),
+            'groupEvent' => __('your event'),
+            'groupEventComment' => __('your comment on an event'),
+            'groupMessage' => __('your message in %community% talk'),
+            default => __('your post'),
+        };
+
+        if ($hidden) {
+            return __('Someone reacted to :object.', ['object' => $object]);
+        }
+
+        $name = $actorName ?? __('%Withdrawn_member%');
+
+        return match (true) {
+            $others === 0 => __(':name reacted to :object.', ['name' => $name, 'object' => $object]),
+            $others === 1 => __(':name and 1 other reacted to :object.', ['name' => $name, 'object' => $object]),
+            default => __(':name and :count others reacted to :object.', ['name' => $name, 'count' => $others, 'object' => $object]),
+        };
+    }
 }

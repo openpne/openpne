@@ -6,6 +6,7 @@ namespace App\Notifications;
 
 use App\Notifications\Diary\DiaryCommentedNotification;
 use App\Notifications\Diary\DiaryPostedNotification;
+use App\Notifications\Diary\DiaryReactedNotification;
 use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
 use App\Notifications\Friend\FriendRequestAcceptedNotification;
 use App\Notifications\Friend\FriendRequestedNotification;
@@ -16,13 +17,17 @@ use App\Notifications\Group\SubAdminAppointedNotification;
 use App\Notifications\GroupEvent\EventCommentBroadcastNotification;
 use App\Notifications\GroupEvent\EventCommentedNotification;
 use App\Notifications\GroupEvent\EventPostedNotification;
+use App\Notifications\GroupEvent\EventReactedNotification;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
 use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
+use App\Notifications\GroupTalk\GroupTalkReactedNotification;
 use App\Notifications\GroupTopic\TopicCommentBroadcastNotification;
 use App\Notifications\GroupTopic\TopicCommentedNotification;
 use App\Notifications\GroupTopic\TopicPostedNotification;
+use App\Notifications\GroupTopic\TopicReactedNotification;
 use App\Notifications\Timeline\TimelineMentionedNotification;
 use App\Notifications\Timeline\TimelinePostedNotification;
+use App\Notifications\Timeline\TimelineReactedNotification;
 use App\Notifications\Timeline\TimelineRepliedNotification;
 
 /**
@@ -42,18 +47,23 @@ final class FeatureNotificationMap
         EventCommentBroadcastNotification::class,
         EventCommentedNotification::class,
         EventPostedNotification::class,
+        EventReactedNotification::class,
         GroupTalkMentionedNotification::class,
         GroupTalkMessagePostedNotification::class,
+        GroupTalkReactedNotification::class,
         TopicCommentBroadcastNotification::class,
         TopicCommentedNotification::class,
         TopicPostedNotification::class,
+        TopicReactedNotification::class,
         DiaryCommentedNotification::class,
         DiaryPostedNotification::class,
+        DiaryReactedNotification::class,
         FriendRequestAcceptedNotification::class,
         FriendRequestedNotification::class,
         DirectMessageReceivedNotification::class,
         TimelineMentionedNotification::class,
         TimelinePostedNotification::class,
+        TimelineReactedNotification::class,
         TimelineRepliedNotification::class,
     ];
 
@@ -62,7 +72,25 @@ final class FeatureNotificationMap
     {
         return array_values(array_filter(
             self::CLASSES,
-            static fn (string $class): bool => ! $class::feature()->enabled(),
+            static fn (string $class): bool => ! self::enabled($class),
         ));
+    }
+
+    /** @param  class-string<FeatureNotification>  $class */
+    public static function enabled(string $class): bool
+    {
+        if (! $class::feature()->enabled()) {
+            return false;
+        }
+
+        if (is_a($class, RequiresFeatures::class, true)) {
+            foreach ($class::alsoRequires() as $feature) {
+                if (! $feature->enabled()) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 }

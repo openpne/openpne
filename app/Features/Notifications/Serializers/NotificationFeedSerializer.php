@@ -16,6 +16,7 @@ use App\Features\Notifications\NotificationKindLabel;
 use App\Features\Notifications\NotificationTarget;
 use App\Features\Notifications\NotificationTargetType;
 use App\Features\Notifications\Queries\ListNotificationCenterRows;
+use App\Features\Notifications\ReactionRowActors;
 use App\Features\Timeline\TimelineAccess;
 use App\Models\Diary;
 use App\Models\DirectMessageRecipient;
@@ -44,9 +45,10 @@ class NotificationFeedSerializer
      */
     public static function stream(StreamPage $page, ?StreamCursor $before): ScrollProp
     {
-        $actors = self::actors($page->rows);
+        $reactions = ReactionRowActors::resolve($page->rows);
+        $actors = self::actors($page->rows, $reactions);
 
-        return StreamProps::scroll($page, fn (DatabaseNotification $row): array => self::row($row, $actors), $before);
+        return StreamProps::scroll($page, fn (DatabaseNotification $row): array => self::row($row, $actors, $reactions), $before);
     }
 
     /**
@@ -55,11 +57,12 @@ class NotificationFeedSerializer
      */
     public static function classicRows(StreamPage $page): Collection
     {
-        $actors = self::actors($page->rows);
+        $reactions = ReactionRowActors::resolve($page->rows);
+        $actors = self::actors($page->rows, $reactions);
 
         return $page->rows->map(fn (DatabaseNotification $row): NotificationFeedRow => new NotificationFeedRow(
             id: $row->getKey(),
-            label: self::label($row, $actors),
+            label: self::label($row, $actors, $reactions),
             createdAt: $row->created_at,
             read: $row->read_at !== null,
         ))->values();
@@ -75,15 +78,16 @@ class NotificationFeedSerializer
      */
     public static function centerRows(Collection $rows, array $awaitingByRequester): Collection
     {
-        $actors = self::actors($rows);
+        $reactions = ReactionRowActors::resolve($rows);
+        $actors = self::actors($rows, $reactions);
 
-        return $rows->map(function (DatabaseNotification $row) use ($actors, $awaitingByRequester): NotificationCenterRow {
-            $actor = $actors->get(self::actorId($row));
+        return $rows->map(function (DatabaseNotification $row) use ($actors, $reactions, $awaitingByRequester): NotificationCenterRow {
+            $actor = $actors->get(self::actorIdIn($row, $reactions));
             $category = NotificationCenterCategory::for($row->data['kind'] ?? null);
 
             return new NotificationCenterRow(
                 id: $row->getKey(),
-                label: self::label($row, $actors),
+                label: self::label($row, $actors, $reactions),
                 category: $category,
                 read: $row->read_at !== null,
                 actorId: $actor?->getKey(),
@@ -95,7 +99,10 @@ class NotificationFeedSerializer
         })->values();
     }
 
-    /** The member the row is "about" (its avatar/name), or null for unknown kinds. */
+    /**
+     * The member the row is "about" (its avatar/name), or null for unknown kinds and for a reaction row,
+     * whose member is decided per page by ReactionRowActors.
+     */
     public static function actorId(DatabaseNotification $row): ?int
     {
         $data = $row->data;
@@ -112,6 +119,12 @@ class NotificationFeedSerializer
             'diary_posted', 'group_talk_mention', 'group_talk_new_message', 'group_topic_posted', 'group_event_posted', 'timeline_mentioned', 'timeline_posted' => $data['author_id'] ?? null,
             default => null,
         };
+    }
+
+    /** @param  array<string, array{actorId: ?int, others: int, hidden: bool}>  $reactions */
+    private static function actorIdIn(DatabaseNotification $row, array $reactions): ?int
+    {
+        return array_key_exists($row->getKey(), $reactions) ? $reactions[$row->getKey()]['actorId'] : self::actorId($row);
     }
 
     /**
@@ -142,29 +155,31 @@ class NotificationFeedSerializer
 
     /**
      * @param  Collection<int, DatabaseNotification>  $rows
+     * @param  array<string, array{actorId: ?int, others: int, hidden: bool}>  $reactions
      * @return Collection<int, Member>
      */
-    private static function actors(Collection $rows): Collection
+    private static function actors(Collection $rows, array $reactions): Collection
     {
-        $ids = $rows->map(fn (DatabaseNotification $row): ?int => self::actorId($row))->filter()->unique();
+        $ids = $rows->map(fn (DatabaseNotification $row): ?int => self::actorIdIn($row, $reactions))->filter()->unique();
 
         return Member::with('avatar.file')->findMany($ids)->keyBy(fn (Member $member): int => $member->getKey());
     }
 
     /**
      * @param  Collection<int, Member>  $actors
+     * @param  array<string, array{actorId: ?int, others: int, hidden: bool}>  $reactions
      * @return array{id: string, kind: string, contentKind: ?string, reason: ?string, label: string, createdAt: string, read: bool, actor: ?array{id: int, name: string, imageUrl: ?string, avatarColor: ?string, isAi: bool}}
      */
-    private static function row(DatabaseNotification $row, Collection $actors): array
+    private static function row(DatabaseNotification $row, Collection $actors, array $reactions): array
     {
-        $actor = $actors->get(self::actorId($row));
+        $actor = $actors->get(self::actorIdIn($row, $reactions));
 
         return [
             'id' => $row->getKey(),
             'kind' => $row->data['kind'] ?? 'unknown',
             'contentKind' => self::contentKindOf($row),
             'reason' => $row->data['reason'] ?? null,
-            'label' => self::label($row, $actors),
+            'label' => self::label($row, $actors, $reactions),
             'createdAt' => $row->created_at?->toISOString() ?? '',
             'read' => $row->read_at !== null,
             'actor' => $actor === null ? null : MemberRefSerializer::ref($actor),
@@ -186,9 +201,22 @@ class NotificationFeedSerializer
         };
     }
 
-    /** @param  Collection<int, Member>  $actors */
-    private static function label(DatabaseNotification $row, Collection $actors): string
+    /**
+     * @param  Collection<int, Member>  $actors
+     * @param  array<string, array{actorId: ?int, others: int, hidden: bool}>  $reactions
+     */
+    private static function label(DatabaseNotification $row, Collection $actors, array $reactions): string
     {
+        $reaction = $reactions[$row->getKey()] ?? null;
+        if ($reaction !== null) {
+            return NotificationKindLabel::reaction(
+                $row->data['reactable_type'] ?? null,
+                MemberDisplayName::of($actors->get($reaction['actorId'])),
+                $reaction['others'],
+                $reaction['hidden'],
+            );
+        }
+
         return NotificationKindLabel::for(
             $row->data['kind'] ?? null,
             $row->data['reason'] ?? null,

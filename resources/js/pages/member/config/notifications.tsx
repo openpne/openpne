@@ -16,6 +16,8 @@ interface KindRow {
     kind: string;
     caption: string;
     dependOnNot: string | null;
+    /** The channels this kind can be delivered on; the others are not offered. */
+    channels: Channel[];
     web: boolean;
     mail: boolean;
     /** Per channel: the shown value is the site's default, not a choice this member made. */
@@ -272,7 +274,7 @@ export default function NotificationSettings() {
                                 <div key={kind.kind} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
                                     <span className="text-sm text-foreground">{kind.caption}</span>
                                     <span className="flex shrink-0 gap-5">
-                                        {CHANNELS.map((channel) => (
+                                        {kind.channels.map((channel) => (
                                             <label key={channel} className="flex items-center gap-1.5 text-sm text-foreground">
                                                 <Checkbox
                                                     checked={kind[channel]}

@@ -18,6 +18,7 @@ use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Notifications\Diary\DiaryCommentedNotification;
 use App\Notifications\Diary\DiaryPostedNotification;
+use App\Notifications\Diary\DiaryReactedNotification;
 use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
 use App\Notifications\FeatureNotificationMap;
 use App\Notifications\Friend\FriendRequestAcceptedNotification;
@@ -29,13 +30,17 @@ use App\Notifications\Group\SubAdminAppointedNotification;
 use App\Notifications\GroupEvent\EventCommentBroadcastNotification;
 use App\Notifications\GroupEvent\EventCommentedNotification;
 use App\Notifications\GroupEvent\EventPostedNotification;
+use App\Notifications\GroupEvent\EventReactedNotification;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
 use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
+use App\Notifications\GroupTalk\GroupTalkReactedNotification;
 use App\Notifications\GroupTopic\TopicCommentBroadcastNotification;
 use App\Notifications\GroupTopic\TopicCommentedNotification;
 use App\Notifications\GroupTopic\TopicPostedNotification;
+use App\Notifications\GroupTopic\TopicReactedNotification;
 use App\Notifications\Timeline\TimelineMentionedNotification;
 use App\Notifications\Timeline\TimelinePostedNotification;
+use App\Notifications\Timeline\TimelineReactedNotification;
 use App\Notifications\Timeline\TimelineRepliedNotification;
 use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -200,6 +205,12 @@ class NotificationTargetReadTest extends TestCase
 
             GroupTalkMentionedNotification::class => $this->talkMentionScenario($class, $viewer),
             GroupTalkMessagePostedNotification::class => $this->talkRoomScenario($class, $viewer),
+
+            DiaryReactedNotification::class => $this->reactedScenario($class, $this->diaryScenario($class, $viewer, 'reaction_received'), ['reactable_type' => 'diary']),
+            TopicReactedNotification::class => $this->reactedScenario($class, $this->topicScenario($class, $viewer, 'reaction_received'), ['reactable_type' => 'groupTopic']),
+            EventReactedNotification::class => $this->reactedScenario($class, $this->eventScenario($class, $viewer, 'reaction_received'), ['reactable_type' => 'groupEvent']),
+            TimelineReactedNotification::class => $this->reactedScenario($class, $this->timelineScenario($class, $viewer, 'reaction_received'), ['reactable_type' => 'timelinePost']),
+            GroupTalkReactedNotification::class => $this->talkReactionScenario($class, $viewer),
 
             default => $this->fail("{$class} has no scenario here: say what reading its target means, or the row can never be spent by reading."),
         };
@@ -393,6 +404,46 @@ class NotificationTargetReadTest extends TestCase
             'read' => fn () => $this->actingAs($viewer)
                 ->postJson("/groups/{$group->getKey()}/talk/read", ['messageId' => $message->getKey()])
                 ->assertNoContent(),
+        ];
+    }
+
+    /**
+     * @param  array{data: array<string, mixed>, decoys: list<array{0: class-string, 1: array<string, mixed>}>, read: Closure}  $scenario
+     * @param  array<string, mixed>  $extra
+     * @return array{data: array<string, mixed>, decoys: list<array{0: class-string, 1: array<string, mixed>}>, read: Closure}
+     */
+    private function reactedScenario(string $class, array $scenario, array $extra): array
+    {
+        $scenario['data'] += $extra;
+        $scenario['decoys'] = array_map(static fn (array $decoy): array => [$decoy[0], $decoy[1] + $extra], $scenario['decoys']);
+
+        return $scenario;
+    }
+
+    /**
+     * Reading the room spends nothing here: only opening the row does.
+     *
+     * @return array{data: array<string, mixed>, decoys: list<array{0: class-string, 1: array<string, mixed>}>, read: Closure}
+     */
+    private function talkReactionScenario(string $class, Member $viewer): array
+    {
+        $group = $this->joinedGroup($viewer);
+        $message = GroupMessage::factory()->create(['group_id' => $group->getKey(), 'member_id' => $viewer->getKey()]);
+        $elsewhere = GroupMessage::factory()->create(['group_id' => $group->getKey(), 'member_id' => $viewer->getKey()]);
+        $data = static fn (GroupMessage $m): array => [
+            'kind' => 'reaction_received', 'reactable_type' => 'groupMessage', 'group_id' => $m->group_id, 'message_id' => $m->getKey(),
+        ];
+
+        return [
+            'data' => $data($message),
+            'decoys' => [[$class, $data($elsewhere)]],
+            'read' => function () use ($viewer, $group, $message, $class): void {
+                $this->actingAs($viewer)->postJson("/groups/{$group->getKey()}/talk/read", ['messageId' => $message->getKey()])->assertNoContent();
+                $row = DatabaseNotification::query()->where('type', $class)->where('notifiable_id', $viewer->getKey())
+                    ->get()->first(fn (DatabaseNotification $r): bool => $r->data['message_id'] === $message->getKey());
+                $this->assertNull($row->read_at, 'reading the room spent a reaction row');
+                $this->actingAs($viewer)->post("/notifications/{$row->getKey()}/open")->assertRedirect();
+            },
         ];
     }
 

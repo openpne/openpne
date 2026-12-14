@@ -44,6 +44,7 @@ class TextCollationTest extends TestCase
         'members(email)' => 'identifier',
         'navigation_translations(id,lang)' => 'constant',
         'notifications(id)' => 'machine',
+        'notifications(notifiable_type,notifiable_id,aggregate_key)' => 'machine',
         'oauth_access_tokens(id)' => 'machine',
         'oauth_auth_codes(id)' => 'machine',
         'oauth_clients(id)' => 'machine',

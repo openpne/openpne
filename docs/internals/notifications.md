@@ -20,12 +20,13 @@ document covers the delivery model around it.
    layer-3 unread-row count stays with the bell — a panel row would restate that badge without
    adding anything. The Classic header's notification center reads
    layer 3 alone (below).
-3. **Per-event records** — one row per event in the standard Laravel `notifications` table (the
-   `database` channel of each notification class), carrying a `kind` discriminator plus entity ids.
+3. **Per-event records** — one row per event (per post for reactions, [below](#reaction-rows)) in the
+   standard Laravel `notifications` table, written by the `database` channel of each notification
+   class or, for reactions, a channel of its own, carrying a `kind` discriminator plus entity ids.
    Read state is the row's own `read_at`. Read by the feed
    ([`app/Features/Notifications/`](../../app/Features/Notifications), `/notifications`): opening a
    row marks it read and redirects to its target — a row no longer there (the talk broadcast keeps only
-   a room's newest) returns to the feed instead, and one belonging to a switched-off unit is refused — and viewing the feed marks nothing. Reading what a
+   a room's newest, and a reaction row is replaced by the next) returns to the feed instead, and one belonging to a switched-off unit is refused — and viewing the feed marks nothing. Reading what a
    row points at marks it read too: the feed is an inbox, so a row is spent by the thing it
    announces ([`NotificationTarget`](../../app/Features/Notifications/NotificationTarget.php) names
    that per kind, [`ConsumeNotificationRows`](../../app/Features/Notifications/ConsumeNotificationRows.php)
@@ -79,8 +80,9 @@ store could, which is why each display surface has to say which layer it is read
 [`NotificationKind`](../../app/Notifications/Settings/NotificationKind.php) is the closed
 registry of member-configurable notification kinds (the extension's `notification_config.yml`
 catalog). Each kind is toggleable per
-[`NotificationChannel`](../../app/Notifications/Settings/NotificationChannel.php): **mail**
-gates the notification email, **web** gates the layer-3 `database` record. Rows live in
+[`NotificationChannel`](../../app/Notifications/Settings/NotificationChannel.php) it offers
+(`NotificationKindDefinition::$channels`): **mail** gates the notification email, **web** gates the
+layer-3 record. Rows live in
 [`member_notification_settings`](../../database/migrations/2026_07_08_000001_create_member_notification_settings_table.php);
 an **absent row means the kind's per-channel default**. An explicit choice is stored even when it
 equals the default (the UI saves what the member picked; the upgrade writes one wherever the source
@@ -190,8 +192,8 @@ opted in the audience is narrowed to the opt-ins. That bound depends on
 `Member::setNotificationSetting` deleting a row equal to a site-set default rather than storing it,
 so the rows are genuine opt-ins and not every member who ever saved the settings form. The
 broadcast's feed row is the room's — one per (member, group), read or unread
-([group-talk.md](group-talk.md#what-talk-notifies)) — the one kind whose rows are deleted outside the
-display filter, and the one whose bell badge moves with the rooms badge by design.
+([group-talk.md](group-talk.md#what-talk-notifies)) — one of the two kinds whose rows are deleted outside
+the display filter (the other is below), and the one whose bell badge moves with the rooms badge by design.
 
 A new timeline post broadcasts like a diary — visibility-scoped audience
 ([`TimelinePostedRecipients`](../../app/Features/Timeline/Queries/TimelinePostedRecipients.php)), the
@@ -200,6 +202,28 @@ same two-kind union, a queued [`BroadcastTimelinePosted`](../../app/Jobs/Broadca
 subtracted, and its mail leg needs the shared (configurable) `timeline-posting` template. Its reply
 notifications subtract the same set. Who hears what, and why, is
 [timeline.md](timeline.md#notifications).
+
+## Reaction rows
+
+A reaction notifies the content's author with one row per (recipient, content), keyed by
+`notifications.aggregate_key` under a unique index. A newer reaction replaces the row with a fresh
+unread one (new id), so a feed that still shows the old row opens nothing of the new one. The row
+stores only the newest reaction it was written for; the name, avatar and count are read from the
+content's current reactions when the feed renders
+([`ReactionRowActors`](../../app/Features/Notifications/ReactionRowActors.php)), which is why
+withdrawing a reaction touches no row, as in OpenPNE 3's like plugin. A recipient who can no longer
+see the content gets only the stored reactor's name.
+
+[`ReactionNotificationChannel`](../../app/Features/Reactions/Notifications/ReactionNotificationChannel.php)
+writes it in one transaction whose first statement locks the recipient's `members` row, so deliveries
+to one recipient run one at a time and a late one for an older reaction does nothing. The current row
+is read with a locking read: mark-read paths take no member lock, and under REPEATABLE READ a plain
+read would miss a mark-read committed after the snapshot. Every condition (units, opt-in, login
+rejection, the reaction still held, not the author's own, block, access, talk mute) is checked before
+queueing and decided again inside that transaction, so a reaction withdrawn before it runs sends
+nothing. Read-all can deadlock with the replacement's insert; whichever side InnoDB rolls back
+retries. The channel is not `database`, so a reaction is never pushed ([Web push](#web-push)) and
+has no mail.
 
 ## Delivery-time re-checks
 
@@ -241,7 +265,8 @@ It is **not a channel of its own**. The dispatch is a listener on the framework'
 event filtered to `channel === 'database'`
 ([`SendWebPushNudge`](../../app/Listeners/Notifications/SendWebPushNudge.php)): a feed row having been
 written is the eligibility, which means every catalog opt-in, fan-out rule and feature gate above has
-already decided, and a notification added later is pushed without being told about push.
+already decided, and a notification added later is pushed without being told about push — unless it
+writes its row through a channel of its own, as reaction rows do.
 [`NotificationChannel`](../../app/Notifications/Settings/NotificationChannel.php) stays closed at
 web + mail, and the **web** opt-in gates both the row and the push. The nudge sends on
 `WebPushChannel`, so it cannot re-enter the filter. The listener's guards are ordered

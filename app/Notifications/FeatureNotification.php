@@ -7,8 +7,8 @@ namespace App\Notifications;
 use App\Support\Feature;
 
 /**
- * The one place a notification declares its feature unit; the send gate and the feed's display filter both
- * read it. Static because the display side works from the stored `notifications.type` string and has no
+ * Where a notification declares its feature unit (a second one goes through RequiresFeatures); the send gate
+ * and the feed's display filter both read it. Static because the display side works from the stored `notifications.type` string and has no
  * notification to construct.
  */
 interface FeatureNotification

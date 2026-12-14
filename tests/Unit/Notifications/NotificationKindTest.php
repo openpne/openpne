@@ -101,6 +101,7 @@ class NotificationKindTest extends TestCase
                 NotificationKind::FriendLinkComplete,
                 NotificationKind::DirectMessageNew,
                 NotificationKind::DirectMessageNewOnlyFriends,
+                NotificationKind::ReactionReceived,
             ],
             NotificationKind::wiredCases(),
         );

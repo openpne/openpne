@@ -150,7 +150,7 @@
             @break
 
         @case(MemberConfigCategory::Notification)
-            {{-- The notification catalog opt-ins: every wired kind × in-app/email as flat
+            {{-- The notification catalog opt-ins: every wired kind × the channels it offers as flat
                  checkboxes, one bulk save. A hidden 0 precedes each checkbox so an unchecked box
                  still submits an explicit false. --}}
             <x-classic.parts id="member_config_notification" name="form" :title="__('Notifications')">
@@ -177,12 +177,14 @@
                                             {{ __('In-app notifications') }}
                                             @if ($kind['siteDefault']['web']) {{ __('(default)') }} @endif
                                         </label>
-                                        <label>
-                                            <input type="hidden" name="settings[{{ $kind['kind'] }}][mail]" value="0">
-                                            <input type="checkbox" name="settings[{{ $kind['kind'] }}][mail]" value="1" @checked($kind['mail'])>
-                                            {{ __('Email notifications') }}
-                                            @if ($kind['siteDefault']['mail']) {{ __('(default)') }} @endif
-                                        </label>
+                                        @if (in_array('mail', $kind['channels'], true))
+                                            <label>
+                                                <input type="hidden" name="settings[{{ $kind['kind'] }}][mail]" value="0">
+                                                <input type="checkbox" name="settings[{{ $kind['kind'] }}][mail]" value="1" @checked($kind['mail'])>
+                                                {{ __('Email notifications') }}
+                                                @if ($kind['siteDefault']['mail']) {{ __('(default)') }} @endif
+                                            </label>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach

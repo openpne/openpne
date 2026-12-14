@@ -6,6 +6,7 @@ namespace App\Features\Notifications;
 
 use App\Notifications\Diary\DiaryCommentedNotification;
 use App\Notifications\Diary\DiaryPostedNotification;
+use App\Notifications\Diary\DiaryReactedNotification;
 use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
 use App\Notifications\Friend\FriendRequestAcceptedNotification;
 use App\Notifications\Friend\FriendRequestedNotification;
@@ -16,13 +17,17 @@ use App\Notifications\Group\SubAdminAppointedNotification;
 use App\Notifications\GroupEvent\EventCommentBroadcastNotification;
 use App\Notifications\GroupEvent\EventCommentedNotification;
 use App\Notifications\GroupEvent\EventPostedNotification;
+use App\Notifications\GroupEvent\EventReactedNotification;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
 use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
 use App\Notifications\GroupTopic\TopicCommentBroadcastNotification;
 use App\Notifications\GroupTopic\TopicCommentedNotification;
 use App\Notifications\GroupTopic\TopicPostedNotification;
+use App\Notifications\GroupTopic\TopicReactedNotification;
+use App\Notifications\Reactions\ReactionReceivedNotification;
 use App\Notifications\Timeline\TimelineMentionedNotification;
 use App\Notifications\Timeline\TimelinePostedNotification;
+use App\Notifications\Timeline\TimelineReactedNotification;
 use App\Notifications\Timeline\TimelineRepliedNotification;
 use Illuminate\Notifications\DatabaseNotification;
 
@@ -56,6 +61,20 @@ final class NotificationTarget
             'group_talk_mention' => self::at(NotificationTargetType::TalkMessage, $data['message_id'] ?? null),
             'group_talk_new_message' => self::at(NotificationTargetType::TalkRoom, $data['group_id'] ?? null),
             'timeline_mentioned', 'timeline_posted', 'timeline_replied' => self::at(NotificationTargetType::TimelinePost, $data['post_id'] ?? null),
+            ReactionReceivedNotification::KIND => self::reacted($data),
+            default => null,
+        };
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private static function reacted(array $data): ?self
+    {
+        return match ($data['reactable_type'] ?? null) {
+            'timelinePost' => self::at(NotificationTargetType::TimelinePost, $data['post_id'] ?? null),
+            'diary', 'diaryComment' => self::at(NotificationTargetType::Diary, $data['diary_id'] ?? null),
+            'groupTopic', 'groupTopicComment' => self::at(NotificationTargetType::Topic, $data['topic_id'] ?? null),
+            'groupEvent', 'groupEventComment' => self::at(NotificationTargetType::Event, $data['event_id'] ?? null),
+            'groupMessage' => self::at(NotificationTargetType::TalkMessage, $data['message_id'] ?? null),
             default => null,
         };
     }
@@ -119,14 +138,14 @@ final class NotificationTarget
             NotificationTargetType::FriendRequests => [FriendRequestedNotification::class],
             NotificationTargetType::Member => [FriendRequestAcceptedNotification::class],
             NotificationTargetType::DirectMessage => [DirectMessageReceivedNotification::class],
-            NotificationTargetType::Diary => [DiaryCommentedNotification::class, DiaryPostedNotification::class],
-            NotificationTargetType::Topic => [TopicCommentedNotification::class, TopicCommentBroadcastNotification::class, TopicPostedNotification::class],
-            NotificationTargetType::Event => [EventCommentedNotification::class, EventCommentBroadcastNotification::class, EventPostedNotification::class],
+            NotificationTargetType::Diary => [DiaryCommentedNotification::class, DiaryPostedNotification::class, DiaryReactedNotification::class],
+            NotificationTargetType::Topic => [TopicCommentedNotification::class, TopicCommentBroadcastNotification::class, TopicPostedNotification::class, TopicReactedNotification::class],
+            NotificationTargetType::Event => [EventCommentedNotification::class, EventCommentBroadcastNotification::class, EventPostedNotification::class, EventReactedNotification::class],
             NotificationTargetType::Group => [GroupJoinedNotification::class, AdminTransferRequestedNotification::class, SubAdminAppointedNotification::class],
             NotificationTargetType::GroupJoinRequests => [GroupJoinRequestedNotification::class],
             NotificationTargetType::TalkMessage => [GroupTalkMentionedNotification::class],
             NotificationTargetType::TalkRoom => [GroupTalkMessagePostedNotification::class],
-            NotificationTargetType::TimelinePost => [TimelineMentionedNotification::class, TimelinePostedNotification::class, TimelineRepliedNotification::class],
+            NotificationTargetType::TimelinePost => [TimelineMentionedNotification::class, TimelinePostedNotification::class, TimelineReactedNotification::class, TimelineRepliedNotification::class],
         };
     }
 
