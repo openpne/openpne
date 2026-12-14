@@ -1,4 +1,5 @@
 @use('App\Support\LayoutHook')
+@use('App\Support\OperatorContent')
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
@@ -41,6 +42,7 @@
          HTML the server renders for both surfaces relies on (docs/internals/body-text.md, "Where a link opens"). --}}
     <style>.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}[data-new-tab-notice]::before{content:' ' attr(data-new-tab-notice)}</style>
     @include('partials.markdown-body-style')
+    {!! OperatorContent::jqueryScript() !!}
     {!! classic_html_slot('head') !!}
     {!! layout_hook(LayoutHook::ClassicHead) !!}
 </head>

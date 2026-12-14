@@ -216,7 +216,8 @@ headers; the fallback is GET-only, so an unrouted non-GET request answers 405.
 
 Legacy OpenPNE 3 JavaScript is Classic-only and ported only where a real
 customization depends on it. Modern never loads legacy jQuery / `tiny_mce` and
-similar. Classic does not aim for unconditional byte-for-byte JS reproduction: if
+similar. Classic's own scripts do not use jQuery; it loads only for administrator HTML, behind
+`OPENPNE_OPERATOR_JQUERY` ([security](security.md#administrator-content)). Classic does not aim for unconditional byte-for-byte JS reproduction: if
 the HTML/CSS hooks are present and a server-rendered or lightweight alternative
 keeps existing customizations working, the difference is acceptable and recorded
 as a gap.

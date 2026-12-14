@@ -3,7 +3,28 @@ import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import fs from 'node:fs';
 import path from 'node:path';
+import type { Plugin } from 'vite';
+
+/** Emitted as a plain asset, not an entry: a module script runs deferred, after the head insert that calls `$`. */
+function operatorJquery(): Plugin {
+    const dir = path.resolve(__dirname, 'node_modules/jquery');
+
+    return {
+        name: 'openpne-operator-jquery',
+        apply: 'build',
+        generateBundle() {
+            this.emitFile({
+                type: 'asset',
+                name: 'jquery.min.js',
+                originalFileName: 'node_modules/jquery/dist/jquery.min.js',
+                source: fs.readFileSync(path.join(dir, 'dist/jquery.min.js')),
+            });
+            this.emitFile({ type: 'asset', fileName: 'vendor/jquery/LICENSE.txt', source: fs.readFileSync(path.join(dir, 'LICENSE.txt')) });
+        },
+    };
+}
 
 function resolveHmrHost(appUrl: string | undefined): string {
     if (!appUrl) return 'localhost';
@@ -30,6 +51,7 @@ export default defineConfig(({ mode }) => {
             }),
             react(),
             tailwindcss(),
+            operatorJquery(),
         ],
         build: {
             license: true,

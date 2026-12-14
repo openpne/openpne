@@ -4,15 +4,34 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use Illuminate\Foundation\ViteException;
+use Illuminate\Support\Facades\Vite;
+
 /**
- * Turns administrator-written Classic page content into output, except the `<head>` insert, which has
- * no Markdown form and is printed only under rawHtml() (docs/internals/security.md, "Administrator content").
+ * Decides how administrator-written Classic page content prints; the `<head>` insert, having no Markdown
+ * form, prints only under rawHtml() (docs/internals/security.md, "Administrator content").
  */
 final class OperatorContent
 {
     public static function rawHtml(): bool
     {
         return (bool) config('openpne.security.operator_raw_html');
+    }
+
+    /** Prints only while rawHtml() and the host's opt-in are both on. A build without the file is reported and prints nothing, so the page still renders. */
+    public static function jqueryScript(): string
+    {
+        if (! self::rawHtml() || ! config('openpne.security.operator_jquery') || ShellInsertions::withheld()) {
+            return '';
+        }
+
+        try {
+            return '<script src="'.e(Vite::asset('node_modules/jquery/dist/jquery.min.js')).'"></script>';
+        } catch (ViteException $e) {
+            report($e);
+
+            return '';
+        }
     }
 
     /** @return string what the page prints unescaped: the stored HTML in raw mode, sanitized Markdown output otherwise */

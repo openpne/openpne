@@ -293,11 +293,16 @@ return [
     | It is the host's decision, so it is not a setting an administrator can
     | change. See docs/internals/security.md.
     |
+    | 'operator_jquery' has Classic load the bundled jQuery ahead of that HTML,
+    | for scripts written against OpenPNE 3, which loaded it on every page. It
+    | does nothing unless 'operator_raw_html' is on.
+    |
     */
 
     'security' => [
         'force_https' => (bool) env('OPENPNE_FORCE_HTTPS', env('APP_ENV') === 'production'),
         'operator_raw_html' => (bool) env('OPENPNE_OPERATOR_RAW_HTML', false),
+        'operator_jquery' => (bool) env('OPENPNE_OPERATOR_JQUERY', false),
     ],
 
     /*
