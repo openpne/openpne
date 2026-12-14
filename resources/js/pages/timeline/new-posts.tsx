@@ -33,7 +33,14 @@ export function useNewPosts(pollUrl: string | null): { count: number; more: bool
             const controller = new AbortController();
             inFlight = controller;
             fetch(pollUrl, { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal: controller.signal })
-                .then((response) => (response.ok ? (response.json() as Promise<{ count: number; more: boolean }>) : null))
+                .then((response) => {
+                    // Signed out, blocked or switched off: asking again each minute would only repeat it.
+                    if (response.redirected || (response.status >= 400 && response.status < 500)) {
+                        stop();
+                    }
+
+                    return response.ok && !response.redirected ? (response.json() as Promise<{ count: number; more: boolean }>) : null;
+                })
                 .then((body) => {
                     if (body !== null) {
                         setArrived({ url: pollUrl, count: body.count, more: body.more });
@@ -50,11 +57,14 @@ export function useNewPosts(pollUrl: string | null): { count: number; more: bool
         };
 
         const timer = setInterval(poll, POLL_MS);
+        const stop = () => {
+            clearInterval(timer);
+            document.removeEventListener('visibilitychange', poll);
+        };
         document.addEventListener('visibilitychange', poll);
 
         return () => {
-            clearInterval(timer);
-            document.removeEventListener('visibilitychange', poll);
+            stop();
             inFlight?.abort();
         };
     }, [pollUrl]);
@@ -77,6 +87,9 @@ export function NewPosts({ pollUrl }: { pollUrl: string | null }) {
     const show = () => {
         setLoading(true);
         router.reload({
+            // `reset` alone makes the reload partial to `posts`; the head the next poll counts from and
+            // the stream's key come from the same render.
+            only: ['posts', 'streamGeneration', 'pollUrl'],
             reset: ['posts'],
             onSuccess: () => {
                 window.scrollTo({ top: 0 });
@@ -95,7 +108,8 @@ export function NewPosts({ pollUrl }: { pollUrl: string | null }) {
                 {count > 0 ? label : ''}
             </p>
             {count > 0 && (
-                <Button size="sm" variant="secondary" elevated loading={loading} onClick={show} className="pointer-events-auto">
+                // Not disabled while loading: a disabled button drops keyboard focus.
+                <Button size="sm" variant="secondary" elevated aria-busy={loading} onClick={loading ? undefined : show} className="pointer-events-auto">
                     <ArrowUp className="size-4" aria-hidden />
                     {label}
                 </Button>

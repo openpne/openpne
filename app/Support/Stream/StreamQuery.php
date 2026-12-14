@@ -66,7 +66,7 @@ final class StreamQuery
 
     /**
      * The rows strictly after $after, newest first: the $limit nearest to it rather than the newest,
-     * so a list that a poll extends from its head never shows a hole. Consumes the query as older() does.
+     * so a burst larger than $limit reaches a polled list without a gap. Consumes the query as older() does.
      *
      * @template TModel of \Illuminate\Database\Eloquent\Model
      *

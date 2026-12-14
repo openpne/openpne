@@ -282,7 +282,7 @@ class TimelineController extends Controller
             $viewer = $this->viewer();
 
             return $request->wantsJson()
-                ? $this->newerCount($query->countNewer($viewer, $after, self::NEWER_COUNT_CAP))
+                ? $this->newerCount($query->countNewer($viewer, $after, self::NEWER_COUNT_CAP + 1))
                 : $this->newerRows($query->newer($viewer, $after), $after, $recentReplies, $rowReactions, 'timeline.index.rows', []);
         }
         $perPage = $this->rowsPerPage($request);
@@ -299,7 +299,7 @@ class TimelineController extends Controller
             $viewer = $this->viewer();
 
             return $request->wantsJson()
-                ? $this->newerCount($query->countNewer($viewer, $owner, $after, self::NEWER_COUNT_CAP))
+                ? $this->newerCount($query->countNewer($viewer, $owner, $after, self::NEWER_COUNT_CAP + 1))
                 : $this->newerRows($query->newer($viewer, $owner, $after), $after, $recentReplies, $rowReactions, 'timeline.member.rows', ['member' => $owner]);
         }
         $perPage = $this->rowsPerPage($request);
@@ -314,7 +314,7 @@ class TimelineController extends Controller
             $viewer = $this->viewer();
 
             return $request->wantsJson()
-                ? $this->newerCount($query->countNewer($viewer, $tag, $after, self::NEWER_COUNT_CAP))
+                ? $this->newerCount($query->countNewer($viewer, $tag, $after, self::NEWER_COUNT_CAP + 1))
                 : $this->newerRows($query->newer($viewer, $tag, $after), $after, $recentReplies, $rowReactions, 'timeline.tag.rows', ['tag' => HashtagParser::normalize($tag)]);
         }
         $perPage = $this->rowsPerPage($request);
@@ -396,8 +396,7 @@ class TimelineController extends Controller
     }
 
     /**
-     * The posts after $after as a fragment, naming in a Link header the URL to poll next — after the
-     * newest of them, or again after $after when there were none.
+     * The client takes its next poll from the Link header and never builds a cursor itself.
      *
      * @param  EloquentCollection<int, TimelinePost>  $posts  newest first
      * @param  array<string, mixed>  $params
@@ -417,7 +416,7 @@ class TimelineController extends Controller
     private function newerCount(int $count): JsonResponse
     {
         return response()
-            ->json(['count' => $count, 'more' => $count >= self::NEWER_COUNT_CAP])
+            ->json(['count' => min($count, self::NEWER_COUNT_CAP), 'more' => $count > self::NEWER_COUNT_CAP])
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -435,8 +434,6 @@ class TimelineController extends Controller
     }
 
     /**
-     * Where the head of a feed is polled for what was posted after it; a cursor page holds no head to extend.
-     *
      * @param  StreamPage<TimelinePost>  $page
      * @param  array<string, mixed>  $params
      */

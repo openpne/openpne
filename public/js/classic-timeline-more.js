@@ -170,6 +170,7 @@
             return;
         }
         var arrived = container.getAttribute('data-timeline-poll-arrived') || '';
+        var readUrl = container.getAttribute('data-timeline-poll-read');
         var status = document.createElement('div');
         status.className = 'sr-only';
         status.setAttribute('role', 'status');
@@ -209,6 +210,11 @@
             for (i = 0; i < fresh.length; i += 1) {
                 announceInserted(fresh[i]);
             }
+            // Read only what landed where the reader sees it: rows put above a reader who scrolled down
+            // stay unread, as on Modern (docs/internals/group-talk.md, "The Classic screen").
+            if (readUrl && !anchor && list.getBoundingClientRect().top < window.innerHeight) {
+                markRead(fresh[0].getAttribute('data-timeline-id'));
+            }
             var empty = container.parentNode ? container.parentNode.querySelector('[data-timeline-empty]') : null;
             if (empty) empty.parentNode.removeChild(empty);
             // Emptied first, so the same words arriving again are spoken again.
@@ -216,6 +222,30 @@
             window.setTimeout(function () {
                 status.textContent = arrived;
             }, 100);
+        }
+
+        function markRead(id) {
+            var meta = document.querySelector('meta[name="csrf-token"]');
+            window.fetch(readUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': meta ? meta.getAttribute('content') : '',
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({ messageId: Number(id) })
+            }).catch(function () {
+                // Left unread: the head page marks it on the next visit.
+            });
+        }
+
+        var timer;
+
+        function stop() {
+            window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', poll);
         }
 
         function poll() {
@@ -229,6 +259,10 @@
             })
                 .then(function (response) {
                     var type = response.headers.get('Content-Type') || '';
+                    // Signed out, blocked or switched off: asking again each minute would only repeat it.
+                    if (response.redirected || (response.status >= 400 && response.status < 500)) {
+                        stop();
+                    }
                     if (!response.ok || response.redirected || type.indexOf('text/html') !== 0) {
                         throw new Error('not a rows fragment');
                     }
@@ -246,7 +280,7 @@
                 });
         }
 
-        window.setInterval(poll, POLL_MS);
+        timer = window.setInterval(poll, POLL_MS);
         document.addEventListener('visibilitychange', poll);
     }
 

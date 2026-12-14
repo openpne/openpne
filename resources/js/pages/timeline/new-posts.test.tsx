@@ -105,10 +105,26 @@ test('pressing the line reloads the feed from its head, and a new head starts th
     await tick();
     await net.settle(0, answer({ count: 2, more: false }));
     fireEvent.click(screen.getByRole('button'));
-    expect(router.reload).toHaveBeenCalledWith(expect.objectContaining({ reset: ['posts'] }));
+    expect(router.reload).toHaveBeenCalledWith(expect.objectContaining({ only: ['posts', 'streamGeneration', 'pollUrl'], reset: ['posts'] }));
 
     rerender(<NewPosts pollUrl="/p?after=c9" />);
     expect(screen.queryByRole('button')).toBeNull();
     await tick();
     expect(net.url(1)).toBe('/p?after=c9');
+});
+
+test('a refusal stops the asking, and a server error does not', async () => {
+    vi.useFakeTimers();
+    const net = wire();
+    render(<NewPosts pollUrl="/p" />);
+
+    await tick();
+    await net.settle(0, answer(null, 500));
+    await tick();
+    expect(net.fetch).toHaveBeenCalledTimes(2);
+
+    await net.settle(1, answer(null, 404));
+    await tick();
+    fireEvent(document, new Event('visibilitychange'));
+    expect(net.fetch).toHaveBeenCalledTimes(2);
 });

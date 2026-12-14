@@ -261,7 +261,7 @@ by ordinary navigation. Three things it deliberately does not do:
 
 ## New posts while the page is open
 
-The head of each feed page (home, profile, tag) is polled for what was posted above it, every 60
+The head of each `/timeline` feed page (all, profile, tag) is polled for what was posted above it, every 60
 seconds and only while the tab is in view, plus once on coming back to it; a cursor page is not
 polled. The page hands out the URL to poll: its rows route with `after=` the cursor of its first row,
 or `StreamCursor::origin()` when it rendered empty. Both surfaces ask the same route, which reads the
@@ -269,14 +269,18 @@ feed's own query, so the poll's audience is the page's.
 
 - Classic asks for HTML (`classic-timeline-more.js`) and puts the answer at the list's top, as
   OpenPNE 3's `timelineDifferenceLoad` did; the Link header names the next poll. A burst larger than
-  a page arrives a page at a time, the posts nearest the head first, so the list never has a hole.
+  a page arrives a page at a time, the posts nearest the head first, so a burst leaves no gap. A
+  post whose transaction commits after a newer one was already polled sorts below the cursor and
+  is not inserted; the next page load shows it.
 - Modern asks for JSON, a count capped at `TimelineController::NEWER_COUNT_CAP`, and offers it as a
   line that reloads the feed from its new head with `posts` in `reset`
-  ([ordering](ordering.md#keyset-and-offset)).
+  ([ordering](ordering.md#keyset-and-offset)); the reload also names `streamGeneration` and
+  `pollUrl`, since `reset` alone narrows it to `posts`.
 
-A cursor the route cannot parse is a 400, not the head: a poll that got the head back would insert
-the page twice. The Classic group talk page polls the same way through `group.talk.rows`
-([group talk](group-talk.md#the-classic-screen)).
+A cursor the timeline rows routes cannot parse is a 400, not the head: a poll that got the head back
+would insert the page twice. The Classic group talk page polls the same way through
+`group.talk.rows` ([group talk](group-talk.md#the-classic-screen)), whose cursors keep the talk's
+own rule for one that does not parse.
 
 ## OpenPNE 3 activity rows
 

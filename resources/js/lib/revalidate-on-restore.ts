@@ -52,12 +52,13 @@ export function createRestoreRevalidator(reload: () => void): RestoreRevalidator
 }
 
 interface RevalidatedPage {
+    props?: Record<string, unknown>;
     scrollProps?: Record<string, unknown>;
 }
 
 interface RevalidateRouter {
     on(type: 'navigate', callback: (event: { detail: { page: RevalidatedPage } }) => void): () => void;
-    reload(options: { reset: string[] }): void;
+    reload(options: { only: string[]; reset: string[] }): void;
 }
 
 /**
@@ -67,6 +68,16 @@ interface RevalidateRouter {
  */
 export function scrollPropNames(page: RevalidatedPage | undefined): string[] {
     return Object.keys(page?.scrollProps ?? {});
+}
+
+/**
+ * Inertia makes any reload that names a `reset` partial to the reset props, so the restore names every
+ * prop the page holds as well; otherwise the rest stays as history stored it beside the fresh rows.
+ */
+export function restoreReloadOptions(page: RevalidatedPage | undefined): { only: string[]; reset: string[] } {
+    const reset = scrollPropNames(page);
+
+    return { only: reset.length > 0 ? Object.keys(page?.props ?? {}) : [], reset };
 }
 
 let installed = false;
@@ -84,7 +95,7 @@ export function installRevalidateOnRestore(router: RevalidateRouter): void {
     installed = true;
 
     let page: RevalidatedPage | undefined;
-    const revalidator = createRestoreRevalidator(() => router.reload({ reset: scrollPropNames(page) }));
+    const revalidator = createRestoreRevalidator(() => router.reload(restoreReloadOptions(page)));
 
     const arrival = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
     revalidator.handleArrival(arrival?.type ?? 'navigate');

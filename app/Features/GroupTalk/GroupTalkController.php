@@ -150,7 +150,6 @@ class GroupTalkController extends Controller
         return Inertia::render('group/talk/index', $props);
     }
 
-    /** Where the Classic head page is polled for what follows $newest, or for any message at all. */
     private function pollUrl(Group $group, ?GroupMessage $newest): string
     {
         $cursor = $newest === null ? new GroupTalkCursor(CarbonImmutable::createFromTimestamp(0, date_default_timezone_get()), 0) : GroupTalkCursor::of($newest);
@@ -179,7 +178,7 @@ class GroupTalkController extends Controller
      * the head page instead: the messages after it, newest first, marked read as the head page's are,
      * and the next poll's URL in the Link header.
      */
-    public function rows(Request $request, Group $group, GroupTalkMessages $query, ReactionAggregates $reactions, ReplyReferences $replies, LinkCardSync $linkCards, FriendReactors $friendReactors, MarkTalkRead $markRead): Response
+    public function rows(Request $request, Group $group, GroupTalkMessages $query, ReactionAggregates $reactions, ReplyReferences $replies, LinkCardSync $linkCards, FriendReactors $friendReactors): Response
     {
         $viewer = $this->viewer();
         abort_unless(GroupTalkAccess::canView($group, $viewer), 404);
@@ -195,13 +194,6 @@ class GroupTalkController extends Controller
         $linkCards->ensureAll($page->messages);
 
         $newest = $page->messages->last();
-        if ($after !== null && $newest !== null && $permissions->canPost) {
-            try {
-                $markRead($viewer, $group, (int) $newest->getKey());
-            } catch (GroupTalkActionException) {
-                // A membership that ended between the gate and here: nothing to mark.
-            }
-        }
 
         $response = response()
             ->view('group-talk._rows', [

@@ -59,7 +59,8 @@ class ClassicTalkPollTest extends TalkTestCase
         $head = $this->message($group, $author, 'head', '2026-12-01 10:01:00');
 
         $this->actingAs($author)->get(route('group.talk.show', $group))->assertOk()
-            ->assertSee('data-timeline-poll="'.e($this->poll($head)).'"', false);
+            ->assertSee('data-timeline-poll="'.e($this->poll($head)).'"', false)
+            ->assertSee('data-timeline-poll-read="'.e(route('group.talk.read', $group)).'"', false);
         $this->actingAs($author)->get(route('group.talk.show', ['group' => $group, 'before' => (string) GroupTalkCursor::of($head)]))->assertOk()
             ->assertSee('older')->assertDontSee('data-timeline-poll', false);
     }
@@ -77,7 +78,7 @@ class ClassicTalkPollTest extends TalkTestCase
         $this->actingAs($author)->withHeaders(self::FETCH)->get($origin)->assertOk()->assertSee('first words');
     }
 
-    public function test_a_poll_answers_the_messages_after_the_head_newest_first_and_marks_them_read(): void
+    public function test_a_poll_answers_the_messages_after_the_head_newest_first_and_leaves_them_unread(): void
     {
         $group = $this->group();
         $author = $this->memberOf($group);
@@ -92,14 +93,15 @@ class ClassicTalkPollTest extends TalkTestCase
 
         $response->assertSeeInOrder(['third', 'second'])->assertDontSee('>head<', false);
         $this->assertSame($this->poll($newest), $this->nextOf($response));
-        $this->assertSame((int) $newest->getKey(), $this->readThrough($group, $reader));
+        // The page marks read only what it put where the reader can see it.
+        $this->assertSame((int) $head->getKey(), $this->readThrough($group, $reader));
 
         $quiet = $this->actingAs($reader)->withHeaders(self::FETCH)->get($this->nextOf($response))->assertOk();
         $quiet->assertDontSee('data-timeline-id', false);
         $this->assertSame($this->poll($newest), $this->nextOf($quiet));
     }
 
-    public function test_a_reader_who_may_not_post_is_answered_and_marks_nothing(): void
+    public function test_a_reader_who_may_not_post_is_answered_and_offered_no_read_mark(): void
     {
         $group = $this->group();
         $author = $this->memberOf($group);
@@ -107,6 +109,8 @@ class ClassicTalkPollTest extends TalkTestCase
         $head = $this->message($group, $author, 'head', '2026-12-01 10:00:00');
         $this->message($group, $author, 'later', '2026-12-01 10:01:00');
 
+        $this->actingAs($outsider)->get(route('group.talk.show', $group))->assertOk()
+            ->assertSee('data-timeline-poll=', false)->assertDontSee('data-timeline-poll-read', false);
         $this->actingAs($outsider)->withHeaders(self::FETCH)->get($this->poll($head))->assertOk()->assertSee('later');
         $this->assertSame(0, DB::table('group_members')->where('member_id', $outsider->getKey())->count());
     }
