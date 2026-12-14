@@ -2,8 +2,8 @@
 
 An emoji a member puts on a piece of content, in the one `reactions` table
 ([`app/Features/Reactions`](../../app/Features/Reactions)). Each surface owns its screens, its
-routes and its authorization, and shares everything below. A reaction moves no unread state; it
-notifies the content's author through one row per content ([notifications.md](notifications.md#reaction-rows)).
+routes and its authorization, and shares everything below. A reaction moves no read position or
+unread count of the content it is on; it notifies the content's author through one row per content ([notifications.md](notifications.md#reaction-rows)).
 
 ## One table, no foreign key to the content
 

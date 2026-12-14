@@ -150,7 +150,7 @@
             @break
 
         @case(MemberConfigCategory::Notification)
-            {{-- The notification catalog opt-ins: every wired kind × in-app/email as flat
+            {{-- The notification catalog opt-ins: every wired kind × the channels it offers as flat
                  checkboxes, one bulk save. A hidden 0 precedes each checkbox so an unchecked box
                  still submits an explicit false. --}}
             <x-classic.parts id="member_config_notification" name="form" :title="__('Notifications')">

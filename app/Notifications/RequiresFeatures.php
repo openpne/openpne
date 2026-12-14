@@ -6,7 +6,7 @@ namespace App\Notifications;
 
 use App\Support\Feature;
 
-/** Units a notification needs beyond its own feature(); the send gate and the feed filter read both through FeatureNotificationMap::enabled(). */
+/** Units a notification needs beyond its own feature(), all of them on for it to send or show. */
 interface RequiresFeatures
 {
     /** @return list<Feature> */

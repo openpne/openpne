@@ -49,6 +49,8 @@ use Tests\TestCase;
 
 class ReactionNotificationTest extends TestCase
 {
+    private const QUERIES_PER_ROW = 4;
+
     use FakesWebPushTransport;
     use RefreshDatabase;
 
@@ -328,6 +330,27 @@ class ReactionNotificationTest extends TestCase
         $this->assertFeedRow($author, fn () => __(':name and :count others reacted to :object.', ['name' => 'Newest', 'count' => 498, 'object' => __('your %diary%')]), 'Newest');
     }
 
+    public function test_the_authors_own_reaction_is_neither_named_nor_counted(): void
+    {
+        $author = Member::factory()->create();
+        $diary = $this->diary($author);
+        $this->react(Member::factory()->create(['name' => 'Other']), $diary);
+        $this->react($author, $diary);
+
+        $this->assertFeedRow($author, fn () => __(':name reacted to :object.', ['name' => 'Other', 'object' => __('your %diary%')]), 'Other');
+    }
+
+    public function test_a_withdrawn_last_reactor_is_shown_as_withdrawn(): void
+    {
+        $author = Member::factory()->create();
+        $diary = $this->diary($author);
+        $reactor = Member::factory()->create();
+        $this->react($reactor, $diary);
+        $reactor->delete();
+
+        $this->assertFeedRow($author, fn () => __(':name reacted to :object.', ['name' => __('%Withdrawn_member%'), 'object' => __('your %diary%')]), null);
+    }
+
     public function test_a_blocked_reactor_with_nobody_else_leaves_a_nameless_row(): void
     {
         $author = Member::factory()->create();
@@ -378,8 +401,8 @@ class ReactionNotificationTest extends TestCase
         $this->assertNull($this->onlyRow($author)->read_at);
     }
 
-    /** The access check reads each row's content and its author; actors, counts and blocks stay one query each. */
-    public function test_each_further_reaction_row_costs_at_most_two_queries(): void
+    /** The access check reads each row's content, its parent and the reader's membership; actors, counts and blocks stay one query each. */
+    public function test_each_further_reaction_row_costs_a_bounded_number_of_queries(): void
     {
         $author = Member::factory()->create();
         $count = function () use ($author): int {
@@ -394,12 +417,13 @@ class ReactionNotificationTest extends TestCase
         $this->react(Member::factory()->create(), $this->diary($author));
         $count();
         $one = $count();
-        foreach (range(1, 4) as $_) {
-            $this->react(Member::factory()->create(), $this->diary($author));
-            $this->react(Member::factory()->create(), TimelinePost::factory()->create(['member_id' => $author->getKey()]));
+        $kinds = ['timelinePost', 'timelineReply', 'diaryComment', 'groupTopicComment', 'groupEventComment', 'groupMessage', 'groupTopic', 'groupEvent'];
+        foreach ($kinds as $kind) {
+            [$content, $group] = $this->content($kind, $author);
+            $this->react($this->reactorFor($group), $content);
         }
 
-        $this->assertLessThanOrEqual($one + 2 * 8, $count());
+        $this->assertLessThanOrEqual($one + self::QUERIES_PER_ROW * count($kinds), $count());
     }
 
     public function test_a_reaction_is_never_pushed(): void
@@ -434,6 +458,16 @@ class ReactionNotificationTest extends TestCase
     }
 
     /** @param  Closure(): string  $label  evaluated after the request, in the locale it rendered */
+    public function test_the_classic_settings_form_offers_no_mail_box_for_the_kind(): void
+    {
+        $member = Member::factory()->create();
+        $html = $this->actingAs($member)->get('/member/config?category=notification')->assertOk()->getContent();
+
+        $this->assertStringContainsString('name="settings[reaction_received][web]"', $html);
+        $this->assertStringNotContainsString('name="settings[reaction_received][mail]"', $html);
+        $this->assertStringContainsString('name="settings[diary_new_post][mail]"', $html);
+    }
+
     private function assertFeedRow(Member $recipient, Closure $label, ?string $actorName): void
     {
         $this->actingOnModern($recipient)->get('/notifications')

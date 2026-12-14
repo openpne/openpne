@@ -20,7 +20,6 @@ use App\Notifications\GroupEvent\EventPostedNotification;
 use App\Notifications\GroupEvent\EventReactedNotification;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
 use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
-use App\Notifications\GroupTalk\GroupTalkReactedNotification;
 use App\Notifications\GroupTopic\TopicCommentBroadcastNotification;
 use App\Notifications\GroupTopic\TopicCommentedNotification;
 use App\Notifications\GroupTopic\TopicPostedNotification;
@@ -144,8 +143,7 @@ final class NotificationTarget
             NotificationTargetType::Event => [EventCommentedNotification::class, EventCommentBroadcastNotification::class, EventPostedNotification::class, EventReactedNotification::class],
             NotificationTargetType::Group => [GroupJoinedNotification::class, AdminTransferRequestedNotification::class, SubAdminAppointedNotification::class],
             NotificationTargetType::GroupJoinRequests => [GroupJoinRequestedNotification::class],
-            // Only opening the row reads a reaction row: talk marks mentions read by its own position rule.
-            NotificationTargetType::TalkMessage => [GroupTalkMentionedNotification::class, GroupTalkReactedNotification::class],
+            NotificationTargetType::TalkMessage => [GroupTalkMentionedNotification::class],
             NotificationTargetType::TalkRoom => [GroupTalkMessagePostedNotification::class],
             NotificationTargetType::TimelinePost => [TimelineMentionedNotification::class, TimelinePostedNotification::class, TimelineReactedNotification::class, TimelineRepliedNotification::class],
         };

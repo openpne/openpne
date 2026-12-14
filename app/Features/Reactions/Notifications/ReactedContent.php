@@ -29,7 +29,6 @@ use App\Notifications\Reactions\ReactionReceivedNotification;
 use App\Notifications\Timeline\TimelineReactedNotification;
 use Illuminate\Database\Eloquent\Model;
 
-/** The one table saying, per reactable morph alias, whose content it is, who may see it and which row it writes. */
 final class ReactedContent
 {
     /**

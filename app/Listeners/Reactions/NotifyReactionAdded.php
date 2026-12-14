@@ -28,6 +28,6 @@ class NotifyReactionAdded
             return;
         }
 
-        $recipient->notify($notification->locale($recipient->locale ?? app()->getLocale()));
+        $recipient->notify($notification);
     }
 }
