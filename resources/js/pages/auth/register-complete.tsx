@@ -60,7 +60,7 @@ export default function RegisterComplete() {
                     </div>
 
                     <div className="py-5 last:pb-0">
-                        <Field label={t('Name')} htmlFor="name" error={errors.name}>
+                        <Field label={t('%nickname%')} htmlFor="name" error={errors.name}>
                             <Input id="name" type="text" name="name" autoComplete="name" autoFocus required value={data.name} onChange={(e) => setData('name', e.target.value)} />
                         </Field>
                     </div>
