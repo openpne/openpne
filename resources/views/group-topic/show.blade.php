@@ -33,7 +33,7 @@
                     @endif
                     <x-link-card :record="$topic" />
                 </div>
-                <x-classic.reactions :item="$topic" :chips="$topicReactions" :vocabulary="$reactionVocabulary" route="group.topics.reactions" :params="$topic" :can-react="$canComment" :can-list="$canComment" />
+                <x-classic.reactions :item="$topic" :chips="$topicReactions" :friends="$topicFriendReactors" :vocabulary="$reactionVocabulary" route="group.topics.reactions" :params="$topic" :can-react="$canComment" :can-list="$canComment" />
             </dd>
         </dl>
         @if ($canEdit)
@@ -95,7 +95,7 @@
                             <p class="text"><x-user-text :value="$comment->body" /></p>
                             <x-link-card :record="$comment" />
                         </div>
-                        <x-classic.reactions :item="$comment" :chips="$commentReactions[$comment->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="group.topics.comment.reactions" :params="$comment" :can-react="$canComment" :can-list="$canComment" />
+                        <x-classic.reactions :item="$comment" :chips="$commentReactions[$comment->getKey()] ?? []" :friends="$commentFriendReactors[$comment->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="group.topics.comment.reactions" :params="$comment" :can-react="$canComment" :can-list="$canComment" />
                     </dd>
                 </dl>
             @endforeach

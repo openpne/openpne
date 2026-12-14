@@ -98,7 +98,8 @@ class ClassicTalkReactionsTest extends TalkReactionTestCase
         $counts = $this->actingAs($member)->applicationQueryCounts(fn () => $this->get(route('group.talk.show', $group))->assertOk());
 
         $reads = array_filter($counts, fn (string $sql): bool => str_contains($sql, '"reactions"') || str_contains($sql, '`reactions`'), ARRAY_FILTER_USE_KEY);
-        $this->assertSame([1], array_values($reads));
+        // The chips and the friends' names, each read once for the whole page.
+        $this->assertSame([1, 1], array_values($reads));
     }
 
     public function test_switched_off_neither_the_page_nor_the_rows_draw_a_box(): void

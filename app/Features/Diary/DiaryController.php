@@ -19,6 +19,7 @@ use App\Features\Diary\Serializers\DiarySerializer;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
+use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Files\ImageEdit;
@@ -250,7 +251,7 @@ class DiaryController extends Controller
         ], bodyIdRoute: $bodyIdRoute);
     }
 
-    public function show(Request $request, int $diary, ShowDiary $query, AdjacentDiaries $adjacent, LinkCardSync $linkCards, ConsumeNotificationRows $feedRows, ReactionAggregates $reactions): View|InertiaResponse|RedirectResponse
+    public function show(Request $request, int $diary, ShowDiary $query, AdjacentDiaries $adjacent, LinkCardSync $linkCards, ConsumeNotificationRows $feedRows, ReactionAggregates $reactions, FriendReactors $friendReactors): View|InertiaResponse|RedirectResponse
     {
         $viewer = $this->viewerOrGuest();
         $found = $query($viewer, $diary);
@@ -274,7 +275,7 @@ class DiaryController extends Controller
         ['older' => $older, 'newer' => $newer] = $adjacent($viewer, $found);
 
         return $this->respondWith($request, 'diary', [
-            SurfaceResolver::CLASSIC => function () use ($request, $found, $viewer, $older, $newer, $linkCards, $reactions) {
+            SurfaceResolver::CLASSIC => function () use ($request, $found, $viewer, $older, $newer, $linkCards, $reactions, $friendReactors) {
                 $thread = DiaryCommentThread::paginate(
                     $found, $request->query('size'), $request->query('order'), $request->query('page'),
                 );
@@ -293,6 +294,8 @@ class DiaryController extends Controller
                     'reactionVocabulary' => $viewer !== null ? ReactionVocabulary::offered() : [],
                     'diaryReactions' => $viewer !== null ? $reactions->of($viewer, $found) : [],
                     'commentReactions' => $viewer !== null ? $reactions($viewer, DiaryComment::class, $thread->comments->modelKeys()) : [],
+                    'diaryFriendReactors' => $friendReactors->of($viewer, $found),
+                    'commentFriendReactors' => $friendReactors($viewer, DiaryComment::class, $thread->comments->modelKeys()),
                 ]);
             },
             SurfaceResolver::MODERN => function () use ($request, $found, $viewer, $older, $newer, $linkCards, $reactions) {

@@ -36,7 +36,7 @@ class DiaryReactionController extends Controller
     {
         $this->authorizeDiary($diary);
 
-        return response()->json(['groups' => $reactors($diary)]);
+        return response()->json(['groups' => $reactors($this->viewer(), $diary)]);
     }
 
     public function storeComment(Request $request, DiaryComment $comment, AddReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
@@ -53,7 +53,7 @@ class DiaryReactionController extends Controller
     {
         $this->authorizeDiary($comment->diary);
 
-        return response()->json(['groups' => $reactors($comment)]);
+        return response()->json(['groups' => $reactors($this->viewer(), $comment)]);
     }
 
     private function add(Request $request, ?Diary $diary, Diary|DiaryComment $reactable, AddReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse

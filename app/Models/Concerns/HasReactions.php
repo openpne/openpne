@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 trait HasReactions
 {
     /**
-     * @return MorphMany<Reaction, $this> oldest first: the reactor list is capped, so this order
-     *                                    decides which reactors it shows
+     * @return MorphMany<Reaction, $this> oldest first: the reactor list is capped, so this order,
+     *                                    after the viewer's friends, decides which reactors it shows
      */
     public function reactions(): MorphMany
     {

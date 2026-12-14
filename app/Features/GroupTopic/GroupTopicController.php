@@ -16,6 +16,7 @@ use App\Features\GroupTopic\Serializers\GroupTopicSerializer;
 use App\Features\Home\Serializers\HomeSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
+use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Files\ImageEdit;
@@ -87,7 +88,7 @@ class GroupTopicController extends Controller
         ]);
     }
 
-    public function show(Request $request, int $topic, ShowTopic $query, LinkCardSync $linkCards, ConsumeNotificationRows $feedRows, ReactionAggregates $reactions): View|InertiaResponse
+    public function show(Request $request, int $topic, ShowTopic $query, LinkCardSync $linkCards, ConsumeNotificationRows $feedRows, ReactionAggregates $reactions, FriendReactors $friendReactors): View|InertiaResponse
     {
         $found = $query($topic);
         abort_if($found === null, 404);
@@ -100,7 +101,7 @@ class GroupTopicController extends Controller
         $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::topic((int) $found->getKey()));
 
         return $this->respondWith($request, 'group', [
-            SurfaceResolver::CLASSIC => function () use ($request, $found, $viewer, $linkCards, $reactions) {
+            SurfaceResolver::CLASSIC => function () use ($request, $found, $viewer, $linkCards, $reactions, $friendReactors) {
                 $this->markLocalNavGroup($found->group);
 
                 $thread = GroupTopicCommentThread::paginate($found, $request->query('order'), $request->query('page'));
@@ -112,6 +113,8 @@ class GroupTopicController extends Controller
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'topicReactions' => $reactions->of($viewer, $found),
                     'commentReactions' => $reactions($viewer, GroupTopicComment::class, $thread->comments->modelKeys()),
+                    'topicFriendReactors' => $friendReactors->of($viewer, $found),
+                    'commentFriendReactors' => $friendReactors($viewer, GroupTopicComment::class, $thread->comments->modelKeys()),
                     'commentReplyLink' => (bool) app(SnsSettingService::class)->get(SnsSettingKey::GroupTopicCommentReply),
                     'topic' => $found,
                     'thread' => $thread,

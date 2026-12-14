@@ -17,6 +17,7 @@ use App\Features\GroupTalk\Queries\TalkUnreadSnapshot;
 use App\Features\GroupTalk\Queries\TouchedGroupMessages;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
@@ -46,7 +47,7 @@ class GroupTalkController extends Controller
     /** The Classic page, OpenPNE 3's community timeline count; Modern keeps GroupTalkMessages::PER_PAGE. */
     public const CLASSIC_PAGE = 20;
 
-    public function show(Request $request, Group $group, GroupTalkMessages $query, TalkUnreadSnapshot $unread, ReactionAggregates $reactions, TalkAbsenceDigest $digest, ReplyReferences $replies, LinkCardSync $linkCards, MarkTalkRead $markRead): View|InertiaResponse
+    public function show(Request $request, Group $group, GroupTalkMessages $query, TalkUnreadSnapshot $unread, ReactionAggregates $reactions, TalkAbsenceDigest $digest, ReplyReferences $replies, LinkCardSync $linkCards, MarkTalkRead $markRead, FriendReactors $friendReactors): View|InertiaResponse
     {
         $viewer = $this->viewer();
         abort_unless(GroupTalkAccess::canView($group, $viewer), 404);
@@ -56,7 +57,7 @@ class GroupTalkController extends Controller
         $anchor = $this->liveMessage($group, $request->query('m'));
 
         return $this->respondWith($request, 'group', [
-            SurfaceResolver::CLASSIC => fn (): View => $this->classicScreen($request, $group, $viewer, $permissions, $anchor, $query, $reactions, $replies, $linkCards, $markRead),
+            SurfaceResolver::CLASSIC => fn (): View => $this->classicScreen($request, $group, $viewer, $permissions, $anchor, $query, $reactions, $replies, $linkCards, $markRead, $friendReactors),
             SurfaceResolver::MODERN => fn (): InertiaResponse => $this->modernScreen($group, $viewer, $permissions, $anchor, $query, $unread, $reactions, $digest, $replies, $linkCards),
         ]);
     }
@@ -66,7 +67,7 @@ class GroupTalkController extends Controller
      * head page is what the member has now seen, so it is marked read as far as it rendered
      * (docs/internals/group-talk.md, "The Classic screen").
      */
-    private function classicScreen(Request $request, Group $group, Member $viewer, GroupTalkPermissions $permissions, ?GroupMessage $anchor, GroupTalkMessages $query, ReactionAggregates $reactions, ReplyReferences $replies, LinkCardSync $linkCards, MarkTalkRead $markRead): View
+    private function classicScreen(Request $request, Group $group, Member $viewer, GroupTalkPermissions $permissions, ?GroupMessage $anchor, GroupTalkMessages $query, ReactionAggregates $reactions, ReplyReferences $replies, LinkCardSync $linkCards, MarkTalkRead $markRead, FriendReactors $friendReactors): View
     {
         $this->markLocalNavGroup($group);
 
@@ -96,6 +97,7 @@ class GroupTalkController extends Controller
             'messages' => $messages,
             'parents' => $replies($group, $page->messages),
             'talkReactions' => $reactions($viewer, GroupMessage::class, $page->messages->modelKeys()),
+            'talkFriendReactors' => $friendReactors($viewer, GroupMessage::class, $page->messages->modelKeys()),
             'reactionVocabulary' => ReactionVocabulary::offered(),
             'permissions' => $permissions,
             'canPost' => $permissions->canPost,
@@ -163,7 +165,7 @@ class GroupTalkController extends Controller
     }
 
     /** A page of Classic rows, the next page named in a Link header. */
-    public function rows(Request $request, Group $group, GroupTalkMessages $query, ReactionAggregates $reactions, ReplyReferences $replies, LinkCardSync $linkCards): Response
+    public function rows(Request $request, Group $group, GroupTalkMessages $query, ReactionAggregates $reactions, ReplyReferences $replies, LinkCardSync $linkCards, FriendReactors $friendReactors): Response
     {
         $viewer = $this->viewer();
         abort_unless(GroupTalkAccess::canView($group, $viewer), 404);
@@ -177,6 +179,7 @@ class GroupTalkController extends Controller
                 'messages' => $page->messages->reverse()->values(),
                 'parents' => $replies($group, $page->messages),
                 'talkReactions' => $reactions($viewer, GroupMessage::class, $page->messages->modelKeys()),
+                'talkFriendReactors' => $friendReactors($viewer, GroupMessage::class, $page->messages->modelKeys()),
                 'reactionVocabulary' => ReactionVocabulary::offered(),
                 'permissions' => GroupTalkPermissions::for($group, $viewer),
             ])

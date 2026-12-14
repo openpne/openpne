@@ -168,6 +168,7 @@
     ":name's %communities%": ":nameの%communities%",
     ":name's %diary%": ":name さんの%diary%",
     ":name's %friends%": ":name さんの%friends%",
+    ":names reacted": ":namesがリアクションしました",
     ":revoked revoked, :missed not revoked: used, expired or changed meanwhile.": ":revoked 件を取り消しました。:missed 件は取り消せませんでした(そのあいだに使われた・期限が切れた・変更された)。",
     ":revoked revoked.": ":revoked 件を取り消しました。",
     ":sent sent, :skipped already registered, :invalid invalid.": ":sent 件を送信、:skipped 件は登録済み、:invalid 件は無効でした。",
