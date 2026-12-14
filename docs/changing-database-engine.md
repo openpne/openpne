@@ -106,10 +106,10 @@ are the same for the source, which defaults to the connection the site itself us
 The command creates the schema, copies every table, and reports failure unless the row counts match
 on both sides afterwards. Each table's id counter comes along, so the target never hands out the id
 of a row the source deleted ([Row ids](internals/runtime.md#row-ids)); a copy into MySQL that fails
-leaves the counters raised on empty tables, and running it again is fine. Values arrive as they
-are, except that a `date` column copied into SQLite gains a ` 00:00:00` time, the form the site
-itself writes there. It copies between SQLite
-and MySQL only. Nothing is written to the source. Then point the site at what it produced:
+leaves the counters raised on empty tables, and running it again is fine. Values arrive as they are,
+except that a `date` column copied into SQLite gains a ` 00:00:00` time, the form the site itself
+writes there. It copies between SQLite and MySQL only. Nothing is written to the source. Then point
+the site at what it produced:
 
 ```dotenv
 DB_CONNECTION=sqlite

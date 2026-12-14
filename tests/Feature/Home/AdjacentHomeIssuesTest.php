@@ -15,10 +15,7 @@ class AdjacentHomeIssuesTest extends TestCase
 {
     use RefreshDatabase;
 
-    /**
-     * On SQLite the two forms sit side by side once a MySQL site has been copied over and kept
-     * publishing; a raw comparison there made a `Y-m-d` issue its own previous one.
-     */
+    /** A SQLite site copied from MySQL by an earlier release holds both forms side by side. */
     #[TestWith(['2026-12-08', null, '2026-12-09'])]
     #[TestWith(['2026-12-09', '2026-12-08', '2026-12-10'])]
     #[TestWith(['2026-12-10', '2026-12-09', '2026-12-11'])]

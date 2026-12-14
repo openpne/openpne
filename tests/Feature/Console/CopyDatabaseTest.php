@@ -15,8 +15,8 @@ use Tests\TestCase;
 
 /**
  * The copy runs from the app's own connection, so the mysql CI lane exercises the direction this
- * command exists for (MySQL → SQLite) while the sqlite lane covers SQLite → SQLite. The two tests
- * that need a hand-built schema stand up both sides themselves instead.
+ * command exists for (MySQL → SQLite) while the sqlite lane covers SQLite → SQLite; the tests that
+ * need a hand-built schema stand up both sides themselves instead.
  */
 class CopyDatabaseTest extends TestCase
 {
@@ -144,6 +144,22 @@ class CopyDatabaseTest extends TestCase
         $this->assertSame(
             $mysql ? ['2026-12-09', '2026-12-10'] : ['2026-12-09 00:00:00', '2026-12-10 00:00:00'],
             DB::connection('copy_back')->table('home_issues')->orderBy('number')->pluck('issue_date')->all(),
+        );
+    }
+
+    public function test_a_date_is_told_by_the_columns_type_and_not_by_its_name_or_its_value(): void
+    {
+        // A text column holding a date's shape is what a custom profile date is.
+        $source = $this->handBuiltSchema('copy_source', ['events' => 'id integer primary key, held_on date, note text']);
+        $this->handBuiltSchema('copy_target', ['events' => 'id integer primary key, held_on date, note text']);
+
+        $source->table('events')->insert(['id' => 1, 'held_on' => '2026-12-09', 'note' => '2026-12-09']);
+
+        $this->artisan('openpne:copy-database', ['--from' => 'copy_source', '--to' => 'copy_target'])->assertSuccessful();
+
+        $this->assertSame(
+            ['held_on' => '2026-12-09 00:00:00', 'note' => '2026-12-09'],
+            (array) DB::connection('copy_target')->table('events')->select('held_on', 'note')->first(),
         );
     }
 

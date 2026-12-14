@@ -18,7 +18,6 @@ final class AdjacentHomeIssues
     {
         $day = $issue->issue_date->toDateString();
 
-        // A SQLite site copied before the copy normalised dates holds `Y-m-d` and `Y-m-d H:i:s` side by side, which only `whereDate` compares as days.
         return [
             'previous' => HomeIssue::query()
                 ->whereDate('issue_date', '<', $day)
