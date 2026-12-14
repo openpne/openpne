@@ -88,6 +88,8 @@ class FriendReactorsTest extends TestCase
         }
         // A second emoji from the first friend is still one name, placed by that friend's latest reaction.
         $this->react($diary, $friends[0], ReactionVocabulary::all()[1]);
+        // A stranger reacting latest takes no place among the five.
+        $this->react($diary, Member::factory()->create());
 
         $line = app(FriendReactors::class)->of($viewer, $diary);
 
@@ -103,6 +105,7 @@ class FriendReactorsTest extends TestCase
         $viewer = Member::factory()->create(['name' => 'Viewer']);
         $diary = $this->diary();
         $comment = DiaryComment::factory()->for($diary)->create(['number' => 1]);
+        $bare = DiaryComment::factory()->for($diary)->create(['number' => 2]);
         $rin = Member::factory()->create(['name' => 'Rin']);
         $aoi = Member::factory()->create(['name' => 'Aoi']);
         $stranger = Member::factory()->create(['name' => 'Stranger']);
@@ -112,7 +115,8 @@ class FriendReactorsTest extends TestCase
         $this->react($diary, $rin);
         $this->react($diary, $aoi);
         $this->react($diary, $viewer);
-        $this->react($comment, $stranger);
+        $this->react($comment, $rin);
+        $this->react($bare, $stranger);
 
         $page = HTMLDocument::createFromString((string) $this->actingAs($viewer)->get("/diary/{$diary->getKey()}")->assertOk()->getContent(), LIBXML_NOERROR);
 
@@ -123,7 +127,8 @@ class FriendReactorsTest extends TestCase
             $links[] = parse_url((string) $link->getAttribute('href'), PHP_URL_PATH);
         }
         $this->assertSame(["/member/{$aoi->getKey()}", "/member/{$rin->getKey()}"], $links);
-        $this->assertNull($page->getElementById(ReactionResponse::anchor($comment))->querySelector('.reactionFriends'));
+        $this->assertSame(str_replace(':names', 'Rin', __(':names reacted')), trim((string) $page->getElementById(ReactionResponse::anchor($comment))->querySelector('.reactionFriends')?->textContent));
+        $this->assertNull($page->getElementById(ReactionResponse::anchor($bare))->querySelector('.reactionFriends'));
     }
 
     public function test_the_timeline_reads_the_names_for_every_row_in_one_query(): void
