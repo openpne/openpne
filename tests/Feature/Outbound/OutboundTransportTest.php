@@ -201,38 +201,39 @@ class OutboundTransportTest extends TestCase
             [1 => ['pipe', 'w']],
             $pipes,
         );
-        $port = (int) fgets($pipes[1]);
-
-        $client = (new CurlClientFactory)->make();
-        $stack = $client->getConfig('handler');
-        $this->assertInstanceOf(HandlerStack::class, $stack);
-        // Only where the fetcher's pin points is moved, from the public address to this server.
-        $stack->push(fn (callable $next) => function (RequestInterface $request, array $options) use ($next, $port) {
-            $options['curl'][CURLOPT_CONNECT_TO] = ["example.com:80:127.0.0.1:{$port}"];
-
-            return $next($request, $options);
-        });
-        $fetcher = new SafeHttpFetcher(
-            client: $client,
-            resolver: new class implements HostResolver
-            {
-                public function resolve(string $host): array
-                {
-                    return ['93.184.216.34'];
-                }
-            },
-            guard: new PublicIpGuard,
-            userAgent: 'OpenPNE/4 (+https://sns.example.com)',
-            connectTimeout: 3,
-            requestTimeout: 8,
-            fetchTimeout: 10,
-            maxRedirects: 3,
-        );
 
         try {
+            $port = (int) fgets($pipes[1]);
+            $client = (new CurlClientFactory)->make();
+            $stack = $client->getConfig('handler');
+            $this->assertInstanceOf(HandlerStack::class, $stack);
+            // Only where the fetcher's pin points is moved, from the public address to this server.
+            $stack->push(fn (callable $next) => function (RequestInterface $request, array $options) use ($next, $port) {
+                $options['curl'][CURLOPT_CONNECT_TO] = ["example.com:80:127.0.0.1:{$port}"];
+
+                return $next($request, $options);
+            });
+            $fetcher = new SafeHttpFetcher(
+                client: $client,
+                resolver: new class implements HostResolver
+                {
+                    public function resolve(string $host): array
+                    {
+                        return ['93.184.216.34'];
+                    }
+                },
+                guard: new PublicIpGuard,
+                userAgent: 'OpenPNE/4 (+https://sns.example.com)',
+                connectTimeout: 3,
+                requestTimeout: 8,
+                fetchTimeout: 10,
+                maxRedirects: 3,
+            );
+
             $fetcher->get('http://example.com/page', 1024);
-            $this->fail('A response with a header line that is not a field was accepted.');
+            $this->fail('The fetch succeeded.');
         } catch (OutboundException $e) {
+            $this->assertFalse($e->isBlocked());
             $this->assertStringContainsString('(RequestException', $e->getMessage());
             $this->assertNull($e->getPrevious());
         } finally {
