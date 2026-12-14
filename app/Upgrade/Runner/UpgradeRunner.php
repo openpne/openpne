@@ -59,7 +59,7 @@ final class UpgradeRunner
     /** The `step_key` of the completion marker, written once on the first full success; not a step either. */
     public const RUN_KEY = 'upgrade_completed';
 
-    public const LEGACY_SPLIT_MESSAGE = 'the upgrade state was written before this version recorded the set of steps, and its completed MemberNotificationSettingUpgrade copied the direct-message mail settings that this version copies in DirectMessageNewMailSettingUpgrade and DirectMessageNewOnlyFriendsMailSettingUpgrade, so it cannot be resumed — finish it with the build that started it, or re-run with --force-restart to start over from an empty target.';
+    public const LEGACY_SPLIT_MESSAGE = 'the upgrade state was written before this version recorded the set of steps, and MemberNotificationSettingUpgrade, completed by an older build, copied the direct-message mail settings that this version copies in DirectMessageNewMailSettingUpgrade and DirectMessageNewOnlyFriendsMailSettingUpgrade, so it cannot be resumed — finish it with the build that started it, or re-run with --force-restart to start over from an empty target.';
 
     /** @param list<UpgradeStep>|null $steps */
     public function __construct(
@@ -548,9 +548,10 @@ final class UpgradeRunner
                 return new ResumeVerdict(ResumeVerdict::LEGACY_COMPLETE);
             }
 
-            // That checkpoint also copied the direct-message mail rows, which the steps after it would insert again.
+            // An older build's checkpoint also copied the direct-message mail rows, which the steps after it would insert again.
             $split = class_basename(MemberNotificationSettingUpgrade::class);
-            if ($this->hasStep(DirectMessageMailSettingUpgrade::class) && $this->isCompleted($split)) {
+            if ($this->hasStep(DirectMessageMailSettingUpgrade::class) && $this->isCompleted($split)
+                && $this->checkpointDefinition($split) !== (new MemberNotificationSettingUpgrade)->definition()) {
                 return new ResumeVerdict(ResumeVerdict::BLOCKED, self::LEGACY_SPLIT_MESSAGE, $split);
             }
 
@@ -912,6 +913,11 @@ final class UpgradeRunner
 
             return false;
         }
+    }
+
+    private function checkpointDefinition(string $key): mixed
+    {
+        return UpgradeState::query()->where('step_key', $key)->first()?->metadata['definition'] ?? null;
     }
 
     private function isCompleted(string $key): bool

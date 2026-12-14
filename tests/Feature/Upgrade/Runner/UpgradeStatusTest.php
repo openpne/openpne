@@ -108,6 +108,12 @@ class UpgradeStatusTest extends TestCase
 
         $this->assertSame('in_progress', UpgradeStatus::read($this->runner([new MemberNotificationSettingUpgrade, new FriendshipUpgrade]))->status, 'a run without the split steps has nothing to collide');
 
+        $generic = UpgradeState::query()->where('step_key', 'MemberNotificationSettingUpgrade')->sole();
+        $generic->update(['metadata' => ['definition' => (new MemberNotificationSettingUpgrade)->definition()]]);
+        $this->assertSame('in_progress', UpgradeStatus::read($runner)->status, 'this build ran it, so it left the direct-message mail rows alone');
+        $generic->update(['metadata' => ['definition' => 'an older build']]);
+        $this->assertSame('blocked', UpgradeStatus::read($runner)->status);
+
         // A legacy run taken as finished is still adopted, not walked.
         DB::table('sns_settings')->insert(['key' => 'surface_mode', 'value' => 'classic_default']);
         $this->assertSame('completed_unverified', UpgradeStatus::read($runner)->status);

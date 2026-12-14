@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Upgrade\Verify;
 
+use App\Models\UpgradeState;
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Runner\RunOptions;
 use App\Upgrade\Runner\UpgradeRunner;
@@ -68,6 +69,26 @@ class VerifierNotificationSettingsTest extends UpgradeSqlTestCase
 
         $this->assertFalse($report->failed(), $out);
         $this->assertSame(5, DB::table('member_notification_settings')->count());
+    }
+
+    public function test_a_legacy_run_resumes_past_the_generic_step_only_if_this_build_ran_it(): void
+    {
+        // Pre-manifest state, stopped on the last step after this build completed the generic one.
+        UpgradeState::query()->where('step_key', UpgradeRunner::EPOCH_KEY)->update(['metadata' => json_encode(['epoch' => UpgradeRunner::NAMING_EPOCH])]);
+        UpgradeState::query()->where('step_key', UpgradeRunner::RUN_KEY)->delete();
+        UpgradeState::query()->where('step_key', 'DirectMessageNewOnlyFriendsMailSettingUpgrade')->update(['status' => UpgradeState::STATUS_FAILED, 'metadata' => null]);
+        DB::table('member_notification_settings')->where('kind', 'direct_message_new_only_friends')->delete();
+        $generic = UpgradeState::query()->where('step_key', 'MemberNotificationSettingUpgrade')->first();
+
+        $generic->update(['metadata' => ['definition' => 'an older build']]);
+        $runner = new UpgradeRunner(new InsertSelectCompiler, $this->steps());
+        $this->assertSame(UpgradeRunner::LEGACY_SPLIT_MESSAGE, $runner->resumeVerdict()->reason);
+        $this->assertFalse($runner->run(new RunOptions));
+
+        $generic->update(['metadata' => ['definition' => (new MemberNotificationSettingUpgrade)->definition()]]);
+        $this->assertTrue($runner->run(new RunOptions));
+        [$report, $out] = $this->verify();
+        $this->assertFalse($report->failed(), $out);
     }
 
     public function test_a_lost_gated_row_is_caught(): void

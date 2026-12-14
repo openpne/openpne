@@ -291,8 +291,8 @@ nothing runs and the completion is recorded as unverified. `openpne:upgrade-stat
 any step this version expects that has no record; a site in that state cannot be resumed and
 must start again from a fresh database (stages 1 and 2). Only a site whose older run left a
 failed step behind, or never reached the end, resumes, and then a step this version added does
-run — unless that run got past `MemberNotificationSettingUpgrade`, whose direct-message mail
-settings this version copies in steps of its own: that one is refused. That makes `--force-restart` a rehearsal tool. Once OpenPNE 4 is taking traffic, those
+run — unless an older version completed `MemberNotificationSettingUpgrade` in it, as that copied
+the direct-message mail settings this version copies in steps of its own: that one is refused. That makes `--force-restart` a rehearsal tool. Once OpenPNE 4 is taking traffic, those
 tables are the live site. `--force-restart` also leaves `file_bin` as OpenPNE 4 left it: OpenPNE 4 keeps
 upload bytes in that same table, so once OpenPNE 4 has changed which files it holds (an upload, a
 replaced or deleted file), the run (the dry run too) stops before the reset on `file` and
