@@ -14,7 +14,10 @@ use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
+use Livewire\Mechanisms\HandleRequests\EndpointResolver;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /** The test env resolves an absent surface_mode row to classic_default (phpunit.xml). */
@@ -140,12 +143,91 @@ class SurfaceModeSettingTest extends TestCase
         }
     }
 
-    public function test_a_member_without_the_administrator_role_cannot_open_the_page(): void
+    /** @return array<string, array{?string}> */
+    public static function rowsBeforeTheRace(): array
     {
-        $this->signOutAdmin();
-        $this->actingAs(Member::factory()->create());
+        return ['a row' => ['modern_only'], 'no row' => [null]];
+    }
 
-        $this->get(SnsBaseSettings::getUrl())->assertForbidden();
+    /** The other writer lands after the page's own read, just before its write reaches the database. */
+    #[DataProvider('rowsBeforeTheRace')]
+    public function test_a_switch_landing_between_the_read_and_the_write_is_kept(?string $row): void
+    {
+        if ($row !== null) {
+            DB::table('sns_settings')->insert(['key' => 'surface_mode', 'value' => $row]);
+        }
+        $page = Livewire::test(SnsBaseSettings::class)->mountAction($this->action())
+            ->setActionData(['surface_mode' => 'classic_only']);
+
+        $raced = false;
+        DB::connection()->beforeExecuting(function (string $query) use (&$raced): void {
+            if ($raced || ! preg_match('/^(update|insert)\b.*sns_settings/i', $query)) {
+                return;
+            }
+            $raced = true;
+            app(SnsSettingService::class)->put(SnsSettingKey::SurfaceMode, SurfaceMode::ModernDefault);
+        });
+        $page->callMountedAction();
+
+        $this->assertTrue($raced);
+        $this->assertSame('modern_default', $this->storedMode());
+        $page->assertSee('クラシックとモダン（既定はモダン）');
+    }
+
+    /** Through the real update route, so the admin panel's middleware runs on the confirm. */
+    private function confirmOverHttp(string $mode, callable $between): TestResponse
+    {
+        $html = $this->get(SnsBaseSettings::getUrl())->assertOk()->getContent();
+        $snapshot = collect(preg_match_all('/wire:snapshot="([^"]*)"/', $html, $m) ? $m[1] : [])
+            ->map(fn (string $raw) => html_entity_decode($raw))
+            ->first(fn (string $json) => json_decode($json, true)['memo']['name'] === SnsBaseSettings::class);
+        $this->assertNotNull($snapshot);
+
+        $mounted = $this->livewireUpdate($snapshot, [], [['path' => '', 'method' => 'mountAction',
+            'params' => ['changeSurfaceMode', [], ['schemaComponent' => 'content.surface_mode_section']]]])->assertOk();
+        $between();
+
+        return $this->livewireUpdate(
+            $mounted->json('components.0.snapshot'),
+            ['mountedActions.0.data.surface_mode' => $mode],
+            [['path' => '', 'method' => 'callMountedAction', 'params' => []]],
+        );
+    }
+
+    /** @param  list<array<string, mixed>>  $calls */
+    private function livewireUpdate(string $snapshot, array $updates, array $calls): TestResponse
+    {
+        return $this->postJson(EndpointResolver::updatePath(), [
+            '_token' => csrf_token(),
+            'components' => [['snapshot' => $snapshot, 'updates' => $updates, 'calls' => $calls]],
+        ], ['X-Livewire' => '1', 'Sec-Fetch-Dest' => 'empty', 'Sec-Fetch-Mode' => 'cors']);
+    }
+
+    public function test_an_administrator_confirms_over_the_update_route(): void
+    {
+        $this->confirmOverHttp('modern_only', fn () => null)->assertOk();
+
+        $this->assertSame('modern_only', $this->storedMode());
+    }
+
+    public function test_a_confirm_after_the_role_is_revoked_is_refused(): void
+    {
+        $admin = auth('member')->user();
+        $this->createAdmin(); // the command keeps the last administrator
+        $this->confirmOverHttp('modern_only', function () use ($admin): void {
+            $this->artisan('openpne:admin:revoke', ['member' => $admin->getKey()])->assertSuccessful();
+            $this->app['auth']->forgetGuards(); // the next request reads the member from the session again
+        })->assertForbidden();
+
+        $this->assertNull($this->storedMode());
+    }
+
+    public function test_a_confirm_after_the_admin_entry_lapsed_goes_to_the_entry(): void
+    {
+        $this->confirmOverHttp('modern_only', fn () => $this->travel(config('session.lifetime') + 1)->minutes())
+            ->assertRedirect(route('member.admin_entry'));
+
+        $this->assertNull($this->storedMode());
     }
 
     public function test_the_conditional_write_refuses_once_the_row_moved(): void

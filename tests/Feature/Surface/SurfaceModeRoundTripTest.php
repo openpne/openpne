@@ -13,6 +13,7 @@ use App\Services\NavigationService;
 use App\Support\Surface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /** Switching the surface mode only changes which surface is served: nothing a mode hides is lost. */
@@ -77,20 +78,24 @@ class SurfaceModeRoundTripTest extends TestCase
         $out = [];
         foreach ($members as $member) {
             foreach ([self::DESKTOP, self::PHONE] as $client) {
-                $out[] = $this->kind($this->actingAs($member)->get('/friend/list', $client)->getContent());
+                $out[] = $this->kind($this->actingAs($member)->get('/friend/list', $client));
             }
         }
         auth('member')->logout();
         foreach ([self::DESKTOP, self::PHONE] as $client) {
-            $out[] = $this->kind($this->get('/login', $client)->getContent());
+            $out[] = $this->kind($this->get('/login', $client));
         }
 
         return $out;
     }
 
-    private function kind(string|false $html): string
+    private function kind(TestResponse $response): string
     {
-        return str_contains((string) $html, 'data-page=') ? 'modern' : 'classic';
+        $html = (string) $response->assertOk()->getContent();
+        $modern = str_contains($html, 'data-page=');
+        $this->assertNotSame($modern, str_contains($html, '<div id="Body">'), 'neither or both surfaces');
+
+        return $modern ? 'modern' : 'classic';
     }
 
     private function assertRendersBothSurfacesSettings(Member $member): void

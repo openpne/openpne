@@ -153,6 +153,8 @@ class SnsBaseSettings extends Page
 
         if (! $written) {
             $this->readSurfaceMode();
+            // A halted action renders only its modal, and the section must show the mode just read too.
+            $this->forceRender();
             Notification::make()
                 ->warning()
                 ->title(__('The surface mode was changed elsewhere meanwhile. Check the current mode and choose again.'))

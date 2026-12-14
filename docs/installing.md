@@ -612,7 +612,8 @@ page, or with "Subscribe this device" under "Push notifications" in their notifi
 devices, and which kinds of notification are pushed follows the member's "In-app notifications"
 settings. On an iPhone or an iPad, the site has to be added to the Home Screen first and opened from
 there. These screens are Modern's: on a site set to Classic only
-(*Settings → Base settings*, or `php artisan openpne:surface-mode`) no one can subscribe a device. Where members choose their look,
+(*Settings → Base settings*, or `php artisan openpne:surface-mode`) the notification settings no
+longer offer subscribing or removing a device, and devices already subscribed keep receiving pushes. Where members choose their look,
 one who uses Classic subscribes from Modern, and the device receives pushes whichever look they use
 afterwards.
 

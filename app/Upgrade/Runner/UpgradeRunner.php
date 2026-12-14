@@ -405,7 +405,7 @@ final class UpgradeRunner
         app(SnsSettingService::class)->clearCache();
 
         if ($inserted > 0) {
-            $report->nextStep('Surface set to classic_default; switch it under Settings > Base settings in the admin panel, or with `php artisan openpne:surface-mode`, once the Modern migration is complete.');
+            $report->nextStep('Surface set to classic_default; switch to modern_only under Settings > Base settings in the admin panel, or with `php artisan openpne:surface-mode modern_only`, once the Modern migration is complete.');
         }
 
         return $inserted > 0;
