@@ -7,6 +7,7 @@ namespace App\Upgrade\Runner;
 use App\Services\GadgetService;
 use App\Services\SnsSettingService;
 use App\Support\ConvertedOperatorHtml;
+use App\Support\MarkdownText;
 use App\Support\OperatorContentConversion;
 use App\Support\OperatorHtmlMarkdown;
 use App\Support\SnsSettingKey;
@@ -37,8 +38,6 @@ final class HomeNoticeStamp
     private const SMARTPHONE_TYPE = 'smartphoneContents';
 
     private const SMARTPHONE_GADGETS = ['freeArea', 'informationBox'];
-
-    private const SMARTPHONE_TRIGGER = 'freeArea';
 
     public function plan(string $sourcePrefix, ?string $sourceDatabase, RunReport $report): void
     {
@@ -83,11 +82,6 @@ final class HomeNoticeStamp
 
         $boxes = $this->smartphoneBoxes($sourcePrefix, $sourceDatabase);
         $phone = self::chosen($boxes);
-        if ($phone === []) {
-            foreach (self::kept($boxes) as $box) {
-                $left[] = "#{$box['id']} ".self::SMARTPHONE_TYPE;
-            }
-        }
 
         if ($left !== []) {
             $report->warning(new Warning(
@@ -204,8 +198,8 @@ final class HomeNoticeStamp
     }
 
     /**
-     * Every phone box with text once a free area has some, else none: an information box alone leaves
-     * the notice to the PC home's top.
+     * Every phone box with text once one of them draws text or an image for a member, else none: an
+     * empty link or quote alone leaves the notice to the PC home's top.
      *
      * @param  list<array{id: int, name: string, markdown: string, converted: ConvertedOperatorHtml}>  $boxes
      * @return list<array{id: int, name: string, markdown: string, converted: ConvertedOperatorHtml}>
@@ -213,8 +207,36 @@ final class HomeNoticeStamp
     private static function chosen(array $boxes): array
     {
         $kept = self::kept($boxes);
+        foreach ($kept as $box) {
+            if (self::draws((string) MarkdownText::renderOperator($box['markdown']))) {
+                return $kept;
+            }
+        }
 
-        return in_array(self::SMARTPHONE_TRIGGER, array_column($kept, 'name'), true) ? $kept : [];
+        return [];
+    }
+
+    /**
+     * Text, alt text included, or an image whose src names a host or a non-empty path: an empty,
+     * `#…` or `?…` src resolves to the page itself. A src that names something yet fails to load is
+     * not told apart.
+     */
+    private static function draws(string $html): bool
+    {
+        preg_match_all('/<img\b[^>]*\balt="([^"]*)"/', $html, $alts);
+        if (! self::blank(html_entity_decode(strip_tags($html).implode('', $alts[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'))) {
+            return true;
+        }
+
+        preg_match_all('/<img\b[^>]*\bsrc="([^"]*)"/', $html, $sources);
+        foreach ($sources[1] as $src) {
+            $url = parse_url(html_entity_decode($src, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            if ($url !== false && (($url['host'] ?? '') !== '' || ($url['path'] ?? '') !== '')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param list<array{markdown: string}> $phone */
