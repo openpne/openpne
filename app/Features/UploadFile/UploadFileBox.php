@@ -50,7 +50,7 @@ final class UploadFileBox
             : route('file.legacy_upload', ['file' => $file->getKey().$suffix]);
     }
 
-    /** The original name's last extension, dropped when it holds a character the URL generator leaves unencoded. */
+    /** The original name's last extension, dropped when it holds a character the URL generator leaves unencoded or a web server would hand the path to PHP. */
     public static function extension(?string $name): string
     {
         $dot = strrpos((string) $name, '.');
@@ -59,6 +59,10 @@ final class UploadFileBox
         }
 
         $extension = substr((string) $name, $dot + 1);
+
+        if (preg_match('/^(php\d*|phtml|phar)$/i', $extension) === 1) {
+            return '';
+        }
 
         return preg_match('/^[\p{L}\p{N}_-]{1,32}$/u', $extension) === 1 ? '.'.$extension : '';
     }

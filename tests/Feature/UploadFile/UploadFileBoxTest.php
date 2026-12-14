@@ -111,7 +111,7 @@ class UploadFileBoxTest extends TestCase
         $owner = Member::factory()->create();
         $viewer = Member::factory()->create();
 
-        foreach (['資料.日本語' => '.日本語', 'README' => '', 'a.b?c' => '', 'x.tar.gz' => '.gz'] as $name => $suffix) {
+        foreach (['資料.日本語' => '.日本語', 'README' => '', 'a.b?c' => '', 'x.tar.gz' => '.gz', 'shell.php' => '', 'old.PHP5' => '', 'x.phtml' => ''] as $name => $suffix) {
             $this->actingAs($owner)->post('/files', ['file' => UploadedFile::fake()->createWithContent($name, 'bytes')])->assertRedirect();
             $file = File::query()->latest('id')->first();
 
@@ -123,6 +123,17 @@ class UploadFileBoxTest extends TestCase
         $file = File::query()->latest('id')->first();
         $this->actingAs($viewer)->get("/f/{$file->name}.anything")->assertOk();
         $this->actingAs($viewer)->get("/f/{$file->name}.a/b")->assertNotFound();
+    }
+
+    public function test_an_inertia_visit_is_told_to_reload(): void
+    {
+        $this->switchOn();
+        $file = $this->boxUpload(Member::factory()->create());
+
+        $response = $this->actingAs(Member::factory()->create())->withHeader('X-Inertia', 'true')->get("/f/{$file->name}.pdf");
+
+        $response->assertStatus(409);
+        $this->assertSame(url("/f/{$file->name}.pdf"), $response->headers->get('X-Inertia-Location'));
     }
 
     public function test_a_picture_answers_inline_from_its_canonical(): void

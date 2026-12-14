@@ -134,6 +134,20 @@ class VerifierSharedTargetTest extends UpgradeSqlTestCase
         $this->assertStringContainsString('stamped=1', $out);
     }
 
+    public function test_a_site_without_the_box_saving_the_features_page_is_not_target_drift(): void
+    {
+        DB::table('sns_settings')->truncate();
+        DB::table('openpne4_upgrade_state')->truncate();
+        DB::table('gadget')->delete();
+        $this->runUpgrade();
+        DB::table('sns_settings')->insert(['key' => 'feature_upload_file_enabled', 'value' => '0']);
+
+        [$report, $out] = $this->verify();
+
+        $this->assertFalse($report->failed(), $out);
+        $this->assertStringContainsString('PASS UploadFileFeatureUpgrade', $out);
+    }
+
     public function test_scoping_still_catches_a_lost_row(): void
     {
         DB::table('sns_settings')->where('key', 'feature_diary_enabled')->delete();
