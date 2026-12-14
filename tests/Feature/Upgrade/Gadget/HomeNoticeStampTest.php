@@ -248,12 +248,13 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
         $this->assertStringNotContainsString(HomeNoticeStamp::W_FROM_SMARTPHONE, $lines);
     }
 
-    public function test_free_areas_of_only_wide_or_non_breaking_spaces_leave_the_top_to_be_copied(): void
+    public function test_smartphone_boxes_of_only_wide_or_non_breaking_spaces_leave_the_top_to_be_copied(): void
     {
         $this->box(1, 'top', 0, '<p>PC</p>');
         $this->box(2, 'top', 1, '&nbsp;');
         $this->phoneBox(10, 'freeArea', 0, "\u{3000}");
         $this->phoneBox(11, 'freeArea', 1, '&nbsp;', 'A title');
+        $this->phoneBox(12, 'informationBox', 2, "&nbsp;\u{3000}");
 
         $planned = [];
         (new HomeNoticeStamp)->plan('', null, new RunReport(function (string $line) use (&$planned): void {
@@ -276,17 +277,23 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
         $this->assertSame("\u{3000}Hello", $this->notice());
     }
 
-    public function test_an_information_box_alone_on_the_smartphone_home_leaves_the_top_to_be_copied_and_is_named(): void
+    public function test_an_information_box_alone_on_the_smartphone_home_wins_over_the_top(): void
     {
         $this->box(1, 'top', 0, '<p>PC</p>');
         $this->phoneBox(10, 'informationBox', 0, '<p>Phone info</p>');
-        $this->phoneBox(11, 'freeArea', 1, '');
+        $this->phoneBox(11, 'freeArea', 1, '', 'A title');
 
+        $planned = [];
+        (new HomeNoticeStamp)->plan('', null, new RunReport(function (string $line) use (&$planned): void {
+            $planned[] = $line;
+        }));
         $lines = implode("\n", $this->stamp());
 
-        $this->assertSame('PC', $this->notice());
-        $this->assertStringContainsString('WARN '.HomeNoticeStamp::W_NOT_COPIED.': 1 information box(es) on the home not copied to the Modern home notice: #10 smartphoneContents.', $lines);
-        $this->assertStringNotContainsString(HomeNoticeStamp::W_FROM_SMARTPHONE, $lines);
+        $this->assertStringContainsString('PLAN would copy the smartphone home\'s boxes (#10 informationBox) into home_notice', implode("\n", $planned));
+        $this->assertSame('Phone info', $this->notice());
+        $this->assertStringContainsString('WARN '.HomeNoticeStamp::W_FROM_SMARTPHONE.': The Modern home notice was copied from the smartphone home (#10 informationBox), not from the 1 information box(es) at the top of the home (#1)', $lines);
+        $this->assertStringContainsString('The smartphone home\'s boxes were copied to the Modern home notice, which is edited', $lines);
+        $this->assertStringNotContainsString(HomeNoticeStamp::W_NOT_COPIED, $lines);
     }
 
     public function test_a_smartphone_script_with_nothing_to_copy_is_still_named(): void

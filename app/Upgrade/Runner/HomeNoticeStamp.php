@@ -16,9 +16,9 @@ use Illuminate\Support\Str;
 
 /**
  * Writes only over an absent or blank row: saving the Landing page settings page writes '' for an
- * untouched notice, and a completed site never reaches this. The smartphone home's boxes, where
- * chosen() takes them, win over the PC home's top ones: phones are served Modern, and those are
- * what a phone member read.
+ * untouched notice, and a completed site never reaches this. The smartphone home's boxes, once one
+ * has text, win over the PC home's top ones: phones are served Modern, and those are what a phone
+ * member read.
  */
 final class HomeNoticeStamp
 {
@@ -38,11 +38,9 @@ final class HomeNoticeStamp
 
     private const SMARTPHONE_GADGETS = ['freeArea', 'informationBox'];
 
-    private const SMARTPHONE_TRIGGER = 'freeArea';
-
     public function plan(string $sourcePrefix, ?string $sourceDatabase, RunReport $report): void
     {
-        $phone = self::chosen($this->smartphoneBoxes($sourcePrefix, $sourceDatabase));
+        $phone = self::kept($this->smartphoneBoxes($sourcePrefix, $sourceDatabase));
         if ($phone === []) {
             $report->line('PLAN would copy the home\'s top information boxes into home_notice if it is blank (the Modern home shows it on top).');
 
@@ -82,12 +80,7 @@ final class HomeNoticeStamp
         }
 
         $boxes = $this->smartphoneBoxes($sourcePrefix, $sourceDatabase);
-        $phone = self::chosen($boxes);
-        if ($phone === []) {
-            foreach (self::kept($boxes) as $box) {
-                $left[] = "#{$box['id']} ".self::SMARTPHONE_TYPE;
-            }
-        }
+        $phone = self::kept($boxes);
 
         if ($left !== []) {
             $report->warning(new Warning(
@@ -201,20 +194,6 @@ final class HomeNoticeStamp
         }
 
         return $boxes;
-    }
-
-    /**
-     * Every phone box with text once a free area has some, else none: an information box alone leaves
-     * the notice to the PC home's top.
-     *
-     * @param  list<array{id: int, name: string, markdown: string, converted: ConvertedOperatorHtml}>  $boxes
-     * @return list<array{id: int, name: string, markdown: string, converted: ConvertedOperatorHtml}>
-     */
-    private static function chosen(array $boxes): array
-    {
-        $kept = self::kept($boxes);
-
-        return in_array(self::SMARTPHONE_TRIGGER, array_column($kept, 'name'), true) ? $kept : [];
     }
 
     /** @param list<array{markdown: string}> $phone */
