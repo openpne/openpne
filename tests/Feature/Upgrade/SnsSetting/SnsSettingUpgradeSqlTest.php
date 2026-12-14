@@ -4,8 +4,11 @@ namespace Tests\Feature\Upgrade\SnsSetting;
 
 use App\Support\SnsSettingKey;
 use App\Upgrade\InsertSelectCompiler;
+use App\Upgrade\SourceSchema;
+use App\Upgrade\Steps\PluginFeatureUpgrade;
 use App\Upgrade\Steps\SnsSettingUpgrade;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
 
 /**
@@ -17,7 +20,7 @@ class SnsSettingUpgradeSqlTest extends UpgradeSqlTestCase
 {
     protected function sourceTables(): array
     {
-        return ['sns_config'];
+        return ['sns_config', 'plugin'];
     }
 
     public function test_migrates_display_settings_verbatim(): void
@@ -124,6 +127,82 @@ class SnsSettingUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertDatabaseHas('sns_settings', ['key' => 'diary_search_period_days', 'value' => '7']);
     }
 
+    /** @return array<string, array{list<array{string, int}>, ?string, ?string}> */
+    public static function timelinePluginRows(): array
+    {
+        return [
+            'the plugin enabled' => [[['opTimelinePlugin', 1]], null, null],
+            'the plugin enabled, its name in another case' => [[['OPTIMELINEPLUGIN', 1]], null, null],
+            'the plugin enabled by a value other than 1' => [[['opTimelinePlugin', 2]], null, null],
+            'another plugin switched off' => [[['opDiaryPlugin', 0], ['opTimelinePlugin', 1]], null, null],
+            'the plugin switched off' => [[['opTimelinePlugin', 0]], '0', '0'],
+            'the plugin switched off, its name in another case' => [[['OPTIMELINEPLUGIN', 0]], '0', '0'],
+            'no plugin row' => [[], '0', null],
+            'only another plugin enabled' => [[['opDiaryPlugin', 1]], '0', null],
+        ];
+    }
+
+    /**
+     * No row splits the two: the unit flag reads it as on, the posting row is still copied.
+     *
+     * @param  list<array{string, int}>  $plugins
+     */
+    #[DataProvider('timelinePluginRows')]
+    public function test_the_posting_switch_is_left_out_only_where_the_timeline_plugin_shows_enabled(array $plugins, ?string $posting, ?string $unit): void
+    {
+        foreach ($plugins as [$name, $isEnabled]) {
+            $this->seedPlugin($name, $isEnabled);
+        }
+        $this->seedConfig('is_allow_post_activity', '0');
+        $this->seedConfig('sns_name', 'Beside it');
+
+        $this->runUpgrade();
+        DB::statement((new InsertSelectCompiler)->compile(new PluginFeatureUpgrade));
+
+        $this->assertSame($posting, DB::table('sns_settings')->where('key', 'timeline_posting_enabled')->value('value'));
+        $this->assertSame($unit, DB::table('sns_settings')->where('key', 'feature_timeline_enabled')->value('value'));
+        $this->assertDatabaseHas('sns_settings', ['key' => 'sns_name', 'value' => 'Beside it']);
+    }
+
+    public function test_an_enabled_timeline_plugin_leaves_out_every_spelling_and_value_of_the_posting_row(): void
+    {
+        // The key CASE matches the name under the source collation, so the exclusion must too.
+        $this->seedPlugin(PluginFeatureUpgrade::TIMELINE_PLUGIN, 1);
+        $this->seedConfig('IS_ALLOW_POST_ACTIVITY', '0');
+
+        $this->runUpgrade();
+
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'timeline_posting_enabled']);
+
+        DB::table('sns_config')->delete();
+        $this->seedConfig('is_allow_post_activity', '1');
+
+        $this->runUpgrade();
+
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'timeline_posting_enabled']);
+    }
+
+    public function test_the_posting_switch_reads_a_prefixed_plugin_table_in_another_database(): void
+    {
+        DB::statement('DROP TABLE IF EXISTS `op3_plugin`');
+        DB::statement(str_replace('CREATE TABLE `plugin`', 'CREATE TABLE `op3_plugin`', SourceSchema::default()->createStatement('plugin', withoutForeignKeys: true)));
+        DB::statement('DROP TABLE IF EXISTS `op3_sns_config`');
+        DB::statement(str_replace('CREATE TABLE `sns_config`', 'CREATE TABLE `op3_sns_config`', SourceSchema::default()->createStatement('sns_config', withoutForeignKeys: true)));
+
+        try {
+            // Only the prefixed plugin table says enabled; the unprefixed one has no row.
+            DB::table('op3_plugin')->insert(['name' => 'opTimelinePlugin', 'is_enabled' => 1, 'created_at' => '2018-01-02 03:04:05', 'updated_at' => '2018-01-02 03:04:05']);
+            DB::table('op3_sns_config')->insert(['name' => 'is_allow_post_activity', 'value' => '0']);
+
+            DB::statement((new InsertSelectCompiler)->compile(new SnsSettingUpgrade, 'op3_', '', DB::getDatabaseName()));
+
+            $this->assertDatabaseMissing('sns_settings', ['key' => 'timeline_posting_enabled']);
+        } finally {
+            DB::statement('DROP TABLE IF EXISTS `op3_plugin`');
+            DB::statement('DROP TABLE IF EXISTS `op3_sns_config`');
+        }
+    }
+
     public function test_rewrites_the_profile_policy_codes_and_copies_an_unknown_one_verbatim(): void
     {
         foreach (['', '0', '1', '4', '9'] as $code) {
@@ -204,6 +283,11 @@ class SnsSettingUpgradeSqlTest extends UpgradeSqlTestCase
         DB::table('sns_config')->insert(['name' => $name, 'value' => $value]);
     }
 
+    private function seedPlugin(string $name, int $isEnabled): void
+    {
+        DB::table('plugin')->insert(['name' => $name, 'is_enabled' => $isEnabled, 'created_at' => '2018-01-02 03:04:05', 'updated_at' => '2018-01-02 03:04:05']);
+    }
+
     public function test_migrates_the_update_activity_switches(): void
     {
         $this->seedConfig('op_diary_plugin_update_activity', '1');
@@ -224,5 +308,13 @@ class SnsSettingUpgradeSqlTest extends UpgradeSqlTestCase
 
         $this->assertDatabaseMissing('sns_settings', ['key' => 'diary_auto_timeline_post']);
         $this->assertFalse(SnsSettingKey::DiaryAutoTimelinePost->decode(null));
+    }
+
+    /** stampedTargetRows() counts only absent and NULL rows, so a form default here would read as target drift in verify. */
+    public function test_a_key_left_out_for_its_plugin_has_no_form_default(): void
+    {
+        foreach (array_keys((new SnsSettingUpgrade)->unreadUnderPlugin()) as $stored) {
+            $this->assertNull(SnsSettingKey::from($stored)->op3FormDefault(), $stored);
+        }
     }
 }

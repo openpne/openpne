@@ -4,12 +4,13 @@ namespace App\Upgrade\Steps;
 
 use App\Support\SnsSettingKey;
 use App\Upgrade\Column;
+use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 use Illuminate\Support\Facades\DB;
 
 /**
  * OpenPNE 3 `sns_config` → OpenPNE 4 `sns_settings`, for the keys SnsSettingKey::isMigratedFromOp3()
- * opts in (the filter and the name → key CASE derive from the registry).
+ * opts in (the name → key CASE derives from the registry, the filter also from unreadUnderPlugin()).
  */
 class SnsSettingUpgrade extends UpgradeStep
 {
@@ -32,7 +33,53 @@ class SnsSettingUpgrade extends UpgradeStep
             ? '`value` IS NOT NULL'
             : sprintf('(`value` IS NOT NULL OR `name` IN (%s))', $this->nameList($kept));
 
-        return sprintf('`name` IN (%s) AND %s', $this->nameList(), $nullRule);
+        $filter = sprintf('`name` IN (%s) AND %s', $this->nameList(), $nullRule);
+        $leftOut = array_map(
+            static fn (string $key, string $plugin): string => self::pluginOnClause(SnsSettingKey::from($key), $plugin),
+            array_keys($this->unreadUnderPlugin()),
+            $this->unreadUnderPlugin(),
+        );
+
+        return $leftOut === [] ? $filter : $filter.' AND NOT ('.implode(' OR ', $leftOut).')';
+    }
+
+    /**
+     * Migrated keys whose OpenPNE 3 plugin, while enabled, answered in place of the core screens and
+     * API that read them, so the row is left out where the source shows that plugin enabled.
+     *
+     * @return array<string, string> stored key => plugin directory name
+     */
+    public function unreadUnderPlugin(): array
+    {
+        return [SnsSettingKey::TimelinePostingEnabled->value => PluginFeatureUpgrade::TIMELINE_PLUGIN];
+    }
+
+    /**
+     * SQL boolean over an sns_config row: it is $key's and $plugin has a `plugin` row that is not
+     * `is_enabled = 0`. Unlike PluginFeatureUpgrade, no row is not enough: OpenPNE 3 ran only plugins on
+     * its disk, which neither shape proves, and a row at least shows the plugin was once installed.
+     */
+    public static function pluginOnClause(SnsSettingKey $key, string $plugin): string
+    {
+        return self::pluginRowClause($key, $plugin, 'EXISTS', ' AND `op3_plugin`.`is_enabled` <> 0');
+    }
+
+    /** SQL boolean over an sns_config row: it is $key's and the source has no `plugin` row for $plugin. */
+    public static function pluginUnrecordedClause(SnsSettingKey $key, string $plugin): string
+    {
+        return self::pluginRowClause($key, $plugin, 'NOT EXISTS', '');
+    }
+
+    private static function pluginRowClause(SnsSettingKey $key, string $plugin, string $exists, string $andRow): string
+    {
+        return sprintf(
+            "(`name` = '%s' AND %s (SELECT 1 FROM %s AS `op3_plugin` WHERE `op3_plugin`.`name` = '%s'%s))",
+            $key->op3SourceName(),
+            $exists,
+            SourceRef::table('plugin'),
+            $plugin,
+            $andRow,
+        );
     }
 
     public function filterColumns(): array
@@ -73,7 +120,6 @@ class SnsSettingUpgrade extends UpgradeStep
             if ($key->op3FormDefault() === null) {
                 continue;
             }
-            // The same two shapes the filter leaves out: no row, or a NULL one.
             $copied = DB::selectOne(
                 "SELECT COUNT(*) AS n FROM {$qualifiedSource} WHERE `name` = ? AND `value` IS NOT NULL",
                 [$key->op3SourceName()],

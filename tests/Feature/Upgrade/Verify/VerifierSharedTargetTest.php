@@ -96,6 +96,26 @@ class VerifierSharedTargetTest extends UpgradeSqlTestCase
         $this->assertDatabaseHas('sns_settings', ['key' => 'sns_name', 'value' => 'MySNS']);
     }
 
+    public function test_a_posting_row_left_out_for_the_timeline_plugin_is_not_target_drift(): void
+    {
+        // -1 stands for no plugin row.
+        foreach ([1 => null, 0 => '0', -1 => '0'] as $isEnabled => $posting) {
+            DB::table('sns_settings')->truncate();
+            DB::table('openpne4_upgrade_state')->truncate();
+            DB::table('plugin')->where('name', 'opTimelinePlugin')->delete();
+            if ($isEnabled >= 0) {
+                DB::table('plugin')->insert(['name' => 'opTimelinePlugin', 'is_enabled' => $isEnabled, 'created_at' => '2018-01-02 03:04:05', 'updated_at' => '2018-01-02 03:04:05']);
+            }
+            DB::table('sns_config')->updateOrInsert(['name' => 'is_allow_post_activity'], ['value' => '0']);
+            $this->runUpgrade();
+
+            [$report, $out] = $this->verify();
+
+            $this->assertFalse($report->failed(), $out);
+            $this->assertSame($posting, DB::table('sns_settings')->where('key', 'timeline_posting_enabled')->value('value'), (string) $isEnabled);
+        }
+    }
+
     public function test_a_lost_stamped_row_is_still_caught(): void
     {
         DB::table('sns_settings')->truncate();

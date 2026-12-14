@@ -133,10 +133,13 @@ queue, and a mail carries the post body to whoever is eligible at *delivery* tim
 
 `SnsSettingKey::TimelinePostingEnabled` (OpenPNE 3 `is_allow_post_activity`, on by default) is the
 site-wide "may members write" switch. Off, [`EnsureTimelinePostingEnabled`](../../app/Http/Middleware/EnsureTimelinePostingEnabled.php)
-answers the compose page, the post route, the reply route and the mention picker with 404 — OpenPNE 3 forwarded its
-posting action to 404 and refused the API's activity POST, which its timeline plugin used for
-comments as well, so replies are gated with posts. It sits after the auth gate and before the
-throttle in the middleware priority list, so a refused POST consumes no limiter. Every compose and
+answers the compose page, the post route, the reply route and the mention picker with 404. In
+OpenPNE 3 the core activity screens and the core API's activity POST read the switch, the POST for
+replies as well, so replies are gated with posts; opTimelinePlugin's feature-phone screens read it
+too, but its PC and smartphone screens and its API, which takes the core one's place while the
+plugin is enabled, never did. The upgrade therefore leaves the switch out where the source's
+`plugin` table shows the plugin enabled (`SnsSettingUpgrade::unreadUnderPlugin()`). The middleware
+sits after the auth gate and before the throttle in the middleware priority list, so a refused POST consumes no limiter. Every compose and
 reply affordance on both surfaces reads [`TimelinePosting`](../../app/Features/Timeline/TimelinePosting.php)
 and disappears; what is already posted stays readable, and deleting is untouched. This is a policy
 on top of the timeline unit, not the unit's own toggle ([feature-toggles](feature-toggles.md)).
