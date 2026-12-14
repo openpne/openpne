@@ -76,7 +76,7 @@ list of names, the viewer's friends first so the cap keeps them; past the cap th
 number and no more, since the list is read by a person. The one read with the page is a Classic
 row's line of up to five friends who reacted
 ([`FriendReactors`](../../app/Features/Reactions/Queries/FriendReactors.php)), one grouped query per
-content type, as the chips are. The names are offered only to a reader the reactor route admits.
+content type over the same rows as the chips. The names are offered only to a reader the reactor route admits.
 
 ## The row
 

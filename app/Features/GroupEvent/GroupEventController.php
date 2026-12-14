@@ -111,16 +111,19 @@ class GroupEventController extends Controller
                 // own, and this is the page it is read on (LinkCardSync::ensureAll).
                 $linkCards->ensureAll($thread->comments);
 
+                $canComment = GroupEventAccess::canComment($found, $viewer);
+
                 return view('group-event.show', [
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'eventReactions' => $reactions->of($viewer, $found),
                     'commentReactions' => $reactions($viewer, GroupEventComment::class, $thread->comments->modelKeys()),
-                    'eventFriendReactors' => $friendReactors->of($viewer, $found),
-                    'commentFriendReactors' => $friendReactors($viewer, GroupEventComment::class, $thread->comments->modelKeys()),
+                    // Drawn only for who may comment (x-classic.reactions canList), so read only for them.
+                    'eventFriendReactors' => $canComment ? $friendReactors->of($viewer, $found) : [],
+                    'commentFriendReactors' => $canComment ? $friendReactors($viewer, GroupEventComment::class, $thread->comments->modelKeys()) : [],
                     'commentReplyLink' => (bool) app(SnsSettingService::class)->get(SnsSettingKey::GroupEventCommentReply),
                     'event' => $found,
                     'thread' => $thread,
-                    'canComment' => GroupEventAccess::canComment($found, $viewer),
+                    'canComment' => $canComment,
                     'canEdit' => GroupEventAccess::canEditEvent($found, $viewer),
                     'canDelete' => GroupEventAccess::canDeleteEvent($found, $viewer),
                     'isParticipant' => $found->isParticipant($viewer),

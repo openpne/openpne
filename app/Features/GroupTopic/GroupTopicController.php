@@ -109,16 +109,19 @@ class GroupTopicController extends Controller
                 // own, and this is the page it is read on (LinkCardSync::ensureAll).
                 $linkCards->ensureAll($thread->comments);
 
+                $canComment = GroupTopicAccess::canComment($found, $viewer);
+
                 return view('group-topic.show', [
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'topicReactions' => $reactions->of($viewer, $found),
                     'commentReactions' => $reactions($viewer, GroupTopicComment::class, $thread->comments->modelKeys()),
-                    'topicFriendReactors' => $friendReactors->of($viewer, $found),
-                    'commentFriendReactors' => $friendReactors($viewer, GroupTopicComment::class, $thread->comments->modelKeys()),
+                    // Drawn only for who may comment (x-classic.reactions canList), so read only for them.
+                    'topicFriendReactors' => $canComment ? $friendReactors->of($viewer, $found) : [],
+                    'commentFriendReactors' => $canComment ? $friendReactors($viewer, GroupTopicComment::class, $thread->comments->modelKeys()) : [],
                     'commentReplyLink' => (bool) app(SnsSettingService::class)->get(SnsSettingKey::GroupTopicCommentReply),
                     'topic' => $found,
                     'thread' => $thread,
-                    'canComment' => GroupTopicAccess::canComment($found, $viewer),
+                    'canComment' => $canComment,
                     'canEdit' => GroupTopicAccess::canEditTopic($found, $viewer),
                     'canDelete' => GroupTopicAccess::canDeleteTopic($found, $viewer),
                 ]);

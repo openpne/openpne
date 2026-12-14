@@ -35,12 +35,13 @@ class FriendReactors
             return [];
         }
 
+        // The friendship is tested in HAVING rather than joined: a join lets MySQL and MariaDB start from
+        // the friends and read every reaction they ever made, where this reads only the page's rows.
         $pairs = DB::table('reactions')
-            ->join('friendships', 'friendships.friend_id', '=', 'reactions.member_id')
-            ->where('friendships.member_id', $lens)
             ->where('reactions.reactable_type', (new $reactable)->getMorphClass())
             ->whereIntegerInRaw('reactions.reactable_id', $ids)
             ->groupBy('reactions.reactable_id', 'reactions.member_id')
+            ->havingRaw('exists (select 1 from friendships where friendships.member_id = ? and friendships.friend_id = reactions.member_id)', [$lens])
             ->select('reactions.reactable_id', 'reactions.member_id')
             ->selectRaw('row_number() over (partition by reactions.reactable_id order by max(reactions.created_at) desc, max(reactions.id) desc) as place');
 
