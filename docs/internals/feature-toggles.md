@@ -60,7 +60,9 @@ A switched-off unit sends nothing and shows nothing, and its stored rows are lef
 
 **The send gate is `shouldSend()`**, contributed by
 [`GatedByFeature`](../../app/Notifications/Concerns/GatedByFeature.php) to every notification that
-implements [`FeatureNotification`](../../app/Notifications/FeatureNotification.php).
+implements [`FeatureNotification`](../../app/Notifications/FeatureNotification.php). A class that also
+implements [`RequiresFeatures`](../../app/Notifications/RequiresFeatures.php) needs every unit it names
+on as well, at sending and in the display filter alike.
 
 **The display filter is the `type` column** — the class each row was written by — applied by
 [`VisibleNotifications`](../../app/Features/Notifications/Queries/VisibleNotifications.php) to the

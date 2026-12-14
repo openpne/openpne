@@ -177,12 +177,14 @@
                                             {{ __('In-app notifications') }}
                                             @if ($kind['siteDefault']['web']) {{ __('(default)') }} @endif
                                         </label>
-                                        <label>
-                                            <input type="hidden" name="settings[{{ $kind['kind'] }}][mail]" value="0">
-                                            <input type="checkbox" name="settings[{{ $kind['kind'] }}][mail]" value="1" @checked($kind['mail'])>
-                                            {{ __('Email notifications') }}
-                                            @if ($kind['siteDefault']['mail']) {{ __('(default)') }} @endif
-                                        </label>
+                                        @if (in_array('mail', $kind['channels'], true))
+                                            <label>
+                                                <input type="hidden" name="settings[{{ $kind['kind'] }}][mail]" value="0">
+                                                <input type="checkbox" name="settings[{{ $kind['kind'] }}][mail]" value="1" @checked($kind['mail'])>
+                                                {{ __('Email notifications') }}
+                                                @if ($kind['siteDefault']['mail']) {{ __('(default)') }} @endif
+                                            </label>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach

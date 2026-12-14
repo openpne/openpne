@@ -12,6 +12,7 @@ use App\Mcp\Tools\AddTalkReactionTool;
 use App\Mcp\Tools\ReadTalkMessagesTool;
 use App\Mcp\Tools\RemoveTalkReactionTool;
 use App\Models\Member;
+use App\Notifications\GroupTalk\GroupTalkReactedNotification;
 use App\Support\Feature;
 use Illuminate\Support\Facades\DB;
 
@@ -50,6 +51,23 @@ class TalkReactionToolTest extends TalkToolsTestCase
         ])->assertOk();
 
         $this->assertDatabaseCount('reactions', 1);
+    }
+
+    public function test_adding_notifies_the_messages_author(): void
+    {
+        $group = $this->group();
+        $owner = $this->memberOf($group);
+        $author = $this->memberOf($group);
+        $message = $this->say($group, $author, 'done: deployed');
+
+        $this->acting($owner);
+        OpenPneServer::tool(AddTalkReactionTool::class, [
+            'group_id' => $group->getKey(),
+            'message_id' => $message->getKey(),
+            'emoji' => ReactionVocabulary::LIKE,
+        ])->assertOk();
+
+        $this->assertSame([GroupTalkReactedNotification::class], $author->notifications()->pluck('type')->all());
     }
 
     public function test_reading_a_page_reports_each_messages_reactions_from_the_callers_side(): void

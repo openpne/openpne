@@ -46,6 +46,8 @@ enum NotificationKind: string
     case DirectMessageNew = 'direct_message_new';
     case DirectMessageNewOnlyFriends = 'direct_message_new_only_friends';
 
+    case ReactionReceived = 'reaction_received';
+
     public function definition(): NotificationKindDefinition
     {
         return match ($this) {
@@ -198,6 +200,13 @@ enum NotificationKind: string
                 dependOnNot: self::DirectMessageNew,
                 isWired: true,
                 dependsOn: Feature::Friend,
+            ),
+            // OpenPNE 3's like plugin had no setting and sent no mail.
+            self::ReactionReceived => new NotificationKindDefinition(
+                category: NotificationCategory::Reactions,
+                caption: 'Reactions to your posts',
+                isWired: true,
+                channels: [NotificationChannel::Web],
             ),
         };
     }

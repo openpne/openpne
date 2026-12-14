@@ -13,7 +13,7 @@ use App\Notifications\Settings\NotificationKind;
 class NotificationSettingsSerializer
 {
     /**
-     * @return array{groups: list<array{key: string, caption: string, kinds: list<array{kind: string, caption: string, dependOnNot: ?string, web: bool, mail: bool, siteDefault: array{web: bool, mail: bool}}>}>}
+     * @return array{groups: list<array{key: string, caption: string, kinds: list<array{kind: string, caption: string, dependOnNot: ?string, channels: list<string>, web: bool, mail: bool, siteDefault: array{web: bool, mail: bool}}>}>}
      */
     public static function form(Member $viewer): array
     {
@@ -37,6 +37,7 @@ class NotificationSettingsSerializer
                 'kind' => $kind->value,
                 'caption' => $kind->caption(),
                 'dependOnNot' => $kind->dependOnNot()?->value,
+                'channels' => array_map(static fn (NotificationChannel $channel): string => $channel->value, $kind->definition()->channels),
                 'web' => $viewer->wantsNotification($kind, NotificationChannel::Web),
                 'mail' => $viewer->wantsNotification($kind, NotificationChannel::Mail),
                 'siteDefault' => self::siteDefault($viewer, $kind),

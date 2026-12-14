@@ -2,6 +2,7 @@
 
 namespace App\Features\Reactions\Actions;
 
+use App\Features\Reactions\Events\ReactionAdded;
 use App\Features\Reactions\Exceptions\ReactionRefused;
 use App\Features\Reactions\ReactionSurface;
 use App\Features\Reactions\ReactorLock;
@@ -39,6 +40,15 @@ class AddReaction
 
             if ($inserted > 0) {
                 $surface->touched($reactable);
+
+                $reactionId = Reaction::query()
+                    ->where('reactable_type', $reactable->getMorphClass())
+                    ->where('reactable_id', $reactable->getKey())
+                    ->where('member_id', $member->getKey())
+                    ->where('emoji', $emoji)
+                    ->value('id');
+
+                ReactionAdded::dispatch((int) $reactionId, $reactable->getMorphClass(), (int) $reactable->getKey(), (int) $member->getKey());
             }
 
             return $inserted > 0;

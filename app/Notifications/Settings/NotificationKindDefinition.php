@@ -33,5 +33,7 @@ final readonly class NotificationKindDefinition
          * the settings stop offering it, but each fan-out must check isAvailable() itself to stop delivery.
          */
         public ?Feature $dependsOn = null,
+        /** @var list<NotificationChannel> a channel left out is neither offered by the settings nor accepted by their update */
+        public array $channels = [NotificationChannel::Web, NotificationChannel::Mail],
     ) {}
 }

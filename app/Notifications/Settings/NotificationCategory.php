@@ -15,6 +15,7 @@ enum NotificationCategory: string
     case GroupTalk = 'group_talk';
     case FriendLink = 'friend_link';
     case DirectMessage = 'direct_message';
+    case Reactions = 'reactions';
 
     public function feature(): Feature
     {
@@ -26,6 +27,7 @@ enum NotificationCategory: string
             self::GroupTalk => Feature::GroupTalk,
             self::FriendLink => Feature::Friend,
             self::DirectMessage => Feature::DirectMessage,
+            self::Reactions => Feature::Reactions,
         };
     }
 
@@ -45,6 +47,7 @@ enum NotificationCategory: string
             self::GroupTalk => '%Community% talk',
             self::FriendLink => '%Friend% requests',
             self::DirectMessage => 'Messages',
+            self::Reactions => 'Reactions',
         };
     }
 

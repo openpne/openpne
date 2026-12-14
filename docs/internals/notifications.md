@@ -190,8 +190,8 @@ opted in the audience is narrowed to the opt-ins. That bound depends on
 `Member::setNotificationSetting` deleting a row equal to a site-set default rather than storing it,
 so the rows are genuine opt-ins and not every member who ever saved the settings form. The
 broadcast's feed row is the room's — one per (member, group), read or unread
-([group-talk.md](group-talk.md#what-talk-notifies)) — the one kind whose rows are deleted outside the
-display filter, and the one whose bell badge moves with the rooms badge by design.
+([group-talk.md](group-talk.md#what-talk-notifies)) — one of the two kinds whose rows are deleted outside
+the display filter (the other is below), and the one whose bell badge moves with the rooms badge by design.
 
 A new timeline post broadcasts like a diary — visibility-scoped audience
 ([`TimelinePostedRecipients`](../../app/Features/Timeline/Queries/TimelinePostedRecipients.php)), the
@@ -200,6 +200,26 @@ same two-kind union, a queued [`BroadcastTimelinePosted`](../../app/Jobs/Broadca
 subtracted, and its mail leg needs the shared (configurable) `timeline-posting` template. Its reply
 notifications subtract the same set. Who hears what, and why, is
 [timeline.md](timeline.md#notifications).
+
+## Reaction rows
+
+A reaction notifies the content's author with one row per (recipient, content), keyed by
+`notifications.aggregate_key` under a unique index. A newer reaction replaces the row with a fresh
+unread one (new id), so a feed that still shows the old row opens nothing of the new one. The row
+stores only the newest reaction it was written for; the name, avatar and count are read from the
+content's current reactions when the feed renders
+([`ReactionRowActors`](../../app/Features/Notifications/ReactionRowActors.php)), which is why
+withdrawing a reaction touches no row, as in OpenPNE 3's like plugin. A recipient who can no longer
+see the content gets only the stored reactor's name.
+
+[`ReactionNotificationChannel`](../../app/Features/Reactions/Notifications/ReactionNotificationChannel.php)
+writes it in one transaction whose first statement locks the recipient's `members` row, so deliveries
+to one recipient run one at a time and a late one for an older reaction does nothing. The current row
+is read with a locking read: mark-read paths take no member lock, and under REPEATABLE READ a plain
+read would miss a mark-read committed after the snapshot. Every condition (units, opt-in, the reaction
+still held, block, access, talk mute) is decided inside that transaction, so a reaction withdrawn
+before it runs sends nothing. The channel is not `database`, so a reaction is never pushed
+([Web push](#web-push)) and has no mail.
 
 ## Delivery-time re-checks
 
@@ -241,7 +261,8 @@ It is **not a channel of its own**. The dispatch is a listener on the framework'
 event filtered to `channel === 'database'`
 ([`SendWebPushNudge`](../../app/Listeners/Notifications/SendWebPushNudge.php)): a feed row having been
 written is the eligibility, which means every catalog opt-in, fan-out rule and feature gate above has
-already decided, and a notification added later is pushed without being told about push.
+already decided, and a notification added later is pushed without being told about push — unless it
+writes its row through a channel of its own, as reaction rows do.
 [`NotificationChannel`](../../app/Notifications/Settings/NotificationChannel.php) stays closed at
 web + mail, and the **web** opt-in gates both the row and the push. The nudge sends on
 `WebPushChannel`, so it cannot re-enter the filter. The listener's guards are ordered
