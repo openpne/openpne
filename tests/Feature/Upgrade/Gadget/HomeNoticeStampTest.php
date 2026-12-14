@@ -302,6 +302,8 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
         $this->box(1, 'top', 0, '<p>PC</p>');
         $this->phoneBox(10, 'informationBox', 0, '<a href="/help">&nbsp;</a>');
         $this->phoneBox(11, 'freeArea', 1, '<blockquote>&nbsp;</blockquote>');
+        $this->phoneBox(12, 'informationBox', 2, '<a href="/help">&#8203;</a>');
+        $this->phoneBox(13, 'informationBox', 3, '<img src="data:image/png;base64,AAAA" alt="">');
 
         $planned = [];
         (new HomeNoticeStamp)->plan('', null, new RunReport(function (string $line) use (&$planned): void {
@@ -324,6 +326,16 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
 
         $this->assertStringStartsWith('![](/images/notice.png)', $this->notice());
         $this->assertStringEndsWith("---\n\n[](/help)", $this->notice());
+    }
+
+    public function test_the_alt_text_of_an_image_left_without_a_source_counts_as_text(): void
+    {
+        $this->box(1, 'top', 0, '<p>PC</p>');
+        $this->phoneBox(10, 'informationBox', 0, '<img src="data:image/png;base64,AAAA" alt="Notice">');
+
+        $this->stamp();
+
+        $this->assertSame('![Notice]()', $this->notice());
     }
 
     public function test_a_smartphone_script_with_nothing_to_copy_is_still_named(): void

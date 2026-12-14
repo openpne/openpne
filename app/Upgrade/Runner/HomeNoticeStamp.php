@@ -209,7 +209,9 @@ final class HomeNoticeStamp
         $kept = self::kept($boxes);
         foreach ($kept as $box) {
             $html = (string) MarkdownText::renderOperator($box['markdown']);
-            if (str_contains($html, '<img') || ! self::blank(html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8'))) {
+            preg_match_all('/<img\b[^>]*\balt="([^"]*)"/', $html, $alts);
+            // An <img> the sanitizer left without a src draws only its alt text.
+            if (preg_match('/<img\b[^>]*\bsrc="[^"]+"/', $html) === 1 || ! self::blank(html_entity_decode(strip_tags($html).implode('', $alts[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'))) {
                 return $kept;
             }
         }
