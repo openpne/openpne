@@ -516,8 +516,8 @@ change from a problem when you go through it.
   live at, since those links are stored. Whether new diaries, topics and events keep announcing
   themselves follows the OpenPNE 3 settings (*Settings → Timeline settings → Automatic posts*).
   Whether members may post does not follow `is_allow_post_activity` where the `plugin` table shows
-  `opTimelinePlugin` enabled, since the plugin's own screens never read it (see
-  `W-SETTING-IGNORED-BY-PLUGIN` and `W-SETTING-PLUGIN-UNRECORDED`).
+  `opTimelinePlugin` enabled, since the plugin's PC and smartphone screens and API did not read it
+  (see `W-SETTING-IGNORED-BY-PLUGIN` and `W-SETTING-PLUGIN-UNRECORDED`).
   An HTML entity such as `&amp;` in a timeline post or talk message is carried as stored and shown
   as written, not decoded. A URL in a timeline post or talk message shows as a link, as in every
   body. OpenPNE 3's timeline plugin showed a URL containing `.jpg`, `.jpeg`, `.png` or `.gif` as
@@ -635,9 +635,10 @@ the login message. Then migrate the data people will actually keep using:
    case — the editor re-renders each one as you save it, so a fix that no longer works is refused
    rather than carried into a live site. The login message and an edited home notice are two more:
    the upgrade leaves the first empty and copies the second again from the OpenPNE 3 boxes.
-   A `W-SETTING-IGNORED-BY-PLUGIN` line in this run's report is settled here too: if
-   `opTimelinePlugin` is no longer in OpenPNE 3's `plugins/` directory, members could not post
-   there, so switch posting off under *Settings → Timeline settings*.
+   A `W-SETTING-IGNORED-BY-PLUGIN` line in this run's report is settled here too: check that
+   `opTimelinePlugin` was still installed and enabled in OpenPNE 3 at the final dump. If it had
+   been removed, members could not post there, so switch posting off under
+   *Settings → Timeline settings*.
 7. Point traffic at OpenPNE 4. A site that was under a path moves to a host name of its own and
    redirects the old address ([installing.md](installing.md#moving-from-an-address-under-a-path)).
 
