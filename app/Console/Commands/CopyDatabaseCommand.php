@@ -202,7 +202,9 @@ class CopyDatabaseCommand extends Command
     /** @return list<string> */
     private function tableNames(string $connection): array
     {
-        $tables = Schema::connection($connection)->getTableListing(schemaQualified: false);
+        $schema = Schema::connection($connection);
+        // Unscoped, MySQL lists every database the user can see, not only this connection's.
+        $tables = $schema->getTableListing($schema->getCurrentSchemaListing(), schemaQualified: false);
         sort($tables);
 
         return $tables;
@@ -263,11 +265,12 @@ class CopyDatabaseCommand extends Command
      * faithfully aborts while the target is still empty.
      *
      * @param  list<string>  $tables
-     * @return array<string, array{columns: list<string>, binary: array<string, true>, batch: int}>|null
+     * @return array<string, array{columns: list<string>, binary: array<string, true>, dates: array<string, true>, batch: int}>|null
      */
     private function plan(string $from, string $to, array $tables): ?array
     {
         $chunk = max(1, (int) $this->option('chunk'));
+        $sqliteTarget = DB::connection($to)->getDriverName() === 'sqlite';
         $plans = [];
 
         foreach ($tables as $table) {
@@ -293,10 +296,12 @@ class CopyDatabaseCommand extends Command
             }
 
             $binary = array_column(array_filter($columns, $this->isBinary(...)), 'name');
+            $dates = $sqliteTarget ? array_column(array_filter($columns, fn (array $column) => $column['type_name'] === 'date'), 'name') : [];
 
             $plans[$table] = [
                 'columns' => array_values($names),
                 'binary' => array_fill_keys($binary, true),
+                'dates' => array_fill_keys($dates, true),
                 'batch' => $this->batchRows($chunk, count($names), $binary !== []),
             ];
         }
@@ -391,7 +396,7 @@ class CopyDatabaseCommand extends Command
     }
 
     /**
-     * @param  array<string, array{columns: list<string>, binary: array<string, true>, batch: int}>  $plans
+     * @param  array<string, array{columns: list<string>, binary: array<string, true>, dates: array<string, true>, batch: int}>  $plans
      * @param  array<string, int>  $marks
      */
     private function copy(string $from, string $to, array $plans, array $marks): void
@@ -494,7 +499,7 @@ class CopyDatabaseCommand extends Command
         return static fn () => $pdo->setAttribute($attribute, $buffered);
     }
 
-    /** @param  array{columns: list<string>, binary: array<string, true>, batch: int}  $plan */
+    /** @param  array{columns: list<string>, binary: array<string, true>, dates: array<string, true>, batch: int}  $plan */
     private function copyTable(Connection $source, Connection $target, string $table, array $plan): int
     {
         $grammar = $target->getQueryGrammar();
@@ -518,7 +523,7 @@ class CopyDatabaseCommand extends Command
     }
 
     /**
-     * @param  array{columns: list<string>, binary: array<string, true>, batch: int}  $plan
+     * @param  array{columns: list<string>, binary: array<string, true>, dates: array<string, true>, batch: int}  $plan
      * @param  list<array<string, mixed>>  $batch
      */
     private function insertBatch(Connection $target, string $sql, string $row, array $plan, array $batch): int
@@ -536,6 +541,7 @@ class CopyDatabaseCommand extends Command
                     // quoting) — the reason App\Files\DbBlobFileStorage binds file_bin.bin as a LOB too.
                     isset($plan['binary'][$column]) => $statement->bindValue($position, $value, PDO::PARAM_LOB),
                     is_int($value), is_bool($value) => $statement->bindValue($position, (int) $value, PDO::PARAM_INT),
+                    isset($plan['dates'][$column]) => $statement->bindValue($position, self::sqliteDate((string) $value), PDO::PARAM_STR),
                     default => $statement->bindValue($position, (string) $value, PDO::PARAM_STR),
                 };
 
@@ -546,6 +552,15 @@ class CopyDatabaseCommand extends Command
         $statement->execute();
 
         return count($batch);
+    }
+
+    /**
+     * SQLite keeps a date as the string it is given, and Eloquent's date cast gives it the grammar's
+     * `Y-m-d H:i:s`, so a MySQL `Y-m-d` copied as-is would compare below the same day written later.
+     */
+    private static function sqliteDate(string $value): string
+    {
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 ? $value.' 00:00:00' : $value;
     }
 
     /** @param  list<string>  $tables */

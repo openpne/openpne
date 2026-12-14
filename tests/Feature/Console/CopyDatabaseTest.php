@@ -5,8 +5,10 @@ namespace Tests\Feature\Console;
 use App\Files\DbBlobFileStorage;
 use App\Models\File;
 use App\Models\Member;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Connection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -15,8 +17,8 @@ use Tests\TestCase;
 
 /**
  * The copy runs from the app's own connection, so the mysql CI lane exercises the direction this
- * command exists for (MySQL → SQLite) while the sqlite lane covers SQLite → SQLite. The two tests
- * that need a hand-built schema stand up both sides themselves instead.
+ * command exists for (MySQL → SQLite), and SQLite → MySQL where a test copies back, while the sqlite
+ * lane covers SQLite → SQLite; the tests that need a hand-built schema stand up both sides themselves.
  */
 class CopyDatabaseTest extends TestCase
 {
@@ -25,6 +27,9 @@ class CopyDatabaseTest extends TestCase
 
     /** @var list<array{0: string, 1: string}> connection name, database file */
     private array $temporary = [];
+
+    /** @var array<string, string> connection name => database */
+    private array $temporaryMysql = [];
 
     protected function setUp(): void
     {
@@ -41,6 +46,13 @@ class CopyDatabaseTest extends TestCase
             DB::purge($connection);
             @unlink($path);
         }
+
+        foreach ($this->temporaryMysql as $connection => $database) {
+            DB::purge($connection);
+            DB::connection('copy_admin')->statement("drop database if exists `{$database}`");
+        }
+
+        DB::purge('copy_admin');
 
         parent::tearDown();
     }
@@ -100,6 +112,75 @@ class CopyDatabaseTest extends TestCase
         $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])->assertSuccessful();
 
         $this->assertGreaterThan($deleted->id, $this->insertMember('copy_target'));
+    }
+
+    /**
+     * The source's own rows stand for a MySQL site, which hands a date back as `Y-m-d`, and on the
+     * sqlite lane for a SQLite site copied before dates were normalised.
+     */
+    public function test_a_date_arrives_on_sqlite_in_the_form_eloquent_writes_there_and_goes_back_unchanged(): void
+    {
+        foreach (['2026-12-09', '2026-12-10 00:00:00'] as $number => $stored) {
+            DB::table('home_issues')->insert([
+                'number' => $number + 1,
+                'issue_date' => $stored,
+                'window_start' => '2026-12-01 06:00:00',
+                'published_at' => '2026-12-01 06:00:00',
+            ]);
+        }
+
+        $this->temporaryConnection('copy_target');
+
+        $this->assertSame(0, Artisan::call('openpne:copy-database', ['--to' => 'copy_target']), Artisan::output());
+
+        $written = DB::connection('copy_target')->getQueryGrammar()->getDateFormat();
+        $this->assertSame(
+            [CarbonImmutable::parse('2026-12-09')->format($written), CarbonImmutable::parse('2026-12-10')->format($written)],
+            DB::connection('copy_target')->table('home_issues')->orderBy('number')->pluck('issue_date')->all(),
+        );
+
+        $mysql = DB::connection()->getDriverName() === 'mysql';
+        $mysql ? $this->emptyMysqlDatabase('copy_back') : $this->temporaryConnection('copy_back');
+
+        $this->assertSame(0, Artisan::call('openpne:copy-database', ['--from' => 'copy_target', '--to' => 'copy_back']), Artisan::output());
+
+        $this->assertSame(
+            $mysql ? ['2026-12-09', '2026-12-10'] : ['2026-12-09 00:00:00', '2026-12-10 00:00:00'],
+            DB::connection('copy_back')->table('home_issues')->orderBy('number')->pluck('issue_date')->all(),
+        );
+    }
+
+    public function test_another_database_on_the_same_mysql_server_is_not_taken_for_the_targets_tables(): void
+    {
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            $this->markTestSkipped('Needs a MySQL server.');
+        }
+
+        $this->emptyMysqlDatabase('copy_neighbour');
+        DB::connection('copy_neighbour')->statement('create table neighbour_only (id int primary key)');
+
+        $this->temporaryConnection('copy_target');
+        $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])->assertSuccessful();
+
+        // Only the target side is asserted: a table only the source lists draws a warning, not a refusal.
+        $this->emptyMysqlDatabase('copy_back');
+        $this->assertSame(0, Artisan::call('openpne:copy-database', ['--from' => 'copy_target', '--to' => 'copy_back']), Artisan::output());
+    }
+
+    public function test_a_date_is_told_by_the_columns_type_and_not_by_its_name_or_its_value(): void
+    {
+        // A text column holding a date's shape is what a custom profile date is.
+        $source = $this->handBuiltSchema('copy_source', ['events' => 'id integer primary key, kept date, note text']);
+        $this->handBuiltSchema('copy_target', ['events' => 'id integer primary key, kept date, note text']);
+
+        $source->table('events')->insert(['id' => 1, 'kept' => '2026-12-09', 'note' => '2026-12-09']);
+
+        $this->artisan('openpne:copy-database', ['--from' => 'copy_source', '--to' => 'copy_target'])->assertSuccessful();
+
+        $this->assertSame(
+            ['kept' => '2026-12-09 00:00:00', 'note' => '2026-12-09'],
+            (array) DB::connection('copy_target')->table('events')->select('kept', 'note')->first(),
+        );
     }
 
     #[TestWith(['pgsql', '[copy_target] uses the [pgsql] driver; only SQLite and MySQL are supported.'])]
@@ -260,6 +341,24 @@ class CopyDatabaseTest extends TestCase
             'foreign_key_constraints' => true,
         ]]);
 
+        DB::purge($name);
+    }
+
+    /**
+     * Created over a connection of its own, since DDL on the default one would commit the test's
+     * transaction; dropped in tearDown.
+     */
+    private function emptyMysqlDatabase(string $name): void
+    {
+        $default = config('database.connections.'.config('database.default'));
+        config(['database.connections.copy_admin' => $default]);
+
+        $database = $default['database'].'_'.$name;
+        $this->temporaryMysql[$name] = $database;
+        DB::connection('copy_admin')->statement("drop database if exists `{$database}`");
+        DB::connection('copy_admin')->statement("create database `{$database}`");
+
+        config(["database.connections.{$name}" => ['database' => $database] + $default]);
         DB::purge($name);
     }
 
