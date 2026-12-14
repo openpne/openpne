@@ -15,7 +15,7 @@ test('the jQuery shipped for administrator HTML stays on 3.x', () => {
     assert.equal(installed.version, pkg.dependencies.jquery);
 });
 
-test('the build and the layout name the same manifest key', () => {
+test('the build and OperatorContent name the same manifest key', () => {
     const key = "'node_modules/jquery/dist/jquery.min.js'";
 
     assert.ok(readFileSync(new URL('../../vite.config.ts', import.meta.url), 'utf8').includes(`originalFileName: ${key}`));
