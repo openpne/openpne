@@ -14,6 +14,7 @@ use App\Upgrade\UpgradeStep;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -166,6 +167,109 @@ class UncopiedSettingsNoticeRunnerTest extends TestCase
         }
     }
 
+    /** @return array<string, array{?int, string, ?string, string}> */
+    public static function reportedPostingRows(): array
+    {
+        return [
+            'an enabled row' => [1, 'W-SETTING-IGNORED-BY-PLUGIN', null, "sns_config `is_allow_post_activity` = '0' is not copied: the `plugin` table shows opTimelinePlugin enabled, and its PC and smartphone screens and API did not read the setting. `timeline_posting_enabled` keeps its default here ('1'). If the plugin had been removed from OpenPNE 3's disk, members could not post there: change it in the admin settings."],
+            'no row' => [null, 'W-SETTING-PLUGIN-UNRECORDED', '0', "sns_config `is_allow_post_activity` = '0' is copied, but the source has no `plugin` row for opTimelinePlugin, so whether it was enabled is not known. Its PC and smartphone screens and API did not read the setting: if it was installed and enabled, members could post there, and `timeline_posting_enabled` should be set to '1' in the admin settings."],
+        ];
+    }
+
+    #[DataProvider('reportedPostingRows')]
+    public function test_an_off_posting_switch_the_timeline_plugin_may_have_ignored_is_reported(?int $pluginEnabled, string $code, ?string $copied, string $message): void
+    {
+        DB::table('sns_config')->insert(['name' => 'is_allow_post_activity', 'value' => '0']);
+        if ($pluginEnabled !== null) {
+            $this->seedTimelinePlugin('opTimelinePlugin', $pluginEnabled);
+        }
+        $report = new RunReport(dryRun: false);
+
+        $this->assertTrue((new UpgradeRunner(new InsertSelectCompiler, [new SnsSettingUpgrade]))->run(new RunOptions, null, $report));
+
+        $warnings = $report->jsonSerialize()['warnings'];
+        $this->assertCount(1, $warnings);
+        $this->assertSame([$code, 'review', null], [$warnings[0]['code'], $warnings[0]['category'], $warnings[0]['count']]);
+        $this->assertSame($message, $warnings[0]['message']);
+        $this->assertSame($copied, DB::table('sns_settings')->where('key', 'timeline_posting_enabled')->value('value'));
+    }
+
+    /** @return array<string, array{?int, string, string}> */
+    public static function emptyPostingRows(): array
+    {
+        return [
+            'an enabled row' => [1, "WARN W-SETTING-IGNORED-BY-PLUGIN: sns_config `IS_ALLOW_POST_ACTIVITY` = '' is not copied: the `plugin` table shows opTimelinePlugin enabled", 'W-SETTING-PLUGIN-UNRECORDED'],
+            'no row' => [null, "WARN W-SETTING-PLUGIN-UNRECORDED: sns_config `IS_ALLOW_POST_ACTIVITY` = '' is copied", 'W-SETTING-IGNORED-BY-PLUGIN'],
+        ];
+    }
+
+    /** Both names in other letter cases: the filter and this query must compare them the same way. */
+    #[DataProvider('emptyPostingRows')]
+    public function test_an_empty_posting_switch_reads_as_off_and_is_reported_in_a_dry_run(?int $pluginEnabled, string $reported, string $other): void
+    {
+        DB::table('sns_config')->insert(['name' => 'IS_ALLOW_POST_ACTIVITY', 'value' => '']);
+        if ($pluginEnabled !== null) {
+            $this->seedTimelinePlugin('OPTIMELINEPLUGIN', $pluginEnabled);
+        }
+
+        [$ok, $output] = $this->upgrade([new SnsSettingUpgrade]);
+
+        $this->assertTrue($ok);
+        $this->assertStringContainsString($reported, $output);
+        $this->assertStringNotContainsString($other, $output);
+    }
+
+    /** @return array<string, array{?string, ?int, string}> */
+    public static function unreportedPostingRows(): array
+    {
+        return [
+            'on with no row, which is copied' => ['1', null, 'opTimelinePlugin'],
+            'on with the plugin enabled, which the default already is' => ['1', 1, 'opTimelinePlugin'],
+            'NULL, which the NULL notice reports' => [null, null, 'opTimelinePlugin'],
+            'NULL with the plugin enabled' => [null, 1, 'opTimelinePlugin'],
+            'off with the plugin switched off, which is copied' => ['0', 0, 'opTimelinePlugin'],
+            'off with the plugin switched off in other letters' => ['0', 0, 'OPTIMELINEPLUGIN'],
+        ];
+    }
+
+    #[DataProvider('unreportedPostingRows')]
+    public function test_a_posting_switch_that_applies_as_openpne3_applied_it_is_not_reported(?string $value, ?int $pluginEnabled, string $plugin): void
+    {
+        DB::table('sns_config')->insert(['name' => 'is_allow_post_activity', 'value' => $value]);
+        if ($pluginEnabled !== null) {
+            $this->seedTimelinePlugin($plugin, $pluginEnabled);
+        }
+
+        [$ok, $output] = $this->upgrade([new SnsSettingUpgrade], dryRun: false);
+
+        $this->assertTrue($ok);
+        $this->assertStringNotContainsString('W-SETTING-IGNORED-BY-PLUGIN', $output);
+        $this->assertStringNotContainsString('W-SETTING-PLUGIN-UNRECORDED', $output);
+        if ($value === null) {
+            $this->assertStringContainsString('WARN W-SETTING-NULL: sns_config `is_allow_post_activity` is NULL', $output);
+        }
+    }
+
+    public function test_the_posting_switch_follows_a_prefixed_plugin_table_in_a_real_run(): void
+    {
+        $this->dropSourceTables();
+        $this->createSourceTable('');
+        $this->createSourceTable(self::PREFIX);
+        // The unprefixed plugin table says enabled; the run reads the prefixed one, which has no row.
+        $this->seedTimelinePlugin('opTimelinePlugin', 1);
+        DB::table(self::PREFIX.'sns_config')->insert(['name' => 'is_allow_post_activity', 'value' => '0']);
+
+        [$ok, $output] = $this->upgrade(
+            [new SnsSettingUpgrade],
+            new RunOptions(sourcePrefix: self::PREFIX, sourceDatabase: DB::getDatabaseName()),
+        );
+
+        $this->assertTrue($ok, $output);
+        $this->assertStringContainsString('WARN W-SETTING-PLUGIN-UNRECORDED', $output);
+        $this->assertStringNotContainsString('W-SETTING-IGNORED-BY-PLUGIN', $output);
+        $this->assertDatabaseHas('sns_settings', ['key' => 'timeline_posting_enabled', 'value' => '0']);
+    }
+
     public function test_a_null_value_of_a_setting_never_copied_is_not_reported(): void
     {
         DB::table('sns_config')->insert(['name' => 'enable_pc', 'value' => null]);
@@ -313,5 +417,10 @@ class UncopiedSettingsNoticeRunnerTest extends TestCase
             DB::statement("DROP TABLE IF EXISTS `{$table}`");
             DB::statement('DROP TABLE IF EXISTS `'.self::PREFIX.$table.'`');
         }
+    }
+
+    private function seedTimelinePlugin(string $name, int $isEnabled): void
+    {
+        DB::table('plugin')->insert(['name' => $name, 'is_enabled' => $isEnabled, 'created_at' => '2018-01-02 03:04:05', 'updated_at' => '2018-01-02 03:04:05']);
     }
 }

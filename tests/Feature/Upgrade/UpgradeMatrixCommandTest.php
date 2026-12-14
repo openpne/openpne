@@ -90,6 +90,7 @@ class UpgradeMatrixCommandTest extends TestCase
             ->assertSuccessful()
             ->expectsOutputToContain('`sns_config` name coverage')
             ->expectsOutputToContain('`sns_name` — sns_settings[sns_name], SnsSettingUpgrade.')
+            ->expectsOutputToContain('`is_allow_post_activity` — sns_settings[timeline_posting_enabled] (left out where the plugin table shows opTimelinePlugin enabled), SnsSettingUpgrade.')
             ->expectsOutputToContain('`Theme_used`')
             ->expectsOutputToContain('`*Plugin_revision`')
             ->expectsOutputToContain('`op_vendor_option` — Registered by an installed package: Migrated by the vendor package.');

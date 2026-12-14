@@ -21,6 +21,8 @@ class WarningTest extends TestCase
             ['W-SETTING-IN-ENV', 'env'],
             ['W-SETTING-UNREADABLE', 'env'],
             ['W-SETTING-NULL', 'review'],
+            ['W-SETTING-IGNORED-BY-PLUGIN', 'review'],
+            ['W-SETTING-PLUGIN-UNRECORDED', 'review'],
             ['W-MAIL-INERT-LOCALE', 'review'],
             ['W-MAIL-BROKEN', 'review'],
             ['W-MAIL-DEGRADED', 'review'],

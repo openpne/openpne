@@ -32,6 +32,8 @@ final class Warning
         UncopiedSettingsNotice::W_SETTING_IN_ENV => self::ENV,
         UncopiedSettingsNotice::W_SETTING_UNREADABLE => self::ENV,
         UncopiedSettingsNotice::W_SETTING_NULL => self::REVIEW,
+        UncopiedSettingsNotice::W_SETTING_IGNORED_BY_PLUGIN => self::REVIEW,
+        UncopiedSettingsNotice::W_SETTING_PLUGIN_UNRECORDED => self::REVIEW,
         MailTemplatePreflight::W_INERT_LOCALE => self::REVIEW,
         MailTemplatePreflight::W_BROKEN => self::REVIEW,
         MailTemplatePreflight::W_DEGRADED => self::REVIEW,

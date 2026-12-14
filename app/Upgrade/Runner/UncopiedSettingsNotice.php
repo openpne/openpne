@@ -8,10 +8,9 @@ use App\Upgrade\Steps\SnsSettingUpgrade;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The sns_config rows the settings step leaves out on purpose, each reported with what applies
- * instead: the value that lives in .env here, and a NULL OpenPNE 3 read as its default. Reads a
- * source table the structural preflight guards, so it runs only after that verdict and only when a
- * step's source table is sns_config.
+ * The sns_config rows the settings step leaves out on purpose, or copies though OpenPNE 3 may not
+ * have applied them, reported with what to check. Reads source tables the structural
+ * preflight guards, so it runs only after that verdict and only when a step's source table is sns_config.
  */
 final class UncopiedSettingsNotice
 {
@@ -25,12 +24,16 @@ final class UncopiedSettingsNotice
 
     public const W_SETTING_NULL = 'W-SETTING-NULL';
 
+    public const W_SETTING_IGNORED_BY_PLUGIN = 'W-SETTING-IGNORED-BY-PLUGIN';
+
+    public const W_SETTING_PLUGIN_UNRECORDED = 'W-SETTING-PLUGIN-UNRECORDED';
+
     /** @return list<Warning> */
     public function inspect(string $sourcePrefix, ?string $sourceDatabase): array
     {
         $table = InsertSelectCompiler::qualify($sourceDatabase, $sourcePrefix, 'sns_config');
 
-        return array_merge($this->imageMaxFilesize($table), $this->nullValues($table));
+        return array_merge($this->imageMaxFilesize($table), $this->nullValues($table), $this->ignoredByPlugin($sourcePrefix, $sourceDatabase));
     }
 
     /** @return array<string, string> the .env lines the notices ask for, as KEY => value */
@@ -91,6 +94,32 @@ final class UncopiedSettingsNotice
         );
 
         return array_map(static fn (object $row): Warning => new Warning(self::W_SETTING_NULL, self::nullValueMessage($row->name, $keys[$row->canonical])), $rows);
+    }
+
+    /** @return list<Warning> */
+    private function ignoredByPlugin(string $sourcePrefix, ?string $sourceDatabase): array
+    {
+        $table = InsertSelectCompiler::qualify($sourceDatabase, $sourcePrefix, 'sns_config');
+        $compiler = new InsertSelectCompiler;
+        $warnings = [];
+        foreach ((new SnsSettingUpgrade)->unreadUnderPlugin() as $stored => $plugin) {
+            $key = SnsSettingKey::from($stored);
+            $shapes = [
+                self::W_SETTING_IGNORED_BY_PLUGIN => [SnsSettingUpgrade::pluginOnClause($key, $plugin), "sns_config `%s` = '%s' is not copied: the `plugin` table shows %s enabled, and its PC and smartphone screens and API did not read the setting. `%s` keeps its default here ('%s'). If the plugin had been removed from OpenPNE 3's disk, members could not post there: change it in the admin settings."],
+                self::W_SETTING_PLUGIN_UNRECORDED => [SnsSettingUpgrade::pluginUnrecordedClause($key, $plugin), "sns_config `%s` = '%s' is copied, but the source has no `plugin` row for %s, so whether it was enabled is not known. Its PC and smartphone screens and API did not read the setting: if it was installed and enabled, members could post there, and `%s` should be set to '%s' in the admin settings."],
+            ];
+            foreach ($shapes as $code => [$clause, $message]) {
+                $clause = $compiler->resolveSourceRefs($clause, $sourcePrefix, $sourceDatabase);
+                foreach (DB::select('select `name`, `value` from '.$table.' where `value` is not null and '.$clause.' order by `name`') as $row) {
+                    if ($key->decode((string) $row->value) === $key->default()) {
+                        continue;
+                    }
+                    $warnings[] = new Warning($code, sprintf($message, $row->name, $row->value, $plugin, $key->value, $key->encode($key->default())));
+                }
+            }
+        }
+
+        return $warnings;
     }
 
     private static function nullValueMessage(string $name, SnsSettingKey $key): string

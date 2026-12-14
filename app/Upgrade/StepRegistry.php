@@ -467,9 +467,12 @@ final class StepRegistry
     public static function snsConfigDispositions(): array
     {
         $dispositions = [];
+        $underPlugin = (new SnsSettingUpgrade)->unreadUnderPlugin();
         foreach (SnsSettingKey::cases() as $key) {
             if ($key->isMigratedFromOp3()) {
-                $dispositions[(string) $key->op3SourceName()] = "sns_settings[{$key->value}], SnsSettingUpgrade.";
+                $dispositions[(string) $key->op3SourceName()] = isset($underPlugin[$key->value])
+                    ? "sns_settings[{$key->value}] (left out where the plugin table shows {$underPlugin[$key->value]} enabled), SnsSettingUpgrade."
+                    : "sns_settings[{$key->value}], SnsSettingUpgrade.";
             }
         }
 

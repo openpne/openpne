@@ -9,7 +9,7 @@ use App\Upgrade\Column;
 /**
  * OpenPNE 3 `plugin` (is_enabled) → the OpenPNE 4 feature flags in `sns_settings`; OpenPNE 3 wrote a
  * `plugin` row lazily, so only `is_enabled = 0` rows are copied (FeatureFlagUpgrade). The plugin
- * directory names live in pluginFeatures() alone, and GroupEventPluginFeatureUpgrade reads the same
+ * directory names live in pluginFeatures(), and GroupEventPluginFeatureUpgrade reads the same
  * opCommunityTopicPlugin row since OpenPNE 3 shipped topics and events in one plugin.
  */
 class PluginFeatureUpgrade extends FeatureFlagUpgrade
@@ -18,6 +18,8 @@ class PluginFeatureUpgrade extends FeatureFlagUpgrade
 
     /** Shared with GroupEventPluginFeatureUpgrade, the second unit this one plugin carries. */
     public const COMMUNITY_TOPIC_PLUGIN = 'opCommunityTopicPlugin';
+
+    public const TIMELINE_PLUGIN = 'opTimelinePlugin';
 
     public function filter(): ?string
     {
@@ -53,7 +55,7 @@ class PluginFeatureUpgrade extends FeatureFlagUpgrade
         return [
             'opDiaryPlugin' => Feature::Diary,
             'opMessagePlugin' => Feature::DirectMessage,
-            'opTimelinePlugin' => Feature::Timeline,
+            self::TIMELINE_PLUGIN => Feature::Timeline,
             self::COMMUNITY_TOPIC_PLUGIN => Feature::GroupTopic,
             'opLikePlugin' => Feature::Reactions,
         ];

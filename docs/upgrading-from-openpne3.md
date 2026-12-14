@@ -190,6 +190,8 @@ data the upgrade does not recognise, not carried.
 | `W-ABSENT-PLUGIN` | A plugin's tables are not in the source at all: its step migrates nothing. |
 | `W-SETTING-IN-ENV` / `W-SETTING-UNREADABLE` | `image_max_filesize` lives in `.env` here; the `ENV_HINT` line gives the value, or the size could not be read and you set it yourself. |
 | `W-SETTING-NULL` | An `sns_config` row with a NULL value: OpenPNE 3 read its default there, and OpenPNE 4 keeps its own (or OpenPNE 3's, where the two differ — the message says which). |
+| `W-SETTING-IGNORED-BY-PLUGIN` | `is_allow_post_activity` is off, but the `plugin` table shows `opTimelinePlugin` enabled. That plugin's own timeline screens and API did not read the setting (only its feature-phone screens did), so the row is not copied and posting starts on. The table keeps the row after the plugin is removed from disk, and a removed plugin left the setting in force: if it had been removed, or members should not post, switch posting off on *Settings → Timeline settings*. |
+| `W-SETTING-PLUGIN-UNRECORDED` | `is_allow_post_activity` is off and is copied, but the `plugin` table has no row for `opTimelinePlugin`, so whether the plugin ran is not known (OpenPNE 3 enabled a plugin without a row only if it was installed and its config file did not switch it off). If it ran, members could post on its timeline: switch posting back on in *Settings → Timeline settings*. |
 | `W-REGISTRATION-UNREADABLE` | `enable_registration` holds something other than `0`–`3` or NULL, or the invite mode something other than `0`–`2`, NULL or empty, or the mail-address login (`opAuthMailAddressPlugin`) was switched off so its invite mode is not the one the site used. The invite mode is not read once `enable_registration` or the mail-address login has decided. Registration starts at the narrower reading (*Registration closed* or *Admin invite only*); check it on *Settings → Registration settings*. |
 | `W-MAIL-BROKEN` / `W-MAIL-DEGRADED` | A mail template that does not render: broken means the mail cannot be sent until the template is fixed; degraded means it sends with the failing reference as empty text. An admin customised it into something OpenPNE 4 cannot render, or it links through an OpenPNE 3 address that no longer exists. |
 | `W-MAIL-INERT-LOCALE` | A mail translation in a locale OpenPNE 4 never reads. It migrates but is never sent: OpenPNE 4 sends each recipient `ja` or `en`. |
@@ -513,6 +515,11 @@ change from a problem when you go through it.
   a link to the record — so run the upgrade with `APP_URL` already set to the address the site will
   live at, since those links are stored. Whether new diaries, topics and events keep announcing
   themselves follows the OpenPNE 3 settings (*Settings → Timeline settings → Automatic posts*).
+  Whether members may post does not follow `is_allow_post_activity` where the `plugin` table shows
+  `opTimelinePlugin` enabled, since the plugin's PC and smartphone screens and API did not read it
+  (see `W-SETTING-IGNORED-BY-PLUGIN` and `W-SETTING-PLUGIN-UNRECORDED`). A site whose upgrade
+  completed under an earlier release copied the switch as it was: if members could post on OpenPNE 3
+  and cannot here, switch posting on under *Settings → Timeline settings*.
   An HTML entity such as `&amp;` in a timeline post or talk message is carried as stored and shown
   as written, not decoded. A URL in a timeline post or talk message shows as a link, as in every
   body. OpenPNE 3's timeline plugin showed a URL containing `.jpg`, `.jpeg`, `.png` or `.gif` as
@@ -630,6 +637,10 @@ the login message. Then migrate the data people will actually keep using:
    case — the editor re-renders each one as you save it, so a fix that no longer works is refused
    rather than carried into a live site. The login message and an edited home notice are two more:
    the upgrade leaves the first empty and copies the second again from the OpenPNE 3 boxes.
+   A `W-SETTING-IGNORED-BY-PLUGIN` line in this run's report is settled here too: check that
+   `opTimelinePlugin` was still installed and enabled in OpenPNE 3 at the final dump. If it had
+   been removed, members could not post there, so switch posting off under
+   *Settings → Timeline settings*.
 7. Point traffic at OpenPNE 4. A site that was under a path moves to a host name of its own and
    redirects the old address ([installing.md](installing.md#moving-from-an-address-under-a-path)).
 
