@@ -7,6 +7,7 @@ use App\Models\File;
 use App\Models\Member;
 use Illuminate\Database\Connection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -129,7 +130,7 @@ class CopyDatabaseTest extends TestCase
 
         $this->temporaryConnection('copy_target');
 
-        $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])->assertSuccessful();
+        $this->assertSame(0, Artisan::call('openpne:copy-database', ['--to' => 'copy_target']), Artisan::output());
 
         $this->assertSame(
             ['2026-12-09 00:00:00', '2026-12-10 00:00:00'],
@@ -139,7 +140,7 @@ class CopyDatabaseTest extends TestCase
         $mysql = DB::connection()->getDriverName() === 'mysql';
         $mysql ? $this->emptyMysqlDatabase('copy_back') : $this->temporaryConnection('copy_back');
 
-        $this->artisan('openpne:copy-database', ['--from' => 'copy_target', '--to' => 'copy_back'])->assertSuccessful();
+        $this->assertSame(0, Artisan::call('openpne:copy-database', ['--from' => 'copy_target', '--to' => 'copy_back']), Artisan::output());
 
         $this->assertSame(
             $mysql ? ['2026-12-09', '2026-12-10'] : ['2026-12-09 00:00:00', '2026-12-10 00:00:00'],
