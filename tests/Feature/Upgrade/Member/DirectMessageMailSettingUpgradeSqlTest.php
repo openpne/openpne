@@ -56,6 +56,21 @@ class DirectMessageMailSettingUpgradeSqlTest extends UpgradeSqlTestCase
         ], $this->settings($this->memberId));
     }
 
+    public function test_the_gate_closes_the_kind_that_has_no_key_of_its_own(): void
+    {
+        $this->seedConfig(1, $this->memberId, 'is_send_pc_messageNew_mail', '1');
+        $this->seedConfig(2, $this->memberId, self::GATE, '0');
+        $friendsOnly = $this->activeMember()->getKey();
+        $this->seedConfig(3, $friendsOnly, 'is_send_pc_messageNewOnlyFriends_mail', '1');
+        $this->seedConfig(4, $friendsOnly, self::GATE, '0');
+
+        $this->runUpgrade();
+
+        $closed = ['direct_message_new:mail' => 0, 'direct_message_new_only_friends:mail' => 0];
+        $this->assertSame($closed, $this->settings($this->memberId));
+        $this->assertSame($closed, $this->settings($friendsOnly));
+    }
+
     public function test_an_open_gate_leaves_the_kind_keys_as_they_were(): void
     {
         $this->seedConfig(1, $this->memberId, 'is_send_pc_messageNew_mail', '0');
