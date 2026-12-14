@@ -221,8 +221,8 @@ is read with a locking read: mark-read paths take no member lock, and under REPE
 read would miss a mark-read committed after the snapshot. Every condition (units, opt-in, login
 rejection, the reaction still held, not the author's own, block, access, talk mute) is checked before
 queueing and decided again inside that transaction, so a reaction withdrawn before it runs sends
-nothing. Read-all scans the same unique index the replacement inserts into, so InnoDB can
-pick it as a deadlock victim; it retries. The channel is not `database`, so a reaction is never pushed ([Web push](#web-push)) and
+nothing. Read-all can deadlock with the replacement's insert, and InnoDB picks read-all as the
+victim; it retries. The channel is not `database`, so a reaction is never pushed ([Web push](#web-push)) and
 has no mail.
 
 ## Delivery-time re-checks

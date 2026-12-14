@@ -51,10 +51,10 @@ use Tests\TestCase;
 
 class ReactionNotificationTest extends TestCase
 {
-    private const QUERIES_PER_ROW = 4;
-
     use FakesWebPushTransport;
     use RefreshDatabase;
+
+    private const QUERIES_PER_ROW = 4;
 
     protected function setUp(): void
     {
@@ -153,10 +153,11 @@ class ReactionNotificationTest extends TestCase
         $author = Member::factory()->create();
         $this->react(Member::factory()->create(), $this->diary($author));
         $thrown = false;
-        DB::beforeExecuting(function (string $sql) use (&$thrown): void {
-            if (! $thrown && str_starts_with($sql, 'update "notifications"')) {
+        $update = 'update '.DB::connection()->getQueryGrammar()->wrapTable('notifications');
+        DB::beforeExecuting(function (string $sql) use (&$thrown, $update): void {
+            if (! $thrown && str_starts_with($sql, $update)) {
                 $thrown = true;
-                throw new QueryException('sqlite', $sql, [], new \PDOException('Deadlock found when trying to get lock; try restarting transaction'));
+                throw new QueryException(DB::getDefaultConnection(), $sql, [], new \PDOException('Deadlock found when trying to get lock; try restarting transaction'));
             }
         });
 
@@ -361,10 +362,13 @@ class ReactionNotificationTest extends TestCase
         $author = Member::factory()->create();
         $diary = $this->diary($author);
         $reactors = Member::factory()->count(500)->create();
-        DB::table('reactions')->insert($reactors->map(fn (Member $m): array => [
-            'reactable_type' => 'diary', 'reactable_id' => $diary->getKey(), 'member_id' => $m->getKey(),
-            'emoji' => ReactionVocabulary::LIKE, 'created_at' => now(),
-        ])->all());
+        // In chunks: the fixture itself must stay under SQLite 3.26's 999 bound parameters.
+        foreach ($reactors->chunk(100) as $chunk) {
+            DB::table('reactions')->insert($chunk->map(fn (Member $m): array => [
+                'reactable_type' => 'diary', 'reactable_id' => $diary->getKey(), 'member_id' => $m->getKey(),
+                'emoji' => ReactionVocabulary::LIKE, 'created_at' => now(),
+            ])->values()->all());
+        }
         $newest = Member::factory()->create(['name' => 'Newest']);
         $this->react($newest, $diary);
         self::block($author, $reactors[0]);
@@ -500,7 +504,6 @@ class ReactionNotificationTest extends TestCase
                 ->where('form.groups', fn ($groups) => collect($groups)->firstWhere('key', 'reactions') === null));
     }
 
-    /** @param  Closure(): string  $label  evaluated after the request, in the locale it rendered */
     public function test_the_classic_settings_form_offers_no_mail_box_for_the_kind(): void
     {
         $member = Member::factory()->create();
@@ -511,6 +514,7 @@ class ReactionNotificationTest extends TestCase
         $this->assertStringContainsString('name="settings[diary_new_post][mail]"', $html);
     }
 
+    /** @param  Closure(): string  $label  evaluated after the request, in the locale it rendered */
     private function assertFeedRow(Member $recipient, Closure $label, ?string $actorName): void
     {
         $this->actingOnModern($recipient)->get('/notifications')

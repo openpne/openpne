@@ -43,11 +43,7 @@ final class ReactionRowActors
 
         $latestByContent = self::latestReactionPerMember($rows->filter(static fn (DatabaseNotification $row): bool => isset($viewable[$row->getKey()])));
 
-        $memberIds = $rows->pluck('data.reactor_id')->map(static fn (mixed $id): int => (int) $id);
-        foreach ($latestByContent as $byMember) {
-            $memberIds = $memberIds->merge(array_keys($byMember));
-        }
-        $blocked = self::blockedPairs($recipients->keys()->all(), $memberIds->unique()->values()->all());
+        $blocked = self::blockedPairs($recipients->keys()->all());
 
         $out = [];
         foreach ($rows as $row) {
@@ -111,15 +107,10 @@ final class ReactionRowActors
      * number of reactors on a page never reaches the driver's bind limit (docs/internals/runtime.md, "Bound parameters").
      *
      * @param  list<int>  $recipientIds
-     * @param  list<int>  $memberIds
      * @return array<int, array<int, true>> recipient id => member id
      */
-    private static function blockedPairs(array $recipientIds, array $memberIds): array
+    private static function blockedPairs(array $recipientIds): array
     {
-        if ($memberIds === []) {
-            return [];
-        }
-
         $out = [];
         DB::table('member_blocks')
             ->whereIn('blocker_id', $recipientIds)
