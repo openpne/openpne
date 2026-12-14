@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('member_uploads', function (Blueprint $table) {
             // Signed INT to match files.id.
             $table->integer('file_id')->primary();
-            $table->timestamp('created_at')->nullable();
+            $table->dateTime('created_at')->nullable();
             $table->foreign('file_id')->references('id')->on('files')->cascadeOnDelete();
         });
     }

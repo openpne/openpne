@@ -401,7 +401,7 @@ change from a problem when you go through it.
 - **Upload-plugin files** — a file shared through opUploadFilePlugin keeps answering at the
   `/f/show/{id}.{ext}` link pasted into bodies, for any signed-in member as before (the owner's
   blocks apply), until its owner withdraws: withdrawal now deletes it. The upload box becomes the
-  Files page (a folder in the header, "Files" in the Modern menu), where a member lists and deletes
+  Files page (in the Classic header, a folder icon or a "Files" tab depending on the skin; "Files" in the Modern menu), where a member lists and deletes
   their files, the old ones included, and uploads new ones. The upgrade switches it on where the
   side banner held the `fMenu` gadget and the plugin was not switched off; elsewhere it starts off,
   and *Settings → Feature settings → File upload* switches it either way. A new upload's address is

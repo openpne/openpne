@@ -49,5 +49,5 @@ audience of a post it is pasted into does not reach it.
 
 An upload is marked by its `member_uploads` row. A file OpenPNE 3's upload plugin wrote is recognized
 by its `/m{id}/` name when the box is read, so a site upgraded before the box existed needs no
-backfill. An upload answers only at its unguessable name (`/f/{name}`); `/f/show/{id}` refuses it, so
+backfill. An upload is reached by its unguessable name (`/f/{name}`), never by id: `/f/show/{id}` refuses it, so
 a walk over ids cannot reach one.

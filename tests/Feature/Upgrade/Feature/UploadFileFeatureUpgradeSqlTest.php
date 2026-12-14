@@ -5,6 +5,7 @@ namespace Tests\Feature\Upgrade\Feature;
 use App\Services\SnsSettingService;
 use App\Support\Feature;
 use App\Upgrade\InsertSelectCompiler;
+use App\Upgrade\Runner\RunReport;
 use App\Upgrade\Steps\UploadFileFeatureUpgrade;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
@@ -57,6 +58,21 @@ class UploadFileFeatureUpgradeSqlTest extends UpgradeSqlTestCase
             $written = DB::table('sns_settings')->where('key', 'feature_upload_file_enabled')->exists();
             $this->assertSame($case === 'another plugin off', $written, $case);
         }
+    }
+
+    public function test_the_dry_run_says_whether_the_page_comes_on(): void
+    {
+        $lines = [];
+        $report = new RunReport(function (string $line) use (&$lines): void {
+            $lines[] = $line;
+        }, dryRun: true);
+
+        (new UploadFileFeatureUpgrade)->plan('', null, $report);
+        $this->seedGadget(3, 'sideBannerContents', 'fMenu');
+        (new UploadFileFeatureUpgrade)->plan('', null, $report);
+
+        $this->assertStringStartsWith('PLAN leaves the Files page off', $lines[0]);
+        $this->assertStringStartsWith('PLAN would switch the Files page on', $lines[1]);
     }
 
     private function runUpgrade(): void

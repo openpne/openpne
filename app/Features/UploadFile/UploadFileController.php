@@ -66,7 +66,6 @@ class UploadFileController extends Controller
                 return $file;
             });
         } catch (ImageProcessingException|ImageProcessorUnavailableException $e) {
-            // PostImages keeps the raw exception for the 'member' type, which the avatar converts to its own field.
             throw ValidationException::withMessages(['file' => [$e::userMessage()]]);
         }
 

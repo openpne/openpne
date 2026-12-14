@@ -6,6 +6,7 @@ use App\Models\Group;
 use App\Models\Member;
 use App\Support\ClassicOnlyHandoff;
 use App\Support\ClassicOnlyResponseFactory;
+use App\Support\Feature;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -13,7 +14,6 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Inertia\ResponseFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
-use App\Support\Feature;
 use Tests\TestCase;
 
 /**

@@ -3,7 +3,6 @@
 @section('title', __('Files'))
 
 @section('content')
-    {{-- OpenPNE 3's fMenu dropdown and upload modal, as one page reached from the header. --}}
     <x-classic.parts id="uploadFileForm" :title="__('Upload a file')">
         <div class="block">
             <form method="POST" action="{{ route('upload_file.store') }}" enctype="multipart/form-data">
@@ -47,6 +46,7 @@
             <x-classic.pager :paginator="$files" />
         @endif
     </x-classic.parts>
-    <script type="application/json" id="upload-file-strings">@json(['copied' => __('URL copied.'), 'failed' => __('The URL could not be copied.')], JSON_HEX_TAG | JSON_HEX_AMP)</script>
+    @php($uploadFileStrings = ['copied' => __('URL copied.'), 'failed' => __('The URL could not be copied.')])
+    <script type="application/json" id="upload-file-strings">@json($uploadFileStrings, JSON_HEX_TAG | JSON_HEX_AMP)</script>
     @vite('resources/js/upload-file-classic.ts')
 @endsection

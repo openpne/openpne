@@ -26,7 +26,7 @@ final class UploadFileBox
             ->where(function (Builder $box) use ($prefix): void {
                 $box->whereExists(fn (QueryBuilder $row) => self::uploadRow($row))
                     ->orWhere(function (Builder $legacy) use ($prefix): void {
-                        // An equality rather than LIKE, so `_` in the prefix is not a wildcard.
+                        // An equality rather than LIKE, which SQLite matches case-insensitively, so `/M{id}/` stays out.
                         $legacy->whereRaw('substr(files.name, 1, ?) = ?', [strlen($prefix), $prefix])
                             ->whereNotExists(fn (QueryBuilder $image) => $image->selectRaw('1')
                                 ->from('member_images')

@@ -15,6 +15,7 @@ use App\Models\MemberImage;
 use App\Rules\PostUpload;
 use App\Services\SnsSettingService;
 use App\Support\Feature;
+use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -43,10 +44,22 @@ class UploadFileBoxTest extends TestCase
         $this->assertFalse(Feature::UploadFile->enabled());
         $this->actingAs($member)->get('/files')->assertNotFound();
         $this->actingAs($member)->post('/files', ['file' => UploadedFile::fake()->create('a.pdf', 1)])->assertNotFound();
-        $this->actingAs($member)->get('/home')->assertDontSee('globalNav_uploadFile', false);
+        $this->actingAs($member)->get('/')->assertOk()->assertDontSee('globalNav_uploadFile', false);
 
         $this->switchOn();
-        $this->actingAs($member)->get('/home')->assertSee('id="globalNav_uploadFile"', false);
+        $this->actingAs($member)->get('/')->assertOk()->assertSee('id="globalNav_uploadFile"', false);
+    }
+
+    public function test_a_skinned_header_carries_the_folder_only_while_on(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::ClassicTheme, 'cerulean');
+        $member = Member::factory()->create();
+
+        $this->actingAs($member)->get('/')->assertOk()->assertDontSee('id="file-menu"', false);
+
+        $this->switchOn();
+        $html = (string) $this->actingAs($member)->get('/')->getContent();
+        $this->assertMatchesRegularExpression('#<ul class="nav pull-right" id="file-menu">\s*<li><a href="'.preg_quote(route('upload_file.index'), '#').'"#', $html);
     }
 
     public function test_only_a_stored_one_switches_it_on(): void
@@ -135,8 +148,9 @@ class UploadFileBoxTest extends TestCase
         $file = $this->boxUpload($owner);
 
         $this->actingAs($blocked)->get("/f/{$file->name}.pdf")->assertNotFound();
-        $this->app['auth']->forgetGuards();
+        $this->freshRequestState();
         $this->get("/f/{$file->name}.pdf")->assertRedirect(route('login'));
+        $this->assertSame(url("/f/{$file->name}.pdf"), session('url.intended'));
     }
 
     public function test_only_an_upload_answers_at_the_name_form(): void
@@ -231,15 +245,15 @@ class UploadFileBoxTest extends TestCase
         $this->actingAs(Member::factory()->create())->get("/f/{$file->name}.pdf")->assertNotFound();
     }
 
-    public function test_withdrawal_and_an_administrators_delete_take_the_files(): void
+    public function test_withdrawal_and_a_row_delete_take_the_files(): void
     {
         $this->switchOn();
         $owner = Member::factory()->create();
         $file = $this->boxUpload($owner);
-        $byAdministrator = $this->boxUpload(Member::factory()->create());
+        $other = $this->boxUpload(Member::factory()->create());
 
-        $byAdministrator->delete();
-        $this->assertDatabaseMissing('member_uploads', ['file_id' => $byAdministrator->id]);
+        $other->delete();
+        $this->assertDatabaseMissing('member_uploads', ['file_id' => $other->id]);
 
         $owner->delete();
         $this->assertModelMissing($file);
