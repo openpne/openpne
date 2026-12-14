@@ -34,7 +34,7 @@ test('the fixed address is the username a password manager saves the new passwor
     expect(screen.getByLabelText('Password').getAttribute('autocomplete')).toBe('new-password');
 });
 
-test('the name field is labelled with the site term the profile editor and Classic use', () => {
+test('the name field is labelled with the nickname term', () => {
     renderWithProviders(<RegisterComplete />);
 
     expect(screen.getByLabelText('%nickname%').getAttribute('name')).toBe('name');
