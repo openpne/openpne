@@ -37,7 +37,7 @@ class GroupTopicReactionController extends Controller
     {
         abort_unless(GroupTopicAccess::canViewTopic($this->board($topic), $this->viewer()), 404);
 
-        return response()->json(['groups' => $reactors($topic)]);
+        return response()->json(['groups' => $reactors($this->viewer(), $topic)]);
     }
 
     public function storeComment(Request $request, GroupTopicComment $comment, AddReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
@@ -54,7 +54,7 @@ class GroupTopicReactionController extends Controller
     {
         abort_unless(GroupTopicAccess::canViewTopic($this->board($comment->topic), $this->viewer()), 404);
 
-        return response()->json(['groups' => $reactors($comment)]);
+        return response()->json(['groups' => $reactors($this->viewer(), $comment)]);
     }
 
     private function add(Request $request, ?GroupTopic $topic, GroupTopic|GroupTopicComment $reactable, AddReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse

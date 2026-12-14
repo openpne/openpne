@@ -54,7 +54,7 @@ class TimelineReactionController extends Controller
     {
         $this->authorizeThread($timelinePost);
 
-        return response()->json(['groups' => $reactors($timelinePost)]);
+        return response()->json(['groups' => $reactors($this->viewer(), $timelinePost)]);
     }
 
     private function authorizeThread(TimelinePost $post): void

@@ -17,6 +17,7 @@ use App\Features\GroupEvent\Serializers\GroupEventSerializer;
 use App\Features\Home\Serializers\HomeSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
+use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Files\AttachmentShape;
@@ -91,7 +92,7 @@ class GroupEventController extends Controller
         ]);
     }
 
-    public function show(Request $request, int $event, ShowEvent $query, LinkCardSync $linkCards, ConsumeNotificationRows $feedRows, ReactionAggregates $reactions): View|InertiaResponse
+    public function show(Request $request, int $event, ShowEvent $query, LinkCardSync $linkCards, ConsumeNotificationRows $feedRows, ReactionAggregates $reactions, FriendReactors $friendReactors): View|InertiaResponse
     {
         $found = $query($event);
         abort_if($found === null, 404);
@@ -102,7 +103,7 @@ class GroupEventController extends Controller
         $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::event((int) $found->getKey()));
 
         return $this->respondWith($request, 'group', [
-            SurfaceResolver::CLASSIC => function () use ($request, $found, $viewer, $linkCards, $reactions) {
+            SurfaceResolver::CLASSIC => function () use ($request, $found, $viewer, $linkCards, $reactions, $friendReactors) {
                 $this->markLocalNavGroup($found->group);
 
                 $thread = GroupEventCommentThread::paginate($found, $request->query('order'), $request->query('page'));
@@ -110,14 +111,19 @@ class GroupEventController extends Controller
                 // own, and this is the page it is read on (LinkCardSync::ensureAll).
                 $linkCards->ensureAll($thread->comments);
 
+                $canComment = GroupEventAccess::canComment($found, $viewer);
+
                 return view('group-event.show', [
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'eventReactions' => $reactions->of($viewer, $found),
                     'commentReactions' => $reactions($viewer, GroupEventComment::class, $thread->comments->modelKeys()),
+                    // Drawn only for who may comment (x-classic.reactions canList), so read only for them.
+                    'eventFriendReactors' => $canComment ? $friendReactors->of($viewer, $found) : [],
+                    'commentFriendReactors' => $canComment ? $friendReactors($viewer, GroupEventComment::class, $thread->comments->modelKeys()) : [],
                     'commentReplyLink' => (bool) app(SnsSettingService::class)->get(SnsSettingKey::GroupEventCommentReply),
                     'event' => $found,
                     'thread' => $thread,
-                    'canComment' => GroupEventAccess::canComment($found, $viewer),
+                    'canComment' => $canComment,
                     'canEdit' => GroupEventAccess::canEditEvent($found, $viewer),
                     'canDelete' => GroupEventAccess::canDeleteEvent($found, $viewer),
                     'isParticipant' => $found->isParticipant($viewer),

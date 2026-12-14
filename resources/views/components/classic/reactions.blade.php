@@ -1,5 +1,5 @@
 {{-- Every button names its own formaction, so the form works without classic-reactions.js (docs/internals/reactions.md, "Classic"). --}}
-@props(['item', 'chips' => [], 'vocabulary' => [], 'route', 'params', 'canReact', 'canList'])
+@props(['item', 'chips' => [], 'friends' => [], 'vocabulary' => [], 'route', 'params', 'canReact', 'canList'])
 @auth
 @if ($vocabulary !== [] && ($canReact || $chips !== []))
     @php($store = route($route.'.store', $params))
@@ -30,6 +30,11 @@
                     <span class="reactionChip{{ $chip['mine'] ? ' reactionChipMine' : '' }}" data-emoji="{{ $chip['emoji'] }}"@if ($canList) tabindex="0"@endif>{{ $chip['emoji'] }} <span class="reactionCount">{{ $chip['count'] }}</span></span>
                 @endforeach
             </span>
+        @endif
+        {{-- Only to a reader the reactor route admits, as the names in the list are. --}}
+        @if ($canList && $friends !== [])
+            @php([$before, $after] = array_pad(explode(':names', __(':names reacted'), 2), 2, ''))
+            <p class="reactionFriends">{{ $before }}@foreach ($friends as $friend)@if (! $loop->first), @endif<a href="{{ route('member.profile.show', ['member' => $friend['id']]) }}">{{ $friend['name'] }}</a>@endforeach{{ $after }}</p>
         @endif
     </div>
 @endif

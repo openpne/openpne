@@ -86,6 +86,31 @@ class BoardReactionsClassicTest extends BoardReactionTestCase
     }
 
     #[DataProvider('boards')]
+    public function test_the_body_and_each_comment_name_the_friends_who_reacted_to_who_may_comment(string $board): void
+    {
+        $group = $this->group();
+        $viewer = $this->joined($group);
+        [$body, $reacted] = $this->thread($group, $board);
+        $friend = $this->joined($group);
+        $outsider = Member::factory()->create();
+        foreach ([$viewer, $outsider] as $member) {
+            DB::table('friendships')->insert([
+                ['member_id' => $member->getKey(), 'friend_id' => $friend->getKey(), 'created_at' => now()],
+                ['member_id' => $friend->getKey(), 'friend_id' => $member->getKey(), 'created_at' => now()],
+            ]);
+        }
+        $this->insert($body, $friend, $this->emoji(0));
+        $this->insert($reacted, $friend, $this->emoji(0));
+
+        $page = $this->page($viewer, $body);
+        $this->assertSame([$friend->name], $this->friendNames($this->box($page, $body)));
+        $this->assertSame([$friend->name], $this->friendNames($this->box($page, $reacted)));
+
+        // A reader who may not comment is offered no list of who reacted, so no line either.
+        $this->assertNull($this->box($this->page($outsider, $body), $reacted)->querySelector('.reactionFriends'));
+    }
+
+    #[DataProvider('boards')]
     public function test_switched_off_the_page_draws_no_reactions_and_loads_no_script(string $board): void
     {
         $group = $this->group();
@@ -162,5 +187,16 @@ class BoardReactionsClassicTest extends BoardReactionTestCase
     private function urlPath(?string $url): string
     {
         return (string) parse_url((string) $url, PHP_URL_PATH);
+    }
+
+    /** @return list<string> the names the friends' line links, in order */
+    private function friendNames(Element $box): array
+    {
+        $names = [];
+        foreach ($box->querySelectorAll('.reactionFriends a') as $link) {
+            $names[] = $link->textContent;
+        }
+
+        return $names;
     }
 }

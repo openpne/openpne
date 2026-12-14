@@ -70,11 +70,13 @@ read serves a whole page, and a write answers from the same query. Chips are **p
 serializer, never read off the model, so a page cannot cost a query per row by accident.
 
 Who reacted is the part that grows with the audience, so the names come from `GET .../reactions`
-when a dialog is opened or a chip's tip has stayed open a moment, and nowhere else. That read
+when a dialog is opened or a chip's tip has stayed open a moment. That read
 ([`Reactors`](../../app/Features/Reactions/Queries/Reactors.php)) carries an exact count and a capped
-list of names; past the cap the dialog has the number and no more, since the list is read by a
-person. The names are offered only to a reader the
-reactor route admits.
+list of names, the viewer's friends first so the cap keeps them; past the cap the dialog has the
+number and no more, since the list is read by a person. The one read with the page is a Classic
+row's line of up to five friends who reacted
+([`FriendReactors`](../../app/Features/Reactions/Queries/FriendReactors.php)), one grouped query per
+content type over the same rows as the chips. The names are offered only to a reader the reactor route admits.
 
 ## The row
 
@@ -115,7 +117,8 @@ sends no `Accept` header has always had JSON, so the missing header cannot be wh
   it, otherwise to the content's own screen, with the box's id as
   the fragment. An invalid one goes to the same place having written nothing. A comment on a later
   page of a paginated thread is not on the screen the fallback lands on.
-- Who reacted has no Classic fragment: the script draws it from the JSON index Modern reads.
+- The list of who reacted has no Classic fragment: the script draws it from the JSON index Modern
+  reads. Only the friends' line is drawn with the page.
 - Every button in the box carries its own `formaction` (add for an emoji the viewer does not hold,
   remove for one it does). The script posts to the pressed button's `formAction`, and a button
   without the attribute reports the page's own URL.

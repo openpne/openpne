@@ -37,7 +37,7 @@ class GroupEventReactionController extends Controller
     {
         abort_unless(GroupEventAccess::canViewEvent($this->board($event), $this->viewer()), 404);
 
-        return response()->json(['groups' => $reactors($event)]);
+        return response()->json(['groups' => $reactors($this->viewer(), $event)]);
     }
 
     public function storeComment(Request $request, GroupEventComment $comment, AddReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
@@ -54,7 +54,7 @@ class GroupEventReactionController extends Controller
     {
         abort_unless(GroupEventAccess::canViewEvent($this->board($comment->event), $this->viewer()), 404);
 
-        return response()->json(['groups' => $reactors($comment)]);
+        return response()->json(['groups' => $reactors($this->viewer(), $comment)]);
     }
 
     private function add(Request $request, ?GroupEvent $event, GroupEvent|GroupEventComment $reactable, AddReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse

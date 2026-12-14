@@ -20,6 +20,6 @@
             @endif
             <x-timeline-timestamp :date="$reply->created_at" />
         </div>
-        <x-classic.reactions :item="$reply" :chips="$timelineReactions[$reply->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="timeline.reactions" :params="$reply" :can-react="true" :can-list="true" />
+        <x-classic.reactions :item="$reply" :chips="$timelineReactions[$reply->getKey()] ?? []" :friends="$timelineFriendReactors[$reply->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="timeline.reactions" :params="$reply" :can-react="true" :can-list="true" />
     </div>
 </div>

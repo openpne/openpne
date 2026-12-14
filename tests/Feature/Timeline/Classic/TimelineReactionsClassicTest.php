@@ -129,7 +129,8 @@ class TimelineReactionsClassicTest extends TestCase
         $counts = $this->actingAs($viewer)->applicationQueryCounts(fn () => $this->get(route('timeline.index'))->assertOk());
 
         $reads = array_filter($counts, fn (string $sql): bool => str_contains($sql, '"reactions"') || str_contains($sql, '`reactions`'), ARRAY_FILTER_USE_KEY);
-        $this->assertSame([1], array_values($reads));
+        // The chips and the friends' names, each read once for the whole page.
+        $this->assertSame([1, 1], array_values($reads));
     }
 
     #[DataProvider('screens')]

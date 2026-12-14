@@ -63,6 +63,12 @@ td:has(> .like) {
     color: #222;
 }
 
+.like .reactionFriends {
+    margin: 4px 0 0;
+    color: #555;
+    font-size: 12px;
+}
+
 .like .reactionAdd {
     position: relative;
 }

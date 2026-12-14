@@ -27,6 +27,9 @@ abstract class TimelineBox extends Component
     /** @var array<int, list<array{emoji: string, count: int, mine: bool}>> */
     public array $timelineReactions = [];
 
+    /** @var array<int, list<array{id: int, name: string}>> */
+    public array $timelineFriendReactors = [];
+
     /** @var list<string> */
     public array $reactionVocabulary = [];
 
@@ -54,6 +57,10 @@ abstract class TimelineBox extends Component
         }
         /** @var Member|null $viewer */
         $viewer = auth()->user();
-        ['timelineReactions' => $this->timelineReactions, 'reactionVocabulary' => $this->reactionVocabulary] = $rowReactions($viewer, $this->posts);
+        [
+            'timelineReactions' => $this->timelineReactions,
+            'timelineFriendReactors' => $this->timelineFriendReactors,
+            'reactionVocabulary' => $this->reactionVocabulary,
+        ] = $rowReactions($viewer, $this->posts);
     }
 }

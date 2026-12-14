@@ -87,6 +87,26 @@ class ClassicTalkReactionsTest extends TalkReactionTestCase
         $this->assertStringNotContainsString('classic-reactions.js', $html);
     }
 
+    public function test_the_page_and_the_rows_fragment_name_the_friends_who_reacted(): void
+    {
+        $group = $this->group();
+        $viewer = $this->memberOf($group);
+        $friend = $this->memberOf($group);
+        DB::table('friendships')->insert([
+            ['member_id' => $viewer->getKey(), 'friend_id' => $friend->getKey(), 'created_at' => now()],
+            ['member_id' => $friend->getKey(), 'friend_id' => $viewer->getKey(), 'created_at' => now()],
+        ]);
+        $message = $this->message($group);
+        $this->reactAs($message, $friend, $this->emoji(0));
+
+        $page = HTMLDocument::createFromString((string) $this->actingAs($viewer)->get(route('group.talk.show', $group))->assertOk()->getContent(), LIBXML_NOERROR);
+        $this->assertSame([$friend->name], $this->friendNames($this->box($page, $message)));
+
+        $html = (string) $this->actingAs($viewer)->withHeaders(self::FETCH)->get(route('group.talk.rows', $group))->assertOk()->getContent();
+        $rows = HTMLDocument::createFromString('<!DOCTYPE html><body>'.$html, LIBXML_NOERROR);
+        $this->assertSame([$friend->name], $this->friendNames($this->box($rows, $message)));
+    }
+
     public function test_the_page_reads_its_reactions_in_one_query(): void
     {
         $group = $this->group();
@@ -98,7 +118,8 @@ class ClassicTalkReactionsTest extends TalkReactionTestCase
         $counts = $this->actingAs($member)->applicationQueryCounts(fn () => $this->get(route('group.talk.show', $group))->assertOk());
 
         $reads = array_filter($counts, fn (string $sql): bool => str_contains($sql, '"reactions"') || str_contains($sql, '`reactions`'), ARRAY_FILTER_USE_KEY);
-        $this->assertSame([1], array_values($reads));
+        // The chips and the friends' names, each read once for the whole page.
+        $this->assertSame([1, 1], array_values($reads));
     }
 
     public function test_switched_off_neither_the_page_nor_the_rows_draw_a_box(): void
@@ -148,5 +169,16 @@ class ClassicTalkReactionsTest extends TalkReactionTestCase
         }
 
         return $chips;
+    }
+
+    /** @return list<string> the names the friends' line links, in order */
+    private function friendNames(Element $box): array
+    {
+        $names = [];
+        foreach ($box->querySelectorAll('.reactionFriends a') as $link) {
+            $names[] = $link->textContent;
+        }
+
+        return $names;
     }
 }

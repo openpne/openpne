@@ -60,7 +60,7 @@ class GroupTalkReactionController extends Controller
         abort_unless($message->group_id === $group->getKey(), 404);
         abort_unless(GroupTalkAccess::canView($group, $this->viewer()), 404);
 
-        return response()->json(['groups' => $reactors($message)]);
+        return response()->json(['groups' => $reactors($this->viewer(), $message)]);
     }
 
     private function authorizeWrite(Group $group, GroupMessage $message): void
