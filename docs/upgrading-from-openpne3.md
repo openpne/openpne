@@ -517,7 +517,9 @@ change from a problem when you go through it.
   themselves follows the OpenPNE 3 settings (*Settings → Timeline settings → Automatic posts*).
   Whether members may post does not follow `is_allow_post_activity` where the `plugin` table shows
   `opTimelinePlugin` enabled, since the plugin's PC and smartphone screens and API did not read it
-  (see `W-SETTING-IGNORED-BY-PLUGIN` and `W-SETTING-PLUGIN-UNRECORDED`).
+  (see `W-SETTING-IGNORED-BY-PLUGIN` and `W-SETTING-PLUGIN-UNRECORDED`). A site whose upgrade
+  completed under an earlier release copied the switch as it was: if members could post on OpenPNE 3
+  and cannot here, switch posting on under *Settings → Timeline settings*.
   An HTML entity such as `&amp;` in a timeline post or talk message is carried as stored and shown
   as written, not decoded. A URL in a timeline post or talk message shows as a link, as in every
   body. OpenPNE 3's timeline plugin showed a URL containing `.jpg`, `.jpeg`, `.png` or `.gif` as

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The sns_config rows the settings step leaves out on purpose, or copies though OpenPNE 3 may not
- * have applied them, each reported with what applies instead. Reads source tables the structural
+ * have applied them, reported with what to check. Reads source tables the structural
  * preflight guards, so it runs only after that verdict and only when a step's source table is sns_config.
  */
 final class UncopiedSettingsNotice
@@ -33,7 +33,7 @@ final class UncopiedSettingsNotice
     {
         $table = InsertSelectCompiler::qualify($sourceDatabase, $sourcePrefix, 'sns_config');
 
-        return array_merge($this->imageMaxFilesize($table), $this->nullValues($table), $this->unreadUnderPlugin($sourcePrefix, $sourceDatabase));
+        return array_merge($this->imageMaxFilesize($table), $this->nullValues($table), $this->ignoredByPlugin($sourcePrefix, $sourceDatabase));
     }
 
     /** @return array<string, string> the .env lines the notices ask for, as KEY => value */
@@ -96,13 +96,8 @@ final class UncopiedSettingsNotice
         return array_map(static fn (object $row): Warning => new Warning(self::W_SETTING_NULL, self::nullValueMessage($row->name, $keys[$row->canonical])), $rows);
     }
 
-    /**
-     * The off-reading rows of the keys whose plugin ignored them: left out where the plugin shows
-     * enabled, copied but ambiguous where it has no `plugin` row.
-     *
-     * @return list<Warning>
-     */
-    private function unreadUnderPlugin(string $sourcePrefix, ?string $sourceDatabase): array
+    /** @return list<Warning> */
+    private function ignoredByPlugin(string $sourcePrefix, ?string $sourceDatabase): array
     {
         $table = InsertSelectCompiler::qualify($sourceDatabase, $sourcePrefix, 'sns_config');
         $compiler = new InsertSelectCompiler;
@@ -110,8 +105,8 @@ final class UncopiedSettingsNotice
         foreach ((new SnsSettingUpgrade)->unreadUnderPlugin() as $stored => $plugin) {
             $key = SnsSettingKey::from($stored);
             $shapes = [
-                self::W_SETTING_IGNORED_BY_PLUGIN => [SnsSettingUpgrade::pluginOnClause($key, $plugin), "sns_config `%s` = '%s' is not copied: the `plugin` table shows %s enabled, and its own screens and API did not read the setting (only its feature-phone screens did). `%s` keeps its default here ('%s'). If the plugin had been removed from OpenPNE 3's disk, members could not post there: change it in the admin settings."],
-                self::W_SETTING_PLUGIN_UNRECORDED => [SnsSettingUpgrade::pluginUnrecordedClause($key, $plugin), "sns_config `%s` = '%s' is copied, but the source has no `plugin` row for %s, so whether it was enabled is not known. Its own screens and API did not read the setting: if it was installed and enabled, members could post there, and `%s` should be set to '%s' in the admin settings."],
+                self::W_SETTING_IGNORED_BY_PLUGIN => [SnsSettingUpgrade::pluginOnClause($key, $plugin), "sns_config `%s` = '%s' is not copied: the `plugin` table shows %s enabled, and its PC and smartphone screens and API did not read the setting. `%s` keeps its default here ('%s'). If the plugin had been removed from OpenPNE 3's disk, members could not post there: change it in the admin settings."],
+                self::W_SETTING_PLUGIN_UNRECORDED => [SnsSettingUpgrade::pluginUnrecordedClause($key, $plugin), "sns_config `%s` = '%s' is copied, but the source has no `plugin` row for %s, so whether it was enabled is not known. Its PC and smartphone screens and API did not read the setting: if it was installed and enabled, members could post there, and `%s` should be set to '%s' in the admin settings."],
             ];
             foreach ($shapes as $code => [$clause, $message]) {
                 $clause = $compiler->resolveSourceRefs($clause, $sourcePrefix, $sourceDatabase);

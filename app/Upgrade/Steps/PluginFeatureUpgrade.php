@@ -19,7 +19,6 @@ class PluginFeatureUpgrade extends FeatureFlagUpgrade
     /** Shared with GroupEventPluginFeatureUpgrade, the second unit this one plugin carries. */
     public const COMMUNITY_TOPIC_PLUGIN = 'opCommunityTopicPlugin';
 
-    /** Shared with SnsSettingUpgrade, which reads the same row for the posting switch. */
     public const TIMELINE_PLUGIN = 'opTimelinePlugin';
 
     public function filter(): ?string

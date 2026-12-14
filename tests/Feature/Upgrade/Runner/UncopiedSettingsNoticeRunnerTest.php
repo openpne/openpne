@@ -171,8 +171,8 @@ class UncopiedSettingsNoticeRunnerTest extends TestCase
     public static function reportedPostingRows(): array
     {
         return [
-            'an enabled row' => [1, 'W-SETTING-IGNORED-BY-PLUGIN', null, "sns_config `is_allow_post_activity` = '0' is not copied: the `plugin` table shows opTimelinePlugin enabled, and its own screens and API did not read the setting (only its feature-phone screens did). `timeline_posting_enabled` keeps its default here ('1'). If the plugin had been removed from OpenPNE 3's disk, members could not post there: change it in the admin settings."],
-            'no row' => [null, 'W-SETTING-PLUGIN-UNRECORDED', '0', "sns_config `is_allow_post_activity` = '0' is copied, but the source has no `plugin` row for opTimelinePlugin, so whether it was enabled is not known. Its own screens and API did not read the setting: if it was installed and enabled, members could post there, and `timeline_posting_enabled` should be set to '1' in the admin settings."],
+            'an enabled row' => [1, 'W-SETTING-IGNORED-BY-PLUGIN', null, "sns_config `is_allow_post_activity` = '0' is not copied: the `plugin` table shows opTimelinePlugin enabled, and its PC and smartphone screens and API did not read the setting. `timeline_posting_enabled` keeps its default here ('1'). If the plugin had been removed from OpenPNE 3's disk, members could not post there: change it in the admin settings."],
+            'no row' => [null, 'W-SETTING-PLUGIN-UNRECORDED', '0', "sns_config `is_allow_post_activity` = '0' is copied, but the source has no `plugin` row for opTimelinePlugin, so whether it was enabled is not known. Its PC and smartphone screens and API did not read the setting: if it was installed and enabled, members could post there, and `timeline_posting_enabled` should be set to '1' in the admin settings."],
         ];
     }
 

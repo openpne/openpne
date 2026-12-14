@@ -182,7 +182,7 @@ class SnsSettingUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertDatabaseMissing('sns_settings', ['key' => 'timeline_posting_enabled']);
     }
 
-    public function test_the_posting_switch_reads_a_prefixed_plugin_table_in_another_database(): void
+    public function test_the_posting_switch_reads_a_prefixed_plugin_table_qualified_by_its_database(): void
     {
         DB::statement('DROP TABLE IF EXISTS `op3_plugin`');
         DB::statement(str_replace('CREATE TABLE `plugin`', 'CREATE TABLE `op3_plugin`', SourceSchema::default()->createStatement('plugin', withoutForeignKeys: true)));

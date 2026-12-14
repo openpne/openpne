@@ -64,7 +64,6 @@ class SnsSettingUpgrade extends UpgradeStep
         return self::pluginRowClause($key, $plugin, 'EXISTS', ' AND `op3_plugin`.`is_enabled` <> 0');
     }
 
-    /** SQL boolean over an sns_config row: it is $key's and the source has no `plugin` row for $plugin. */
     public static function pluginUnrecordedClause(SnsSettingKey $key, string $plugin): string
     {
         return self::pluginRowClause($key, $plugin, 'NOT EXISTS', '');

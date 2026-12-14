@@ -139,10 +139,11 @@ replies as well, so replies are gated with posts; opTimelinePlugin's feature-pho
 too, but its PC and smartphone screens and its API, which takes the core one's place while the
 plugin is enabled, never did. The upgrade therefore leaves the switch out where the source's
 `plugin` table shows the plugin enabled (`SnsSettingUpgrade::unreadUnderPlugin()`). The middleware
-sits after the auth gate and before the throttle in the middleware priority list, so a refused POST consumes no limiter. Every compose and
-reply affordance on both surfaces reads [`TimelinePosting`](../../app/Features/Timeline/TimelinePosting.php)
-and disappears; what is already posted stays readable, and deleting is untouched. This is a policy
-on top of the timeline unit, not the unit's own toggle ([feature-toggles](feature-toggles.md)).
+sits after the auth gate and before the throttle in the middleware priority list, so a refused POST
+consumes no limiter. Every compose and reply affordance on both surfaces reads
+[`TimelinePosting`](../../app/Features/Timeline/TimelinePosting.php) and disappears; what is
+already posted stays readable, and deleting is untouched. This is a policy on top of the timeline
+unit, not the unit's own toggle ([feature-toggles](feature-toggles.md)).
 
 ## Automatic posts
 
