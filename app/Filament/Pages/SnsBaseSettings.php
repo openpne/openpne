@@ -114,6 +114,7 @@ class SnsBaseSettings extends Page
                     ? __('Current: :mode', ['mode' => __($this->shownSurfaceMode()->label())])
                     : __('Current: :mode → Switch to: :target', ['mode' => __($this->shownSurfaceMode()->label()), 'target' => __($target->label())])),
                 Radio::make('surface_mode')
+                    ->label(__(SnsSettingKey::SurfaceMode->label()))
                     ->hiddenLabel()
                     ->options(array_combine(
                         array_map(static fn (SurfaceMode $mode): string => $mode->value, self::surfaceModeOrder()),
@@ -127,6 +128,7 @@ class SnsBaseSettings extends Page
                     ->required(),
                 Group::make([
                     Text::make(__('If you switch:'))->weight('bold'),
+                    Text::make(__('This page is loaded again: changes not yet saved in the form above are discarded.')),
                     Group::make(fn (Get $get): array => array_map(
                         static fn (string $note): Text => Text::make(__($note)),
                         $this->chosenSurfaceMode($get('surface_mode'))?->switchNotes($this->shownSurfaceMode()) ?? [],
