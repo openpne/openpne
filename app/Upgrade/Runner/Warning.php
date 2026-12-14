@@ -65,6 +65,8 @@ final class Warning
         RegistrationModeSelection::W_UNREADABLE => self::REVIEW,
         HomeNoticeStamp::W_NOT_COPIED => self::REVIEW,
         HomeNoticeStamp::W_TOO_LARGE => self::REVIEW,
+        HomeNoticeStamp::W_FROM_SMARTPHONE => self::REVIEW,
+        HomeNoticeStamp::W_MARKUP_DROPPED => self::REVIEW,
     ];
 
     public function __construct(

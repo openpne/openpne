@@ -255,7 +255,7 @@ final class UpgradeRunner
             $report->line("PLAN would set modern_home=whats_new if unset (the Modern home shows the What's new lists, the page nearest the OpenPNE 3 home).");
             $report->line('PLAN would set modern_group_list=group if unset (a joined group opens its top under Modern, as an OpenPNE 3 community did, rather than its talk).');
             if (in_array('gadget_configs', $this->targetTables(), true)) {
-                (new HomeNoticeStamp)->plan($report);
+                (new HomeNoticeStamp)->plan($options->sourcePrefix, $options->sourceDatabase, $report);
             }
             if ($this->readsSourceTable('sns_config')) {
                 foreach ((new SnsSettingUpgrade)->op3FormDefaults() as $key => $value) {
@@ -358,7 +358,7 @@ final class UpgradeRunner
                 $this->stampFaviconFallback($report);
                 $this->stampModernHome($report);
                 $this->stampModernGroupList($report);
-                (new HomeNoticeStamp)->run($this->targetTables(), $report);
+                (new HomeNoticeStamp)->run($this->targetTables(), $options->sourcePrefix, $options->sourceDatabase, $report);
             }
             if ($walked && $this->readsSourceTable('sns_config')) {
                 $this->stampOp3FormDefaults();
