@@ -105,7 +105,7 @@ class MemberNotificationSettingUpgradeSqlTest extends UpgradeSqlTestCase
     {
         // Unknown is_send_ shapes (custom keys) and non-catalog names stay behind.
         $this->seedConfig(1, $this->memberId, 'is_send_customThing_web', '0');
-        $this->seedConfig(2, $this->memberId, 'is_send_pc_birthday_mail', '0'); // digest, not a catalog kind
+        $this->seedConfig(2, $this->memberId, 'is_send_pc_birthday_mail', '0'); // dropped: OpenPNE 4 sends no birthday mail
         $this->seedConfig(3, $this->memberId, 'language', 'ja_JP');
 
         $this->runUpgrade();

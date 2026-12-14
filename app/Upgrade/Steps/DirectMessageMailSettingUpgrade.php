@@ -9,8 +9,8 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 stopped every new-message mail, the friends-only one included, on a '0' in either the
- * kind's own key or TEMPLATE_GATE, the key its stock mail-settings form wrote and opMailSend read.
+ * A '0' in the kind's own key turns its mail off as for every kind, and so does one in TEMPLATE_GATE,
+ * which OpenPNE 3's stock form wrote and opMailSend read before any new-message mail, friends-only too.
  * Both subclasses can read the same gate row, so `id` is left to the target.
  */
 abstract class DirectMessageMailSettingUpgrade extends UpgradeStep

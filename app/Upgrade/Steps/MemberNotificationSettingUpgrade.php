@@ -9,8 +9,8 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * Every importable kind's source key but the direct-message mail ones, an unwired kind included
- * since the upgrade is one-shot. '0' is the only opt-out (the source's fail-open default); the filter
+ * Imports every kind's source key but the direct-message mail ones, an unwired kind included since
+ * the upgrade is one-shot. '0' is the only opt-out (the source's fail-open default); the filter
  * keeps the latest row per (member_id, name), as member_config has no such unique.
  */
 class MemberNotificationSettingUpgrade extends UpgradeStep
