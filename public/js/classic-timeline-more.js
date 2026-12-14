@@ -36,8 +36,13 @@
         return null;
     }
 
+    /** Whether a list whose top sits at `top` px from the viewport's shows the reader its first row. */
+    function topInView(top, viewportHeight) {
+        return top >= 0 && top < viewportHeight;
+    }
+
     if (typeof module !== 'undefined') {
-        module.exports = { nextUrl: nextUrl };
+        module.exports = { nextUrl: nextUrl, topInView: topInView };
 
         return;
     }
@@ -212,7 +217,7 @@
             }
             // Read only what landed where the reader sees it: rows put above a reader who scrolled down
             // stay unread, as on Modern (docs/internals/group-talk.md, "The Classic screen").
-            if (readUrl && !anchor && list.getBoundingClientRect().top < window.innerHeight) {
+            if (readUrl && topInView(list.getBoundingClientRect().top, window.innerHeight)) {
                 markRead(fresh[0].getAttribute('data-timeline-id'));
             }
             var empty = container.parentNode ? container.parentNode.querySelector('[data-timeline-empty]') : null;

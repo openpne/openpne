@@ -169,8 +169,14 @@ class TimelinePollTest extends TestCase
         $this->actingAs($viewer)->withHeaders(self::COUNT)->get($poll)
             ->assertOk()->assertExactJson(['count' => TimelineController::NEWER_COUNT_CAP, 'more' => false]);
 
+        $own = route('timeline.member.rows', ['member' => $viewer, 'after' => (string) StreamCursor::of($head)]);
+        $this->actingAs($viewer)->withHeaders(self::COUNT)->get($own)
+            ->assertOk()->assertExactJson(['count' => TimelineController::NEWER_COUNT_CAP, 'more' => false]);
+
         $this->timelinePost($viewer, 'One past the cap', '2026-12-01 11:00:00');
         $this->actingAs($viewer)->withHeaders(self::COUNT)->get($poll)
+            ->assertOk()->assertExactJson(['count' => TimelineController::NEWER_COUNT_CAP, 'more' => true]);
+        $this->actingAs($viewer)->withHeaders(self::COUNT)->get($own)
             ->assertOk()->assertExactJson(['count' => TimelineController::NEWER_COUNT_CAP, 'more' => true]);
     }
 

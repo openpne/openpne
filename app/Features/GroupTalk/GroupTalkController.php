@@ -175,7 +175,7 @@ class GroupTalkController extends Controller
 
     /**
      * A page of Classic rows, the next page named in a Link header. With `after` it is the poll of
-     * the head page instead: the messages after it, newest first, marked read as the head page's are,
+     * the head page instead: the messages after it, newest first, left unread for the page to mark,
      * and the next poll's URL in the Link header.
      */
     public function rows(Request $request, Group $group, GroupTalkMessages $query, ReactionAggregates $reactions, ReplyReferences $replies, LinkCardSync $linkCards, FriendReactors $friendReactors): Response

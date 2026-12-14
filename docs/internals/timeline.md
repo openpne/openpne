@@ -261,7 +261,7 @@ by ordinary navigation. Three things it deliberately does not do:
 
 ## New posts while the page is open
 
-The head of each `/timeline` feed page (all, profile, tag) is polled for what was posted above it, every 60
+The head of each timeline feed page (all, profile, tag) is polled for what was posted above it, every 60
 seconds and only while the tab is in view, plus once on coming back to it; a cursor page is not
 polled. The page hands out the URL to poll: its rows route with `after=` the cursor of its first row,
 or `StreamCursor::origin()` when it rendered empty. Both surfaces ask the same route, which reads the

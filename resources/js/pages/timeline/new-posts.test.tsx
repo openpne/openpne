@@ -128,3 +128,16 @@ test('a refusal stops the asking, and a server error does not', async () => {
     fireEvent(document, new Event('visibilitychange'));
     expect(net.fetch).toHaveBeenCalledTimes(2);
 });
+
+test('an answer that was redirected (signed out) is not read as a count and stops the asking', async () => {
+    vi.useFakeTimers();
+    const net = wire();
+    render(<NewPosts pollUrl="/p" />);
+
+    await tick();
+    await net.settle(0, { ...answer({ count: 5, more: false }), redirected: true } as Response);
+    expect(screen.queryByRole('button')).toBeNull();
+
+    await tick();
+    expect(net.fetch).toHaveBeenCalledTimes(1);
+});
