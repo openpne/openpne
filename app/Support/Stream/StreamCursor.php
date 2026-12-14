@@ -28,6 +28,12 @@ final readonly class StreamCursor
         return new self($at instanceof DateTimeInterface ? CarbonImmutable::instance($at) : CarbonImmutable::parse($at), $row->getKey());
     }
 
+    /** Before every row: where a list that rendered empty is polled from. */
+    public static function origin(): self
+    {
+        return new self(CarbonImmutable::createFromTimestamp(0, date_default_timezone_get()), 0);
+    }
+
     public static function tryParse(mixed $value): ?self
     {
         if (! is_string($value) || ! str_contains($value, '|')) {

@@ -6,6 +6,7 @@ import { useT } from '@/lib/i18n';
 import { useReactions } from '@/lib/reactions/use-reactions';
 import type { PageProps } from '@/types';
 import { TimelineFeedList } from './feed-list';
+import { NewPosts } from './new-posts';
 import { timelineReactionEndpoints } from './reactions';
 import type { TimelineStream } from './types';
 
@@ -15,6 +16,8 @@ interface TagProps extends PageProps {
     posts: TimelineStream;
     streamGeneration: string;
     headUrl: string | null;
+    /** Null on a cursor page, which holds no head to extend. */
+    pollUrl: string | null;
     reactionVocabulary: string[];
 }
 
@@ -22,12 +25,13 @@ interface TagProps extends PageProps {
 // post would carry.
 export default function TimelineTag() {
     const t = useT();
-    const { tag, viewerId, posts, streamGeneration, headUrl, reactionVocabulary } = usePage<TagProps>().props;
+    const { tag, viewerId, posts, streamGeneration, headUrl, pollUrl, reactionVocabulary } = usePage<TagProps>().props;
     const reactions = useReactions(timelineReactionEndpoints, streamGeneration);
 
     return (
         <>
             <Head title={t('%Activity% posts tagged #:tag', { tag })} />
+            <NewPosts pollUrl={pollUrl} />
             {posts.data.length === 0 ? (
                 <StreamEmpty headUrl={headUrl} empty={t('No %activity% posts to show.')} older={t('No older posts.')} />
             ) : (

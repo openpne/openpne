@@ -1,0 +1,218 @@
+<?php
+
+namespace Tests\Feature\Timeline;
+
+use App\Features\Timeline\TimelineController;
+use App\Models\Member;
+use App\Models\TimelinePost;
+use App\Support\Stream\StreamCursor;
+use App\Support\Visibility;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+class TimelinePollTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const FETCH = ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'text/html'];
+
+    private const COUNT = ['Accept' => 'application/json'];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['openpne.surface_mode' => 'classic_default']);
+    }
+
+    private function timelinePost(Member $author, string $body, string $at, Visibility $visibility = Visibility::Members): TimelinePost
+    {
+        return TimelinePost::factory()->create([
+            'member_id' => $author->getKey(),
+            'visibility' => $visibility,
+            'body' => $body,
+            'created_at' => Carbon::parse($at),
+        ]);
+    }
+
+    private function tagged(Member $author, string $body, string $at): TimelinePost
+    {
+        $post = $this->timelinePost($author, $body, $at);
+        DB::table('timeline_post_tags')->insert(['timeline_post_id' => $post->getKey(), 'tag' => 'op4', 'offset' => strpos($body, '#'), 'length' => 4]);
+
+        return $post;
+    }
+
+    private function nextOf(TestResponse $response): ?string
+    {
+        $link = $response->headers->get('Link');
+
+        return $link === null ? null : substr($link, 1, strpos($link, '>') - 1);
+    }
+
+    /** @return list<string> the bodies of the rows a fragment holds, in page order */
+    private function bodies(TestResponse $response): array
+    {
+        preg_match_all('/data-timeline-id="(\d+)"/', $response->getContent(), $matches);
+
+        return array_values(array_unique(array_map(fn (string $id): string => TimelinePost::query()->findOrFail((int) $id)->body, $matches[1])));
+    }
+
+    public function test_the_head_page_names_where_to_poll_and_a_cursor_page_does_not(): void
+    {
+        $viewer = Member::factory()->create();
+        $head = $this->timelinePost($viewer, 'Head', '2026-12-01 10:00:00');
+        $this->timelinePost($viewer, 'Older', '2026-12-01 09:00:00');
+
+        $poll = route('timeline.index.rows', ['after' => (string) StreamCursor::of($head)]);
+        $this->actingAs($viewer)->get('/timeline')->assertOk()->assertSee('data-timeline-poll="'.e($poll).'"', false);
+        $this->actingAs($viewer)->get('/timeline?before='.urlencode((string) StreamCursor::of($head)))->assertOk()->assertDontSee('data-timeline-poll', false);
+
+        $memberPoll = route('timeline.member.rows', ['member' => $viewer, 'after' => (string) StreamCursor::of($head)]);
+        $this->actingAs($viewer)->get(route('timeline.member', $viewer))->assertOk()->assertSee('data-timeline-poll="'.e($memberPoll).'"', false);
+    }
+
+    public function test_an_empty_list_is_polled_from_before_every_post(): void
+    {
+        $viewer = Member::factory()->create();
+
+        $response = $this->actingAs($viewer)->get(route('timeline.member', $viewer))->assertOk();
+        $origin = route('timeline.member.rows', ['member' => $viewer, 'after' => (string) StreamCursor::origin()]);
+        $response->assertSee('data-timeline-poll="'.e($origin).'"', false)->assertSee('id="timeline-list"', false);
+
+        $this->timelinePost($viewer, 'First', '2026-12-01 10:00:00');
+        $this->assertSame(['First'], $this->bodies($this->actingAs($viewer)->withHeaders(self::FETCH)->get($origin)->assertOk()));
+    }
+
+    public function test_a_poll_answers_the_posts_after_the_head_newest_first_and_where_to_ask_next(): void
+    {
+        $viewer = Member::factory()->create();
+        $head = $this->timelinePost($viewer, 'Head', '2026-12-01 10:00:00');
+        // Same second as the head: the id breaks the tie, as the feed's order does.
+        $this->timelinePost($viewer, 'Tie', '2026-12-01 10:00:00');
+        $this->timelinePost($viewer, 'Later', '2026-12-01 10:05:00');
+        $newest = $this->timelinePost($viewer, 'Newest', '2026-12-01 10:06:00');
+        $this->timelinePost($viewer, 'Before head', '2026-12-01 09:00:00');
+
+        $response = $this->actingAs($viewer)->withHeaders(self::FETCH)
+            ->get(route('timeline.index.rows', ['after' => (string) StreamCursor::of($head)]))
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private');
+
+        $this->assertSame(['Newest', 'Later', 'Tie'], $this->bodies($response));
+        $this->assertSame(route('timeline.index.rows', ['after' => (string) StreamCursor::of($newest)]), $this->nextOf($response));
+
+        $quiet = $this->actingAs($viewer)->withHeaders(self::FETCH)->get($this->nextOf($response))->assertOk();
+        $this->assertSame([], $this->bodies($quiet));
+        $this->assertSame($this->nextOf($response), $this->nextOf($quiet));
+    }
+
+    public function test_a_poll_shows_only_what_the_feed_would(): void
+    {
+        [$viewer, $friend, $stranger, $blocker] = Member::factory()->count(4)->create()->all();
+        DB::table('friendships')->insert([
+            ['member_id' => $viewer->getKey(), 'friend_id' => $friend->getKey(), 'created_at' => now()],
+            ['member_id' => $friend->getKey(), 'friend_id' => $viewer->getKey(), 'created_at' => now()],
+        ]);
+        DB::table('member_blocks')->insert(['blocker_id' => $blocker->getKey(), 'blocked_id' => $viewer->getKey(), 'created_at' => now()]);
+        $head = $this->timelinePost($viewer, 'Head', '2026-12-01 10:00:00');
+        $this->timelinePost($viewer, 'Own private', '2026-12-01 10:01:00', Visibility::Private);
+        $this->timelinePost($friend, 'Friend only', '2026-12-01 10:02:00', Visibility::Friends);
+        $this->timelinePost($stranger, 'Stranger friends-only', '2026-12-01 10:03:00', Visibility::Friends);
+        $this->timelinePost($stranger, 'Stranger private', '2026-12-01 10:04:00', Visibility::Private);
+        $this->timelinePost($stranger, 'Stranger members', '2026-12-01 10:05:00');
+        $this->timelinePost($blocker, 'Blocker members', '2026-12-01 10:06:00');
+        TimelinePost::factory()->replyTo($head)->create(['member_id' => $viewer->getKey(), 'body' => 'A reply', 'created_at' => Carbon::parse('2026-12-01 10:07:00')]);
+
+        $after = (string) StreamCursor::of($head);
+        $rows = $this->actingAs($viewer)->withHeaders(self::FETCH)->get(route('timeline.index.rows', ['after' => $after]))->assertOk();
+        $this->assertSame(['Stranger members', 'Friend only', 'Own private'], array_values(array_diff($this->bodies($rows), ['A reply'])));
+        $rows->assertDontSee('Blocker members')->assertDontSee('Stranger private')->assertDontSee('Stranger friends-only');
+
+        $this->actingAs($viewer)->withHeaders(self::COUNT)->get(route('timeline.index.rows', ['after' => $after]))
+            ->assertOk()->assertExactJson(['count' => 3, 'more' => false]);
+
+        // The profile timeline keeps its own audience: a stranger reads only what all members may.
+        $own = $this->actingAs($stranger)->withHeaders(self::COUNT)->get(route('timeline.member.rows', ['member' => $viewer, 'after' => $after]));
+        $own->assertOk()->assertExactJson(['count' => 0, 'more' => false]);
+    }
+
+    public function test_a_blocked_viewer_meets_the_profile_timeline_404_before_any_cursor_is_read(): void
+    {
+        [$viewer, $blocker] = Member::factory()->count(2)->create()->all();
+        DB::table('member_blocks')->insert(['blocker_id' => $blocker->getKey(), 'blocked_id' => $viewer->getKey(), 'created_at' => now()]);
+
+        $this->actingAs($viewer)->withHeaders(self::COUNT)->get(route('timeline.member.rows', ['member' => $blocker, 'after' => 'garbage']))->assertNotFound();
+        $this->actingAs($viewer)->withHeaders(self::COUNT)->get(route('timeline.member.rows', ['member' => $viewer, 'after' => 'garbage']))->assertStatus(400);
+    }
+
+    public function test_a_cursor_the_server_never_handed_out_is_refused(): void
+    {
+        $viewer = Member::factory()->create();
+
+        foreach (['garbage', '2026-12-01T10:00:00+09:00|'.'0b7b6e1e-3f4c-4a7b-9c1d-2e3f4a5b6c7d'] as $after) {
+            $this->actingAs($viewer)->withHeaders(self::FETCH)->get(route('timeline.index.rows', ['after' => $after]))->assertStatus(400);
+        }
+    }
+
+    public function test_the_count_stops_at_its_cap(): void
+    {
+        $viewer = Member::factory()->create();
+        $head = $this->timelinePost($viewer, 'Head', '2026-12-01 10:00:00');
+        for ($i = 1; $i <= TimelineController::NEWER_COUNT_CAP; $i++) {
+            $this->timelinePost($viewer, "New {$i}", '2026-12-01 11:00:00');
+        }
+
+        $this->actingAs($viewer)->withHeaders(self::COUNT)->get(route('timeline.index.rows', ['after' => (string) StreamCursor::of($head)]))
+            ->assertOk()->assertExactJson(['count' => TimelineController::NEWER_COUNT_CAP, 'more' => true]);
+    }
+
+    public function test_a_tag_feed_polls_within_its_tag(): void
+    {
+        $viewer = Member::factory()->create();
+        $head = $this->tagged($viewer, 'Head #op4', '2026-12-01 10:00:00');
+        $tagged = $this->tagged($viewer, 'Tagged #op4', '2026-12-01 10:01:00');
+        $this->timelinePost($viewer, 'Untagged', '2026-12-01 10:02:00');
+
+        $page = $this->actingAs($viewer)->get(route('timeline.tag', ['tag' => 'op4']))->assertOk();
+        $poll = route('timeline.tag.rows', ['tag' => 'op4', 'after' => (string) StreamCursor::of($tagged)]);
+        $page->assertSee('data-timeline-poll="'.e($poll).'"', false);
+
+        $rows = $this->actingAs($viewer)->withHeaders(self::FETCH)->get(route('timeline.tag.rows', ['tag' => 'op4', 'after' => (string) StreamCursor::of($head)]))->assertOk();
+        $this->assertSame(['Tagged #op4'], $this->bodies($rows));
+    }
+
+    public function test_a_burst_is_taken_from_the_head_up_so_the_list_has_no_hole(): void
+    {
+        $viewer = Member::factory()->create();
+        $head = $this->timelinePost($viewer, 'Head', '2026-12-01 10:00:00');
+        for ($i = 1; $i <= 55; $i++) {
+            $this->timelinePost($viewer, sprintf('New %02d', $i), Carbon::parse('2026-12-01 10:00:00')->addSeconds($i)->toDateTimeString());
+        }
+
+        $first = $this->actingAs($viewer)->withHeaders(self::FETCH)->get(route('timeline.index.rows', ['after' => (string) StreamCursor::of($head)]))->assertOk();
+        $bodies = $this->bodies($first);
+        $this->assertCount(50, $bodies);
+        $this->assertSame('New 50', $bodies[0]);
+        $this->assertSame('New 01', $bodies[49]);
+
+        $second = $this->actingAs($viewer)->withHeaders(self::FETCH)->get($this->nextOf($first))->assertOk();
+        $this->assertSame(['New 55', 'New 54', 'New 53', 'New 52', 'New 51'], $this->bodies($second));
+    }
+
+    public function test_modern_hands_the_head_its_poll_url(): void
+    {
+        config(['openpne.surface_mode' => 'modern_default']);
+        $viewer = Member::factory()->create();
+        $head = $this->timelinePost($viewer, 'Head', '2026-12-01 10:00:00');
+
+        $this->actingAs($viewer)->get('/timeline')->assertInertia(fn ($page) => $page
+            ->where('pollUrl', route('timeline.index.rows', ['after' => (string) StreamCursor::of($head)]))
+            ->etc());
+        $this->actingAs($viewer)->get('/timeline?before='.urlencode((string) StreamCursor::of($head)))->assertInertia(fn ($page) => $page
+            ->where('pollUrl', null)
+            ->etc());
+    }
+}

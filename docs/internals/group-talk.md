@@ -28,7 +28,9 @@ that a reader would see without scrolling.
 
 Classic has no scroll signal, so the head page stands in for "seen": it marks the room read through
 its newest row via `MarkTalkRead`, the same id the Modern client reports from the foot of the live
-window. An anchor with nothing newer than it is the head page too. The compose box is never hidden,
+window. An anchor with nothing newer than it is the head page too. The head page is polled once a
+minute for the messages after it ([timeline](timeline.md#new-posts-while-the-page-is-open)), and
+what a poll puts at the top is marked read the same way. The compose box is never hidden,
 because talk has no standalone compose page to fall back to.
 
 ## Ordering is the `(created_at, id)` tuple

@@ -3,6 +3,7 @@
 namespace App\Support\Stream;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
 use InvalidArgumentException;
 
@@ -61,5 +62,70 @@ final class StreamQuery
             ->get();
 
         return new StreamPage($rows->take($perPage)->values(), $rows->count() > $perPage, $column);
+    }
+
+    /**
+     * The rows strictly after $after, newest first: the $limit nearest to it rather than the newest,
+     * so a list that a poll extends from its head never shows a hole. Consumes the query as older() does.
+     *
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Collection<int, TModel>
+     */
+    public static function newer(Builder $query, StreamCursor $after, int $limit, string $column = 'created_at'): Collection
+    {
+        $time = self::after($query, $after, $column);
+
+        return $query
+            ->reorder()
+            ->orderBy($time)
+            ->orderBy($query->getModel()->getQualifiedKeyName())
+            ->limit($limit)
+            ->get()
+            ->reverse()
+            ->values();
+    }
+
+    /**
+     * How many rows lie after $after, counted up to $cap; the query's eager loads and selected
+     * counts are dropped, since only the keys are read.
+     *
+     * @param  Builder<covariant \Illuminate\Database\Eloquent\Model>  $query
+     */
+    public static function countNewer(Builder $query, StreamCursor $after, int $cap, string $column = 'created_at'): int
+    {
+        self::after($query, $after, $column);
+        $key = $query->getModel()->getQualifiedKeyName();
+
+        return $query->toBase()->select($key)->limit($cap)->get()->count();
+    }
+
+    /**
+     * `t >= ? AND (t > ? OR id > ?)`, the mirror of older()'s comparison.
+     *
+     * @param  Builder<covariant \Illuminate\Database\Eloquent\Model>  $query
+     * @return string the qualified time column
+     */
+    private static function after(Builder $query, StreamCursor $after, string $column): string
+    {
+        if (is_int($after->id) !== ($query->getModel()->getKeyType() === 'int')) {
+            throw new InvalidArgumentException('The cursor names a key of another type.');
+        }
+        foreach ($query->getQuery()->wheres as $where) {
+            if (($where['boolean'] ?? 'and') === 'or') {
+                throw new InvalidArgumentException('A stream query groups its own OR clauses.');
+            }
+        }
+        $time = $query->qualifyColumn($column);
+        $key = $query->getModel()->getQualifiedKeyName();
+
+        $query
+            ->where($time, '>=', $after->at)
+            ->where(fn (Builder $q) => $q
+                ->where($time, '>', $after->at)
+                ->orWhere($key, '>', $after->id));
+
+        return $time;
     }
 }

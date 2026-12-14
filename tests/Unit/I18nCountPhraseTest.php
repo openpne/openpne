@@ -38,6 +38,8 @@ class I18nCountPhraseTest extends TestCase
         ":count days' worth" => "1 day's worth",
         // Never one: the card exists from TalkAbsenceDigest::THRESHOLD messages up.
         ':count messages while you were away' => null,
+        // Never one: the count stopped at TimelineController::NEWER_COUNT_CAP.
+        ':count+ new posts' => null,
         // Classic keeps its OpenPNE 3 wording.
         'View :count per page' => null,
         'There are new :count messages!' => null,

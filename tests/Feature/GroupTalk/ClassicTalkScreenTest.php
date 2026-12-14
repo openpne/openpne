@@ -525,7 +525,7 @@ class ClassicTalkScreenTest extends TalkTestCase
 
         $this->actingAs($member)->get($this->talk($group))
             ->assertOk()
-            ->assertSee('<div class="timeline" data-timeline-container>', false)
+            ->assertSee('<div class="timeline" data-timeline-container ', false)
             ->assertSee('<div data-timeline-pager>', false)
             ->assertSee('data-dialog="timeline-post-delete-confirm-'.$message->getKey().'"', false)
             ->assertSee('<form method="POST" action="'.route('group.talk.delete', ['group' => $group, 'message' => $message]).'" data-timeline-delete', false)

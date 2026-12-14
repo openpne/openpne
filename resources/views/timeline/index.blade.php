@@ -19,7 +19,7 @@
 
         {{-- OpenPNE 3's div.timeline shell: the compose box leads it, then div#timeline-list and
              the load-more control; the server pager beside it is the way on without the script. --}}
-        <div class="timeline" data-timeline-container>
+        <div class="timeline" data-timeline-container @if ($pollUrl !== null) data-timeline-poll="{{ $pollUrl }}" data-timeline-poll-arrived="{{ __('New posts arrived.') }}" @endif>
             @include('timeline._compose', ['returnTo' => 'index', 'canPost' => $canPost])
             <div id="timeline-list">
                 @foreach ($posts as $post)
@@ -31,7 +31,7 @@
             @endif
         </div>
         @if ($posts->isEmpty())
-            <p>{{ $newerUrl !== null ? __('No older posts.') : __('No %activity% posts to show.') }}</p>
+            <p data-timeline-empty>{{ $newerUrl !== null ? __('No older posts.') : __('No %activity% posts to show.') }}</p>
         @endif
         <div data-timeline-pager><x-classic.stream-pager :older-url="$olderUrl" :newer-url="$newerUrl" /></div>
     </x-classic.parts>
