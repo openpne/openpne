@@ -314,8 +314,8 @@ server {
     # What the site needs: the release's public/ as the root, every other path handed to
     # index.php, PHP reached through the pool's socket, and a request body as large as PHP takes.
     # A path ending in .php runs only as a file that exists (`openpne:check` places one to ask the
-    # web's PHP), except the file links under /f/, OpenPNE 3's /f/show/{id}.php among them, which
-    # go to index.php.
+    # web's PHP). Every path under /f/ goes to index.php, as the file links there, OpenPNE 3's
+    # /f/show/{id}.php among them, may end in .php.
     root /srv/openpne/site/public;
     index index.php;
     client_max_body_size 32m;
