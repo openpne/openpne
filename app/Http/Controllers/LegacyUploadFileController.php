@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Features\UploadFile\UploadFileBox;
 use App\Files\FileResponse;
 use App\Models\File;
 use Illuminate\Http\Request;
@@ -24,7 +25,8 @@ class LegacyUploadFileController extends Controller
         }
 
         $found = File::query()->findOrFail((int) strtok($file, '.'));
-        abort_unless(Gate::allows('view', $found), 404);
+        // An upload-box file answers only at its unguessable name, so ids cannot be walked to it.
+        abort_unless(! UploadFileBox::isUpload($found) && Gate::allows('view', $found), 404);
 
         $headers = ['Cache-Control' => 'private, max-age=0, must-revalidate'];
 

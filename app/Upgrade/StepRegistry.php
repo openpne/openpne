@@ -70,6 +70,7 @@ use App\Upgrade\Steps\TimelinePostImageUpgrade;
 use App\Upgrade\Steps\TimelinePostUpgrade;
 use App\Upgrade\Steps\TimelineReactionUpgrade;
 use App\Upgrade\Steps\TimelineReplyUpgrade;
+use App\Upgrade\Steps\UploadFileFeatureUpgrade;
 use App\Upgrade\Steps\WithdrawnMemberTermEnUpgrade;
 use App\Upgrade\Steps\WithdrawnMemberTermJaUpgrade;
 use App\Upgrade\Steps\WithdrawnMemberTermUpgrade;
@@ -185,6 +186,8 @@ final class StepRegistry
             PluginFeatureUpgrade::class,
             GroupEventPluginFeatureUpgrade::class,
             FriendFeatureUpgrade::class,
+            // The same target again, the one step switching a unit on (the upload box is off by default).
+            UploadFileFeatureUpgrade::class,
             // mail_templates is independent (no FK); mail_template_translations references it, so the
             // parent runs first.
             MailTemplateUpgrade::class,

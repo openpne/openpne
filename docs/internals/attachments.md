@@ -39,3 +39,15 @@ with the form, the shipped `docker/` stack is sized for the default (10M / 32M),
 with a smaller `upload_max_filesize` refuses the file before validation can name the reason. The
 DB-blob backend buffers one file in memory on read and on write, so the cap also bounds that
 ([file-storage](file-storage.md), "Memory shape").
+
+## Upload box
+
+A member can also upload a file on its own and paste its address into a post
+([`UploadFileBox`](../../app/Features/UploadFile/UploadFileBox.php)). The member owns it, so the
+member arm of `FilePolicy` decides who reads it: any signed-in member the owner has not blocked. The
+audience of a post it is pasted into does not reach it.
+
+An upload is marked by its `member_uploads` row. A file OpenPNE 3's upload plugin wrote is recognized
+by its `/m{id}/` name when the box is read, so a site upgraded before the box existed needs no
+backfill. An upload answers only at its unguessable name (`/f/{name}`); `/f/show/{id}` refuses it, so
+a walk over ids cannot reach one.

@@ -126,6 +126,9 @@ enum SnsSettingKey: string
     /** Upgrades from opLikePlugin's `plugin.is_enabled` through App\Upgrade\Steps\PluginFeatureUpgrade. */
     case FeatureReactionsEnabled = 'feature_reactions_enabled';
 
+    /** Off by default, the one unit that is (docs/internals/feature-toggles.md, "Storage"). */
+    case FeatureUploadFileEnabled = 'feature_upload_file_enabled';
+
     /**
      * Off by default: it makes the server request URLs written in bodies, private bodies as well as
      * open ones (docs/internals/link-cards.md, "The setting").
@@ -215,7 +218,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled => SettingGroup::Features,
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureUploadFileEnabled => SettingGroup::Features,
             self::LinkCardEnabled => SettingGroup::LinkCard,
             self::AiAccountsEnabled, self::AiAccountLimit => SettingGroup::Ai,
             self::BrandColor, self::BrandLogoFile, self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback => SettingGroup::Branding,
@@ -280,7 +283,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled => null,
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureUploadFileEnabled => null,
             self::AiAccountsEnabled, self::AiAccountLimit => null,
             self::BrandColor, self::BrandLogoFile, self::ClassicLogoFile, self::BrandFaviconFile => null,
             // Not a copied value: the upgrade stamps `none` for a migrated site (App\Upgrade\Runner\UpgradeRunner).
@@ -421,6 +424,7 @@ enum SnsSettingKey: string
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
             self::FeatureMcpEnabled, self::FeatureReactionsEnabled => true,
+            self::FeatureUploadFileEnabled => false,
             // Unbranded until an administrator sets it: the Modern shell keeps its built-in color and
             // both surfaces show the generated icon.
             self::BrandColor, self::BrandLogoFile, self::ClassicLogoFile, self::BrandFaviconFile => '',
@@ -459,7 +463,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
-            self::FeatureReactionsEnabled,
+            self::FeatureReactionsEnabled, self::FeatureUploadFileEnabled,
             self::LinkCardEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost,
             self::AiAccountsEnabled, self::ImageUploadBrowserShrink => (bool) $value,
@@ -486,7 +490,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
-            self::FeatureReactionsEnabled,
+            self::FeatureReactionsEnabled, self::FeatureUploadFileEnabled,
             self::LinkCardEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost,
             self::AiAccountsEnabled, self::ImageUploadBrowserShrink => $value ? '1' : '0',
@@ -524,7 +528,7 @@ enum SnsSettingKey: string
             // and an absent row already returned the default above.
             self::AllowWebPublicAge, self::TimelineAllowWebPublic, self::DiaryAllowWebPublic,
             // Fail closed, like the other opt-in switches: only an explicit '1' turns it on.
-            self::LinkCardEnabled, self::AiAccountsEnabled,
+            self::LinkCardEnabled, self::AiAccountsEnabled, self::FeatureUploadFileEnabled,
             self::GroupTopicCommentReply, self::GroupEventCommentReply => $value === '1',
             // A non-numeric stored value is corruption and reads as the shipped cap; a negative one
             // clamps to 0 rather than inverting the comparison it feeds.
@@ -599,6 +603,7 @@ enum SnsSettingKey: string
             self::FeatureFriendEnabled => __('%Friend%'),
             self::FeatureMcpEnabled => __('MCP server'),
             self::FeatureReactionsEnabled => __('Reactions'),
+            self::FeatureUploadFileEnabled => __('File upload'),
             self::BrandColor => __('Brand color'),
             self::BrandLogoFile => __('Logo'),
             self::ClassicLogoFile => __('Logo'),
@@ -637,7 +642,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
-            self::FeatureReactionsEnabled,
+            self::FeatureReactionsEnabled, self::FeatureUploadFileEnabled,
             self::BrandColor, self::BrandLogoFile, self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback,
             self::LoginMessage, self::UserAgreement, self::PrivacyPolicy, self::HomeNotice,
             self::GroupTalkNotifyDefault, self::GroupTopicCommentReply, self::GroupEventCommentReply,

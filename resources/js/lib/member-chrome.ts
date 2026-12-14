@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { House, Pencil, Plus, Rss, Search, Settings, UserPlus } from 'lucide-react';
+import { FolderOpen, House, Pencil, Plus, Rss, Search, Settings, UserPlus } from 'lucide-react';
 import { CONTENT_KINDS } from './content-kinds.ts';
 import type { GroupOpenSections, GroupSection, MemberSection } from './place-sections.ts';
 import type { FeatureKey, ModernHomeId, UnreadCounts } from '@/types';
@@ -119,6 +119,7 @@ const MESSAGES = t('Messages');
 const NOTIFICATIONS = t('Notifications');
 const MEMBER_SEARCH = t('Search members');
 const SETTINGS = t('Settings');
+const FILES = t('Files');
 const HAPPENINGS = t('What happened');
 
 export type PolicyKind = 'terms' | 'privacy';
@@ -194,6 +195,7 @@ const UNIT_SECTIONS: NavSection[] = [
     },
     NOTIFICATIONS_SECTION,
     MEMBER_SEARCH_SECTION,
+    { href: '/files', match: ['/files'], icon: FolderOpen, label: FILES, feature: 'uploadFile' },
     { href: '/member/config', match: ['/member/config'], icon: Settings, label: SETTINGS },
 ];
 
@@ -533,6 +535,7 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
         ...((props as { canInvite?: boolean }).canInvite ? { action: INVITE_MEMBER } : {}),
     }),
     'member/config': () => ({ mode: 'section', title: SETTINGS, gap: '8' }),
+    'upload-file/index': () => ({ mode: 'section', title: FILES, gap: '6' }),
     'notifications/index': () => ({ mode: 'section', title: NOTIFICATIONS }),
 };
 
@@ -585,6 +588,7 @@ export const NO_CONTEXT_COMPONENTS: readonly string[] = [
     'message/conversations/index',
     'member/search',
     'member/config',
+    'upload-file/index',
     'notifications/index',
     'friend/requests',
     'member/show',

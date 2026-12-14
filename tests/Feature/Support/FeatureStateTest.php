@@ -18,7 +18,7 @@ class FeatureStateTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_a_fresh_install_runs_every_unit(): void
+    public function test_a_fresh_install_runs_every_unit_but_the_upload_box(): void
     {
         // A fresh migration writes no feature rows at all; every unit resolves to its default.
         $this->assertSame(
@@ -27,7 +27,7 @@ class FeatureStateTest extends TestCase
         );
 
         foreach (Feature::cases() as $feature) {
-            $this->assertTrue($feature->enabled(), "{$feature->value} is off on a fresh install");
+            $this->assertSame($feature !== Feature::UploadFile, $feature->enabled(), "{$feature->value} on a fresh install");
         }
     }
 
@@ -43,6 +43,7 @@ class FeatureStateTest extends TestCase
     public function test_no_unit_depends_on_the_surface_mode(): void
     {
         $this->setSnsSetting(Feature::GroupTalk->settingKey(), true);
+        $this->setSnsSetting(Feature::UploadFile->settingKey(), true);
 
         foreach (['classic_only', 'modern_only'] as $mode) {
             config(['openpne.surface_mode' => $mode]);
@@ -90,6 +91,7 @@ class FeatureStateTest extends TestCase
             'friend' => true,
             'mcp' => true,
             'reactions' => true,
+            'uploadFile' => false,
         ], Feature::enabledMap());
     }
 

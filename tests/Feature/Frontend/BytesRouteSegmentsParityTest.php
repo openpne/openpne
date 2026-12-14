@@ -12,6 +12,7 @@ use App\Http\Controllers\ImageController;
 use App\Http\Controllers\LegacyUploadFileController;
 use App\Http\Controllers\LinkCardImageController;
 use App\Http\Controllers\PublicFileController;
+use App\Http\Controllers\UploadBoxFileController;
 use App\Support\AdminRealm;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -34,6 +35,7 @@ class BytesRouteSegmentsParityTest extends TestCase
         LegacyUploadFileController::class,
         LinkCardImageController::class,
         PublicFileController::class,
+        UploadBoxFileController::class,
     ];
 
     public function test_the_client_lists_exactly_the_segments_the_byte_routes_answer_under(): void

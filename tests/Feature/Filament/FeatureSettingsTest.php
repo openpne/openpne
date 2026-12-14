@@ -35,14 +35,25 @@ class FeatureSettingsTest extends TestCase
         }
     }
 
-    public function test_every_unit_shows_as_enabled_when_no_row_exists(): void
+    public function test_every_unit_shows_its_default_when_no_row_exists(): void
     {
         $component = Livewire::test(FeatureSettings::class);
 
         foreach (Feature::cases() as $feature) {
-            // Group talk is the exception: no row is written, its false default reads it off.
-            $component->assertSet("data.{$feature->settingKey()->value}", true);
+            $component->assertSet("data.{$feature->settingKey()->value}", $feature !== Feature::UploadFile);
         }
+    }
+
+    public function test_an_operator_can_switch_the_upload_box_on(): void
+    {
+        Livewire::test(FeatureSettings::class)
+            ->assertSet('data.feature_upload_file_enabled', false)
+            ->fillForm(['feature_upload_file_enabled' => true])
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('sns_settings', ['key' => 'feature_upload_file_enabled', 'value' => '1']);
+        $this->assertTrue(Feature::UploadFile->enabled());
     }
 
     public function test_an_operator_can_switch_group_talk_off_and_on(): void
@@ -91,7 +102,7 @@ class FeatureSettingsTest extends TestCase
         foreach (SnsSettingKey::inGroup(SettingGroup::Features) as $key) {
             $this->assertDatabaseHas('sns_settings', [
                 'key' => $key->value,
-                'value' => $key === SnsSettingKey::FeatureDiaryEnabled ? '0' : '1',
+                'value' => in_array($key, [SnsSettingKey::FeatureDiaryEnabled, SnsSettingKey::FeatureUploadFileEnabled], true) ? '0' : '1',
             ]);
         }
     }

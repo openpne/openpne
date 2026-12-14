@@ -50,6 +50,7 @@ use App\Features\Notifications\PushSubscriptionController;
 use App\Features\Profile\ProfileController;
 use App\Features\Timeline\TimelineController;
 use App\Features\Timeline\TimelineReactionController;
+use App\Features\UploadFile\UploadFileController;
 use App\Files\AppIcon;
 use App\Http\Controllers\Admin\AdminFileController;
 use App\Http\Controllers\Admin\MemberExportController;
@@ -65,6 +66,7 @@ use App\Http\Controllers\PolicyController;
 use App\Http\Controllers\PublicFileController;
 use App\Http\Controllers\SecurityTxtController;
 use App\Http\Controllers\SiteIconController;
+use App\Http\Controllers\UploadBoxFileController;
 use App\Http\Middleware\AsBackgroundFetch;
 use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\EnsureMemberInviteAllowed;
@@ -437,6 +439,16 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     // OpenPNE 3 upload-plugin links (/f/show/{id}.{ext}); the extension is whatever the uploader's name ended in.
     Route::get('/f/show/{file}', [LegacyUploadFileController::class, 'show'])
         ->where('file', '[0-9]+(\\..*)?')->name('file.legacy_upload');
+
+    // An upload-box file's pasted address, outside the unit's gate so switching the page off keeps pasted links working.
+    Route::get('/f/{file}', [UploadBoxFileController::class, 'show'])
+        ->where('file', '[A-Za-z0-9]{40}(\\.[^/]*)?')->name('file.upload_box');
+
+    Route::middleware(EnsureFeatureEnabled::class.':uploadFile')->controller(UploadFileController::class)->group(function () {
+        Route::get('/files', 'index')->name('upload_file.index');
+        Route::post('/files', 'store')->middleware('throttle:posting')->name('upload_file.store');
+        Route::delete('/files/{file}', 'destroy')->whereNumber('file')->name('upload_file.destroy');
+    });
 
     // Shell-wide, not notification-owned, so it carries no unit gate (docs/internals/notifications.md).
     Route::get('/unread-counts', [UnreadCountsController::class, 'show'])->name('unread.counts');

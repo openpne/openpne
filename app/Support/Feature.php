@@ -34,6 +34,8 @@ enum Feature: string
     /** Owns no route name: each surface's reaction routes carry this gate beside their owner's. */
     case Reactions = 'reactions';
 
+    case UploadFile = 'uploadFile';
+
     /** The `sns_settings` key holding this unit's flag. */
     public function settingKey(): SnsSettingKey
     {
@@ -48,6 +50,7 @@ enum Feature: string
             self::Friend => SnsSettingKey::FeatureFriendEnabled,
             self::Mcp => SnsSettingKey::FeatureMcpEnabled,
             self::Reactions => SnsSettingKey::FeatureReactionsEnabled,
+            self::UploadFile => SnsSettingKey::FeatureUploadFileEnabled,
         };
     }
 
@@ -114,6 +117,7 @@ enum Feature: string
             // the named ones are the OAuth sign-in surface.
             self::Mcp => ['passport.', 'mcp.oauth.'],
             self::Reactions => [],
+            self::UploadFile => ['upload_file.'],
         };
     }
 

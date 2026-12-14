@@ -69,6 +69,9 @@ class FeatureTest extends TestCase
     {
         // Fail-open: an availability switch must not black out a module on a malformed value.
         foreach (Feature::cases() as $feature) {
+            if ($feature === Feature::UploadFile) {
+                continue;
+            }
             $key = $feature->settingKey();
 
             $this->assertTrue($key->decode(null), "{$key->value}: an absent row must mean enabled");
@@ -78,6 +81,18 @@ class FeatureTest extends TestCase
             $this->assertTrue($key->decode('garbage'));
             $this->assertFalse($key->decode('0'));
         }
+    }
+
+    public function test_the_upload_box_is_on_only_at_an_explicit_one(): void
+    {
+        $key = Feature::UploadFile->settingKey();
+
+        $this->assertFalse($key->default());
+        foreach ([null, '', '0', 'garbage', 'true'] as $stored) {
+            $this->assertFalse($key->decode($stored), var_export($stored, true));
+        }
+        $this->assertTrue($key->decode('1'));
+        $this->assertTrue($key->decode($key->encode($key->coerce(true))));
     }
 
     public function test_a_flag_round_trips_through_the_codec(): void

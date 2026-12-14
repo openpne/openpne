@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Inertia\ResponseFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use App\Support\Feature;
 use Tests\TestCase;
 
 /**
@@ -56,6 +57,7 @@ class ClassicOnlyCoverageTest extends TestCase
         'friend.list', 'friend.manage', 'friend.requests', 'friend.link.show',
         'block.list', 'block.add.show',
         'member.search', 'member.config', 'member.profile.edit', 'member.avatar.edit', 'member.admin_entry',
+        'upload_file.index',
         'group.search', 'group.list_mine', 'group.edit',
         'group.topics.recent', 'group.events.recent',
         'group.board_search.topics', 'group.board_search.events', 'group.board_search.form',
@@ -68,6 +70,7 @@ class ClassicOnlyCoverageTest extends TestCase
     {
         parent::setUp();
         config()->set('openpne.surface_mode', 'classic_only');
+        $this->setSnsSetting(Feature::UploadFile->settingKey(), true);
     }
 
     private static function assertClassic(TestResponse $response): void
@@ -106,6 +109,7 @@ class ClassicOnlyCoverageTest extends TestCase
             'member config' => ['/member/config'],
             'member profile edit' => ['/member/edit/profile'],
             'member avatar' => ['/member/avatar'],
+            'files' => ['/files'],
             'community search' => ['/groups'],
             'community joined' => ['/groups/mine'],
             'recent topics' => ['/topics'],

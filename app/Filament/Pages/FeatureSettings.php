@@ -161,6 +161,10 @@ class FeatureSettings extends Page
                     ->helperText(__('Part of :parent. This switch has no effect while :parent is off.', ['parent' => $parent->label()]));
             }
 
+            if ($feature === Feature::UploadFile) {
+                $toggle->helperText(__('Off until switched on. Switching it off hides the Files page; URLs already pasted into posts keep working.'));
+            }
+
             $fields[] = $toggle;
         }
 

@@ -10,7 +10,9 @@ Each unit's flag is an `sns_settings` row, declared as a
 [`SnsSettingKey`](../../app/Support/SnsSettingKey.php) in the `Features` group and toggled on
 [`FeatureSettings`](../../app/Filament/Pages/FeatureSettings.php).
 
-**An absent row means enabled**, mirroring OpenPNE 3's lazy `plugin` rows.
+**An absent row means enabled**, mirroring OpenPNE 3's lazy `plugin` rows. `uploadFile` is the
+exception: it is off until an administrator or the upgrade switches it on, and only a stored `'1'`
+reads as on, so a site that never chose to hand out unguarded file links does not start doing so.
 
 ## Enforcement
 
@@ -82,6 +84,9 @@ cookie it was signed for ([images.md](images.md), "The fast path").
 The admin file monitor reads through its own route (`AdminFileController`, the administrator gate, no policy),
 so an operator keeps moderating a unit they switched off.
 
+`uploadFile` closes only its page. Its files are member-owned, outside the unit, and keep answering
+at the URLs pasted into posts, which switching the page off must not break.
+
 ## What a disabled unit does not change
 
 Switching `friend` off does **not** collapse `Visibility::Friends`: existing friendships keep
@@ -123,6 +128,12 @@ it: the `plugin` table (`opDiaryPlugin`, `opMessagePlugin`, `opTimelinePlugin`,
 **Only switched-off units are written.** Carrying the enabled rows as well would make the result
 depend on whether OpenPNE 3 happened to write one; a site that never disabled anything migrates with
 no feature row at all.
+
+`uploadFile` is the reverse, being off by default:
+[`UploadFileFeatureUpgrade`](../../app/Upgrade/Steps/UploadFileFeatureUpgrade.php) writes `'1'`
+where the site's side banner held opUploadFilePlugin's `fMenu` gadget and no `plugin` row switched
+the plugin off. The gadget is the operator's choice to show the box; whether the plugin was on disk
+is not in the database. It owns its key at `'1'`.
 
 `opCommunityTopicPlugin` shipped the topic board and events together; OpenPNE 4 toggles them
 separately, so that one source row becomes two rows through two steps

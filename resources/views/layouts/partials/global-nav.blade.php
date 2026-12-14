@@ -36,6 +36,12 @@
                 @endif
             @endguest
         </ul>
+        {{-- Where opUploadFilePlugin's fMenu script put its folder, after the first .nav.pull-right. --}}
+        @if (auth()->check() && \App\Support\Feature::UploadFile->enabled())
+            <ul class="nav pull-right" id="file-menu">
+                <li><a href="{{ route('upload_file.index') }}" title="{{ __('Files') }}" aria-label="{{ __('Files') }}"><i class="fa fa-folder-open" aria-hidden="true"></i></a></li>
+            </ul>
+        @endif
     </div>
     @once
         <script src="{{ versioned_asset('js/classic-theme-nav.js') }}" defer></script>
@@ -63,6 +69,9 @@
                 <li id="globalNav_login"><a href="{{ route('login') }}">{{ __('Log In') }}</a></li>
             @endif
         @endguest
+        @if (auth()->check() && \App\Support\Feature::UploadFile->enabled())
+            <li id="globalNav_uploadFile"><a href="{{ route('upload_file.index') }}">{{ __('Files') }}</a></li>
+        @endif
     </ul>
 </div>
 @endif
