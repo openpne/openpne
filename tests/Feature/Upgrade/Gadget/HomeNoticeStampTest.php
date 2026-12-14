@@ -296,6 +296,36 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
         $this->assertStringNotContainsString(HomeNoticeStamp::W_NOT_COPIED, $lines);
     }
 
+    /** Each converts to Markdown that is not blank yet draws neither text nor an image. */
+    public function test_smartphone_boxes_that_draw_nothing_leave_the_top_to_be_copied(): void
+    {
+        $this->box(1, 'top', 0, '<p>PC</p>');
+        $this->phoneBox(10, 'informationBox', 0, '<a href="/help">&nbsp;</a>');
+        $this->phoneBox(11, 'freeArea', 1, '<blockquote>&nbsp;</blockquote>');
+
+        $planned = [];
+        (new HomeNoticeStamp)->plan('', null, new RunReport(function (string $line) use (&$planned): void {
+            $planned[] = $line;
+        }));
+        $lines = implode("\n", $this->stamp());
+
+        $this->assertStringContainsString('PLAN would copy the home\'s top information boxes into home_notice', implode("\n", $planned));
+        $this->assertSame('PC', $this->notice());
+        $this->assertStringNotContainsString(HomeNoticeStamp::W_FROM_SMARTPHONE, $lines);
+    }
+
+    public function test_an_image_alone_on_the_smartphone_home_wins_and_a_box_drawing_nothing_rides_along(): void
+    {
+        $this->box(1, 'top', 0, '<p>PC</p>');
+        $this->phoneBox(10, 'informationBox', 0, '<img src="/images/notice.png" alt="">');
+        $this->phoneBox(11, 'informationBox', 1, '<a href="/help">&nbsp;</a>');
+
+        $this->stamp();
+
+        $this->assertStringStartsWith('![](/images/notice.png)', $this->notice());
+        $this->assertStringEndsWith("---\n\n[](/help)", $this->notice());
+    }
+
     public function test_a_smartphone_script_with_nothing_to_copy_is_still_named(): void
     {
         $this->phoneBox(10, 'freeArea', 0, '<script>x()</script>');
@@ -335,20 +365,20 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
     public function test_smartphone_boxes_over_the_limit_are_reported_and_the_top_is_not_copied_instead(): void
     {
         $this->box(1, 'top', 0, '<p>PC</p>');
-        $this->phoneBox(10, 'freeArea', 0, '<p>'.str_repeat('a', 40000).'</p>');
-        $this->phoneBox(11, 'freeArea', 1, '<p>'.str_repeat('b', 40000).'</p>');
+        $this->phoneBox(10, 'informationBox', 0, '<p>'.str_repeat('a', 40000).'</p>');
+        $this->phoneBox(11, 'informationBox', 1, '<p>'.str_repeat('b', 40000).'</p>');
 
         $lines = implode("\n", $this->stamp());
 
         $this->assertDatabaseMissing('sns_settings', ['key' => 'home_notice']);
-        $this->assertStringContainsString('WARN '.HomeNoticeStamp::W_TOO_LARGE.': The smartphone home\'s boxes (#10 freeArea, #11 freeArea) come to', $lines);
+        $this->assertStringContainsString('WARN '.HomeNoticeStamp::W_TOO_LARGE.': The smartphone home\'s boxes (#10 informationBox, #11 informationBox) come to', $lines);
         $this->assertStringNotContainsString(HomeNoticeStamp::W_FROM_SMARTPHONE, $lines);
 
         $planned = [];
         (new HomeNoticeStamp)->plan('', null, new RunReport(function (string $line) use (&$planned): void {
             $planned[] = $line;
         }));
-        $this->assertStringContainsString('PLAN would copy nothing into home_notice: the smartphone home\'s boxes (#10 freeArea, #11 freeArea) come to', implode("\n", $planned));
+        $this->assertStringContainsString('PLAN would copy nothing into home_notice: the smartphone home\'s boxes (#10 informationBox, #11 informationBox) come to', implode("\n", $planned));
     }
 
     public function test_a_run_without_the_gadget_steps_leaves_the_notice_alone(): void

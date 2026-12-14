@@ -213,7 +213,7 @@ data the upgrade does not recognise, not carried.
 | `W-HOME-NOTICE-NOT-COPIED` | Information boxes on the home that the Modern home notice does not carry: one in the side, center or bottom area, or in an area the home layout does not show (the line says which). Classic shows them as it did. Write what Modern members should see on the Landing page settings page. |
 | `W-HOME-NOTICE-TOO-LARGE` | The boxes the Modern home notice is copied from (the line says which) are longer than it holds, so nothing was copied; write a shorter notice on the Landing page settings page. |
 | `W-HOME-NOTICE-FROM-SMARTPHONE` | The Modern home notice was copied from the smartphone home's free areas and information boxes, what phones showed in OpenPNE 3, not from the information boxes at the top of the PC home (the line names both). Classic still shows the PC ones; add to the notice on the Landing page settings page anything from them that Modern members should read. |
-| `W-HOME-NOTICE-MARKUP-DROPPED` | Reported while the Modern home notice is blank, whether or not one is copied: smartphone home boxes holding markup Markdown cannot express (the line lists it for each box): a copied box loses it, and it goes with the whole box where the box converts to nothing (a script alone, say) or is not copied, the boxes being too large together (named under `W-HOME-NOTICE-TOO-LARGE` too). OpenPNE 4 keeps no copy of their HTML, so check the notice on the Landing page settings page. |
+| `W-HOME-NOTICE-MARKUP-DROPPED` | Reported while the Modern home notice is blank, whether or not one is copied: smartphone home boxes holding markup Markdown cannot express (the line lists it for each box): a copied box loses it, and it goes with the whole box where the box converts to nothing (a script alone, say) or is not copied, none of the boxes showing text or an image or all of them together being too large (named under `W-HOME-NOTICE-TOO-LARGE` too). OpenPNE 4 keeps no copy of their HTML, so check the notice on the Landing page settings page. |
 | `W-THEME-UNKNOWN-PACKAGE` / `W-THEME-MISSING-PACKAGE` | The skin OpenPNE 3 showed cannot be reproduced yet: the site wore the first package on its disk (which the run cannot see), or `Theme_used` names a package not under `public/opSkinThemePlugin`. The default skin shows until the package is copied in and chosen (see [Bringing an OpenPNE 3 theme](#bringing-an-openpne-3-theme)). |
 
 The mail-template warnings say which kind each one is, because it changes what happens after the
@@ -407,7 +407,8 @@ change from a problem when you go through it.
   with the Modern branding. There, the home is the "What's new" lists, the page nearest the OpenPNE
   3 home (the Landing page settings page offers the daily issue instead), with a notice above the
   lists copied once from OpenPNE 3: the free areas and information boxes of its smartphone home, or
-  where none there has text, the information boxes at the top of its PC home
+  where none there still shows text or an image once converted, the information boxes at the top of
+  its PC home
   — from then on the notice is edited on that same settings page, and the smartphone layout's other
   free areas (login page, footer, profile, community) are not carried. The joined communities' topics
   and events are the two tabs after *Joined* and *All* under the communities

@@ -7,6 +7,7 @@ namespace App\Upgrade\Runner;
 use App\Services\GadgetService;
 use App\Services\SnsSettingService;
 use App\Support\ConvertedOperatorHtml;
+use App\Support\MarkdownText;
 use App\Support\OperatorContentConversion;
 use App\Support\OperatorHtmlMarkdown;
 use App\Support\SnsSettingKey;
@@ -16,9 +17,9 @@ use Illuminate\Support\Str;
 
 /**
  * Writes only over an absent or blank row: saving the Landing page settings page writes '' for an
- * untouched notice, and a completed site never reaches this. The smartphone home's boxes, once one
- * has text, win over the PC home's top ones: phones are served Modern, and those are what a phone
- * member read.
+ * untouched notice, and a completed site never reaches this. The smartphone home's boxes, where
+ * chosen() takes them, win over the PC home's top ones: phones are served Modern, and those are
+ * what a phone member read.
  */
 final class HomeNoticeStamp
 {
@@ -40,7 +41,7 @@ final class HomeNoticeStamp
 
     public function plan(string $sourcePrefix, ?string $sourceDatabase, RunReport $report): void
     {
-        $phone = self::kept($this->smartphoneBoxes($sourcePrefix, $sourceDatabase));
+        $phone = self::chosen($this->smartphoneBoxes($sourcePrefix, $sourceDatabase));
         if ($phone === []) {
             $report->line('PLAN would copy the home\'s top information boxes into home_notice if it is blank (the Modern home shows it on top).');
 
@@ -80,7 +81,7 @@ final class HomeNoticeStamp
         }
 
         $boxes = $this->smartphoneBoxes($sourcePrefix, $sourceDatabase);
-        $phone = self::kept($boxes);
+        $phone = self::chosen($boxes);
 
         if ($left !== []) {
             $report->warning(new Warning(
@@ -194,6 +195,26 @@ final class HomeNoticeStamp
         }
 
         return $boxes;
+    }
+
+    /**
+     * Every phone box with text once one of them draws text or an image for a member, else none: an
+     * empty link or quote alone leaves the notice to the PC home's top.
+     *
+     * @param  list<array{id: int, name: string, markdown: string, converted: ConvertedOperatorHtml}>  $boxes
+     * @return list<array{id: int, name: string, markdown: string, converted: ConvertedOperatorHtml}>
+     */
+    private static function chosen(array $boxes): array
+    {
+        $kept = self::kept($boxes);
+        foreach ($kept as $box) {
+            $html = (string) MarkdownText::renderOperator($box['markdown']);
+            if (str_contains($html, '<img') || ! self::blank(html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8'))) {
+                return $kept;
+            }
+        }
+
+        return [];
     }
 
     /** @param list<array{markdown: string}> $phone */
