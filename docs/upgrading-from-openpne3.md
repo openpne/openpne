@@ -403,8 +403,11 @@ change from a problem when you go through it.
   blocks apply), until its owner withdraws: withdrawal now deletes it. The upload box itself is
   gone: a file is attached to a post instead. A link to a previous host name is not rewritten.
 - **Surface** — the site looks like OpenPNE 3 (the "Classic" surface), matching what its members
-  knew. Moving to the new one is a separate decision you can take whenever you like, before or long
-  after the cutover: `php artisan openpne:surface-mode modern_only`. A phone browser gets the Modern
+  knew. Moving to the new one is a separate decision you can take whenever you like, long after the
+  cutover if you want: *Settings → Base settings → Change surface mode* in the admin panel (or
+  `php artisan openpne:surface-mode modern_only`). The dialog says what the switch changes before
+  you confirm, and nothing is lost: switching back restores what each member chose and the Classic
+  settings. A phone browser gets the Modern
   surface regardless, as OpenPNE 3's phone layout was its own, which is why the cutover below starts
   with the Modern branding. There, the home is the "What's new" lists, the page nearest the OpenPNE
   3 home (the Landing page settings page offers the daily issue instead), with a notice above the
@@ -417,8 +420,8 @@ change from a problem when you go through it.
   entry, as the recent-list gadgets' "More" was on the PC layout, and a community on the *Joined*
   list opens its page, as it did in OpenPNE 3, rather than its talk (the same settings page offers
   the talk). If your OpenPNE 3 site had its smartphone layout switched off (a free-area script
-  setting `disable_smt`, say) and phones should keep seeing the PC layout, choose `php artisan
-  openpne:surface-mode classic_only` instead: nothing Modern is shown and members cannot switch; the
+  setting `disable_smt`, say) and phones should keep seeing the PC layout, choose *Classic only* there
+  instead (`php artisan openpne:surface-mode classic_only`): nothing Modern is shown and members cannot switch; the
   community timeline posts the upgrade brought over are read and written on the group's talk screen,
   drawn in the OpenPNE 3 timeline box.
 - **Browser-tab icon** — none, as in OpenPNE 3. This version otherwise shows a generated icon

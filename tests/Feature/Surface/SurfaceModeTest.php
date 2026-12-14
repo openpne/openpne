@@ -91,6 +91,19 @@ class SurfaceModeTest extends TestCase
         $this->assertTrue(SurfaceResolver::classicAvailable());
     }
 
+    public function test_command_writes_a_row_even_for_the_mode_already_in_effect(): void
+    {
+        $this->partialMock(SnsSettingService::class, function ($mock): void {
+            $mock->shouldReceive('put')->once()->passthru();
+        });
+
+        $this->artisan('openpne:surface-mode', ['mode' => 'classic_default'])
+            ->expectsOutputToContain('Surface mode set to classic_default.')
+            ->assertSuccessful();
+
+        $this->assertDatabaseHas('sns_settings', ['key' => 'surface_mode', 'value' => 'classic_default']);
+    }
+
     public function test_command_rejects_an_invalid_mode_without_writing(): void
     {
         $this->artisan('openpne:surface-mode', ['mode' => 'bogus'])->assertFailed();

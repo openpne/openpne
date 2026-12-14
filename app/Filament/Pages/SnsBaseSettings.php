@@ -7,8 +7,10 @@ namespace App\Filament\Pages;
 use App\Services\SnsSettingService;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
+use App\Support\SurfaceMode;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -16,11 +18,15 @@ use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Locked;
 
 /**
  * A setting resolves to its install default only while no `sns_settings` row exists.
@@ -35,6 +41,14 @@ class SnsBaseSettings extends Page
      * @var array<string, mixed>|null
      */
     public ?array $data = [];
+
+    /** The surface_mode row as the switch dialog read it (null = no row); the switch writes only while it still holds. */
+    #[Locked]
+    public ?string $surfaceModeStored = null;
+
+    /** The effective mode the switch dialog showed, so a config change under an absent or unknown row is caught too. */
+    #[Locked]
+    public ?string $surfaceModeShown = null;
 
     public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
     {
@@ -70,7 +84,124 @@ class SnsBaseSettings extends Page
 
     public function content(Schema $schema): Schema
     {
-        return $schema->components([$this->getFormContentComponent()]);
+        return $schema->components([$this->getFormContentComponent(), $this->surfaceModeSection()]);
+    }
+
+    /** Apart from the form, so the base settings' Save never writes the surface mode. */
+    private function surfaceModeSection(): Section
+    {
+        return Section::make(SnsSettingKey::SurfaceMode->label())
+            ->key('surface_mode_section')
+            ->description(fn (): string => __($this->storedSurfaceMode()->label()))
+            ->schema([
+                Text::make(fn (): string => __($this->storedSurfaceMode()->description())),
+            ])
+            ->footer([$this->changeSurfaceModeAction()]);
+    }
+
+    private function changeSurfaceModeAction(): Action
+    {
+        return Action::make('changeSurfaceMode')
+            ->label(__('Change surface mode'))
+            ->modalHeading(__('Change surface mode'))
+            ->modalSubmitActionLabel(__('Switch'))
+            ->mountUsing(function (Schema $schema): void {
+                $mode = $this->readSurfaceMode();
+                $schema->fill(['surface_mode' => $mode->value]);
+            })
+            ->schema([
+                Text::make(fn (): string => __('Current: :mode', ['mode' => __($this->shownSurfaceMode()->label())])),
+                Radio::make('surface_mode')
+                    ->hiddenLabel()
+                    ->options(array_combine(
+                        array_map(static fn (SurfaceMode $mode): string => $mode->value, self::surfaceModeOrder()),
+                        array_map(static fn (SurfaceMode $mode): string => __($mode->label()), self::surfaceModeOrder()),
+                    ))
+                    ->descriptions(array_combine(
+                        array_map(static fn (SurfaceMode $mode): string => $mode->value, self::surfaceModeOrder()),
+                        array_map(static fn (SurfaceMode $mode): string => __($mode->description()), self::surfaceModeOrder()),
+                    ))
+                    ->live()
+                    ->required(),
+                Group::make([
+                    Text::make(__('If you switch:'))->weight('bold'),
+                    Group::make(fn (Get $get): array => array_map(
+                        static fn (string $note): Text => Text::make(__($note)),
+                        $this->chosenSurfaceMode($get('surface_mode'))?->switchNotes($this->shownSurfaceMode()) ?? [],
+                    ))->dense(),
+                ])->hidden(fn (Get $get): bool => $this->isUnchangedChoice($get('surface_mode'))),
+            ])
+            ->modalSubmitAction(fn (Action $action): Action => $action->disabled(
+                fn (): bool => $this->isUnchangedChoice($this->getMountedAction()?->getRawData()['surface_mode'] ?? null),
+            ))
+            ->action(function (array $data, Action $action): void {
+                $this->switchSurfaceMode($data['surface_mode'] ?? null, $action);
+            });
+    }
+
+    private function switchSurfaceMode(mixed $choice, Action $action): void
+    {
+        $mode = $this->chosenSurfaceMode($choice);
+        if ($mode === null || $this->surfaceModeShown === null || $mode->value === $this->surfaceModeShown) {
+            $action->halt();
+        }
+
+        $settings = app(SnsSettingService::class);
+        $now = SnsSettingKey::SurfaceMode->decode($settings->stored(SnsSettingKey::SurfaceMode));
+        $written = $now->value === $this->surfaceModeShown
+            && $settings->putIfUnchanged(SnsSettingKey::SurfaceMode, $this->surfaceModeStored, $mode);
+
+        if (! $written) {
+            $this->readSurfaceMode();
+            Notification::make()
+                ->warning()
+                ->title(__('The surface mode was changed elsewhere meanwhile. Check the current mode and choose again.'))
+                ->send();
+            $action->halt();
+        }
+
+        Notification::make()->success()->title(__('Surface mode switched'))->send();
+
+        // The sidebar shows or hides whole screens by mode, so the page is loaded again.
+        $this->redirect(static::getUrl());
+    }
+
+    /** Reads the row past every cache tier and remembers what the dialog shows. */
+    private function readSurfaceMode(): SurfaceMode
+    {
+        $this->surfaceModeStored = app(SnsSettingService::class)->stored(SnsSettingKey::SurfaceMode);
+        $mode = SnsSettingKey::SurfaceMode->decode($this->surfaceModeStored);
+        $this->surfaceModeShown = $mode->value;
+
+        return $mode;
+    }
+
+    private function storedSurfaceMode(): SurfaceMode
+    {
+        return SnsSettingKey::SurfaceMode->decode(app(SnsSettingService::class)->stored(SnsSettingKey::SurfaceMode));
+    }
+
+    private function shownSurfaceMode(): SurfaceMode
+    {
+        return SurfaceMode::tryFrom((string) $this->surfaceModeShown) ?? $this->storedSurfaceMode();
+    }
+
+    private function chosenSurfaceMode(mixed $choice): ?SurfaceMode
+    {
+        return is_string($choice) ? SurfaceMode::tryFrom($choice) : null;
+    }
+
+    private function isUnchangedChoice(mixed $choice): bool
+    {
+        $mode = $this->chosenSurfaceMode($choice);
+
+        return $mode === null || $mode === $this->shownSurfaceMode();
+    }
+
+    /** @return list<SurfaceMode> */
+    private static function surfaceModeOrder(): array
+    {
+        return [SurfaceMode::ClassicDefault, SurfaceMode::ModernDefault, SurfaceMode::ModernOnly, SurfaceMode::ClassicOnly];
     }
 
     public function getFormContentComponent(): Component

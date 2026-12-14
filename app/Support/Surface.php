@@ -22,8 +22,8 @@ enum Surface: string
     public function description(): string
     {
         return match ($this) {
-            self::Classic => 'Traditional design, suited to desktop.',
-            self::Modern => 'New mobile-first design.',
+            self::Classic => 'The traditional design.',
+            self::Modern => 'A new design whose layout adapts to the width of the screen.',
         };
     }
 

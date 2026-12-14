@@ -45,4 +45,79 @@ enum SurfaceMode: string
     {
         return $this->modernAvailable() && $this !== self::ClassicDefault ? Surface::Modern : Surface::Classic;
     }
+
+    /** Option label key for the admin surface mode picker, translated via __(). */
+    public function label(): string
+    {
+        return match ($this) {
+            self::ClassicDefault => 'Classic and Modern, Classic by default',
+            self::ModernDefault => 'Classic and Modern, Modern by default',
+            self::ModernOnly => 'Modern only',
+            self::ClassicOnly => 'Classic only',
+        };
+    }
+
+    /** Option description key for the admin surface mode picker, translated via __(). */
+    public function description(): string
+    {
+        return match ($this) {
+            self::ClassicDefault => 'Members can choose in their settings how the site looks on a computer. Visitors and members who have not chosen get Classic on a computer. Phones always get Modern.',
+            self::ModernDefault => 'Members can choose in their settings how the site looks on a computer. Visitors and members who have not chosen get Modern on a computer too. Phones always get Modern.',
+            self::ModernOnly => 'Everyone gets Modern on every device, and members cannot switch. The Appearance (Classic) screens are hidden.',
+            self::ClassicOnly => 'Everyone gets Classic, on a phone too, and members cannot switch. Pages only Modern has (What happened, the dashboard, chat conversations and others) are not shown, and devices can no longer be added to or removed from push notifications in the notification settings. The Login page settings and Landing page settings are hidden.',
+        };
+    }
+
+    /**
+     * What switching from $from to this mode does, as keys translated via __(), shown before the switch.
+     *
+     * @return list<string>
+     */
+    public function switchNotes(self $from): array
+    {
+        $notes = match (true) {
+            $from->coexists() && ! $this->coexists() => ['The look each member chose is kept, and applies again once both are shown.'],
+            ! $from->coexists() && $this->coexists() => ['The look each member chose before applies again.'],
+            $from->coexists() && $this->coexists() => ['Members who chose a look keep it. What visitors and members who have not chosen see on a computer changes; phones stay on Modern.'],
+            default => [],
+        };
+
+        if ($from->classicAvailable() && ! $this->classicAvailable()) {
+            $notes[] = 'The Classic settings (theme, gadgets, custom CSS, HTML insertion, banners, navigation) are kept and apply as before once Classic is shown again. The reply link settings under %Community% settings > %Topics% and events are hidden too.';
+        }
+        if ($from->modernAvailable() && ! $this->modernAvailable()) {
+            $notes[] = 'The login screen and landing page settings and the Modern logo under Branding settings are kept and apply as before once Modern is shown again. Devices can no longer be added to or removed from push notifications in the notification settings; devices already added keep receiving them. A saved link to a page only Modern has does not open while the site is Classic only.';
+        }
+
+        $notes[] = 'Pages already open take on the new surface mode when reloaded.';
+        $notes[] = 'You can switch back at any time.';
+
+        return $notes;
+    }
+
+    /**
+     * Read by the i18n:check gates: every string here reaches __() through a variable, so the code
+     * scanner never sees it.
+     *
+     * @return list<string>
+     */
+    public static function sourceStrings(): array
+    {
+        $strings = [];
+        foreach (self::cases() as $mode) {
+            $strings[] = $mode->label();
+            $strings[] = $mode->description();
+            foreach (self::cases() as $from) {
+                array_push($strings, ...$mode->switchNotes($from));
+            }
+        }
+
+        return array_values(array_unique($strings));
+    }
+
+    /** @return list<string> */
+    public static function coverageStrings(): array
+    {
+        return self::sourceStrings();
+    }
 }
