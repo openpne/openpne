@@ -61,7 +61,7 @@ class UploadFileController extends Controller
 
         try {
             $file = $images->compensating(function (callable $store) use ($request, $member): File {
-                // The row lock WithdrawMember::start takes: a withdrawal that commits first 404s here, one that waits finds the file in its purge.
+                // The lock WithdrawMember::deleteMemberRow takes: a row delete that commits first 404s here, one that waits leaves the file to its purge.
                 Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
                 $file = $store($request->file('file'), 'member', (int) $member->getKey());
                 DB::table('member_uploads')->insert(['file_id' => $file->getKey(), 'created_at' => now()]);
