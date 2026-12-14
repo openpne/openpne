@@ -76,7 +76,7 @@ class FriendReactorsTest extends TestCase
         $this->assertSame([], app(FriendReactors::class)($viewer, Diary::class, [(int) $diary->getKey()]));
     }
 
-    public function test_the_line_names_five_friends_once_each_oldest_first_and_nobody_else(): void
+    public function test_the_line_names_the_five_latest_friends_once_each_newest_first_and_nobody_else(): void
     {
         $viewer = Member::factory()->create();
         $diary = $this->diary();
@@ -86,13 +86,14 @@ class FriendReactorsTest extends TestCase
             $this->befriend($viewer, $friend);
             $this->react($diary, $friend);
         }
-        // A second emoji from the first friend is still one name, in that friend's first place.
+        // A second emoji from the first friend is still one name, placed by that friend's latest reaction.
         $this->react($diary, $friends[0], ReactionVocabulary::all()[1]);
 
         $line = app(FriendReactors::class)->of($viewer, $diary);
 
+        $expected = [$friends[0], $friends[5], $friends[4], $friends[3], $friends[2]];
         $this->assertSame(
-            $friends->take(FriendReactors::PER_ITEM)->map(fn (Member $friend): array => ['id' => $friend->getKey(), 'name' => $friend->name])->all(),
+            array_map(fn (Member $friend): array => ['id' => $friend->getKey(), 'name' => $friend->name], $expected),
             $line,
         );
     }
@@ -116,12 +117,12 @@ class FriendReactorsTest extends TestCase
         $page = HTMLDocument::createFromString((string) $this->actingAs($viewer)->get("/diary/{$diary->getKey()}")->assertOk()->getContent(), LIBXML_NOERROR);
 
         $line = $page->getElementById(ReactionResponse::anchor($diary))->querySelector('.reactionFriends');
-        $this->assertSame(str_replace(':names', 'Rin, Aoi', __(':names reacted')), trim($line->textContent));
+        $this->assertSame(str_replace(':names', 'Aoi, Rin', __(':names reacted')), trim($line->textContent));
         $links = [];
         foreach ($line->querySelectorAll('a') as $link) {
             $links[] = parse_url((string) $link->getAttribute('href'), PHP_URL_PATH);
         }
-        $this->assertSame(["/member/{$rin->getKey()}", "/member/{$aoi->getKey()}"], $links);
+        $this->assertSame(["/member/{$aoi->getKey()}", "/member/{$rin->getKey()}"], $links);
         $this->assertNull($page->getElementById(ReactionResponse::anchor($comment))->querySelector('.reactionFriends'));
     }
 

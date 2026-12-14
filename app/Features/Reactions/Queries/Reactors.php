@@ -52,11 +52,12 @@ class Reactors
     {
         return $reactable->reactions()
             ->where('emoji', $emoji)
-            // Ahead of the relation's own order, so the cap keeps the friends.
-            ->when($lens !== null, fn (Builder $query) => $query->reorder()
-                ->orderByRaw('case when exists (select 1 from friendships where friendships.member_id = ? and friendships.friend_id = reactions.member_id) then 0 else 1 end', [$lens])
-                ->orderBy('created_at')
-                ->orderBy('id'))
+            ->reorder()
+            // Friends first, so the cap keeps them.
+            ->when($lens !== null, fn (Builder $query) => $query
+                ->orderByRaw('case when exists (select 1 from friendships where friendships.member_id = ? and friendships.friend_id = reactions.member_id) then 0 else 1 end', [$lens]))
+            ->orderBy('created_at')
+            ->orderBy('id')
             ->with('member.avatar.file')
             ->limit(self::PER_EMOJI)
             ->get()
