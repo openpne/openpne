@@ -131,9 +131,10 @@ class ReactionNotificationTest extends TestCase
         $diary = $this->diary($author);
         $reactor = Member::factory()->create();
 
-        $this->react($reactor, $diary);
-        $this->actingAs($author)->post('/notifications/read-all');
+        // The second emoji sorts after the first on the unique index, so a lookup without the emoji reads the older id.
         $this->react($reactor, $diary, ReactionVocabulary::all()[1]);
+        $this->actingAs($author)->post('/notifications/read-all');
+        $this->react($reactor, $diary, ReactionVocabulary::LIKE);
 
         $this->assertNull($this->onlyRow($author)->read_at);
         $this->assertSame(DB::table('reactions')->max('id'), $this->onlyRow($author)->data['reaction_id']);
