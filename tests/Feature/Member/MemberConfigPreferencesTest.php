@@ -283,15 +283,15 @@ class MemberConfigPreferencesTest extends TestCase
         ]);
     }
 
-    public function test_choosing_the_other_surface_on_a_stale_picker_still_pins(): void
+    public function test_choosing_a_surface_other_than_the_shown_one_pins(): void
     {
-        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ModernDefault);
+        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ClassicDefault);
         $member = Member::factory()->create();
 
-        $this->actingAs($member)->post('/member/config/surface', ['preferred_surface' => 'classic', 'shown_surface' => 'modern']);
+        $this->actingAs($member)->post('/member/config/surface', ['preferred_surface' => 'modern', 'shown_surface' => 'classic']);
 
         $this->assertDatabaseHas('member_preferences', [
-            'member_id' => $member->id, 'key' => 'preferred_surface', 'value' => 'classic',
+            'member_id' => $member->id, 'key' => 'preferred_surface', 'value' => 'modern',
         ]);
     }
 
