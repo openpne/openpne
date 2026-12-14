@@ -15,8 +15,9 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Writes only over an absent or blank row: saving the Landing page settings page writes '' for an
- * untouched notice, and a completed site never reaches this. The smartphone home's boxes win over
- * the PC home's top ones, since phones are served Modern and those are what a phone member read.
+ * untouched notice, and a completed site never reaches this. The smartphone home's boxes, where
+ * chosen() takes them, win over the PC home's top ones: phones are served Modern, and those are
+ * what a phone member read.
  */
 final class HomeNoticeStamp
 {
