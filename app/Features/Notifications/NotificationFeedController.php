@@ -78,7 +78,7 @@ class NotificationFeedController extends Controller
 
     public function readAll(Request $request): RedirectResponse
     {
-        // InnoDB picks this single statement as the victim when a reaction row is replaced under it
+        // InnoDB can roll this statement back when a reaction row is replaced under it
         // (docs/internals/notifications.md, "Reaction rows").
         retry(3, fn () => VisibleNotifications::apply($this->viewer()->unreadNotifications())->update(['read_at' => now()]),
             when: fn (Throwable $e): bool => $this->causedByConcurrencyError($e));
