@@ -37,8 +37,10 @@ use App\Support\Feature;
 use App\Support\Visibility;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -121,6 +123,47 @@ class ReactionNotificationTest extends TestCase
         $this->assertNotSame($before->getKey(), $after->getKey(), 'an open of the old row must not spend the new one');
         $this->assertNull($after->read_at);
         $this->assertSame($second->getKey(), $after->data['reactor_id']);
+    }
+
+    public function test_a_second_emoji_from_the_same_member_brings_the_row_back_unread(): void
+    {
+        $author = Member::factory()->create();
+        $diary = $this->diary($author);
+        $reactor = Member::factory()->create();
+
+        $this->react($reactor, $diary);
+        $this->actingAs($author)->post('/notifications/read-all');
+        $this->react($reactor, $diary, ReactionVocabulary::all()[1]);
+
+        $this->assertNull($this->onlyRow($author)->read_at);
+        $this->assertSame(DB::table('reactions')->max('id'), $this->onlyRow($author)->data['reaction_id']);
+    }
+
+    public function test_a_queued_delivery_for_a_withdrawn_recipient_is_dropped_not_failed(): void
+    {
+        $author = Member::factory()->create();
+        $job = new SendQueuedNotifications($author, new DiaryReactedNotification(1, 'diary', 1, 2), [ReactionNotificationChannel::class]);
+
+        $this->assertTrue($job->deleteWhenMissingModels);
+    }
+
+    /** InnoDB picks read-all as the deadlock victim against a delivery replacing a row on the same unique index. */
+    public function test_read_all_retries_a_deadlock(): void
+    {
+        $author = Member::factory()->create();
+        $this->react(Member::factory()->create(), $this->diary($author));
+        $thrown = false;
+        DB::beforeExecuting(function (string $sql) use (&$thrown): void {
+            if (! $thrown && str_starts_with($sql, 'update "notifications"')) {
+                $thrown = true;
+                throw new QueryException('sqlite', $sql, [], new \PDOException('Deadlock found when trying to get lock; try restarting transaction'));
+            }
+        });
+
+        $this->actingAs($author)->post('/notifications/read-all')->assertRedirect();
+
+        $this->assertTrue($thrown);
+        $this->assertNotNull($this->onlyRow($author)->read_at);
     }
 
     public function test_a_reaction_after_the_row_was_read_brings_it_back_unread(): void
@@ -476,9 +519,11 @@ class ReactionNotificationTest extends TestCase
                 ->where($actorName === null ? 'feed.data.0.actor' : 'feed.data.0.actor.name', $actorName)
                 ->etc());
 
-        $center = $this->actingAs($recipient)->getJson('/notifications/center');
-        $center->assertOk();
-        $this->assertStringContainsString(e($label()), $center->getContent());
+        config()->set('openpne.surface_mode', 'classic_default');
+        $center = $this->actingAs($recipient)->get('/notifications/center')->assertOk()->getContent();
+        $this->assertStringContainsString(e($label()), $center);
+        $this->assertStringContainsString('alt="'.e($actorName ?? '').'"', $center);
+        $this->assertStringContainsString(e($label()), $this->actingAs($recipient)->get('/notifications')->assertOk()->getContent());
     }
 
     private function actingOnModern(Member $viewer): static
