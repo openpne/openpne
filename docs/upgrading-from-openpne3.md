@@ -635,6 +635,9 @@ the login message. Then migrate the data people will actually keep using:
    case — the editor re-renders each one as you save it, so a fix that no longer works is refused
    rather than carried into a live site. The login message and an edited home notice are two more:
    the upgrade leaves the first empty and copies the second again from the OpenPNE 3 boxes.
+   A `W-SETTING-IGNORED-BY-PLUGIN` line in this run's report is settled here too: if
+   `opTimelinePlugin` is no longer in OpenPNE 3's `plugins/` directory, members could not post
+   there, so switch posting off under *Settings → Timeline settings*.
 7. Point traffic at OpenPNE 4. A site that was under a path moves to a host name of its own and
    redirects the old address ([installing.md](installing.md#moving-from-an-address-under-a-path)).
 

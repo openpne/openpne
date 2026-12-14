@@ -194,17 +194,29 @@ class UncopiedSettingsNoticeRunnerTest extends TestCase
         $this->assertSame($copied, DB::table('sns_settings')->where('key', 'timeline_posting_enabled')->value('value'));
     }
 
+    /** @return array<string, array{?int, string, string}> */
+    public static function emptyPostingRows(): array
+    {
+        return [
+            'an enabled row' => [1, "WARN W-SETTING-IGNORED-BY-PLUGIN: sns_config `IS_ALLOW_POST_ACTIVITY` = '' is not copied: the `plugin` table shows opTimelinePlugin enabled", 'W-SETTING-PLUGIN-UNRECORDED'],
+            'no row' => [null, "WARN W-SETTING-PLUGIN-UNRECORDED: sns_config `IS_ALLOW_POST_ACTIVITY` = '' is copied", 'W-SETTING-IGNORED-BY-PLUGIN'],
+        ];
+    }
+
     /** Both names in other letter cases: the filter and this query must compare them the same way. */
-    public function test_an_empty_posting_switch_reads_as_off_and_is_reported_in_a_dry_run(): void
+    #[DataProvider('emptyPostingRows')]
+    public function test_an_empty_posting_switch_reads_as_off_and_is_reported_in_a_dry_run(?int $pluginEnabled, string $reported, string $other): void
     {
         DB::table('sns_config')->insert(['name' => 'IS_ALLOW_POST_ACTIVITY', 'value' => '']);
-        $this->seedTimelinePlugin('OPTIMELINEPLUGIN', 1);
+        if ($pluginEnabled !== null) {
+            $this->seedTimelinePlugin('OPTIMELINEPLUGIN', $pluginEnabled);
+        }
 
         [$ok, $output] = $this->upgrade([new SnsSettingUpgrade]);
 
         $this->assertTrue($ok);
-        $this->assertStringContainsString("WARN W-SETTING-IGNORED-BY-PLUGIN: sns_config `IS_ALLOW_POST_ACTIVITY` = '' is not copied: the `plugin` table shows opTimelinePlugin enabled", $output);
-        $this->assertStringNotContainsString('W-SETTING-PLUGIN-UNRECORDED', $output);
+        $this->assertStringContainsString($reported, $output);
+        $this->assertStringNotContainsString($other, $output);
     }
 
     /** @return array<string, array{?string, ?int, string}> */
@@ -233,6 +245,9 @@ class UncopiedSettingsNoticeRunnerTest extends TestCase
         $this->assertTrue($ok);
         $this->assertStringNotContainsString('W-SETTING-IGNORED-BY-PLUGIN', $output);
         $this->assertStringNotContainsString('W-SETTING-PLUGIN-UNRECORDED', $output);
+        if ($value === null) {
+            $this->assertStringContainsString('WARN W-SETTING-NULL: sns_config `is_allow_post_activity` is NULL', $output);
+        }
     }
 
     public function test_the_posting_switch_follows_a_prefixed_plugin_table_in_a_real_run(): void
