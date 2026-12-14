@@ -210,8 +210,10 @@ data the upgrade does not recognise, not carried.
 | `W-ADMIN-USER-NOT-COPIED` | OpenPNE 3's administrator accounts (`admin_user`). None is copied: an administrator in OpenPNE 4 is a member holding the role, which [stage 4](#4-run-the-upgrade) gives after the run. |
 | `W-MEMBER-EMAIL-NON-ASCII` | Members whose email has a character outside printable ASCII: a non-ASCII letter, a control character or a space inside it. A browser's email field refuses a non-ASCII local part and may send a non-ASCII domain as punycode, so such a member may not sign in or reset the password from a browser; OpenPNE 4 takes only ASCII addresses when one is entered, and on MySQL the stored address may hold an ASCII one it compares equal to ([identifiers](internals/text-comparison.md#identifiers)). The value migrates as it is: replace it in `members.email` with an ASCII address the member reads. |
 | `W-MEMBER-NO-EMAIL` | Members the upgrade carries whose PC and mobile addresses are both missing or blank (one who signed up through OpenID, say). They migrate with no email, so they can neither sign in nor reset the password: set an address the member reads in `members.email`. |
-| `W-HOME-NOTICE-NOT-COPIED` | Information boxes on the home that the Modern home notice does not carry: one in the side, center or bottom area, or in an area the home layout does not show (the line says which). Classic shows them as it did; write what Modern members should see on the Landing page settings page. |
-| `W-HOME-NOTICE-TOO-LARGE` | The home's top information boxes are longer than the Modern home notice holds, so nothing was copied; write a shorter notice on the Landing page settings page. |
+| `W-HOME-NOTICE-NOT-COPIED` | Information boxes on the home that the Modern home notice does not carry: one in the side, center or bottom area, in an area the home layout does not show, or on the smartphone home (`smartphoneContents`) when no free area there has text (the line says which). Classic shows them as it did; write what Modern members should see on the Landing page settings page. |
+| `W-HOME-NOTICE-TOO-LARGE` | The boxes the Modern home notice is copied from (the line says which) are longer than it holds, so nothing was copied; write a shorter notice on the Landing page settings page. |
+| `W-HOME-NOTICE-FROM-SMARTPHONE` | The Modern home notice was copied from the smartphone home's free areas and information boxes, what phones showed in OpenPNE 3, not from the information boxes at the top of the PC home (the line names both). Classic still shows the PC ones; add to the notice on the Landing page settings page anything from them that Modern members should read. |
+| `W-HOME-NOTICE-MARKUP-DROPPED` | Reported while the Modern home notice is blank, whether or not one is copied: smartphone home boxes holding markup Markdown cannot express (the line lists it for each box), which a copied box loses and a box that converts to nothing (a script alone, say) loses whole. OpenPNE 4 keeps no copy of their HTML, so check the notice on the Landing page settings page. |
 | `W-THEME-UNKNOWN-PACKAGE` / `W-THEME-MISSING-PACKAGE` | The skin OpenPNE 3 showed cannot be reproduced yet: the site wore the first package on its disk (which the run cannot see), or `Theme_used` names a package not under `public/opSkinThemePlugin`. The default skin shows until the package is copied in and chosen (see [Bringing an OpenPNE 3 theme](#bringing-an-openpne-3-theme)). |
 
 The mail-template warnings say which kind each one is, because it changes what happens after the
@@ -401,9 +403,11 @@ change from a problem when you go through it.
   after the cutover: `php artisan openpne:surface-mode modern_only`. A phone browser gets the Modern
   surface regardless, as OpenPNE 3's phone layout was its own, which is why the cutover below starts
   with the Modern branding. There, the home is the "What's new" lists, the page nearest the OpenPNE
-  3 home (the Landing page settings page offers the daily issue instead), with the information
-  boxes OpenPNE 3 showed at the top of its home copied once into a notice above the lists — from
-  then on the two are separate, and the Modern one is edited on that same settings page; the joined
+  3 home (the Landing page settings page offers the daily issue instead), with a notice above the
+  lists copied once from OpenPNE 3: the free areas of its smartphone home, with the information boxes
+  among them, or where no free area there has text, the information boxes at the top of its PC home
+  — from then on the notice is edited on that same settings page; the smartphone layout's other free
+  areas (login page, footer, profile, community) are not carried; the joined
   communities' topics and events are the two tabs after *Joined* and *All* under the communities
   entry, as the recent-list gadgets' "More" was on the PC layout, and a community on the *Joined*
   list opens its page, as it did in OpenPNE 3, rather than its talk (the same settings page offers
@@ -472,14 +476,16 @@ change from a problem when you go through it.
   upgrade writes a Markdown version of each. Text, links, images, lists, headings and tables carry over;
   scripts, frames, forms, `<style>`, colours and `id` / `class` attributes do not, and `pc_html_head` is
   not shown at all. `php artisan openpne:convert-operator-html --dry-run` lists what each value loses,
-  and the admin pages keep the original HTML to read. A host that accepts administrators running
-  script on members' pages can set `OPENPNE_OPERATOR_RAW_HTML=true` to print the HTML as stored. If
-  that HTML calls `$`, also set `OPENPNE_OPERATOR_JQUERY=true`: Classic then loads jQuery 3 ahead of
-  `pc_html_head`, where OpenPNE 3 loaded 1.7.1. Code that used APIs jQuery 1.9 or 3.0 removed
-  (`.live()`, `$.browser`, `.size()`), or OpenPNE 3's other scripts and jQuery plugins, still needs
-  changing. To find what a stopped script uses, load the development build of jQuery Migrate 3.x
-  (`jquery-migrate.js`, not `.min.js`) in `pc_html_head` for a while: it logs each removed or changed
-  API it meets as a `JQMIGRATE` warning in the browser console, though not those removed in 1.9.
+  and the admin pages keep the original HTML to read; for the smartphone home's boxes, copied only
+  into the home notice, the run's `W-HOME-NOTICE-MARKUP-DROPPED` lists what they lose. A host that
+  accepts administrators running script on members' pages can set `OPENPNE_OPERATOR_RAW_HTML=true`
+  to print the HTML as stored. If that HTML calls `$`, also set `OPENPNE_OPERATOR_JQUERY=true`:
+  Classic then loads jQuery 3 ahead of `pc_html_head`, where OpenPNE 3 loaded 1.7.1. Code that used
+  APIs jQuery 1.9 or 3.0 removed (`.live()`, `$.browser`, `.size()`), or OpenPNE 3's other scripts
+  and jQuery plugins, still needs changing. To find what a stopped script uses, load the development
+  build of jQuery Migrate 3.x (`jquery-migrate.js`, not `.min.js`) in `pc_html_head` for a while: it
+  logs each removed or changed API it meets as a `JQMIGRATE` warning in the browser console, though
+  not those removed in 1.9.
 - **Profile page audience** — OpenPNE 3's two layers both carry over: the site setting
   (`is_allow_config_public_flag_profile_page`) becomes *Settings → Member privacy settings*, and each
   member's own choice stays on their account, applying whenever the site setting lets members choose.
@@ -596,8 +602,9 @@ Rehearse until the dry run holds no surprises and verification passes. Set what 
 see, since they get the Modern surface and none of the Classic-only customisations (custom CSS and
 HTML, gadgets, navigation, banners, the theme and its logo): the brand color and logo under
 *Branding settings*, the login message under *Login page settings*, and the home notice under
-*Landing page settings*, which the upgrade copied once from the information boxes at the top of the
-OpenPNE 3 home (not needed on a `classic_only` site, where phones get the PC layout).
+*Landing page settings*, which the upgrade copied once from the OpenPNE 3 smartphone home's boxes or
+else the information boxes at the top of its PC home (not needed on a `classic_only` site, where
+phones get the PC layout).
 While a site serves both surfaces, the login message is separate from the login page's Free Area
 gadget under *Appearance (Classic) → Gadgets*, as the home notice is from the home's gadgets: edit
 the other each time you change one. Links added to the Classic navigation have no Modern
@@ -619,7 +626,7 @@ the login message. Then migrate the data people will actually keep using:
    a different dump into a different database, so none of it is here. Mail templates are the usual
    case — the editor re-renders each one as you save it, so a fix that no longer works is refused
    rather than carried into a live site. The login message and an edited home notice are two more:
-   the upgrade leaves the first empty and copies the second again from the information boxes.
+   the upgrade leaves the first empty and copies the second again from the OpenPNE 3 boxes.
 7. Point traffic at OpenPNE 4. A site that was under a path moves to a host name of its own and
    redirects the old address ([installing.md](installing.md#moving-from-an-address-under-a-path)).
 

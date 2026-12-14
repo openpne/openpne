@@ -54,6 +54,8 @@ class WarningTest extends TestCase
             ['W-REGISTRATION-UNREADABLE', 'review'],
             ['W-HOME-NOTICE-NOT-COPIED', 'review'],
             ['W-HOME-NOTICE-TOO-LARGE', 'review'],
+            ['W-HOME-NOTICE-FROM-SMARTPHONE', 'review'],
+            ['W-HOME-NOTICE-MARKUP-DROPPED', 'review'],
         ];
     }
 

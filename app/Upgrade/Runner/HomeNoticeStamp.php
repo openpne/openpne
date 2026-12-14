@@ -6,14 +6,17 @@ namespace App\Upgrade\Runner;
 
 use App\Services\GadgetService;
 use App\Services\SnsSettingService;
+use App\Support\ConvertedOperatorHtml;
 use App\Support\OperatorContentConversion;
 use App\Support\OperatorHtmlMarkdown;
 use App\Support\SnsSettingKey;
+use App\Upgrade\InsertSelectCompiler;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Writes only over an absent or blank row: saving the Landing page settings page writes '' for an
- * untouched notice, and a completed site never reaches this.
+ * untouched notice, and a completed site never reaches this. The smartphone home's boxes win over
+ * the PC home's top ones, since phones are served Modern and those are what a phone member read.
  */
 final class HomeNoticeStamp
 {
@@ -21,17 +24,37 @@ final class HomeNoticeStamp
 
     public const W_TOO_LARGE = 'W-HOME-NOTICE-TOO-LARGE';
 
+    public const W_FROM_SMARTPHONE = 'W-HOME-NOTICE-FROM-SMARTPHONE';
+
+    public const W_MARKUP_DROPPED = 'W-HOME-NOTICE-MARKUP-DROPPED';
+
     private const GADGET = 'informationBox';
 
     private const ZONE = 'top';
 
-    public function plan(RunReport $report): void
+    private const SMARTPHONE_TYPE = 'smartphoneContents';
+
+    private const SMARTPHONE_GADGETS = ['freeArea', 'informationBox'];
+
+    private const SMARTPHONE_TRIGGER = 'freeArea';
+
+    public function plan(string $sourcePrefix, ?string $sourceDatabase, RunReport $report): void
     {
-        $report->line('PLAN would copy the home\'s top information boxes into home_notice if it is blank (the Modern home shows it on top).');
+        $phone = self::chosen($this->smartphoneBoxes($sourcePrefix, $sourceDatabase));
+        if ($phone === []) {
+            $report->line('PLAN would copy the home\'s top information boxes into home_notice if it is blank (the Modern home shows it on top).');
+
+            return;
+        }
+
+        $bytes = strlen(self::phoneNotice($phone));
+        $report->line($bytes > SnsSettingKey::HomeNotice->maxBytes()
+            ? 'PLAN would copy nothing into home_notice: the smartphone home\'s boxes ('.self::names($phone).") come to {$bytes} bytes as Markdown, over the home notice's ".SnsSettingKey::HomeNotice->maxBytes().'.'
+            : 'PLAN would copy the smartphone home\'s boxes ('.self::names($phone).') into home_notice if it is blank (the Modern home shows it on top), not the home\'s top information boxes.');
     }
 
     /** @param list<string> $targetTables this run's step target tables */
-    public function run(array $targetTables, RunReport $report): void
+    public function run(array $targetTables, string $sourcePrefix, ?string $sourceDatabase, RunReport $report): void
     {
         if (! in_array('gadget_configs', $targetTables, true)) {
             return;
@@ -40,7 +63,8 @@ final class HomeNoticeStamp
         app(SnsSettingService::class)->clearCache();
         $shown = app(GadgetService::class)->activeZones('home');
 
-        $copied = [];
+        $top = [];
+        $topIds = [];
         $left = [];
         foreach ($this->boxes() as $box) {
             $markdown = trim(OperatorHtmlMarkdown::convert((string) $box->value)->markdown);
@@ -48,9 +72,18 @@ final class HomeNoticeStamp
                 continue;
             }
             if ($box->zone === self::ZONE && in_array(self::ZONE, $shown, true)) {
-                $copied[] = $markdown;
+                $top[] = $markdown;
+                $topIds[(int) $box->id] = true;
             } else {
                 $left[] = "#{$box->id} {$box->zone}".(in_array($box->zone, $shown, true) ? '' : ', which the home layout does not show');
+            }
+        }
+
+        $boxes = $this->smartphoneBoxes($sourcePrefix, $sourceDatabase);
+        $phone = self::chosen($boxes);
+        if ($phone === []) {
+            foreach (self::kept($boxes) as $box) {
+                $left[] = "#{$box['id']} ".self::SMARTPHONE_TYPE;
             }
         }
 
@@ -62,21 +95,32 @@ final class HomeNoticeStamp
             ));
         }
 
-        if ($copied === []) {
-            return;
-        }
-
         $key = SnsSettingKey::HomeNotice->value;
         $current = DB::table('sns_settings')->where('key', $key)->value('value');
         if ($current !== null && trim($current) !== '') {
             return;
         }
 
-        $notice = implode("\n\n", $copied);
+        // Whether or not a notice is written: OpenPNE 4 keeps no other copy of a phone box's HTML.
+        $lossy = array_values(array_filter($boxes, static fn (array $box): bool => $box['converted']->isLossy()));
+        if ($lossy !== []) {
+            $report->warning(new Warning(
+                self::W_MARKUP_DROPPED,
+                count($lossy).' smartphone home box(es) hold markup the Modern home notice cannot carry: '.implode('; ', array_map(self::losses(...), $lossy)).'.',
+                count($lossy),
+            ));
+        }
+
+        $notice = $phone !== [] ? self::phoneNotice($phone) : implode("\n\n", $top);
+        if ($notice === '') {
+            return;
+        }
+
+        $origin = $phone !== [] ? 'The smartphone home\'s boxes' : 'The home\'s top information boxes';
         if (strlen($notice) > SnsSettingKey::HomeNotice->maxBytes()) {
             $report->warning(new Warning(
                 self::W_TOO_LARGE,
-                'The home\'s top information boxes come to '.strlen($notice).' bytes as Markdown, over the home notice\'s '.SnsSettingKey::HomeNotice->maxBytes().'; not copied.',
+                $origin.' come to '.strlen($notice).' bytes as Markdown, over the home notice\'s '.SnsSettingKey::HomeNotice->maxBytes().'; not copied.',
             ));
 
             return;
@@ -88,9 +132,21 @@ final class HomeNoticeStamp
 
         app(SnsSettingService::class)->clearCache();
 
-        if ($written > 0) {
-            $report->nextStep('The home\'s top information boxes were copied to the Modern home notice; from now on the two are separate, and the Modern one is edited on the Landing page settings page.');
+        if ($written === 0) {
+            return;
         }
+
+        if ($phone !== [] && $topIds !== []) {
+            $report->warning(new Warning(
+                self::W_FROM_SMARTPHONE,
+                'The Modern home notice was copied from the smartphone home ('.self::names($phone).'), not from the '.count($topIds).' information box(es) at the top of the home (#'.implode(', #', array_keys($topIds)).'), which Classic still shows.',
+                count($topIds),
+            ));
+        }
+
+        $report->nextStep($phone !== []
+            ? 'The smartphone home\'s boxes were copied to the Modern home notice, which is edited on the Landing page settings page.'
+            : 'The home\'s top information boxes were copied to the Modern home notice; from now on the two are separate, and the Modern one is edited on the Landing page settings page.');
     }
 
     /** @return list<object{id: int, zone: string, value: string|null}> by `sort_order` as Classic draws them, with `id` settling ties Classic leaves to the database */
@@ -107,5 +163,90 @@ final class HomeNoticeStamp
             ->orderBy('gadgets.id')
             ->get(['gadgets.id', 'gadgets.zone', 'gadget_configs.value'])
             ->all();
+    }
+
+    /**
+     * Read from the source, since the walk drops every smartphone gadget, in the order OpenPNE 3 drew
+     * them (`sort_order`, a NULL first as MySQL sorts it); of a config name's rows the highest `id` is
+     * read, where OpenPNE 3 took the last its unordered scan returned.
+     *
+     * @return list<array{id: int, name: string, markdown: string, converted: ConvertedOperatorHtml}> `markdown` is '' for a box that converts to nothing
+     */
+    private function smartphoneBoxes(string $sourcePrefix, ?string $sourceDatabase): array
+    {
+        $gadget = InsertSelectCompiler::qualify($sourceDatabase, $sourcePrefix, 'gadget');
+        $config = InsertSelectCompiler::qualify($sourceDatabase, $sourcePrefix, 'gadget_config');
+        $last = static fn (string $name): string => "(select c.`value` from {$config} c where c.`gadget_id` = g.`id` and c.`name` = '{$name}' order by c.`id` desc limit 1)";
+
+        $rows = DB::select(
+            'select g.`id`, g.`name`, '.$last('value').' as `value`, '.$last('title')." as `title` from {$gadget} g"
+            .' where g.`type` = ? and g.`name` in (?, ?) order by g.`sort_order`, g.`id`',
+            [self::SMARTPHONE_TYPE, ...self::SMARTPHONE_GADGETS],
+        );
+
+        $boxes = [];
+        foreach ($rows as $row) {
+            $converted = OperatorHtmlMarkdown::convert((string) $row->value);
+            $markdown = trim($converted->markdown);
+
+            // OpenPNE 3 printed a truthy title escaped, as the box's h3.
+            $title = $row->name === 'freeArea' ? $row->title : null;
+            if ($markdown !== '' && $title !== null && $title !== '0' && trim($title) !== '') {
+                $markdown = trim(OperatorHtmlMarkdown::convert('<h3>'.htmlspecialchars($title, ENT_QUOTES | ENT_HTML5, 'UTF-8').'</h3>')->markdown)."\n\n".$markdown;
+            }
+
+            $boxes[] = ['id' => (int) $row->id, 'name' => (string) $row->name, 'markdown' => $markdown, 'converted' => $converted];
+        }
+
+        return $boxes;
+    }
+
+    /**
+     * Every phone box with text once a free area has some, else none: an information box alone leaves
+     * the notice to the PC home's top.
+     *
+     * @param  list<array{id: int, name: string, markdown: string, converted: ConvertedOperatorHtml}>  $boxes
+     * @return list<array{id: int, name: string, markdown: string, converted: ConvertedOperatorHtml}>
+     */
+    private static function chosen(array $boxes): array
+    {
+        $kept = self::kept($boxes);
+
+        return in_array(self::SMARTPHONE_TRIGGER, array_column($kept, 'name'), true) ? $kept : [];
+    }
+
+    /** @param list<array{markdown: string}> $phone */
+    private static function phoneNotice(array $phone): string
+    {
+        // OpenPNE 3 framed each phone box apart, and a title's heading would otherwise run on into the next box.
+        return implode("\n\n---\n\n", array_column($phone, 'markdown'));
+    }
+
+    /**
+     * @param  list<array{id: int, name: string, markdown: string, converted: ConvertedOperatorHtml}>  $boxes
+     * @return list<array{id: int, name: string, markdown: string, converted: ConvertedOperatorHtml}>
+     */
+    private static function kept(array $boxes): array
+    {
+        return array_values(array_filter($boxes, static fn (array $box): bool => $box['markdown'] !== ''));
+    }
+
+    /** @param list<array{id: int, name: string}> $boxes */
+    private static function names(array $boxes): string
+    {
+        return implode(', ', array_map(static fn (array $box): string => "#{$box['id']} {$box['name']}", $boxes));
+    }
+
+    /** @param array{id: int, name: string, converted: ConvertedOperatorHtml} $box */
+    private static function losses(array $box): string
+    {
+        $parts = [];
+        foreach (['removed' => $box['converted']->droppedElements, 'attributes dropped' => $box['converted']->droppedAttributes] as $label => $counts) {
+            if ($counts !== []) {
+                $parts[] = "{$label}: ".implode(', ', array_map(static fn (string $name, int $count): string => "{$name} x{$count}", array_keys($counts), $counts));
+            }
+        }
+
+        return "#{$box['id']} {$box['name']} (".implode('; ', $parts).')';
     }
 }

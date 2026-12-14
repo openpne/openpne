@@ -54,7 +54,7 @@ class GadgetUpgrade extends UpgradeStep
     public function gaps(): array
     {
         return [
-            'type (mobile* / smartphone* / dailyNews* rows)' => 'Out of scope: only the PC contexts ('.implode(', ', GadgetLayout::contexts()).') are ported. The filter drops the mobile, smartphone, and daily-news gadget types.',
+            'type (mobile* / smartphone* / dailyNews* rows)' => 'Out of scope: only the PC contexts ('.implode(', ', GadgetLayout::contexts()).') are ported. The filter drops the mobile, smartphone, and daily-news gadget types; HomeNoticeStamp reads the smartphone home\'s free areas and information boxes from the source for the Modern home notice.',
         ];
     }
 
