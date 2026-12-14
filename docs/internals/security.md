@@ -591,9 +591,9 @@ over a member account (see "Removal alone opens no account to the panel" under
 `OPENPNE_OPERATOR_RAW_HTML=true` switches all four to raw HTML, printed as stored, and brings back
 the `<head>` insert (`pc_html_head`), which has no Markdown form. It is an environment setting
 because it is the host's decision: whoever sets it accepts that an administrator of that site can do
-anything a page script can. Nothing in the admin panel changes it. `OPENPNE_OPERATOR_JQUERY` adds the
-jQuery that OpenPNE 3 loaded on every page, ahead of the `<head>` insert, and does nothing without raw
-mode; the version is a pinned 3.x npm dependency, emitted as a hashed file under `public/build/assets/`.
+anything a page script can. Nothing in the admin panel changes it. `OPENPNE_OPERATOR_JQUERY` loads
+jQuery 3 ahead of the `<head>` insert, for administrator scripts written when OpenPNE 3 loaded jQuery
+(1.7.1) on every page; without raw mode it does nothing.
 
 [`OperatorContent`](../../app/Support/OperatorContent.php) reads the switch, and the helpers and
 gadget views print what its `render()` returns (`OperatorContentSinkTest`); the `<head>` insert,

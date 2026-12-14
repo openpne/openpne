@@ -7,7 +7,7 @@ use Illuminate\Foundation\ViteException;
 use Illuminate\Support\Facades\Vite as ViteFacade;
 use Illuminate\Support\HtmlString;
 
-/** `withoutVite()` keeps the real `asset()`, which reads the build's manifest that a test run may not have. */
+/** `withoutVite()` stubs `asset()` to an empty string, which hides the URL and never throws. */
 trait FakesViteAsset
 {
     private function fakeViteAsset(bool $missing = false): void

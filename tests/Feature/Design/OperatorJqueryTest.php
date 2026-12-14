@@ -7,8 +7,8 @@ namespace Tests\Feature\Design;
 use App\Models\Member;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Foundation\ViteException;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Log;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\FakesViteAsset;
 use Tests\TestCase;
@@ -59,14 +59,16 @@ class OperatorJqueryTest extends TestCase
         $this->assertLessThan(strpos($html, 'window.opHead'), strpos($html, self::TAG));
     }
 
-    public function test_a_build_without_the_file_prints_nothing_and_the_page_renders(): void
+    public function test_a_missing_manifest_entry_prints_nothing_and_the_page_renders(): void
     {
         config(['openpne.security.operator_raw_html' => true, 'openpne.security.operator_jquery' => true]);
         $this->fakeViteAsset(missing: true);
         Exceptions::fake();
+        Log::spy();
 
         $this->get('/login')->assertOk()->assertDontSee('jquery.min', false);
-        Exceptions::assertReported(ViteException::class);
+        Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message): bool => str_contains($message, 'OPENPNE_OPERATOR_JQUERY'));
+        Exceptions::assertNothingReported();
     }
 
     public function test_the_classic_error_page_loads_it_too(): void

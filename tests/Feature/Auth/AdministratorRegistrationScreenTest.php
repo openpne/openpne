@@ -123,6 +123,7 @@ class AdministratorRegistrationScreenTest extends TestCase
         foreach ([LayoutHook::ModernHead, LayoutHook::ModernBodyEnd, LayoutHook::ModernAuthStart, LayoutHook::ModernAuthEnd] as $hook) {
             $this->assertStringContainsString('hook-'.$hook->value.'.js', $plain, $hook->value);
         }
+        $this->assertStringNotContainsString('jquery/dist/jquery.min.js', $plain);
         $this->assertSame([self::MARK], $this->foreignHosts($plain));
 
         $this->invite('admin@example.com');

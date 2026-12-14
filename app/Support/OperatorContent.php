@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support;
 
 use Illuminate\Foundation\ViteException;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Vite;
 
 /**
@@ -18,7 +19,7 @@ final class OperatorContent
         return (bool) config('openpne.security.operator_raw_html');
     }
 
-    /** Prints only while rawHtml() and the host's opt-in are both on. A build without the file is reported and prints nothing, so the page still renders. */
+    /** A missing manifest or manifest entry logs a one-line warning, without the trace a report would write on every page view, and prints nothing. */
     public static function jqueryScript(): string
     {
         if (! self::rawHtml() || ! config('openpne.security.operator_jquery') || ShellInsertions::withheld()) {
@@ -28,7 +29,7 @@ final class OperatorContent
         try {
             return '<script src="'.e(Vite::asset('node_modules/jquery/dist/jquery.min.js')).'"></script>';
         } catch (ViteException $e) {
-            report($e);
+            Log::warning('OPENPNE_OPERATOR_JQUERY is on but the build has no jQuery: '.$e->getMessage());
 
             return '';
         }
