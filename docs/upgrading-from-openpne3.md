@@ -473,9 +473,13 @@ change from a problem when you go through it.
   scripts, frames, forms, `<style>`, colours and `id` / `class` attributes do not, and `pc_html_head` is
   not shown at all. `php artisan openpne:convert-operator-html --dry-run` lists what each value loses,
   and the admin pages keep the original HTML to read. A host that accepts administrators running
-  script on members' pages can set `OPENPNE_OPERATOR_RAW_HTML=true` to print the HTML as stored; the
-  Classic surface does not load OpenPNE 3's bundled jQuery, so HTML that calls `$` must then load its
-  own copy in `pc_html_head`.
+  script on members' pages can set `OPENPNE_OPERATOR_RAW_HTML=true` to print the HTML as stored. If
+  that HTML calls `$`, also set `OPENPNE_OPERATOR_JQUERY=true`: Classic then loads jQuery 3 ahead of
+  `pc_html_head`, where OpenPNE 3 loaded 1.7.1. Code that used APIs jQuery 1.9 or 3.0 removed
+  (`.live()`, `$.browser`, `.size()`), or OpenPNE 3's other scripts and jQuery plugins, still needs
+  changing. To find what a stopped script uses, load the development build of jQuery Migrate 3.x
+  (`jquery-migrate.js`, not `.min.js`) in `pc_html_head` for a while: it logs each removed or changed
+  API it meets as a `JQMIGRATE` warning in the browser console, though not those removed in 1.9.
 - **Profile page audience** — OpenPNE 3's two layers both carry over: the site setting
   (`is_allow_config_public_flag_profile_page`) becomes *Settings → Member privacy settings*, and each
   member's own choice stays on their account, applying whenever the site setting lets members choose.

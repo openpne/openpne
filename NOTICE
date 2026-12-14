@@ -78,3 +78,13 @@ MIT License (Bootswatch, Font Awesome CSS):
     CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
     TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
     SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+-------------------------------------------------------------------------
+jQuery (public/build/assets/jquery.min-*.js)
+-------------------------------------------------------------------------
+
+The build copies jQuery from the npm package `jquery` for Classic pages
+of a site that prints administrator HTML raw (OPENPNE_OPERATOR_JQUERY).
+Copyright OpenJS Foundation and other contributors, licensed under the
+MIT License (the text under "Classic theme packages" above); the build
+places the package's LICENSE.txt at public/build/vendor/jquery/.

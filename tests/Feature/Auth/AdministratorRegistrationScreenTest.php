@@ -19,6 +19,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Concerns\FakesViteAsset;
 use Tests\TestCase;
 
 /**
@@ -27,6 +28,7 @@ use Tests\TestCase;
  */
 class AdministratorRegistrationScreenTest extends TestCase
 {
+    use FakesViteAsset;
     use RefreshDatabase;
 
     private const MARK = 'insertion.example.test';
@@ -35,7 +37,8 @@ class AdministratorRegistrationScreenTest extends TestCase
     {
         parent::setUp();
 
-        config(['openpne.security.operator_raw_html' => true]);
+        config(['openpne.security.operator_raw_html' => true, 'openpne.security.operator_jquery' => true]);
+        $this->fakeViteAsset();
         $this->setSnsSetting(SnsSettingKey::RegistrationMode, 'invite');
 
         foreach ([SnsSettingKey::PcHtmlHead, SnsSettingKey::PcHtmlTop2, SnsSettingKey::PcHtmlTop, SnsSettingKey::PcHtmlBottom2, SnsSettingKey::PcHtmlBottom, SnsSettingKey::FooterBefore, SnsSettingKey::FooterAfter] as $key) {
@@ -88,6 +91,7 @@ class AdministratorRegistrationScreenTest extends TestCase
             $this->assertStringContainsString('/'.$name.'.js', $plain, $name);
         }
         $this->assertStringContainsString('customizing.css', $plain);
+        $this->assertStringContainsString('jquery/dist/jquery.min.js', $plain);
         $this->assertSame([self::MARK], $this->foreignHosts($plain));
 
         $this->invite('admin@example.com');
@@ -95,6 +99,7 @@ class AdministratorRegistrationScreenTest extends TestCase
 
         $this->assertStringNotContainsString(self::MARK, $html);
         $this->assertStringNotContainsString('customizing.css', $html);
+        $this->assertStringNotContainsString('jquery/dist/jquery.min.js', $html);
         $this->assertStringNotContainsString('id="sideBanner"', $html);
         $this->assertSame([], $this->foreignHosts($html));
         $this->assertStringContainsString('autocomplete="username"', $html);
@@ -118,6 +123,7 @@ class AdministratorRegistrationScreenTest extends TestCase
         foreach ([LayoutHook::ModernHead, LayoutHook::ModernBodyEnd, LayoutHook::ModernAuthStart, LayoutHook::ModernAuthEnd] as $hook) {
             $this->assertStringContainsString('hook-'.$hook->value.'.js', $plain, $hook->value);
         }
+        $this->assertStringNotContainsString('jquery/dist/jquery.min.js', $plain);
         $this->assertSame([self::MARK], $this->foreignHosts($plain));
 
         $this->invite('admin@example.com');
