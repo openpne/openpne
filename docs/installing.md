@@ -313,8 +313,8 @@ server {
 
     # What the site needs: the release's public/ as the root, every other path handed to
     # index.php, PHP reached through the pool's socket, and a request body as large as PHP takes.
-    # Only index.php runs as PHP: any other path ending in .php, such as an OpenPNE 3 file link
-    # (/f/show/{id}.php), is handed to it too.
+    # A path ending in .php that is not a file, such as an OpenPNE 3 file link (/f/show/{id}.php),
+    # goes to index.php as well.
     root /srv/openpne/site/public;
     index index.php;
     client_max_body_size 32m;
@@ -323,15 +323,12 @@ server {
         try_files $uri $uri/ /index.php?$query_string;
     }
 
-    location = /index.php {
+    location ~ \.php$ {
+        try_files $uri /index.php?$query_string;
         fastcgi_pass unix:/run/php/openpne.sock;
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
         include fastcgi_params;
         gzip off;
-    }
-
-    location ~ \.php$ {
-        rewrite ^ /index.php last;
     }
 
     # What a site should have, though it runs without: static text compressed, the hashed assets
