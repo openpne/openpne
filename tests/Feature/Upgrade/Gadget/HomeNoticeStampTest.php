@@ -16,7 +16,6 @@ use App\Upgrade\SourceSchema;
 use App\Upgrade\Steps\GadgetConfigUpgrade;
 use App\Upgrade\Steps\GadgetUpgrade;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\ParallelTesting;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
 
@@ -219,13 +218,8 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
 
     public function test_a_prefixed_source_in_another_database_is_read(): void
     {
-        $db = $this->sourceDb();
-        DB::statement('DROP DATABASE IF EXISTS `'.$db.'`');
-        DB::statement('CREATE DATABASE `'.$db.'`');
+        $db = $this->makeSourceDatabase();
         try {
-            foreach (['gadget', 'gadget_config'] as $table) {
-                DB::statement(str_replace("`{$table}`", "`{$db}`.`op_{$table}`", SourceSchema::default()->createStatement($table, withoutForeignKeys: true)));
-            }
             $this->phoneBox(10, 'freeArea', 0, '<p>Unprefixed</p>');
             $this->seedGadget(20, 'smartphoneContents', 'freeArea', 0, 'op_');
             $this->seedConfig(20, 'value', '<p>This database</p>', null, 'op_');
@@ -395,6 +389,29 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
         $this->assertSame(1, DB::table('gadgets')->count());
     }
 
+    public function test_the_runner_reads_the_smartphone_home_from_another_database(): void
+    {
+        $db = $this->makeSourceDatabase();
+        try {
+            $this->seedGadget(10, 'smartphoneContents', 'freeArea', 0, 'op_');
+            $this->seedConfig(10, 'value', '<p>This database</p>', null, 'op_');
+            $this->seedGadget(20, 'smartphoneContents', 'freeArea', 0, "{$db}.op_");
+            $this->seedConfig(20, 'value', '<p>The source database</p>', null, "{$db}.op_");
+
+            $lines = [];
+            $this->assertTrue($this->runner()->run(new RunOptions(dryRun: true, sourcePrefix: 'op_', sourceDatabase: $db), function (string $line) use (&$lines): void {
+                $lines[] = $line;
+            }));
+            $this->assertStringContainsString('PLAN would copy the smartphone home\'s boxes (#20 freeArea)', implode("\n", $lines));
+
+            $this->assertTrue($this->runner()->run(new RunOptions(sourcePrefix: 'op_', sourceDatabase: $db)));
+
+            $this->assertSame('The source database', app(SnsSettingService::class)->get(SnsSettingKey::HomeNotice));
+        } finally {
+            DB::statement('DROP DATABASE IF EXISTS `'.$db.'`');
+        }
+    }
+
     public function test_a_run_that_fails_after_the_gadgets_copies_nothing(): void
     {
         $this->seedGadget(1, 'top', 'informationBox', 0);
@@ -447,11 +464,16 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
         }
     }
 
-    private function sourceDb(): string
+    /** @return string a fresh database holding empty `op_gadget` and `op_gadget_config`, for the test to drop */
+    private function makeSourceDatabase(): string
     {
-        $token = ParallelTesting::token();
+        $db = 'op3_home_notice_src_'.bin2hex(random_bytes(6));
+        DB::statement('CREATE DATABASE `'.$db.'`');
+        foreach (['gadget', 'gadget_config'] as $table) {
+            DB::statement(str_replace("`{$table}`", "`{$db}`.`op_{$table}`", SourceSchema::default()->createStatement($table, withoutForeignKeys: true)));
+        }
 
-        return 'op3_home_notice_src'.($token ? '_'.$token : '');
+        return $db;
     }
 
     private function runner(): UpgradeRunner
