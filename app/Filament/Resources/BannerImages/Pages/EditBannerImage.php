@@ -67,8 +67,8 @@ class EditBannerImage extends EditRecord
                 $upload,
             );
         } catch (ImageProcessingException|ImageProcessorUnavailableException $e) {
-            // Surface a refused picture as a danger notification + halt (Filament rolls the edit
-            // back) rather than a 500; the current image is untouched.
+            // The action has already undone its changes, so Halt commits nothing and the current
+            // image stays, instead of a 500.
             Notification::make()->danger()->title($e::userMessage())->send();
 
             throw new Halt;

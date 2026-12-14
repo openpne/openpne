@@ -42,9 +42,8 @@ class FileResourceTest extends TestCase
 
     public function test_upload_image_header_action_is_available(): void
     {
-        // The FileUpload field needs a real Livewire temp upload the test harness can't drive, so this
-        // asserts the surface is wired; the byte+visibility path and the shape extraction are
-        // covered at the FileUploader and FormUpload seams.
+        // The byte+visibility path and the shape extraction are covered at the FileUploader and
+        // FormUpload seams.
         Livewire::test(ListFiles::class)
             ->assertActionExists('uploadImage');
     }

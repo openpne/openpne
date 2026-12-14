@@ -56,8 +56,8 @@ class CreateBannerImage extends CreateRecord
                 $data['name'] ?? null,
             );
         } catch (ImageProcessingException|ImageProcessorUnavailableException $e) {
-            // A refused picture must not 500 the panel: show it as a danger notification and halt
-            // (Filament rolls the create back), keeping the form open with the upload to retry.
+            // The action has already undone its rows and bytes, so Halt commits nothing; the form
+            // stays open with the upload to retry instead of a 500.
             Notification::make()->danger()->title($e::userMessage())->send();
 
             throw new Halt;

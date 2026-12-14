@@ -17,9 +17,7 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
- * storeFiles(false) temporary uploads cannot be driven through Livewire's test harness, so the
- * upload/replace/delete behaviour is asserted on the actions directly; this covers the form wiring
- * and validation.
+ * Upload, replace and delete are asserted on the actions directly.
  */
 class BannerImageResourceTest extends TestCase
 {
