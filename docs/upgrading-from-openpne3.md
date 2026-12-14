@@ -400,8 +400,12 @@ change from a problem when you go through it.
   are shown as pictures.
 - **Upload-plugin files** — a file shared through opUploadFilePlugin keeps answering at the
   `/f/show/{id}.{ext}` link pasted into bodies, for any signed-in member as before (the owner's
-  blocks apply), until its owner withdraws: withdrawal now deletes it. The upload box itself is
-  gone: a file is attached to a post instead. A link to a previous host name is not rewritten.
+  blocks apply), until its owner withdraws: withdrawal now deletes it. The upload box becomes the
+  Files page (in the Classic header, a folder icon or a "Files" tab depending on the skin; "Files" in the Modern menu), where a member lists and deletes
+  their files, the old ones included, and uploads new ones. The upgrade switches it on where the
+  side banner held the `fMenu` gadget and the plugin was not switched off; elsewhere it starts off,
+  and *Settings → Feature settings → File upload* switches it either way. A new upload's address is
+  `/f/` and a random name rather than its id. A link to a previous host name is not rewritten.
 - **Surface** — the site looks like OpenPNE 3 (the "Classic" surface), matching what its members
   knew. Moving to the new one is a separate decision you can take whenever you like, long after the
   cutover if you want: *Settings → Base settings → Change surface mode* in the admin panel (or

@@ -24,6 +24,7 @@ use App\Upgrade\Steps\GroupUpgrade;
 use App\Upgrade\Steps\MemberNotificationSettingUpgrade;
 use App\Upgrade\Steps\SnsSettingUpgrade;
 use App\Upgrade\Steps\TermOverrideUpgrade;
+use App\Upgrade\Steps\UploadFileFeatureUpgrade;
 use App\Upgrade\Steps\WithdrawnMemberTermUpgrade;
 use App\Upgrade\UpgradeStep;
 use Closure;
@@ -248,6 +249,11 @@ final class UpgradeRunner
             (new OperatorMarkdownTransform)->plan($report);
             (new TalkReadCursorBackfill)->plan($report);
             (new BoardBumpBackfill)->plan($report);
+            foreach ($this->steps() as $step) {
+                if ($step instanceof UploadFileFeatureUpgrade) {
+                    $step->plan($options->sourcePrefix, $options->sourceDatabase, $report);
+                }
+            }
             if ((new ClassicThemeSelection)->checkpointKeys($this->targetTables(), $this->sourceTables()) !== []) {
                 (new ClassicThemeSelection)->plan($report);
             }

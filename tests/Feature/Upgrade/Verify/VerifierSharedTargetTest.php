@@ -9,6 +9,7 @@ use App\Upgrade\Steps\FriendFeatureUpgrade;
 use App\Upgrade\Steps\GroupEventPluginFeatureUpgrade;
 use App\Upgrade\Steps\PluginFeatureUpgrade;
 use App\Upgrade\Steps\SnsSettingUpgrade;
+use App\Upgrade\Steps\UploadFileFeatureUpgrade;
 use App\Upgrade\UpgradeStep;
 use App\Upgrade\Verify\UpgradeVerifier;
 use App\Upgrade\Verify\VerifyReport;
@@ -25,7 +26,7 @@ class VerifierSharedTargetTest extends UpgradeSqlTestCase
 {
     protected function sourceTables(): array
     {
-        return ['plugin', 'sns_config'];
+        return ['plugin', 'sns_config', 'gadget'];
     }
 
     protected function setUp(): void
@@ -54,7 +55,9 @@ class VerifierSharedTargetTest extends UpgradeSqlTestCase
         $this->assertStringContainsString('PASS PluginFeatureUpgrade', $out);
         $this->assertStringContainsString('PASS GroupEventPluginFeatureUpgrade', $out);
         $this->assertStringContainsString('PASS FriendFeatureUpgrade', $out);
+        $this->assertStringContainsString('PASS UploadFileFeatureUpgrade', $out);
         $this->assertDatabaseHas('sns_settings', ['key' => 'surface_mode', 'value' => 'classic_default']);
+        $this->assertDatabaseHas('sns_settings', ['key' => 'feature_upload_file_enabled', 'value' => '1']);
     }
 
     public function test_a_force_restart_rerun_stays_clean(): void
@@ -131,6 +134,20 @@ class VerifierSharedTargetTest extends UpgradeSqlTestCase
         $this->assertStringContainsString('stamped=1', $out);
     }
 
+    public function test_a_site_without_the_box_saving_the_features_page_is_not_target_drift(): void
+    {
+        DB::table('sns_settings')->truncate();
+        DB::table('openpne4_upgrade_state')->truncate();
+        DB::table('gadget')->delete();
+        $this->runUpgrade();
+        DB::table('sns_settings')->insert(['key' => 'feature_upload_file_enabled', 'value' => '0']);
+
+        [$report, $out] = $this->verify();
+
+        $this->assertFalse($report->failed(), $out);
+        $this->assertStringContainsString('PASS UploadFileFeatureUpgrade', $out);
+    }
+
     public function test_scoping_still_catches_a_lost_row(): void
     {
         DB::table('sns_settings')->where('key', 'feature_diary_enabled')->delete();
@@ -157,7 +174,7 @@ class VerifierSharedTargetTest extends UpgradeSqlTestCase
     /** @return list<UpgradeStep> */
     private function settingSteps(): array
     {
-        return [new SnsSettingUpgrade, new PluginFeatureUpgrade, new GroupEventPluginFeatureUpgrade, new FriendFeatureUpgrade];
+        return [new SnsSettingUpgrade, new PluginFeatureUpgrade, new GroupEventPluginFeatureUpgrade, new FriendFeatureUpgrade, new UploadFileFeatureUpgrade];
     }
 
     private function seedSource(): void
@@ -175,6 +192,11 @@ class VerifierSharedTargetTest extends UpgradeSqlTestCase
                 'created_at' => '2018-01-02 03:04:05',
                 'updated_at' => '2018-01-02 03:04:05',
             ]);
+        }
+
+        // Two fMenu rows still switch the one key on once.
+        foreach ([7, 9] as $id) {
+            DB::table('gadget')->insert(['id' => $id, 'type' => 'sideBannerContents', 'name' => 'fMenu', 'sort_order' => $id, 'created_at' => '2018-01-02 03:04:05', 'updated_at' => '2018-01-02 03:04:05']);
         }
     }
 

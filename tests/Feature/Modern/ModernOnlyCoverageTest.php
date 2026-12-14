@@ -16,6 +16,7 @@ use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Support\Feature;
 use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -90,6 +91,7 @@ class ModernOnlyCoverageTest extends TestCase
         'block.list', 'block.add.show',
         'member.search', 'member.config', 'member.profile.edit', 'member.avatar.edit',
         'member.config.email.edit', 'member.config.password.edit', 'member.config.withdrawal.edit',
+        'upload_file.index',
         'member.config.mfa.edit', 'member.config.recovery-codes.edit', 'member.config.passkeys.edit', 'member.config.notifications.edit', 'member.config.ai',
         'group.search', 'group.list_mine', 'group.edit', 'group.members', 'group.members.pending',
         'group.recent', 'group.topics.recent', 'group.events.recent',
@@ -103,6 +105,7 @@ class ModernOnlyCoverageTest extends TestCase
     {
         parent::setUp();
         config()->set('openpne.surface_mode', 'modern_only');
+        $this->setSnsSetting(Feature::UploadFile->settingKey(), true);
     }
 
     #[DataProvider('memberPages')]
@@ -138,6 +141,7 @@ class ModernOnlyCoverageTest extends TestCase
             'member config' => ['/member/config'],
             'member profile edit' => ['/member/edit/profile'],
             'member avatar' => ['/member/avatar'],
+            'files' => ['/files'],
             'ai accounts' => ['/member/config/ai'],
             'passkeys' => ['/member/config/passkeys'],
             'recovery codes' => ['/member/config/recovery-codes'],

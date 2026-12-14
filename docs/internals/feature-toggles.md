@@ -10,7 +10,9 @@ Each unit's flag is an `sns_settings` row, declared as a
 [`SnsSettingKey`](../../app/Support/SnsSettingKey.php) in the `Features` group and toggled on
 [`FeatureSettings`](../../app/Filament/Pages/FeatureSettings.php).
 
-**An absent row means enabled**, mirroring OpenPNE 3's lazy `plugin` rows.
+**An absent row means enabled**, mirroring OpenPNE 3's lazy `plugin` rows. `uploadFile` is the
+exception: it is off until an administrator or the upgrade switches it on, and only a stored `'1'`
+reads as on, so a site that never offered member file links does not start doing so.
 
 ## Enforcement
 
@@ -82,6 +84,9 @@ cookie it was signed for ([images.md](images.md), "The fast path").
 The admin file monitor reads through its own route (`AdminFileController`, the administrator gate, no policy),
 so an operator keeps moderating a unit they switched off.
 
+`uploadFile` closes only its page. Its files are member-owned, outside the unit, and keep answering
+at the URLs pasted into posts, which switching the page off must not break.
+
 ## What a disabled unit does not change
 
 Switching `friend` off does **not** collapse `Visibility::Friends`: existing friendships keep
@@ -115,14 +120,18 @@ settings and each fan-out consult).
 
 ## Upgrade
 
-An upgraded site comes up with what OpenPNE 3 had switched off still switched off. Two sources feed
-it: the `plugin` table (`opDiaryPlugin`, `opMessagePlugin`, `opTimelinePlugin`,
-`opCommunityTopicPlugin`, `opLikePlugin`) and `sns_config.enable_friend_link`, carried by the
-[`FeatureFlagUpgrade`](../../app/Upgrade/Steps/FeatureFlagUpgrade.php) steps.
+An upgraded site comes up with what OpenPNE 3 had switched off still switched off. For the units on
+by default, two sources feed it: the `plugin` table (`opDiaryPlugin`, `opMessagePlugin`,
+`opTimelinePlugin`, `opCommunityTopicPlugin`, `opLikePlugin`) and `sns_config.enable_friend_link`,
+carried by the [`FeatureFlagUpgrade`](../../app/Upgrade/Steps/FeatureFlagUpgrade.php) steps, which
+write only switched-off units: carrying the enabled rows as well would make the result depend on
+whether OpenPNE 3 happened to write one.
 
-**Only switched-off units are written.** Carrying the enabled rows as well would make the result
-depend on whether OpenPNE 3 happened to write one; a site that never disabled anything migrates with
-no feature row at all.
+`uploadFile` is the reverse, being off by default:
+[`UploadFileFeatureUpgrade`](../../app/Upgrade/Steps/UploadFileFeatureUpgrade.php) writes `'1'`
+where the site's side banner held opUploadFilePlugin's `fMenu` gadget and no `plugin` row switched
+the plugin off. The gadget is the operator's choice to show the box; whether the plugin was on disk
+is not in the database. It owns its key at `'1'`.
 
 `opCommunityTopicPlugin` shipped the topic board and events together; OpenPNE 4 toggles them
 separately, so that one source row becomes two rows through two steps
@@ -134,6 +143,7 @@ Several steps write `sns_settings`, and the runner stamps `surface_mode` into it
 so each step declares the rows it owns
 ([`UpgradeStep::targetFilter()`](../../app/Upgrade/UpgradeStep.php)) and
 [verify](../../app/Upgrade/Verify/UpgradeVerifier.php) counts only those. A feature step owns its
-own keys **at `'0'`**, which also keeps out of the count the enabled rows `FeatureSettings`
-materializes for every unit on its first save — verify is the pre-switchover gate, so an operator
-switching a unit either way between the run and the check is outside its window.
+own keys at the value it writes (`'0'`, or `'1'` for `uploadFile`), which also keeps out of the
+count the rows `FeatureSettings` materializes for every unit on its first save — verify is the
+pre-switchover gate, so an operator switching a unit either way between the run and the check is
+outside its window.

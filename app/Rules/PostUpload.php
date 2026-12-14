@@ -20,6 +20,9 @@ use Illuminate\Support\Facades\Validator;
  */
 class PostUpload implements ValidationRule
 {
+    /** @param  string|null  $label  the field's name in a message; null names it as a post's attachment */
+    public function __construct(private readonly ?string $label = null) {}
+
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! $value instanceof UploadedFile) {
@@ -35,7 +38,7 @@ class PostUpload implements ValidationRule
 
         $data = [];
         Arr::set($data, $attribute, $value);
-        $inner = Validator::make($data, [$attribute => $rules], [], [$attribute => str_contains($attribute, '.') ? __('Attachments') : __('Attachment')]);
+        $inner = Validator::make($data, [$attribute => $rules], [], [$attribute => $this->label ?? (str_contains($attribute, '.') ? __('Attachments') : __('Attachment'))]);
 
         if ($inner->fails()) {
             $fail($inner->errors()->first($attribute));

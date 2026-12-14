@@ -71,9 +71,10 @@ class InertiaSharedPropsTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('groupList', 'group'));
     }
 
-    public function test_shared_props_carry_every_feature_unit_on_a_fresh_install(): void
+    public function test_shared_props_carry_every_feature_unit_at_its_fresh_install_default(): void
     {
         $expected = array_fill_keys(array_column(Feature::cases(), 'value'), true);
+        $expected[Feature::UploadFile->value] = false;
 
         $this->actingAs(Member::factory()->create())
             ->get('/dashboard')

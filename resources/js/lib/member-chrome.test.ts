@@ -28,6 +28,7 @@ const allOn: Record<FeatureKey, boolean> = {
     friend: true,
     mcp: true,
     reactions: true,
+    uploadFile: true,
 };
 
 const hrefs = (enabled: Record<FeatureKey, boolean>) => visibleNavSections(enabled, 'issue').map((section) => section.href);
@@ -42,6 +43,7 @@ test('a section goes with its unit', () => {
     assert.equal(hrefs({ ...allOn, friend: false }).includes('/friend/list'), false);
     assert.equal(hrefs({ ...allOn, timeline: false }).includes('/timeline'), false);
     assert.equal(hrefs({ ...allOn, group: false }).includes('/groups/mine'), false);
+    assert.equal(hrefs({ ...allOn, uploadFile: false }).includes('/files'), false);
 });
 
 test('the groups section lands on the joined list, where the badge it carries is explained', () => {
@@ -536,6 +538,7 @@ test('a hub is titled by its own name, kept from assistive technology, and stand
         ['timeline/index', {}, '%Activity%'],
         ['friend/requests', {}, '%Friends%'],
         ['member/search', {}, 'Search members'],
+        ['upload-file/index', {}, 'Files'],
         ['member/config', {}, 'Settings'],
     ] as const) {
         assert.deepEqual(header(component, props), { type: 'title', label: { key, replacements: undefined }, hub: true }, component);

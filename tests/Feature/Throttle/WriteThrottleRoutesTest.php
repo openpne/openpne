@@ -31,6 +31,7 @@ class WriteThrottleRoutesTest extends TestCase
             'group.events.update' => ['group.events.update', 'throttle:posting'],
             'group.events.comment.store' => ['group.events.comment.store', 'throttle:posting'],
             'timeline.store' => ['timeline.store', 'throttle:posting'],
+            'upload_file.store' => ['upload_file.store', 'throttle:posting'],
             'timeline.reply.store' => ['timeline.reply.store', 'throttle:posting'],
             'group.talk.store' => ['group.talk.store', 'throttle:posting'],
             'compose.preview' => ['compose.preview', 'throttle:preview'],

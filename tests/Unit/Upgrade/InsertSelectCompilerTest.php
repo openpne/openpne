@@ -9,6 +9,7 @@ use App\Upgrade\Steps\FileUpgrade;
 use App\Upgrade\Steps\FriendshipUpgrade;
 use App\Upgrade\Steps\MemberPreferenceUpgrade;
 use App\Upgrade\Steps\MemberUpgrade;
+use App\Upgrade\Steps\UploadFileFeatureUpgrade;
 use App\Upgrade\UpgradeStep;
 use LogicException;
 use PHPUnit\Framework\TestCase;
@@ -152,6 +153,15 @@ class InsertSelectCompilerTest extends TestCase
 
         $this->assertStringContainsString('FROM `op3db`.`op_member_image` AS `member_image`', $sql);
         $this->assertStringContainsString('FROM `op3db`.`op_message` `p`', $sql);
+        $this->assertStringNotContainsString('{{src:', $sql);
+    }
+
+    public function test_the_upload_feature_subqueries_read_the_prefixed_source(): void
+    {
+        $sql = (new InsertSelectCompiler)->compile(new UploadFileFeatureUpgrade, sourcePrefix: 'op_', sourceDatabase: 'op3db');
+
+        $this->assertStringContainsString('FROM `op3db`.`op_gadget` AS `g2`', $sql);
+        $this->assertStringContainsString('FROM `op3db`.`op_plugin` AS `op3_plugin`', $sql);
         $this->assertStringNotContainsString('{{src:', $sql);
     }
 
