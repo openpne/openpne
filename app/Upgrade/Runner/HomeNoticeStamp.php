@@ -12,6 +12,7 @@ use App\Support\OperatorHtmlMarkdown;
 use App\Support\SnsSettingKey;
 use App\Upgrade\InsertSelectCompiler;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Writes only over an absent or blank row: saving the Landing page settings page writes '' for an
@@ -69,7 +70,7 @@ final class HomeNoticeStamp
         $left = [];
         foreach ($this->boxes() as $box) {
             $markdown = trim(OperatorHtmlMarkdown::convert((string) $box->value)->markdown);
-            if ($markdown === '') {
+            if (self::blank($markdown)) {
                 continue;
             }
             if ($box->zone === self::ZONE && in_array(self::ZONE, $shown, true)) {
@@ -117,7 +118,7 @@ final class HomeNoticeStamp
             return;
         }
 
-        $origin = $phone !== [] ? 'The smartphone home\'s boxes' : 'The home\'s top information boxes';
+        $origin = $phone !== [] ? 'The smartphone home\'s boxes ('.self::names($phone).')' : 'The home\'s top information boxes';
         if (strlen($notice) > SnsSettingKey::HomeNotice->maxBytes()) {
             $report->warning(new Warning(
                 self::W_TOO_LARGE,
@@ -168,10 +169,10 @@ final class HomeNoticeStamp
 
     /**
      * Read from the source, since the walk drops every smartphone gadget, in the order OpenPNE 3 drew
-     * them (`sort_order`, a NULL first as MySQL sorts it); of a config name's rows the highest `id` is
+     * them (a NULL `sort_order` first, as MySQL sorts it). Of a config name's rows the highest `id` is
      * read, where OpenPNE 3 took the last its unordered scan returned.
      *
-     * @return list<array{id: int, name: string, markdown: string, converted: ConvertedOperatorHtml}> `markdown` is '' for a box that converts to nothing
+     * @return list<array{id: int, name: string, markdown: string, converted: ConvertedOperatorHtml}>
      */
     private function smartphoneBoxes(string $sourcePrefix, ?string $sourceDatabase): array
     {
@@ -188,11 +189,11 @@ final class HomeNoticeStamp
         $boxes = [];
         foreach ($rows as $row) {
             $converted = OperatorHtmlMarkdown::convert((string) $row->value);
-            $markdown = trim($converted->markdown);
+            $markdown = self::blank($converted->markdown) ? '' : trim($converted->markdown);
 
             // OpenPNE 3 printed a truthy title escaped, as the box's h3.
             $title = $row->name === 'freeArea' ? $row->title : null;
-            if ($markdown !== '' && $title !== null && $title !== '0' && trim($title) !== '') {
+            if ($markdown !== '' && $title !== null && $title !== '0' && ! self::blank($title)) {
                 $markdown = trim(OperatorHtmlMarkdown::convert('<h3>'.htmlspecialchars($title, ENT_QUOTES | ENT_HTML5, 'UTF-8').'</h3>')->markdown)."\n\n".$markdown;
             }
 
@@ -219,7 +220,7 @@ final class HomeNoticeStamp
     /** @param list<array{markdown: string}> $phone */
     private static function phoneNotice(array $phone): string
     {
-        // OpenPNE 3 framed each phone box apart, and a title's heading would otherwise run on into the next box.
+        // OpenPNE 3 framed each phone box apart; without the rule a box's title reads as heading the boxes after it too.
         return implode("\n\n---\n\n", array_column($phone, 'markdown'));
     }
 
@@ -230,6 +231,12 @@ final class HomeNoticeStamp
     private static function kept(array $boxes): array
     {
         return array_values(array_filter($boxes, static fn (array $box): bool => $box['markdown'] !== ''));
+    }
+
+    /** Blank as the settings form trims (Str::trim): a box of only U+3000 or &nbsp; would show an empty notice. */
+    private static function blank(string $text): bool
+    {
+        return Str::trim($text) === '';
     }
 
     /** @param list<array{id: int, name: string}> $boxes */

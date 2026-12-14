@@ -16,6 +16,7 @@ use App\Upgrade\SourceSchema;
 use App\Upgrade\Steps\GadgetConfigUpgrade;
 use App\Upgrade\Steps\GadgetUpgrade;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\ParallelTesting;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
 
@@ -35,6 +36,13 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
             DB::statement($ddl);
             DB::statement(str_replace("`{$table}`", "`op_{$table}`", $ddl));
         }
+    }
+
+    protected function tearDown(): void
+    {
+        DB::statement('DROP DATABASE IF EXISTS `'.$this->sourceDb().'`');
+
+        parent::tearDown();
     }
 
     public function test_the_top_boxes_are_copied_in_the_order_classic_draws_them(): void
@@ -96,6 +104,20 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
         $this->assertDatabaseMissing('sns_settings', ['key' => 'home_notice']);
         $this->assertStringContainsString('WARN '.HomeNoticeStamp::W_NOT_COPIED.': 2 information box(es)', $lines);
         $this->assertStringContainsString('#7 top, which the home layout does not show; #8 sideMenu'.$hiddenSide.'.', $lines);
+    }
+
+    public function test_a_hidden_top_box_stays_uncopied_when_the_smartphone_home_is_copied(): void
+    {
+        app(SnsSettingService::class)->get(SnsSettingKey::GadgetHomeLayout);
+        DB::table('sns_settings')->insert(['key' => SnsSettingKey::GadgetHomeLayout->value, 'value' => 'layoutC']);
+        $this->box(7, 'top', 0, '<p>Hidden</p>');
+        $this->phoneBox(10, 'freeArea', 0, '<p>Phone</p>');
+
+        $lines = implode("\n", $this->stamp());
+
+        $this->assertSame('Phone', $this->notice());
+        $this->assertStringContainsString('WARN '.HomeNoticeStamp::W_NOT_COPIED.': 1 information box(es) on the home not copied to the Modern home notice: #7 top, which the home layout does not show.', $lines);
+        $this->assertStringNotContainsString(HomeNoticeStamp::W_FROM_SMARTPHONE, $lines);
     }
 
     /** @return array<string, array{string, string}> */
@@ -191,7 +213,7 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
     public function test_a_title_heads_its_box_as_openpne_3_judged_it_and_the_last_config_row_wins(): void
     {
         $this->phoneBox(10, 'freeArea', 0, '<p>Zero</p>', '0');
-        $this->phoneBox(11, 'freeArea', 1, '<p>Blank</p>', '  ');
+        $this->phoneBox(11, 'freeArea', 1, '<p>Blank</p>', "\u{3000}");
         $this->phoneBox(12, 'freeArea', 2, '<p>Old</p>', 'Old title');
         $this->seedConfig(12, 'value', '<p>New</p>', 2012);
         $this->seedConfig(12, 'title', 'New title', 3012);
@@ -202,15 +224,22 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
         $this->assertSame("Zero\n\n---\n\nBlank\n\n---\n\n### New title\n\nNew\n\n---\n\nInfo", $this->notice());
     }
 
-    public function test_a_prefixed_source_in_a_named_database_is_read(): void
+    public function test_a_prefixed_source_in_another_database_is_read(): void
     {
+        $db = $this->sourceDb();
+        DB::statement('CREATE DATABASE IF NOT EXISTS `'.$db.'`');
+        foreach (['gadget', 'gadget_config'] as $table) {
+            DB::statement(str_replace("`{$table}`", "`{$db}`.`op_{$table}`", SourceSchema::default()->createStatement($table, withoutForeignKeys: true)));
+        }
         $this->phoneBox(10, 'freeArea', 0, '<p>Unprefixed</p>');
         $this->seedGadget(20, 'smartphoneContents', 'freeArea', 0, 'op_');
-        $this->seedConfig(20, 'value', '<p>Prefixed</p>', null, 'op_');
+        $this->seedConfig(20, 'value', '<p>This database</p>', null, 'op_');
+        $this->seedGadget(30, 'smartphoneContents', 'freeArea', 0, "{$db}.op_");
+        $this->seedConfig(30, 'value', '<p>The source database</p>', null, "{$db}.op_");
 
-        $this->stamp(prefix: 'op_', database: DB::getDatabaseName());
+        $this->stamp(prefix: 'op_', database: $db);
 
-        $this->assertSame('Prefixed', $this->notice());
+        $this->assertSame('The source database', $this->notice());
     }
 
     public function test_a_smartphone_home_that_converts_to_nothing_leaves_the_top_to_be_copied(): void
@@ -225,6 +254,34 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
         $this->assertStringContainsString('The home\'s top information boxes were copied to the Modern home notice; from now on the two are separate', $lines);
         $this->assertStringContainsString('WARN '.HomeNoticeStamp::W_MARKUP_DROPPED.': 1 smartphone home box(es) hold markup the Modern home notice cannot carry: #10 freeArea (removed: script x1).', $lines);
         $this->assertStringNotContainsString(HomeNoticeStamp::W_FROM_SMARTPHONE, $lines);
+    }
+
+    public function test_free_areas_of_only_wide_or_non_breaking_spaces_leave_the_top_to_be_copied(): void
+    {
+        $this->box(1, 'top', 0, '<p>PC</p>');
+        $this->box(2, 'top', 1, '&nbsp;');
+        $this->phoneBox(10, 'freeArea', 0, "\u{3000}");
+        $this->phoneBox(11, 'freeArea', 1, '&nbsp;', 'A title');
+
+        $planned = [];
+        (new HomeNoticeStamp)->plan('', null, new RunReport(function (string $line) use (&$planned): void {
+            $planned[] = $line;
+        }));
+        $lines = implode("\n", $this->stamp());
+
+        $this->assertStringContainsString('PLAN would copy the home\'s top information boxes into home_notice', implode("\n", $planned));
+        $this->assertSame('PC', $this->notice());
+        $this->assertStringNotContainsString(HomeNoticeStamp::W_FROM_SMARTPHONE, $lines);
+        $this->assertStringNotContainsString(HomeNoticeStamp::W_NOT_COPIED, $lines);
+    }
+
+    public function test_a_wide_space_indent_is_kept_in_a_smartphone_box(): void
+    {
+        $this->phoneBox(10, 'freeArea', 0, "\u{3000}Hello");
+
+        $this->stamp();
+
+        $this->assertSame("\u{3000}Hello", $this->notice());
     }
 
     public function test_an_information_box_alone_on_the_smartphone_home_leaves_the_top_to_be_copied_and_is_named(): void
@@ -285,7 +342,7 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
         $lines = implode("\n", $this->stamp());
 
         $this->assertDatabaseMissing('sns_settings', ['key' => 'home_notice']);
-        $this->assertStringContainsString('WARN '.HomeNoticeStamp::W_TOO_LARGE.': The smartphone home\'s boxes come to', $lines);
+        $this->assertStringContainsString('WARN '.HomeNoticeStamp::W_TOO_LARGE.': The smartphone home\'s boxes (#10 freeArea, #11 freeArea) come to', $lines);
         $this->assertStringNotContainsString(HomeNoticeStamp::W_FROM_SMARTPHONE, $lines);
 
         $planned = [];
@@ -322,7 +379,7 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
 
     public function test_the_runner_reads_the_smartphone_home_from_the_prefixed_source(): void
     {
-        $this->phoneBox(10, 'freeArea', 0, '<p>Unprefixed</p>');
+        $this->phoneBox(11, 'freeArea', 0, '<p>Unprefixed</p>');
         $this->seedGadget(1, 'top', 'informationBox', 0, 'op_');
         $this->seedConfig(1, 'value', '<p>Welcome</p>', null, 'op_');
         $this->seedGadget(10, 'smartphoneContents', 'freeArea', 0, 'op_');
@@ -390,6 +447,13 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
         if ($title !== null) {
             $this->seedConfig($id, 'title', $title, $id + 1000);
         }
+    }
+
+    private function sourceDb(): string
+    {
+        $token = ParallelTesting::token();
+
+        return 'op3_home_notice_src'.($token ? '_'.$token : '');
     }
 
     private function runner(): UpgradeRunner
