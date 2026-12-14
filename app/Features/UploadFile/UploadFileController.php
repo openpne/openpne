@@ -9,6 +9,7 @@ use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UploadFile\StoreUploadFileRequest;
 use App\Models\File;
+use App\Models\Member;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -60,6 +61,8 @@ class UploadFileController extends Controller
 
         try {
             $file = $images->compensating(function (callable $store) use ($request, $member): File {
+                // The row lock WithdrawMember::start takes: a withdrawal that commits first 404s here, one that waits finds the file in its purge.
+                Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
                 $file = $store($request->file('file'), 'member', (int) $member->getKey());
                 DB::table('member_uploads')->insert(['file_id' => $file->getKey(), 'created_at' => now()]);
 

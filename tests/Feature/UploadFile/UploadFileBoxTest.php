@@ -15,10 +15,13 @@ use App\Models\MemberImage;
 use App\Rules\PostUpload;
 use App\Services\SnsSettingService;
 use App\Support\Feature;
+use App\Support\LocalizedDate;
 use App\Support\SnsSettingKey;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -93,7 +96,7 @@ class UploadFileBoxTest extends TestCase
         $page = $this->actingAs($owner)->get('/files');
         $page->assertOk()->assertSee('id="page_f_list"', false)->assertSee('報告 書.pdf');
         $url = url("/f/{$file->name}.pdf");
-        $page->assertSee($url, false);
+        $page->assertSee($url, false)->assertSee(LocalizedDate::dateTime($file->created_at));
 
         $download = $this->actingAs(Member::factory()->create())->get($url);
         $download->assertOk();
@@ -292,6 +295,24 @@ class UploadFileBoxTest extends TestCase
             $this->assertSame([], Storage::disk('upload_box_disk')->allFiles(), $disk);
             $this->assertSame([], Storage::disk('image_cache')->allFiles(), $disk);
         }
+    }
+
+    public function test_an_upload_racing_a_finished_withdrawal_stores_nothing(): void
+    {
+        $this->switchOn();
+        $member = Member::factory()->create();
+        $withdrawn = false;
+        Event::listen(TransactionBeginning::class, function () use ($member, &$withdrawn): void {
+            if (! $withdrawn) {
+                $withdrawn = true;
+                DB::table('members')->where('id', $member->id)->delete();
+            }
+        });
+
+        $this->actingAs($member)->post('/files', ['file' => UploadedFile::fake()->create('notes.pdf', 3)])->assertNotFound();
+
+        $this->assertTrue($withdrawn);
+        $this->assertSame(0, File::query()->count());
     }
 
     public function test_a_refused_picture_is_an_error_on_each_forms_own_field(): void

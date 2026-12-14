@@ -26,7 +26,7 @@
                 @foreach ($rows as $row)
                     <tr id="upload-file-{{ $row['id'] }}" @class(['uploaded' => $row['id'] === $uploaded])>
                         <td>
-                            <p class="fileName">@if ($row['id'] === $uploaded)<strong>{{ __('Just uploaded') }}</strong> @endif{{ $row['name'] }} ({{ \Illuminate\Support\Number::fileSize($row['size'], maxPrecision: 1) }})</p>
+                            <p class="fileName">@if ($row['id'] === $uploaded)<strong>{{ __('Just uploaded') }}</strong> @endif{{ $row['name'] }} ({{ \Illuminate\Support\Number::fileSize($row['size'], maxPrecision: 1) }})@if ($row['createdAt'] !== null) {{ \App\Support\LocalizedDate::dateTime(\Illuminate\Support\Carbon::parse($row['createdAt'])) }}@endif</p>
                             <p>
                                 <input type="text" class="input_text" readonly value="{{ $row['url'] }}" aria-label="{{ __('URL of :name', ['name' => $row['name']]) }}" data-select-on-focus>
                                 <button type="button" class="input_submit" data-copy-url="{{ $row['url'] }}" hidden>{{ __('Copy URL') }}</button>
