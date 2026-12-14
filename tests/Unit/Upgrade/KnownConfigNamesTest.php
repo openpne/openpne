@@ -12,6 +12,8 @@ use App\Upgrade\Runner\ClassicThemeSelection;
 use App\Upgrade\Runner\RegistrationModeSelection;
 use App\Upgrade\Runner\UncopiedSettingsNotice;
 use App\Upgrade\StepRegistry;
+use App\Upgrade\Steps\DirectMessageMailSettingUpgrade;
+use App\Upgrade\Steps\DirectMessageNewMailSettingUpgrade;
 use App\Upgrade\Steps\FriendFeatureUpgrade;
 use App\Upgrade\Steps\GroupUpgrade;
 use App\Upgrade\Steps\MemberNotificationSettingUpgrade;
@@ -98,14 +100,16 @@ class KnownConfigNamesTest extends TestCase
             $this->assertStringNotContainsString($kind->value, $sql, "{$kind->value} is a target the upgrade can write");
         }
 
-        // A dropped is_send_ name (one OpenPNE 3 wrote but never read) is recognised but never a target.
+        // A dropped is_send_ name (one OpenPNE 3 wrote but never read) is recognised but never a target,
+        // and the mail-template gate is read into the direct-message kinds rather than a kind of its own.
         $dropped = array_keys(array_filter(
             StepRegistry::memberConfigDispositions(),
             static fn (string $disposition): bool => str_starts_with($disposition, 'Dropped:'),
         ));
         $sendKeys = array_filter(
             StepRegistry::knownMemberConfigNames(),
-            static fn (string $name): bool => str_starts_with($name, 'is_send_') && ! in_array($name, $dropped, true),
+            static fn (string $name): bool => str_starts_with($name, 'is_send_') && ! in_array($name, $dropped, true)
+                && $name !== DirectMessageMailSettingUpgrade::TEMPLATE_GATE,
         );
         $this->assertCount(
             count($importable) * count(NotificationChannel::cases()),
@@ -146,6 +150,7 @@ class KnownConfigNamesTest extends TestCase
     {
         $sets = [
             [new MemberUpgrade, 'member_config', StepRegistry::knownMemberConfigNames(), StepRegistry::memberConfigDispositions()],
+            [new DirectMessageNewMailSettingUpgrade, 'member_config', StepRegistry::knownMemberConfigNames(), StepRegistry::memberConfigDispositions()],
             [new GroupUpgrade, 'community_config', StepRegistry::knownCommunityConfigNames(), StepRegistry::communityConfigDispositions()],
         ];
 

@@ -18,8 +18,10 @@ use App\Support\SurfaceMode;
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\SourceSchema;
 use App\Upgrade\StepRegistry;
+use App\Upgrade\Steps\DirectMessageMailSettingUpgrade;
 use App\Upgrade\Steps\FileUpgrade;
 use App\Upgrade\Steps\GroupUpgrade;
+use App\Upgrade\Steps\MemberNotificationSettingUpgrade;
 use App\Upgrade\Steps\SnsSettingUpgrade;
 use App\Upgrade\Steps\TermOverrideUpgrade;
 use App\Upgrade\Steps\WithdrawnMemberTermUpgrade;
@@ -56,6 +58,8 @@ final class UpgradeRunner
 
     /** The `step_key` of the completion marker, written once on the first full success; not a step either. */
     public const RUN_KEY = 'upgrade_completed';
+
+    public const LEGACY_SPLIT_MESSAGE = 'the upgrade state was written before this version recorded the set of steps, and its completed MemberNotificationSettingUpgrade copied the direct-message mail settings that this version copies in DirectMessageNewMailSettingUpgrade and DirectMessageNewOnlyFriendsMailSettingUpgrade, so it cannot be resumed — finish it with the build that started it, or re-run with --force-restart to start over from an empty target.';
 
     /** @param list<UpgradeStep>|null $steps */
     public function __construct(
@@ -540,7 +544,17 @@ final class UpgradeRunner
 
         $metadata = (array) $marker->metadata;
         if (! array_key_exists('manifest', $metadata)) {
-            return new ResumeVerdict(self::legacyLooksComplete() ? ResumeVerdict::LEGACY_COMPLETE : ResumeVerdict::LEGACY);
+            if (self::legacyLooksComplete()) {
+                return new ResumeVerdict(ResumeVerdict::LEGACY_COMPLETE);
+            }
+
+            // That checkpoint also copied the direct-message mail rows, which the steps after it would insert again.
+            $split = class_basename(MemberNotificationSettingUpgrade::class);
+            if ($this->hasStep(DirectMessageMailSettingUpgrade::class) && $this->isCompleted($split)) {
+                return new ResumeVerdict(ResumeVerdict::BLOCKED, self::LEGACY_SPLIT_MESSAGE, $split);
+            }
+
+            return new ResumeVerdict(ResumeVerdict::LEGACY);
         }
 
         // Present but unreadable (another format, a garbled row, a null) is refused like a garbled epoch, not read as legacy.

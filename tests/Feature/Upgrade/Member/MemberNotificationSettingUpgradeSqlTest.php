@@ -33,17 +33,31 @@ class MemberNotificationSettingUpgradeSqlTest extends UpgradeSqlTestCase
 
     public function test_maps_both_channels_of_a_kind_to_their_rows(): void
     {
-        $this->seedConfig(1, $this->memberId, 'is_send_messageNew_web', '0');
-        $this->seedConfig(2, $this->memberId, 'is_send_pc_messageNew_mail', '1');
+        $this->seedConfig(1, $this->memberId, 'is_send_diaryReplyPost_web', '0');
+        $this->seedConfig(2, $this->memberId, 'is_send_pc_diaryReplyPost_mail', '1');
 
         $this->runUpgrade();
 
         $this->assertDatabaseHas('member_notification_settings', [
-            'member_id' => $this->memberId, 'kind' => 'direct_message_new', 'channel' => 'web', 'is_enabled' => 0,
+            'member_id' => $this->memberId, 'kind' => 'diary_reply_post', 'channel' => 'web', 'is_enabled' => 0,
         ]);
         $this->assertDatabaseHas('member_notification_settings', [
-            'member_id' => $this->memberId, 'kind' => 'direct_message_new', 'channel' => 'mail', 'is_enabled' => 1,
+            'member_id' => $this->memberId, 'kind' => 'diary_reply_post', 'channel' => 'mail', 'is_enabled' => 1,
         ]);
+    }
+
+    public function test_leaves_the_direct_message_mail_keys_to_their_own_step(): void
+    {
+        $this->seedConfig(1, $this->memberId, 'is_send_messageNew_web', '0');
+        $this->seedConfig(2, $this->memberId, 'is_send_pc_messageNew_mail', '0');
+        $this->seedConfig(3, $this->memberId, 'is_send_pc_messageNewOnlyFriends_mail', '0');
+
+        $this->runUpgrade();
+
+        $this->assertSame(
+            [['direct_message_new', 'web']],
+            DB::table('member_notification_settings')->get(['kind', 'channel'])->map(static fn ($row): array => [$row->kind, $row->channel])->all(),
+        );
     }
 
     public function test_zero_is_the_only_opt_out(): void

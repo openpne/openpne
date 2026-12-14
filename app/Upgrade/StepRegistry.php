@@ -19,6 +19,9 @@ use App\Upgrade\Steps\DiaryImageUpgrade;
 use App\Upgrade\Steps\DiaryReactionUpgrade;
 use App\Upgrade\Steps\DiaryUpgrade;
 use App\Upgrade\Steps\DirectMessageFileUpgrade;
+use App\Upgrade\Steps\DirectMessageMailSettingUpgrade;
+use App\Upgrade\Steps\DirectMessageNewMailSettingUpgrade;
+use App\Upgrade\Steps\DirectMessageNewOnlyFriendsMailSettingUpgrade;
 use App\Upgrade\Steps\DirectMessageRecipientUpgrade;
 use App\Upgrade\Steps\DirectMessageUpgrade;
 use App\Upgrade\Steps\FileUpgrade;
@@ -122,6 +125,9 @@ final class StepRegistry
             MemberPreferenceUpgrade::class,
             // Same shape for the notification opt-in keys; only the member step must precede it.
             MemberNotificationSettingUpgrade::class,
+            // After it: these take auto-increment ids, which its source ids must not land on later.
+            DirectMessageNewMailSettingUpgrade::class,
+            DirectMessageNewOnlyFriendsMailSettingUpgrade::class,
             FriendshipUpgrade::class,
             FriendRequestUpgrade::class,
             MemberBlockUpgrade::class,
@@ -309,7 +315,8 @@ final class StepRegistry
             'diary_public_flag' => 'member_preferences[diary_default_visibility], MemberPreferenceUpgrade.',
             'age_public_flag' => 'member_preferences[age_visibility], MemberPreferenceUpgrade.',
             // Owned by another OpenPNE 4 surface, migrated with that feature (not here).
-            'is_send_*_mail / is_send_*_web' => 'member_notification_settings (kind × channel rows), MemberNotificationSettingUpgrade. Only the registered NotificationKind keys migrate; an is_send_ name outside the registry is an unrecognised custom key the upgrade does not carry.',
+            'is_send_*_mail / is_send_*_web' => 'member_notification_settings (kind × channel rows), MemberNotificationSettingUpgrade (the direct-message mail keys: DirectMessageMailSettingUpgrade). Only the registered NotificationKind keys migrate; an is_send_ name outside the registry is an unrecognised custom key the upgrade does not carry.',
+            DirectMessageMailSettingUpgrade::TEMPLATE_GATE => 'member_notification_settings: \'0\' turns the mail of direct_message_new and direct_message_new_only_friends off, as OpenPNE 3 sent no new-message mail then, DirectMessageMailSettingUpgrade.',
             // Intentionally dropped: no OpenPNE 4 consumer.
             'op_screen_name' => 'Dropped: OpenPNE 4 has no screen-name handle; members are shown by their nickname.',
             'time_zone' => 'Dropped: no per-member timezone rendering in OpenPNE 4.',
@@ -330,6 +337,7 @@ final class StepRegistry
             'mobile_address_token' => 'Dropped: mobile frontend not in scope.',
             'notification_center' => 'Dropped: OpenPNE 3 stored each member\'s notification-center items as one serialized value; OpenPNE 4 notifications are written by OpenPNE 4 events, so the list starts empty.',
             'password_recovery_token' => 'Dropped: opAuthMailAddressPlugin\'s pending password-recovery token, transient; OpenPNE 4 issues its own reset links.',
+            'is_send_pc_birthday_mail' => 'Dropped: OpenPNE 3\'s mail-settings form wrote it for the friends\' birthday mail, which OpenPNE 4 does not send.',
             'is_send_pc_friendLinkRequest_mail' => 'Dropped: OpenPNE 3\'s mail-settings form wrote it for the friendLinkRequest template, but the friend-request mail read `is_send_pc_friendLinkConfirm_mail` (migrated as friend_link_confirm), so it never took effect.',
             self::MEMBER_CONFIG_COMMUNITY_MESSAGE_UNSUBSCRIBE_PREFIX.'*' => 'Dropped: opMessagePlugin\'s per-community opt-out from community messages; only past letters are carried, so there is nothing left to opt out of.',
         ];

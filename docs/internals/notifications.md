@@ -3,7 +3,8 @@
 The member-facing notification system: what fires them, how a member opts in or out (the
 "notification catalog"), and how the pieces layer. The catalog mirrors an **OpenPNE 3
 notification extension** — an add-on carried by some OpenPNE 3 sites, not vanilla OpenPNE 3 —
-whose per-member `member_config` opt-in keys are what the upgrade imports. Mail wording is the
+whose per-member `member_config` opt-in keys are what the upgrade imports, along with the key stock
+OpenPNE 3 kept for the new-message mail (`DirectMessageMailSettingUpgrade`). Mail wording is the
 admin-editable template system (see [`app/Mail/Template/`](../../app/Mail/Template)); this
 document covers the delivery model around it.
 

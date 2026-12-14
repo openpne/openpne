@@ -9,11 +9,9 @@ use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
- * OpenPNE 3 `member_config` opt-in rows → OpenPNE 4 `member_notification_settings`, for every
- * importable NotificationKind × NotificationChannel source name (a native kind has none and is passed
- * over; an unwired kind imports, since the upgrade is one-shot). '0' is the only opt-out (the
- * source's fail-open default); the filter keeps the latest row per (member_id, name), as
- * member_config has no such unique.
+ * Every importable kind's source key but the direct-message mail ones, an unwired kind included
+ * since the upgrade is one-shot. '0' is the only opt-out (the source's fail-open default); the filter
+ * keeps the latest row per (member_id, name), as member_config has no such unique.
  */
 class MemberNotificationSettingUpgrade extends UpgradeStep
 {
@@ -88,12 +86,28 @@ class MemberNotificationSettingUpgrade extends UpgradeStep
         return 'CASE `name` '.implode(' ', $whens).' END';
     }
 
-    /** @return list<array{0: NotificationKind, 1: NotificationChannel}> every (kind, channel) source key */
+    /** Every row but the direct-message mail ones, which DirectMessageMailSettingUpgrade writes into the same table. */
+    public function targetFilter(): ?string
+    {
+        return sprintf(
+            "NOT (`channel` = '%s' AND `kind` IN (%s))",
+            NotificationChannel::Mail->value,
+            implode(', ', array_map(
+                static fn (NotificationKind $kind): string => "'{$kind->value}'",
+                DirectMessageMailSettingUpgrade::kinds(),
+            )),
+        );
+    }
+
+    /** @return list<array{0: NotificationKind, 1: NotificationChannel}> every (kind, channel) source key this step owns */
     private function pairs(): array
     {
         $pairs = [];
         foreach (NotificationKind::importableCases() as $kind) {
             foreach (NotificationChannel::cases() as $channel) {
+                if ($channel === NotificationChannel::Mail && in_array($kind, DirectMessageMailSettingUpgrade::kinds(), true)) {
+                    continue;
+                }
                 $pairs[] = [$kind, $channel];
             }
         }
