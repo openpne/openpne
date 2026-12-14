@@ -144,5 +144,6 @@ so each step declares the rows it owns
 ([`UpgradeStep::targetFilter()`](../../app/Upgrade/UpgradeStep.php)) and
 [verify](../../app/Upgrade/Verify/UpgradeVerifier.php) counts only those. A feature step owns its
 own keys at the value it writes (`'0'`, or `'1'` for `uploadFile`), which also keeps out of the
-count the rows `FeatureSettings` materializes for every unit on its first save — verify is the pre-switchover gate, so an operator
-switching a unit either way between the run and the check is outside its window.
+count the rows `FeatureSettings` materializes for every unit on its first save — verify is the
+pre-switchover gate, so an operator switching a unit either way between the run and the check is
+outside its window.

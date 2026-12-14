@@ -42,7 +42,7 @@ class UploadFileFeatureUpgrade extends UpgradeStep
 
     public function plan(string $sourcePrefix, ?string $sourceDatabase, RunReport $report): void
     {
-        $sql = 'SELECT COUNT(*) FROM '.SourceRef::table('gadget').' AS `gadget` WHERE '.$this->filter();
+        $sql = 'SELECT COUNT(*) FROM '.SourceRef::table('gadget').' AS `gadget` WHERE '.$this->effectiveFilter();
         $on = (int) DB::scalar((new InsertSelectCompiler)->resolveSourceRefs($sql, $sourcePrefix, $sourceDatabase)) > 0;
 
         $report->line($on
