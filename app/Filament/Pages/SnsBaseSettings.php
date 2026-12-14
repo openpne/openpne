@@ -110,7 +110,9 @@ class SnsBaseSettings extends Page
                 $schema->fill(['surface_mode' => $mode->value]);
             })
             ->schema([
-                Text::make(fn (): string => __('Current: :mode', ['mode' => __($this->shownSurfaceMode()->label())])),
+                Text::make(fn (Get $get): string => ($target = $this->chosenSurfaceMode($get('surface_mode'))) === null || $this->isUnchangedChoice($get('surface_mode'))
+                    ? __('Current: :mode', ['mode' => __($this->shownSurfaceMode()->label())])
+                    : __('Current: :mode → Switch to: :target', ['mode' => __($this->shownSurfaceMode()->label()), 'target' => __($target->label())])),
                 Radio::make('surface_mode')
                     ->hiddenLabel()
                     ->options(array_combine(

@@ -94,7 +94,7 @@ class SnsSettingService
 
     /**
      * Writes one key only while its stored string is still $expected (null = no row), and returns false,
-     * writing nothing, once another writer has changed it. The caller must not pass a value encoding to $expected.
+     * writing nothing, once another writer has changed it. $value must not encode to $expected: MySQL counts an UPDATE that changes nothing as 0 rows, so that call returns false.
      */
     public function putIfUnchanged(SnsSettingKey $key, ?string $expected, mixed $value): bool
     {

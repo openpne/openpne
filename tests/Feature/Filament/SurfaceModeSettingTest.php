@@ -68,6 +68,33 @@ class SurfaceModeSettingTest extends TestCase
         $this->assertFalse(SurfaceResolver::classicAvailable());
     }
 
+    /** @return array<string, array{string}> */
+    public static function modes(): array
+    {
+        return array_combine(
+            array_map(fn (SurfaceMode $m) => $m->value, SurfaceMode::cases()),
+            array_map(fn (SurfaceMode $m) => [$m->value], SurfaceMode::cases()),
+        );
+    }
+
+    #[DataProvider('modes')]
+    public function test_the_page_switches_away_from_each_mode_and_back(string $start): void
+    {
+        DB::table('sns_settings')->insert(['key' => 'surface_mode', 'value' => $start]);
+        $away = $start === 'classic_only' ? 'modern_only' : 'classic_only';
+
+        $this->get(SnsBaseSettings::getUrl())->assertOk();
+        Livewire::test(SnsBaseSettings::class)->callAction($this->action(), ['surface_mode' => $away]);
+        $this->assertSame($away, $this->storedMode());
+
+        $this->get(SnsBaseSettings::getUrl())->assertOk();
+        Livewire::test(SnsBaseSettings::class)
+            ->mountAction($this->action())
+            ->setActionData(['surface_mode' => $start])
+            ->callMountedAction();
+        $this->assertSame($start, $this->storedMode());
+    }
+
     public function test_the_base_save_never_writes_the_surface_mode(): void
     {
         config(['openpne.surface_mode' => 'modern_default']);
@@ -133,11 +160,12 @@ class SurfaceModeSettingTest extends TestCase
         $this->assertSame(SurfaceMode::ModernDefault, app(SnsSettingService::class)->get(SnsSettingKey::SurfaceMode));
     }
 
-    public function test_an_unknown_missing_or_array_value_writes_nothing(): void
+    public function test_an_unknown_missing_or_array_value_is_refused_by_the_field(): void
     {
         foreach (['bogus', null, ['modern_only']] as $value) {
             Livewire::test(SnsBaseSettings::class)
-                ->callAction($this->action(), ['surface_mode' => $value]);
+                ->callAction($this->action(), ['surface_mode' => $value])
+                ->assertHasActionErrors(['surface_mode']);
 
             $this->assertNull($this->storedMode());
         }

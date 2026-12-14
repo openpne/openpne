@@ -78,7 +78,7 @@ enum SurfaceMode: string
         $notes = match (true) {
             $from->coexists() && ! $this->coexists() => ['The look each member chose is kept, and applies again once both are shown.'],
             ! $from->coexists() && $this->coexists() => ['The look each member chose before applies again.'],
-            $from->coexists() && $this->coexists() => ['Members who chose a look keep it. What visitors and members who have not chosen see on a computer changes; phones stay on Modern.'],
+            $from->coexists() && $this->coexists() => ['Members who switched their look keep it. What visitors and the other members see on a computer changes; phones stay on Modern.'],
             default => [],
         };
 

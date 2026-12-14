@@ -406,8 +406,8 @@ change from a problem when you go through it.
   knew. Moving to the new one is a separate decision you can take whenever you like, long after the
   cutover if you want: *Settings → Base settings → Change surface mode* in the admin panel (or
   `php artisan openpne:surface-mode modern_only`). The dialog says what the switch changes before
-  you confirm, and nothing is lost: switching back restores what each member chose and the Classic
-  settings. A phone browser gets the Modern
+  you confirm, and the switch itself deletes nothing: switching back restores what each member chose
+  and the Classic settings. A phone browser gets the Modern
   surface regardless, as OpenPNE 3's phone layout was its own, which is why the cutover below starts
   with the Modern branding. There, the home is the "What's new" lists, the page nearest the OpenPNE
   3 home (the Landing page settings page offers the daily issue instead), with a notice above the
