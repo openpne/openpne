@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Tests\Unit\Upgrade;
 
 use App\Upgrade\StepRegistry;
+use App\Upgrade\Steps\DirectMessageMailSettingUpgrade;
+use App\Upgrade\Steps\DirectMessageNewMailSettingUpgrade;
+use App\Upgrade\Steps\DirectMessageNewOnlyFriendsMailSettingUpgrade;
 use App\Upgrade\Steps\GroupMemberUpgrade;
+use App\Upgrade\Steps\MemberNotificationSettingUpgrade;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -25,6 +29,23 @@ class NotificationSettingDispositionsTest extends TestCase
         $disposition = $dispositions[StepRegistry::MEMBER_CONFIG_NOTIFICATION_FAMILY];
         $this->assertStringContainsString('member_notification_settings', $disposition);
         $this->assertStringContainsString('MemberNotificationSettingUpgrade', $disposition);
+    }
+
+    public function test_the_stock_mail_form_keys_are_disposed_of(): void
+    {
+        // OpenPNE 3's own mail-settings form writes these, so W-UNKNOWN-NAME must not blame a plugin for them.
+        $dispositions = StepRegistry::memberConfigDispositions();
+
+        $this->assertStringContainsString('DirectMessageMailSettingUpgrade', $dispositions[DirectMessageMailSettingUpgrade::TEMPLATE_GATE]);
+        $this->assertStringStartsWith('Dropped:', $dispositions['is_send_pc_birthday_mail']);
+    }
+
+    public function test_the_direct_message_mail_steps_run_after_the_generic_settings_step(): void
+    {
+        $order = array_flip(StepRegistry::classes());
+
+        $this->assertGreaterThan($order[MemberNotificationSettingUpgrade::class], $order[DirectMessageNewMailSettingUpgrade::class]);
+        $this->assertGreaterThan($order[MemberNotificationSettingUpgrade::class], $order[DirectMessageNewOnlyFriendsMailSettingUpgrade::class]);
     }
 
     public function test_is_receive_mail_pc_is_a_documented_drop(): void

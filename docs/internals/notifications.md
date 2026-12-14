@@ -3,7 +3,8 @@
 The member-facing notification system: what fires them, how a member opts in or out (the
 "notification catalog"), and how the pieces layer. The catalog mirrors an **OpenPNE 3
 notification extension** — an add-on carried by some OpenPNE 3 sites, not vanilla OpenPNE 3 —
-whose per-member `member_config` opt-in keys are what the upgrade imports. Mail wording is the
+whose per-member `member_config` opt-in keys are what the upgrade imports, along with the key stock
+OpenPNE 3 kept for the new-message mail (`DirectMessageMailSettingUpgrade`). Mail wording is the
 admin-editable template system (see [`app/Mail/Template/`](../../app/Mail/Template)); this
 document covers the delivery model around it.
 
@@ -82,8 +83,8 @@ catalog). Each kind is toggleable per
 gates the notification email, **web** gates the layer-3 `database` record. Rows live in
 [`member_notification_settings`](../../database/migrations/2026_07_08_000001_create_member_notification_settings_table.php);
 an **absent row means the kind's per-channel default**. An explicit choice is stored even when it
-equals the default (the UI saves what the member picked; the upgrade copies source rows verbatim
-where present), so a default flip later applies only to members with no stored row.
+equals the default (the UI saves what the member picked; the upgrade writes one wherever the source
+has the kind's own key), so a default flip later applies only to members with no stored row.
 
 One kind's default is not fixed: `group_talk_new_message`'s **web** default is the administrator's
 `group_talk_notify_default` setting ([group-talk.md](group-talk.md#what-talk-notifies)) and its mail

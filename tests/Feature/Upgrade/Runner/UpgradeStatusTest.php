@@ -7,10 +7,13 @@ use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Runner\UpgradeRunner;
 use App\Upgrade\Runner\UpgradeStatus;
 use App\Upgrade\StepRegistry;
+use App\Upgrade\Steps\DirectMessageNewMailSettingUpgrade;
+use App\Upgrade\Steps\DirectMessageNewOnlyFriendsMailSettingUpgrade;
 use App\Upgrade\Steps\FileUpgrade;
 use App\Upgrade\Steps\FriendRequestUpgrade;
 use App\Upgrade\Steps\FriendshipUpgrade;
 use App\Upgrade\Steps\MemberBlockUpgrade;
+use App\Upgrade\Steps\MemberNotificationSettingUpgrade;
 use App\Upgrade\Steps\MemberUpgrade;
 use App\Upgrade\UpgradeStep;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -86,6 +89,34 @@ class UpgradeStatusTest extends TestCase
         $status = UpgradeStatus::read($this->runner());
         $this->assertSame('completed_unverified', $status->status);
         $this->assertStringContainsString('a re-run records the completion', $status->fields['reason']);
+    }
+
+    public function test_legacy_state_past_the_old_notification_step_is_blocked(): void
+    {
+        $runner = $this->runner([new MemberNotificationSettingUpgrade, new DirectMessageNewMailSettingUpgrade, new DirectMessageNewOnlyFriendsMailSettingUpgrade, new FriendshipUpgrade]);
+        UpgradeState::create(['step_key' => UpgradeRunner::EPOCH_KEY, 'status' => UpgradeState::STATUS_COMPLETED, 'metadata' => ['epoch' => UpgradeRunner::NAMING_EPOCH]]);
+        UpgradeState::create(['step_key' => 'MemberNotificationSettingUpgrade', 'status' => UpgradeState::STATUS_FAILED, 'error' => 'boom']);
+
+        $this->assertSame('in_progress', UpgradeStatus::read($runner)->status, 'a failed step rolled its rows back');
+
+        UpgradeState::query()->where('step_key', 'MemberNotificationSettingUpgrade')->delete();
+        $this->complete('MemberNotificationSettingUpgrade', 3, definition: false);
+        $status = UpgradeStatus::read($runner);
+        $this->assertSame('blocked', $status->status);
+        $this->assertSame('MemberNotificationSettingUpgrade', $status->fields['blocking_phase']);
+        $this->assertSame(UpgradeRunner::LEGACY_SPLIT_MESSAGE, $status->fields['reason']);
+
+        $this->assertSame('in_progress', UpgradeStatus::read($this->runner([new MemberNotificationSettingUpgrade, new FriendshipUpgrade]))->status, 'a run without the split steps has nothing to collide');
+
+        $generic = UpgradeState::query()->where('step_key', 'MemberNotificationSettingUpgrade')->sole();
+        $generic->update(['metadata' => ['definition' => (new MemberNotificationSettingUpgrade)->definition()]]);
+        $this->assertSame('in_progress', UpgradeStatus::read($runner)->status, 'this build ran it, so it left the direct-message mail rows alone');
+        $generic->update(['metadata' => ['definition' => 'an older build']]);
+        $this->assertSame('blocked', UpgradeStatus::read($runner)->status);
+
+        // A legacy run taken as finished is still adopted, not walked.
+        DB::table('sns_settings')->insert(['key' => 'surface_mode', 'value' => 'classic_default']);
+        $this->assertSame('completed_unverified', UpgradeStatus::read($runner)->status);
     }
 
     public function test_the_optional_file_bin_move_row_counts_only_when_present(): void
