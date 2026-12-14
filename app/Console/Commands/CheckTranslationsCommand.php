@@ -9,6 +9,7 @@ use App\Notifications\Settings\NotificationCategory;
 use App\Notifications\Settings\NotificationKind;
 use App\Services\TermService;
 use App\Support\Surface;
+use App\Support\SurfaceMode;
 use Illuminate\Console\Command;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
@@ -69,6 +70,7 @@ class CheckTranslationsCommand extends Command
         NotificationCategory::class,
         MailTemplate::class,
         Surface::class,
+        SurfaceMode::class,
     ];
 
     /**

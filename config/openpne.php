@@ -115,8 +115,9 @@ return [
     | store (SnsSettingKey::SurfaceMode), not a competing env tier. A fresh install
     | has no row and resolves to this — modern_only, since a new OpenPNE 4 site has no
     | Classic heritage. The OpenPNE 3 -> 4 upgrade instead writes a classic_default row
-    | so a migrated site keeps its Classic look. Change a live site with
-    | `php artisan openpne:surface-mode`. See docs/internals/feature-modules.md, "Surface selection".
+    | so a migrated site keeps its Classic look. Change a live site under Settings >
+    | Base settings in the admin panel, or with `php artisan openpne:surface-mode`.
+    | See docs/internals/feature-modules.md, "Surface selection".
     |
     */
 

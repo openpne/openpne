@@ -14,7 +14,7 @@ enum SettingGroup
     /** Identity / display settings edited on the "Base settings" page. */
     case Base;
 
-    /** How the install serves the Classic/Modern surfaces (App\Support\SurfaceMode); no admin page yet — set at install/upgrade and via the openpne:surface-mode command. */
+    /** How the install serves the Classic/Modern surfaces (App\Support\SurfaceMode); switched on the "Base settings" page apart from its form, and by openpne:surface-mode. */
     case Surface;
 
     /** Registration / authentication settings (added with the auth settings page). */

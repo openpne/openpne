@@ -6,7 +6,6 @@ use App\Services\SnsSettingService;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 
 /** See docs/internals/feature-modules.md, "Surface selection". */
 class SurfaceModeCommand extends Command
@@ -33,11 +32,8 @@ class SurfaceModeCommand extends Command
             return self::FAILURE;
         }
 
-        DB::table('sns_settings')->updateOrInsert(
-            ['key' => SnsSettingKey::SurfaceMode->value],
-            ['value' => SnsSettingKey::SurfaceMode->encode($mode)],
-        );
-        $settings->clearCache();
+        // Unconditional, a same-value call included: a row written before the upgrade is what keeps its stamp off.
+        $settings->put(SnsSettingKey::SurfaceMode, $mode);
 
         $this->info("Surface mode set to {$mode->value}.");
 

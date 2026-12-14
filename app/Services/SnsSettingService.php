@@ -76,6 +76,42 @@ class SnsSettingService
         });
     }
 
+    /** The stored string for a key straight from the table, or null when no row exists; no cache tier is read. */
+    public function stored(SnsSettingKey $key): ?string
+    {
+        $value = DB::table('sns_settings')->where('key', $key->value)->value('value');
+
+        return $value === null ? null : (string) $value;
+    }
+
+    /** Writes one key in a single statement, so two first writes on a site with no row cannot collide on the key. */
+    public function put(SnsSettingKey $key, mixed $value): void
+    {
+        DB::table('sns_settings')->upsert([['key' => $key->value, 'value' => $key->encode($value)]], ['key'], ['value']);
+
+        $this->clearCache();
+    }
+
+    /**
+     * Writes one key only while its stored string is still $expected (null = no row), and returns false,
+     * writing nothing, once another writer has changed it. $value must not encode to $expected: MySQL counts an UPDATE that changes nothing as 0 rows, so that call returns false.
+     */
+    public function putIfUnchanged(SnsSettingKey $key, ?string $expected, mixed $value): bool
+    {
+        $encoded = $key->encode($value);
+        $written = $expected === null
+            ? DB::table('sns_settings')->insertOrIgnore(['key' => $key->value, 'value' => $encoded])
+            : DB::table('sns_settings')->where('key', $key->value)->where('value', $expected)->update(['value' => $encoded]);
+
+        if ($written !== 1) {
+            return false;
+        }
+
+        $this->clearCache();
+
+        return true;
+    }
+
     /** Drop every cached tier. Call after persisting changes from an admin page. */
     public function clearCache(): void
     {

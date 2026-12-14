@@ -405,7 +405,7 @@ final class UpgradeRunner
         app(SnsSettingService::class)->clearCache();
 
         if ($inserted > 0) {
-            $report->nextStep('Surface set to classic_default; switch to modern_only with `php artisan openpne:surface-mode modern_only` once the Modern migration is complete.');
+            $report->nextStep('Surface set to classic_default; switch to modern_only under Settings > Base settings in the admin panel, or with `php artisan openpne:surface-mode modern_only`, once the Modern migration is complete.');
         }
 
         return $inserted > 0;
@@ -583,7 +583,7 @@ final class UpgradeRunner
     /**
      * Legacy state carries no manifest, so the set it ran under is unknown: it is taken as complete
      * when nothing is failed or running and the surface_mode row exists, which only a full success
-     * (or an operator's openpne:surface-mode before one) writes.
+     * (or an operator's switch before one, from the command or the Base settings page) writes.
      */
     public static function legacyLooksComplete(): bool
     {
