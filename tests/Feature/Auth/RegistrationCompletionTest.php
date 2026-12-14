@@ -6,6 +6,7 @@ use App\Features\Auth\Actions\CompleteRegistration;
 use App\Models\Group;
 use App\Models\Member;
 use App\Models\RegistrationToken;
+use App\Services\TermService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -178,6 +179,19 @@ class RegistrationCompletionTest extends TestCase
         $this->assertGuest();
         $this->assertDatabaseCount('members', 0);
         $this->assertDatabaseCount('registration_tokens', 1);
+    }
+
+    public function test_a_missing_name_is_reported_under_the_nickname_term(): void
+    {
+        foreach (['ja', 'en'] as $locale) {
+            DB::table('term_overrides')->insert(['name' => 'nickname', 'locale' => $locale, 'value' => 'Handle']);
+        }
+        app(TermService::class)->clearCache();
+        $token = $this->issueToken();
+
+        $this->from("/register/{$token}")
+            ->post("/register/{$token}", ['name' => '', 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD])
+            ->assertSessionHasErrors(['name' => __('validation.required', ['attribute' => 'Handle'])]);
     }
 
     public function test_a_password_mismatch_is_rejected(): void

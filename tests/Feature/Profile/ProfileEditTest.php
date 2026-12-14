@@ -6,10 +6,12 @@ use App\Models\Member;
 use App\Models\MemberProfile;
 use App\Models\Profile;
 use App\Models\ProfileOption;
+use App\Services\TermService;
 use App\Support\PreferenceKey;
 use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -199,6 +201,17 @@ class ProfileEditTest extends TestCase
         $this->assertDatabaseHas('member_profiles', [
             'member_id' => $member->getKey(), 'profile_id' => $profile->getKey(), 'value' => 'a typed value',
         ]);
+    }
+
+    public function test_a_missing_name_is_reported_under_the_nickname_term(): void
+    {
+        foreach (['ja', 'en'] as $locale) {
+            DB::table('term_overrides')->insert(['name' => 'nickname', 'locale' => $locale, 'value' => 'Handle']);
+        }
+        app(TermService::class)->clearCache();
+
+        $this->actingAs(Member::factory()->create())->post('/member/edit/profile', ['name' => ''])
+            ->assertSessionHasErrors(['name' => __('validation.required', ['attribute' => 'Handle'])]);
     }
 
     public function test_preset_select_stores_the_choice_key_in_value(): void
