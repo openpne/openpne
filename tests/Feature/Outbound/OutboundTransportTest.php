@@ -185,6 +185,63 @@ class OutboundTransportTest extends TestCase
         ]);
     }
 
+    public function test_a_response_header_the_curl_handler_cannot_parse_is_an_outbound_failure(): void
+    {
+        $server = proc_open(
+            [PHP_BINARY, '-r', <<<'PHP'
+                $server = stream_socket_server('tcp://127.0.0.1:0');
+                echo parse_url('tcp://'.stream_socket_get_name($server, false), PHP_URL_PORT), "\n";
+                $connection = stream_socket_accept($server, 10);
+                if ($connection !== false) {
+                    fread($connection, 8192);
+                    fwrite($connection, "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nX Bad Name: v\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok");
+                    fclose($connection);
+                }
+                PHP],
+            [1 => ['pipe', 'w']],
+            $pipes,
+        );
+
+        try {
+            $port = (int) fgets($pipes[1]);
+            $client = (new CurlClientFactory)->make();
+            $stack = $client->getConfig('handler');
+            $this->assertInstanceOf(HandlerStack::class, $stack);
+            // Only where the fetcher's pin points is moved, from the public address to this server.
+            $stack->push(fn (callable $next) => function (RequestInterface $request, array $options) use ($next, $port) {
+                $options['curl'][CURLOPT_CONNECT_TO] = ["example.com:80:127.0.0.1:{$port}"];
+
+                return $next($request, $options);
+            });
+            $fetcher = new SafeHttpFetcher(
+                client: $client,
+                resolver: new class implements HostResolver
+                {
+                    public function resolve(string $host): array
+                    {
+                        return ['93.184.216.34'];
+                    }
+                },
+                guard: new PublicIpGuard,
+                userAgent: 'OpenPNE/4 (+https://sns.example.com)',
+                connectTimeout: 3,
+                requestTimeout: 8,
+                fetchTimeout: 10,
+                maxRedirects: 3,
+            );
+
+            $fetcher->get('http://example.com/page', 1024);
+            $this->fail('The fetch succeeded.');
+        } catch (OutboundException $e) {
+            $this->assertFalse($e->isBlocked());
+            $this->assertStringContainsString('(RequestException', $e->getMessage());
+            $this->assertNull($e->getPrevious());
+        } finally {
+            proc_terminate($server);
+            proc_close($server);
+        }
+    }
+
     /**
      * The request and option bag SafeHttpFetcher hands its handler for a plain fetch.
      *
