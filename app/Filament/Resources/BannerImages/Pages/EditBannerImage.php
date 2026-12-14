@@ -67,8 +67,8 @@ class EditBannerImage extends EditRecord
                 $upload,
             );
         } catch (ImageProcessingException|ImageProcessorUnavailableException $e) {
-            // The action has already undone its changes, so Halt commits nothing and the current
-            // image stays, instead of a 500.
+            // Only the action's own transaction undoes the edit, as Halt rolls nothing back; the
+            // current image stays, instead of a 500.
             Notification::make()->danger()->title($e::userMessage())->send();
 
             throw new Halt;

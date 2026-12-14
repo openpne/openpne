@@ -56,8 +56,8 @@ class CreateBannerImage extends CreateRecord
                 $data['name'] ?? null,
             );
         } catch (ImageProcessingException|ImageProcessorUnavailableException $e) {
-            // The action has already undone its rows and bytes, so Halt commits nothing; the form
-            // stays open with the upload to retry instead of a 500.
+            // The refusal comes before the action writes anything, and Halt rolls nothing back; the
+            // form stays open with the upload to retry instead of a 500.
             Notification::make()->danger()->title($e::userMessage())->send();
 
             throw new Halt;

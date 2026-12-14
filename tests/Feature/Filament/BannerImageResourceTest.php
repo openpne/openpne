@@ -16,9 +16,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/**
- * Upload, replace and delete are asserted on the actions directly.
- */
 class BannerImageResourceTest extends TestCase
 {
     use RefreshDatabase;
