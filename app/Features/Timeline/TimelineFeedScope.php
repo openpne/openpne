@@ -58,16 +58,29 @@ final class TimelineFeedScope
     public static function applyFriendsOnly(Builder $query, Member $viewer): void
     {
         $viewerId = $viewer->getKey();
-        $friendIds = DB::table('friendships')->where('member_id', $viewerId)->pluck('friend_id')->all();
 
-        // The ids go in as a list, not a subquery, so the planner can read each author's posts from
-        // their index instead of walking the whole site for a viewer whose friends post rarely.
-        $query->whereIntegerInRaw('timeline_posts.member_id', [$viewerId, ...$friendIds])
-            ->where(function (Builder $audience) use ($viewerId) {
-                $audience
-                    ->where('timeline_posts.member_id', $viewerId)
-                    ->orWhere('timeline_posts.visibility', '<=', Visibility::Friends->value);
-            });
+        // With no friends the planner would walk the whole site to find none, so only the viewer's own
+        // index is read; a friend added before the posts are read shows on the next read.
+        if (! DB::table('friendships')->where('member_id', $viewerId)->exists()) {
+            $query->where('timeline_posts.member_id', $viewerId);
+
+            return;
+        }
+
+        $query->where(function (Builder $audience) use ($viewerId) {
+            $audience
+                ->where('timeline_posts.member_id', $viewerId)
+                ->orWhere(function (Builder $friends) use ($viewerId) {
+                    $friends
+                        ->where('timeline_posts.visibility', '<=', Visibility::Friends->value)
+                        ->whereExists(function ($sub) use ($viewerId) {
+                            $sub->select(DB::raw(1))
+                                ->from('friendships')
+                                ->where('friendships.member_id', $viewerId)
+                                ->whereColumn('friendships.friend_id', 'timeline_posts.member_id');
+                        });
+                });
+        });
 
         BlockLookup::excludeOwnersBlockingViewer($query, $viewer, 'timeline_posts.member_id');
     }
