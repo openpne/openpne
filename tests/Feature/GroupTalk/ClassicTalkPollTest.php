@@ -145,6 +145,6 @@ class ClassicTalkPollTest extends TalkTestCase
         $second = $this->actingAs($author)->withHeaders(self::FETCH)->get($this->nextOf($first))->assertOk();
 
         preg_match_all('/data-timeline-id="(\d+)"/', $first->getContent().$second->getContent(), $ids);
-        $this->assertSame($burst->sort()->values()->all(), collect($ids[1])->map(static fn (string $id): int => (int) $id)->unique()->sort()->values()->all());
+        $this->assertSame($burst->sort()->values()->all(), collect($ids[1])->map(static fn (string $id): int => (int) $id)->sort()->values()->all());
     }
 }

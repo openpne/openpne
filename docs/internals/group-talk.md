@@ -253,8 +253,8 @@ is read off the rows alone (the message id, then the row id), so two workers del
 once spare the same row; the message id stands in for posting time because only messages posted on this
 install are broadcast. Posting into the room marks that row read, and `MarkTalkRead` does once the
 cursor has reached its message, so a report from mid-way down a page leaves a newer message's row
-unread. Unlike a mention row, a row whose message is gone is marked read by any report, a refused one
-included, since nothing is left to count it in the rooms badge.
+unread. Unlike a mention row, a row whose message is gone is marked read by a member's report, one refused
+because the message it names is gone included, since nothing is left to count it in the rooms badge.
 
 ## Withdrawn authors
 

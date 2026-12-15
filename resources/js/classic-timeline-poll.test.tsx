@@ -127,17 +127,72 @@ test('a message put above a reader who scrolled down is read once they come back
     expect(reads()).toEqual([JSON.stringify({ messageId: 2 })]);
 });
 
-test('a read lost on the way is sent again, and one refused is not', async () => {
+const said = (id: number): string => JSON.stringify({ messageId: id });
+
+test('a read lost on the way is sent again after a pause, with no scroll or new message to prompt it', async () => {
     mount();
     read = () => Promise.reject(new TypeError('offline'));
 
     setVisibility('visible');
     await settle();
-    read = () => Promise.resolve(new Response(null, { status: 404 }));
-    window.dispatchEvent(new Event('scroll'));
-    await settle();
+    read = () => Promise.resolve(new Response(null, { status: 204 }));
     window.dispatchEvent(new Event('scroll'));
     await settle();
 
-    expect(reads()).toEqual([JSON.stringify({ messageId: 2 }), JSON.stringify({ messageId: 2 })]);
+    expect(reads()).toEqual([said(2)]);
+
+    await vi.advanceTimersByTimeAsync(5000);
+    await settle();
+
+    expect(reads()).toEqual([said(2), said(2)]);
+});
+
+test.each([
+    [503, 2],
+    [408, 2],
+    [429, 2],
+    [403, 1],
+    [419, 1],
+])('a read answered %i is sent %i time(s)', async (status, times) => {
+    mount();
+    read = () => Promise.resolve(new Response(null, { status }));
+
+    setVisibility('visible');
+    await settle();
+    read = () => Promise.resolve(new Response(null, { status: 204 }));
+    await vi.advanceTimersByTimeAsync(5000);
+    await settle();
+
+    expect(reads()).toEqual(Array(times).fill(said(2)));
+});
+
+test('a newest message deleted before it was read leaves the next newest to read', async () => {
+    mount();
+    rows = () => answer(3, 2);
+    read = () => Promise.resolve(new Response(null, { status: 404 }));
+
+    setVisibility('visible');
+    await settle();
+
+    expect(reads()).toEqual([said(3), said(2)]);
+});
+
+test('a message put at the top while a read is on its way is read after it, and is not settled by its answer', async () => {
+    mount();
+    let release!: () => void;
+    read = () => new Promise<void>((resolve) => (release = resolve)).then(() => new Response(null, { status: 204 }));
+
+    setVisibility('visible');
+    await settle();
+    rows = () => answer(3);
+    await vi.advanceTimersByTimeAsync(60000);
+    await settle();
+
+    expect(reads()).toEqual([said(2)]);
+
+    read = () => Promise.resolve(new Response(null, { status: 204 }));
+    release();
+    await settle();
+
+    expect(reads()).toEqual([said(2), said(3)]);
 });
