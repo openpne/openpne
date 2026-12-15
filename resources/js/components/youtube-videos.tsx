@@ -1,22 +1,19 @@
 import { Play } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { BodyLink } from '@/components/body-link';
-import type { LinkCardData } from '@/components/link-card';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { createPlayer, isVideoId, MIN_PLAYER_WIDTH } from '@/lib/youtube';
+import { createPlayer, isVideoId, MIN_PLAYER_WIDTH, thumbnailUrl } from '@/lib/youtube';
 
 export interface VideoData {
     id: string;
     start: number | null;
     /** The watch page, built from the ID and start rather than copied from the body. */
     url: string;
-    /** YouTube's picture of the video, built from the ID; the reader's browser loads it with the page. */
-    thumbnail: string;
     /** The URL as the body wrote it, shortened: the frame's name when no card names the video. Never an address. */
     source: string;
-    /** The body's link card, when it previews this video: its title names the frame, and it is not drawn on its own. */
-    card: LinkCardData | null;
+    /** The title of the body's link card, when it previews this video; that card is then not drawn on its own. */
+    title: string | null;
 }
 
 /** One player open per page: pressing another frame closes the one before. */
@@ -76,7 +73,7 @@ function YoutubeVideo({ video, className }: { video: VideoData; className?: stri
         }
     }, [fits, key]);
 
-    const title = video.card?.title || video.source;
+    const title = video.title || video.source;
     const frame =
         'block w-full overflow-hidden rounded-lg border border-border text-left transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
 
@@ -135,7 +132,7 @@ function Face({ video, title }: { video: VideoData; title: string }) {
     return (
         <span className="flex">
             <span aria-hidden className="relative m-3 mr-0 w-32 shrink-0 self-start overflow-hidden rounded-md bg-muted">
-                <img src={video.thumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" className="block aspect-video w-full object-cover" />
+                <img src={thumbnailUrl(video.id)} alt="" loading="lazy" referrerPolicy="no-referrer" className="block aspect-video w-full object-cover" />
                 <span className="absolute inset-0 flex items-center justify-center">
                     <span className="flex size-9 items-center justify-center rounded-full bg-black/70 text-scrim-foreground">
                         <Play className="ml-0.5 size-4 fill-current" />

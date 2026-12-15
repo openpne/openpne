@@ -18,7 +18,7 @@ final class BodyAttachments
     private const SOURCE_LENGTH = 100;
 
     /**
-     * @return array{linkCard: array<string, mixed>|null, videos: list<array{id: string, start: int|null, url: string, thumbnail: string, source: string, card: array<string, mixed>|null}>}
+     * @return array{linkCard: array<string, mixed>|null, videos: list<array{id: string, start: int|null, url: string, source: string, title: string|null}>}
      */
     public static function for(Model $record, ?Member $viewer): array
     {
@@ -28,7 +28,7 @@ final class BodyAttachments
 
         foreach ($videos as $i => $video) {
             if ($cardVideo !== null && $video['id'] === $cardVideo->id) {
-                $videos[$i]['card'] = $card;
+                $videos[$i]['title'] = $card['title'] !== '' ? $card['title'] : null;
                 $card = null;
                 break;
             }
@@ -38,7 +38,7 @@ final class BodyAttachments
     }
 
     /**
-     * @return list<array{id: string, start: int|null, url: string, thumbnail: string, source: string, card: null}>
+     * @return list<array{id: string, start: int|null, url: string, source: string, title: null}>
      */
     public static function videos(?string $text, BodyFormat $format = BodyFormat::Plain): array
     {
@@ -47,7 +47,7 @@ final class BodyAttachments
         }
 
         return array_map(
-            static fn (YoutubeVideo $video): array => ['id' => $video->id, 'start' => $video->start, 'url' => $video->watchUrl(), 'thumbnail' => $video->thumbnailUrl(), 'source' => Str::limit($video->source, self::SOURCE_LENGTH), 'card' => null],
+            static fn (YoutubeVideo $video): array => ['id' => $video->id, 'start' => $video->start, 'url' => $video->watchUrl(), 'source' => Str::limit($video->source, self::SOURCE_LENGTH), 'title' => null],
             YoutubeVideo::inText($text, $format),
         );
     }

@@ -8,6 +8,7 @@ use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
+use App\Models\File;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
@@ -53,8 +54,8 @@ class YoutubeEmbedTest extends TestCase
         $this->actingAs($this->author)->get("/diary/{$diary->id}")
             ->assertInertia(fn ($page) => $page
                 ->where('diary.videos', [
-                    ['id' => 'aaaaaaaaaaa', 'start' => 90, 'url' => 'https://www.youtube.com/watch?v=aaaaaaaaaaa&t=90', 'thumbnail' => 'https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg', 'source' => 'https://youtu.be/aaaaaaaaaaa?t=90&si=tracker', 'card' => null],
-                    ['id' => 'bbbbbbbbbbb', 'start' => null, 'url' => 'https://www.youtube.com/watch?v=bbbbbbbbbbb', 'thumbnail' => 'https://i.ytimg.com/vi/bbbbbbbbbbb/mqdefault.jpg', 'source' => 'https://www.youtube.com/watch?v=bbbbbbbbbbb', 'card' => null],
+                    ['id' => 'aaaaaaaaaaa', 'start' => 90, 'url' => 'https://www.youtube.com/watch?v=aaaaaaaaaaa&t=90', 'source' => 'https://youtu.be/aaaaaaaaaaa?t=90&si=tracker', 'title' => null],
+                    ['id' => 'bbbbbbbbbbb', 'start' => null, 'url' => 'https://www.youtube.com/watch?v=bbbbbbbbbbb', 'source' => 'https://www.youtube.com/watch?v=bbbbbbbbbbb', 'title' => null],
                 ])
                 ->etc());
     }
@@ -83,8 +84,9 @@ class YoutubeEmbedTest extends TestCase
         $this->actingAs($this->author)->get("/diary/{$diary->id}")
             ->assertInertia(fn ($page) => $page
                 ->where('diary.linkCard', null)
-                ->where('diary.videos.0.card.title', 'A video title')
-                ->where('diary.videos.1.card', null)
+                ->where('diary.videos.0.title', 'A video title')
+                ->where('diary.videos.1.title', null)
+                ->missing('diary.videos.0.card')
                 ->etc());
     }
 
@@ -129,7 +131,9 @@ class YoutubeEmbedTest extends TestCase
     public function test_classic_draws_an_absorbed_card_once_inside_the_frame(): void
     {
         $this->setSnsSetting(SnsSettingKey::LinkCardEnabled, true);
-        $diary = $this->diary(self::BODY, $this->youtubeCard());
+        $card = $this->youtubeCard();
+        $card->update(['image_file_id' => File::factory()->create(['type' => 'image/jpeg', 'width' => 480, 'height' => 360])->id]);
+        $diary = $this->diary(self::BODY, $card);
 
         $html = $this->actingAs($this->author)->get("/diary/{$diary->id}")->assertOk()->getContent();
 
@@ -137,6 +141,10 @@ class YoutubeEmbedTest extends TestCase
         $this->assertStringNotContainsString('class="linkCard', $html);
         $this->assertStringContainsString('<img src="https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg"', $html);
         $this->assertStringNotContainsString('/linkCard/', $html);
+
+        // The same card drawn on its own shows its stored picture, so the fixture reaches that branch.
+        $this->setSnsSetting(SnsSettingKey::YoutubeEmbedEnabled, false);
+        $this->assertStringContainsString('/linkCard/', (string) $this->actingAs($this->author)->get("/diary/{$diary->id}")->getContent());
     }
 
     public function test_every_body_kind_gets_its_videos(): void

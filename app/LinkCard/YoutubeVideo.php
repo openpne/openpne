@@ -79,10 +79,10 @@ final readonly class YoutubeVideo
         return array_values($videos);
     }
 
-    /** The picture the reader's browser loads from YouTube for the frame (docs/internals/link-cards.md, "YouTube videos"). */
-    public function thumbnailUrl(): string
+    /** @param  string  $id  matching ID_PATTERN */
+    public static function thumbnailUrl(string $id): string
     {
-        return 'https://i.ytimg.com/vi/'.$this->id.'/mqdefault.jpg';
+        return 'https://i.ytimg.com/vi/'.$id.'/mqdefault.jpg';
     }
 
     /** Where the frame leads when it cannot open the player in place. */

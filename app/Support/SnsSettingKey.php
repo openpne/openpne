@@ -135,7 +135,7 @@ enum SnsSettingKey: string
      */
     case LinkCardEnabled = 'link_card_enabled';
 
-    /** On by default: nothing leaves the server, and a reader's browser asks YouTube only once they press a video. */
+    /** On by default: the server sends YouTube nothing for it (docs/internals/link-cards.md, "YouTube videos"). */
     case YoutubeEmbedEnabled = 'youtube_embed_enabled';
 
     /**
