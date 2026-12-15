@@ -1,5 +1,5 @@
 import { isPlainClick } from '@/lib/link-target';
-import { createPlayer, MIN_PLAYER_WIDTH, startSeconds } from '@/lib/youtube';
+import { createPlayer, MIN_PLAYER_WIDTH, revealPlayer, startSeconds } from '@/lib/youtube';
 
 /** One player open per page: pressing another frame puts the one before back to its link. */
 let open: { holder: HTMLElement; link: HTMLAnchorElement } | null = null;
@@ -33,7 +33,7 @@ document.addEventListener('click', (event) => {
         return;
     }
 
-    const player = createPlayer(document, link.dataset.youtubeId ?? '', startSeconds(link.dataset.youtubeStart), link.dataset.youtubeTitle ?? '');
+    const player = createPlayer(document, link.dataset.youtubeId ?? '', startSeconds(link.dataset.youtubeStart), link.dataset.youtubeTitle ?? '', true);
 
     if (player === null) {
         return;
@@ -48,6 +48,6 @@ document.addEventListener('click', (event) => {
     holder.append(player);
     link.style.display = 'none';
     link.after(holder);
-    player.focus();
+    revealPlayer(player);
     open = { holder, link };
 });

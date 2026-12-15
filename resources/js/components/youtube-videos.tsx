@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from '
 import { BodyLink } from '@/components/body-link';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { createPlayer, isVideoId, MIN_PLAYER_WIDTH, thumbnailUrl } from '@/lib/youtube';
+import { createPlayer, isVideoId, MIN_PLAYER_WIDTH, revealPlayer, thumbnailUrl } from '@/lib/youtube';
 
 export interface VideoData {
     id: string;
@@ -97,10 +97,13 @@ function YoutubeVideo({ video, className }: { video: VideoData; className?: stri
 function Player({ video, title }: { video: VideoData; title: string }) {
     const host = useRef<HTMLDivElement>(null);
     const frame = useRef<HTMLIFrameElement | null>(null);
+    // Only the player the press opened starts itself; one rebuilt for a changed start waits for its own button.
+    const pressed = useRef(true);
 
     useLayoutEffect(() => {
         const element = host.current;
-        const player = createPlayer(document, video.id, video.start, '');
+        const player = createPlayer(document, video.id, video.start, '', pressed.current);
+        pressed.current = false;
 
         if (element === null || player === null) {
             return;
@@ -109,7 +112,7 @@ function Player({ video, title }: { video: VideoData; title: string }) {
         player.className = 'block size-full border-0';
         element.append(player);
         frame.current = player;
-        player.focus();
+        revealPlayer(player);
 
         return () => {
             player.remove();

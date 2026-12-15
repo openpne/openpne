@@ -9,9 +9,15 @@ vi.mock('@inertiajs/react', () => ({ router: { visit: () => undefined } }));
 
 let width = 640;
 let resize: (() => void) | null = null;
+let scrolled: Element[] = [];
 
 beforeEach(() => {
     width = 640;
+    scrolled = [];
+    // jsdom has no scrolling; the record says which element asked to be brought into view.
+    Element.prototype.scrollIntoView = function (this: Element) {
+        scrolled.push(this);
+    };
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ width }) as DOMRect);
     vi.stubGlobal(
         'ResizeObserver',
@@ -29,6 +35,7 @@ afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
 });
 
 const video = (id: string, over: Partial<VideoData> = {}): VideoData => ({ id, start: null, url: `https://www.youtube.com/watch?v=${id}`, source: `https://youtu.be/${id}`, title: null, ...over });
@@ -44,7 +51,7 @@ test('before the press only the picture is requested, with no referrer', () => {
     expect(screen.getByRole('button', { name: 'Open the YouTube video: https://youtu.be/aaaaaaaaaaa' })).toBeTruthy();
 });
 
-test('pressing opens the player with the measured attributes, its address built from the id', () => {
+test('pressing opens the player and starts it, with the measured attributes and its address built from the id', () => {
     const { container } = render(<YoutubeVideos videos={[video('aaaaaaaaaaa', { start: 90 })]} />);
     const append = Element.prototype.append;
     let inserted: Record<string, string | null> | null = null;
@@ -62,15 +69,15 @@ test('pressing opens the player with the measured attributes, its address built 
     expect(inserted).toEqual({
         sandbox: 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox',
         referrerpolicy: 'strict-origin-when-cross-origin',
-        allow: 'encrypted-media; picture-in-picture; fullscreen',
-        src: 'https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?playsinline=1&start=90',
+        allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
+        src: 'https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?playsinline=1&autoplay=1&start=90',
     });
     const frame = container.querySelector('iframe')!;
-    expect(frame.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?playsinline=1&start=90');
+    expect(frame.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?playsinline=1&autoplay=1&start=90');
     expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
     expect(frame.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
-    expect(frame.getAttribute('allow')).toBe('encrypted-media; picture-in-picture; fullscreen');
-    expect(frame.getAttribute('src')).not.toContain('autoplay');
+    expect(frame.getAttribute('allow')).toBe('autoplay; encrypted-media; picture-in-picture; fullscreen');
+    expect(scrolled).toEqual([frame]);
     expect(document.activeElement).toBe(frame);
 });
 
@@ -113,6 +120,17 @@ test('a re-render of the row keeps the open player', () => {
     rerender(<YoutubeVideos videos={[video('aaaaaaaaaaa')]} />);
 
     expect(container.querySelector('iframe')).toBe(frame);
+});
+
+test('a start that changes under an open player rebuilds it without starting it', () => {
+    const { container, rerender } = render(<YoutubeVideos videos={[video('aaaaaaaaaaa', { start: 90 })]} />);
+    fireEvent.click(screen.getByRole('button'));
+
+    rerender(<YoutubeVideos videos={[video('aaaaaaaaaaa', { start: 120 })]} />);
+
+    const frame = container.querySelector('iframe')!;
+    expect(frame.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?playsinline=1&start=120');
+    expect(frame.getAttribute('allow')).toBe('encrypted-media; picture-in-picture; fullscreen');
 });
 
 test('a card arriving after the player opened renames it without reloading it or taking focus', () => {

@@ -310,9 +310,10 @@ The iframe's attributes are the smallest set measured to play: `youtube-nocookie
 cookies through a playback, where `www.youtube.com` set five); `referrerpolicy="strict-origin-when-cross-origin"`
 (the player refuses to start with no referrer); `sandbox` with scripts, same-origin and popups (the
 player stays blank without same-origin, and YouTube's policies forbid disabling the links inside it), but
-not top navigation. The press opens the player without starting it: YouTube allows a scripted start only
-while more than half the player is visible, which this page cannot establish for every layout, so
-the reader starts it with the player's own button. The player is never smaller than 200 px wide,
+not top navigation. The press also starts the video: only the player a press builds carries `autoplay=1`
+and `autoplay` in `allow`, and it is scrolled fully into view, since YouTube starts a player on its own
+only while more than half of it is visible. Whether the press counts is the browser's autoplay policy;
+where it does not, the player waits for its own button. The player is never smaller than 200 px wide,
 YouTube's minimum: a narrower frame is a link.
 
 ## The setting
