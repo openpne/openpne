@@ -113,11 +113,35 @@ test('a gadget grows by what a poll brings, as OpenPNE 3 did, and もっと読�
     expect(shown(box)).toEqual(['5', '4', '3', '2', '1']);
 });
 
-test('a reader scrolled past the list stays where they were', async () => {
-    const [box] = run(gadget('/timeline/rows', [3, 2, 1]), more);
+function readingInto(box: Element): void {
     const list = box.querySelector('#timeline-list')!;
-    list.getBoundingClientRect = () => ({ top: -500, bottom: -400 + 100 * list.children.length }) as DOMRect;
-    box.getBoundingClientRect = () => ({ top: -520, bottom: -370 + 100 * list.children.length }) as DOMRect;
+    list.getBoundingClientRect = () => ({ top: -100, bottom: 200 }) as DOMRect;
+    list.querySelectorAll<HTMLElement>('[data-timeline-id]').forEach((node) => {
+        node.getBoundingClientRect = () => {
+            const above = node.previousElementSibling === null ? 0 : Array.from(list.children).indexOf(node) * 100;
+
+            return { top: above - 100, bottom: above } as DOMRect;
+        };
+    });
+}
+
+test('a browser that anchors the scroll is left to it, since a gadget page has another column the reader may be in', async () => {
+    const [box] = run(gadget('/timeline/rows', [3, 2, 1]), more);
+    readingInto(box);
+    const scroll = vi.fn();
+    vi.stubGlobal('scrollBy', scroll);
+    answers['/timeline/rows'] = () => page('/timeline/rows', [5, 4]);
+
+    await poll();
+
+    expect(shown(box)).toEqual(['5', '4', '3', '2', '1']);
+    expect(scroll).not.toHaveBeenCalled();
+});
+
+test('a browser that does not anchor the scroll has the reader held by hand', async () => {
+    vi.spyOn(Object.getPrototypeOf(window.CSS) as { supports: () => boolean }, 'supports').mockReturnValue(false);
+    const [box] = run(gadget('/timeline/rows', [3, 2, 1]), more);
+    readingInto(box);
     const scroll = vi.fn();
     vi.stubGlobal('scrollBy', scroll);
     answers['/timeline/rows'] = () => page('/timeline/rows', [5, 4]);
@@ -173,4 +197,14 @@ test('a post deleted on the page is not brought back by a page of older rows, wh
 
     expect(shown(first)).toEqual(['3', '2', '0']);
     expect(loadMore(first).getAttribute('data-next-url')).toBe(`${window.location.origin}/timeline/rows?before=0`);
+});
+
+test('a page of older rows does not repeat a row the list already holds', async () => {
+    const [box] = run(gadget('/timeline/rows', [3, 2], '2'), more);
+    answers['/timeline/rows'] = () => last([2, 1]);
+
+    loadMore(box).click();
+    await settle();
+
+    expect(shown(box)).toEqual(['3', '2', '1']);
 });

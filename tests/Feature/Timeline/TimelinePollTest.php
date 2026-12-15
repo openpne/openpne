@@ -254,6 +254,17 @@ class TimelinePollTest extends TestCase
             ->assertSee('data-timeline-poll="'.e(route('timeline.member.rows', ['member' => $viewer, 'after' => $after])).'"', false);
     }
 
+    public function test_another_members_profile_gadget_polls_for_their_posts(): void
+    {
+        [$viewer, $owner] = Member::factory()->count(2)->create()->all();
+        $head = $this->timelinePost($owner, 'Owner head', '2026-12-01 10:00:00');
+        $this->timelinePost($viewer, 'Viewer later', '2026-12-01 11:00:00');
+        $this->gadget('profile', 'timelineProfile');
+
+        $this->actingAs($viewer)->get('/member/'.$owner->getKey())->assertOk()
+            ->assertSee('data-timeline-poll="'.e(route('timeline.member.rows', ['member' => $owner, 'after' => (string) StreamCursor::of($head)])).'"', false);
+    }
+
     public function test_an_empty_gadget_keeps_a_list_to_poll_into(): void
     {
         $viewer = Member::factory()->create();

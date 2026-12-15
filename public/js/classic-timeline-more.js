@@ -175,6 +175,7 @@
 
     apply(document);
 
+    var anchors = !!(window.CSS && window.CSS.supports && window.CSS.supports('overflow-anchor', 'auto'));
     var POLL_MS = 60000;
     var RETRY_MS = 5000;
     var RETRIES = 3;
@@ -220,19 +221,17 @@
                 return;
             }
 
-            // A reader scrolled into or past the list is held in place by hand, since not every browser
-            // anchors the scroll; one who can see its top watches the rows arrive.
-            var anchor = list.getBoundingClientRect().top < 0 ? rowInView(list) : null;
-            var past = !anchor && list.getBoundingClientRect().top < 0;
-            var top = anchor ? anchor.getBoundingClientRect().top : container.getBoundingClientRect().bottom;
+            // A browser without scroll anchoring has a reader scrolled into the list held by hand; one with
+            // it is left to it, as only it sees which column of a gadget page the reader is in.
+            var anchor = !anchors && list.getBoundingClientRect().top < 0 ? rowInView(list) : null;
+            var top = anchor ? anchor.getBoundingClientRect().top : 0;
             var first = list.firstChild;
             var i;
             for (i = 0; i < fresh.length; i += 1) {
                 list.insertBefore(fresh[i], first);
             }
-            var now = anchor ? anchor.getBoundingClientRect().top : container.getBoundingClientRect().bottom;
-            if ((anchor || past) && now !== top) {
-                window.scrollBy(0, now - top);
+            if (anchor && anchor.getBoundingClientRect().top !== top) {
+                window.scrollBy(0, anchor.getBoundingClientRect().top - top);
             }
             for (i = 0; i < fresh.length; i += 1) {
                 announceInserted(fresh[i]);
