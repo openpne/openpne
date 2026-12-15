@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace Tests\Feature\LinkCard;
 
+use App\LinkCard\LinkUrl;
 use App\Models\Diary;
+use App\Models\DiaryComment;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Tests\TestCase;
@@ -36,20 +39,19 @@ class LongQueryLinkTest extends TestCase
         $this->reader = Member::factory()->create();
     }
 
-    protected function tearDown(): void
+    protected function assertPostConditions(): void
     {
         Exceptions::assertNothingReported();
-        $this->assertSame(0, DB::table('failed_jobs')->count());
-
-        parent::tearDown();
     }
 
-    /** A link to this site with one more query field than PHP's default max_input_vars. */
+    /** A link to this site with one more query field than max_input_vars allows. */
     private function link(): string
     {
         $linked = Diary::factory()->for($this->reader)->create(['visibility' => Visibility::Members]);
+        $url = url("/diary/{$linked->id}").'?'.implode('&', array_fill(0, (int) ini_get('max_input_vars') + 1, 'a'));
+        $this->assertNotNull(LinkUrl::normalize($url));
 
-        return url("/diary/{$linked->id}").'?'.implode('&', array_fill(0, (int) ini_get('max_input_vars') + 1, 'a'));
+        return $url;
     }
 
     public function test_a_diary_carrying_it_posts_and_opens(): void
@@ -71,6 +73,7 @@ class LongQueryLinkTest extends TestCase
             ->post("/diary/{$diary->id}/comment/create", ['body' => 'see '.$this->link()])
             ->assertRedirect();
 
+        $this->assertNotNull(DiaryComment::query()->where('diary_id', $diary->id)->sole()->link_card_id);
         $this->actingAs($this->author)->get("/diary/{$diary->id}")->assertOk();
     }
 
@@ -87,5 +90,18 @@ class LongQueryLinkTest extends TestCase
 
         $this->assertNotNull(GroupMessage::query()->where('group_id', $group->id)->sole()->link_card_id);
         $this->actingAs($this->reader)->get("/groups/{$group->id}/talk")->assertOk();
+    }
+
+    public function test_a_worker_reads_it_without_failing_the_job(): void
+    {
+        config(['queue.default' => 'database']);
+
+        $this->actingAs($this->author)
+            ->post('/diary/create', ['title' => 't', 'body' => 'see '.$this->link(), 'visibility' => '1'])
+            ->assertRedirect();
+        Artisan::call('queue:work', ['--stop-when-empty' => true, '--tries' => 1]);
+
+        $this->assertSame(0, DB::table('failed_jobs')->count());
+        $this->assertNotNull(Diary::query()->where('member_id', $this->author->id)->sole()->link_card_synced_at);
     }
 }

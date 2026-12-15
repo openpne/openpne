@@ -45,7 +45,11 @@ final class InternalUrl
         }
 
         $segments = self::segments(substr($path, strlen($base['path'])));
-        [$target, $id, $groupId] = self::route($segments, $parts['query']);
+        // Silenced rather than avoided: PHP fills the page's own `$_GET` this way, dropping the fields
+        // past max_input_vars, so a card names only the message its URL opens.
+        @parse_str($parts['query'], $query);
+
+        [$target, $id, $groupId] = self::route($segments, $query);
 
         return new self(true, $target, $id, $groupId);
     }
@@ -57,9 +61,10 @@ final class InternalUrl
      * serves a reader and not a card, and resolving them would mean a second address table.
      *
      * @param  list<string>  $segments
+     * @param  array<string, mixed>  $query
      * @return array{InternalCardTarget|null, int|null, int|null}
      */
-    private static function route(array $segments, string $query): array
+    private static function route(array $segments, array $query): array
     {
         $id = self::id($segments[1] ?? null);
         $kind = match (true) {
@@ -81,7 +86,7 @@ final class InternalUrl
         // unchecked: the render applies the conversation page's own refusal of another room's
         // message through {@see InternalCardTarget::urlLeadsTo()}.
         if (count($segments) === 3 && $segments[0] === 'groups' && $segments[2] === 'talk' && ($group = self::id($segments[1])) !== null) {
-            $message = self::id(QueryField::last($query, 'm'));
+            $message = self::id(is_string($query['m'] ?? null) ? $query['m'] : null);
 
             if ($message !== null) {
                 return [InternalCardTarget::TalkMessage, $message, $group];
