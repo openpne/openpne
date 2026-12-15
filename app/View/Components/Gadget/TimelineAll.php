@@ -25,6 +25,7 @@ class TimelineAll extends TimelineBox
         $this->posts = collect();
         if ($subject !== null) {
             $this->keep($feed($subject, null, $this->limit));
+            $this->pollFrom('timeline.index.rows');
         }
         $this->attachInlineReplies($recentReplies, $rowReactions);
     }

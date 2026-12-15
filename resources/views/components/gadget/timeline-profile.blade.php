@@ -11,19 +11,18 @@
     @include('timeline._scripts')
     <div class="dparts profileTimeline"@if ($partId !== null) id="{{ $partId }}"@endif><div class="parts">
         <div class="partsHeading"><h3>{{ __("A member's %activity%") }}</h3></div>
-        @if ($posts->isNotEmpty())
-            <div class="timeline" data-timeline-container>
-                <div id="timeline-list">
-                    @foreach ($posts as $post)
-                        @include('timeline._post', ['post' => $post, 'canPost' => $canPost])
-                    @endforeach
-                </div>
-                @if ($olderCursor !== null)
-                    @include('timeline._loadmore', ['nextUrl' => route('timeline.member.rows', ['member' => $subject, 'before' => $olderCursor])])
-                @endif
+        <div class="timeline" data-timeline-container @if ($pollUrl !== null) data-timeline-poll="{{ $pollUrl }}" data-timeline-poll-arrived="{{ __('New posts arrived.') }}" @endif>
+            <div id="timeline-list">
+                @foreach ($posts as $post)
+                    @include('timeline._post', ['post' => $post, 'canPost' => $canPost])
+                @endforeach
             </div>
-        @else
-            <p>{{ __('No %activity% posts to show.') }}</p>
+            @if ($olderCursor !== null)
+                @include('timeline._loadmore', ['nextUrl' => route('timeline.member.rows', ['member' => $subject, 'before' => $olderCursor])])
+            @endif
+        </div>
+        @if ($posts->isEmpty())
+            <p data-timeline-empty>{{ __('No %activity% posts to show.') }}</p>
         @endif
     </div></div>
 @endif

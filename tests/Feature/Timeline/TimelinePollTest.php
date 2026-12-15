@@ -3,8 +3,11 @@
 namespace Tests\Feature\Timeline;
 
 use App\Features\Timeline\TimelineController;
+use App\Models\Gadget;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Services\GadgetService;
+use App\Support\Feature;
 use App\Support\Stream\StreamCursor;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -227,5 +230,96 @@ class TimelinePollTest extends TestCase
         $this->actingAs($viewer)->get('/timeline?before='.urlencode((string) StreamCursor::of($head)))->assertInertia(fn ($page) => $page
             ->where('pollUrl', null)
             ->etc());
+    }
+
+    private function gadget(string $context, string $name): void
+    {
+        Gadget::create(['context' => $context, 'zone' => 'contents', 'name' => $name, 'sort_order' => 0]);
+        app(GadgetService::class)->clearCache();
+    }
+
+    private function befriend(Member $a, Member $b): void
+    {
+        DB::table('friendships')->insert([
+            ['member_id' => $a->getKey(), 'friend_id' => $b->getKey(), 'created_at' => now()],
+            ['member_id' => $b->getKey(), 'friend_id' => $a->getKey(), 'created_at' => now()],
+        ]);
+    }
+
+    public function test_the_three_timeline_gadgets_name_where_to_poll_from_their_head(): void
+    {
+        $viewer = Member::factory()->create();
+        $head = $this->timelinePost($viewer, 'Head', '2026-12-01 10:00:00');
+        $this->gadget('home', 'timelineAll');
+        $this->gadget('home', 'timelineFriend');
+        $this->gadget('profile', 'timelineProfile');
+        $after = (string) StreamCursor::of($head);
+
+        $this->actingAs($viewer)->get('/')->assertOk()
+            ->assertSee('data-timeline-poll="'.e(route('timeline.index.rows', ['after' => $after])).'"', false)
+            ->assertSee('data-timeline-poll="'.e(route('timeline.friend.rows', ['after' => $after])).'"', false);
+        $this->actingAs($viewer)->get('/member/'.$viewer->getKey())->assertOk()
+            ->assertSee('data-timeline-poll="'.e(route('timeline.member.rows', ['member' => $viewer, 'after' => $after])).'"', false);
+    }
+
+    public function test_an_empty_gadget_keeps_a_list_to_poll_into(): void
+    {
+        $viewer = Member::factory()->create();
+        $this->gadget('home', 'timelineFriend');
+        $this->gadget('profile', 'timelineProfile');
+        $origin = (string) StreamCursor::origin();
+
+        $home = $this->actingAs($viewer)->get('/')->assertOk()
+            ->assertSee('data-timeline-poll="'.e(route('timeline.friend.rows', ['after' => $origin])).'"', false);
+        $this->assertStringContainsString('<div id="timeline-list">', $home->getContent());
+        $this->actingAs($viewer)->get('/member/'.$viewer->getKey())->assertOk()
+            ->assertSee('data-timeline-poll="'.e(route('timeline.member.rows', ['member' => $viewer, 'after' => $origin])).'"', false)
+            ->assertSee('data-timeline-empty', false);
+    }
+
+    public function test_the_friend_poll_shows_only_what_the_friend_gadget_would(): void
+    {
+        [$viewer, $friend, $stranger] = Member::factory()->count(3)->create()->all();
+        $this->befriend($viewer, $friend);
+        $head = $this->timelinePost($viewer, 'Head', '2026-12-01 10:00:00');
+        $this->timelinePost($friend, 'Friend members', '2026-12-01 10:01:00');
+        $this->timelinePost($friend, 'Friend only', '2026-12-01 10:02:00', Visibility::Friends);
+        $this->timelinePost($viewer, 'Own private', '2026-12-01 10:03:00', Visibility::Private);
+        $this->timelinePost($stranger, 'Stranger members', '2026-12-01 10:04:00');
+        $newest = $this->timelinePost($friend, 'Friend newest', '2026-12-01 10:05:00');
+
+        $rows = $this->actingAs($viewer)->withHeaders(self::FETCH)
+            ->get(route('timeline.friend.rows', ['after' => (string) StreamCursor::of($head)]))
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private');
+
+        $this->assertSame(['Friend newest', 'Own private', 'Friend only', 'Friend members'], $this->bodies($rows));
+        $this->assertSame(route('timeline.friend.rows', ['after' => (string) StreamCursor::of($newest)]), $this->nextOf($rows));
+    }
+
+    public function test_the_friend_rows_answer_only_a_poll(): void
+    {
+        $viewer = Member::factory()->create();
+
+        $this->actingAs($viewer)->withHeaders(self::FETCH)->get(route('timeline.friend.rows'))->assertStatus(400);
+        $this->actingAs($viewer)->withHeaders(self::FETCH)->get(route('timeline.friend.rows').'?after=')->assertStatus(400);
+        $this->actingAs($viewer)->withHeaders(self::FETCH)->get(route('timeline.friend.rows', ['after' => 'garbage']))->assertStatus(400);
+        $this->actingAs($viewer)->withHeaders(self::FETCH)->get(route('timeline.friend.rows', ['before' => (string) StreamCursor::origin()]))->assertStatus(400);
+    }
+
+    public function test_the_friend_poll_goes_with_the_friend_feature(): void
+    {
+        $viewer = Member::factory()->create();
+        $this->setSnsSetting(Feature::Friend->settingKey(), false);
+
+        $this->actingAs($viewer)->withHeaders(self::FETCH)
+            ->get(route('timeline.friend.rows', ['after' => (string) StreamCursor::origin()]))
+            ->assertNotFound();
+    }
+
+    public function test_a_guest_cannot_poll_the_friend_feed(): void
+    {
+        $this->withHeaders(self::FETCH)->get(route('timeline.friend.rows', ['after' => (string) StreamCursor::origin()]))
+            ->assertRedirect();
     }
 }
