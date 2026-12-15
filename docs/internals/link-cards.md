@@ -290,8 +290,10 @@ its frame. Before that press the reader's browser requests only the frame's pict
 checked ID like the player's, the frame makes the server fetch nothing, and `referrerpolicy="no-referrer"`
 keeps the page's address from YouTube, which still receives the reader's IP address. A link card for the same
 URL is fetched as any other under `LinkCardEnabled`, page and image included, but inside the frame it
-lends only its title: the stored copy is re-encoded and cropped to the card's shapes, where YouTube's
-Developer Policies Guide asks for its thumbnails shown unaltered.
+lends only its title: the stored copy is re-encoded, where YouTube's Developer Policies Guide asks for
+its thumbnails shown unaltered. The file is `hqdefault.jpg`, the size lite-youtube-embed loads as the
+reliable one (larger sizes are missing for some videos); it is 4:3 with black bars around a 16:9
+picture, so the frame covers its 16:9 box with it, as lite-youtube-embed does.
 
 **The player is assembled from the video's ID, never from the URL or from oEmbed `html`.** `YoutubeVideo`
 reads an 11-character ID and a start second out of the URL, and the iframe's `src` is a constant host
@@ -310,15 +312,11 @@ The iframe's attributes are the smallest set measured to play: `youtube-nocookie
 cookies through a playback, where `www.youtube.com` set five); `referrerpolicy="strict-origin-when-cross-origin"`
 (the player refuses to start with no referrer); `sandbox` with scripts, same-origin and popups (the
 player stays blank without same-origin, and YouTube's policies forbid disabling the links inside it), but
-not top navigation. The press also starts the video where the browser can vouch that it shows: the
-player's box takes the frame's place and is scrolled into view before the iframe exists, and the iframe
-carries `autoplay=1` and `autoplay` in `allow` only when IntersectionObserver v2 (`trackVisibility`) then
-reports the box unobscured with more than half of it inside the visual viewport, and the box still sits
-where it was measured on a page that is shown; an answer that does not come within 500 ms counts as
-no. YouTube's Required Minimum Functionality lets a player start on its own in no other case, so a
-browser without v2 always gets the player that waits for its own button, as does a player rebuilt under
-an open frame. Whether a press that asked to autoplay starts playback is the browser's autoplay policy.
-The player is never smaller than 200 px wide, YouTube's minimum: a narrower frame is a link.
+not top navigation. The frame is the player's own box, sized and placed as the player will be, as
+lite-youtube-embed draws it, so the press starts the video where the reader pressed: only the player that
+press builds carries `autoplay=1` and `autoplay` in `allow`, and one rebuilt under an open frame waits for
+its own button. Whether the press counts is the browser's autoplay policy. The player is never smaller
+than 200 px wide, YouTube's minimum: a narrower frame is a link.
 
 ## The setting
 
