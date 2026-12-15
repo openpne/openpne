@@ -8,7 +8,7 @@
      one, because the page's own reply form below it is that. Everywhere else the row carries the
      tail of the thread, an inline form, and — past the tail — a link to fetch the rest. --}}
 @php($thread ??= false)
-<div class="timeline-post" data-timeline-id="{{ $post->getKey() }}">
+<div class="timeline-post" data-timeline-id="{{ $post->getKey() }}"@if ($post->created_at !== null) data-timeline-cursor="{{ \App\Support\Stream\StreamCursor::of($post) }}"@endif>
     <a name="timeline-{{ $post->getKey() }}"></a>
     @if ($post->member->is(auth()->user()))
         @include('timeline._delete-dialog', ['post' => $post, 'ajaxDelete' => ! $thread])

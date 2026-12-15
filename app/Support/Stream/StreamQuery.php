@@ -67,7 +67,7 @@ final class StreamQuery
     /**
      * The rows strictly after $after, newest first: the $limit nearest to it rather than the newest,
      * so a burst larger than $limit reaches a polled list without a gap; after the origin, which an
-     * empty list polls from and has no gap to leave, the newest. Consumes the query as older() does.
+     * empty list polls from, the newest, as a reload would show. Consumes the query as older() does.
      *
      * @template TModel of \Illuminate\Database\Eloquent\Model
      *

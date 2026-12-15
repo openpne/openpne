@@ -272,7 +272,9 @@ feed's own query, so the poll's audience is the page's.
 - Classic asks for HTML (`classic-timeline-more.js`) and puts the answer at the list's top, as
   OpenPNE 3's `timelineDifferenceLoad` did; the Link header names the next poll. A burst larger than
   a page arrives a page at a time, the posts nearest the head first, so a burst leaves no gap; a
-  list polled from the origin has no head to leave a gap below, and gets the newest page. A
+  list polled from the origin gets the newest page, as a reload would. A gadget keeps to its own
+  count until the reader loads more into it: the rows past it leave the list, and its load-more
+  goes on from the last row left, which carries its cursor. A
   post whose transaction commits after a newer one was already polled sorts below the cursor and
   is not inserted; the next page load shows it.
 - Modern asks for JSON, a count capped at `TimelineController::NEWER_COUNT_CAP`, and offers it as a
