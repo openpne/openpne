@@ -230,6 +230,9 @@
 @utility mb-offset-* {
     margin-bottom: calc(--spacing(--value(number)) + var(--modern-bottom-offset));
 }
+@utility scroll-mb-offset-* {
+    scroll-margin-bottom: calc(--spacing(--value(number)) + var(--modern-bottom-offset));
+}
 @utility pb-offset-* {
     padding-bottom: calc(--spacing(--value(number)) + var(--modern-bottom-offset));
 }

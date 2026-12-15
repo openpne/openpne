@@ -42,8 +42,30 @@ export function createPlayer(doc: Document, id: string, start: number | null, ti
     return frame;
 }
 
-/** YouTube starts a player on its own only while more than half of it is visible. */
-export function revealPlayer(frame: HTMLIFrameElement): void {
-    frame.scrollIntoView({ block: 'nearest' });
-    frame.focus({ preventScroll: true });
+/**
+ * Scrolls the player's reserved box into view and says whether more than half of it then shows on screen,
+ * uncovered: YouTube's Required Minimum Functionality lets a player start on its own in no other case
+ * (docs/internals/link-cards.md, "YouTube videos").
+ */
+export function revealForAutoplay(box: HTMLElement): boolean {
+    box.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+
+    return shownShare(box) > 0.5;
+}
+
+const SAMPLES = 10;
+
+// What the browser would hit at each point of a grid: off screen, clipped by a scrolling box or under a bar all miss.
+function shownShare(box: HTMLElement): number {
+    const rect = box.getBoundingClientRect();
+    let shown = 0;
+
+    for (let i = 0; i < SAMPLES; i++) {
+        for (let j = 0; j < SAMPLES; j++) {
+            const hit = box.ownerDocument.elementFromPoint(rect.left + ((i + 0.5) * rect.width) / SAMPLES, rect.top + ((j + 0.5) * rect.height) / SAMPLES);
+            shown += hit !== null && box.contains(hit) ? 1 : 0;
+        }
+    }
+
+    return shown / (SAMPLES * SAMPLES);
 }

@@ -1,5 +1,5 @@
 import { isPlainClick } from '@/lib/link-target';
-import { createPlayer, MIN_PLAYER_WIDTH, revealPlayer, startSeconds } from '@/lib/youtube';
+import { createPlayer, isVideoId, MIN_PLAYER_WIDTH, revealForAutoplay, startSeconds } from '@/lib/youtube';
 
 /** One player open per page: pressing another frame puts the one before back to its link. */
 let open: { holder: HTMLElement; link: HTMLAnchorElement } | null = null;
@@ -33,9 +33,9 @@ document.addEventListener('click', (event) => {
         return;
     }
 
-    const player = createPlayer(document, link.dataset.youtubeId ?? '', startSeconds(link.dataset.youtubeStart), link.dataset.youtubeTitle ?? '', true);
+    const id = link.dataset.youtubeId ?? '';
 
-    if (player === null) {
+    if (!isVideoId(id)) {
         return;
     }
 
@@ -43,11 +43,13 @@ document.addEventListener('click', (event) => {
 
     close();
 
+    // The player's box takes its place before it is measured; the player joins only once autoplay is decided.
     const holder = document.createElement('div');
     holder.className = 'youtubeVideoPlayer';
-    holder.append(player);
     link.style.display = 'none';
     link.after(holder);
-    revealPlayer(player);
+    const player = createPlayer(document, id, startSeconds(link.dataset.youtubeStart), link.dataset.youtubeTitle ?? '', revealForAutoplay(holder))!;
+    holder.append(player);
+    player.focus({ preventScroll: true });
     open = { holder, link };
 });

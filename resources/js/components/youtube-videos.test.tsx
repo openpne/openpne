@@ -9,16 +9,33 @@ vi.mock('@inertiajs/react', () => ({ router: { visit: () => undefined } }));
 
 let width = 640;
 let resize: (() => void) | null = null;
+let top = 100;
+let coveredFrom = Infinity;
 let scrolled: Element[] = [];
+let calls: unknown[] = [];
 
 beforeEach(() => {
     width = 640;
+    top = 100;
+    coveredFrom = Infinity;
     scrolled = [];
-    // jsdom has no scrolling; the record says which element asked to be brought into view.
-    Element.prototype.scrollIntoView = function (this: Element) {
+    calls = [];
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element, options) {
         scrolled.push(this);
-    };
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ width }) as DOMRect);
+        calls.push(['scrollIntoView', options]);
+    });
+    const focus = HTMLElement.prototype.focus;
+    vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement, options) {
+        calls.push(['focus', this.tagName, options]);
+        focus.call(this, options);
+    });
+    // The DOM here lays nothing out: every element gets the same 16:9 box at `top`, and from `coveredFrom` down something else is hit.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => {
+        const height = (width * 9) / 16;
+
+        return { width, height, left: 0, right: width, top, bottom: top + height } as DOMRect;
+    });
+    vi.spyOn(document, 'elementFromPoint').mockImplementation((_x, y) => (y < coveredFrom ? (scrolled.at(-1) ?? null) : document.body));
     vi.stubGlobal(
         'ResizeObserver',
         class {
@@ -35,7 +52,6 @@ afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
-    delete (Element.prototype as Partial<Element>).scrollIntoView;
 });
 
 const video = (id: string, over: Partial<VideoData> = {}): VideoData => ({ id, start: null, url: `https://www.youtube.com/watch?v=${id}`, source: `https://youtu.be/${id}`, title: null, ...over });
@@ -77,8 +93,32 @@ test('pressing opens the player and starts it, with the measured attributes and 
     expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
     expect(frame.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
     expect(frame.getAttribute('allow')).toBe('autoplay; encrypted-media; picture-in-picture; fullscreen');
-    expect(scrolled).toEqual([frame]);
+    expect(scrolled).toEqual([frame.parentElement]);
+    expect(calls).toEqual([
+        ['scrollIntoView', { block: 'nearest', behavior: 'instant' }],
+        ['focus', 'IFRAME', { preventScroll: true }],
+    ]);
     expect(document.activeElement).toBe(frame);
+});
+
+test('a player less than half shown after the scroll opens without asking to autoplay', () => {
+    coveredFrom = 250;
+    const { container } = render(<YoutubeVideos videos={[video('aaaaaaaaaaa')]} />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    const frame = container.querySelector('iframe')!;
+    expect(frame.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?playsinline=1');
+    expect(frame.getAttribute('allow')).toBe('encrypted-media; picture-in-picture; fullscreen');
+});
+
+test('a player more than half shown asks to autoplay even with its bottom edge covered', () => {
+    coveredFrom = 400;
+    const { container } = render(<YoutubeVideos videos={[video('aaaaaaaaaaa')]} />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(container.querySelector('iframe')?.getAttribute('src')).toContain('&autoplay=1');
 });
 
 test('an id that fails the check draws nothing at all', () => {
@@ -122,15 +162,29 @@ test('a re-render of the row keeps the open player', () => {
     expect(container.querySelector('iframe')).toBe(frame);
 });
 
-test('a start that changes under an open player rebuilds it without starting it', () => {
+test('a start that changes under an open player rebuilds it without starting it, scrolling or taking focus', () => {
     const { container, rerender } = render(<YoutubeVideos videos={[video('aaaaaaaaaaa', { start: 90 })]} />);
     fireEvent.click(screen.getByRole('button'));
+    const composer = document.body.appendChild(document.createElement('textarea'));
+    composer.focus();
 
     rerender(<YoutubeVideos videos={[video('aaaaaaaaaaa', { start: 120 })]} />);
 
     const frame = container.querySelector('iframe')!;
     expect(frame.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?playsinline=1&start=120');
     expect(frame.getAttribute('allow')).toBe('encrypted-media; picture-in-picture; fullscreen');
+    expect(scrolled).toHaveLength(1);
+    expect(document.activeElement).toBe(composer);
+    composer.remove();
+});
+
+test('a rebuild keeps focus on the player when the old one had it', () => {
+    const { container, rerender } = render(<YoutubeVideos videos={[video('aaaaaaaaaaa', { start: 90 })]} />);
+    fireEvent.click(screen.getByRole('button'));
+
+    rerender(<YoutubeVideos videos={[video('aaaaaaaaaaa', { start: 120 })]} />);
+
+    expect(document.activeElement).toBe(container.querySelector('iframe'));
 });
 
 test('a card arriving after the player opened renames it without reloading it or taking focus', () => {

@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from '
 import { BodyLink } from '@/components/body-link';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { createPlayer, isVideoId, MIN_PLAYER_WIDTH, revealPlayer, thumbnailUrl } from '@/lib/youtube';
+import { createPlayer, isVideoId, MIN_PLAYER_WIDTH, revealForAutoplay, thumbnailUrl } from '@/lib/youtube';
 
 export interface VideoData {
     id: string;
@@ -97,13 +97,15 @@ function YoutubeVideo({ video, className }: { video: VideoData; className?: stri
 function Player({ video, title }: { video: VideoData; title: string }) {
     const host = useRef<HTMLDivElement>(null);
     const frame = useRef<HTMLIFrameElement | null>(null);
-    // Only the player the press opened starts itself; one rebuilt for a changed start waits for its own button.
+    // Only the build the press made reveals, autoplays and takes focus; a rebuild for a changed start keeps the reader where they are.
     const pressed = useRef(true);
+    const hadFocus = useRef(false);
 
     useLayoutEffect(() => {
         const element = host.current;
-        const player = createPlayer(document, video.id, video.start, '', pressed.current);
+        const first = pressed.current;
         pressed.current = false;
+        const player = element === null ? null : createPlayer(document, video.id, video.start, '', first && revealForAutoplay(element));
 
         if (element === null || player === null) {
             return;
@@ -112,9 +114,13 @@ function Player({ video, title }: { video: VideoData; title: string }) {
         player.className = 'block size-full border-0';
         element.append(player);
         frame.current = player;
-        revealPlayer(player);
+
+        if (first || hadFocus.current) {
+            player.focus({ preventScroll: true });
+        }
 
         return () => {
+            hadFocus.current = document.activeElement === player;
             player.remove();
             frame.current = null;
         };
@@ -125,7 +131,7 @@ function Player({ video, title }: { video: VideoData; title: string }) {
         frame.current?.setAttribute('title', title);
     }, [title, video.id, video.start]);
 
-    return <div ref={host} className="aspect-video min-h-[200px] w-full overflow-hidden rounded-lg bg-muted" />;
+    return <div ref={host} className="aspect-video min-h-[200px] w-full scroll-mt-below-place-2 scroll-mb-offset-2 overflow-hidden rounded-lg bg-muted" />;
 }
 
 function Face({ video, title }: { video: VideoData; title: string }) {

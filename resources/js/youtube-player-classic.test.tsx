@@ -1,7 +1,10 @@
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 let width = 640;
+let top = 100;
+let coveredFrom = Infinity;
 let scrolled: Element[] = [];
+let calls: unknown[] = [];
 
 beforeAll(async () => {
     await import('./youtube-player-classic');
@@ -9,19 +12,30 @@ beforeAll(async () => {
 
 beforeEach(() => {
     width = 640;
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => ({ width }) as DOMRect);
+    top = 100;
+    coveredFrom = Infinity;
+    // The DOM here lays nothing out: every element gets the same 16:9 box at `top`, and from `coveredFrom` down something else is hit.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => {
+        const height = (width * 9) / 16;
+
+        return { width, height, left: 0, right: width, top, bottom: top + height } as DOMRect;
+    });
+    vi.spyOn(document, 'elementFromPoint').mockImplementation((_x, y) => (y < coveredFrom ? (scrolled.at(-1) ?? null) : document.body));
     document.body.innerHTML = '';
     scrolled = [];
-    // jsdom has no scrolling; the record says which element asked to be brought into view.
-    Element.prototype.scrollIntoView = function (this: Element) {
+    calls = [];
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element, options) {
         scrolled.push(this);
-    };
+        calls.push(['scrollIntoView', options]);
+    });
+    const focus = HTMLElement.prototype.focus;
+    vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement, options) {
+        calls.push(['focus', this.tagName, options]);
+        focus.call(this, options);
+    });
 });
 
-afterEach(() => {
-    vi.restoreAllMocks();
-    delete (Element.prototype as Partial<Element>).scrollIntoView;
-});
+afterEach(() => vi.restoreAllMocks());
 
 function frame(id: string, start = ''): HTMLAnchorElement {
     const box = document.createElement('div');
@@ -38,14 +52,14 @@ function press(link: HTMLElement, init: MouseEventInit = {}): boolean {
 
 test('a press opens the player in place and starts it, its attributes all set when it joins the page', () => {
     const link = frame('aaaaaaaaaaa', '90');
-    const after = Element.prototype.after;
+    const append = Element.prototype.append;
     let inserted: Record<string, string | null> | null = null;
-    vi.spyOn(Element.prototype, 'after').mockImplementation(function (this: Element, ...nodes) {
-        const player = nodes[0] instanceof Element ? nodes[0].querySelector('iframe') : null;
-        if (player !== null) {
+    vi.spyOn(Element.prototype, 'append').mockImplementation(function (this: Element, ...nodes) {
+        const player = nodes[0];
+        if (player instanceof HTMLIFrameElement) {
             inserted = Object.fromEntries(['sandbox', 'allow', 'referrerpolicy', 'src'].map((name) => [name, player.getAttribute(name)]));
         }
-        after.apply(this, nodes);
+        append.apply(this, nodes);
     });
 
     const followed = press(link.querySelector('span')!);
@@ -59,8 +73,30 @@ test('a press opens the player in place and starts it, its attributes all set wh
     });
     const iframe = document.querySelector('iframe')!;
     expect(link.style.display).toBe('none');
-    expect(scrolled).toEqual([iframe]);
+    expect(scrolled).toEqual([iframe.parentElement]);
+    expect(calls).toEqual([
+        ['scrollIntoView', { block: 'nearest', behavior: 'instant' }],
+        ['focus', 'IFRAME', { preventScroll: true }],
+    ]);
     expect(document.activeElement).toBe(iframe);
+});
+
+test('a player less than half shown after the scroll opens without asking to autoplay', () => {
+    coveredFrom = 250;
+
+    press(frame('aaaaaaaaaaa'));
+
+    const iframe = document.querySelector('iframe')!;
+    expect(iframe.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?playsinline=1');
+    expect(iframe.getAttribute('allow')).toBe('encrypted-media; picture-in-picture; fullscreen');
+});
+
+test('a player more than half shown asks to autoplay even with its bottom edge covered', () => {
+    coveredFrom = 400;
+
+    press(frame('aaaaaaaaaaa'));
+
+    expect(document.querySelector('iframe')?.getAttribute('src')).toContain('&autoplay=1');
 });
 
 test('a start past a day is held to a day', () => {
