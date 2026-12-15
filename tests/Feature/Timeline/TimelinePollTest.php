@@ -3,7 +3,6 @@
 namespace Tests\Feature\Timeline;
 
 use App\Features\Timeline\Queries\HomeFeed;
-use App\Features\Timeline\Queries\RowsPage;
 use App\Features\Timeline\TimelineController;
 use App\Models\Gadget;
 use App\Models\Member;
@@ -244,19 +243,15 @@ class TimelinePollTest extends TestCase
         $viewer = Member::factory()->create();
         $head = $this->timelinePost($viewer, 'Head', '2026-12-01 10:00:00');
         $this->gadget('home', 'timelineAll');
-        Gadget::where('name', 'timelineAll')->sole()->configs()->create(['name' => 'limit', 'value' => '7']);
         $this->gadget('home', 'timelineFriend');
         $this->gadget('profile', 'timelineProfile');
         $after = (string) StreamCursor::of($head);
 
         $home = $this->actingAs($viewer)->get('/')->assertOk()
-            ->assertSee('data-timeline-poll="'.e(route('timeline.index.rows', ['after' => $after])).'"', false)
-            ->assertSee('data-timeline-poll-keep="7"', false);
+            ->assertSee('data-timeline-poll="'.e(route('timeline.index.rows', ['after' => $after])).'"', false);
         $this->assertSame(1, substr_count($home->getContent(), 'data-timeline-poll='));
-        $home->assertSee('data-timeline-cursor="'.e($after).'"', false);
         $this->actingAs($viewer)->get('/member/'.$viewer->getKey())->assertOk()
-            ->assertSee('data-timeline-poll="'.e(route('timeline.member.rows', ['member' => $viewer, 'after' => $after])).'"', false)
-            ->assertSee('data-timeline-poll-keep="'.RowsPage::DEFAULT.'"', false);
+            ->assertSee('data-timeline-poll="'.e(route('timeline.member.rows', ['member' => $viewer, 'after' => $after])).'"', false);
     }
 
     public function test_an_empty_gadget_keeps_a_list_to_poll_into(): void
@@ -269,11 +264,8 @@ class TimelinePollTest extends TestCase
         $home = $this->actingAs($viewer)->get('/')->assertOk()
             ->assertSee('data-timeline-poll="'.e(route('timeline.index.rows', ['after' => $origin])).'"', false);
         $this->assertStringContainsString('<div id="timeline-list">', $home->getContent());
-        $home->assertSee('data-timeline-poll-older="'.e(route('timeline.index.rows', ['per_page' => 20])).'"', false)
-            ->assertSee('data-next-url=""', false);
         $this->actingAs($viewer)->get('/member/'.$viewer->getKey())->assertOk()
             ->assertSee('data-timeline-poll="'.e(route('timeline.member.rows', ['member' => $viewer, 'after' => $origin])).'"', false)
-            ->assertSee('data-timeline-poll-older="'.e(route('timeline.member.rows', ['member' => $viewer])).'"', false)
             ->assertSee('data-timeline-empty', false);
     }
 

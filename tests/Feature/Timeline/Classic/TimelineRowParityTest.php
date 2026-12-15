@@ -41,7 +41,7 @@ class TimelineRowParityTest extends TestCase
         $response->assertDontSee('<ul class="timeline-list">', false);
         // The row: fragment anchor, 48px avatar block (title on the link), content block, body id.
         $response->assertSeeInOrder([
-            '<div class="timeline-post" data-timeline-id="'.$post->getKey().'"',
+            '<div class="timeline-post" data-timeline-id="'.$post->getKey().'">',
             '<a name="timeline-'.$post->getKey().'"></a>',
             '<div class="timeline-post-member-image">',
             'title="Poster"',
@@ -88,7 +88,7 @@ class TimelineRowParityTest extends TestCase
             ->assertSeeInOrder([
                 '<div class="timeline-large">',
                 '<div id="timeline-list">',
-                '<div class="timeline-post" data-timeline-id="'.$post->getKey().'"',
+                '<div class="timeline-post" data-timeline-id="'.$post->getKey().'">',
                 'id="timeline-reply-form"',
                 'aria-label="Post comment"', // the OpenPNE 3 skin gave the textarea no label; a name is the floor
             ], false);

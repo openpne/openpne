@@ -27,8 +27,6 @@ abstract class TimelineBox extends Component
 
     public ?string $pollUrl = null;
 
-    public int $limit = 0;
-
     /** @var array<int, list<array{emoji: string, count: int, mine: bool}>> */
     public array $timelineReactions = [];
 

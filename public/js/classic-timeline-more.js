@@ -74,10 +74,7 @@
         var nexts = root.querySelectorAll('[data-timeline-pager] .next');
         var i;
         for (i = 0; i < boxes.length; i += 1) {
-            // A gadget's box with no older page yet waits for a poll to push rows past its count.
-            if (boxes[i].querySelector('[data-next-url]').getAttribute('data-next-url')) {
-                boxes[i].removeAttribute('hidden');
-            }
+            boxes[i].removeAttribute('hidden');
         }
         for (i = 0; i < nexts.length; i += 1) {
             if (nexts[i].closest('[data-timeline-pager]').parentNode.querySelector('[data-timeline-loadmore-box]')) {
@@ -124,8 +121,6 @@
         }
         event.preventDefault();
         var loading = box.querySelector('[role="status"]');
-        // A gadget the reader loaded more into keeps what it shows from here on.
-        container.removeAttribute('data-timeline-poll-keep');
 
         button.setAttribute('data-pending', 'true');
         button.style.display = 'none';
@@ -205,7 +200,6 @@
         }
         var arrived = container.getAttribute('data-timeline-poll-arrived') || '';
         var readUrl = container.getAttribute('data-timeline-poll-read');
-        var older = container.getAttribute('data-timeline-poll-older');
         var status = document.createElement('div');
         status.className = 'sr-only';
         status.setAttribute('role', 'status');
@@ -230,14 +224,13 @@
             // anchors the scroll; one who can see its top watches the rows arrive.
             var anchor = list.getBoundingClientRect().top < 0 ? rowInView(list) : null;
             var past = !anchor && list.getBoundingClientRect().top < 0;
-            var top = anchor ? anchor.getBoundingClientRect().top : list.getBoundingClientRect().bottom;
+            var top = anchor ? anchor.getBoundingClientRect().top : container.getBoundingClientRect().bottom;
             var first = list.firstChild;
             var i;
             for (i = 0; i < fresh.length; i += 1) {
                 list.insertBefore(fresh[i], first);
             }
-            trim(anchor);
-            var now = anchor ? anchor.getBoundingClientRect().top : list.getBoundingClientRect().bottom;
+            var now = anchor ? anchor.getBoundingClientRect().top : container.getBoundingClientRect().bottom;
             if ((anchor || past) && now !== top) {
                 window.scrollBy(0, now - top);
             }
@@ -255,31 +248,6 @@
             window.setTimeout(function () {
                 status.textContent = arrived;
             }, 100);
-        }
-
-        /**
-         * A gadget the reader has not loaded more into shows its own count: the rows past it leave the
-         * foot, short of the row being read, and もっと読む goes on from the last row left.
-         */
-        function trim(anchor) {
-            var keep = Number(container.getAttribute('data-timeline-poll-keep')) || 0;
-            var box = container.querySelector('[data-timeline-loadmore-box]');
-            var button = box ? box.querySelector('[data-timeline-loadmore]') : null;
-            var over = list.children.length - keep;
-            var removed = false;
-            var node;
-            while (keep && button && over > 0 && (node = list.lastElementChild) && node !== anchor) {
-                list.removeChild(node);
-                over -= 1;
-                removed = true;
-            }
-            node = list.lastElementChild;
-            if (removed && node) {
-                var next = new URL(older, window.location.href);
-                next.searchParams.set('before', node.getAttribute('data-timeline-cursor'));
-                button.setAttribute('data-next-url', next.href);
-                box.removeAttribute('hidden');
-            }
         }
 
         function report() {

@@ -233,8 +233,7 @@ class TimelineLoadMoreTest extends TestCase
         app(GadgetService::class)->clearCache();
 
         $this->posts($viewer, 2);
-        // At the limit the box is drawn without a URL, for a poll to offer the rows it pushes past it.
-        $this->actingAs($viewer)->get('/')->assertOk()->assertSee('data-next-url=""', false);
+        $this->actingAs($viewer)->get('/')->assertOk()->assertDontSee('data-timeline-loadmore-box', false);
 
         // One past the limit: the button, fetching the page after the two shown at the gadget's own size.
         $this->posts($viewer, 1, 'Third');
@@ -244,7 +243,7 @@ class TimelineLoadMoreTest extends TestCase
 
         // The profile gadget has no config: twenty rows, the member rows' own default.
         $this->posts($viewer, 17, 'More');
-        $this->actingAs($viewer)->get("/member/{$viewer->getKey()}")->assertOk()->assertSee('data-next-url=""', false);
+        $this->actingAs($viewer)->get("/member/{$viewer->getKey()}")->assertOk()->assertDontSee('data-timeline-loadmore-box', false);
         $this->posts($viewer, 1, 'Twentyfirst');
         $this->actingAs($viewer)->get("/member/{$viewer->getKey()}")->assertOk()
             ->assertSee('data-next-url="'.e(route('timeline.member.rows', ['member' => $viewer, 'before' => $this->cursorAt(20)])).'"', false);
