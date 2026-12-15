@@ -59,6 +59,13 @@ final class TimelineFeedScope
     {
         $viewerId = $viewer->getKey();
 
+        // With no friends the planner would walk the whole site to find none, so only the viewer's own posts are read.
+        if (! DB::table('friendships')->where('member_id', $viewerId)->exists()) {
+            $query->where('timeline_posts.member_id', $viewerId);
+
+            return;
+        }
+
         $query->where(function (Builder $audience) use ($viewerId) {
             $audience
                 ->where('timeline_posts.member_id', $viewerId)
