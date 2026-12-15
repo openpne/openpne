@@ -28,7 +28,10 @@ that a reader would see without scrolling.
 
 Classic has no scroll signal, so the head page stands in for "seen": it marks the room read through
 its newest row via `MarkTalkRead`, the same id the Modern client reports from the foot of the live
-window. An anchor with nothing newer than it is the head page too. The compose box is never hidden,
+window. An anchor with nothing newer than it is the head page too. The head page is polled once a
+minute for the messages after it ([timeline](timeline.md#new-posts-while-the-page-is-open)); what a
+poll puts at the top is marked read only while the top of the list is in view, so rows inserted
+above a reader who scrolled down stay unread. The compose box is never hidden,
 because talk has no standalone compose page to fall back to.
 
 ## Ordering is the `(created_at, id)` tuple
@@ -248,8 +251,9 @@ the room's newest message and deletes that member's other rows of the kind, read
 still sent per message. A failed cleanup leaves an extra row for the next delivery to settle. The rank
 is read off the rows alone (the message id, then the row id), so two workers delivering to one member at
 once spare the same row; the message id stands in for posting time because only messages posted on this
-install are broadcast. `MarkTalkRead`, and posting into the room, mark that row read, so the bell and
-the rooms badge clear together.
+install are broadcast. Posting into the room marks that row read, and `MarkTalkRead` does once the
+cursor has reached its message, as it does mention rows; so the bell and the rooms badge clear
+together, and a report from mid-way down a page leaves a newer message's row unread.
 
 ## Withdrawn authors
 

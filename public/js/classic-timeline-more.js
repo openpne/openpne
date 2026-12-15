@@ -35,8 +35,13 @@
         return null;
     }
 
+    /** Whether a list whose top sits at `top` px from the viewport's shows the reader its first row. */
+    function topInView(top, viewportHeight) {
+        return top >= 0 && top < viewportHeight;
+    }
+
     if (typeof module !== 'undefined') {
-        module.exports = { nextUrl: nextUrl };
+        module.exports = { nextUrl: nextUrl, topInView: topInView };
 
         return;
     }
@@ -169,6 +174,7 @@
             return;
         }
         var arrived = container.getAttribute('data-timeline-poll-arrived') || '';
+        var readUrl = container.getAttribute('data-timeline-poll-read');
         var status = document.createElement('div');
         status.className = 'sr-only';
         status.setAttribute('role', 'status');
@@ -208,6 +214,11 @@
             for (i = 0; i < fresh.length; i += 1) {
                 announceInserted(fresh[i]);
             }
+            // Read only what landed where the reader sees it: rows put above a reader who scrolled down
+            // stay unread, as on Modern (docs/internals/group-talk.md, "The Classic screen").
+            if (readUrl && document.visibilityState === 'visible' && topInView(list.getBoundingClientRect().top, window.innerHeight)) {
+                markRead(fresh[0].getAttribute('data-timeline-id'));
+            }
             var empty = container.parentNode ? container.parentNode.querySelector('[data-timeline-empty]') : null;
             if (empty) empty.parentNode.removeChild(empty);
             // Emptied first, so the same words arriving again are spoken again.
@@ -215,6 +226,23 @@
             window.setTimeout(function () {
                 status.textContent = arrived;
             }, 100);
+        }
+
+        function markRead(id) {
+            var meta = document.querySelector('meta[name="csrf-token"]');
+            window.fetch(readUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': meta ? meta.getAttribute('content') : '',
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({ messageId: Number(id) })
+            }).catch(function () {
+                // Left unread: the head page marks it on the next visit.
+            });
         }
 
         var timer;
@@ -244,6 +272,10 @@
                     }
 
                     return response.text().then(function (html) {
+                        // Dropped with its cursor, so the poll on coming back asks for the same rows.
+                        if (document.visibilityState !== 'visible') {
+                            return;
+                        }
                         insert(html);
                         url = nextUrl(response.headers.get('Link'), window.location.href) || url;
                     });

@@ -280,7 +280,9 @@ feed's own query, so the poll's audience is the page's.
 An `after` that `StreamCursor::tryParse` rejects, an empty one included, is a 400, not the head: a
 poll that got the head back would insert the page twice. A date that parses but overflows (Feb 31)
 is read as the instant it rolls over to, which is still a point in the stream. The Classic group
-talk page does not poll yet.
+talk page polls the same way through `group.talk.rows` ([group talk](group-talk.md#the-classic-screen)),
+whose `after` is refused when `GroupTalkCursor::tryParse` rejects it; that parser takes any date
+Carbon reads, relative ones included, as the instant it names.
 
 ## OpenPNE 3 activity rows
 
