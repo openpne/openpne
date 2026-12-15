@@ -1,5 +1,5 @@
 {{-- Each element is reset with `all: initial` so a skin's or the operator's ordinary rules do not restyle it, which
-     also cuts inheritance: font and colour are passed down by hand. --}}
+     also cuts inheritance: font, colour and cursor are passed down by hand. --}}
 @php($adminPanel = \Filament\Facades\Filament::getPanel('admin'))
 @php($viewer = auth('member')->user())
 {{-- Only on a GET page: the controller returns to the referring page, which for a page drawn in reply to a POST is
@@ -36,9 +36,9 @@
         font: inherit; font-size: calc(var(--k) * var(--fs)); font-weight: 600; line-height: 1;
     }
     #opAdminBar .op-admin-bar__link:hover { background: rgb(255 255 255 / 0.14); }
-    #opAdminBar .op-admin-bar__label { color: inherit; font: inherit; white-space: nowrap; }
+    #opAdminBar .op-admin-bar__label { color: inherit; cursor: inherit; font: inherit; white-space: nowrap; }
     #opAdminBar .op-admin-bar__icon {
-        display: block; flex-shrink: 0; color: inherit; width: calc(var(--k) * var(--ic)); height: calc(var(--k) * var(--ic));
+        display: block; flex-shrink: 0; color: inherit; cursor: inherit; width: calc(var(--k) * var(--ic)); height: calc(var(--k) * var(--ic));
         fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
     }
     #opAdminBar .op-admin-bar__hide { display: flex; color: inherit; font: inherit; margin-left: auto; margin-right: calc(var(--k) * var(--pad) * -1); }
