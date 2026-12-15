@@ -1,3 +1,4 @@
+import type { VideoData } from '@/components/youtube-videos';
 import type { AttachmentFile } from '@/types';
 import type { GridImage } from '@/components/image-grid';
 import type { ChatFirstUnreadSnapshot, ChatPage, ChatStreamRow } from '@/lib/chat/types';
@@ -11,6 +12,7 @@ export interface ConversationMessage extends ChatStreamRow {
     isOwn: boolean;
     images: GridImage[];
     files: AttachmentFile[];
+    videos: VideoData[];
 }
 
 export type ConversationPage = ChatPage<ConversationMessage>;

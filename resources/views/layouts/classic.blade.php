@@ -169,6 +169,10 @@
     </div><!-- Container -->
     {!! classic_html_slot('bottom') !!}
 </div><!-- Body -->
+{{-- On every page rather than beside the frames: rows that "more" adds later carry frames the first page may not have had. --}}
+@if (app(\App\LinkCard\LinkCardSettings::class)->youtubeEmbedEnabled())
+    @vite('resources/js/youtube-player-classic.ts')
+@endif
 @stack('scripts')
 {!! layout_hook(LayoutHook::ClassicBodyEnd) !!}
 </body>

@@ -78,6 +78,7 @@
             @if (trim((string) $view->message->body) !== '')
                 <div class="block">
                     <p class="text"><x-user-text :value="$view->message->body" /></p>
+                    <x-youtube-players :videos="\App\LinkCard\BodyAttachments::videos($view->message->body)" />
                 </div>
             @endif
 

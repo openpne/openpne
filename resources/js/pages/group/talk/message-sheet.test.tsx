@@ -24,7 +24,7 @@ const message = (over: Partial<TalkMessage> = {}): TalkMessage => ({
     mentions: [],
     images: [],
     files: [],
-    linkCard: null,
+    linkCard: null, videos: [],
     reactions: [],
     inReplyTo: null,
     createdAt: '2026-08-16T10:00:00+09:00',

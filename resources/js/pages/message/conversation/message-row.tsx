@@ -6,6 +6,7 @@ import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { Heading } from '@/components/ui/heading';
 import { UserText } from '@/components/user-text';
+import { YoutubeVideos } from '@/components/youtube-videos';
 import { useT } from '@/lib/i18n';
 import { markedName } from '@/lib/identity-mark';
 import { cn } from '@/lib/utils';
@@ -97,6 +98,7 @@ export function ConversationMessageRow({
                             <UserText text={message.body} />
                         </p>
                     )}
+                    <YoutubeVideos videos={message.videos} className="mt-2" />
                     <ImageGrid images={message.images} variant="boxed" className={hasTextAbove ? 'mt-2' : grouped ? undefined : 'mt-1'} />
                     <FileChips files={message.files} className="mt-2" />
                 </div>

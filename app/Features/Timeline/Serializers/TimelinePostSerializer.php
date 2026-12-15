@@ -6,7 +6,7 @@ use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Files\AttachmentShape;
 use App\Files\ImageLadder;
 use App\Files\PostAttachments;
-use App\LinkCard\LinkCardSerializer;
+use App\LinkCard\BodyAttachments;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Models\TimelinePostImage;
@@ -52,7 +52,7 @@ class TimelinePostSerializer
             'images' => $images,
             'files' => $attachments['files']->map([AttachmentShape::class, 'of'])->all(),
             'author' => MemberRefSerializer::ref($post->member),
-            'linkCard' => LinkCardSerializer::card($post, $viewer),
+            ...BodyAttachments::for($post, $viewer),
             'createdAt' => $post->created_at->toIso8601String(),
             'reactions' => $reactions,
         ];

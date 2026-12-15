@@ -1,6 +1,7 @@
 import type { AttachmentFile } from '@/types';
 import type { GridImage } from '@/components/image-grid';
 import type { LinkCardData } from '@/components/link-card';
+import type { VideoData } from '@/components/youtube-videos';
 import type { ReactionChip } from '@/lib/reactions/types';
 
 export type DiaryVisibility = 'open' | 'members' | 'friends' | 'private';
@@ -39,6 +40,7 @@ export interface DiaryDetail extends DiarySummary {
     format: string; // BodyFormat: 'plain' | 'op3' | 'markdown'
     bodyHtml: string | null; // server-rendered decoration HTML; null when the body is plain
     linkCard: LinkCardData | null; // first URL in the body, previewed; null when there is none
+    videos: VideoData[];
     images: GridImage[];
     files: AttachmentFile[];
     reactions: ReactionChip[];
@@ -59,6 +61,7 @@ export interface DiaryComment {
     files: AttachmentFile[];
     /** First URL in the body, previewed; null when there is none, or while it is still being fetched. */
     linkCard: LinkCardData | null;
+    videos: VideoData[];
     author: DiaryAvatarAuthor | null; // null once the author has withdrawn
     createdAt: string;
     deletable: boolean; // viewer-specific, computed server-side

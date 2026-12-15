@@ -10,6 +10,7 @@ use App\Features\GroupTopic\Serializers\GroupTopicSerializer;
 use App\Features\Home\Serializers\PageSections;
 use App\Files\FileOwners;
 use App\Files\PostAttachments;
+use App\LinkCard\BodyAttachments;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupMember;
@@ -35,7 +36,7 @@ final class GroupPageSerializer
      * @param  Collection<int, GroupTopic>|null  $recentTopics  null = the viewer may not read the boards
      * @param  Collection<int, GroupEvent>|null  $recentEvents
      * @param  array{body: string, authorName: string|null, createdAt: string}|null  $talkPreview
-     * @return array{group: array{id: int, name: string, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: null, isAi: false, bio: string|null, memberCount: int, categoryName: string|null, registerPolicy: string}, viewerRole: string|null, isPending: bool, isTransferNominee: bool, transferNote: string|null, canManage: bool, canJoin: bool, canLeave: bool, members: list<array>, categoryGroups: list<array>, recentTopics: list<array>|null, canPostTopic: bool, recentEvents: list<array>|null, canPostEvent: bool, canViewTalk: bool, talkPreview: array|null, talkUnread: int, about: array, recentPhotos: list<array>}
+     * @return array{group: array{id: int, name: string, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: null, isAi: false, bio: string|null, bioVideos: list<array{id: string, start: int|null, url: string, source: string, card: null}>, memberCount: int, categoryName: string|null, registerPolicy: string}, viewerRole: string|null, isPending: bool, isTransferNominee: bool, transferNote: string|null, canManage: bool, canJoin: bool, canLeave: bool, members: list<array>, categoryGroups: list<array>, recentTopics: list<array>|null, canPostTopic: bool, recentEvents: list<array>|null, canPostEvent: bool, canViewTalk: bool, talkPreview: array|null, talkUnread: int, about: array, recentPhotos: list<array>}
      */
     public static function page(
         Member $viewer,
@@ -86,7 +87,7 @@ final class GroupPageSerializer
      * avatarColor / isAi are the shared header's member fields, which a group carries nothing in —
      * the initial badge stands in when there is no cover.
      *
-     * @return array{id: int, name: string, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: null, isAi: false, bio: string|null, memberCount: int, categoryName: string|null, registerPolicy: string}
+     * @return array{id: int, name: string, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: null, isAi: false, bio: string|null, bioVideos: list<array{id: string, start: int|null, url: string, source: string, card: null}>, memberCount: int, categoryName: string|null, registerPolicy: string}
      */
     private static function identity(Group $group): array
     {
@@ -100,6 +101,7 @@ final class GroupPageSerializer
             'avatarColor' => null,
             'isAi' => false,
             'bio' => $group->description,
+            'bioVideos' => BodyAttachments::videos($group->description),
             'memberCount' => $group->members_count ?? $group->loadCount('members')->members_count,
             'categoryName' => $group->category?->name,
             'registerPolicy' => $group->register_policy->slug(),

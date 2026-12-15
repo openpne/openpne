@@ -1,5 +1,6 @@
 import { PostByline } from '@/components/post-byline';
 import { LinkCard } from '@/components/link-card';
+import { YoutubeVideos } from '@/components/youtube-videos';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react';
 import { type FormEvent } from 'react';
@@ -86,6 +87,8 @@ export default function DiaryShow() {
                 <RichBody body={diary.body} bodyHtml={diary.bodyHtml} />
 
                 <LinkCard card={diary.linkCard} />
+
+                <YoutubeVideos videos={diary.videos} />
 
                 <ImageGrid images={diary.images} variant="post" className="mt-1" />
                 <FileChips files={diary.files} className="mt-2" />

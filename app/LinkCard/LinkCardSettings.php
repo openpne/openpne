@@ -15,6 +15,8 @@ final class LinkCardSettings
 {
     private ?bool $enabled = null;
 
+    private ?bool $youtubeEmbedEnabled = null;
+
     public function __construct(private readonly SnsSettingService $settings) {}
 
     /**
@@ -26,5 +28,10 @@ final class LinkCardSettings
     public function enabled(): bool
     {
         return $this->enabled ??= (bool) $this->settings->get(SnsSettingKey::LinkCardEnabled);
+    }
+
+    public function youtubeEmbedEnabled(): bool
+    {
+        return $this->youtubeEmbedEnabled ??= (bool) $this->settings->get(SnsSettingKey::YoutubeEmbedEnabled);
     }
 }

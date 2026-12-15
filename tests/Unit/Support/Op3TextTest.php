@@ -138,4 +138,24 @@ class Op3TextTest extends TestCase
     {
         $this->assertSame('', (string) Op3Text::render(null));
     }
+
+    public function test_urls_are_the_ones_render_links(): void
+    {
+        foreach ([
+            'see https://example.com/a and www.example.com/b',
+            '<op:b>https://example.com/a</op:b>',
+            '&lt;op:color code="#ff0000"&gt;https://example.com/a&lt;/op:color&gt;',
+            'https://www.exam<op:i>ple</op:i>.com/split',
+            '<op:font size="3" color="#ff0000">https://example.com/a</op:font> https://example.com/b',
+        ] as $input) {
+            preg_match_all('/href="([^"]*)"/', $this->render($input), $links);
+
+            $this->assertSame(array_map('html_entity_decode', $links[1]), Op3Text::urls($input), $input);
+        }
+    }
+
+    public function test_a_tag_attribute_is_never_a_url(): void
+    {
+        $this->assertSame([], Op3Text::urls('<op:font color="#ff0000 https://example.com">x</op:font>'));
+    }
 }

@@ -1,6 +1,7 @@
 import type { AttachmentFile } from '@/types';
 import type { GridImage } from '@/components/image-grid';
 import type { LinkCardData } from '@/components/link-card';
+import type { VideoData } from '@/components/youtube-videos';
 import type { ReactionChip } from '@/lib/reactions/types';
 
 export interface CommunityCategory {
@@ -108,6 +109,7 @@ export interface TopicDetail {
     images: GridImage[];
     files: AttachmentFile[];
     linkCard: LinkCardData | null; // first URL in the body, previewed; null when there is none
+    videos: VideoData[];
     author: TopicAuthor | null;
     createdAt: string;
     editedAt: string | null; // set by a name or body edit
@@ -122,6 +124,7 @@ export interface TopicComment {
     files: AttachmentFile[];
     /** First URL in the body, previewed; null when there is none, or while it is still being fetched. */
     linkCard: LinkCardData | null;
+    videos: VideoData[];
     author: TopicAuthor | null;
     createdAt: string;
     deletable: boolean; // viewer-specific, computed server-side
@@ -169,6 +172,7 @@ export interface EventDetail {
     images: GridImage[];
     files: AttachmentFile[];
     linkCard: LinkCardData | null; // first URL in the body, previewed; null when there is none
+    videos: VideoData[];
     author: TopicAuthor | null;
     createdAt: string; // ISO 8601 datetime
     editedAt: string | null; // set by a name or body edit
@@ -176,6 +180,7 @@ export interface EventDetail {
     openDate: string; // Y-m-d (date only)
     openDateComment: string;
     area: string;
+    areaVideos: VideoData[];
     applicationDeadline: string | null; // Y-m-d (date only) or null
     capacity: number | null;
     participantCount: number;

@@ -1,5 +1,6 @@
 import { AiChip } from '@/components/ai-chip';
 import { LinkCard } from '@/components/link-card';
+import { YoutubeVideos } from '@/components/youtube-videos';
 import { Link, router } from '@inertiajs/react';
 import { MessageCircle, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
@@ -85,6 +86,7 @@ export function TimelinePostCard({ post, viewerId, reactions, onOpenActions }: T
                 <EntityText text={post.body} mentions={post.mentions} tags={post.tags} />
             </p>
             <LinkCard card={post.linkCard} />
+            <YoutubeVideos videos={post.videos} />
             <ImageGrid images={post.images} variant="post" />
             <FileChips files={post.files} className="mt-2" />
             <RowReactionChips reactions={reactions} />

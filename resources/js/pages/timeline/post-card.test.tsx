@@ -37,7 +37,7 @@ const post: TimelinePostEntry = {
     files: [],
     mentions: [],
     tags: [],
-    linkCard: null,
+    linkCard: null, videos: [],
     createdAt: '2026-09-19T10:00:00+09:00',
     reactions: [],
 };

@@ -10,7 +10,7 @@ use App\Files\AttachmentShape;
 use App\Files\FileOwners;
 use App\Files\ImageLadder;
 use App\Files\PostAttachments;
-use App\LinkCard\LinkCardSerializer;
+use App\LinkCard\BodyAttachments;
 use App\Models\GroupMessage;
 use App\Models\GroupMessageImage;
 use App\Models\GroupMessageMention;
@@ -48,7 +48,7 @@ class GroupMessageSerializer
             'mentions' => self::mentions($message),
             'images' => PostAttachments::partition($message->images)['images']->map([self::class, 'image'])->values()->all(),
             'files' => PostAttachments::partition($message->images)['files']->map([AttachmentShape::class, 'of'])->values()->all(),
-            'linkCard' => LinkCardSerializer::card($message, $permissions->member),
+            ...BodyAttachments::for($message, $permissions->member),
             'reactions' => $reactions,
             'inReplyTo' => self::inReplyTo($message, $parents),
             'isOwn' => $permissions->owns($message),

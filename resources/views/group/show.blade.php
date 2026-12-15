@@ -137,7 +137,7 @@
             {{-- OpenPNE 3 renders the description row even when empty. --}}
             <tr>
                 <th>{{ __('%Community% Description') }}</th>
-                <td>@if ($group->description)<x-user-text :value="$group->description" />@endif</td>
+                <td>@if ($group->description)<x-user-text :value="$group->description" /><x-youtube-players :videos="\App\LinkCard\BodyAttachments::videos($group->description)" />@endif</td>
             </tr>
             {{-- The OpenPNE 3 recent-event and recent-topic rows (communityTopic plugin's lastRow
                  customize, events first). A row renders only when the viewer may read the board

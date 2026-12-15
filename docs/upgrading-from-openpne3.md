@@ -459,16 +459,19 @@ change from a problem when you go through it.
   setting hides a section from members, so a member can change their address and password),
   `op_timeline_plugin_timeline_comment_reply` (a reply names someone with an @mention instead) and
   `enable_language` (every member can pick the language; a member's time zone is not carried).
-  `enable_cmd` is dropped too, and with it the embedded player or map
-  OpenPNE 3's PC pages drew for a YouTube, niconico or Google Maps URL in diaries, community
-  topics and events, their comments and community descriptions: here every URL in a body is a
-  link. `image_max_filesize` is not a site setting here but an environment
+  `enable_cmd` carries over as *Play YouTube videos on the page* (*Settings → Link preview
+  settings*; on when OpenPNE 3 never saved it): a YouTube URL gets a frame that opens the player
+  when pressed, in every body including direct messages, community descriptions and event venues.
+  A niconico or Google Maps URL is a link, with no player or map. Only an upgrade that runs the
+  settings step on this release copies it; a site whose settings were upgraded earlier has it on.
+  `image_max_filesize` is not a site setting here but an environment
   variable, `OPENPNE_IMAGE_MAX_UPLOAD_KB`; the report (dry run and real run alike) prints the value
   to set, or tells you the OpenPNE 3 value could not be read as a size. A copied setting whose
   OpenPNE 3 row holds NULL (the admin screens wrote an empty string, so only a hand-edited row does)
   is left out where OpenPNE 3 itself read its default, and the report names it. Where OpenPNE 3's
-  default differs from this version's, a setting the site never saved lands on the OpenPNE 3 one, so
-  the site reads as it did: a site with no `sns_name` row is named "MySNS" here too. The Classic theme is
+  default differs, or may come to differ, from this version's, a setting the site never saved lands on
+  the OpenPNE 3 one, so the site reads as it did: a site with no `sns_name` row is named "MySNS" here
+  too, and one with no `enable_cmd` row plays YouTube videos on the page. The Classic theme is
   not a copied row either: a pass after the walk reads which skin plugins OpenPNE 3 had enabled (from
   its `plugin` table; an activation written in `data/config/plugin.yml` is not seen), and only when the
   theme plugin was the one enabled skin does `Theme_used` become `classic_theme`; change it afterwards
@@ -532,7 +535,7 @@ change from a problem when you go through it.
   body. OpenPNE 3's timeline plugin showed a URL containing `.jpg`, `.jpeg`, `.png` or `.gif` as
   the image itself (from plugin version 1.2.8 on, whatever `op_timeline_plugin_view_photo` said),
   and could show a YouTube, niconico or Google Maps URL as an embedded player or map (see
-  `enable_cmd` above); neither is drawn here. Turning on *Settings → Link preview settings* does
+  `enable_cmd` above); the image is not drawn here, and only a YouTube URL gets a player. Turning on *Settings → Link preview settings* does
   not bring the image back: a preview is drawn only for a URL that leads to a web page.
 - **Group talk** — a community's timeline becomes that group's talk. Talk shows every message in
   the group to everyone who may open the group today, including messages by people who have since

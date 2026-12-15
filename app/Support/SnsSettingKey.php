@@ -135,6 +135,9 @@ enum SnsSettingKey: string
      */
     case LinkCardEnabled = 'link_card_enabled';
 
+    /** On by default: nothing leaves the server, and a reader's browser asks YouTube only once they press a video. */
+    case YoutubeEmbedEnabled = 'youtube_embed_enabled';
+
     /**
      * A creation gate only, off by default: managing, deleting and revoking tokens for an existing AI
      * account stay available with this off, so switching it off strands nothing.
@@ -219,7 +222,7 @@ enum SnsSettingKey: string
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
             self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureUploadFileEnabled => SettingGroup::Features,
-            self::LinkCardEnabled => SettingGroup::LinkCard,
+            self::LinkCardEnabled, self::YoutubeEmbedEnabled => SettingGroup::LinkCard,
             self::AiAccountsEnabled, self::AiAccountLimit => SettingGroup::Ai,
             self::BrandColor, self::BrandLogoFile, self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback => SettingGroup::Branding,
             self::LoginMessage => SettingGroup::LoginScreen,
@@ -248,6 +251,8 @@ enum SnsSettingKey: string
             // OpenPNE 3's enable_cmd is not an ancestor of this: it embedded three named services in the
             // reader's browser, where this fetches arbitrary hosts from the server.
             self::LinkCardEnabled => null,
+            // Its YouTube arm is the part kept; the map and Nico Nico Douga arms are not drawn.
+            self::YoutubeEmbedEnabled => 'enable_cmd',
             self::ImageUploadBrowserShrink => null,
             // Theme_used alone does not say which skin OpenPNE 3 showed: the active skin plugin decided.
             self::ClassicTheme => null,
@@ -333,9 +338,9 @@ enum SnsSettingKey: string
         return match ($this->group()) {
             SettingGroup::Base, SettingGroup::GadgetLayout, SettingGroup::Design, SettingGroup::Privacy,
             SettingGroup::Diary, SettingGroup::SitePolicy, SettingGroup::GroupBoard,
-            SettingGroup::Timeline => $this->op3SourceName() !== null,
+            SettingGroup::Timeline, SettingGroup::LinkCard => $this->op3SourceName() !== null,
             SettingGroup::Auth, SettingGroup::Surface, SettingGroup::Features,
-            SettingGroup::Branding, SettingGroup::LoginScreen, SettingGroup::LinkCard,
+            SettingGroup::Branding, SettingGroup::LoginScreen,
             SettingGroup::Ai, SettingGroup::LandingPage,
             SettingGroup::GroupTalk, SettingGroup::Images, SettingGroup::Theme,
             SettingGroup::Capacity => false,
@@ -343,14 +348,16 @@ enum SnsSettingKey: string
     }
 
     /**
-     * The OpenPNE 3 form default (sns_config.yml) the upgrade writes when the source has no row for the
-     * key, for the keys whose default here differs from it; admin_mail_address is left out because its
-     * OpenPNE 3 default was a placeholder address and the configured sender applies instead.
+     * Only for keys whose default here differs, or may come to differ, from OpenPNE 3's: the upgrade
+     * writes this when the source has no row, so the site reads as OpenPNE 3 showed it. Every other key, admin_mail_address
+     * included (its OpenPNE 3 default was a placeholder address), falls back to the default here.
      */
     public function op3FormDefault(): ?string
     {
         return match ($this) {
             self::SnsName => 'MySNS',
+            // opConfig::get('enable_cmd', 1): a site that never saved the form had it on.
+            self::YoutubeEmbedEnabled => '1',
             default => null,
         };
     }
@@ -388,6 +395,7 @@ enum SnsSettingKey: string
             self::RegistrationMode => 'invite',
             // Off until an operator decides this deployment should make outbound requests.
             self::LinkCardEnabled => false,
+            self::YoutubeEmbedEnabled => true,
             // Off until an operator decides members may create AI accounts here.
             self::AiAccountsEnabled => false,
             // A cap an operator can raise, not a ceiling the code assumes; three is enough for the
@@ -464,7 +472,7 @@ enum SnsSettingKey: string
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
             self::FeatureReactionsEnabled, self::FeatureUploadFileEnabled,
-            self::LinkCardEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
+            self::LinkCardEnabled, self::YoutubeEmbedEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost,
             self::AiAccountsEnabled, self::ImageUploadBrowserShrink => (bool) $value,
             // A non-numeric submission lands on 0, the safe side of a cap.
@@ -491,7 +499,7 @@ enum SnsSettingKey: string
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
             self::FeatureReactionsEnabled, self::FeatureUploadFileEnabled,
-            self::LinkCardEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
+            self::LinkCardEnabled, self::YoutubeEmbedEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost,
             self::AiAccountsEnabled, self::ImageUploadBrowserShrink => $value ? '1' : '0',
             self::AiAccountLimit, self::DiarySearchPeriodDays => (string) (int) $value,
@@ -538,7 +546,7 @@ enum SnsSettingKey: string
             self::DiarySearchPeriodDays => is_numeric($value) ? self::clampDays((int) $value) : $this->default(),
             // OpenPNE 3 read all of these as PHP truthy, so '' closes like '0' while any other stored value opens.
             self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
-            self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost => ! in_array($value, ['', '0'], true),
+            self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost, self::YoutubeEmbedEnabled => ! in_array($value, ['', '0'], true),
             // Fail-open, the one place that direction is right: only an explicit '0' takes a feature
             // down, so a malformed value cannot black out a module and strand its content.
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
@@ -561,6 +569,7 @@ enum SnsSettingKey: string
             self::AdminMailAddress => __('Administrator email address'),
             self::SurfaceMode => __('Surface mode'),
             self::LinkCardEnabled => __('Fetch link previews from other sites'),
+            self::YoutubeEmbedEnabled => __('Play YouTube videos on the page'),
             self::AiAccountsEnabled => __('Allow members to create AI accounts'),
             self::AiAccountLimit => __('AI accounts per member'),
             self::RegistrationMode => __('Registration mode'),
@@ -632,7 +641,7 @@ enum SnsSettingKey: string
             self::SnsTitle, self::SurfaceMode, self::RegistrationMode, self::CaptchaEnabled, self::AllowWebPublicAge, self::ProfileVisibilityPolicy,
             self::TimelineAllowWebPublic, self::TimelinePostingEnabled, self::DiaryAllowWebPublic, self::DiarySearchEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost,
-            self::DiarySearchPeriodEnabled, self::DiarySearchPeriodDays, self::LinkCardEnabled,
+            self::DiarySearchPeriodEnabled, self::DiarySearchPeriodDays, self::LinkCardEnabled, self::YoutubeEmbedEnabled,
             self::AiAccountsEnabled, self::AiAccountLimit,
             self::GadgetHomeLayout, self::GadgetProfileLayout, self::GadgetLoginLayout,
             self::CustomCss, self::PcHtmlHead, self::PcHtmlTop2, self::PcHtmlTop, self::PcHtmlBottom2,

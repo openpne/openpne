@@ -2,6 +2,7 @@ import { PostByline } from '@/components/post-byline';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { LinkCard } from '@/components/link-card';
+import { YoutubeVideos } from '@/components/youtube-videos';
 import { UserText } from '@/components/user-text';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { Pencil, Trash2 } from 'lucide-react';
@@ -110,6 +111,7 @@ export default function GroupEventShow() {
                             <dt className="text-muted-foreground">{t('Area')}</dt>
                             <dd className="whitespace-pre-wrap break-words">
                                 <UserText text={event.area} />
+                                <YoutubeVideos videos={event.areaVideos} className="mt-2 whitespace-normal" />
                             </dd>
                         </>
                     )}
@@ -131,6 +133,7 @@ export default function GroupEventShow() {
 
                 <RichBody body={event.body} bodyHtml={event.bodyHtml} />
                 <LinkCard card={event.linkCard} />
+                <YoutubeVideos videos={event.videos} />
                 <ImageGrid images={event.images} variant="post" className="mt-2" />
                 <FileChips files={event.files} className="mt-2" />
                 <DetailReactionChips reactions={bodyReactions} />

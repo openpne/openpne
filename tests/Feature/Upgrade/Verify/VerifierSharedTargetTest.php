@@ -124,6 +124,8 @@ class VerifierSharedTargetTest extends UpgradeSqlTestCase
         DB::table('sns_settings')->truncate();
         DB::table('openpne4_upgrade_state')->truncate();
         DB::table('sns_config')->where('name', 'sns_name')->delete();
+        // Copied rather than stamped, so sns_name is the only stamp.
+        DB::table('sns_config')->insert(['name' => 'enable_cmd', 'value' => '1']);
         $this->runUpgrade();
         DB::table('sns_settings')->where('key', 'sns_name')->delete();
 
