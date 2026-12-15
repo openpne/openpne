@@ -86,4 +86,17 @@ class StreamCursorTest extends TestCase
 
         StreamCursor::of($post);
     }
+
+    public function test_max_is_the_later_by_time_then_by_id(): void
+    {
+        $at = CarbonImmutable::parse('2026-12-01 12:00:00');
+        $low = new StreamCursor($at, 3);
+        $high = new StreamCursor($at, 4);
+        $later = new StreamCursor($at->addSecond(), 1);
+
+        $this->assertSame($high, $low->max($high));
+        $this->assertSame($high, $high->max($low));
+        $this->assertSame($later, $high->max($later));
+        $this->assertSame($later, $later->max($high));
+    }
 }

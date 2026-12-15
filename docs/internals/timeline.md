@@ -281,9 +281,10 @@ window, or its cursor if that is later, as the next cursor, so each poll reads f
 before the previous one and the client drops the rows it already shows. A full answer goes on from
 its newest row and names in `floor=` where its first page's window began, which the first answer
 that is not full reads again from. A poll that comes back from a hidden tab reads from where it
-stopped, and a feed with more than a page a minute advances a page per poll. A friend feed that
-keeps up half a page a minute or more falls further behind with each burst, since each burst's
-catch-up reads the whole burst again.
+stopped. Since each poll reads about two minutes, a friend feed of half a page a minute or more
+fills its answers, and once a burst of full answers is caught up the next poll reads the whole burst
+again, so such a feed's new posts arrive minutes late, later with each burst, and one of more than
+a page a minute advances a page per poll.
 
 - Classic asks for HTML (`classic-timeline-more.js`) and puts the answer at the list's top, as
   OpenPNE 3's `timelineDifferenceLoad` did; the Link header names the next poll. A burst larger than

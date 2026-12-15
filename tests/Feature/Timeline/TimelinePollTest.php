@@ -291,6 +291,22 @@ class TimelinePollTest extends TestCase
         $this->assertSame(route('timeline.friend.rows', ['after' => (string) StreamCursor::of($posts[2])]), $this->nextOf($rows));
     }
 
+    public function test_a_full_friend_gadget_whose_oldest_row_is_older_than_a_minute_polls_from_the_floor(): void
+    {
+        [$viewer, $friend] = Member::factory()->count(2)->create()->all();
+        $this->befriend($viewer, $friend);
+        foreach (range(1, 5) as $i) {
+            $this->timelinePost($friend, 'Old '.$i, '2026-11-2'.$i.' 10:00:00');
+        }
+        $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'timelineFriend', 'sort_order' => 0]);
+        GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => 'limit', 'value' => '5']);
+        app(GadgetService::class)->clearCache();
+        $this->travelTo(Carbon::parse('2026-12-01 12:00:30'));
+
+        $this->actingAs($viewer)->get('/')->assertOk()
+            ->assertSee('data-timeline-poll="'.e($this->friendRowsAfter('2026-12-01 11:59:30')).'"', false);
+    }
+
     public function test_a_full_friend_gadget_does_not_gain_a_post_committed_late_below_its_oldest_row(): void
     {
         [$viewer, $friend] = Member::factory()->count(2)->create()->all();
