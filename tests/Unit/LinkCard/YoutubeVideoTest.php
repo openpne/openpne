@@ -39,6 +39,7 @@ class YoutubeVideoTest extends TestCase
             'id too long' => ['https://www.youtube.com/watch?v=dQw4w9WgXcQQ', null, null],
             'id with a quote' => ['https://www.youtube.com/watch?v=dQw4w9WgX"Q', null, null],
             'id with a trailing newline' => ["https://www.youtube.com/watch?v=dQw4w9WgXcQ\n", null, null],
+            'repeated v, the last one wins' => ['https://www.youtube.com/watch?v=aaaaaaaaaaa&v=dQw4w9WgXcQ', 'dQw4w9WgXcQ', null],
             'v as an array' => ['https://www.youtube.com/watch?v[]=dQw4w9WgXcQ', null, null],
             'short link with a deeper path' => ['https://youtu.be/dQw4w9WgXcQ/extra', null, null],
             'music is another product' => ['https://music.youtube.com/watch?v=dQw4w9WgXcQ', null, null],

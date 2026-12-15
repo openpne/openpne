@@ -12,7 +12,7 @@ function close(): void {
     }
 }
 
-// A player squeezed below the smallest size (a rotated phone, a narrowed window) goes back to its link.
+// A player whose column narrows below the smallest size (under a theme with a fluid column) goes back to its link.
 window.addEventListener('resize', () => {
     if (open !== null && open.holder.getBoundingClientRect().width < MIN_PLAYER_WIDTH) {
         close();

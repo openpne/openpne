@@ -18,7 +18,7 @@ final class BodyAttachments
     private const SOURCE_LENGTH = 100;
 
     /**
-     * @return array{linkCard: array<string, mixed>|null, videos: list<array{id: string, start: int|null, url: string, card: array<string, mixed>|null}>}
+     * @return array{linkCard: array<string, mixed>|null, videos: list<array{id: string, start: int|null, url: string, source: string, card: array<string, mixed>|null}>}
      */
     public static function for(Model $record, ?Member $viewer): array
     {

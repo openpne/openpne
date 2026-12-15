@@ -23,7 +23,7 @@ final readonly class YoutubeVideo
     private const PATH_PREFIXES = ['/shorts/', '/live/', '/embed/', '/v/'];
 
     /**
-     * @param  string  $source  The URL as the body wrote it: display text only, never an address.
+     * @param  string  $source  The URL as read from the body: display text only, never an address.
      */
     private function __construct(public string $id, public ?int $start, public string $source) {}
 
