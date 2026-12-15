@@ -47,7 +47,7 @@ class ModernOnlyCoverageTest extends TestCase
         'notifications.center', 'notifications.center.counts',
         'unread.counts',
         'timeline.mention_candidates',
-        'timeline.index.rows', 'timeline.member.rows', 'timeline.tag.rows',
+        'timeline.index.rows', 'timeline.friend.rows', 'timeline.member.rows', 'timeline.tag.rows',
         'group.talk.mention_candidates', 'group.talk.rows',
         'message.chat.recipients',
         'message.chat.withdrawn.messages',

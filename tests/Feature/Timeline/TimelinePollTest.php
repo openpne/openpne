@@ -461,12 +461,13 @@ class TimelinePollTest extends TestCase
     {
         $viewer = Member::factory()->create();
         $this->gadget('home', 'timelineAll');
+        $this->gadget('home', 'timelineFriend');
         $this->gadget('profile', 'timelineProfile');
         $origin = (string) StreamCursor::origin();
 
         $home = $this->actingAs($viewer)->get('/')->assertOk()
             ->assertSee('data-timeline-poll="'.e(route('timeline.index.rows', ['after' => $origin])).'"', false);
-        $this->assertStringContainsString('<div id="timeline-list">', $home->getContent());
+        $this->assertSame(2, substr_count($home->getContent(), '<div id="timeline-list">'));
         $this->actingAs($viewer)->get('/member/'.$viewer->getKey())->assertOk()
             ->assertSee('data-timeline-poll="'.e(route('timeline.member.rows', ['member' => $viewer, 'after' => $origin])).'"', false)
             ->assertSee('data-timeline-empty', false);
