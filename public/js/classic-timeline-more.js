@@ -153,6 +153,7 @@
 
     var POLL_MS = 60000;
     var RETRY_MS = 5000;
+    var RETRIES = 3;
 
     /** The first row whose foot is still below the top of the window: what the reader is looking at. */
     function rowInView(list) {
@@ -180,11 +181,13 @@
         status.setAttribute('role', 'status');
         container.appendChild(status);
         var pending = false;
-        // Ids put at the top and not yet read, newest first, kept apart from the poll's cursor: a row put
+        // The newest row put at the top and not yet read, kept apart from the poll's cursor: a row put
         // above a reader who scrolled down is read once they come back up to it.
-        var unread = [];
+        var unread = null;
         var reporting = false;
-        var retryAt = 0;
+        var retry = null;
+        var retries = 0;
+        var stopped = false;
 
         function insert(html) {
             var holder = document.createElement('div');
@@ -220,9 +223,8 @@
                 announceInserted(fresh[i]);
             }
             if (readUrl) {
-                for (i = fresh.length - 1; i >= 0; i -= 1) {
-                    unread.unshift(fresh[i].getAttribute('data-timeline-id'));
-                }
+                unread = fresh[0].getAttribute('data-timeline-id');
+                retries = 0;
             }
             var empty = container.parentNode ? container.parentNode.querySelector('[data-timeline-empty]') : null;
             if (empty) empty.parentNode.removeChild(empty);
@@ -234,10 +236,10 @@
         }
 
         function report() {
-            if (unread.length === 0 || reporting || Date.now() < retryAt || document.visibilityState !== 'visible' || !topInView(list.getBoundingClientRect().top, window.innerHeight)) {
+            if (stopped || unread === null || reporting || retry !== null || document.visibilityState !== 'visible' || !topInView(list.getBoundingClientRect().top, window.innerHeight)) {
                 return;
             }
-            var id = unread[0];
+            var id = unread;
             var meta = document.querySelector('meta[name="csrf-token"]');
             reporting = true;
             window.fetch(readUrl, {
@@ -256,13 +258,25 @@
                     if (response.status >= 500 || response.status === 408 || response.status === 429) {
                         throw new Error('try again');
                     }
-                    var at = unread.indexOf(id);
-                    // A message deleted since leaves the next newest to read; any other answer settles it and all older.
-                    unread = response.status === 404 ? unread.slice(0, at).concat(unread.slice(at + 1)) : unread.slice(0, at);
+                    // Any other refusal would refuse the same id again; the next row to arrive is tried afresh.
+                    if (unread === id) {
+                        unread = null;
+                    }
                 })
                 .catch(function () {
-                    retryAt = Date.now() + RETRY_MS;
-                    window.setTimeout(report, RETRY_MS);
+                    if (stopped || unread !== id) {
+                        return;
+                    }
+                    retries += 1;
+                    if (retries > RETRIES) {
+                        unread = null;
+
+                        return;
+                    }
+                    retry = window.setTimeout(function () {
+                        retry = null;
+                        report();
+                    }, RETRY_MS);
                 })
                 .then(function () {
                     reporting = false;
@@ -273,6 +287,8 @@
         var timer;
 
         function stop() {
+            stopped = true;
+            window.clearTimeout(retry);
             window.clearInterval(timer);
             document.removeEventListener('visibilitychange', poll);
             document.removeEventListener('visibilitychange', report);

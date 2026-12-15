@@ -152,6 +152,7 @@ test.each([
     [408, 2],
     [429, 2],
     [403, 1],
+    [404, 1],
     [419, 1],
 ])('a read answered %i is sent %i time(s)', async (status, times) => {
     mount();
@@ -164,17 +165,6 @@ test.each([
     await settle();
 
     expect(reads()).toEqual(Array(times).fill(said(2)));
-});
-
-test('a newest message deleted before it was read leaves the next newest to read', async () => {
-    mount();
-    rows = () => answer(3, 2);
-    read = () => Promise.resolve(new Response(null, { status: 404 }));
-
-    setVisibility('visible');
-    await settle();
-
-    expect(reads()).toEqual([said(3), said(2)]);
 });
 
 test('a message put at the top while a read is on its way is read after it, and is not settled by its answer', async () => {
@@ -195,4 +185,77 @@ test('a message put at the top while a read is on its way is read after it, and 
     await settle();
 
     expect(reads()).toEqual([said(2), said(3)]);
+});
+
+test('a read that keeps failing is given up after three more tries', async () => {
+    mount();
+    read = () => Promise.resolve(new Response(null, { status: 503 }));
+
+    setVisibility('visible');
+    await settle();
+    for (let i = 0; i < 6; i += 1) {
+        await vi.advanceTimersByTimeAsync(5000);
+        await settle();
+    }
+
+    expect(reads()).toEqual(Array(4).fill(said(2)));
+});
+
+test('a refused poll stops a read waiting to be tried again, and one on its way starts nothing after', async () => {
+    mount();
+    read = () => Promise.resolve(new Response(null, { status: 503 }));
+
+    setVisibility('visible');
+    await settle();
+    rows = () => Promise.resolve(new Response('', { status: 401 }));
+    setVisibility('visible');
+    await settle();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(vi.getTimerCount()).toBe(0);
+
+    await vi.advanceTimersByTimeAsync(20000);
+    await settle();
+
+    expect(reads()).toEqual([said(2)]);
+});
+
+test('a read on its way when the poll is refused is not tried again', async () => {
+    mount();
+    let release!: () => void;
+    read = () => new Promise<void>((resolve) => (release = resolve)).then(() => new Response(null, { status: 503 }));
+
+    setVisibility('visible');
+    await settle();
+    rows = () => Promise.resolve(new Response('', { status: 401 }));
+    setVisibility('visible');
+    await settle();
+    release();
+    await settle();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(vi.getTimerCount()).toBe(0);
+
+    await vi.advanceTimersByTimeAsync(20000);
+    await settle();
+
+    expect(reads()).toEqual([said(2)]);
+});
+
+test('a row arriving after a read was given up gets tries of its own', async () => {
+    mount();
+    read = () => Promise.resolve(new Response(null, { status: 503 }));
+
+    setVisibility('visible');
+    await settle();
+    await vi.advanceTimersByTimeAsync(15000);
+    await settle();
+    rows = () => answer(3);
+    await vi.advanceTimersByTimeAsync(45000);
+    await settle();
+    read = () => Promise.resolve(new Response(null, { status: 204 }));
+    await vi.advanceTimersByTimeAsync(5000);
+    await settle();
+
+    expect(reads()).toEqual([...Array(4).fill(said(2)), said(3), said(3)]);
 });
