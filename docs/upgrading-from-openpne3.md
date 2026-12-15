@@ -462,8 +462,7 @@ change from a problem when you go through it.
   `enable_cmd` carries over as *Play YouTube videos on the page* (*Settings → Link preview
   settings*; on when OpenPNE 3 never saved it): a YouTube URL gets a frame that opens the player
   when pressed, in every body including direct messages, community descriptions and event venues.
-  The frame shows the video's picture, which the reader's browser loads from YouTube with the
-  page.
+  The frame shows the video's picture, which the reader's browser loads from YouTube with the page.
   A niconico or Google Maps URL is a link, with no player or map. Only an upgrade that runs the
   settings step on this release copies it; a site whose settings were upgraded earlier has it on.
   `image_max_filesize` is not a site setting here but an environment
