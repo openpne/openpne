@@ -83,6 +83,12 @@
         }
     }
 
+    // Ids deleted on this page, so a poll answered late does not bring one back (classic-timeline-dialogs.js).
+    var deleted = {};
+    document.addEventListener('classic-timeline:deleted', function (event) {
+        deleted[event.detail.id] = true;
+    });
+
     document.addEventListener('click', function (event) {
         var button = event.target.closest ? event.target.closest('[data-timeline-loadmore]') : null;
         if (!button || button.getAttribute('data-pending') === 'true') {
@@ -97,6 +103,13 @@
         }
         event.preventDefault();
         var loading = box.querySelector('[role="status"]');
+        // The rows a gadget's poll held back come before the next page, which the cursor starts after.
+        var held = list.querySelectorAll('[data-timeline-held]');
+        var h;
+        for (h = 0; h < held.length; h += 1) {
+            held[h].removeAttribute('data-timeline-held');
+            held[h].style.display = '';
+        }
 
         button.setAttribute('data-pending', 'true');
         button.style.display = 'none';
@@ -176,6 +189,7 @@
         }
         var arrived = container.getAttribute('data-timeline-poll-arrived') || '';
         var readUrl = container.getAttribute('data-timeline-poll-read');
+        var keep = Number(container.getAttribute('data-timeline-poll-keep')) || 0;
         var status = document.createElement('div');
         status.className = 'sr-only';
         status.setAttribute('role', 'status');
@@ -199,7 +213,7 @@
             while ((node = holder.firstElementChild)) {
                 holder.removeChild(node);
                 id = node.getAttribute('data-timeline-id');
-                if (id && !list.querySelector('[data-timeline-id="' + id + '"]')) {
+                if (id && !deleted[id] && !list.querySelector('[data-timeline-id="' + id + '"]')) {
                     fresh.push(node);
                 }
             }
@@ -211,10 +225,14 @@
             // anchors the scroll; one who can see its top watches the rows arrive.
             var anchor = list.getBoundingClientRect().top < 0 ? rowInView(list) : null;
             var top = anchor ? anchor.getBoundingClientRect().top : 0;
+            var showing = visible();
             var first = list.firstChild;
             var i;
             for (i = 0; i < fresh.length; i += 1) {
                 list.insertBefore(fresh[i], first);
+            }
+            if (keep) {
+                hold(Math.max(keep, showing), anchor);
             }
             if (anchor && anchor.getBoundingClientRect().top !== top) {
                 window.scrollBy(0, anchor.getBoundingClientRect().top - top);
@@ -233,6 +251,24 @@
             window.setTimeout(function () {
                 status.textContent = arrived;
             }, 100);
+        }
+
+        function visible() {
+            return list.querySelectorAll(':scope > [data-timeline-id]:not([data-timeline-held])').length;
+        }
+
+        /** A gadget shows its own count, or as many as the reader had loaded: the rest leave the foot, short of the row being read. */
+        function hold(count, anchor) {
+            var over = visible() - count;
+            var node = list.lastElementChild;
+            while (over > 0 && node && node !== anchor) {
+                if (!node.hasAttribute('data-timeline-held')) {
+                    node.setAttribute('data-timeline-held', '');
+                    node.style.display = 'none';
+                    over -= 1;
+                }
+                node = node.previousElementSibling;
+            }
         }
 
         function report() {

@@ -10,7 +10,7 @@
     @if ($canPost)
         <p data-timeline-compose-fallback><a href="{{ route('timeline.new') }}">{{ __('%Post_activity%') }}</a></p>
     @endif
-    <div class="timeline" data-timeline-container @if ($pollUrl !== null) data-timeline-poll="{{ $pollUrl }}" data-timeline-poll-arrived="{{ __('New posts arrived.') }}" @endif>
+    <div class="timeline" data-timeline-container @if ($pollUrl !== null) data-timeline-poll="{{ $pollUrl }}" data-timeline-poll-arrived="{{ __('New posts arrived.') }}" data-timeline-poll-keep="{{ $limit }}" @endif>
         @include('timeline._compose', ['returnTo' => 'home', 'canPost' => $canPost])
         <div id="timeline-list">
             @foreach ($posts as $post)

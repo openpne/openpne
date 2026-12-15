@@ -19,7 +19,6 @@ class TimelineAll extends TimelineBox
         public ?Member $subject = null,
         public array $config = [],
         public ?string $partId = null,
-        public int $limit = 0,
     ) {
         $this->limit = self::limit($config);
         $this->posts = collect();

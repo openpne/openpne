@@ -12,12 +12,14 @@
     @endif
     {{-- No load-more: the friend feed has no page of its own to fetch from (timeline.index is the
          whole SNS), and OpenPNE 3 keyed its own on the API this adapter does not serve. --}}
-    <div class="timeline" data-timeline-container @if ($pollUrl !== null) data-timeline-poll="{{ $pollUrl }}" data-timeline-poll-arrived="{{ __('New posts arrived.') }}" @endif>
+    <div class="timeline" data-timeline-container>
         @include('timeline._compose', ['returnTo' => 'home', 'canPost' => $canPost])
-        <div id="timeline-list">
-            @foreach ($posts as $post)
-                @include('timeline._post', ['post' => $post, 'canPost' => $canPost])
-            @endforeach
-        </div>
+        @if ($posts->isNotEmpty())
+            <div id="timeline-list">
+                @foreach ($posts as $post)
+                    @include('timeline._post', ['post' => $post, 'canPost' => $canPost])
+                @endforeach
+            </div>
+        @endif
     </div>
 </div></div>

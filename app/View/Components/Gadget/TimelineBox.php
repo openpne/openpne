@@ -25,8 +25,9 @@ abstract class TimelineBox extends Component
     /** The load-more cursor, null when the rows end here. */
     public ?string $olderCursor = null;
 
-    /** The rows route to ask for what is posted above the first row, null when the box does not poll. */
     public ?string $pollUrl = null;
+
+    public int $limit = 0;
 
     /** @var array<int, list<array{emoji: string, count: int, mine: bool}>> */
     public array $timelineReactions = [];

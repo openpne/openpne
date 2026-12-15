@@ -12,7 +12,6 @@ use App\Features\Timeline\Actions\CreateReply;
 use App\Features\Timeline\Actions\CreateTimelinePost;
 use App\Features\Timeline\Actions\DeleteTimelinePost;
 use App\Features\Timeline\Queries\ClassicRowReactions;
-use App\Features\Timeline\Queries\FriendFeed;
 use App\Features\Timeline\Queries\HomeFeed;
 use App\Features\Timeline\Queries\MemberTimeline;
 use App\Features\Timeline\Queries\MentionCandidates;
@@ -290,15 +289,6 @@ class TimelineController extends Controller
         $page = $this->withInlineReplies($query($this->viewer(), StreamRequest::before($request), $perPage), $recentReplies);
 
         return $this->rows($page, $rowReactions, 'timeline.index.rows', ['per_page' => $perPage]);
-    }
-
-    /** The friend feed has no page of its own, so this answers only the home gadget's poll. */
-    public function friendRows(Request $request, FriendFeed $query, RecentReplies $recentReplies, ClassicRowReactions $rowReactions): Response
-    {
-        $after = $this->pollCursor($request);
-        abort_if($after === null, 400);
-
-        return $this->newerRows($query->newer($this->viewer(), $after), $after, $recentReplies, $rowReactions, 'timeline.friend.rows', []);
     }
 
     public function memberRows(Request $request, MemberTimeline $query, Member $member, RecentReplies $recentReplies, ClassicRowReactions $rowReactions): Response|JsonResponse

@@ -11,7 +11,7 @@
     @include('timeline._scripts')
     <div class="dparts profileTimeline"@if ($partId !== null) id="{{ $partId }}"@endif><div class="parts">
         <div class="partsHeading"><h3>{{ __("A member's %activity%") }}</h3></div>
-        <div class="timeline" data-timeline-container @if ($pollUrl !== null) data-timeline-poll="{{ $pollUrl }}" data-timeline-poll-arrived="{{ __('New posts arrived.') }}" @endif>
+        <div class="timeline" data-timeline-container @if ($pollUrl !== null) data-timeline-poll="{{ $pollUrl }}" data-timeline-poll-arrived="{{ __('New posts arrived.') }}" data-timeline-poll-keep="{{ $limit }}" @endif>
             <div id="timeline-list">
                 @foreach ($posts as $post)
                     @include('timeline._post', ['post' => $post, 'canPost' => $canPost])

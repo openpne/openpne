@@ -20,11 +20,7 @@ class TimelineFriend extends TimelineBox
         public array $config = [],
         public ?string $partId = null,
     ) {
-        $this->posts = collect();
-        if ($subject !== null) {
-            $this->posts = $feed->take($subject, self::limit($config));
-            $this->pollFrom('timeline.friend.rows');
-        }
+        $this->posts = $subject !== null ? $feed->take($subject, self::limit($config)) : collect();
         $this->attachInlineReplies($recentReplies, $rowReactions);
     }
 

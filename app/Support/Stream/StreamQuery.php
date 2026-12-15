@@ -66,7 +66,8 @@ final class StreamQuery
 
     /**
      * The rows strictly after $after, newest first: the $limit nearest to it rather than the newest,
-     * so a burst larger than $limit reaches a polled list without a gap. Consumes the query as older() does.
+     * so a burst larger than $limit reaches a polled list without a gap; after the origin, which an
+     * empty list polls from and has no gap to leave, the newest. Consumes the query as older() does.
      *
      * @template TModel of \Illuminate\Database\Eloquent\Model
      *
@@ -76,6 +77,9 @@ final class StreamQuery
     public static function newer(Builder $query, StreamCursor $after, int $limit, string $column = 'created_at'): Collection
     {
         $time = self::after($query, $after, $column);
+        if ($after->isOrigin()) {
+            return $query->reorder()->orderByDesc($time)->orderByDesc($query->getModel()->getQualifiedKeyName())->limit($limit)->get()->values();
+        }
 
         return $query
             ->reorder()

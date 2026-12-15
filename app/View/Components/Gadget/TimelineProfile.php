@@ -29,6 +29,7 @@ class TimelineProfile extends TimelineBox
     ) {
         /** @var Member|null $viewer */
         $viewer = auth()->user();
+        $this->limit = self::LIMIT;
         $this->posts = collect();
         if ($viewer !== null && $subject !== null) {
             $this->keep($query($viewer, $subject, null, self::LIMIT));
