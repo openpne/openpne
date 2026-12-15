@@ -264,7 +264,7 @@ by ordinary navigation. Three things it deliberately does not do:
 The head of each timeline feed page (all, profile, tag) and of the Classic all and profile gadgets
 (`TimelineBox`) is polled for what was posted above it, every 60 seconds and only while the tab is
 in view, plus once on coming back to it; a cursor page is not polled. The friend gadget does not
-poll: `FriendFeed` walks the whole site's posts for a viewer whose friends post rarely.
+poll yet.
 The page hands out the URL to poll: its rows route with `after=` the cursor of its first row,
 or `StreamCursor::origin()` when it rendered empty. Both surfaces ask the same route, which reads the
 feed's own query, so the poll's audience is the page's.
