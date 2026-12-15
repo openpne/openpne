@@ -2,9 +2,12 @@
 
 namespace Tests\Feature\Timeline;
 
+use App\Features\Timeline\Queries\HomeFeed;
 use App\Features\Timeline\TimelineController;
+use App\Models\Gadget;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Services\GadgetService;
 use App\Support\Stream\StreamCursor;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -227,5 +230,67 @@ class TimelinePollTest extends TestCase
         $this->actingAs($viewer)->get('/timeline?before='.urlencode((string) StreamCursor::of($head)))->assertInertia(fn ($page) => $page
             ->where('pollUrl', null)
             ->etc());
+    }
+
+    private function gadget(string $context, string $name): void
+    {
+        Gadget::create(['context' => $context, 'zone' => 'contents', 'name' => $name, 'sort_order' => 0]);
+        app(GadgetService::class)->clearCache();
+    }
+
+    public function test_the_all_and_profile_gadgets_name_where_to_poll_from_their_head_and_the_friend_gadget_does_not_poll(): void
+    {
+        $viewer = Member::factory()->create();
+        $head = $this->timelinePost($viewer, 'Head', '2026-12-01 10:00:00');
+        $this->gadget('home', 'timelineAll');
+        $this->gadget('home', 'timelineFriend');
+        $this->gadget('profile', 'timelineProfile');
+        $after = (string) StreamCursor::of($head);
+
+        $home = $this->actingAs($viewer)->get('/')->assertOk()
+            ->assertSee('data-timeline-poll="'.e(route('timeline.index.rows', ['after' => $after])).'"', false);
+        $this->assertSame(1, substr_count($home->getContent(), 'data-timeline-poll='));
+        $this->actingAs($viewer)->get('/member/'.$viewer->getKey())->assertOk()
+            ->assertSee('data-timeline-poll="'.e(route('timeline.member.rows', ['member' => $viewer, 'after' => $after])).'"', false);
+    }
+
+    public function test_another_members_profile_gadget_polls_for_their_posts(): void
+    {
+        [$viewer, $owner] = Member::factory()->count(2)->create()->all();
+        $head = $this->timelinePost($owner, 'Owner head', '2026-12-01 10:00:00');
+        $this->timelinePost($viewer, 'Viewer later', '2026-12-01 11:00:00');
+        $this->gadget('profile', 'timelineProfile');
+
+        $this->actingAs($viewer)->get('/member/'.$owner->getKey())->assertOk()
+            ->assertSee('data-timeline-poll="'.e(route('timeline.member.rows', ['member' => $owner, 'after' => (string) StreamCursor::of($head)])).'"', false);
+    }
+
+    public function test_an_empty_gadget_keeps_a_list_to_poll_into(): void
+    {
+        $viewer = Member::factory()->create();
+        $this->gadget('home', 'timelineAll');
+        $this->gadget('profile', 'timelineProfile');
+        $origin = (string) StreamCursor::origin();
+
+        $home = $this->actingAs($viewer)->get('/')->assertOk()
+            ->assertSee('data-timeline-poll="'.e(route('timeline.index.rows', ['after' => $origin])).'"', false);
+        $this->assertStringContainsString('<div id="timeline-list">', $home->getContent());
+        $this->actingAs($viewer)->get('/member/'.$viewer->getKey())->assertOk()
+            ->assertSee('data-timeline-poll="'.e(route('timeline.member.rows', ['member' => $viewer, 'after' => $origin])).'"', false)
+            ->assertSee('data-timeline-empty', false);
+    }
+
+    public function test_a_list_polled_from_the_origin_gets_the_newest_rows_and_one_past_a_head_the_nearest(): void
+    {
+        [$viewer, $author] = Member::factory()->count(2)->create()->all();
+        $oldest = $this->timelinePost($author, 'Oldest', '2026-12-01 09:00:00');
+        $this->timelinePost($author, 'Middle', '2026-12-01 10:00:00');
+        $this->timelinePost($author, 'Newest', '2026-12-01 11:00:00');
+        $feed = app(HomeFeed::class);
+
+        $origin = StreamCursor::tryParse((string) StreamCursor::origin());
+        $this->assertNotNull($origin);
+        $this->assertSame(['Newest', 'Middle'], $feed->newer($viewer, $origin, 2)->pluck('body')->all());
+        $this->assertSame(['Middle'], $feed->newer($viewer, StreamCursor::of($oldest), 1)->pluck('body')->all());
     }
 }

@@ -163,6 +163,9 @@
                     if (comments) bumpGeneration(comments);
                     rows[i].parentNode.removeChild(rows[i]);
                 }
+                if (id !== null) {
+                    document.dispatchEvent(new CustomEvent('classic-timeline:deleted', { detail: { id: id } }));
+                }
                 // The dialog left with its row; closing it now restores focus to nothing, so the
                 // focus set after it is the one that stays.
                 if (dialog && dialog.open) dialog.close();

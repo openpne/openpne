@@ -34,6 +34,11 @@ final readonly class StreamCursor
         return new self(CarbonImmutable::createFromTimestamp(0, date_default_timezone_get()), 0);
     }
 
+    public function isOrigin(): bool
+    {
+        return $this->id === 0 && $this->at->getTimestamp() === 0;
+    }
+
     public static function tryParse(mixed $value): ?self
     {
         if (! is_string($value) || ! str_contains($value, '|')) {

@@ -32,6 +32,7 @@ class TimelineProfile extends TimelineBox
         $this->posts = collect();
         if ($viewer !== null && $subject !== null) {
             $this->keep($query($viewer, $subject, null, self::LIMIT));
+            $this->pollFrom('timeline.member.rows', ['member' => $subject]);
         }
         $this->attachInlineReplies($recentReplies, $rowReactions);
     }

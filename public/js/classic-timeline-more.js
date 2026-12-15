@@ -83,6 +83,30 @@
         }
     }
 
+    // Ids deleted on this page, so an answer that arrives late does not bring one back (classic-timeline-dialogs.js).
+    var deleted = {};
+    document.addEventListener('classic-timeline:deleted', function (event) {
+        deleted[event.detail.id] = true;
+    });
+
+    /** The rows of an answer that the list can take: not deleted on this page, not already in it. */
+    function admit(html, list) {
+        var holder = document.createElement('div');
+        var rows = [];
+        var node;
+        var id;
+        holder.innerHTML = html;
+        while ((node = holder.firstElementChild)) {
+            holder.removeChild(node);
+            id = node.getAttribute('data-timeline-id');
+            if (id && !deleted[id] && !list.querySelector('[data-timeline-id="' + id + '"]')) {
+                rows.push(node);
+            }
+        }
+
+        return rows;
+    }
+
     document.addEventListener('click', function (event) {
         var button = event.target.closest ? event.target.closest('[data-timeline-loadmore]') : null;
         if (!button || button.getAttribute('data-pending') === 'true') {
@@ -124,11 +148,11 @@
                 });
             })
             .then(function (page) {
-                var last = list.lastElementChild;
-                var node;
-                list.insertAdjacentHTML('beforeend', page.html);
-                for (node = last ? last.nextElementSibling : list.firstElementChild; node; node = node.nextElementSibling) {
-                    announceInserted(node);
+                var rows = admit(page.html, list);
+                var i;
+                for (i = 0; i < rows.length; i += 1) {
+                    list.appendChild(rows[i]);
+                    announceInserted(rows[i]);
                 }
                 settle();
                 if (page.next) {
@@ -151,6 +175,7 @@
 
     apply(document);
 
+    var anchors = !!(window.CSS && window.CSS.supports && window.CSS.supports('overflow-anchor', 'auto'));
     var POLL_MS = 60000;
     var RETRY_MS = 5000;
     var RETRIES = 3;
@@ -190,26 +215,15 @@
         var stopped = false;
 
         function insert(html) {
-            var holder = document.createElement('div');
-            var fresh = [];
-            var node;
-            var id;
-            holder.innerHTML = html;
             // A poll that failed after inserting, before its next URL was kept, is answered again.
-            while ((node = holder.firstElementChild)) {
-                holder.removeChild(node);
-                id = node.getAttribute('data-timeline-id');
-                if (id && !list.querySelector('[data-timeline-id="' + id + '"]')) {
-                    fresh.push(node);
-                }
-            }
+            var fresh = admit(html, list);
             if (fresh.length === 0) {
                 return;
             }
 
-            // A reader scrolled into the list is held in place by hand, since not every browser
-            // anchors the scroll; one who can see its top watches the rows arrive.
-            var anchor = list.getBoundingClientRect().top < 0 ? rowInView(list) : null;
+            // A browser without scroll anchoring has a reader scrolled into the list held by hand; one with it
+            // is left to it, since holding by hand as well would move the other column of a gadget page.
+            var anchor = !anchors && list.getBoundingClientRect().top < 0 ? rowInView(list) : null;
             var top = anchor ? anchor.getBoundingClientRect().top : 0;
             var first = list.firstChild;
             var i;

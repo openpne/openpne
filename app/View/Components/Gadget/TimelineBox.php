@@ -7,6 +7,7 @@ use App\Features\Timeline\Queries\RecentReplies;
 use App\Features\Timeline\Queries\RowsPage;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
@@ -23,6 +24,8 @@ abstract class TimelineBox extends Component
 
     /** The load-more cursor, null when the rows end here. */
     public ?string $olderCursor = null;
+
+    public ?string $pollUrl = null;
 
     /** @var array<int, list<array{emoji: string, count: int, mine: bool}>> */
     public array $timelineReactions = [];
@@ -44,6 +47,13 @@ abstract class TimelineBox extends Component
     {
         $this->posts = $page->rows;
         $this->olderCursor = $page->olderCursor()?->__toString();
+    }
+
+    /** @param  array<string, mixed>  $params */
+    protected function pollFrom(string $route, array $params = []): void
+    {
+        $head = $this->posts->first();
+        $this->pollUrl = route($route, [...$params, 'after' => (string) ($head === null ? StreamCursor::origin() : StreamCursor::of($head))]);
     }
 
     /**

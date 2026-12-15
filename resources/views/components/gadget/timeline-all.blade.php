@@ -10,15 +10,13 @@
     @if ($canPost)
         <p data-timeline-compose-fallback><a href="{{ route('timeline.new') }}">{{ __('%Post_activity%') }}</a></p>
     @endif
-    <div class="timeline" data-timeline-container>
+    <div class="timeline" data-timeline-container @if ($pollUrl !== null) data-timeline-poll="{{ $pollUrl }}" data-timeline-poll-arrived="{{ __('New posts arrived.') }}" @endif>
         @include('timeline._compose', ['returnTo' => 'home', 'canPost' => $canPost])
-        @if ($posts->isNotEmpty())
-            <div id="timeline-list">
-                @foreach ($posts as $post)
-                    @include('timeline._post', ['post' => $post, 'canPost' => $canPost])
-                @endforeach
-            </div>
-        @endif
+        <div id="timeline-list">
+            @foreach ($posts as $post)
+                @include('timeline._post', ['post' => $post, 'canPost' => $canPost])
+            @endforeach
+        </div>
         @if ($olderCursor !== null)
             @include('timeline._loadmore', ['nextUrl' => route('timeline.index.rows', ['before' => $olderCursor, 'per_page' => $limit])])
         @endif

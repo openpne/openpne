@@ -69,13 +69,13 @@ class ClassicHomeTimelineGadgetTest extends TestCase
         $viewer = Member::factory()->create();
         $gadget = $this->makeGadget('timelineAll');
 
-        // Like diaryMyList, the frame and post link stay even with no posts; no list is rendered.
+        // Like diaryMyList, the frame and post link stay even with no posts; the list stays empty for the poll.
         $this->actingAs($viewer)->get('/')
             ->assertOk()
             ->assertSee('id="homeAllTimeline_'.$gadget->id.'"', false)
             ->assertSee('/timeline/new', false)
             ->assertDontSee('class="timeline-post"', false)
-            ->assertDontSee('timeline-list', false);
+            ->assertSee('<div id="timeline-list">', false);
     }
 
     public function test_timeline_friend_excludes_a_strangers_members_post(): void
