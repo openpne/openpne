@@ -125,12 +125,17 @@ test('a player the browser reports covered, or cannot report on, opens without a
 });
 
 test('a pinch-zoomed screen showing less than half the player opens it without asking to autoplay', async () => {
-    vi.stubGlobal('visualViewport', { offsetLeft: 0, offsetTop: 0, width: 300, height: 600 });
+    for (const view of [
+        { offsetLeft: 0, offsetTop: 0, width: 300, height: 600 },
+        { offsetLeft: 400, offsetTop: 0, width: 400, height: 600 },
+        { offsetLeft: 0, offsetTop: 300, width: 640, height: 600 },
+    ]) {
+        vi.stubGlobal('visualViewport', view);
+        press(frame('aaaaaaaaaaa'));
+        await settle();
 
-    press(frame('aaaaaaaaaaa'));
-    await settle();
-
-    expect(document.querySelector('iframe')?.getAttribute('src')).not.toContain('autoplay');
+        expect(document.querySelector('iframe')?.getAttribute('src')).not.toContain('autoplay');
+    }
 });
 
 test('a player closed before the browser answers is never built', async () => {
