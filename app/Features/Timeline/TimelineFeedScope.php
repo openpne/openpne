@@ -59,8 +59,7 @@ final class TimelineFeedScope
     {
         $viewerId = $viewer->getKey();
 
-        // With no friends the planner would walk the whole site to find none, so only the viewer's own
-        // index is read; a friend added before the posts are read shows on the next read.
+        // With no friends the planner would walk the whole site to find none, so only the viewer's own posts are read.
         if (! DB::table('friendships')->where('member_id', $viewerId)->exists()) {
             $query->where('timeline_posts.member_id', $viewerId);
 

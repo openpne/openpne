@@ -40,7 +40,7 @@ class FriendFeedTest extends TestCase
         $this->assertContains($friendPost->getKey(), $this->feedIds($viewer));
     }
 
-    public function test_a_friendship_ended_after_the_friends_are_listed_drops_their_posts(): void
+    public function test_a_friendship_ended_after_it_is_checked_drops_their_posts(): void
     {
         [$viewer, $friend] = Member::factory()->count(2)->create()->all();
         $this->makeFriends($viewer, $friend);
@@ -48,7 +48,7 @@ class FriendFeedTest extends TestCase
         $this->postFor($friend, Visibility::Friends);
         $ended = false;
         DB::listen(function ($query) use (&$ended, $friend) {
-            if (! $ended && str_contains($query->sql, 'from "friendships"') && ! str_contains($query->sql, 'timeline_posts')) {
+            if (! $ended && str_contains($query->sql, 'from '.DB::getQueryGrammar()->wrapTable('friendships')) && ! str_contains($query->sql, 'timeline_posts')) {
                 $ended = true;
                 DB::table('friendships')->where('member_id', $friend->getKey())->orWhere('friend_id', $friend->getKey())->delete();
             }
@@ -64,7 +64,7 @@ class FriendFeedTest extends TestCase
         $post = $this->postFor($friend, Visibility::Friends);
         $made = false;
         DB::listen(function ($query) use (&$made, $viewer, $friend) {
-            if (! $made && str_contains($query->sql, 'from "friendships"') && ! str_contains($query->sql, 'timeline_posts')) {
+            if (! $made && str_contains($query->sql, 'from '.DB::getQueryGrammar()->wrapTable('friendships')) && ! str_contains($query->sql, 'timeline_posts')) {
                 $made = true;
                 $this->makeFriends($viewer, $friend);
             }
