@@ -12,6 +12,8 @@
             .youtubeVideoMark { position: absolute; top: 50%; left: 50%; width: 68px; height: 48px; margin: -24px 0 0 -34px; filter: grayscale(100%); }
             .youtubeVideo > a:hover .youtubeVideoMark,
             .youtubeVideo > a:focus .youtubeVideoMark { filter: none; }
+            /* A theme's inset focus outline would sit under the picture. */
+            .youtubeVideo > a:focus { outline-offset: 2px; }
             .youtubeVideo > .youtubeVideoPlayer { position: relative; width: 100%; border: 0; aspect-ratio: 16 / 9; min-height: 200px; background: #000000; border-radius: 4px; overflow: hidden; }
             .youtubeVideoPlayer iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
             @container (min-width: 200px) { .youtubeVideo > a { min-height: 200px; } }
