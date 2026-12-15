@@ -261,20 +261,38 @@ by ordinary navigation. Three things it deliberately does not do:
 
 ## New posts while the page is open
 
-The head of each timeline feed page (all, profile, tag) and of the Classic all and profile gadgets
+The head of each timeline feed page (all, profile, tag) and of the Classic timeline gadgets
 (`TimelineBox`) is polled for what was posted above it, every 60 seconds and only while the tab is
-in view, plus once on coming back to it; a cursor page is not polled. The friend gadget does not
-poll: `FriendFeed` walks the whole site's posts for a viewer whose friends post rarely.
+in view, plus once on coming back to it; a cursor page is not polled.
 The page hands out the URL to poll: its rows route with `after=` the cursor of its first row,
-or `StreamCursor::origin()` when it rendered empty. Both surfaces ask the same route, which reads the
-feed's own query, so the poll's audience is the page's.
+or `StreamCursor::origin()` when it rendered empty. Both surfaces ask the same route, which reads
+the feed's own query, so the poll's audience is the page's.
+
+The Classic friend gadget is the exception. Its friends' posts are spread across the site and
+`FriendFeed` reads every post after its cursor to find them, so `timeline.friend.rows` (which
+answers only a poll) starts from `FriendFeed::pollFloor()`, a minute behind the clock, or from the
+later of that and the oldest row it was first drawn with when it rendered as many as its count
+allows: a full gadget gains only posts newer than that row, so neither the posts the count left out
+nor a late commit below that row arrive, which matches a reload while that row stays in the feed
+(once it is deleted, unfriended or hidden, a reload moves older posts up and the poll does not). A
+post carries the time it was created, which comes before its mentions, image and commit; the minute
+is the window within which a late commit still reaches the gadget, and one later than that shows on
+a reload. An answer that is not full names the start of its own window, or its cursor if that is
+later, as the next cursor, so each poll reads from a minute before the previous one and the client
+drops the rows it already shows. A full answer goes on from its newest row and names in `floor=`
+where its first page's window began, which the first answer that is not full reads again from. A
+poll that comes back from a hidden tab reads from where it stopped. Since each poll reads about two
+minutes, a friend feed of half a page a minute or more fills its answers, and once a burst of full
+answers is caught up the next poll reads the whole burst again, so such a feed's new posts arrive
+minutes late, later with each burst, and one of more than a page a minute advances a page per poll.
 
 - Classic asks for HTML (`classic-timeline-more.js`) and puts the answer at the list's top, as
   OpenPNE 3's `timelineDifferenceLoad` did; the Link header names the next poll. A burst larger than
   a page arrives a page at a time, the posts nearest the head first, so a burst leaves no gap; a
   list polled from the origin gets the newest page, as a reload would. A
   post whose transaction commits after a newer one was already polled sorts below the cursor and
-  is not inserted; the next page load shows it.
+  is not inserted; the next page load shows it. The friend gadget still reads such a post if it
+  sorts above where its polls start, and it goes to the list's top.
 - Modern asks for JSON, a count capped at `TimelineController::NEWER_COUNT_CAP`, and offers it as a
   line that reloads the feed from its new head with `posts` in `reset`
   ([ordering](ordering.md#keyset-and-offset)); the reload also names `streamGeneration` and

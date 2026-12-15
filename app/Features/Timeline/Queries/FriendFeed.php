@@ -8,7 +8,9 @@ use App\Models\TimelinePost;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamQuery;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
@@ -18,10 +20,28 @@ use Illuminate\Support\Collection;
  */
 class FriendFeed
 {
+    /** How late a post may commit after the time it carries and still reach a poll; a later one shows on a reload. */
+    private const LATE_COMMIT_SECONDS = 60;
+
+    /**
+     * Where a poll may start reading without missing a post: a friend's posts are spread across the site,
+     * so polling from the newest row would read everything posted since it.
+     */
+    public static function pollFloor(): StreamCursor
+    {
+        return new StreamCursor(CarbonImmutable::now()->subSeconds(self::LATE_COMMIT_SECONDS)->startOfSecond(), 0);
+    }
+
     /** @return StreamPage<TimelinePost> */
     public function __invoke(Member $viewer, ?StreamCursor $before = null, int $perPage = RowsPage::DEFAULT): StreamPage
     {
         return StreamQuery::older($this->query($viewer), $before, $perPage);
+    }
+
+    /** @return EloquentCollection<int, TimelinePost> */
+    public function newer(Member $viewer, StreamCursor $after, int $limit = RowsPage::MAX): EloquentCollection
+    {
+        return StreamQuery::newer($this->query($viewer), $after, $limit);
     }
 
     /**

@@ -165,6 +165,23 @@ test('without scroll anchoring, a reader who can see the top of the list watches
     expect(scroll).not.toHaveBeenCalled();
 });
 
+test('an answer that only repeats rows the list holds adds nothing, says nothing, and moves the poll on', async () => {
+    const [box] = run(gadget('/timeline/friend/rows', [3, 2]), more);
+    answers['/timeline/friend/rows'] = () => page('/timeline/friend/rows', [3, 2]);
+
+    await poll();
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(shown(box)).toEqual(['3', '2']);
+    expect(box.querySelector('[role="status"]')!.textContent).toBe('');
+
+    answers['/timeline/friend/rows'] = () => page('/timeline/friend/rows', []);
+    const asked = vi.mocked(fetch).mock.calls.length;
+    await poll();
+
+    expect(vi.mocked(fetch).mock.calls.slice(asked).map(([url]) => String(url))).toContain(`${window.location.origin}/timeline/friend/rows?after=3`);
+});
+
 test('an empty gadget takes the first posts and drops its empty line', async () => {
     const [box] = run(gadget('/timeline/member/2/rows', []), more);
     answers['/timeline/member/2/rows'] = () => page('/timeline/member/2/rows', [2, 1]);
