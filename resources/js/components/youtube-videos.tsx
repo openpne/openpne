@@ -100,34 +100,53 @@ function Player({ video, title }: { video: VideoData; title: string }) {
     // Only the build the press made reveals, autoplays and takes focus; a rebuild for a changed start keeps the reader where they are.
     const pressed = useRef(true);
     const hadFocus = useRef(false);
+    const latestTitle = useRef(title);
 
     useLayoutEffect(() => {
         const element = host.current;
-        const first = pressed.current;
-        pressed.current = false;
-        const player = element === null ? null : createPlayer(document, video.id, video.start, '', first && revealForAutoplay(element));
 
-        if (element === null || player === null) {
+        if (element === null) {
             return;
         }
 
-        player.className = 'block size-full border-0';
-        element.append(player);
-        frame.current = player;
+        const first = pressed.current;
+        pressed.current = false;
+        let player: HTMLIFrameElement | null = null;
+        let gone = false;
 
-        if (first || hadFocus.current) {
-            player.focus({ preventScroll: true });
+        const mount = (autoplay: boolean) => {
+            player = gone ? null : createPlayer(document, video.id, video.start, latestTitle.current, autoplay);
+
+            if (player === null) {
+                return;
+            }
+
+            player.className = 'block size-full border-0';
+            element.append(player);
+            frame.current = player;
+
+            if (first || hadFocus.current) {
+                player.focus({ preventScroll: true });
+            }
+        };
+
+        if (first) {
+            void revealForAutoplay(element).then(mount);
+        } else {
+            mount(false);
         }
 
         return () => {
-            hadFocus.current = document.activeElement === player;
-            player.remove();
+            gone = true;
+            hadFocus.current = player !== null && document.activeElement === player;
+            (player as HTMLIFrameElement | null)?.remove();
             frame.current = null;
         };
     }, [video.id, video.start]);
 
     // Declared after the player's effect so it names the new frame; a changed title alone keeps the player playing.
     useLayoutEffect(() => {
+        latestTitle.current = title;
         frame.current?.setAttribute('title', title);
     }, [title, video.id, video.start]);
 

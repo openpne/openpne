@@ -48,8 +48,18 @@ document.addEventListener('click', (event) => {
     holder.className = 'youtubeVideoPlayer';
     link.style.display = 'none';
     link.after(holder);
-    const player = createPlayer(document, id, startSeconds(link.dataset.youtubeStart), link.dataset.youtubeTitle ?? '', revealForAutoplay(holder))!;
-    holder.append(player);
-    player.focus({ preventScroll: true });
     open = { holder, link };
+    const start = startSeconds(link.dataset.youtubeStart);
+    const title = link.dataset.youtubeTitle ?? '';
+
+    void revealForAutoplay(holder).then((autoplay) => {
+        // Closed, or replaced by another press, while the browser was deciding.
+        if (open?.holder !== holder) {
+            return;
+        }
+
+        const player = createPlayer(document, id, start, title, autoplay)!;
+        holder.append(player);
+        player.focus({ preventScroll: true });
+    });
 });

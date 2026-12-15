@@ -310,13 +310,14 @@ The iframe's attributes are the smallest set measured to play: `youtube-nocookie
 cookies through a playback, where `www.youtube.com` set five); `referrerpolicy="strict-origin-when-cross-origin"`
 (the player refuses to start with no referrer); `sandbox` with scripts, same-origin and popups (the
 player stays blank without same-origin, and YouTube's policies forbid disabling the links inside it), but
-not top navigation. The press also starts the video: the player's box takes the frame's place and is
-scrolled into view before the iframe exists, and only when more than half of that box then shows,
-counted by what the browser hits on a grid of its points so that bars and clipping boxes over it count,
-does the iframe carry `autoplay=1` and `autoplay` in `allow`; YouTube's Required Minimum Functionality
-lets a player start on its own in no other case. A player rebuilt under an open frame never does.
-Whether the press counts is the browser's autoplay policy; where it does not, the player waits for its
-own button. The player is never smaller than 200 px wide, YouTube's minimum: a narrower frame is a link.
+not top navigation. The press also starts the video where the browser can vouch that it shows: the
+player's box takes the frame's place and is scrolled into view before the iframe exists, and the iframe
+carries `autoplay=1` and `autoplay` in `allow` only when IntersectionObserver v2 (`trackVisibility`) then
+reports the box unobscured with more than half of it inside the visual viewport. YouTube's Required
+Minimum Functionality lets a player start on its own in no other case, so a browser without v2 always
+gets the player that waits for its own button, as does a player rebuilt under an open frame. Whether a
+press that asked to autoplay starts playback is the browser's autoplay policy. The player is never smaller
+than 200 px wide, YouTube's minimum: a narrower frame is a link.
 
 ## The setting
 

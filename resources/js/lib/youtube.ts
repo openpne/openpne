@@ -42,30 +42,43 @@ export function createPlayer(doc: Document, id: string, start: number | null, ti
     return frame;
 }
 
+/** IntersectionObserver v2, which DOM typings do not carry yet. */
+type VisibilityInit = IntersectionObserverInit & { trackVisibility: boolean; delay: number };
+
 /**
- * Scrolls the player's reserved box into view and says whether more than half of it then shows on screen,
- * uncovered: YouTube's Required Minimum Functionality lets a player start on its own in no other case
- * (docs/internals/link-cards.md, "YouTube videos").
+ * Scrolls the player's reserved box into view, then resolves true only when the browser's IntersectionObserver v2
+ * reports more than half of it intersecting with nothing drawn over it, and false where the browser cannot say:
+ * YouTube's Required Minimum Functionality lets a player start on its own in no other case (docs/internals/link-cards.md, "YouTube videos").
  */
-export function revealForAutoplay(box: HTMLElement): boolean {
+export function revealForAutoplay(box: HTMLElement): Promise<boolean> {
     box.scrollIntoView({ block: 'nearest', behavior: 'instant' });
 
-    return shownShare(box) > 0.5;
-}
-
-const SAMPLES = 10;
-
-// What the browser would hit at each point of a grid: off screen, clipped by a scrolling box or under a bar all miss.
-function shownShare(box: HTMLElement): number {
-    const rect = box.getBoundingClientRect();
-    let shown = 0;
-
-    for (let i = 0; i < SAMPLES; i++) {
-        for (let j = 0; j < SAMPLES; j++) {
-            const hit = box.ownerDocument.elementFromPoint(rect.left + ((i + 0.5) * rect.width) / SAMPLES, rect.top + ((j + 0.5) * rect.height) / SAMPLES);
-            shown += hit !== null && box.contains(hit) ? 1 : 0;
-        }
+    if (typeof IntersectionObserver === 'undefined' || typeof IntersectionObserverEntry === 'undefined' || !('isVisible' in IntersectionObserverEntry.prototype)) {
+        return Promise.resolve(false);
     }
 
-    return shown / (SAMPLES * SAMPLES);
+    const options: VisibilityInit = { threshold: 0.5, trackVisibility: true, delay: 100 };
+
+    return new Promise((resolve) => {
+        const observer = new IntersectionObserver(
+            (entries) => {
+                const entry = entries[entries.length - 1] as (IntersectionObserverEntry & { isVisible?: boolean }) | undefined;
+                observer.disconnect();
+                resolve(entry?.isVisible === true && shownShare(entry) > 0.5);
+            },
+            options,
+        );
+        observer.observe(box);
+    });
+}
+
+// The observer clips to the layout viewport; a pinch-zoomed or keyboard-shortened screen is the visual one.
+function shownShare(entry: IntersectionObserverEntry): number {
+    const { width, height } = entry.boundingClientRect;
+    const shown = entry.intersectionRect;
+    const view = window.visualViewport;
+    const [left, top] = [Math.max(shown.left, view?.offsetLeft ?? -Infinity), Math.max(shown.top, view?.offsetTop ?? -Infinity)];
+    const [right, bottom] = [Math.min(shown.right, view ? view.offsetLeft + view.width : Infinity), Math.min(shown.bottom, view ? view.offsetTop + view.height : Infinity)];
+
+    return width * height > 0 ? (Math.max(0, right - left) * Math.max(0, bottom - top)) / (width * height) : 0;
 }
