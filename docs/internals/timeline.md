@@ -271,9 +271,10 @@ the feed's own query, so the poll's audience is the page's.
 The Classic friend gadget is the exception. Its friends' posts are spread across the site and
 `FriendFeed` reads every post after its cursor to find them, so `timeline.friend.rows` (which
 answers only a poll) starts from `FriendFeed::pollFloor()`, a minute behind the clock, or from the
-later of that and the gadget's oldest row when it rendered as many as its count allows: a full gadget gains only posts
-newer than its oldest row, as a reload would show it, so neither the posts the count left out nor a
-late commit below that row arrive. A post carries the time it was created, which comes before its mentions,
+later of that and the oldest row it was first drawn with when it rendered as many as its count
+allows: a full gadget gains only posts newer than that row, so neither the posts the count left out
+nor a late commit below that row arrive, which matches a reload while that row stays in the feed
+(once it is deleted, unfriended or hidden, a reload moves older posts up and the poll does not). A post carries the time it was created, which comes before its mentions,
 image and commit; the minute is the window within which a late commit still reaches the gadget, and
 one later than that shows on a reload. An answer that is not full names the start of its own
 window, or its cursor if that is later, as the next cursor, so each poll reads from a minute
@@ -289,8 +290,8 @@ catch-up reads the whole burst again.
   a page arrives a page at a time, the posts nearest the head first, so a burst leaves no gap; a
   list polled from the origin gets the newest page, as a reload would. A
   post whose transaction commits after a newer one was already polled sorts below the cursor and
-  is not inserted; the next page load shows it. The friend gadget's floor still reads such a post,
-  and it goes to the list's top.
+  is not inserted; the next page load shows it. The friend gadget still reads such a post if it
+  sorts above where its polls start, and it goes to the list's top.
 - Modern asks for JSON, a count capped at `TimelineController::NEWER_COUNT_CAP`, and offers it as a
   line that reloads the feed from its new head with `posts` in `reset`
   ([ordering](ordering.md#keyset-and-offset)); the reload also names `streamGeneration` and
