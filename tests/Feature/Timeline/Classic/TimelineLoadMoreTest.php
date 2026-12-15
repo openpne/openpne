@@ -177,7 +177,7 @@ class TimelineLoadMoreTest extends TestCase
         // Hidden until the script runs (no-JS keeps the pager); the head has no "previous".
         $head = $this->actingAs($author)->get('/timeline')->assertOk()
             ->assertSeeInOrder([
-                '<div class="timeline" data-timeline-container>',
+                '<div class="timeline" data-timeline-container ',
                 '<div id="timeline-list">',
                 '<div data-timeline-loadmore-box hidden>',
                 'data-next-url="'.e(route('timeline.index.rows', ['before' => $cursor])).'"',

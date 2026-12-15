@@ -6,6 +6,7 @@ import { useT } from '@/lib/i18n';
 import { useReactions } from '@/lib/reactions/use-reactions';
 import type { PageProps } from '@/types';
 import { TimelineFeedList } from './feed-list';
+import { NewPosts } from './new-posts';
 import { timelineReactionEndpoints } from './reactions';
 import type { TimelineStream, TimelinePostAuthor } from './types';
 
@@ -16,18 +17,21 @@ interface MemberProps extends PageProps {
     posts: TimelineStream;
     streamGeneration: string;
     headUrl: string | null;
+    /** Null on a cursor page, which holds no head to extend. */
+    pollUrl: string | null;
     reactionVocabulary: string[];
 }
 
 export default function TimelineMember() {
     const t = useT();
-    const { owner, isOwner, viewerId, posts, streamGeneration, headUrl, reactionVocabulary } = usePage<MemberProps>().props;
+    const { owner, isOwner, viewerId, posts, streamGeneration, headUrl, pollUrl, reactionVocabulary } = usePage<MemberProps>().props;
     const reactions = useReactions(timelineReactionEndpoints, streamGeneration);
     const title = isOwner ? t('%Activity%') : t(":name's %activity%", { name: owner.name });
 
     return (
         <>
             <Head title={title} />
+            <NewPosts pollUrl={pollUrl} />
             {posts.data.length === 0 ? (
                 <StreamEmpty headUrl={headUrl} empty={t('No %activity% posts to show.')} older={t('No older posts.')} />
             ) : (

@@ -66,8 +66,9 @@ their own cursors: they page in both directions and around an anchor, which a fe
 
 Three client contracts follow from Inertia's data manager keeping the next cursor in its own state,
 which it drops only for a prop the request named in `reset`, a header only the client can send. The
-restore revalidation in `resources/js/lib/revalidate-on-restore.ts`, the one full reload the app
-issues, names every scroll prop of the current page there. Every other visit that lands on the same
+restore revalidation in `resources/js/lib/revalidate-on-restore.ts` names every scroll prop of the
+current page there, and every other prop in `only`, since a `reset` alone narrows a reload to the reset
+props; the timeline's "new posts" line names the props it depends on the same way. Every other visit that lands on the same
 page with its rows replaced rather than merged, a delete or a post redirecting back, carries no such
 header, so every full render hands out a `streamGeneration` (`StreamProps::generation()`) that the
 stream component is keyed on: a new value remounts it and its stored cursor with it, and a partial

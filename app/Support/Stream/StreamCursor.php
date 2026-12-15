@@ -28,6 +28,12 @@ final readonly class StreamCursor
         return new self($at instanceof DateTimeInterface ? CarbonImmutable::instance($at) : CarbonImmutable::parse($at), $row->getKey());
     }
 
+    /** Sorts before every row, so everything a query reads after it is newer. */
+    public static function origin(): self
+    {
+        return new self(CarbonImmutable::createFromTimestamp(0, date_default_timezone_get()), 0);
+    }
+
     public static function tryParse(mixed $value): ?self
     {
         if (! is_string($value) || ! str_contains($value, '|')) {

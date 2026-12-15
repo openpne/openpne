@@ -9,6 +9,7 @@ use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamQuery;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
@@ -21,6 +22,17 @@ class HomeFeed
     public function __invoke(Member $viewer, ?StreamCursor $before = null, int $perPage = RowsPage::DEFAULT): StreamPage
     {
         return StreamQuery::older($this->query($viewer), $before, $perPage);
+    }
+
+    /** @return EloquentCollection<int, TimelinePost> */
+    public function newer(Member $viewer, StreamCursor $after, int $limit = RowsPage::MAX): EloquentCollection
+    {
+        return StreamQuery::newer($this->query($viewer), $after, $limit);
+    }
+
+    public function countNewer(Member $viewer, StreamCursor $after, int $cap): int
+    {
+        return StreamQuery::countNewer($this->query($viewer), $after, $cap);
     }
 
     /**

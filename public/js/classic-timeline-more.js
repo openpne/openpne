@@ -2,8 +2,10 @@
  * OpenPNE 3's もっと読む for the Classic timeline: append the next page of rows in place. The pager
  * beside the list is the way on without this script, and comes back the moment a fetch fails.
  *
- * The pages arrive as the rows the server would have drawn, with the page after them in a Link
- * header; this script inserts them and remembers the header, nothing more.
+ * And OpenPNE 3's timelineDifferenceLoad: a list whose container names a poll URL takes the rows
+ * posted since at its top, once a minute while the page is in view and once on coming back to it.
+ *
+ * Both arrive as the rows the server would have drawn, with the URL to ask next in a Link header.
  */
 (function () {
     'use strict';
@@ -144,4 +146,123 @@
     });
 
     apply(document);
+
+    var POLL_MS = 60000;
+
+    /** The first row whose foot is still below the top of the window: what the reader is looking at. */
+    function rowInView(list) {
+        var rows = list.children;
+        var i;
+        for (i = 0; i < rows.length; i += 1) {
+            if (rows[i].getBoundingClientRect().bottom > 0) {
+                return rows[i];
+            }
+        }
+
+        return null;
+    }
+
+    function startPoll(container) {
+        var list = container.querySelector('#timeline-list');
+        var url = container.getAttribute('data-timeline-poll');
+        if (!list || !url) {
+            return;
+        }
+        var arrived = container.getAttribute('data-timeline-poll-arrived') || '';
+        var status = document.createElement('div');
+        status.className = 'sr-only';
+        status.setAttribute('role', 'status');
+        container.appendChild(status);
+        var pending = false;
+
+        function insert(html) {
+            var holder = document.createElement('div');
+            var fresh = [];
+            var node;
+            var id;
+            holder.innerHTML = html;
+            // A poll that failed after inserting, before its next URL was kept, is answered again.
+            while ((node = holder.firstElementChild)) {
+                holder.removeChild(node);
+                id = node.getAttribute('data-timeline-id');
+                if (id && !list.querySelector('[data-timeline-id="' + id + '"]')) {
+                    fresh.push(node);
+                }
+            }
+            if (fresh.length === 0) {
+                return;
+            }
+
+            // A reader scrolled into the list is held in place by hand, since not every browser
+            // anchors the scroll; one who can see its top watches the rows arrive.
+            var anchor = list.getBoundingClientRect().top < 0 ? rowInView(list) : null;
+            var top = anchor ? anchor.getBoundingClientRect().top : 0;
+            var first = list.firstChild;
+            var i;
+            for (i = 0; i < fresh.length; i += 1) {
+                list.insertBefore(fresh[i], first);
+            }
+            if (anchor && anchor.getBoundingClientRect().top !== top) {
+                window.scrollBy(0, anchor.getBoundingClientRect().top - top);
+            }
+            for (i = 0; i < fresh.length; i += 1) {
+                announceInserted(fresh[i]);
+            }
+            var empty = container.parentNode ? container.parentNode.querySelector('[data-timeline-empty]') : null;
+            if (empty) empty.parentNode.removeChild(empty);
+            // Emptied first, so the same words arriving again are spoken again.
+            status.textContent = '';
+            window.setTimeout(function () {
+                status.textContent = arrived;
+            }, 100);
+        }
+
+        var timer;
+
+        function stop() {
+            window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', poll);
+        }
+
+        function poll() {
+            if (pending || document.visibilityState !== 'visible') {
+                return;
+            }
+            pending = true;
+            window.fetch(url, {
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' }
+            })
+                .then(function (response) {
+                    var type = response.headers.get('Content-Type') || '';
+                    // Signed out, blocked or switched off: asking again each minute would only repeat it.
+                    if (response.redirected || (response.status >= 400 && response.status < 500)) {
+                        stop();
+                    }
+                    if (!response.ok || response.redirected || type.indexOf('text/html') !== 0) {
+                        throw new Error('not a rows fragment');
+                    }
+
+                    return response.text().then(function (html) {
+                        insert(html);
+                        url = nextUrl(response.headers.get('Link'), window.location.href) || url;
+                    });
+                })
+                .catch(function () {
+                    // What is on the page stays; the next tick asks again, and a reload answers an expired session.
+                })
+                .then(function () {
+                    pending = false;
+                });
+        }
+
+        timer = window.setInterval(poll, POLL_MS);
+        document.addEventListener('visibilitychange', poll);
+    }
+
+    var polled = document.querySelectorAll('[data-timeline-poll]');
+    var p;
+    for (p = 0; p < polled.length; p += 1) {
+        startPoll(polled[p]);
+    }
 })();

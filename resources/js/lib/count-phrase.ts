@@ -65,3 +65,12 @@ export function passkeysPhrase(t: Translate, count: number): string {
 export function recoveryCodesLeftPhrase(t: Translate, count: number): string {
     return count === 1 ? t('1 code left') : t(':count codes left', { count });
 }
+
+/** `more` is a count that stopped at its cap, never one. */
+export function newPostsPhrase(t: Translate, count: number, more: boolean): string {
+    if (more) {
+        return t(':count+ new posts', { count });
+    }
+
+    return count === 1 ? t('1 new post') : t(':count new posts', { count });
+}

@@ -259,6 +259,29 @@ by ordinary navigation. Three things it deliberately does not do:
   A long thread therefore answers with a long fragment, with no cap — an L3 difference, and the same
   unbounded response the thread page has always served.
 
+## New posts while the page is open
+
+The head of each timeline feed page (all, profile, tag) is polled for what was posted above it, every 60
+seconds and only while the tab is in view, plus once on coming back to it; a cursor page is not
+polled. The page hands out the URL to poll: its rows route with `after=` the cursor of its first row,
+or `StreamCursor::origin()` when it rendered empty. Both surfaces ask the same route, which reads the
+feed's own query, so the poll's audience is the page's.
+
+- Classic asks for HTML (`classic-timeline-more.js`) and puts the answer at the list's top, as
+  OpenPNE 3's `timelineDifferenceLoad` did; the Link header names the next poll. A burst larger than
+  a page arrives a page at a time, the posts nearest the head first, so a burst leaves no gap. A
+  post whose transaction commits after a newer one was already polled sorts below the cursor and
+  is not inserted; the next page load shows it.
+- Modern asks for JSON, a count capped at `TimelineController::NEWER_COUNT_CAP`, and offers it as a
+  line that reloads the feed from its new head with `posts` in `reset`
+  ([ordering](ordering.md#keyset-and-offset)); the reload also names `streamGeneration` and
+  `pollUrl`, since `reset` alone narrows it to `posts`.
+
+An `after` that `StreamCursor::tryParse` rejects, an empty one included, is a 400, not the head: a
+poll that got the head back would insert the page twice. A date that parses but overflows (Feb 31)
+is read as the instant it rolls over to, which is still a point in the stream. The Classic group
+talk page does not poll yet.
+
 ## OpenPNE 3 activity rows
 
 The upgrade lands `activity_data` here by thread root: an unscoped thread becomes posts and

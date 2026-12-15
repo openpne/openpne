@@ -33,6 +33,7 @@ use App\Support\Stream\StreamProps;
 use App\Support\Stream\StreamRequest;
 use App\Support\SurfaceResolver;
 use App\Support\Visibility;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -45,6 +46,9 @@ use Inertia\ScrollProp;
 class TimelineController extends Controller
 {
     use RespondsWithSurface;
+
+    /** The most new posts the Modern line counts; at it, the line says "or more". */
+    public const NEWER_COUNT_CAP = 100;
 
     public function index(Request $request, HomeFeed $query, RecentReplies $recentReplies, ReactionAggregates $reactions, ClassicRowReactions $rowReactions): View|InertiaResponse|RedirectResponse
     {
@@ -61,6 +65,7 @@ class TimelineController extends Controller
                 'posts' => $this->withInlineReplies($page, $recentReplies)->rows,
                 ...$rowReactions($viewer, $page->rows),
                 ...$this->streamLinks($page, $before, 'timeline.index', 'timeline.index.rows'),
+                'pollUrl' => $this->pollUrl($page, $before, 'timeline.index.rows'),
             ]),
             SurfaceResolver::MODERN => fn () => Inertia::render('timeline/index', [
                 'viewerId' => $viewer->getKey(),
@@ -68,6 +73,7 @@ class TimelineController extends Controller
                 'reactionVocabulary' => ReactionVocabulary::offered(),
                 'streamGeneration' => StreamProps::generation(),
                 'headUrl' => $before === null ? null : route('timeline.index'),
+                'pollUrl' => $this->pollUrl($page, $before, 'timeline.index.rows'),
                 'canPost' => TimelinePosting::enabled(),
             ]),
         ]);
@@ -90,6 +96,7 @@ class TimelineController extends Controller
                 'posts' => $this->withInlineReplies($page, $recentReplies)->rows,
                 ...$rowReactions($viewer, $page->rows),
                 ...$this->streamLinks($page, $before, 'timeline.member', 'timeline.member.rows', ['member' => $owner]),
+                'pollUrl' => $this->pollUrl($page, $before, 'timeline.member.rows', ['member' => $owner]),
             ]),
             SurfaceResolver::MODERN => function () use ($owner, $viewer, $page, $before, $reactions) {
                 // The owner ref draws the chrome's scope avatar (Modern only, so Classic pays nothing).
@@ -104,6 +111,7 @@ class TimelineController extends Controller
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'streamGeneration' => StreamProps::generation(),
                     'headUrl' => $before === null ? null : route('timeline.member', ['member' => $owner]),
+                    'pollUrl' => $this->pollUrl($page, $before, 'timeline.member.rows', ['member' => $owner]),
                 ]);
             },
         ]);
@@ -131,6 +139,7 @@ class TimelineController extends Controller
                 'posts' => $this->withInlineReplies($page, $recentReplies)->rows,
                 ...$rowReactions($viewer, $page->rows),
                 ...$this->streamLinks($page, $before, 'timeline.tag', 'timeline.tag.rows', ['tag' => $normalized]),
+                'pollUrl' => $this->pollUrl($page, $before, 'timeline.tag.rows', ['tag' => $normalized]),
             ]),
             SurfaceResolver::MODERN => fn () => Inertia::render('timeline/tag', [
                 'viewerId' => $viewer->getKey(),
@@ -139,6 +148,7 @@ class TimelineController extends Controller
                 'reactionVocabulary' => ReactionVocabulary::offered(),
                 'streamGeneration' => StreamProps::generation(),
                 'headUrl' => $before === null ? null : route('timeline.tag', ['tag' => $normalized]),
+                'pollUrl' => $this->pollUrl($page, $before, 'timeline.tag.rows', ['tag' => $normalized]),
             ]),
         ]);
     }
@@ -266,26 +276,47 @@ class TimelineController extends Controller
             ->with('status', __('Reply posted.'));
     }
 
-    public function indexRows(Request $request, HomeFeed $query, RecentReplies $recentReplies, ClassicRowReactions $rowReactions): Response
+    public function indexRows(Request $request, HomeFeed $query, RecentReplies $recentReplies, ClassicRowReactions $rowReactions): Response|JsonResponse
     {
+        if (($after = $this->pollCursor($request)) !== null) {
+            $viewer = $this->viewer();
+
+            return $request->wantsJson()
+                ? $this->newerCount($query->countNewer($viewer, $after, self::NEWER_COUNT_CAP + 1))
+                : $this->newerRows($query->newer($viewer, $after), $after, $recentReplies, $rowReactions, 'timeline.index.rows', []);
+        }
         $perPage = $this->rowsPerPage($request);
         $page = $this->withInlineReplies($query($this->viewer(), StreamRequest::before($request), $perPage), $recentReplies);
 
         return $this->rows($page, $rowReactions, 'timeline.index.rows', ['per_page' => $perPage]);
     }
 
-    public function memberRows(Request $request, MemberTimeline $query, Member $member, RecentReplies $recentReplies, ClassicRowReactions $rowReactions): Response
+    public function memberRows(Request $request, MemberTimeline $query, Member $member, RecentReplies $recentReplies, ClassicRowReactions $rowReactions): Response|JsonResponse
     {
         // The subject first: a blocked viewer gets the uniform 404 before any input error could say the member exists.
         $owner = $this->memberSubject($member);
+        if (($after = $this->pollCursor($request)) !== null) {
+            $viewer = $this->viewer();
+
+            return $request->wantsJson()
+                ? $this->newerCount($query->countNewer($viewer, $owner, $after, self::NEWER_COUNT_CAP + 1))
+                : $this->newerRows($query->newer($viewer, $owner, $after), $after, $recentReplies, $rowReactions, 'timeline.member.rows', ['member' => $owner]);
+        }
         $perPage = $this->rowsPerPage($request);
         $page = $this->withInlineReplies($query($this->viewer(), $owner, StreamRequest::before($request), $perPage), $recentReplies);
 
         return $this->rows($page, $rowReactions, 'timeline.member.rows', ['member' => $owner, 'per_page' => $perPage]);
     }
 
-    public function tagRows(Request $request, string $tag, TagFeed $query, RecentReplies $recentReplies, ClassicRowReactions $rowReactions): Response
+    public function tagRows(Request $request, string $tag, TagFeed $query, RecentReplies $recentReplies, ClassicRowReactions $rowReactions): Response|JsonResponse
     {
+        if (($after = $this->pollCursor($request)) !== null) {
+            $viewer = $this->viewer();
+
+            return $request->wantsJson()
+                ? $this->newerCount($query->countNewer($viewer, $tag, $after, self::NEWER_COUNT_CAP + 1))
+                : $this->newerRows($query->newer($viewer, $tag, $after), $after, $recentReplies, $rowReactions, 'timeline.tag.rows', ['tag' => HashtagParser::normalize($tag)]);
+        }
         $perPage = $this->rowsPerPage($request);
         $page = $this->withInlineReplies($query($this->viewer(), $tag, StreamRequest::before($request), $perPage), $recentReplies);
 
@@ -362,6 +393,58 @@ class TimelineController extends Controller
         }
 
         return $response;
+    }
+
+    /**
+     * The client takes its next poll from the Link header and never builds a cursor itself.
+     *
+     * @param  EloquentCollection<int, TimelinePost>  $posts  newest first
+     * @param  array<string, mixed>  $params
+     */
+    private function newerRows(EloquentCollection $posts, StreamCursor $after, RecentReplies $recentReplies, ClassicRowReactions $rowReactions, string $route, array $params): Response
+    {
+        $recentReplies($posts);
+        $head = $posts->first();
+        $next = route($route, [...$params, 'after' => (string) ($head === null ? $after : StreamCursor::of($head))]);
+
+        return response()
+            ->view('timeline._rows', ['posts' => $posts, ...$rowReactions($this->viewer(), $posts)])
+            ->header('Cache-Control', 'private, no-store')
+            ->header('Link', "<{$next}>; rel=\"next\"");
+    }
+
+    private function newerCount(int $count): JsonResponse
+    {
+        return response()
+            ->json(['count' => min($count, self::NEWER_COUNT_CAP), 'more' => $count > self::NEWER_COUNT_CAP])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    /** A poll's cursor is one the server handed out, so one that does not parse is refused rather than read as the head. */
+    private function pollCursor(Request $request): ?StreamCursor
+    {
+        // `has`, not a null check: the empty-string middleware turns `after=` into null, which would read as the head.
+        if (! $request->query->has('after')) {
+            return null;
+        }
+        $cursor = StreamCursor::tryParse($request->query('after'));
+        abort_if($cursor === null || ! is_int($cursor->id), 400);
+
+        return $cursor;
+    }
+
+    /**
+     * @param  StreamPage<TimelinePost>  $page
+     * @param  array<string, mixed>  $params
+     */
+    private function pollUrl(StreamPage $page, ?StreamCursor $before, string $rows, array $params = []): ?string
+    {
+        if ($before !== null) {
+            return null;
+        }
+        $head = $page->rows->first();
+
+        return route($rows, [...$params, 'after' => (string) ($head === null ? StreamCursor::origin() : StreamCursor::of($head))]);
     }
 
     private function rowsPerPage(Request $request): int

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createRestoreRevalidator, scrollPropNames } from './revalidate-on-restore.ts';
+import { createRestoreRevalidator, restoreReloadOptions, scrollPropNames } from './revalidate-on-restore.ts';
 
 function harness() {
     let reloads = 0;
@@ -98,4 +98,12 @@ test('a reload resets every scroll prop the current page holds, and nothing on a
     assert.deepEqual(scrollPropNames({ scrollProps: { posts: { pageName: 'before' }, feed: {} } }), ['posts', 'feed']);
     assert.deepEqual(scrollPropNames({}), []);
     assert.deepEqual(scrollPropNames(undefined), []);
+});
+
+test('a restore that resets a stream still asks for every prop, and a page without one reloads whole', () => {
+    assert.deepEqual(restoreReloadOptions({ props: { posts: [], pollUrl: 'u', streamGeneration: 'g' }, scrollProps: { posts: {} } }), {
+        only: ['posts', 'pollUrl', 'streamGeneration'],
+        reset: ['posts'],
+    });
+    assert.deepEqual(restoreReloadOptions({ props: { title: 'x' } }), { only: [], reset: [] });
 });
