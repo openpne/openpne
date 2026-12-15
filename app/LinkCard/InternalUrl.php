@@ -45,7 +45,9 @@ final class InternalUrl
         }
 
         $segments = self::segments(substr($path, strlen($base['path'])));
-        parse_str($parts['query'], $query);
+        // Silenced rather than avoided: PHP fills the page's own `$_GET` this way, dropping the fields
+        // past max_input_vars, so a card names only the message its URL opens.
+        @parse_str($parts['query'], $query);
 
         [$target, $id, $groupId] = self::route($segments, $query);
 
