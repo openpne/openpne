@@ -1,5 +1,6 @@
 import { PostByline } from '@/components/post-byline';
 import { LinkCard } from '@/components/link-card';
+import { YoutubeVideos } from '@/components/youtube-videos';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useId, type FormEvent } from 'react';
 import { Trash2 } from 'lucide-react';
@@ -85,6 +86,7 @@ export default function TimelineShow() {
                     <EntityText text={post.body} mentions={post.mentions} tags={post.tags} />
                 </p>
                 <LinkCard card={post.linkCard} />
+                <YoutubeVideos videos={post.videos} />
                 <ImageGrid images={post.images} variant="post" />
                 <FileChips files={post.files} className="mt-2" />
                 <DetailReactionChips reactions={rootReactions} />

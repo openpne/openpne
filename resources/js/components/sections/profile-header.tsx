@@ -39,6 +39,7 @@ export function ProfileHeader({
     actions,
     meta,
     clampBio = true,
+    afterBio,
 }: {
     profile: HeaderProfile;
     as?: 'h1' | 'h2';
@@ -46,6 +47,7 @@ export function ProfileHeader({
     actions?: ReactNode;
     meta?: ReactNode;
     clampBio?: boolean;
+    afterBio?: ReactNode;
 }) {
     const t = useT();
 
@@ -116,6 +118,8 @@ export function ProfileHeader({
                         <UserText text={profile.bio} />
                     </p>
                 )}
+
+                {afterBio}
 
                 {selfLink && (
                     <Link href={`/member/${profile.id}`} className="mt-3 inline-block text-sm text-link hover:underline">

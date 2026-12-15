@@ -31,6 +31,7 @@ const message: ConversationMessage = {
     isOwn: true,
     images: [],
     files: [],
+    videos: [],
 };
 
 function renderRow(over: Partial<ConversationMessage> = {}, grouped = false) {

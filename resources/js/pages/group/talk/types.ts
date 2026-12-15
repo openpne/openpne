@@ -1,6 +1,7 @@
 import type { AttachmentFile } from '@/types';
 import type { GridImage } from '@/components/image-grid';
 import type { LinkCardData } from '@/components/link-card';
+import type { VideoData } from '@/components/youtube-videos';
 import type { ChatPage, ChatReactionChip, ChatStreamRow, ChatUnreadSnapshot } from '@/lib/chat/types';
 import type { MentionEntity } from '@/lib/entity-split';
 import type { MemberRef } from '@/pages/community/types';
@@ -20,6 +21,7 @@ export interface TalkMessage extends ChatStreamRow {
     files: AttachmentFile[];
     /** First URL in the body, previewed; null when there is none, or while it is still being fetched. */
     linkCard: LinkCardData | null;
+    videos: VideoData[];
     /** The emoji on this message, in the order they first appeared. Always sent, empty for none. */
     reactions: ChatReactionChip[];
     /** The answered message, or null. A reply always starts a fresh turn (lib/chat/message-grouping). */

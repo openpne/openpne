@@ -1,0 +1,41 @@
+import { isPlainClick } from '@/lib/link-target';
+import { createPlayer, MIN_PLAYER_WIDTH, startSeconds } from '@/lib/youtube';
+
+/** One player open per page: pressing another frame puts the one before back to its link. */
+let open: { holder: HTMLElement; link: HTMLAnchorElement } | null = null;
+
+// Delegated, so rows added later by "more" and reply loading work without being bound.
+document.addEventListener('click', (event) => {
+    const link = event.target instanceof Element ? event.target.closest('a[data-youtube-id]') : null;
+
+    if (!(link instanceof HTMLAnchorElement) || !isPlainClick(event)) {
+        return;
+    }
+
+    const box = link.parentElement;
+
+    if (box === null || box.getBoundingClientRect().width < MIN_PLAYER_WIDTH) {
+        return;
+    }
+
+    const player = createPlayer(document, link.dataset.youtubeId ?? '', startSeconds(link.dataset.youtubeStart), link.dataset.youtubeTitle ?? '');
+
+    if (player === null) {
+        return;
+    }
+
+    event.preventDefault();
+
+    if (open !== null) {
+        open.holder.remove();
+        open.link.style.display = '';
+    }
+
+    const holder = document.createElement('div');
+    holder.className = 'youtubeVideoPlayer';
+    holder.append(player);
+    link.style.display = 'none';
+    link.after(holder);
+    player.focus();
+    open = { holder, link };
+});

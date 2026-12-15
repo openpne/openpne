@@ -18,7 +18,7 @@ final class BodyRenderer
 
     /**
      * Exactly the URLs render() links, in order, so a card is never fetched for text the reader does
-     * not see as a link. Op3 decoration is stripped first so a tag attribute cannot read as a URL.
+     * not see as a link.
      *
      * @return list<string>
      */
@@ -27,7 +27,7 @@ final class BodyRenderer
         return match ($format) {
             BodyFormat::Markdown => MarkdownText::urls($text),
             BodyFormat::Plain => BodyText::urls($text),
-            BodyFormat::Op3 => BodyText::urls(BodyText::stripDecoration($text)),
+            BodyFormat::Op3 => Op3Text::urls($text),
         };
     }
 

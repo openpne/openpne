@@ -30,7 +30,7 @@ const comment: TopicComment = {
     body: 'count me in',
     images: [],
     files: [],
-    linkCard: null,
+    linkCard: null, videos: [],
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     createdAt: '2026-09-20T10:00:00+09:00',
     deletable: false,

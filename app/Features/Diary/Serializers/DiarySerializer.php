@@ -7,7 +7,7 @@ use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Files\AttachmentShape;
 use App\Files\ImageLadder;
 use App\Files\PostAttachments;
-use App\LinkCard\LinkCardSerializer;
+use App\LinkCard\BodyAttachments;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\DiaryCommentImage;
@@ -90,7 +90,7 @@ class DiarySerializer
             'images' => $images,
             'files' => $attachments['files']->map([AttachmentShape::class, 'of'])->all(),
             'author' => MemberRefSerializer::ref($diary->member),
-            'linkCard' => LinkCardSerializer::card($diary, $viewer),
+            ...BodyAttachments::for($diary, $viewer),
             'createdAt' => $diary->created_at->toIso8601String(),
             'reactions' => $reactions,
         ];
@@ -147,7 +147,7 @@ class DiarySerializer
             'body' => $comment->body,
             'images' => PostAttachments::partition($comment->images)['images']->map([self::class, 'image'])->all(),
             'files' => PostAttachments::partition($comment->images)['files']->map([AttachmentShape::class, 'of'])->all(),
-            'linkCard' => LinkCardSerializer::card($comment, $viewer),
+            ...BodyAttachments::for($comment, $viewer),
             'author' => $comment->member ? MemberRefSerializer::ref($comment->member) : null,
             'createdAt' => $comment->created_at->toIso8601String(),
             'deletable' => $comment->isDeletableBy($viewer),

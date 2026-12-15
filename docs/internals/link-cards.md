@@ -280,13 +280,41 @@ two must agree):
   That stays a shrink rather than a blurry enlargement because the text block (host, a two-line title,
   one line of description) cannot outgrow the stored 120px square.
 
+## YouTube videos
+
+A YouTube URL in a body also gets a player, opened in place when the reader presses its frame. Nothing
+is requested from YouTube before that press, the frame included.
+
+**The player is assembled from the video's ID, never from the URL or from oEmbed `html`.** `YoutubeVideo`
+reads an 11-character ID and a start second out of the URL, and the iframe's `src` is a constant host
+plus those two, so the parser's mistakes can name another video but cannot put anything else into the
+page. Both renderers check the ID against the same pattern again before building the iframe.
+
+**Videos come from the body, not from the card row.** A card is the first URL only and is not synced
+from a feed, so a body that links three videos, or an imported row nobody has opened, would otherwise
+get none. Direct messages get players too: nothing leaves the server, and the reader's press is the
+same choice as following the link.
+
+**Whether a card is drawn as a card or inside its video's frame is decided once**, in
+`BodyAttachments`, by comparing IDs; the two surfaces never decide it separately, as with `CardLayout`.
+
+The iframe's attributes are the smallest set measured to play: `youtube-nocookie.com` (it set no
+cookies through a playback, where `www.youtube.com` set five); `referrerpolicy="strict-origin-when-cross-origin"`
+(the player refuses to start with no referrer); `sandbox` with scripts, same-origin and popups (the
+player stays blank without same-origin, and YouTube's policies forbid disabling the links inside it), but
+not top navigation. The press opens the player without starting it: YouTube allows a scripted start only
+while more than half the player is visible, which this page cannot establish for every layout, so
+the reader starts it with the player's own button. The player is never smaller than 200 px wide,
+YouTube's minimum: a narrower frame is a link.
+
 ## The setting
 
 `SnsSettingKey::LinkCardEnabled`, **off unless an operator turns it on**: whether the server requests
 the URLs in its bodies, friends-only and private ones included, is a decision about what this
 deployment tells the wider web, not a display preference. OpenPNE 3's
 `enable_cmd` is not an ancestor: it embedded three named services in the reader's browser, where this
-fetches arbitrary hosts from the server.
+fetches arbitrary hosts from the server. Its YouTube part is `SnsSettingKey::YoutubeEmbedEnabled`,
+which is on by default because the server requests nothing for it.
 
 It is read through `App\LinkCard\LinkCardSettings` by the read path (refetch no due card), the sync job
 (queue no fetch), the fetch job (make no request, even one queued while it was on), the serializer

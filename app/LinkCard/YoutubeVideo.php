@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\LinkCard;
+
+use App\Support\BodyFormat;
+use App\Support\BodyRenderer;
+
+/**
+ * Only the ID and the start second ever leave this class, both of a fixed alphabet, so whatever a
+ * URL slips past the parser can at worst name another video (docs/internals/link-cards.md, "YouTube videos").
+ */
+final readonly class YoutubeVideo
+{
+    public const ID_PATTERN = '/\A[A-Za-z0-9_-]{11}\z/';
+
+    /** A start past a day is no video's; capping it keeps an arbitrary number out of the player URL. */
+    private const MAX_START = 86400;
+
+    private const HOSTS = ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'jp.youtube.com'];
+
+    private const PATH_PREFIXES = ['/shorts/', '/live/', '/embed/', '/v/'];
+
+    private function __construct(public string $id, public ?int $start) {}
+
+    public static function fromUrl(string $url): ?self
+    {
+        // OpenPNE 3 bodies keep the query's ampersands as `&amp;`, and OpenPNE 3 read them that way.
+        $parts = parse_url(str_replace('&amp;', '&', $url));
+
+        if ($parts === false || ! in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)) {
+            return null;
+        }
+
+        if (isset($parts['user']) || isset($parts['pass']) || ! in_array($parts['port'] ?? null, [null, 80, 443], true)) {
+            return null;
+        }
+
+        $host = strtolower($parts['host'] ?? '');
+        $path = $parts['path'] ?? '';
+        parse_str($parts['query'] ?? '', $query);
+
+        $id = match (true) {
+            $host === 'youtu.be' => substr($path, 1),
+            ! in_array($host, self::HOSTS, true) => null,
+            $path === '/watch' => is_string($query['v'] ?? null) ? $query['v'] : null,
+            default => self::pathId($path),
+        };
+
+        if ($id === null || preg_match(self::ID_PATTERN, $id) !== 1) {
+            return null;
+        }
+
+        return new self($id, self::start($query['t'] ?? $query['start'] ?? null));
+    }
+
+    /**
+     * Each video once, in the order the body first links it.
+     *
+     * @return list<self>
+     */
+    public static function inText(?string $text, BodyFormat $format): array
+    {
+        $videos = [];
+
+        foreach (BodyRenderer::urls($text, $format) as $url) {
+            $video = self::fromUrl($url);
+
+            if ($video !== null && ! isset($videos[$video->id])) {
+                $videos[$video->id] = $video;
+            }
+        }
+
+        return array_values($videos);
+    }
+
+    /** Where the frame leads when it cannot open the player in place. */
+    public function watchUrl(): string
+    {
+        return 'https://www.youtube.com/watch?v='.$this->id.($this->start === null ? '' : '&t='.$this->start);
+    }
+
+    private static function pathId(string $path): ?string
+    {
+        foreach (self::PATH_PREFIXES as $prefix) {
+            if (str_starts_with($path, $prefix)) {
+                // Flash-era `/v/<id>&hl=ja` put its options in the path.
+                return strtok(substr($path, strlen($prefix)), '&') ?: null;
+            }
+        }
+
+        return null;
+    }
+
+    /** `90`, `90s`, `1m30s`, `1h2m3s`; anything else plays from the start. */
+    private static function start(mixed $value): ?int
+    {
+        if (! is_string($value) || preg_match('/\A(?=\d)(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?\z/', $value, $m) !== 1) {
+            return null;
+        }
+
+        $seconds = (int) ($m[1] ?? 0) * 3600 + (int) ($m[2] ?? 0) * 60 + (int) ($m[3] ?? 0);
+
+        return $seconds === 0 ? null : min($seconds, self::MAX_START);
+    }
+}

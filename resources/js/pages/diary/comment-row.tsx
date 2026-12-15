@@ -5,6 +5,7 @@ import { Avatar } from '@/components/avatar';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { LinkCard } from '@/components/link-card';
+import { YoutubeVideos } from '@/components/youtube-videos';
 import { ICON_BUTTON, ReactionAdd, RowReactionChips, type RowReactions } from '@/components/reactions/reaction-bar';
 import { PRESS_ROW, REVEAL_ROW, RevealBar } from '@/components/row/reveal-bar';
 import { rowSheetOpens } from '@/components/row/row-sheet';
@@ -74,6 +75,7 @@ export function DiaryCommentRow({
                 <UserText text={comment.body} />
             </p>
             <LinkCard card={comment.linkCard} className="mt-1" />
+            <YoutubeVideos videos={comment.videos} className="mt-1" />
             <ImageGrid images={comment.images} variant="boxed" className="mt-1" />
             <FileChips files={comment.files} className="mt-1" />
             <RowReactionChips reactions={reactions} />

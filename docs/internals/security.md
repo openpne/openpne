@@ -489,6 +489,9 @@ Deliberately not set:
 
 - **A content CSP (`script-src`)**: the Vite/Inertia bundle has no nonce or hash wiring, and the
   absence is also what lets the panel's inline Livewire/Alpine scripts run.
+- **`frame-src`**: a pressed YouTube frame loads `https://www.youtube-nocookie.com`, and operators'
+  own HTML (Classic's free areas) may frame other sites. A policy adding `frame-src`, or `child-src`
+  or `default-src` with no `frame-src`, which iframes fall back to, has to allow that origin.
 - **`Cross-Origin-Resource-Policy`** in the baseline: web-public bytes (avatars, banners, the images
   of a web-public post) are served for cross-origin embedding, which `same-origin` would break.
 

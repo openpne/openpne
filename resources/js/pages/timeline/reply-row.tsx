@@ -2,6 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { useRef } from 'react';
 import { EntityText } from '@/components/entity-text';
 import { LinkCard } from '@/components/link-card';
+import { YoutubeVideos } from '@/components/youtube-videos';
 import { ICON_BUTTON, ReactionAdd, RowReactionChips, type RowReactions } from '@/components/reactions/reaction-bar';
 import { PRESS_ROW, REVEAL_ROW, RevealBar } from '@/components/row/reveal-bar';
 import { rowSheetOpens } from '@/components/row/row-sheet';
@@ -64,6 +65,7 @@ export function TimelineReplyRow({
                 <EntityText text={reply.body} mentions={reply.mentions} tags={reply.tags} />
             </p>
             <LinkCard card={reply.linkCard} />
+            <YoutubeVideos videos={reply.videos} />
             <RowReactionChips reactions={reactions} />
         </li>
     );

@@ -2,6 +2,7 @@ import { PostByline } from '@/components/post-byline';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { LinkCard } from '@/components/link-card';
+import { YoutubeVideos } from '@/components/youtube-videos';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { type FormEvent } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
@@ -93,6 +94,7 @@ export default function GroupTopicShow() {
 
                 <RichBody body={topic.body} bodyHtml={topic.bodyHtml} />
                 <LinkCard card={topic.linkCard} />
+                <YoutubeVideos videos={topic.videos} />
                 <ImageGrid images={topic.images} variant="post" className="mt-2" />
                 <FileChips files={topic.files} className="mt-2" />
                 <DetailReactionChips reactions={bodyReactions} />

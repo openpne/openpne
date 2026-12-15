@@ -36,7 +36,7 @@
             <tr>
                 <th>{{ __('Area') }}</th>
                 {{-- Rendered as user text so a bare venue/online-meeting URL autolinks. --}}
-                <td><x-user-text :value="$event->area" /></td>
+                <td><x-user-text :value="$event->area" /><x-youtube-players :videos="\App\LinkCard\BodyAttachments::videos($event->area)" /></td>
             </tr>
             <tr>
                 <th>{{ __('Body') }}</th>

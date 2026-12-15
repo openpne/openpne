@@ -519,7 +519,6 @@ final class StepRegistry
             'google_maps_api_key' => 'Dropped: no Google Maps embedding.',
             // Left by an OpenPNE 3 before 3.8.27, which still had the field on the API keys page.
             'google_AJAX_search_api_key' => 'Dropped: no Google search embedding.',
-            'enable_cmd' => 'Dropped: a URL in a body is a link; no player or map is embedded.',
             'daily_news_day' => 'Dropped: the daily-news digest is not in scope.',
             self::SNS_CONFIG_RICHTEXTAREA_PREFIX.'*' => 'Dropped: the OpenPNE 3 rich-text editor is not carried.',
             'op_timeline_plugin_view_photo' => 'Dropped: timeline photos always show.',

@@ -8,7 +8,7 @@ use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Files\AttachmentShape;
 use App\Files\ImageLadder;
 use App\Files\PostAttachments;
-use App\LinkCard\LinkCardSerializer;
+use App\LinkCard\BodyAttachments;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\GroupEventCommentImage;
@@ -65,13 +65,14 @@ class GroupEventSerializer
             'images' => PostAttachments::partition($event->images)['images']->map([self::class, 'image'])->all(),
             'files' => PostAttachments::partition($event->images)['files']->map([AttachmentShape::class, 'of'])->all(),
             'author' => self::author($event->member),
-            'linkCard' => LinkCardSerializer::card($event, $viewer),
+            ...BodyAttachments::for($event, $viewer),
             'createdAt' => $event->created_at->toIso8601String(),
             'editedAt' => $event->edited_at?->toIso8601String(),
             'reactions' => $reactions,
             'openDate' => $event->open_date->format('Y-m-d'),
             'openDateComment' => $event->open_date_comment ?? '',
             'area' => $event->area ?? '',
+            'areaVideos' => BodyAttachments::videos($event->area),
             'applicationDeadline' => $event->application_deadline?->format('Y-m-d'),
             'capacity' => $event->capacity,
             'participantCount' => $event->participantCount(),
@@ -90,7 +91,7 @@ class GroupEventSerializer
             'body' => $comment->body,
             'images' => PostAttachments::partition($comment->images)['images']->map([self::class, 'image'])->all(),
             'files' => PostAttachments::partition($comment->images)['files']->map([AttachmentShape::class, 'of'])->all(),
-            'linkCard' => LinkCardSerializer::card($comment, $viewer),
+            ...BodyAttachments::for($comment, $viewer),
             'author' => self::author($comment->member),
             'createdAt' => $comment->created_at->toIso8601String(),
             'deletable' => GroupEventAccess::canDeleteComment($comment, $viewer),

@@ -23,8 +23,8 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * This switch decides whether the site makes outbound requests at all; the value resolves to its
- * fail-closed default (off) while no row exists.
+ * The link-preview switch decides whether the site makes outbound requests at all; the YouTube one
+ * never makes the server request anything.
  *
  * @property-read Schema $form
  */
@@ -134,6 +134,10 @@ class LinkCardSettings extends Page
                     // The copy states the outbound fetch, even from restricted bodies, because "show
                     // previews" does not imply one; links to this site's own pages need no request.
                     ->helperText(__('This site will request the pages members link to, including from private posts and posts limited to %friends%. Those sites can tell the link was shared here. Links to pages on this site are never requested.')),
+                Toggle::make(SnsSettingKey::YoutubeEmbedEnabled->value)
+                    ->label(SnsSettingKey::YoutubeEmbedEnabled->label())
+                    // Names what reaches YouTube and when, since "play" alone does not say whose browser asks.
+                    ->helperText(__('A YouTube link in a post gets a frame that opens the player on the page. Nothing is requested from YouTube until a member presses the frame; then their browser loads the player from youtube-nocookie.com, and YouTube receives their IP address and this site\'s address.')),
             ]);
     }
 }

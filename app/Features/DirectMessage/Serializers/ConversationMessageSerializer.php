@@ -6,6 +6,7 @@ use App\Features\DirectMessage\ConversationCursor;
 use App\Features\DirectMessage\ConversationPage;
 use App\Files\AttachmentShape;
 use App\Files\PostAttachments;
+use App\LinkCard\BodyAttachments;
 use App\Models\DirectMessage;
 use App\Models\Member;
 use Carbon\CarbonImmutable;
@@ -29,6 +30,7 @@ class ConversationMessageSerializer
             // A legacy row may hold a null body (subject only), which is a message all the same.
             'body' => (string) $message->body,
             'subject' => $message->subject === null ? null : (string) $message->subject,
+            'videos' => BodyAttachments::videos($message->body),
             'createdAt' => self::instant($message->created_at),
             'author' => $message->sender === null ? null : DirectMessageSerializer::memberRef($message->sender),
             'isOwn' => (int) $message->sender_id === (int) $viewer->getKey(),

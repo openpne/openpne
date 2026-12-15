@@ -8,7 +8,7 @@ use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Files\AttachmentShape;
 use App\Files\ImageLadder;
 use App\Files\PostAttachments;
-use App\LinkCard\LinkCardSerializer;
+use App\LinkCard\BodyAttachments;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\GroupTopicCommentImage;
@@ -59,7 +59,7 @@ class GroupTopicSerializer
             'images' => PostAttachments::partition($topic->images)['images']->map([self::class, 'image'])->all(),
             'files' => PostAttachments::partition($topic->images)['files']->map([AttachmentShape::class, 'of'])->all(),
             'author' => self::author($topic->member),
-            'linkCard' => LinkCardSerializer::card($topic, $viewer),
+            ...BodyAttachments::for($topic, $viewer),
             'createdAt' => $topic->created_at->toIso8601String(),
             'editedAt' => $topic->edited_at?->toIso8601String(),
             'reactions' => $reactions,
@@ -78,7 +78,7 @@ class GroupTopicSerializer
             'body' => $comment->body,
             'images' => PostAttachments::partition($comment->images)['images']->map([self::class, 'image'])->all(),
             'files' => PostAttachments::partition($comment->images)['files']->map([AttachmentShape::class, 'of'])->all(),
-            'linkCard' => LinkCardSerializer::card($comment, $viewer),
+            ...BodyAttachments::for($comment, $viewer),
             'author' => self::author($comment->member),
             'createdAt' => $comment->created_at->toIso8601String(),
             'deletable' => GroupTopicAccess::canDeleteComment($comment, $viewer),

@@ -21,8 +21,10 @@ import { HOME_CARD, HomeSection } from '@/components/sections/home-section';
 import { PeopleGrid } from '@/components/sections/people-grid';
 import { type HomePhoto, PhotoGrid } from '@/components/sections/photo-grid';
 import { ProfileHeader, type HeaderProfile } from '@/components/sections/profile-header';
+import { type VideoData, YoutubeVideos } from '@/components/youtube-videos';
 
 interface GroupIdentity extends HeaderProfile {
+    bioVideos: VideoData[];
     memberCount: number;
     categoryName: string | null;
     registerPolicy: 'open' | 'approval'; // drives the join-button label
@@ -94,6 +96,7 @@ export default function GroupShow() {
                 profile={group}
                 as="h1"
                 clampBio={false}
+                afterBio={<YoutubeVideos videos={group.bioVideos} className="mx-auto mt-3 max-w-md" />}
                 meta={
                     <div className="mt-0.5 space-y-0.5 text-sm text-muted-foreground">
                         {group.categoryName && <p>{group.categoryName}</p>}

@@ -62,6 +62,25 @@ final class Op3Text
         return new HtmlString($html.str_repeat('</span>', $open));
     }
 
+    /**
+     * Per span between tags, as render() links them: a URL a tag splits is linked only up to the tag.
+     *
+     * @return list<string>
+     */
+    public static function urls(?string $text): array
+    {
+        $tokens = preg_split(self::TAG_SPLIT, (string) $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+        $urls = [];
+
+        foreach ($tokens as $i => $token) {
+            if ($i % 2 === 0) {
+                array_push($urls, ...BodyText::urls($token));
+            }
+        }
+
+        return $urls;
+    }
+
     /** Text between tags: escape, autolink, and line-break via the shared plain renderer. */
     private static function text(string $text): string
     {

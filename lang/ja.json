@@ -216,6 +216,7 @@
     "A token lets an MCP client take part in this site as this AI account, reaching exactly what it reaches.": "トークンを使うと、MCPクライアントがこのAIアカウントとしてサイトに参加できます。できることはこのアカウントと同じです。",
     "A token was already issued with this identity check. If it was not shown to you, revoke it and issue a new one.": "この本人確認で、トークンはすでに発行されています。表示されなかった場合は、そのトークンを削除して発行し直してください。",
     "A year ago": "1年前",
+    "A YouTube link in a post gets a frame that opens the player on the page. Nothing is requested from YouTube until a member presses the frame; then their browser loads the player from youtube-nocookie.com, and YouTube receives their IP address and this site's address.": "投稿の中の YouTube のリンクに、ページの中で動画を開く枠を付けます。メンバーが枠を押すまで YouTube には何も要求しません。押すと、そのメンバーのブラウザが youtube-nocookie.com から再生画面を読み込み、YouTube にそのメンバーの IP アドレスとこのサイトのアドレスが伝わります。",
     "About this site": "このサイトについて",
     "Accept": "承諾",
     "Accepted": "承認済",
@@ -1172,6 +1173,8 @@
     "Open the link below to confirm this address as your new :app email address.": "下のリンクを開いて、このアドレスを :app の新しいメールアドレスとして確認してください。",
     "Open the link below to finish creating your account.": "以下のリンクを開いてアカウント作成を完了してください。",
     "Open the link in the mail to begin your registration.": "メール内のリンクを開いて登録を開始してください。",
+    "Open the YouTube video: :title": "YouTube の動画を開く: :title",
+    "Open video": "動画を開く",
     "OpenPNE 3 default skin": "OpenPNE 3 標準スキン",
     "Opens in a new tab": "新しいタブで開く",
     "Option": "選択肢",
@@ -1235,6 +1238,7 @@
     "Pink": "ピンク",
     "Placing here": "ここに配置",
     "Play automatically": "自動再生する",
+    "Play YouTube videos on the page": "YouTube の動画をページの中で再生する",
     "Please click the button below to verify your email address.": "メールアドレスを確認するには、以下のボタンをクリックしてください。",
     "Please confirm it is you again.": "もう一度、本人確認をお願いします。",
     "Please confirm it is you before opening the admin panel.": "管理画面を開く前に、本人確認をお願いします。",
@@ -2056,6 +2060,7 @@
     "Your search queries did not match any %community% events.": "該当する%community%イベントはありませんでした。",
     "Your session has expired": "サインインの有効期限が切れました",
     "Your two-factor settings changed while this page was open. Please try again.": "このページを開いている間に2要素認証の設定が変更されました。もう一度お試しください。",
+    "YouTube video": "YouTube の動画",
     "Zone": "ゾーン",
     "“:name” is asking to connect.": "「:name」が接続を求めています。"
 }
