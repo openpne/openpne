@@ -315,9 +315,10 @@ player stays blank without same-origin, and YouTube's policies forbid disabling 
 not top navigation. The frame is the player's own box, sized and placed as the player will be, so the
 press starts the video where the reader pressed: only the player that press builds carries `autoplay=1`
 and `autoplay` in `allow`, and one rebuilt under an open frame waits for its own button. How much of
-the frame shows is not measured: the reader's press is the start. Whether the press counts is the browser's autoplay policy: WebKit opens the player on the
-press and starts it only on a second press, on the player's own button. The player is never smaller
-than 200 px wide, YouTube's minimum: a narrower frame is a link.
+the frame shows is not measured: the reader's press is the start. Whether the press counts is the
+browser's autoplay policy: Playwright's WebKit 26.5 opened the player on the press and started it only
+on a second press, on the player's own button. The player is never smaller than 200 px wide, YouTube's
+minimum: a narrower frame is a link.
 
 ## The setting
 
