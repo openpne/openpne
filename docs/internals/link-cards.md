@@ -292,7 +292,7 @@ keeps the page's address from YouTube, which still receives the reader's IP addr
 URL is fetched as any other under `LinkCardEnabled`, page and image included, but inside the frame it
 lends only its title: the stored copy is re-encoded, where YouTube's Developer Policies Guide asks for
 its thumbnails shown unaltered. The file is `hqdefault.jpg`, since larger sizes are missing for some
-videos; it is 4:3 with black bars around a 16:9 picture, and the frame covers its 16:9 box with it,
+videos; it is 4:3 with black bars around a 16:9 picture, and the frame covers its box with it,
 which crops those bars and, for a 4:3 or vertical video, the picture's edges.
 
 **The player is assembled from the video's ID, never from the URL or from oEmbed `html`.** `YoutubeVideo`

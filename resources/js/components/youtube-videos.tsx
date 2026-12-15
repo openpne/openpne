@@ -74,7 +74,7 @@ function YoutubeVideo({ video, className }: { video: VideoData; className?: stri
 
     const title = video.title || video.source;
     const frame =
-        'group relative block text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none';
+        'group/frame relative block text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none';
 
     return (
         <div ref={box} className={cn('w-full', className)}>
@@ -100,7 +100,6 @@ const PLAYER_BOX = 'aspect-video min-h-[200px] w-full overflow-hidden rounded-lg
 function Player({ video, title }: { video: VideoData; title: string }) {
     const host = useRef<HTMLDivElement>(null);
     const frame = useRef<HTMLIFrameElement | null>(null);
-    // Only the player the press built starts itself and takes focus; one rebuilt for a changed start does neither unless the old one had focus.
     const pressed = useRef(true);
     const hadFocus = useRef(false);
 
@@ -143,11 +142,11 @@ function Poster({ video }: { video: VideoData }) {
         <span aria-hidden>
             <img src={thumbnailUrl(video.id)} alt="" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 size-full object-cover" />
             {video.title && (
-                <span className="absolute inset-x-0 top-0 block truncate bg-linear-to-b from-scrim to-transparent px-4 pt-3 pb-8 text-base text-scrim-foreground/90 text-shadow-xs group-hover:text-scrim-foreground">
+                <span className="absolute inset-x-0 top-0 block truncate bg-linear-to-b from-scrim to-transparent px-4 pt-3 pb-8 text-base text-scrim-foreground/90 text-shadow-xs group-hover/frame:text-scrim-foreground">
                     {video.title}
                 </span>
             )}
-            <svg viewBox="0 0 68 48" className="absolute top-1/2 left-1/2 h-12 w-[68px] -translate-1/2 grayscale transition group-hover:grayscale-0 group-focus-visible:grayscale-0">
+            <svg viewBox="0 0 68 48" className="absolute top-1/2 left-1/2 h-12 w-[68px] -translate-1/2 grayscale transition group-hover/frame:grayscale-0 group-focus-visible/frame:grayscale-0">
                 <path d="M66.52 7.74c-.78-2.93-2.49-5.41-5.42-6.19C55.79.13 34 0 34 0S12.21.13 6.9 1.55c-2.93.78-4.63 3.26-5.42 6.19C.06 13.05 0 24 0 24s.06 10.95 1.48 16.26c.78 2.93 2.49 5.41 5.42 6.19C12.21 47.87 34 48 34 48s21.79-.13 27.1-1.55c2.93-.78 4.64-3.26 5.42-6.19C67.94 34.95 68 24 68 24s-.06-10.95-1.48-16.26z" className="fill-youtube" />
                 <path d="M45 24 27 14v20" className="fill-scrim-foreground" />
             </svg>
