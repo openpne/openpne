@@ -27,7 +27,7 @@ class TimelineFriend extends TimelineBox
             $floor = FriendFeed::pollFloor();
             $limit = self::limit($config);
             $this->posts = $feed->take($subject, $limit);
-            // A full list starts at its oldest row, so the posts its count left out do not arrive as new.
+            // A full list is polled only for posts newer than its oldest row, as a reload shows, so the posts its count left out and any committed late below that row never arrive.
             $from = $this->posts->count() === $limit ? StreamCursor::of($this->posts->last())->max($floor) : $floor;
             $this->pollUrl = route('timeline.friend.rows', ['after' => (string) $from]);
         }

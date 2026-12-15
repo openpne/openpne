@@ -271,15 +271,18 @@ the feed's own query, so the poll's audience is the page's.
 The Classic friend gadget is the exception. Its friends' posts are spread across the site and
 `FriendFeed` reads every post after its cursor to find them, so `timeline.friend.rows` (which
 answers only a poll) starts from `FriendFeed::pollFloor()`, a minute behind the clock, or from the
-gadget's oldest row when it rendered as many as its count allows, so the posts the count left out
-do not arrive as new. A post carries the time it was created, which comes before its mentions,
+later of that and the gadget's oldest row when it rendered as many as its count allows: a full gadget gains only posts
+newer than its oldest row, as a reload would show it, so neither the posts the count left out nor a
+late commit below that row arrive. A post carries the time it was created, which comes before its mentions,
 image and commit; the minute is the window within which a late commit still reaches the gadget, and
 one later than that shows on a reload. An answer that is not full names the start of its own
 window, or its cursor if that is later, as the next cursor, so each poll reads from a minute
 before the previous one and the client drops the rows it already shows. A full answer goes on from
 its newest row and names in `floor=` where its first page's window began, which the first answer
 that is not full reads again from. A poll that comes back from a hidden tab reads from where it
-stopped, and a feed with more than a page a minute advances a page per poll.
+stopped, and a feed with more than a page a minute advances a page per poll. A friend feed that
+keeps up half a page a minute or more falls further behind with each burst, since each burst's
+catch-up reads the whole burst again.
 
 - Classic asks for HTML (`classic-timeline-more.js`) and puts the answer at the list's top, as
   OpenPNE 3's `timelineDifferenceLoad` did; the Link header names the next poll. A burst larger than

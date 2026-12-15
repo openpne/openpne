@@ -301,9 +301,8 @@ class TimelineController extends Controller
         $window = FriendFeed::pollFloor();
         $posts = $query->newer($this->viewer(), $after, RowsPage::MAX);
 
-        // Where a late commit may still join what was read: a burst's full pages carry where their first
-        // read began, and the first answer that is not full reads again from there; never below the cursor,
-        // which the gadget sets above the posts its count cut off.
+        // A burst's full pages carry in floor= where their first read began, so the first answer that is not full reads late commits again from there.
+        // Without one the next read never starts below this cursor, which a full gadget set at its oldest row.
         $open = $carried ?? $after->max($window);
         $next = $posts->count() < RowsPage::MAX
             ? ['after' => (string) $open]

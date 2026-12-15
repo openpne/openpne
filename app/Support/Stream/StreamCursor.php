@@ -61,7 +61,6 @@ final readonly class StreamCursor
         return new self($parsed, ctype_digit($id) ? (int) $id : $id);
     }
 
-    /** The later of the two in stream order: by time, then by id. */
     public function max(self $other): self
     {
         if (! $this->at->equalTo($other->at)) {

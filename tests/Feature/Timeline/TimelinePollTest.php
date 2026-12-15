@@ -291,6 +291,26 @@ class TimelinePollTest extends TestCase
         $this->assertSame(route('timeline.friend.rows', ['after' => (string) StreamCursor::of($posts[2])]), $this->nextOf($rows));
     }
 
+    public function test_a_full_friend_gadget_does_not_gain_a_post_committed_late_below_its_oldest_row(): void
+    {
+        [$viewer, $friend] = Member::factory()->count(2)->create()->all();
+        $this->befriend($viewer, $friend);
+        $this->timelinePost($friend, 'Shown', '2026-12-01 11:59:55');
+        $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'timelineFriend', 'sort_order' => 0]);
+        GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => 'limit', 'value' => '5']);
+        foreach (range(1, 4) as $i) {
+            $this->timelinePost($friend, 'Newer '.$i, '2026-12-01 11:59:5'.(5 + $i));
+        }
+        app(GadgetService::class)->clearCache();
+        $this->travelTo(Carbon::parse('2026-12-01 12:00:00'));
+        preg_match('/data-timeline-poll="([^"]+timeline\/friend\/rows[^"]+)"/', $this->actingAs($viewer)->get('/')->assertOk()->getContent(), $poll);
+
+        $this->timelinePost($friend, 'Late', '2026-12-01 11:59:54');
+        [$arrived] = $this->followFriendPolls($viewer, html_entity_decode($poll[1]), '2026-12-01 12:00:01', 3);
+
+        $this->assertNotContains('Late', $arrived);
+    }
+
     public function test_the_friend_poll_shows_only_what_the_friend_gadget_would_and_moves_up_to_the_floor(): void
     {
         [$viewer, $friend, $stranger] = Member::factory()->count(3)->create()->all();
