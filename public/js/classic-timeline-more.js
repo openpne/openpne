@@ -5,8 +5,7 @@
  * And OpenPNE 3's timelineDifferenceLoad: a list whose container names a poll URL takes the rows
  * posted since at its top, once a minute while the page is in view and once on coming back to it.
  *
- * Both arrive as the rows the server would have drawn, with the URL to ask next in a Link header;
- * this script inserts them and remembers the header, nothing more.
+ * Both arrive as the rows the server would have drawn, with the URL to ask next in a Link header.
  */
 (function () {
     'use strict';
@@ -182,7 +181,7 @@
             var node;
             var id;
             holder.innerHTML = html;
-            // A post made from this page is already drawn by the reload that followed it.
+            // A poll that failed after inserting, before its next URL was kept, is answered again.
             while ((node = holder.firstElementChild)) {
                 holder.removeChild(node);
                 id = node.getAttribute('data-timeline-id');
