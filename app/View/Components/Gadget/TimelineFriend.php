@@ -6,6 +6,7 @@ use App\Features\Timeline\Queries\ClassicRowReactions;
 use App\Features\Timeline\Queries\FriendFeed;
 use App\Features\Timeline\Queries\RecentReplies;
 use App\Models\Member;
+use App\Support\Stream\StreamCursor;
 use Illuminate\Contracts\View\View;
 
 /** The viewer and their friends' recent timeline (home; subject = viewer). */
@@ -24,8 +25,11 @@ class TimelineFriend extends TimelineBox
         if ($subject !== null) {
             // Taken before the list is read, so a post committed while it is read is polled for.
             $floor = FriendFeed::pollFloor();
-            $this->posts = $feed->take($subject, self::limit($config));
-            $this->pollUrl = route('timeline.friend.rows', ['after' => (string) $floor]);
+            $limit = self::limit($config);
+            $this->posts = $feed->take($subject, $limit);
+            // A full list starts at its oldest row, so the posts its count left out do not arrive as new.
+            $from = $this->posts->count() === $limit ? StreamCursor::of($this->posts->last())->max($floor) : $floor;
+            $this->pollUrl = route('timeline.friend.rows', ['after' => (string) $from]);
         }
         $this->attachInlineReplies($recentReplies, $rowReactions);
     }

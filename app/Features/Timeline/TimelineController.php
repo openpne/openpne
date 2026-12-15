@@ -297,12 +297,19 @@ class TimelineController extends Controller
     {
         $after = $this->pollCursor($request);
         abort_if($after === null, 400);
-        $floor = FriendFeed::pollFloor();
+        $carried = $this->pollCursor($request, 'floor');
+        $window = FriendFeed::pollFloor();
         $posts = $query->newer($this->viewer(), $after, RowsPage::MAX);
 
-        // An answer that read everything after its cursor sends the next poll to the floor, so a post
-        // committed late below its rows is still read and a quiet feed is not read from an old row.
-        return $this->newerRows($posts, $after, $recentReplies, $rowReactions, 'timeline.friend.rows', [], $posts->count() < RowsPage::MAX ? $floor : null);
+        // Where a late commit may still join what was read: a burst's full pages carry where their first
+        // read began, and the first answer that is not full reads again from there; never below the cursor,
+        // which the gadget sets above the posts its count cut off.
+        $open = $carried ?? $after->max($window);
+        $next = $posts->count() < RowsPage::MAX
+            ? ['after' => (string) $open]
+            : ['after' => (string) StreamCursor::of($posts->first()), 'floor' => (string) $open];
+
+        return $this->newerRows($posts, $after, $recentReplies, $rowReactions, 'timeline.friend.rows', [], $next);
     }
 
     public function memberRows(Request $request, MemberTimeline $query, Member $member, RecentReplies $recentReplies, ClassicRowReactions $rowReactions): Response|JsonResponse
@@ -414,12 +421,13 @@ class TimelineController extends Controller
      *
      * @param  EloquentCollection<int, TimelinePost>  $posts  newest first
      * @param  array<string, mixed>  $params
+     * @param  array<string, string>|null  $nextParams
      */
-    private function newerRows(EloquentCollection $posts, StreamCursor $after, RecentReplies $recentReplies, ClassicRowReactions $rowReactions, string $route, array $params, ?StreamCursor $floor = null): Response
+    private function newerRows(EloquentCollection $posts, StreamCursor $after, RecentReplies $recentReplies, ClassicRowReactions $rowReactions, string $route, array $params, ?array $nextParams = null): Response
     {
         $recentReplies($posts);
         $head = $posts->first();
-        $next = route($route, [...$params, 'after' => (string) ($floor ?? ($head === null ? $after : StreamCursor::of($head)))]);
+        $next = route($route, [...$params, ...($nextParams ?? ['after' => (string) ($head === null ? $after : StreamCursor::of($head))])]);
 
         return response()
             ->view('timeline._rows', ['posts' => $posts, ...$rowReactions($this->viewer(), $posts)])
@@ -435,13 +443,13 @@ class TimelineController extends Controller
     }
 
     /** A poll's cursor is one the server handed out, so one that does not parse is refused rather than read as the head. */
-    private function pollCursor(Request $request): ?StreamCursor
+    private function pollCursor(Request $request, string $key = 'after'): ?StreamCursor
     {
         // `has`, not a null check: the empty-string middleware turns `after=` into null, which would read as the head.
-        if (! $request->query->has('after')) {
+        if (! $request->query->has($key)) {
             return null;
         }
-        $cursor = StreamCursor::tryParse($request->query('after'));
+        $cursor = StreamCursor::tryParse($request->query($key));
         abort_if($cursor === null || ! is_int($cursor->id), 400);
 
         return $cursor;

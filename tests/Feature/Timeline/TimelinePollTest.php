@@ -6,6 +6,7 @@ use App\Features\Timeline\Queries\HomeFeed;
 use App\Features\Timeline\Queries\RowsPage;
 use App\Features\Timeline\TimelineController;
 use App\Models\Gadget;
+use App\Models\GadgetConfig;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Services\GadgetService;
@@ -271,6 +272,25 @@ class TimelinePollTest extends TestCase
             ->assertSee('data-timeline-poll="'.e(route('timeline.member.rows', ['member' => $viewer, 'after' => $after])).'"', false);
     }
 
+    public function test_a_full_friend_gadget_polls_from_its_oldest_row_so_the_posts_its_count_left_out_stay_out(): void
+    {
+        [$viewer, $friend] = Member::factory()->count(2)->create()->all();
+        $this->befriend($viewer, $friend);
+        $posts = array_map(fn (int $i): TimelinePost => $this->timelinePost($friend, 'Recent '.$i, '2026-12-01 11:59:5'.$i), range(1, 7));
+        $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'timelineFriend', 'sort_order' => 0]);
+        GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => 'limit', 'value' => '5']);
+        app(GadgetService::class)->clearCache();
+        $this->travelTo(Carbon::parse('2026-12-01 12:00:30'));
+
+        $this->actingAs($viewer)->get('/')->assertOk()
+            ->assertSee('data-timeline-poll="'.e(route('timeline.friend.rows', ['after' => (string) StreamCursor::of($posts[2])])).'"', false);
+
+        $this->travelTo(Carbon::parse('2026-12-01 12:00:40'));
+        $rows = $this->actingAs($viewer)->withHeaders(self::FETCH)->get(route('timeline.friend.rows', ['after' => (string) StreamCursor::of($posts[2])]));
+        $this->assertSame(['Recent 7', 'Recent 6', 'Recent 5', 'Recent 4'], $this->bodies($rows));
+        $this->assertSame(route('timeline.friend.rows', ['after' => (string) StreamCursor::of($posts[2])]), $this->nextOf($rows));
+    }
+
     public function test_the_friend_poll_shows_only_what_the_friend_gadget_would_and_moves_up_to_the_floor(): void
     {
         [$viewer, $friend, $stranger] = Member::factory()->count(3)->create()->all();
@@ -322,20 +342,85 @@ class TimelinePollTest extends TestCase
         $this->assertSame($this->friendRowsAfter('2026-12-01 11:59:00'), $this->nextOf($quiet));
     }
 
-    public function test_a_full_friend_page_goes_on_from_its_head_rather_than_the_floor(): void
+    /** @return list<TimelinePost> */
+    private function friendBurst(Member $friend, int $count, string $from): array
+    {
+        return array_map(fn (int $i): TimelinePost => $this->timelinePost($friend, 'Burst '.$i, Carbon::parse($from)->addSeconds(intdiv($i, 2))->toDateTimeString()), range(1, $count));
+    }
+
+    /**
+     * Polls along the Link headers a minute apart, as the client does.
+     *
+     * @return array{list<string>, string} every body that arrived, and the next URL
+     */
+    private function followFriendPolls(Member $viewer, string $url, string $from, int $polls): array
+    {
+        $arrived = [];
+        foreach (range(0, $polls - 1) as $i) {
+            $this->travelTo(Carbon::parse($from)->addMinutes($i));
+            $rows = $this->actingAs($viewer)->withHeaders(self::FETCH)->get($url)->assertOk();
+            $arrived = [...$arrived, ...$this->bodies($rows)];
+            $url = (string) $this->nextOf($rows);
+        }
+
+        return [$arrived, $url];
+    }
+
+    public function test_a_full_friend_page_goes_on_from_its_head_and_carries_where_its_window_began(): void
     {
         [$viewer, $friend] = Member::factory()->count(2)->create()->all();
         $this->befriend($viewer, $friend);
-        $posts = [];
-        foreach (range(1, RowsPage::MAX + 1) as $i) {
-            $posts[] = $this->timelinePost($friend, 'Burst '.$i, Carbon::parse('2026-12-01 10:00:00')->addSeconds($i)->toDateTimeString());
-        }
+        $posts = $this->friendBurst($friend, RowsPage::MAX + 1, '2026-12-01 11:59:10');
         $this->travelTo(Carbon::parse('2026-12-01 12:00:00'));
 
         $rows = $this->actingAs($viewer)->withHeaders(self::FETCH)->get($this->friendRowsAfter('2026-12-01 09:00:00'));
 
         $this->assertCount(RowsPage::MAX, $this->bodies($rows));
-        $this->assertSame(route('timeline.friend.rows', ['after' => (string) StreamCursor::of($posts[RowsPage::MAX - 1])]), $this->nextOf($rows));
+        $this->assertSame(route('timeline.friend.rows', [
+            'after' => (string) StreamCursor::of($posts[RowsPage::MAX - 1]),
+            'floor' => (string) new StreamCursor(CarbonImmutable::parse('2026-12-01 11:59:00'), 0),
+        ]), $this->nextOf($rows));
+    }
+
+    public function test_a_post_committed_late_below_a_full_page_is_read_once_the_poll_catches_up(): void
+    {
+        [$viewer, $friend] = Member::factory()->count(2)->create()->all();
+        $this->befriend($viewer, $friend);
+        $this->friendBurst($friend, RowsPage::MAX, '2026-12-01 11:59:30');
+        $this->travelTo(Carbon::parse('2026-12-01 12:00:00'));
+        $first = $this->actingAs($viewer)->withHeaders(self::FETCH)->get($this->friendRowsAfter('2026-12-01 11:59:00'));
+        $this->assertCount(RowsPage::MAX, $this->bodies($first));
+
+        $this->timelinePost($friend, 'Late', '2026-12-01 11:59:20');
+        [$arrived, $next] = $this->followFriendPolls($viewer, (string) $this->nextOf($first), '2026-12-01 12:01:00', 4);
+
+        $this->assertContains('Late', $arrived);
+        $this->assertSame($this->friendRowsAfter('2026-12-01 12:03:00'), $next);
+    }
+
+    public function test_a_post_committed_late_inside_a_burst_longer_than_a_page_is_read(): void
+    {
+        [$viewer, $friend] = Member::factory()->count(2)->create()->all();
+        $this->befriend($viewer, $friend);
+        $this->friendBurst($friend, RowsPage::MAX * 2 + 20, '2026-12-01 11:59:05');
+        $this->travelTo(Carbon::parse('2026-12-01 12:00:00'));
+        $first = $this->actingAs($viewer)->withHeaders(self::FETCH)->get($this->friendRowsAfter('2026-12-01 11:59:00'));
+        $this->travelTo(Carbon::parse('2026-12-01 12:01:00'));
+        $second = $this->actingAs($viewer)->withHeaders(self::FETCH)->get((string) $this->nextOf($first));
+        $this->assertCount(RowsPage::MAX, $this->bodies($second));
+
+        $this->timelinePost($friend, 'Late', '2026-12-01 11:59:30');
+        [$arrived, $next] = $this->followFriendPolls($viewer, (string) $this->nextOf($second), '2026-12-01 12:02:00', 6);
+
+        $this->assertContains('Late', $arrived);
+        $this->assertSame($this->friendRowsAfter('2026-12-01 12:06:00'), $next);
+    }
+
+    public function test_a_friend_poll_refuses_a_floor_it_never_handed_out(): void
+    {
+        $viewer = Member::factory()->create();
+
+        $this->actingAs($viewer)->withHeaders(self::FETCH)->get($this->friendRowsAfter('2026-12-01 09:00:00').'&floor=garbage')->assertStatus(400);
     }
 
     public function test_the_friend_rows_answer_only_a_poll(): void

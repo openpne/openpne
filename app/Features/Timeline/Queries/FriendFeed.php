@@ -20,7 +20,7 @@ use Illuminate\Support\Collection;
  */
 class FriendFeed
 {
-    /** A post's time is taken before its image is stored and its transaction commits, which imgproxy's 20-second timeout bounds. */
+    /** How late a post may commit after the time it carries and still reach a poll; a later one shows on a reload. */
     private const LATE_COMMIT_SECONDS = 60;
 
     /**
