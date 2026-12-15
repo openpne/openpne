@@ -4,6 +4,21 @@ import { createPlayer, MIN_PLAYER_WIDTH, startSeconds } from '@/lib/youtube';
 /** One player open per page: pressing another frame puts the one before back to its link. */
 let open: { holder: HTMLElement; link: HTMLAnchorElement } | null = null;
 
+function close(): void {
+    if (open !== null) {
+        open.holder.remove();
+        open.link.style.display = '';
+        open = null;
+    }
+}
+
+// A player squeezed below the smallest size (a rotated phone, a narrowed window) goes back to its link.
+window.addEventListener('resize', () => {
+    if (open !== null && open.holder.getBoundingClientRect().width < MIN_PLAYER_WIDTH) {
+        close();
+    }
+});
+
 // Delegated, so rows added later by "more" and reply loading work without being bound.
 document.addEventListener('click', (event) => {
     const link = event.target instanceof Element ? event.target.closest('a[data-youtube-id]') : null;
@@ -26,10 +41,7 @@ document.addEventListener('click', (event) => {
 
     event.preventDefault();
 
-    if (open !== null) {
-        open.holder.remove();
-        open.link.style.display = '';
-    }
+    close();
 
     const holder = document.createElement('div');
     holder.className = 'youtubeVideoPlayer';

@@ -27,27 +27,36 @@ function press(link: HTMLElement, init: MouseEventInit = {}): boolean {
     return link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init }));
 }
 
-test('a press opens the player in place, every attribute present when the frame enters the page', () => {
+test('a press opens the player in place, its attributes all set when it joins the page', () => {
     const link = frame('aaaaaaaaaaa', '90');
-    const seen: Element[] = [];
-    const observer = new MutationObserver((records) => records.forEach((r) => r.addedNodes.forEach((n) => n instanceof Element && seen.push(n))));
-    observer.observe(document.body, { childList: true, subtree: true });
+    const after = Element.prototype.after;
+    let inserted: Record<string, string | null> | null = null;
+    vi.spyOn(Element.prototype, 'after').mockImplementation(function (this: Element, ...nodes) {
+        const player = nodes[0] instanceof Element ? nodes[0].querySelector('iframe') : null;
+        if (player !== null) {
+            inserted = Object.fromEntries(['sandbox', 'allow', 'referrerpolicy', 'src'].map((name) => [name, player.getAttribute(name)]));
+        }
+        after.apply(this, nodes);
+    });
 
     const followed = press(link.querySelector('span')!);
 
     expect(followed).toBe(false);
+    expect(inserted).toEqual({
+        sandbox: 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox',
+        allow: 'encrypted-media; picture-in-picture; fullscreen',
+        referrerpolicy: 'strict-origin-when-cross-origin',
+        src: 'https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?playsinline=1&start=90',
+    });
     const iframe = document.querySelector('iframe')!;
-    expect(iframe.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?playsinline=1&start=90');
     expect(link.style.display).toBe('none');
     expect(document.activeElement).toBe(iframe);
+});
 
-    // Taken synchronously, before the records are delivered: what the browser saw on insertion.
-    const holder = seen[0] ?? iframe.parentElement!;
-    const inserted = holder.querySelector('iframe')!;
-    for (const attribute of ['sandbox', 'allow', 'referrerpolicy', 'src']) {
-        expect(inserted.hasAttribute(attribute)).toBe(true);
-    }
-    observer.disconnect();
+test('a start past a day is held to a day', () => {
+    press(frame('aaaaaaaaaaa', '999999'));
+
+    expect(document.querySelector('iframe')?.getAttribute('src')).toContain('&start=86400');
 });
 
 test('a frame added after the page loaded is handled the same', () => {
@@ -89,4 +98,16 @@ test('too narrow a column follows the link', () => {
 test('an id that fails the check follows the link and builds nothing', () => {
     expect(press(frame('aaaaaaaaaa%22'))).toBe(true);
     expect(document.querySelector('iframe')).toBeNull();
+});
+
+test('a player squeezed below the smallest size goes back to its link', () => {
+    const link = frame('aaaaaaaaaaa');
+    press(link);
+    expect(document.querySelector('iframe')).not.toBeNull();
+
+    width = 199;
+    window.dispatchEvent(new Event('resize'));
+
+    expect(document.querySelector('iframe')).toBeNull();
+    expect(link.style.display).toBe('');
 });

@@ -1,5 +1,5 @@
 import { Play } from 'lucide-react';
-import { type CSSProperties, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type CSSProperties, type ReactNode, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { BodyLink } from '@/components/body-link';
 import { boxedPictureMaxWidth, HERO_SIZES } from '@/components/image-grid';
 import type { LinkCardData } from '@/components/link-card';
@@ -13,6 +13,8 @@ export interface VideoData {
     start: number | null;
     /** The watch page, built from the ID and start rather than copied from the body. */
     url: string;
+    /** The URL as the body wrote it, shortened: the frame's name when no card names the video. Never an address. */
+    source: string;
     /** The body's link card, when it previews this video; drawn inside the frame instead of on its own. */
     card: LinkCardData | null;
 }
@@ -69,14 +71,14 @@ function YoutubeVideo({ video, className }: { video: VideoData; className?: stri
         return () => observer.disconnect();
     }, []);
 
-    // A frame that leaves the page takes its claim with it, so coming back draws it unopened.
-    useEffect(() => () => {
-        if (playing === key) {
+    // Closed rather than hidden, so widening the column again does not reopen a player nobody pressed.
+    useLayoutEffect(() => {
+        if (!fits && playing === key) {
             play(null);
         }
-    }, [key]);
+    }, [fits, key]);
 
-    const title = video.card?.title || t('YouTube video');
+    const title = video.card?.title || video.source;
     const frame =
         'block w-full overflow-hidden rounded-lg border border-border text-left transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
 
@@ -99,10 +101,11 @@ function YoutubeVideo({ video, className }: { video: VideoData; className?: stri
 
 function Player({ video, title }: { video: VideoData; title: string }) {
     const host = useRef<HTMLDivElement>(null);
+    const frame = useRef<HTMLIFrameElement | null>(null);
 
     useLayoutEffect(() => {
         const element = host.current;
-        const player = createPlayer(document, video.id, video.start, title);
+        const player = createPlayer(document, video.id, video.start, '');
 
         if (element === null || player === null) {
             return;
@@ -110,10 +113,19 @@ function Player({ video, title }: { video: VideoData; title: string }) {
 
         player.className = 'block size-full border-0';
         element.append(player);
+        frame.current = player;
         player.focus();
 
-        return () => player.remove();
-    }, [video.id, video.start, title]);
+        return () => {
+            player.remove();
+            frame.current = null;
+        };
+    }, [video.id, video.start]);
+
+    // Declared after the player's effect so it names the new frame; a changed title alone keeps the player playing.
+    useLayoutEffect(() => {
+        frame.current?.setAttribute('title', title);
+    }, [title, video.id, video.start]);
 
     return <div ref={host} className="aspect-video min-h-[200px] w-full overflow-hidden rounded-lg bg-muted" />;
 }

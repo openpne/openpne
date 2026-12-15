@@ -469,8 +469,9 @@ change from a problem when you go through it.
   to set, or tells you the OpenPNE 3 value could not be read as a size. A copied setting whose
   OpenPNE 3 row holds NULL (the admin screens wrote an empty string, so only a hand-edited row does)
   is left out where OpenPNE 3 itself read its default, and the report names it. Where OpenPNE 3's
-  default differs from this version's, a setting the site never saved lands on the OpenPNE 3 one, so
-  the site reads as it did: a site with no `sns_name` row is named "MySNS" here too. The Classic theme is
+  default differs, or may come to differ, from this version's, a setting the site never saved lands on
+  the OpenPNE 3 one, so the site reads as it did: a site with no `sns_name` row is named "MySNS" here
+  too, and one with no `enable_cmd` row plays YouTube videos on the page. The Classic theme is
   not a copied row either: a pass after the walk reads which skin plugins OpenPNE 3 had enabled (from
   its `plugin` table; an activation written in `data/config/plugin.yml` is not seen), and only when the
   theme plugin was the one enabled skin does `Theme_used` become `classic_theme`; change it afterwards

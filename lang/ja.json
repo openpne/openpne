@@ -216,7 +216,7 @@
     "A token lets an MCP client take part in this site as this AI account, reaching exactly what it reaches.": "トークンを使うと、MCPクライアントがこのAIアカウントとしてサイトに参加できます。できることはこのアカウントと同じです。",
     "A token was already issued with this identity check. If it was not shown to you, revoke it and issue a new one.": "この本人確認で、トークンはすでに発行されています。表示されなかった場合は、そのトークンを削除して発行し直してください。",
     "A year ago": "1年前",
-    "A YouTube link in a post gets a frame that opens the player on the page. Nothing is requested from YouTube until a member presses the frame; then their browser loads the player from youtube-nocookie.com, and YouTube receives their IP address and this site's address.": "投稿の中の YouTube のリンクに、ページの中で動画を開く枠を付けます。メンバーが枠を押すまで YouTube には何も要求しません。押すと、そのメンバーのブラウザが youtube-nocookie.com から再生画面を読み込み、YouTube にそのメンバーの IP アドレスとこのサイトのアドレスが伝わります。",
+    "A YouTube link in a post gets a frame that opens the player on the page. A reader's browser, signed in or not, requests nothing from YouTube until they press the frame; then it loads the player from youtube-nocookie.com, and YouTube receives their IP address and this site's address.": "投稿の中の YouTube のリンクに、ページの中で動画を開く枠を付けます。閲覧者のブラウザは、ログインしていない人も含めて、枠を押すまで YouTube に何も要求しません。押すと、そのブラウザが youtube-nocookie.com から再生画面を読み込み、YouTube にその人の IP アドレスとこのサイトのアドレスが伝わります。",
     "About this site": "このサイトについて",
     "Accept": "承諾",
     "Accepted": "承認済",
@@ -2060,7 +2060,6 @@
     "Your search queries did not match any %community% events.": "該当する%community%イベントはありませんでした。",
     "Your session has expired": "サインインの有効期限が切れました",
     "Your two-factor settings changed while this page was open. Please try again.": "このページを開いている間に2要素認証の設定が変更されました。もう一度お試しください。",
-    "YouTube video": "YouTube の動画",
     "Zone": "ゾーン",
     "“:name” is asking to connect.": "「:name」が接続を求めています。"
 }

@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace Tests\Feature\LinkCard;
 
 use App\Models\Diary;
+use App\Models\DiaryComment;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
 use App\Models\Group;
 use App\Models\GroupEvent;
+use App\Models\GroupEventComment;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
+use App\Models\GroupTopic;
+use App\Models\GroupTopicComment;
 use App\Models\LinkCard;
 use App\Models\Member;
 use App\Models\TimelinePost;
@@ -49,8 +53,8 @@ class YoutubeEmbedTest extends TestCase
         $this->actingAs($this->author)->get("/diary/{$diary->id}")
             ->assertInertia(fn ($page) => $page
                 ->where('diary.videos', [
-                    ['id' => 'aaaaaaaaaaa', 'start' => 90, 'url' => 'https://www.youtube.com/watch?v=aaaaaaaaaaa&t=90', 'card' => null],
-                    ['id' => 'bbbbbbbbbbb', 'start' => null, 'url' => 'https://www.youtube.com/watch?v=bbbbbbbbbbb', 'card' => null],
+                    ['id' => 'aaaaaaaaaaa', 'start' => 90, 'url' => 'https://www.youtube.com/watch?v=aaaaaaaaaaa&t=90', 'source' => 'https://youtu.be/aaaaaaaaaaa?t=90&si=tracker', 'card' => null],
+                    ['id' => 'bbbbbbbbbbb', 'start' => null, 'url' => 'https://www.youtube.com/watch?v=bbbbbbbbbbb', 'source' => 'https://www.youtube.com/watch?v=bbbbbbbbbbb', 'card' => null],
                 ])
                 ->etc());
     }
@@ -84,6 +88,27 @@ class YoutubeEmbedTest extends TestCase
                 ->etc());
     }
 
+    /**
+     * A query past PHP's max_input_vars, still well inside the body's 65,535 bytes.
+     */
+    public function test_a_link_with_more_query_fields_than_php_parses_still_renders_the_page(): void
+    {
+        $query = implode('&', array_map(fn (int $i): string => "f{$i}=1", range(1, 3000)));
+        $diary = $this->diary("https://example.com/?{$query}\nhttps://www.youtube.com/watch?{$query}&v=aaaaaaaaaaa&t=90");
+        $this->assertLessThan(65535, strlen($diary->body));
+
+        $html = $this->actingAs($this->author)->get("/diary/{$diary->id}")->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, 'data-youtube-id="aaaaaaaaaaa"'));
+        $this->assertStringContainsString('data-youtube-start="90"', $html);
+
+        config(['openpne.surface_mode' => 'modern_default']);
+        $this->actingAs($this->author)->get("/diary/{$diary->id}")
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('diary.videos.0.id', 'aaaaaaaaaaa')->where('diary.videos.0.start', 90)
+                ->where('diary.videos.0.source', fn (string $source): bool => str_starts_with($source, 'https://www.youtube.com/watch?f1=1&') && mb_strlen($source) <= 103)
+                ->etc());
+    }
+
     public function test_classic_draws_a_link_per_video_and_no_player(): void
     {
         $diary = $this->diary(self::BODY);
@@ -94,6 +119,7 @@ class YoutubeEmbedTest extends TestCase
         $this->assertSame(1, substr_count($html, 'data-youtube-id="bbbbbbbbbbb"'));
         $this->assertStringContainsString('href="https://www.youtube.com/watch?v=aaaaaaaaaaa&amp;t=90"', $html);
         $this->assertStringContainsString('data-youtube-start="90"', $html);
+        $this->assertStringContainsString('aria-label="Open the YouTube video: https://youtu.be/aaaaaaaaaaa?t=90&amp;si=tracker"', $html);
         $this->assertStringNotContainsString('<iframe', $html);
         $this->assertStringNotContainsString('youtube-nocookie', $html);
     }
@@ -134,6 +160,29 @@ class YoutubeEmbedTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('event.videos.0.id', 'aaaaaaaaaaa')->where('event.areaVideos.0.id', 'ddddddddddd')->etc());
         $this->actingAs($this->author)->get("/groups/{$group->id}")
             ->assertInertia(fn ($page) => $page->where('group.bioVideos.0.id', 'ccccccccccc')->etc());
+    }
+
+    public function test_classic_topics_comments_and_replies_get_their_videos(): void
+    {
+        $group = Group::factory()->create();
+        GroupMember::factory()->create(['group_id' => $group->id, 'member_id' => $this->author->id]);
+        $topic = GroupTopic::factory()->for($group)->for($this->author, 'member')->create(['body' => 'https://youtu.be/aaaaaaaaaaa']);
+        GroupTopicComment::factory()->create(['group_topic_id' => $topic->id, 'member_id' => $this->author->id, 'body' => 'https://youtu.be/bbbbbbbbbbb']);
+        $event = GroupEvent::factory()->for($group)->for($this->author, 'member')->create(['body' => 'no video', 'area' => 'here']);
+        GroupEventComment::factory()->create(['group_event_id' => $event->id, 'member_id' => $this->author->id, 'body' => 'https://youtu.be/ccccccccccc']);
+        $diary = $this->diary('no video');
+        DiaryComment::factory()->create(['diary_id' => $diary->id, 'member_id' => $this->author->id, 'body' => 'https://youtu.be/ddddddddddd']);
+        $post = TimelinePost::factory()->for($this->author)->create(['visibility' => Visibility::Open, 'body' => 'no video']);
+        TimelinePost::factory()->for($this->author)->replyTo($post)->create(['body' => 'https://youtu.be/eeeeeeeeeee']);
+
+        foreach ([
+            "/topics/{$topic->id}" => ['aaaaaaaaaaa', 'bbbbbbbbbbb'],
+            "/events/{$event->id}" => ['ccccccccccc'],
+            "/diary/{$diary->id}" => ['ddddddddddd'],
+            "/timeline/{$post->id}" => ['eeeeeeeeeee'],
+        ] as $url => $ids) {
+            $this->assertFrames($this->actingAs($this->author)->get($url), $ids, $url);
+        }
     }
 
     public function test_a_direct_message_gets_its_videos_on_both_surfaces(): void

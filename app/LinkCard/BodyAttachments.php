@@ -7,6 +7,7 @@ namespace App\LinkCard;
 use App\Models\Member;
 use App\Support\BodyFormat;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 /**
  * Decides once, for both surfaces, whether a body's card is drawn on its own or inside its video's
@@ -14,6 +15,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class BodyAttachments
 {
+    private const SOURCE_LENGTH = 100;
+
     /**
      * @return array{linkCard: array<string, mixed>|null, videos: list<array{id: string, start: int|null, url: string, card: array<string, mixed>|null}>}
      */
@@ -35,7 +38,7 @@ final class BodyAttachments
     }
 
     /**
-     * @return list<array{id: string, start: int|null, url: string, card: null}>
+     * @return list<array{id: string, start: int|null, url: string, source: string, card: null}>
      */
     public static function videos(?string $text, BodyFormat $format = BodyFormat::Plain): array
     {
@@ -44,7 +47,7 @@ final class BodyAttachments
         }
 
         return array_map(
-            static fn (YoutubeVideo $video): array => ['id' => $video->id, 'start' => $video->start, 'url' => $video->watchUrl(), 'card' => null],
+            static fn (YoutubeVideo $video): array => ['id' => $video->id, 'start' => $video->start, 'url' => $video->watchUrl(), 'source' => Str::limit($video->source, self::SOURCE_LENGTH), 'card' => null],
             YoutubeVideo::inText($text, $format),
         );
     }

@@ -282,8 +282,8 @@ two must agree):
 
 ## YouTube videos
 
-A YouTube URL in a body also gets a player, opened in place when the reader presses its frame. Nothing
-is requested from YouTube before that press, the frame included.
+A YouTube URL in a body also gets a player, opened in place when the reader, signed in or not, presses
+its frame. The reader's browser requests nothing from YouTube before that press, the frame included.
 
 **The player is assembled from the video's ID, never from the URL or from oEmbed `html`.** `YoutubeVideo`
 reads an 11-character ID and a start second out of the URL, and the iframe's `src` is a constant host

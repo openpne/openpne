@@ -22,7 +22,7 @@
         </style>
     @endonce
     @foreach ($videos as $video)
-        @php($title = $video['card']['title'] ?? __('YouTube video'))
+        @php($title = $video['card']['title'] ?? $video['source'])
         <div class="youtubeVideo">
             <a href="{{ $video['url'] }}"{!! \App\Support\LinkTarget::of($video['url'])->attributes() !!}
                 aria-label="{{ __('Open the YouTube video: :title', ['title' => $title]) }}"

@@ -22,12 +22,16 @@ final readonly class YoutubeVideo
 
     private const PATH_PREFIXES = ['/shorts/', '/live/', '/embed/', '/v/'];
 
-    private function __construct(public string $id, public ?int $start) {}
+    /**
+     * @param  string  $source  The URL as the body wrote it: display text only, never an address.
+     */
+    private function __construct(public string $id, public ?int $start, public string $source) {}
 
     public static function fromUrl(string $url): ?self
     {
         // OpenPNE 3 bodies keep the query's ampersands as `&amp;`, and OpenPNE 3 read them that way.
-        $parts = parse_url(str_replace('&amp;', '&', $url));
+        $url = str_replace('&amp;', '&', $url);
+        $parts = parse_url($url);
 
         if ($parts === false || ! in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)) {
             return null;
@@ -39,12 +43,12 @@ final readonly class YoutubeVideo
 
         $host = strtolower($parts['host'] ?? '');
         $path = $parts['path'] ?? '';
-        parse_str($parts['query'] ?? '', $query);
+        $query = $parts['query'] ?? '';
 
         $id = match (true) {
             $host === 'youtu.be' => substr($path, 1),
             ! in_array($host, self::HOSTS, true) => null,
-            $path === '/watch' => is_string($query['v'] ?? null) ? $query['v'] : null,
+            $path === '/watch' => self::field($query, 'v'),
             default => self::pathId($path),
         };
 
@@ -52,7 +56,7 @@ final readonly class YoutubeVideo
             return null;
         }
 
-        return new self($id, self::start($query['t'] ?? $query['start'] ?? null));
+        return new self($id, self::start(self::field($query, 't') ?? self::field($query, 'start')), $url);
     }
 
     /**
@@ -91,6 +95,25 @@ final readonly class YoutubeVideo
         }
 
         return null;
+    }
+
+    /**
+     * The last value of a plain `name=` field. Not parse_str: past max_input_vars it warns, and the
+     * warning would fail the page that renders the body.
+     */
+    private static function field(string $query, string $name): ?string
+    {
+        $value = null;
+
+        foreach (explode('&', $query) as $pair) {
+            [$key, $raw] = array_pad(explode('=', $pair, 2), 2, '');
+
+            if (urldecode($key) === $name) {
+                $value = urldecode($raw);
+            }
+        }
+
+        return $value;
     }
 
     /** `90`, `90s`, `1m30s`, `1h2m3s`; anything else plays from the start. */

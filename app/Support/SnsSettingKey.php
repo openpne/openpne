@@ -348,9 +348,9 @@ enum SnsSettingKey: string
     }
 
     /**
-     * The OpenPNE 3 form default the upgrade writes when the source has no row for the key, so an
-     * upgraded site keeps what OpenPNE 3 showed whatever the default here becomes; admin_mail_address
-     * is left out because its OpenPNE 3 default was a placeholder address and the configured sender applies instead.
+     * Only for keys whose default here differs, or may come to differ, from OpenPNE 3's: the upgrade
+     * writes this when the source has no row, so the site reads as OpenPNE 3 showed it. Every other key, admin_mail_address
+     * included (its OpenPNE 3 default was a placeholder address), falls back to the default here.
      */
     public function op3FormDefault(): ?string
     {

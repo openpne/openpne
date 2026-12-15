@@ -28,6 +28,7 @@ class EnableCmdUpgradeTest extends UpgradeSqlTestCase
             'on' => ['1', true],
             'off' => ['0', false],
             'blank' => ['', false],
+            'any other value, which opConfig read as truthy' => ['2', true],
             'NULL, which opConfig read as its default' => [null, true],
             'no row' => [false, true],
         ];
