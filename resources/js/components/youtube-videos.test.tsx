@@ -31,23 +31,14 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-const video = (id: string, over: Partial<VideoData> = {}): VideoData => ({ id, start: null, url: `https://www.youtube.com/watch?v=${id}`, source: `https://youtu.be/${id}`, card: null, ...over });
-const card = (): NonNullable<VideoData['card']> => ({
-    url: 'https://youtu.be/aaaaaaaaaaa',
-    title: 'A video title',
-    description: null,
-    siteName: 'YouTube',
-    domain: 'youtu.be',
-    layout: 'compact',
-    imageUrl: '/linkCard/diary/1/img/jpg/w120_h120_sq/a.jpg',
-    imageWidth: 120,
-    imageHeight: 120,
-    fitSources: [],
-});
+const video = (id: string, over: Partial<VideoData> = {}): VideoData => ({ id, start: null, url: `https://www.youtube.com/watch?v=${id}`, source: `https://youtu.be/${id}`, title: null, ...over });
 
-test('nothing is requested before the press', () => {
+test('before the press only the picture is requested, with no referrer', () => {
     const { container } = render(<YoutubeVideos videos={[video('aaaaaaaaaaa')]} />);
 
+    const picture = container.querySelector('img')!;
+    expect(picture.getAttribute('src')).toBe('https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg');
+    expect(picture.getAttribute('referrerpolicy')).toBe('no-referrer');
     expect(container.querySelector('iframe')).toBeNull();
     expect(container.innerHTML).not.toContain('youtube-nocookie');
     expect(screen.getByRole('button', { name: 'Open the YouTube video: https://youtu.be/aaaaaaaaaaa' })).toBeTruthy();
@@ -132,7 +123,7 @@ test('a card arriving after the player opened renames it without reloading it or
     const composer = document.body.appendChild(document.createElement('textarea'));
     composer.focus();
 
-    rerender(<YoutubeVideos videos={[video('aaaaaaaaaaa', { card: card() })]} />);
+    rerender(<YoutubeVideos videos={[video('aaaaaaaaaaa', { title: 'A video title' })]} />);
 
     expect(container.querySelector('iframe')).toBe(frame);
     expect(frame?.getAttribute('title')).toBe('A video title');
@@ -174,9 +165,10 @@ test('without a card the frame is named by the URL the body wrote', () => {
     expect(screen.getByRole('button', { name: 'Open the YouTube video: https://youtu.be/bbbbbbbbbbb' })).toBeTruthy();
 });
 
-test('an absorbed card names the frame and lends it its picture', () => {
-    const { container } = render(<YoutubeVideos videos={[video('aaaaaaaaaaa', { card: card() })]} />);
+test("a card's title names the frame, and the picture stays YouTube's", () => {
+    const { container } = render(<YoutubeVideos videos={[video('aaaaaaaaaaa', { title: 'A video title' })]} />);
 
     expect(screen.getByRole('button', { name: 'Open the YouTube video: A video title' })).toBeTruthy();
-    expect(container.querySelector('img')?.getAttribute('src')).toBe('/linkCard/diary/1/img/jpg/w120_h120_sq/a.jpg');
+    expect(container.querySelectorAll('img')).toHaveLength(1);
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg');
 });

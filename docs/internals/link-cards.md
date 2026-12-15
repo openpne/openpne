@@ -185,7 +185,8 @@ alternative is wrong in a specific way:
 ## The image is copied, and the order of checks is the safety
 
 Card images are downloaded and stored as local `File` rows (`LinkCardImage`) rather than hot-linked,
-so a reader's browser never contacts the linked site, the card survives the far end moving or blocking
+so a reader's browser never contacts the linked site for them (a YouTube frame's own picture is the
+exception, "YouTube videos"), the card survives the far end moving or blocking
 referrers, and the existing thumbnail pipeline serves it.
 
 **They carry no explicit visibility**, so the generic file route refuses them and they are served
@@ -283,7 +284,14 @@ two must agree):
 ## YouTube videos
 
 A YouTube URL in a body also gets a player, opened in place when the reader, signed in or not, presses
-its frame. The reader's browser requests nothing from YouTube before that press, the frame included.
+its frame. Before that press the reader's browser requests only the frame's picture from YouTube.
+
+**The picture is YouTube's, loaded by the reader's browser with the page.** Its address is built from the
+checked ID like the player's, the frame makes the server fetch nothing, and `referrerpolicy="no-referrer"`
+keeps the page's address from YouTube, which still receives the reader's IP address. A link card for the same
+URL is fetched as any other under `LinkCardEnabled`, page and image included, but inside the frame it
+lends only its title: the stored copy is re-encoded and cropped to the card's shapes, where YouTube's
+Developer Policies Guide asks for its thumbnails shown unaltered.
 
 **The player is assembled from the video's ID, never from the URL or from oEmbed `html`.** `YoutubeVideo`
 reads an 11-character ID and a start second out of the URL, and the iframe's `src` is a constant host
@@ -292,8 +300,8 @@ page. Both renderers check the ID against the same pattern again before building
 
 **Videos come from the body, not from the card row.** A card is the first URL only and is not synced
 from a feed, so a body that links three videos, or an imported row nobody has opened, would otherwise
-get none. Direct messages get players too: nothing leaves the server, and the reader's press is the
-same choice as following the link.
+get none. Direct messages get them too: the server sends YouTube nothing, so what reaches
+YouTube is the reader's own requests for the picture and, on a press, the player.
 
 **Whether a card is drawn as a card or inside its video's frame is decided once**, in
 `BodyAttachments`, by comparing IDs; the two surfaces never decide it separately, as with `CardLayout`.
@@ -314,7 +322,8 @@ the URLs in its bodies, friends-only and private ones included, is a decision ab
 deployment tells the wider web, not a display preference. OpenPNE 3's
 `enable_cmd` is not an ancestor: it embedded three named services in the reader's browser, where this
 fetches arbitrary hosts from the server. Its YouTube part is `SnsSettingKey::YoutubeEmbedEnabled`,
-which is on by default because the server requests nothing for it.
+which is on by default because the server requests nothing for it; what a reader's browser then
+asks YouTube for is said on the setting's screen.
 
 It is read through `App\LinkCard\LinkCardSettings` by the read path (refetch no due card), the sync job
 (queue no fetch), the fetch job (make no request, even one queued while it was on), the serializer

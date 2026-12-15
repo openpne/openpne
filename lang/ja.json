@@ -216,7 +216,7 @@
     "A token lets an MCP client take part in this site as this AI account, reaching exactly what it reaches.": "トークンを使うと、MCPクライアントがこのAIアカウントとしてサイトに参加できます。できることはこのアカウントと同じです。",
     "A token was already issued with this identity check. If it was not shown to you, revoke it and issue a new one.": "この本人確認で、トークンはすでに発行されています。表示されなかった場合は、そのトークンを削除して発行し直してください。",
     "A year ago": "1年前",
-    "A YouTube link in a post gets a frame that opens the player on the page. A reader's browser, signed in or not, requests nothing from YouTube until they press the frame; then it loads the player from youtube-nocookie.com, and YouTube receives their IP address and this site's address.": "投稿の中の YouTube のリンクに、ページの中で動画を開く枠を付けます。閲覧者のブラウザは、ログインしていない人も含めて、枠を押すまで YouTube に何も要求しません。押すと、そのブラウザが youtube-nocookie.com から再生画面を読み込み、YouTube にその人の IP アドレスとこのサイトのアドレスが伝わります。",
+    "A YouTube link in a post gets a frame with the video's picture that opens the player on the page. A reader's browser, signed in or not, loads the picture from YouTube (i.ytimg.com) when it shows the post, so YouTube receives their IP address; pressing the frame loads the player from youtube-nocookie.com, and YouTube also receives this site's address.": "投稿の中の YouTube のリンクに、動画の画像を載せた、ページの中で動画を開く枠を付けます。閲覧者のブラウザは、ログインしていない人も含めて、投稿を表示したときに YouTube(i.ytimg.com)から画像を読み込み、YouTube にその人の IP アドレスが伝わります。枠を押すと youtube-nocookie.com から再生画面を読み込み、このサイトのアドレスも伝わります。",
     "About this site": "このサイトについて",
     "Accept": "承諾",
     "Accepted": "承認済",

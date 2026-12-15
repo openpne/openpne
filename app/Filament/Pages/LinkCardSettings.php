@@ -137,7 +137,7 @@ class LinkCardSettings extends Page
                 Toggle::make(SnsSettingKey::YoutubeEmbedEnabled->value)
                     ->label(SnsSettingKey::YoutubeEmbedEnabled->label())
                     // Names what reaches YouTube and when, since "play" alone does not say whose browser asks.
-                    ->helperText(__('A YouTube link in a post gets a frame that opens the player on the page. A reader\'s browser, signed in or not, requests nothing from YouTube until they press the frame; then it loads the player from youtube-nocookie.com, and YouTube receives their IP address and this site\'s address.')),
+                    ->helperText(__('A YouTube link in a post gets a frame with the video\'s picture that opens the player on the page. A reader\'s browser, signed in or not, loads the picture from YouTube (i.ytimg.com) when it shows the post, so YouTube receives their IP address; pressing the frame loads the player from youtube-nocookie.com, and YouTube also receives this site\'s address.')),
             ]);
     }
 }

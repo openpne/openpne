@@ -16,6 +16,11 @@ export function startSeconds(value: unknown): number | null {
     return typeof n === 'number' && Number.isInteger(n) && n > 0 ? Math.min(n, MAX_START) : null;
 }
 
+/** Only for an ID that passed isVideoId. */
+export function thumbnailUrl(id: string): string {
+    return `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+}
+
 /**
  * Every attribute is set before `src`, and `src` last, so the frame never starts loading without
  * its sandbox (docs/internals/link-cards.md, "YouTube videos").
