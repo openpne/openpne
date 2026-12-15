@@ -12,6 +12,7 @@ use App\Features\Timeline\Actions\CreateReply;
 use App\Features\Timeline\Actions\CreateTimelinePost;
 use App\Features\Timeline\Actions\DeleteTimelinePost;
 use App\Features\Timeline\Queries\ClassicRowReactions;
+use App\Features\Timeline\Queries\FriendFeed;
 use App\Features\Timeline\Queries\HomeFeed;
 use App\Features\Timeline\Queries\MemberTimeline;
 use App\Features\Timeline\Queries\MentionCandidates;
@@ -291,6 +292,19 @@ class TimelineController extends Controller
         return $this->rows($page, $rowReactions, 'timeline.index.rows', ['per_page' => $perPage]);
     }
 
+    /** The friend feed has no page of its own, so this answers only the home gadget's poll. */
+    public function friendRows(Request $request, FriendFeed $query, RecentReplies $recentReplies, ClassicRowReactions $rowReactions): Response
+    {
+        $after = $this->pollCursor($request);
+        abort_if($after === null, 400);
+        $floor = FriendFeed::pollFloor();
+        $posts = $query->newer($this->viewer(), $after, RowsPage::MAX);
+
+        // An answer that read everything after its cursor sends the next poll to the floor, so a post
+        // committed late below its rows is still read and a quiet feed is not read from an old row.
+        return $this->newerRows($posts, $after, $recentReplies, $rowReactions, 'timeline.friend.rows', [], $posts->count() < RowsPage::MAX ? $floor : null);
+    }
+
     public function memberRows(Request $request, MemberTimeline $query, Member $member, RecentReplies $recentReplies, ClassicRowReactions $rowReactions): Response|JsonResponse
     {
         // The subject first: a blocked viewer gets the uniform 404 before any input error could say the member exists.
@@ -401,11 +415,11 @@ class TimelineController extends Controller
      * @param  EloquentCollection<int, TimelinePost>  $posts  newest first
      * @param  array<string, mixed>  $params
      */
-    private function newerRows(EloquentCollection $posts, StreamCursor $after, RecentReplies $recentReplies, ClassicRowReactions $rowReactions, string $route, array $params): Response
+    private function newerRows(EloquentCollection $posts, StreamCursor $after, RecentReplies $recentReplies, ClassicRowReactions $rowReactions, string $route, array $params, ?StreamCursor $floor = null): Response
     {
         $recentReplies($posts);
         $head = $posts->first();
-        $next = route($route, [...$params, 'after' => (string) ($head === null ? $after : StreamCursor::of($head))]);
+        $next = route($route, [...$params, 'after' => (string) ($floor ?? ($head === null ? $after : StreamCursor::of($head)))]);
 
         return response()
             ->view('timeline._rows', ['posts' => $posts, ...$rowReactions($this->viewer(), $posts)])

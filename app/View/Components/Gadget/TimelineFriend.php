@@ -20,7 +20,13 @@ class TimelineFriend extends TimelineBox
         public array $config = [],
         public ?string $partId = null,
     ) {
-        $this->posts = $subject !== null ? $feed->take($subject, self::limit($config)) : collect();
+        $this->posts = collect();
+        if ($subject !== null) {
+            // Taken before the list is read, so a post committed while it is read is polled for.
+            $floor = FriendFeed::pollFloor();
+            $this->posts = $feed->take($subject, self::limit($config));
+            $this->pollUrl = route('timeline.friend.rows', ['after' => (string) $floor]);
+        }
         $this->attachInlineReplies($recentReplies, $rowReactions);
     }
 

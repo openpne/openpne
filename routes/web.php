@@ -568,6 +568,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::controller(TimelineController::class)->middleware(EnsureFeatureEnabled::class.':timeline')->group(function () {
         Route::get('/timeline', 'index')->name('timeline.index');
         Route::get('/timeline/rows', 'indexRows')->name('timeline.index.rows');
+        Route::get('/timeline/friend/rows', 'friendRows')->middleware(EnsureFeatureEnabled::class.':friend')->name('timeline.friend.rows');
         Route::get('/member/{member}/timeline', 'member')->whereNumber('member')->name('timeline.member');
         Route::get('/member/{member}/timeline/rows', 'memberRows')->whereNumber('member')->name('timeline.member.rows');
         Route::get('/timeline/new', 'new')->middleware(EnsureTimelinePostingEnabled::class)->name('timeline.new');

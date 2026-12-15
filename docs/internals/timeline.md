@@ -261,12 +261,16 @@ by ordinary navigation. Three things it deliberately does not do:
 
 ## New posts while the page is open
 
-The head of each timeline feed page (all, profile, tag) and of the Classic all and profile gadgets
+The head of each timeline feed page (all, profile, tag) and of the Classic timeline gadgets
 (`TimelineBox`) is polled for what was posted above it, every 60 seconds and only while the tab is
-in view, plus once on coming back to it; a cursor page is not polled. The friend gadget does not
-poll: `FriendFeed` walks the whole site's posts for a viewer whose friends post rarely.
+in view, plus once on coming back to it; a cursor page is not polled.
 The page hands out the URL to poll: its rows route with `after=` the cursor of its first row,
-or `StreamCursor::origin()` when it rendered empty. Both surfaces ask the same route, which reads the
+or `StreamCursor::origin()` when it rendered empty. The friend gadget is the exception: its friends'
+posts are spread across the site, and `FriendFeed` reads every post after its cursor to find them,
+so `timeline.friend.rows` (which answers only a poll) starts from `FriendFeed::pollFloor()`, a
+minute behind the clock, and an answer that read everything after its cursor names a fresh floor as
+the next one. Each poll therefore reads the last minute again; the rows the gadget already shows
+come back and the client drops them. Both surfaces ask the same route, which reads the
 feed's own query, so the poll's audience is the page's.
 
 - Classic asks for HTML (`classic-timeline-more.js`) and puts the answer at the list's top, as
@@ -274,7 +278,8 @@ feed's own query, so the poll's audience is the page's.
   a page arrives a page at a time, the posts nearest the head first, so a burst leaves no gap; a
   list polled from the origin gets the newest page, as a reload would. A
   post whose transaction commits after a newer one was already polled sorts below the cursor and
-  is not inserted; the next page load shows it.
+  is not inserted; the next page load shows it. The friend gadget's floor still reads such a post,
+  and it goes to the list's top.
 - Modern asks for JSON, a count capped at `TimelineController::NEWER_COUNT_CAP`, and offers it as a
   line that reloads the feed from its new head with `posts` in `reset`
   ([ordering](ordering.md#keyset-and-offset)); the reload also names `streamGeneration` and
