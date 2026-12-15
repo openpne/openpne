@@ -100,7 +100,6 @@
     }
 }
 
-/* YouTube's play button red, for the play mark drawn over its picture. */
 @theme {
     --color-youtube: #ff0000;
 }

@@ -5,7 +5,7 @@
     @once
         <style>
             .youtubeVideo { margin: 0.8em 0; container-type: inline-size; }
-            .youtubeVideo > a { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; background: #000000; color: #EEEEEE; text-decoration: none; }
+            .youtubeVideo > a { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; background: #000000; color: #EEEEEE; text-decoration: none; }
             .youtubeVideoPicture { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
             .youtubeVideoTitle { position: absolute; top: 0; left: 0; right: 0; padding: 0.8em 1em 2em; background: linear-gradient(180deg, rgba(0, 0, 0, 0.67), rgba(0, 0, 0, 0)); text-shadow: 0 0 2px rgba(0, 0, 0, 0.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
             .youtubeVideo > a:hover .youtubeVideoTitle { color: #FFFFFF; }

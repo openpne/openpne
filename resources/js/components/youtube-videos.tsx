@@ -73,27 +73,29 @@ function YoutubeVideo({ video, className }: { video: VideoData; className?: stri
     }, [fits, key]);
 
     const title = video.title || video.source;
-    const frame = cn(
-        'group relative block aspect-video w-full overflow-hidden rounded-lg bg-scrim text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none',
-        fits && 'min-h-[200px]',
-    );
+    const frame =
+        'group relative block text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none';
 
     return (
         <div ref={box} className={cn('w-full', className)}>
             {isPlaying && fits ? (
                 <Player video={video} title={title} />
             ) : fits ? (
-                <button type="button" className={cn(frame, 'cursor-pointer')} aria-label={t('Open the YouTube video: :title', { title })} onClick={() => play(key)}>
+                <button type="button" className={cn(frame, PLAYER_BOX, 'cursor-pointer')} aria-label={t('Open the YouTube video: :title', { title })} onClick={() => play(key)}>
                     <Poster video={video} />
                 </button>
             ) : (
-                <BodyLink href={video.url} className={frame}>
+                <BodyLink href={video.url} className={cn(frame, 'aspect-video w-full overflow-hidden rounded-lg bg-scrim')}>
+                    <span className="sr-only">{t('Open the YouTube video: :title', { title })}</span>
                     <Poster video={video} />
                 </BodyLink>
             )}
         </div>
     );
 }
+
+// The button and the player it becomes share this box, so the player lands where the reader pressed.
+const PLAYER_BOX = 'aspect-video min-h-[200px] w-full overflow-hidden rounded-lg bg-scrim';
 
 function Player({ video, title }: { video: VideoData; title: string }) {
     const host = useRef<HTMLDivElement>(null);
@@ -132,10 +134,9 @@ function Player({ video, title }: { video: VideoData; title: string }) {
         frame.current?.setAttribute('title', title);
     }, [title, video.id, video.start]);
 
-    return <div ref={host} className="aspect-video min-h-[200px] w-full overflow-hidden rounded-lg bg-scrim" />;
+    return <div ref={host} className={PLAYER_BOX} />;
 }
 
-/** YouTube's play button over its picture, as lite-youtube-embed draws them; the card's title, when there is one, along the top. */
 function Poster({ video }: { video: VideoData }) {
     // Spans throughout: a button may hold phrasing content only.
     return (

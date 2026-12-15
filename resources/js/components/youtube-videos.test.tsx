@@ -180,7 +180,7 @@ test('a column that narrows below the smallest player closes it into a link', ()
     act(() => resize?.());
 
     expect(container.querySelector('iframe')).toBeNull();
-    expect(container.querySelector('a')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Open the YouTube video: https:\/\/youtu\.be\/aaaaaaaaaaa/ })).toBeTruthy();
 
     width = 640;
     act(() => resize?.());
