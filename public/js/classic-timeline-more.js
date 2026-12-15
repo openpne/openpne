@@ -35,8 +35,12 @@
         return null;
     }
 
+    function topInView(top, viewportHeight) {
+        return top >= 0 && top < viewportHeight;
+    }
+
     if (typeof module !== 'undefined') {
-        module.exports = { nextUrl: nextUrl };
+        module.exports = { nextUrl: nextUrl, topInView: topInView };
 
         return;
     }
@@ -148,6 +152,8 @@
     apply(document);
 
     var POLL_MS = 60000;
+    var RETRY_MS = 5000;
+    var RETRIES = 3;
 
     /** The first row whose foot is still below the top of the window: what the reader is looking at. */
     function rowInView(list) {
@@ -169,11 +175,19 @@
             return;
         }
         var arrived = container.getAttribute('data-timeline-poll-arrived') || '';
+        var readUrl = container.getAttribute('data-timeline-poll-read');
         var status = document.createElement('div');
         status.className = 'sr-only';
         status.setAttribute('role', 'status');
         container.appendChild(status);
         var pending = false;
+        // The newest row put at the top and not yet read, kept apart from the poll's cursor: a row put
+        // above a reader who scrolled down is read once they come back up to it.
+        var unread = null;
+        var reporting = false;
+        var retry = null;
+        var retries = 0;
+        var stopped = false;
 
         function insert(html) {
             var holder = document.createElement('div');
@@ -208,6 +222,10 @@
             for (i = 0; i < fresh.length; i += 1) {
                 announceInserted(fresh[i]);
             }
+            if (readUrl) {
+                unread = fresh[0].getAttribute('data-timeline-id');
+                retries = 0;
+            }
             var empty = container.parentNode ? container.parentNode.querySelector('[data-timeline-empty]') : null;
             if (empty) empty.parentNode.removeChild(empty);
             // Emptied first, so the same words arriving again are spoken again.
@@ -217,11 +235,64 @@
             }, 100);
         }
 
+        function report() {
+            if (stopped || unread === null || reporting || retry !== null || document.visibilityState !== 'visible' || !topInView(list.getBoundingClientRect().top, window.innerHeight)) {
+                return;
+            }
+            var id = unread;
+            var meta = document.querySelector('meta[name="csrf-token"]');
+            reporting = true;
+            window.fetch(readUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': meta ? meta.getAttribute('content') : '',
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({ messageId: Number(id) })
+            })
+                .then(function (response) {
+                    // The transient failures Modern's mark-read retries (resources/js/lib/chat/use-mark-read.ts).
+                    if (response.status >= 500 || response.status === 408 || response.status === 429) {
+                        throw new Error('try again');
+                    }
+                    // Any other refusal would refuse the same id again; the next row to arrive is tried afresh.
+                    if (unread === id) {
+                        unread = null;
+                    }
+                })
+                .catch(function () {
+                    if (stopped || unread !== id) {
+                        return;
+                    }
+                    retries += 1;
+                    if (retries > RETRIES) {
+                        unread = null;
+
+                        return;
+                    }
+                    retry = window.setTimeout(function () {
+                        retry = null;
+                        report();
+                    }, RETRY_MS);
+                })
+                .then(function () {
+                    reporting = false;
+                    report();
+                });
+        }
+
         var timer;
 
         function stop() {
+            stopped = true;
+            window.clearTimeout(retry);
             window.clearInterval(timer);
             document.removeEventListener('visibilitychange', poll);
+            document.removeEventListener('visibilitychange', report);
+            window.removeEventListener('scroll', report);
         }
 
         function poll() {
@@ -244,8 +315,15 @@
                     }
 
                     return response.text().then(function (html) {
+                        // Dropped with its cursor, so the poll on coming back asks for the same rows.
+                        if (document.visibilityState !== 'visible') {
+                            return;
+                        }
                         insert(html);
                         url = nextUrl(response.headers.get('Link'), window.location.href) || url;
+                        if (readUrl) {
+                            report();
+                        }
                     });
                 })
                 .catch(function () {
@@ -258,6 +336,10 @@
 
         timer = window.setInterval(poll, POLL_MS);
         document.addEventListener('visibilitychange', poll);
+        if (readUrl) {
+            document.addEventListener('visibilitychange', report);
+            window.addEventListener('scroll', report, { passive: true });
+        }
     }
 
     var polled = document.querySelectorAll('[data-timeline-poll]');

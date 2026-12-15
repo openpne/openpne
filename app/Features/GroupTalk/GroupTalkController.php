@@ -30,6 +30,7 @@ use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Support\Feature;
 use App\Support\SurfaceResolver;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -106,6 +107,7 @@ class GroupTalkController extends Controller
             'olderUrl' => $olderCursor === null ? null : route('group.talk.show', ['group' => $group, 'before' => $olderCursor]),
             'newerUrl' => $isHead ? null : route('group.talk.show', $group),
             'loadMoreUrl' => $olderCursor === null ? null : route('group.talk.rows', ['group' => $group, 'before' => $olderCursor]),
+            'pollUrl' => $isHead ? $this->pollUrl($group, $messages->first()) : null,
         ]);
     }
 
@@ -148,6 +150,13 @@ class GroupTalkController extends Controller
         return Inertia::render('group/talk/index', $props);
     }
 
+    private function pollUrl(Group $group, ?GroupMessage $newest): string
+    {
+        $cursor = $newest === null ? new GroupTalkCursor(CarbonImmutable::createFromTimestamp(0, date_default_timezone_get()), 0) : GroupTalkCursor::of($newest);
+
+        return route('group.talk.rows', ['group' => $group, 'after' => (string) $cursor]);
+    }
+
     /**
      * Best-effort by contract: a deleted message, another group's id, or anything that does not parse
      * is simply no message — the newest page opens, and no reply is offered — rather than a refusal.
@@ -164,15 +173,29 @@ class GroupTalkController extends Controller
         return GroupMessage::query()->where('group_id', $group->getKey())->with('author')->find((int) $id);
     }
 
-    /** A page of Classic rows, the next page named in a Link header. */
+    /**
+     * A page of Classic rows, the next page named in a Link header. With `after` it is the poll of
+     * the head page instead: the messages after it, newest first, left unread for the page to mark,
+     * and the next poll's URL in the Link header.
+     */
     public function rows(Request $request, Group $group, GroupTalkMessages $query, ReactionAggregates $reactions, ReplyReferences $replies, LinkCardSync $linkCards, FriendReactors $friendReactors): Response
     {
         $viewer = $this->viewer();
         abort_unless(GroupTalkAccess::canView($group, $viewer), 404);
+        $permissions = GroupTalkPermissions::for($group, $viewer);
 
+        $after = GroupTalkCursor::tryParse($request->query('after'));
+        // Unlike `before`, an `after` that does not parse is refused: answered as the head, it would put that page atop the list.
+        abort_if($request->query->has('after') && $after === null, 400);
         $before = GroupTalkCursor::tryParse($request->query('before'));
-        $page = $before === null ? $query->latest($group, self::CLASSIC_PAGE) : $query->before($group, $before, self::CLASSIC_PAGE);
+        $page = match (true) {
+            $after !== null => $query->after($group, $after),
+            $before !== null => $query->before($group, $before, self::CLASSIC_PAGE),
+            default => $query->latest($group, self::CLASSIC_PAGE),
+        };
         $linkCards->ensureAll($page->messages);
+
+        $newest = $page->messages->last();
 
         $response = response()
             ->view('group-talk._rows', [
@@ -181,9 +204,15 @@ class GroupTalkController extends Controller
                 'talkReactions' => $reactions($viewer, GroupMessage::class, $page->messages->modelKeys()),
                 'talkFriendReactors' => $friendReactors($viewer, GroupMessage::class, $page->messages->modelKeys()),
                 'reactionVocabulary' => ReactionVocabulary::offered(),
-                'permissions' => GroupTalkPermissions::for($group, $viewer),
+                'permissions' => $permissions,
             ])
             ->header('Cache-Control', 'private, no-store');
+
+        if ($after !== null) {
+            $next = $newest === null ? route('group.talk.rows', ['group' => $group, 'after' => (string) $after]) : $this->pollUrl($group, $newest);
+
+            return $response->header('Link', "<{$next}>; rel=\"next\"");
+        }
 
         if ($page->hasOlder && ($oldest = $page->messages->first()) !== null) {
             $next = route('group.talk.rows', ['group' => $group, 'before' => (string) GroupTalkCursor::of($oldest)]);

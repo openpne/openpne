@@ -517,6 +517,64 @@ class TalkNewMessageNotificationTest extends TalkTestCase
         $this->assertNotNull($this->roomRows($reader, $group)->sole()->read_at);
     }
 
+    public function test_a_read_through_an_earlier_message_leaves_a_newer_messages_row_unread(): void
+    {
+        $this->notifyEveryMessage();
+        $group = $this->group();
+        $author = $this->memberOf($group);
+        $reader = $this->joined($group);
+        $first = $this->message($group, $author);
+        $this->travel(1)->seconds();
+        $this->broadcast($this->message($group, $author, 'and another'));
+
+        $this->actingAs($reader)
+            ->postJson("/groups/{$group->getKey()}/talk/read", ['messageId' => $first->getKey()])
+            ->assertNoContent();
+
+        $this->assertNull($this->roomRows($reader, $group)->sole()->read_at);
+    }
+
+    public function test_a_row_whose_message_is_gone_is_spent_by_reading_the_room(): void
+    {
+        $this->notifyEveryMessage();
+        $group = $this->group();
+        $author = $this->memberOf($group);
+        $reader = $this->joined($group);
+        $kept = $this->message($group, $author);
+        $this->travel(1)->seconds();
+        $gone = $this->message($group, $author, 'never mind');
+        $this->broadcast($gone);
+        $gone->delete();
+
+        app(MarkTalkRead::class)($reader, $group, (int) $kept->getKey());
+
+        $this->assertNotNull($this->roomRows($reader, $group)->sole()->read_at);
+    }
+
+    public function test_reporting_a_message_deleted_before_the_report_spends_its_row_and_no_newer_one(): void
+    {
+        $this->notifyEveryMessage();
+        $group = $this->group();
+        $author = $this->memberOf($group);
+        $reader = $this->joined($group);
+        $gone = $this->message($group, $author, 'never mind');
+        $this->broadcast($gone);
+        $gone->delete();
+
+        $this->actingAs($reader)
+            ->postJson("/groups/{$group->getKey()}/talk/read", ['messageId' => $gone->getKey()])
+            ->assertNotFound();
+        $this->assertNotNull($this->roomRows($reader, $group)->sole()->read_at);
+
+        $this->travel(1)->seconds();
+        $later = $this->message($group, $author, 'still here');
+        $this->broadcast($later);
+        $this->actingAs($reader)
+            ->postJson("/groups/{$group->getKey()}/talk/read", ['messageId' => $gone->getKey()])
+            ->assertNotFound();
+        $this->assertNull($this->roomRows($reader, $group)->sole()->read_at);
+    }
+
     public function test_the_feed_row_opens_the_room(): void
     {
         $this->notifyEveryMessage();

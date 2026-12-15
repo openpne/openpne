@@ -37,10 +37,6 @@ class MarkTalkRead
             throw new GroupTalkActionException(GroupTalkActionFailure::NotMember);
         }
 
-        // Unconditional and ahead of the cursor move: a call that advances nothing, because another
-        // tab moved the cursor first, still means the room has been seen.
-        $this->rows->markRead($memberId, $groupId);
-
         if ($messageId === null) {
             $latest = TalkReadCursor::snapshot($groupId);
             TalkReadCursor::advance($groupId, $memberId, $latest['talk_read_at'], $latest['talk_read_message_id']);
@@ -51,13 +47,47 @@ class MarkTalkRead
                 ->first(['id', 'created_at']);
 
             if ($message === null) {
+                // The cursor stays, but a row naming the message that is gone would be left for the bell alone.
+                $this->markRoomRowsRead($groupId, $memberId);
+
                 throw new GroupTalkActionException(GroupTalkActionFailure::UnknownMessage);
             }
 
             TalkReadCursor::advance($groupId, $memberId, CarbonImmutable::instance($message->created_at), (int) $message->getKey());
         }
 
+        $this->markRoomRowsRead($groupId, $memberId);
         $this->markMentionsRead($groupId, $memberId);
+    }
+
+    /**
+     * Bounded by the cursor like mentions, so a report of a message mid-way down a page leaves the
+     * row of one posted after it unread; a row whose message is gone has nothing left to see and is spent.
+     */
+    private function markRoomRowsRead(int $groupId, int $memberId): void
+    {
+        $rows = $this->rows->rowsFor($memberId, $groupId, unreadOnly: true);
+        if ($rows->isEmpty()) {
+            return;
+        }
+
+        $messages = GroupMessage::query()
+            ->whereKey($rows->map(self::messageId(...))->all())
+            ->get(['id', 'created_at'])
+            ->keyBy(static fn (GroupMessage $message): int => (int) $message->getKey());
+
+        $ids = $rows
+            ->filter(static function (DatabaseNotification $row) use ($messages, $groupId, $memberId): bool {
+                $message = $messages->get(self::messageId($row));
+
+                return $message === null || ! TalkReadCursor::isBehind($groupId, $memberId, CarbonImmutable::instance($message->created_at), (int) $message->getKey());
+            })
+            ->map(static fn (DatabaseNotification $row): string => $row->getKey())
+            ->all();
+
+        if ($ids !== []) {
+            DatabaseNotification::query()->whereKey($ids)->update(['read_at' => now()]);
+        }
     }
 
     /**
@@ -75,13 +105,13 @@ class MarkTalkRead
         }
 
         $messages = GroupMessage::query()
-            ->whereKey($rows->map(self::mentionedMessageId(...))->all())
+            ->whereKey($rows->map(self::messageId(...))->all())
             ->get(['id', 'created_at'])
             ->keyBy(static fn (GroupMessage $message): int => (int) $message->getKey());
 
         $ids = $rows
             ->filter(static function (DatabaseNotification $row) use ($messages, $groupId, $memberId): bool {
-                $message = $messages->get(self::mentionedMessageId($row));
+                $message = $messages->get(self::messageId($row));
 
                 return $message !== null && ! TalkReadCursor::isBehind(
                     $groupId,
@@ -96,7 +126,7 @@ class MarkTalkRead
         $this->feedRows->markRead(...$ids);
     }
 
-    private static function mentionedMessageId(DatabaseNotification $row): int
+    private static function messageId(DatabaseNotification $row): int
     {
         return (int) ($row->data['message_id'] ?? 0);
     }
