@@ -33,7 +33,7 @@ document.addEventListener('click', (event) => {
         return;
     }
 
-    const player = createPlayer(document, link.dataset.youtubeId ?? '', startSeconds(link.dataset.youtubeStart), link.dataset.youtubeTitle ?? '');
+    const player = createPlayer(document, link.dataset.youtubeId ?? '', startSeconds(link.dataset.youtubeStart), link.dataset.youtubeTitle ?? '', true);
 
     if (player === null) {
         return;

@@ -37,14 +37,14 @@ test('before the press only the picture is requested, with no referrer', () => {
     const { container } = render(<YoutubeVideos videos={[video('aaaaaaaaaaa')]} />);
 
     const picture = container.querySelector('img')!;
-    expect(picture.getAttribute('src')).toBe('https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg');
+    expect(picture.getAttribute('src')).toBe('https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg');
     expect(picture.getAttribute('referrerpolicy')).toBe('no-referrer');
     expect(container.querySelector('iframe')).toBeNull();
     expect(container.innerHTML).not.toContain('youtube-nocookie');
     expect(screen.getByRole('button', { name: 'Open the YouTube video: https://youtu.be/aaaaaaaaaaa' })).toBeTruthy();
 });
 
-test('pressing opens the player with the measured attributes, its address built from the id', () => {
+test('pressing opens the player in place and starts it, its address built from the id', () => {
     const { container } = render(<YoutubeVideos videos={[video('aaaaaaaaaaa', { start: 90 })]} />);
     const append = Element.prototype.append;
     let inserted: Record<string, string | null> | null = null;
@@ -62,16 +62,47 @@ test('pressing opens the player with the measured attributes, its address built 
     expect(inserted).toEqual({
         sandbox: 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox',
         referrerpolicy: 'strict-origin-when-cross-origin',
-        allow: 'encrypted-media; picture-in-picture; fullscreen',
-        src: 'https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?playsinline=1&start=90',
+        allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
+        src: 'https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?playsinline=1&autoplay=1&start=90',
     });
     const frame = container.querySelector('iframe')!;
-    expect(frame.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?playsinline=1&start=90');
+    expect(frame.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?playsinline=1&autoplay=1&start=90');
     expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
     expect(frame.getAttribute('referrerpolicy')).toBe('strict-origin-when-cross-origin');
-    expect(frame.getAttribute('allow')).toBe('encrypted-media; picture-in-picture; fullscreen');
-    expect(frame.getAttribute('src')).not.toContain('autoplay');
+    expect(frame.getAttribute('allow')).toBe('autoplay; encrypted-media; picture-in-picture; fullscreen');
     expect(document.activeElement).toBe(frame);
+});
+
+test('a start that changes under an open player rebuilds it without starting it or taking focus', () => {
+    const { container, rerender } = render(
+        <>
+            <textarea />
+            <YoutubeVideos videos={[video('aaaaaaaaaaa')]} />
+        </>,
+    );
+    fireEvent.click(screen.getByRole('button'));
+    screen.getByRole('textbox').focus();
+
+    rerender(
+        <>
+            <textarea />
+            <YoutubeVideos videos={[video('aaaaaaaaaaa', { start: 30 })]} />
+        </>,
+    );
+
+    const frame = container.querySelector('iframe')!;
+    expect(frame.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?playsinline=1&start=30');
+    expect(frame.getAttribute('allow')).toBe('encrypted-media; picture-in-picture; fullscreen');
+    expect(document.activeElement).toBe(screen.getByRole('textbox'));
+});
+
+test('a rebuild keeps focus on the player when the old one had it', () => {
+    const { container, rerender } = render(<YoutubeVideos videos={[video('aaaaaaaaaaa')]} />);
+    fireEvent.click(screen.getByRole('button'));
+
+    rerender(<YoutubeVideos videos={[video('aaaaaaaaaaa', { start: 30 })]} />);
+
+    expect(document.activeElement).toBe(container.querySelector('iframe'));
 });
 
 test('an id that fails the check draws nothing at all', () => {
@@ -149,7 +180,7 @@ test('a column that narrows below the smallest player closes it into a link', ()
     act(() => resize?.());
 
     expect(container.querySelector('iframe')).toBeNull();
-    expect(container.querySelector('a')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Open the YouTube video: https:\/\/youtu\.be\/aaaaaaaaaaa/ })).toBeTruthy();
 
     width = 640;
     act(() => resize?.());
@@ -158,11 +189,12 @@ test('a column that narrows below the smallest player closes it into a link', ()
     expect(screen.getByRole('button')).toBeTruthy();
 });
 
-test('without a card the frame is named by the URL the body wrote', () => {
-    render(<YoutubeVideos videos={[video('aaaaaaaaaaa'), video('bbbbbbbbbbb')]} />);
+test('without a card the frame is named by the URL the body wrote, and draws no title over the picture', () => {
+    const { container } = render(<YoutubeVideos videos={[video('aaaaaaaaaaa'), video('bbbbbbbbbbb')]} />);
 
     expect(screen.getByRole('button', { name: 'Open the YouTube video: https://youtu.be/aaaaaaaaaaa' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open the YouTube video: https://youtu.be/bbbbbbbbbbb' })).toBeTruthy();
+    expect(container.textContent).toBe('');
 });
 
 test("a card's title names the frame, and the picture stays YouTube's", () => {
@@ -170,5 +202,6 @@ test("a card's title names the frame, and the picture stays YouTube's", () => {
 
     expect(screen.getByRole('button', { name: 'Open the YouTube video: A video title' })).toBeTruthy();
     expect(container.querySelectorAll('img')).toHaveLength(1);
-    expect(container.querySelector('img')?.getAttribute('src')).toBe('https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg');
+    expect(container.textContent).toBe('A video title');
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg');
 });

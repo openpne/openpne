@@ -122,8 +122,9 @@ class YoutubeEmbedTest extends TestCase
         $this->assertStringContainsString('href="https://www.youtube.com/watch?v=aaaaaaaaaaa&amp;t=90"', $html);
         $this->assertStringContainsString('data-youtube-start="90"', $html);
         $this->assertStringContainsString('aria-label="Open the YouTube video: https://youtu.be/aaaaaaaaaaa?t=90&amp;si=tracker"', $html);
-        $this->assertStringContainsString('<img src="https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer">', $html);
-        $this->assertStringContainsString('<img src="https://i.ytimg.com/vi/bbbbbbbbbbb/mqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer">', $html);
+        $this->assertStringContainsString('<img class="youtubeVideoPicture" src="https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer">', $html);
+        $this->assertStringContainsString('<img class="youtubeVideoPicture" src="https://i.ytimg.com/vi/bbbbbbbbbbb/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer">', $html);
+        $this->assertStringNotContainsString('class="youtubeVideoTitle"', $html);
         $this->assertStringNotContainsString('<iframe', $html);
         $this->assertStringNotContainsString('youtube-nocookie', $html);
     }
@@ -139,7 +140,8 @@ class YoutubeEmbedTest extends TestCase
 
         $this->assertSame(1, substr_count($html, 'A video title</span>'));
         $this->assertStringNotContainsString('class="linkCard', $html);
-        $this->assertStringContainsString('<img src="https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg"', $html);
+        $this->assertStringContainsString('<span class="youtubeVideoTitle" aria-hidden="true">A video title</span>', $html);
+        $this->assertStringContainsString('src="https://i.ytimg.com/vi/aaaaaaaaaaa/hqdefault.jpg"', $html);
         $this->assertStringNotContainsString('/linkCard/', $html);
 
         // The same card drawn on its own shows its stored picture, so the fixture reaches that branch.

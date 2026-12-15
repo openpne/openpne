@@ -18,26 +18,26 @@ export function startSeconds(value: unknown): number | null {
 
 /** Only for an ID that passed isVideoId. */
 export function thumbnailUrl(id: string): string {
-    return `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+    return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 }
 
 /**
  * Every attribute is set before `src`, and `src` last, so the frame never starts loading without
  * its sandbox (docs/internals/link-cards.md, "YouTube videos").
  */
-export function createPlayer(doc: Document, id: string, start: number | null, title: string): HTMLIFrameElement | null {
+export function createPlayer(doc: Document, id: string, start: number | null, title: string, autoplay: boolean): HTMLIFrameElement | null {
     if (!isVideoId(id)) {
         return null;
     }
 
     const frame = doc.createElement('iframe');
     frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
-    frame.setAttribute('allow', 'encrypted-media; picture-in-picture; fullscreen');
+    frame.setAttribute('allow', `${autoplay ? 'autoplay; ' : ''}encrypted-media; picture-in-picture; fullscreen`);
     frame.setAttribute('allowfullscreen', '');
     frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
     frame.setAttribute('title', title);
     const seconds = startSeconds(start);
-    frame.setAttribute('src', `https://www.youtube-nocookie.com/embed/${id}?playsinline=1${seconds === null ? '' : `&start=${seconds}`}`);
+    frame.setAttribute('src', `https://www.youtube-nocookie.com/embed/${id}?playsinline=1${autoplay ? '&autoplay=1' : ''}${seconds === null ? '' : `&start=${seconds}`}`);
 
     return frame;
 }

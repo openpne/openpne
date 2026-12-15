@@ -82,7 +82,7 @@ final readonly class YoutubeVideo
     /** @param  string  $id  matching ID_PATTERN */
     public static function thumbnailUrl(string $id): string
     {
-        return 'https://i.ytimg.com/vi/'.$id.'/mqdefault.jpg';
+        return 'https://i.ytimg.com/vi/'.$id.'/hqdefault.jpg';
     }
 
     /** Where the frame leads when it cannot open the player in place. */

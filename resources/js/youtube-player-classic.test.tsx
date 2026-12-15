@@ -27,7 +27,7 @@ function press(link: HTMLElement, init: MouseEventInit = {}): boolean {
     return link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init }));
 }
 
-test('a press opens the player in place, its attributes all set when it joins the page', () => {
+test('a press opens the player in place and starts it, its attributes all set when it joins the page', () => {
     const link = frame('aaaaaaaaaaa', '90');
     const after = Element.prototype.after;
     let inserted: Record<string, string | null> | null = null;
@@ -44,9 +44,9 @@ test('a press opens the player in place, its attributes all set when it joins th
     expect(followed).toBe(false);
     expect(inserted).toEqual({
         sandbox: 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox',
-        allow: 'encrypted-media; picture-in-picture; fullscreen',
+        allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
         referrerpolicy: 'strict-origin-when-cross-origin',
-        src: 'https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?playsinline=1&start=90',
+        src: 'https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?playsinline=1&autoplay=1&start=90',
     });
     const iframe = document.querySelector('iframe')!;
     expect(link.style.display).toBe('none');

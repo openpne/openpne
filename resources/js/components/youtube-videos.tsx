@@ -1,4 +1,3 @@
-import { Play } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { BodyLink } from '@/components/body-link';
 import { useT } from '@/lib/i18n';
@@ -75,32 +74,40 @@ function YoutubeVideo({ video, className }: { video: VideoData; className?: stri
 
     const title = video.title || video.source;
     const frame =
-        'block w-full overflow-hidden rounded-lg border border-border text-left transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
+        'group/frame relative block text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none';
 
     return (
         <div ref={box} className={cn('w-full', className)}>
             {isPlaying && fits ? (
                 <Player video={video} title={title} />
             ) : fits ? (
-                <button type="button" className={cn(frame, 'cursor-pointer')} aria-label={t('Open the YouTube video: :title', { title })} onClick={() => play(key)}>
-                    <Face video={video} title={title} />
+                <button type="button" className={cn(frame, PLAYER_BOX, 'cursor-pointer')} aria-label={t('Open the YouTube video: :title', { title })} onClick={() => play(key)}>
+                    <Poster video={video} />
                 </button>
             ) : (
-                <BodyLink href={video.url} className={frame}>
-                    <Face video={video} title={title} />
+                <BodyLink href={video.url} className={cn(frame, 'aspect-video w-full overflow-hidden rounded-lg bg-scrim')}>
+                    <span className="sr-only">{t('Open the YouTube video: :title', { title })}</span>
+                    <Poster video={video} />
                 </BodyLink>
             )}
         </div>
     );
 }
 
+// The button and the player it becomes share this box, so the player lands where the reader pressed.
+const PLAYER_BOX = 'aspect-video min-h-[200px] w-full overflow-hidden rounded-lg bg-scrim';
+
 function Player({ video, title }: { video: VideoData; title: string }) {
     const host = useRef<HTMLDivElement>(null);
     const frame = useRef<HTMLIFrameElement | null>(null);
+    const pressed = useRef(true);
+    const hadFocus = useRef(false);
 
     useLayoutEffect(() => {
         const element = host.current;
-        const player = createPlayer(document, video.id, video.start, '');
+        const first = pressed.current;
+        pressed.current = false;
+        const player = createPlayer(document, video.id, video.start, '', first);
 
         if (element === null || player === null) {
             return;
@@ -109,9 +116,13 @@ function Player({ video, title }: { video: VideoData; title: string }) {
         player.className = 'block size-full border-0';
         element.append(player);
         frame.current = player;
-        player.focus();
+
+        if (first || hadFocus.current) {
+            player.focus();
+        }
 
         return () => {
+            hadFocus.current = document.activeElement === player;
             player.remove();
             frame.current = null;
         };
@@ -122,31 +133,23 @@ function Player({ video, title }: { video: VideoData; title: string }) {
         frame.current?.setAttribute('title', title);
     }, [title, video.id, video.start]);
 
-    return <div ref={host} className="aspect-video min-h-[200px] w-full overflow-hidden rounded-lg bg-muted" />;
+    return <div ref={host} className={PLAYER_BOX} />;
 }
 
-function Face({ video, title }: { video: VideoData; title: string }) {
-    const t = useT();
-
+function Poster({ video }: { video: VideoData }) {
     // Spans throughout: a button may hold phrasing content only.
     return (
-        <span className="flex">
-            <span aria-hidden className="relative m-3 mr-0 w-32 shrink-0 self-start overflow-hidden rounded-md bg-muted">
-                <img src={thumbnailUrl(video.id)} alt="" loading="lazy" referrerPolicy="no-referrer" className="block aspect-video w-full object-cover" />
-                <span className="absolute inset-0 flex items-center justify-center">
-                    <span className="flex size-9 items-center justify-center rounded-full bg-black/70 text-scrim-foreground">
-                        <Play className="ml-0.5 size-4 fill-current" />
-                    </span>
+        <span aria-hidden>
+            <img src={thumbnailUrl(video.id)} alt="" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 size-full object-cover" />
+            {video.title && (
+                <span className="absolute inset-x-0 top-0 block truncate bg-linear-to-b from-scrim to-transparent px-4 pt-3 pb-8 text-base text-scrim-foreground/90 text-shadow-xs group-hover/frame:text-scrim-foreground">
+                    {video.title}
                 </span>
-            </span>
-            <span className="block min-w-0 flex-1 p-3">
-                <span className="block truncate text-xs text-muted-foreground">youtube.com</span>
-                <span className="mt-1 line-clamp-2 block break-words text-foreground">{title}</span>
-                <span className="mt-1 flex items-center gap-1 text-sm text-link">
-                    <Play aria-hidden className="size-4 fill-current" />
-                    {t('Open video')}
-                </span>
-            </span>
+            )}
+            <svg viewBox="0 0 68 48" className="absolute top-1/2 left-1/2 h-12 w-[68px] -translate-1/2 grayscale transition group-hover/frame:grayscale-0 group-focus-visible/frame:grayscale-0">
+                <path d="M66.52 7.74c-.78-2.93-2.49-5.41-5.42-6.19C55.79.13 34 0 34 0S12.21.13 6.9 1.55c-2.93.78-4.63 3.26-5.42 6.19C.06 13.05 0 24 0 24s.06 10.95 1.48 16.26c.78 2.93 2.49 5.41 5.42 6.19C12.21 47.87 34 48 34 48s21.79-.13 27.1-1.55c2.93-.78 4.64-3.26 5.42-6.19C67.94 34.95 68 24 68 24s-.06-10.95-1.48-16.26z" className="fill-youtube" />
+                <path d="M45 24 27 14v20" className="fill-scrim-foreground" />
+            </svg>
         </span>
     );
 }

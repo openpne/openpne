@@ -290,8 +290,10 @@ its frame. Before that press the reader's browser requests only the frame's pict
 checked ID like the player's, the frame makes the server fetch nothing, and `referrerpolicy="no-referrer"`
 keeps the page's address from YouTube, which still receives the reader's IP address. A link card for the same
 URL is fetched as any other under `LinkCardEnabled`, page and image included, but inside the frame it
-lends only its title: the stored copy is re-encoded and cropped to the card's shapes, where YouTube's
-Developer Policies Guide asks for its thumbnails shown unaltered.
+lends only its title: the stored copy is re-encoded, where YouTube's Developer Policies Guide asks for
+its thumbnails shown unaltered. The file is `hqdefault.jpg`, since larger sizes are missing for some
+videos; it is 4:3 with black bars around a 16:9 picture, and the frame covers its box with it,
+which crops those bars and, for a 4:3 or vertical video, the picture's edges.
 
 **The player is assembled from the video's ID, never from the URL or from oEmbed `html`.** `YoutubeVideo`
 reads an 11-character ID and a start second out of the URL, and the iframe's `src` is a constant host
@@ -310,10 +312,13 @@ The iframe's attributes are the smallest set measured to play: `youtube-nocookie
 cookies through a playback, where `www.youtube.com` set five); `referrerpolicy="strict-origin-when-cross-origin"`
 (the player refuses to start with no referrer); `sandbox` with scripts, same-origin and popups (the
 player stays blank without same-origin, and YouTube's policies forbid disabling the links inside it), but
-not top navigation. The press opens the player without starting it: YouTube allows a scripted start only
-while more than half the player is visible, which this page cannot establish for every layout, so
-the reader starts it with the player's own button. The player is never smaller than 200 px wide,
-YouTube's minimum: a narrower frame is a link.
+not top navigation. The frame is the player's own box, sized and placed as the player will be, so the
+press starts the video where the reader pressed: only the player that press builds carries `autoplay=1`
+and `autoplay` in `allow`, and one rebuilt under an open frame waits for its own button. How much of
+the frame shows is not measured: the reader's press is the start. Whether the press counts is the
+browser's autoplay policy: Playwright's WebKit 26.5 opened the player on the press and started it only
+on a second press, on the player's own button. The player is never smaller than 200 px wide, YouTube's
+minimum: a narrower frame is a link.
 
 ## The setting
 
