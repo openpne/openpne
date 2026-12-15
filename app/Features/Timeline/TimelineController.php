@@ -423,11 +423,11 @@ class TimelineController extends Controller
     /** A poll's cursor is one the server handed out, so one that does not parse is refused rather than read as the head. */
     private function pollCursor(Request $request): ?StreamCursor
     {
-        $value = $request->query('after');
-        if ($value === null) {
+        // `has`, not a null check: the empty-string middleware turns `after=` into null, which would read as the head.
+        if (! $request->query->has('after')) {
             return null;
         }
-        $cursor = StreamCursor::tryParse($value);
+        $cursor = StreamCursor::tryParse($request->query('after'));
         abort_if($cursor === null || ! is_int($cursor->id), 400);
 
         return $cursor;

@@ -16,7 +16,7 @@ const load = (path) => {
     return script.exports;
 };
 
-const { nextUrl, topInView } = load('public/js/classic-timeline-more.js');
+const { nextUrl } = load('public/js/classic-timeline-more.js');
 
 const BASE = 'https://sns.example/timeline';
 
@@ -40,14 +40,4 @@ test('the pager link the script hides has the display rule the skin would otherw
 
     assert.match(css, /\[data-timeline-pager\] \.next\[hidden\]\s*\{\s*display:\s*none;/);
     assert.match(css, /\[data-timeline-loadmore-box\]\[hidden\]\s*\{\s*display:\s*none;/);
-});
-
-test('a list counts as read at its top only while that top is inside the viewport', () => {
-    assert.equal(topInView(0, 800), true);
-    assert.equal(topInView(120, 800), true);
-    // Scrolled past it, including when every row is above the viewport and none is left to anchor on.
-    assert.equal(topInView(-1, 800), false);
-    assert.equal(topInView(-4000, 800), false);
-    // Below the fold.
-    assert.equal(topInView(800, 800), false);
 });

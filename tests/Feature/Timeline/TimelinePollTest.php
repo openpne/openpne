@@ -155,6 +155,8 @@ class TimelinePollTest extends TestCase
         foreach (['garbage', '2026-12-01T10:00:00+09:00|'.'0b7b6e1e-3f4c-4a7b-9c1d-2e3f4a5b6c7d'] as $after) {
             $this->actingAs($viewer)->withHeaders(self::FETCH)->get(route('timeline.index.rows', ['after' => $after]))->assertStatus(400);
         }
+        // Empty: read as absent it would answer the head, which the page already shows.
+        $this->actingAs($viewer)->withHeaders(self::FETCH)->get(route('timeline.index.rows').'?after=')->assertStatus(400);
     }
 
     public function test_the_count_stops_at_its_cap(): void

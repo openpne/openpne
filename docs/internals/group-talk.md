@@ -28,10 +28,7 @@ that a reader would see without scrolling.
 
 Classic has no scroll signal, so the head page stands in for "seen": it marks the room read through
 its newest row via `MarkTalkRead`, the same id the Modern client reports from the foot of the live
-window. An anchor with nothing newer than it is the head page too. The head page is polled once a
-minute for the messages after it ([timeline](timeline.md#new-posts-while-the-page-is-open)); what a
-poll puts at the top is marked read only while the top of the list is in view, so rows inserted
-above a reader who scrolled down stay unread. The compose box is never hidden,
+window. An anchor with nothing newer than it is the head page too. The compose box is never hidden,
 because talk has no standalone compose page to fall back to.
 
 ## Ordering is the `(created_at, id)` tuple
@@ -330,9 +327,9 @@ nothing invalidates its card. The conversation page is the read trigger
 ## Reactions
 
 The table, vocabulary and write path are [reactions.md](reactions.md). Writing is `canPost` (reacting
-is speaking in the room), reading the reactor list is `canView`, and a refusal is the usual 404. Nothing
-notifies, and reactions are invisible to unread: they create no message row and no unread read looks at
-a version.
+is speaking in the room), reading the reactor list is `canView`, and a refusal is the usual 404. The
+author's notification row is not spent by reading the room ([notifications.md](notifications.md#reaction-rows)),
+and reactions are invisible to unread: they create no message row and no unread read looks at a version.
 
 ### The version is the second watermark
 

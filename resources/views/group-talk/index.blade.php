@@ -11,7 +11,7 @@
          client-side from the API; here the rows are rendered server-side, newest first, with the
          pager beside the list as the way on without the script. --}}
     <x-classic.parts id="communityTimeline" name="communityTimeline" :hand-written="true" :title="$title">
-        <div class="timeline" data-timeline-container @if ($pollUrl !== null) data-timeline-poll="{{ $pollUrl }}" data-timeline-poll-arrived="{{ __('New messages arrived.') }}" @if ($canPost) data-timeline-poll-read="{{ route('group.talk.read', $group) }}" @endif @endif>
+        <div class="timeline" data-timeline-container>
             @if ($canPost)
                 @include('group-talk._compose')
             @endif
@@ -25,7 +25,7 @@
             @endif
         </div>
         @if ($messages->isEmpty())
-            <p data-timeline-empty>{{ $newerUrl !== null ? __('No older posts.') : __('No messages yet.') }}</p>
+            <p>{{ $newerUrl !== null ? __('No older posts.') : __('No messages yet.') }}</p>
         @endif
         <div data-timeline-pager><x-classic.stream-pager :older-url="$olderUrl" :newer-url="$newerUrl" /></div>
         @if ($canPost)
