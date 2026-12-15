@@ -35,7 +35,6 @@
         return null;
     }
 
-    /** Whether a list whose top sits at `top` px from the viewport's shows the reader its first row. */
     function topInView(top, viewportHeight) {
         return top >= 0 && top < viewportHeight;
     }
@@ -180,6 +179,9 @@
         status.setAttribute('role', 'status');
         container.appendChild(status);
         var pending = false;
+        // Kept apart from the poll's cursor: a row put above a reader who scrolled down is read once they come back up to it.
+        var unread = null;
+        var reporting = false;
 
         function insert(html) {
             var holder = document.createElement('div');
@@ -214,10 +216,9 @@
             for (i = 0; i < fresh.length; i += 1) {
                 announceInserted(fresh[i]);
             }
-            // Read only what landed where the reader sees it: rows put above a reader who scrolled down
-            // stay unread, as on Modern (docs/internals/group-talk.md, "The Classic screen").
-            if (readUrl && document.visibilityState === 'visible' && topInView(list.getBoundingClientRect().top, window.innerHeight)) {
-                markRead(fresh[0].getAttribute('data-timeline-id'));
+            if (readUrl) {
+                unread = fresh[0].getAttribute('data-timeline-id');
+                report();
             }
             var empty = container.parentNode ? container.parentNode.querySelector('[data-timeline-empty]') : null;
             if (empty) empty.parentNode.removeChild(empty);
@@ -228,8 +229,13 @@
             }, 100);
         }
 
-        function markRead(id) {
+        function report() {
+            if (unread === null || reporting || document.visibilityState !== 'visible' || !topInView(list.getBoundingClientRect().top, window.innerHeight)) {
+                return;
+            }
+            var id = unread;
             var meta = document.querySelector('meta[name="csrf-token"]');
+            reporting = true;
             window.fetch(readUrl, {
                 method: 'POST',
                 credentials: 'same-origin',
@@ -240,9 +246,22 @@
                     'Accept': 'application/json'
                 },
                 body: JSON.stringify({ messageId: Number(id) })
-            }).catch(function () {
-                // Left unread: the head page marks it on the next visit.
-            });
+            })
+                .then(function (response) {
+                    // A refusal (the message deleted, the reader gone from the group) is not asked again.
+                    if (response.status < 500 && unread === id) {
+                        unread = null;
+                    }
+                })
+                .catch(function () {
+                    // Kept, so the next scroll or poll sends it again.
+                })
+                .then(function () {
+                    reporting = false;
+                    if (unread !== null && unread !== id) {
+                        report();
+                    }
+                });
         }
 
         var timer;
@@ -250,6 +269,8 @@
         function stop() {
             window.clearInterval(timer);
             document.removeEventListener('visibilitychange', poll);
+            document.removeEventListener('visibilitychange', report);
+            window.removeEventListener('scroll', report);
         }
 
         function poll() {
@@ -290,6 +311,10 @@
 
         timer = window.setInterval(poll, POLL_MS);
         document.addEventListener('visibilitychange', poll);
+        if (readUrl) {
+            document.addEventListener('visibilitychange', report);
+            window.addEventListener('scroll', report, { passive: true });
+        }
     }
 
     var polled = document.querySelectorAll('[data-timeline-poll]');

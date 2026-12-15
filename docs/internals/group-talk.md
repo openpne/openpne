@@ -26,12 +26,12 @@ Classic timeline screens ([timeline.md](timeline.md#classic-inline-replies)). A 
 with that message at the **top** of its page, since a newest-first page has nowhere else to put it
 that a reader would see without scrolling.
 
-Classic has no scroll signal, so the head page stands in for "seen": it marks the room read through
-its newest row via `MarkTalkRead`, the same id the Modern client reports from the foot of the live
-window. An anchor with nothing newer than it is the head page too. The head page is polled once a
-minute for the messages after it ([timeline](timeline.md#new-posts-while-the-page-is-open)); what a
-poll puts at the top is marked read only while the top of the list is in view, so rows inserted
-above a reader who scrolled down stay unread. The compose box is never hidden,
+Classic draws newest first, so loading the head page stands in for "seen": it marks the room read
+through its newest row via `MarkTalkRead`, the same id the Modern client reports from the foot of the
+live window. An anchor with nothing newer than it is the head page too. The head page is polled once a
+minute for the messages after it ([timeline](timeline.md#new-posts-while-the-page-is-open)); the newest
+row a poll puts at the top is reported only once the tab is visible and the top of the list is in
+view, so it waits for a reader who scrolled down to come back up. The compose box is never hidden,
 because talk has no standalone compose page to fall back to.
 
 ## Ordering is the `(created_at, id)` tuple
@@ -252,8 +252,9 @@ still sent per message. A failed cleanup leaves an extra row for the next delive
 is read off the rows alone (the message id, then the row id), so two workers delivering to one member at
 once spare the same row; the message id stands in for posting time because only messages posted on this
 install are broadcast. Posting into the room marks that row read, and `MarkTalkRead` does once the
-cursor has reached its message, as it does mention rows; so the bell and the rooms badge clear
-together, and a report from mid-way down a page leaves a newer message's row unread.
+cursor has reached its message, so a report from mid-way down a page leaves a newer message's row
+unread. Unlike a mention row, a row whose message is gone is marked read by any report, a refused one
+included, since nothing is left to count it in the rooms badge.
 
 ## Withdrawn authors
 

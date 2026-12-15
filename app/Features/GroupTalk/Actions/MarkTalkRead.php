@@ -47,6 +47,9 @@ class MarkTalkRead
                 ->first(['id', 'created_at']);
 
             if ($message === null) {
+                // The cursor stays, but a row naming the message that is gone would be left for the bell alone.
+                $this->markRoomRowsRead($groupId, $memberId);
+
                 throw new GroupTalkActionException(GroupTalkActionFailure::UnknownMessage);
             }
 

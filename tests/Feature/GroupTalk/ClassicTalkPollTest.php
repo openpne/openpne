@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\GroupTalk;
 
 use App\Features\GroupTalk\GroupTalkCursor;
+use App\Features\GroupTopic\TopicReadAccess;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
@@ -91,9 +92,8 @@ class ClassicTalkPollTest extends TalkTestCase
 
         $response = $this->actingAs($reader)->withHeaders(self::FETCH)->get($this->poll($head))->assertOk();
 
-        $response->assertSeeInOrder(['third', 'second'])->assertDontSee('>head<', false);
+        $response->assertSeeInOrder(['third', 'second'])->assertDontSee('data-timeline-id="'.$head->getKey().'"', false);
         $this->assertSame($this->poll($newest), $this->nextOf($response));
-        // The page marks read only what it put where the reader can see it.
         $this->assertSame((int) $head->getKey(), $this->readThrough($group, $reader));
 
         $quiet = $this->actingAs($reader)->withHeaders(self::FETCH)->get($this->nextOf($response))->assertOk();
@@ -124,5 +124,27 @@ class ClassicTalkPollTest extends TalkTestCase
             $this->actingAs($member)->withHeaders(self::FETCH)->get(route('group.talk.rows', $group).'?after='.$after)->assertStatus(400);
         }
         $this->actingAs($member)->withHeaders(self::FETCH)->get(route('group.talk.rows', ['group' => $group, 'before' => 'garbage']))->assertOk();
+    }
+
+    public function test_a_members_only_room_is_not_polled_by_an_outsider(): void
+    {
+        $group = $this->group(TopicReadAccess::MembersOnly);
+        $head = $this->message($group, $this->memberOf($group), 'head', '2026-12-01 10:00:00');
+
+        $this->actingAs(Member::factory()->create())->withHeaders(self::FETCH)->get($this->poll($head))->assertNotFound();
+    }
+
+    public function test_a_burst_within_one_second_past_a_page_arrives_over_two_polls_with_none_lost(): void
+    {
+        $group = $this->group();
+        $author = $this->memberOf($group);
+        $head = $this->message($group, $author, 'head', '2026-12-01 10:00:00');
+        $burst = collect(range(1, 55))->map(fn (int $n): int => (int) $this->message($group, $author, "burst {$n}", '2026-12-01 10:01:00')->getKey());
+
+        $first = $this->actingAs($author)->withHeaders(self::FETCH)->get($this->poll($head))->assertOk();
+        $second = $this->actingAs($author)->withHeaders(self::FETCH)->get($this->nextOf($first))->assertOk();
+
+        preg_match_all('/data-timeline-id="(\d+)"/', $first->getContent().$second->getContent(), $ids);
+        $this->assertSame($burst->sort()->values()->all(), collect($ids[1])->map(static fn (string $id): int => (int) $id)->unique()->sort()->values()->all());
     }
 }
