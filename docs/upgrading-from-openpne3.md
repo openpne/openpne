@@ -460,8 +460,8 @@ change from a problem when you go through it.
   `op_timeline_plugin_timeline_comment_reply` (a reply names someone with an @mention instead) and
   `enable_language` (every member can pick the language; a member's time zone is not carried).
   `enable_cmd` carries over as *Play YouTube videos on the page* (*Settings → Link preview
-  settings*; on when OpenPNE 3 never saved it): a YouTube URL gets a frame that opens the player
-  when pressed, in every body including direct messages, community descriptions and event venues.
+  settings*; on when OpenPNE 3 never saved it): a YouTube URL gets a frame showing the video's
+  picture that opens the player when pressed, in every body including direct messages, community descriptions and event venues.
   A niconico or Google Maps URL is a link, with no player or map. Only an upgrade that runs the
   settings step on this release copies it; a site whose settings were upgraded earlier has it on.
   `image_max_filesize` is not a site setting here but an environment

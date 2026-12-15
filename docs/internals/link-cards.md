@@ -283,7 +283,13 @@ two must agree):
 ## YouTube videos
 
 A YouTube URL in a body also gets a player, opened in place when the reader, signed in or not, presses
-its frame. The reader's browser requests nothing from YouTube before that press, the frame included.
+its frame. Before that press the reader's browser requests only the frame's picture from YouTube.
+
+**The picture is YouTube's, loaded by the reader's browser with the page.** Its address is built from the
+ID like the player's, the server never fetches or stores it, and `referrerpolicy="no-referrer"` keeps the
+page's address from YouTube, which still receives the reader's IP address. A card drawn inside the frame
+lends its title, not its picture: the stored copy is re-encoded and cropped to the card's shapes, and
+YouTube's policies ask for its thumbnails unaltered.
 
 **The player is assembled from the video's ID, never from the URL or from oEmbed `html`.** `YoutubeVideo`
 reads an 11-character ID and a start second out of the URL, and the iframe's `src` is a constant host
@@ -292,8 +298,8 @@ page. Both renderers check the ID against the same pattern again before building
 
 **Videos come from the body, not from the card row.** A card is the first URL only and is not synced
 from a feed, so a body that links three videos, or an imported row nobody has opened, would otherwise
-get none. Direct messages get players too: nothing leaves the server, and the reader's press is the
-same choice as following the link.
+get none. Direct messages get them too: the server sends YouTube nothing, so what reaches
+YouTube is the reader's own requests for the picture and, on a press, the player.
 
 **Whether a card is drawn as a card or inside its video's frame is decided once**, in
 `BodyAttachments`, by comparing IDs; the two surfaces never decide it separately, as with `CardLayout`.

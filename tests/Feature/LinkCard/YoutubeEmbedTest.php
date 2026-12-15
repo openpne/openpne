@@ -53,8 +53,8 @@ class YoutubeEmbedTest extends TestCase
         $this->actingAs($this->author)->get("/diary/{$diary->id}")
             ->assertInertia(fn ($page) => $page
                 ->where('diary.videos', [
-                    ['id' => 'aaaaaaaaaaa', 'start' => 90, 'url' => 'https://www.youtube.com/watch?v=aaaaaaaaaaa&t=90', 'source' => 'https://youtu.be/aaaaaaaaaaa?t=90&si=tracker', 'card' => null],
-                    ['id' => 'bbbbbbbbbbb', 'start' => null, 'url' => 'https://www.youtube.com/watch?v=bbbbbbbbbbb', 'source' => 'https://www.youtube.com/watch?v=bbbbbbbbbbb', 'card' => null],
+                    ['id' => 'aaaaaaaaaaa', 'start' => 90, 'url' => 'https://www.youtube.com/watch?v=aaaaaaaaaaa&t=90', 'thumbnail' => 'https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg', 'source' => 'https://youtu.be/aaaaaaaaaaa?t=90&si=tracker', 'card' => null],
+                    ['id' => 'bbbbbbbbbbb', 'start' => null, 'url' => 'https://www.youtube.com/watch?v=bbbbbbbbbbb', 'thumbnail' => 'https://i.ytimg.com/vi/bbbbbbbbbbb/mqdefault.jpg', 'source' => 'https://www.youtube.com/watch?v=bbbbbbbbbbb', 'card' => null],
                 ])
                 ->etc());
     }
@@ -120,6 +120,8 @@ class YoutubeEmbedTest extends TestCase
         $this->assertStringContainsString('href="https://www.youtube.com/watch?v=aaaaaaaaaaa&amp;t=90"', $html);
         $this->assertStringContainsString('data-youtube-start="90"', $html);
         $this->assertStringContainsString('aria-label="Open the YouTube video: https://youtu.be/aaaaaaaaaaa?t=90&amp;si=tracker"', $html);
+        $this->assertStringContainsString('<img src="https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer">', $html);
+        $this->assertStringContainsString('<img src="https://i.ytimg.com/vi/bbbbbbbbbbb/mqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer">', $html);
         $this->assertStringNotContainsString('<iframe', $html);
         $this->assertStringNotContainsString('youtube-nocookie', $html);
     }
@@ -133,6 +135,8 @@ class YoutubeEmbedTest extends TestCase
 
         $this->assertSame(1, substr_count($html, 'A video title</span>'));
         $this->assertStringNotContainsString('class="linkCard', $html);
+        $this->assertStringContainsString('<img src="https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg"', $html);
+        $this->assertStringNotContainsString('/linkCard/', $html);
     }
 
     public function test_every_body_kind_gets_its_videos(): void
@@ -198,9 +202,10 @@ class YoutubeEmbedTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('page.messages.0.videos.0.id', 'aaaaaaaaaaa')->etc());
     }
 
-    public function test_switched_off_the_direct_placements_draw_nothing_either(): void
+    public function test_switched_off_no_placement_draws_a_frame_or_loads_its_picture(): void
     {
         $this->setSnsSetting(SnsSettingKey::YoutubeEmbedEnabled, false);
+        $diary = $this->diary(self::BODY);
         $group = Group::factory()->create(['description' => 'https://youtu.be/ccccccccccc']);
         GroupMember::factory()->create(['group_id' => $group->id, 'member_id' => $this->author->id]);
         $event = GroupEvent::factory()->for($group)->for($this->author, 'member')->create(['area' => 'https://youtu.be/ddddddddddd']);
@@ -208,9 +213,14 @@ class YoutubeEmbedTest extends TestCase
         $message = DirectMessage::factory()->create(['sender_id' => $this->author->getKey(), 'body' => 'https://youtu.be/aaaaaaaaaaa']);
         DirectMessageRecipient::factory()->create(['direct_message_id' => $message->getKey(), 'recipient_id' => $recipient->getKey()]);
 
-        $this->actingAs($this->author)->get("/groups/{$group->id}")->assertDontSee('data-youtube-id', false);
-        $this->actingAs($this->author)->get("/events/{$event->id}")->assertDontSee('data-youtube-id', false);
-        $this->actingAs($recipient)->get(route('message.receive.show', ['message' => $message->getKey()]))->assertDontSee('data-youtube-id', false);
+        foreach ([
+            $this->actingAs($this->author)->get("/diary/{$diary->id}"),
+            $this->actingAs($this->author)->get("/groups/{$group->id}"),
+            $this->actingAs($this->author)->get("/events/{$event->id}"),
+            $this->actingAs($recipient)->get(route('message.receive.show', ['message' => $message->getKey()])),
+        ] as $response) {
+            $response->assertOk()->assertDontSee('data-youtube-id', false)->assertDontSee('ytimg', false);
+        }
     }
 
     public function test_a_guest_reading_a_web_public_diary_gets_the_frame(): void

@@ -1,10 +1,8 @@
 import { Play } from 'lucide-react';
-import { type CSSProperties, type ReactNode, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { BodyLink } from '@/components/body-link';
-import { boxedPictureMaxWidth, HERO_SIZES } from '@/components/image-grid';
 import type { LinkCardData } from '@/components/link-card';
 import { useT } from '@/lib/i18n';
-import { fitFallbackUrl, fitSrcSet } from '@/lib/image-sources';
 import { cn } from '@/lib/utils';
 import { createPlayer, isVideoId, MIN_PLAYER_WIDTH } from '@/lib/youtube';
 
@@ -13,9 +11,11 @@ export interface VideoData {
     start: number | null;
     /** The watch page, built from the ID and start rather than copied from the body. */
     url: string;
+    /** YouTube's picture of the video, built from the ID; the reader's browser loads it with the page. */
+    thumbnail: string;
     /** The URL as the body wrote it, shortened: the frame's name when no card names the video. Never an address. */
     source: string;
-    /** The body's link card, when it previews this video; drawn inside the frame instead of on its own. */
+    /** The body's link card, when it previews this video: its title names the frame, and it is not drawn on its own. */
     card: LinkCardData | null;
 }
 
@@ -33,8 +33,6 @@ function subscribe(listener: () => void): () => void {
 
     return () => listeners.delete(listener);
 }
-
-const BANNER_RATIO = 1.91;
 
 /** See docs/internals/link-cards.md, "YouTube videos". */
 export function YoutubeVideos({ videos, className }: { videos: VideoData[] | undefined; className?: string }) {
@@ -132,65 +130,26 @@ function Player({ video, title }: { video: VideoData; title: string }) {
 
 function Face({ video, title }: { video: VideoData; title: string }) {
     const t = useT();
-    const card = video.card;
-    const words = (
-        // Spans throughout: a button may hold phrasing content only.
-        <span className="block min-w-0 flex-1 p-3">
-            <span className="block truncate text-xs text-muted-foreground">youtube.com</span>
-            <span className="mt-1 line-clamp-2 block break-words text-foreground">{title}</span>
-            <span className="mt-1 flex items-center gap-1 text-sm text-link">
-                <Play aria-hidden className="size-4 fill-current" />
-                {t('Open video')}
-            </span>
-        </span>
-    );
 
-    if (card !== null && card.layout === 'wide' && card.fitSources.length > 0) {
-        return (
-            <>
-                {words}
-                <Badge>
-                    <img
-                        src={fitFallbackUrl(card.fitSources) ?? undefined}
-                        srcSet={fitSrcSet(card.fitSources, card.imageWidth, card.imageHeight) ?? undefined}
-                        sizes={HERO_SIZES.boxed}
-                        alt=""
-                        aria-hidden
-                        loading="lazy"
-                        className="block w-full bg-muted object-cover aspect-(--picture-ratio) max-w-(--picture-max-w)"
-                        style={{ '--picture-ratio': `${BANNER_RATIO}`, '--picture-max-w': boxedPictureMaxWidth(card.imageWidth, `${BANNER_RATIO}`) } as CSSProperties}
-                    />
-                </Badge>
-            </>
-        );
-    }
-
+    // Spans throughout: a button may hold phrasing content only.
     return (
         <span className="flex">
-            <span aria-hidden className="relative flex w-24 shrink-0 items-center justify-center self-stretch bg-muted sm:w-30">
-                {card?.imageUrl && <img src={card.imageUrl} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
-                <PlayMark />
+            <span aria-hidden className="relative m-3 mr-0 w-32 shrink-0 self-start overflow-hidden rounded-md bg-muted">
+                <img src={video.thumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" className="block aspect-video w-full object-cover" />
+                <span className="absolute inset-0 flex items-center justify-center">
+                    <span className="flex size-9 items-center justify-center rounded-full bg-black/70 text-scrim-foreground">
+                        <Play className="ml-0.5 size-4 fill-current" />
+                    </span>
+                </span>
             </span>
-            {words}
-        </span>
-    );
-}
-
-function Badge({ children }: { children: ReactNode }) {
-    return (
-        <span className="relative mx-3 mb-3 block overflow-hidden rounded-md">
-            {children}
-            <span aria-hidden className="absolute inset-0 flex items-center justify-center">
-                <PlayMark />
+            <span className="block min-w-0 flex-1 p-3">
+                <span className="block truncate text-xs text-muted-foreground">youtube.com</span>
+                <span className="mt-1 line-clamp-2 block break-words text-foreground">{title}</span>
+                <span className="mt-1 flex items-center gap-1 text-sm text-link">
+                    <Play aria-hidden className="size-4 fill-current" />
+                    {t('Open video')}
+                </span>
             </span>
-        </span>
-    );
-}
-
-function PlayMark() {
-    return (
-        <span className="relative flex size-10 items-center justify-center rounded-full bg-black/70 text-scrim-foreground">
-            <Play className="ml-0.5 size-5 fill-current" />
         </span>
     );
 }
