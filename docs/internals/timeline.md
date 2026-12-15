@@ -274,17 +274,17 @@ answers only a poll) starts from `FriendFeed::pollFloor()`, a minute behind the 
 later of that and the oldest row it was first drawn with when it rendered as many as its count
 allows: a full gadget gains only posts newer than that row, so neither the posts the count left out
 nor a late commit below that row arrive, which matches a reload while that row stays in the feed
-(once it is deleted, unfriended or hidden, a reload moves older posts up and the poll does not). A post carries the time it was created, which comes before its mentions,
-image and commit; the minute is the window within which a late commit still reaches the gadget, and
-one later than that shows on a reload. An answer that is not full names the start of its own
-window, or its cursor if that is later, as the next cursor, so each poll reads from a minute
-before the previous one and the client drops the rows it already shows. A full answer goes on from
-its newest row and names in `floor=` where its first page's window began, which the first answer
-that is not full reads again from. A poll that comes back from a hidden tab reads from where it
-stopped. Since each poll reads about two minutes, a friend feed of half a page a minute or more
-fills its answers, and once a burst of full answers is caught up the next poll reads the whole burst
-again, so such a feed's new posts arrive minutes late, later with each burst, and one of more than
-a page a minute advances a page per poll.
+(once it is deleted, unfriended or hidden, a reload moves older posts up and the poll does not). A
+post carries the time it was created, which comes before its mentions, image and commit; the minute
+is the window within which a late commit still reaches the gadget, and one later than that shows on
+a reload. An answer that is not full names the start of its own window, or its cursor if that is
+later, as the next cursor, so each poll reads from a minute before the previous one and the client
+drops the rows it already shows. A full answer goes on from its newest row and names in `floor=`
+where its first page's window began, which the first answer that is not full reads again from. A
+poll that comes back from a hidden tab reads from where it stopped. Since each poll reads about two
+minutes, a friend feed of half a page a minute or more fills its answers, and once a burst of full
+answers is caught up the next poll reads the whole burst again, so such a feed's new posts arrive
+minutes late, later with each burst, and one of more than a page a minute advances a page per poll.
 
 - Classic asks for HTML (`classic-timeline-more.js`) and puts the answer at the list's top, as
   OpenPNE 3's `timelineDifferenceLoad` did; the Link header names the next poll. A burst larger than

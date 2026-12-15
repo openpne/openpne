@@ -302,7 +302,6 @@ class TimelineController extends Controller
         $posts = $query->newer($this->viewer(), $after, RowsPage::MAX);
 
         // A burst's full pages carry in floor= where their first read began, so the first answer that is not full reads late commits again from there.
-        // Without one the next read never starts below this cursor, which a full gadget set at its oldest row.
         $open = $carried ?? $after->max($window);
         $next = $posts->count() < RowsPage::MAX
             ? ['after' => (string) $open]
