@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { DECISION_LIMIT_MS } from '@/lib/youtube';
 import { fakeVisibilityObserver, settle, visibility } from '@/lib/test-visibility';
 
 let width = 640;
@@ -147,6 +148,62 @@ test('a player closed before the browser answers is never built', async () => {
 
     expect(built).toHaveLength(1);
     expect(built[0]).toContain('/bbbbbbbbbbb?');
+});
+
+test('a player that moved, or a page hidden, since the browser looked opens without asking to autoplay', async () => {
+    visibility.movedBy = 600;
+    press(frame('aaaaaaaaaaa'));
+    await settle();
+    expect(document.querySelector('iframe')?.getAttribute('src')).not.toContain('autoplay');
+
+    visibility.movedBy = 0;
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    press(frame('bbbbbbbbbbb'));
+    await settle();
+    expect(document.querySelector('iframe')?.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/bbbbbbbbbbb?playsinline=1');
+});
+
+test('with no answer in time the player opens without asking to autoplay, and stops watching', async () => {
+    vi.useFakeTimers();
+    visibility.answers = false;
+    press(frame('aaaaaaaaaaa'));
+
+    vi.advanceTimersByTime(DECISION_LIMIT_MS - 1);
+    expect(document.querySelector('iframe')).toBeNull();
+    vi.advanceTimersByTime(1);
+    vi.useRealTimers();
+
+    expect(document.querySelector('iframe')?.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/aaaaaaaaaaa?playsinline=1');
+    expect(visibility.disconnects).toBe(1);
+});
+
+test('a player whose row went away before the browser answers is never built, and stops watching', async () => {
+    const built: string[] = [];
+    const append = Element.prototype.append;
+    vi.spyOn(Element.prototype, 'append').mockImplementation(function (this: Element, ...nodes) {
+        if (nodes[0] instanceof HTMLIFrameElement) {
+            built.push(nodes[0].getAttribute('src') ?? '');
+        }
+        append.apply(this, nodes);
+    });
+    const link = frame('aaaaaaaaaaa');
+    press(link);
+    link.parentElement!.remove();
+    await settle();
+
+    expect(built).toEqual([]);
+    expect(visibility.disconnects).toBe(1);
+});
+
+test('focus moved elsewhere while the browser decides stays there', async () => {
+    const field = document.createElement('textarea');
+    document.body.append(field);
+    press(frame('aaaaaaaaaaa'));
+    field.focus();
+    await settle();
+
+    expect(document.querySelector('iframe')).not.toBeNull();
+    expect(document.activeElement).toBe(field);
 });
 
 test('a start past a day is held to a day', async () => {

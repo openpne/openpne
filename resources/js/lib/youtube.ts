@@ -44,41 +44,101 @@ export function createPlayer(doc: Document, id: string, start: number | null, ti
 
 /** IntersectionObserver v2, which DOM typings do not carry yet. */
 type VisibilityInit = IntersectionObserverInit & { trackVisibility: boolean; delay: number };
+type VisibilityEntry = IntersectionObserverEntry & { isVisible?: boolean };
+
+export const DECISION_LIMIT_MS = 500;
+
+export type PlayerOpening = { player: HTMLIFrameElement | null; cancel: () => void };
 
 /**
- * Scrolls the player's reserved box into view, then resolves true only when the browser's IntersectionObserver v2
- * reports more than half of it intersecting with nothing drawn over it, and false where the browser cannot say:
- * YouTube's Required Minimum Functionality lets a player start on its own in no other case (docs/internals/link-cards.md, "YouTube videos").
+ * A pressed player autoplays only when `vouched` holds on the browser's answer, and every other end of the wait builds it without (docs/internals/link-cards.md, "YouTube videos").
+ * It takes focus unless the reader moved it elsewhere meanwhile; a rebuilt one only with `keepFocus`.
  */
-export function revealForAutoplay(box: HTMLElement): Promise<boolean> {
+export function openPlayer(box: HTMLElement, build: (autoplay: boolean) => HTMLIFrameElement | null, pressed: boolean, keepFocus: boolean): PlayerOpening {
+    const from = document.activeElement;
+    const opening: PlayerOpening = { player: null, cancel: () => {} };
+    let observer: IntersectionObserver | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let settled = false;
+
+    const settle = () => {
+        if (!settled) {
+            settled = true;
+            observer?.disconnect();
+            clearTimeout(timer);
+        }
+    };
+
+    const join = (autoplay: boolean) => {
+        if (settled) {
+            return;
+        }
+
+        settle();
+        const player = box.isConnected ? build(autoplay) : null;
+
+        if (player === null) {
+            return;
+        }
+
+        box.append(player);
+        opening.player = player;
+        const active = document.activeElement;
+
+        if (pressed ? active === from || active === null || active === document.body : keepFocus) {
+            player.focus({ preventScroll: true });
+        }
+    };
+
+    opening.cancel = () => {
+        settle();
+        opening.player?.remove();
+        opening.player = null;
+    };
+
+    if (!pressed) {
+        join(false);
+
+        return opening;
+    }
+
     box.scrollIntoView({ block: 'nearest', behavior: 'instant' });
 
     if (typeof IntersectionObserver === 'undefined' || typeof IntersectionObserverEntry === 'undefined' || !('isVisible' in IntersectionObserverEntry.prototype)) {
-        return Promise.resolve(false);
+        join(false);
+
+        return opening;
     }
 
-    const options: VisibilityInit = { threshold: 0.5, trackVisibility: true, delay: 100 };
-
-    return new Promise((resolve) => {
-        const observer = new IntersectionObserver(
-            (entries) => {
-                const entry = entries[entries.length - 1] as (IntersectionObserverEntry & { isVisible?: boolean }) | undefined;
-                observer.disconnect();
-                resolve(entry?.isVisible === true && shownShare(entry) > 0.5);
-            },
-            options,
-        );
+    try {
+        const options: VisibilityInit = { threshold: 0.5, trackVisibility: true, delay: 100 };
+        observer = new IntersectionObserver((entries) => join(vouched(box, entries[entries.length - 1] as VisibilityEntry | undefined)), options);
         observer.observe(box);
-    });
+        timer = setTimeout(() => join(false), DECISION_LIMIT_MS);
+    } catch {
+        join(false);
+    }
+
+    return opening;
 }
 
-// The observer clips to the layout viewport; a pinch-zoomed or keyboard-shortened screen is the visual one.
-function shownShare(entry: IntersectionObserverEntry): number {
-    const { width, height } = entry.boundingClientRect;
+// The entry is from the last rendering update, so it counts only while the box still sits where it was measured; the observer clips to the layout viewport, and a pinch-zoomed or keyboard-shortened screen is the visual one.
+function vouched(box: HTMLElement, entry: VisibilityEntry | undefined): boolean {
+    if (entry?.isVisible !== true || document.visibilityState !== 'visible') {
+        return false;
+    }
+
+    const now = box.getBoundingClientRect();
+    const then = entry.boundingClientRect;
+
+    if ([now.left - then.left, now.top - then.top, now.width - then.width, now.height - then.height].some((d) => Math.abs(d) >= 1)) {
+        return false;
+    }
+
     const shown = entry.intersectionRect;
     const view = window.visualViewport;
     const [left, top] = [Math.max(shown.left, view?.offsetLeft ?? -Infinity), Math.max(shown.top, view?.offsetTop ?? -Infinity)];
     const [right, bottom] = [Math.min(shown.right, view ? view.offsetLeft + view.width : Infinity), Math.min(shown.bottom, view ? view.offsetTop + view.height : Infinity)];
 
-    return width * height > 0 ? (Math.max(0, right - left) * Math.max(0, bottom - top)) / (width * height) : 0;
+    return then.width * then.height > 0 && (Math.max(0, right - left) * Math.max(0, bottom - top)) / (then.width * then.height) > 0.5;
 }

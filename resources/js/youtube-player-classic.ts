@@ -1,11 +1,12 @@
 import { isPlainClick } from '@/lib/link-target';
-import { createPlayer, isVideoId, MIN_PLAYER_WIDTH, revealForAutoplay, startSeconds } from '@/lib/youtube';
+import { createPlayer, isVideoId, MIN_PLAYER_WIDTH, openPlayer, type PlayerOpening, startSeconds } from '@/lib/youtube';
 
 /** One player open per page: pressing another frame puts the one before back to its link. */
-let open: { holder: HTMLElement; link: HTMLAnchorElement } | null = null;
+let open: { holder: HTMLElement; link: HTMLAnchorElement; opening: PlayerOpening } | null = null;
 
 function close(): void {
     if (open !== null) {
+        open.opening.cancel();
         open.holder.remove();
         open.link.style.display = '';
         open = null;
@@ -43,23 +44,12 @@ document.addEventListener('click', (event) => {
 
     close();
 
-    // The player's box takes its place before it is measured; the player joins only once autoplay is decided.
+    // The player's box takes its place before it is measured.
     const holder = document.createElement('div');
     holder.className = 'youtubeVideoPlayer';
     link.style.display = 'none';
     link.after(holder);
-    open = { holder, link };
     const start = startSeconds(link.dataset.youtubeStart);
     const title = link.dataset.youtubeTitle ?? '';
-
-    void revealForAutoplay(holder).then((autoplay) => {
-        // Closed, or replaced by another press, while the browser was deciding.
-        if (open?.holder !== holder) {
-            return;
-        }
-
-        const player = createPlayer(document, id, start, title, autoplay)!;
-        holder.append(player);
-        player.focus({ preventScroll: true });
-    });
+    open = { holder, link, opening: openPlayer(holder, (autoplay) => createPlayer(document, id, start, title, autoplay), true, false) };
 });

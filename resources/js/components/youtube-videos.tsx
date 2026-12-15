@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from '
 import { BodyLink } from '@/components/body-link';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { createPlayer, isVideoId, MIN_PLAYER_WIDTH, revealForAutoplay, thumbnailUrl } from '@/lib/youtube';
+import { createPlayer, isVideoId, MIN_PLAYER_WIDTH, openPlayer, thumbnailUrl } from '@/lib/youtube';
 
 export interface VideoData {
     id: string;
@@ -111,35 +111,26 @@ function Player({ video, title }: { video: VideoData; title: string }) {
 
         const first = pressed.current;
         pressed.current = false;
-        let player: HTMLIFrameElement | null = null;
-        let gone = false;
+        const opening = openPlayer(
+            element,
+            (autoplay) => {
+                const player = createPlayer(document, video.id, video.start, latestTitle.current, autoplay);
 
-        const mount = (autoplay: boolean) => {
-            player = gone ? null : createPlayer(document, video.id, video.start, latestTitle.current, autoplay);
+                if (player !== null) {
+                    player.className = 'block size-full border-0';
+                }
 
-            if (player === null) {
-                return;
-            }
+                frame.current = player;
 
-            player.className = 'block size-full border-0';
-            element.append(player);
-            frame.current = player;
-
-            if (first || hadFocus.current) {
-                player.focus({ preventScroll: true });
-            }
-        };
-
-        if (first) {
-            void revealForAutoplay(element).then(mount);
-        } else {
-            mount(false);
-        }
+                return player;
+            },
+            first,
+            hadFocus.current,
+        );
 
         return () => {
-            gone = true;
-            hadFocus.current = player !== null && document.activeElement === player;
-            (player as HTMLIFrameElement | null)?.remove();
+            hadFocus.current = opening.player !== null && document.activeElement === opening.player;
+            opening.cancel();
             frame.current = null;
         };
     }, [video.id, video.start]);

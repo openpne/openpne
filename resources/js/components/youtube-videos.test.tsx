@@ -153,6 +153,43 @@ test('a player closed before the browser answers is never built', async () => {
     expect(built[0]).toContain('/bbbbbbbbbbb?');
 });
 
+test('a player that moved since the browser looked opens without asking to autoplay', async () => {
+    visibility.movedBy = 600;
+    const { container } = render(<YoutubeVideos videos={[video('aaaaaaaaaaa')]} />);
+
+    fireEvent.click(screen.getByRole('button'));
+    await settle();
+
+    expect(container.querySelector('iframe')?.getAttribute('src')).not.toContain('autoplay');
+});
+
+test('a player unmounted before the browser answers stops watching and builds nothing', async () => {
+    visibility.answers = false;
+    const { container, unmount } = render(<YoutubeVideos videos={[video('aaaaaaaaaaa')]} />);
+
+    fireEvent.click(screen.getByRole('button'));
+    unmount();
+
+    expect(visibility.disconnects).toBe(1);
+    expect(container.querySelector('iframe')).toBeNull();
+});
+
+test('focus moved elsewhere while the browser decides stays there', async () => {
+    render(
+        <>
+            <textarea />
+            <YoutubeVideos videos={[video('aaaaaaaaaaa')]} />
+        </>,
+    );
+
+    fireEvent.click(screen.getByRole('button'));
+    screen.getByRole('textbox').focus();
+    await settle();
+
+    expect(document.querySelector('iframe')).not.toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('textbox'));
+});
+
 test('an id that fails the check draws nothing at all', () => {
     const { container } = render(<YoutubeVideos videos={[video('aaaaaaaaaa"'), video('../../x?a=b')]} />);
 

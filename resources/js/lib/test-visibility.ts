@@ -1,13 +1,16 @@
 import { vi } from 'vitest';
 
-/** What the fake IntersectionObserver v2 reports for the next target: `shown` is the share of its height inside the root. */
-export const visibility: { isVisible: boolean; shown: number; options: unknown; observedOnPage: boolean[] } = { isVisible: true, shown: 1, options: undefined, observedOnPage: [] };
+/** What the fake IntersectionObserver v2 reports for the next target: `shown` is the share of its height inside the root, `movedBy` how far the box has moved since. */
+export const visibility = { isVisible: true, shown: 1, movedBy: 0, answers: true, options: undefined as unknown, observedOnPage: [] as boolean[], disconnects: 0 };
 
 export function fakeVisibilityObserver(): void {
     visibility.isVisible = true;
     visibility.shown = 1;
     visibility.options = undefined;
     visibility.observedOnPage = [];
+    visibility.movedBy = 0;
+    visibility.answers = true;
+    visibility.disconnects = 0;
     vi.stubGlobal('IntersectionObserverEntry', class {
         get isVisible(): boolean {
             return visibility.isVisible;
@@ -25,13 +28,19 @@ export function fakeVisibilityObserver(): void {
 
             observe(target: Element) {
                 visibility.observedOnPage.push(target.isConnected);
-                const box = target.getBoundingClientRect();
+                const now = target.getBoundingClientRect();
+                const box = { ...now, top: now.top - visibility.movedBy, bottom: now.bottom - visibility.movedBy };
                 const shown = { left: box.left, right: box.right, top: box.top, bottom: box.top + box.height * visibility.shown };
                 const entry = { isVisible: visibility.isVisible, boundingClientRect: box, intersectionRect: shown };
-                queueMicrotask(() => this.callback([entry]));
+
+                if (visibility.answers) {
+                    queueMicrotask(() => this.callback([entry]));
+                }
             }
 
-            disconnect() {}
+            disconnect() {
+                visibility.disconnects++;
+            }
         },
     );
 }

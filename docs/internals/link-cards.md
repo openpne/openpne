@@ -313,11 +313,12 @@ player stays blank without same-origin, and YouTube's policies forbid disabling 
 not top navigation. The press also starts the video where the browser can vouch that it shows: the
 player's box takes the frame's place and is scrolled into view before the iframe exists, and the iframe
 carries `autoplay=1` and `autoplay` in `allow` only when IntersectionObserver v2 (`trackVisibility`) then
-reports the box unobscured with more than half of it inside the visual viewport. YouTube's Required
-Minimum Functionality lets a player start on its own in no other case, so a browser without v2 always
-gets the player that waits for its own button, as does a player rebuilt under an open frame. Whether a
-press that asked to autoplay starts playback is the browser's autoplay policy. The player is never smaller
-than 200 px wide, YouTube's minimum: a narrower frame is a link.
+reports the box unobscured with more than half of it inside the visual viewport, and the box still sits
+where it was measured on a page that is shown; an answer that does not come within 500 ms counts as
+no. YouTube's Required Minimum Functionality lets a player start on its own in no other case, so a
+browser without v2 always gets the player that waits for its own button, as does a player rebuilt under
+an open frame. Whether a press that asked to autoplay starts playback is the browser's autoplay policy.
+The player is never smaller than 200 px wide, YouTube's minimum: a narrower frame is a link.
 
 ## The setting
 
