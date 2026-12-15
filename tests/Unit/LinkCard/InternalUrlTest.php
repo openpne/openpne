@@ -201,6 +201,14 @@ class InternalUrlTest extends TestCase
         $this->assertNull($this->read('https://sns.example.com/diary/7')->groupId);
     }
 
+    public function test_a_query_past_max_input_vars_still_resolves(): void
+    {
+        $fields = implode('&', array_fill(0, (int) ini_get('max_input_vars') + 1, 'a'));
+
+        $this->assertSame(InternalCardTarget::Diary, $this->read("https://sns.example.com/diary/7?{$fields}")->target);
+        $this->assertSame(7, $this->read("https://sns.example.com/groups/3/talk?{$fields}&m=7")->recordId);
+    }
+
     public function test_a_query_on_another_kind_does_not_stop_it_resolving(): void
     {
         // normalize() keeps the query in full, so a link copied with tracking parameters is a

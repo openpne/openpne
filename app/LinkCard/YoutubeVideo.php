@@ -48,7 +48,7 @@ final readonly class YoutubeVideo
         $id = match (true) {
             $host === 'youtu.be' => substr($path, 1),
             ! in_array($host, self::HOSTS, true) => null,
-            $path === '/watch' => self::field($query, 'v'),
+            $path === '/watch' => QueryField::last($query, 'v'),
             default => self::pathId($path),
         };
 
@@ -56,7 +56,7 @@ final readonly class YoutubeVideo
             return null;
         }
 
-        return new self($id, self::start(self::field($query, 't') ?? self::field($query, 'start')), $url);
+        return new self($id, self::start(QueryField::last($query, 't') ?? QueryField::last($query, 'start')), $url);
     }
 
     /**
@@ -95,25 +95,6 @@ final readonly class YoutubeVideo
         }
 
         return null;
-    }
-
-    /**
-     * The last value of a plain `name=` field. Not parse_str: past max_input_vars it warns, and the
-     * warning would fail the page that renders the body.
-     */
-    private static function field(string $query, string $name): ?string
-    {
-        $value = null;
-
-        foreach (explode('&', $query) as $pair) {
-            [$key, $raw] = array_pad(explode('=', $pair, 2), 2, '');
-
-            if (urldecode($key) === $name) {
-                $value = urldecode($raw);
-            }
-        }
-
-        return $value;
     }
 
     /** `90`, `90s`, `1m30s`, `1h2m3s`; anything else plays from the start. */

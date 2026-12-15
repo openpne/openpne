@@ -1,0 +1,91 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\LinkCard;
+
+use App\Models\Diary;
+use App\Models\Group;
+use App\Models\GroupMember;
+use App\Models\GroupMessage;
+use App\Models\Member;
+use App\Support\Visibility;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
+use Tests\TestCase;
+
+/**
+ * Run on the sync queue, where a card job that throws fails the request that queued it.
+ */
+class LongQueryLinkTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Member $author;
+
+    private Member $reader;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['queue.default' => 'sync']);
+        Exceptions::fake();
+        $this->author = Member::factory()->create();
+        $this->reader = Member::factory()->create();
+    }
+
+    protected function tearDown(): void
+    {
+        Exceptions::assertNothingReported();
+        $this->assertSame(0, DB::table('failed_jobs')->count());
+
+        parent::tearDown();
+    }
+
+    /** A link to this site with one more query field than PHP's default max_input_vars. */
+    private function link(): string
+    {
+        $linked = Diary::factory()->for($this->reader)->create(['visibility' => Visibility::Members]);
+
+        return url("/diary/{$linked->id}").'?'.implode('&', array_fill(0, (int) ini_get('max_input_vars') + 1, 'a'));
+    }
+
+    public function test_a_diary_carrying_it_posts_and_opens(): void
+    {
+        $this->actingAs($this->author)
+            ->post('/diary/create', ['title' => 't', 'body' => 'see '.$this->link(), 'visibility' => '1'])
+            ->assertRedirect();
+
+        $diary = Diary::query()->where('member_id', $this->author->id)->sole();
+        $this->assertNotNull($diary->link_card_id);
+        $this->actingAs($this->reader)->get("/diary/{$diary->id}")->assertOk();
+    }
+
+    public function test_a_comment_carrying_it_leaves_someone_elses_diary_open(): void
+    {
+        $diary = Diary::factory()->for($this->author)->create(['visibility' => Visibility::Members, 'link_card_synced_at' => now()]);
+
+        $this->actingAs($this->reader)
+            ->post("/diary/{$diary->id}/comment/create", ['body' => 'see '.$this->link()])
+            ->assertRedirect();
+
+        $this->actingAs($this->author)->get("/diary/{$diary->id}")->assertOk();
+    }
+
+    public function test_a_talk_message_carrying_it_leaves_the_talk_open(): void
+    {
+        $group = Group::factory()->create();
+        foreach ([$this->author, $this->reader] as $member) {
+            GroupMember::factory()->create(['group_id' => $group->id, 'member_id' => $member->id]);
+        }
+
+        $this->actingAs($this->author)
+            ->postJson("/groups/{$group->id}/talk", ['body' => 'see '.$this->link()])
+            ->assertCreated();
+
+        $this->assertNotNull(GroupMessage::query()->where('group_id', $group->id)->sole()->link_card_id);
+        $this->actingAs($this->reader)->get("/groups/{$group->id}/talk")->assertOk();
+    }
+}
