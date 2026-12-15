@@ -151,6 +151,20 @@ test('a browser that does not anchor the scroll has the reader held by hand', as
     expect(scroll).toHaveBeenCalledWith(0, 200);
 });
 
+test('without scroll anchoring, a reader who can see the top of the list watches the rows arrive', async () => {
+    vi.spyOn(Object.getPrototypeOf(window.CSS) as { supports: () => boolean }, 'supports').mockReturnValue(false);
+    const [box] = run(gadget('/timeline/rows', [3, 2, 1]), more);
+    readingInto(box);
+    box.querySelector('#timeline-list')!.getBoundingClientRect = () => ({ top: 10, bottom: 310 }) as DOMRect;
+    const scroll = vi.fn();
+    vi.stubGlobal('scrollBy', scroll);
+    answers['/timeline/rows'] = () => page('/timeline/rows', [5, 4]);
+
+    await poll();
+
+    expect(scroll).not.toHaveBeenCalled();
+});
+
 test('an empty gadget takes the first posts and drops its empty line', async () => {
     const [box] = run(gadget('/timeline/member/2/rows', []), more);
     answers['/timeline/member/2/rows'] = () => page('/timeline/member/2/rows', [2, 1]);

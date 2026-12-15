@@ -221,8 +221,8 @@
                 return;
             }
 
-            // A browser without scroll anchoring has a reader scrolled into the list held by hand; one with
-            // it is left to it, as only it sees which column of a gadget page the reader is in.
+            // A browser without scroll anchoring has a reader scrolled into the list held by hand; one with it
+            // is left to it, since holding by hand as well would move the other column of a gadget page.
             var anchor = !anchors && list.getBoundingClientRect().top < 0 ? rowInView(list) : null;
             var top = anchor ? anchor.getBoundingClientRect().top : 0;
             var first = list.firstChild;
