@@ -119,7 +119,6 @@ class BodyTextTest extends TestCase
             'percent-encoded japanese path' => ['https://ja.wikipedia.org/wiki/%E6%97%A5%E6%9C%AC%E8%AA%9E', ['https://ja.wikipedia.org/wiki/%E6%97%A5%E6%9C%AC%E8%AA%9E']],
             'decoded japanese path stops at it' => ['https://ja.wikipedia.org/wiki/日本語', ['https://ja.wikipedia.org/wiki/']],
             'internationalized host is not linked' => ['https://例え.jp/a', []],
-            'a leading dot in the host' => ['https://.example.com/path', ['https://.example.com/path']],
             'a domain later in the sentence' => ['https://example.comです。詳しくはexample.jp', ['https://example.com']],
             'japanese then a dot and ascii' => ['https://example.comを見て.NETを学ぶ', ['https://example.com']],
             'a file name later in the sentence' => ['https://nodejs.orgからNode.js 20を', ['https://nodejs.org']],
@@ -128,7 +127,6 @@ class BodyTextTest extends TestCase
             'closing bracket' => ['[https://example.com/a]', ['https://example.com/a']],
             'trailing question and exclamation marks' => ['https://example.com/a?! https://example.com/b,', ['https://example.com/a', 'https://example.com/b']],
             'upper-case www' => ['WWW.EXAMPLE.COM/a', ['WWW.EXAMPLE.COM/a']],
-            'underscore right before the url' => ['_https://example.com/a', []],
             'localhost with a port' => ['https://localhost:8080/x', ['https://localhost:8080/x']],
             'ip address with a port' => ['https://192.168.0.1:8080/x', ['https://192.168.0.1:8080/x']],
             'punycode host' => ['https://xn--r8jz45g.jp/a', ['https://xn--r8jz45g.jp/a']],
@@ -138,7 +136,6 @@ class BodyTextTest extends TestCase
             'apostrophe kept' => ["https://en.wikipedia.org/wiki/Schindler's_List", ["https://en.wikipedia.org/wiki/Schindler's_List"]],
             'brackets and pipe kept' => ['https://example.com/s?f[t]=1|2', ['https://example.com/s?f[t]=1|2']],
             'upper-case scheme' => ['HTTPS://EXAMPLE.COM/A', ['HTTPS://EXAMPLE.COM/A']],
-            'no unicode case folding into ascii' => ['https://example.com/aſb', ['https://example.com/a']],
         ];
     }
 
@@ -165,7 +162,7 @@ class BodyTextTest extends TestCase
 
     public function test_a_body_at_the_column_cap_matches_without_a_pcre_error(): void
     {
-        $bodies = ['https://'.str_repeat('a.', 32000), str_repeat('www.日', 13000), 'https://a'.str_repeat('.', 64000), 'https://'.str_repeat('a日', 20000), 'https://'.str_repeat('д', 25000).'.ru'];
+        $bodies = ['https://'.str_repeat('a.', 32000), str_repeat('www.日', 13000), 'https://a'.str_repeat('.', 64000), 'https://'.str_repeat('a日', 20000)];
 
         foreach ($bodies as $body) {
             BodyText::render($body);

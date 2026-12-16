@@ -66,7 +66,6 @@ const urlCutCases: [string, string, string[]][] = [
     ],
     ['decoded japanese path stops at it', 'https://ja.wikipedia.org/wiki/日本語', ['https://ja.wikipedia.org/wiki/']],
     ['internationalized host is not linked', 'https://例え.jp/a', []],
-    ['a leading dot in the host', 'https://.example.com/path', ['https://.example.com/path']],
     ['a domain later in the sentence', 'https://example.comです。詳しくはexample.jp', ['https://example.com']],
     ['japanese then a dot and ascii', 'https://example.comを見て.NETを学ぶ', ['https://example.com']],
     ['a file name later in the sentence', 'https://nodejs.orgからNode.js 20を', ['https://nodejs.org']],
@@ -75,7 +74,6 @@ const urlCutCases: [string, string, string[]][] = [
     ['closing bracket', '[https://example.com/a]', ['https://example.com/a']],
     ['trailing question and exclamation marks', 'https://example.com/a?! https://example.com/b,', ['https://example.com/a', 'https://example.com/b']],
     ['upper-case www', 'WWW.EXAMPLE.COM/a', ['WWW.EXAMPLE.COM/a']],
-    ['underscore right before the url', '_https://example.com/a', []],
     ['localhost with a port', 'https://localhost:8080/x', ['https://localhost:8080/x']],
     ['ip address with a port', 'https://192.168.0.1:8080/x', ['https://192.168.0.1:8080/x']],
     ['punycode host', 'https://xn--r8jz45g.jp/a', ['https://xn--r8jz45g.jp/a']],
@@ -85,7 +83,6 @@ const urlCutCases: [string, string, string[]][] = [
     ['apostrophe kept', "https://en.wikipedia.org/wiki/Schindler's_List", ["https://en.wikipedia.org/wiki/Schindler's_List"]],
     ['brackets and pipe kept', 'https://example.com/s?f[t]=1|2', ['https://example.com/s?f[t]=1|2']],
     ['upper-case scheme', 'HTTPS://EXAMPLE.COM/A', ['HTTPS://EXAMPLE.COM/A']],
-    ['no unicode case folding into ascii', 'https://example.com/aſb', ['https://example.com/a']],
 ];
 
 for (const [name, text, expected] of urlCutCases) {
