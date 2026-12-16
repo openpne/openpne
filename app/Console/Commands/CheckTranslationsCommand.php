@@ -831,11 +831,11 @@ class CheckTranslationsCommand extends Command
         $jp = '[\x{3041}-\x{309F}\x{30A0}-\x{30FF}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}\x{3005}]';
         $ascii = '(?:[A-Za-z0-9]|%[A-Za-z_]+%|\}\})';
         $start = '(?:[A-Za-z0-9]|:[A-Za-z_]|%[A-Za-z_]+%|\{\{)';
-        preg_match_all("/{$jp}[ \x{00A0}]+(?={$start})|{$ascii}[ \x{00A0}]+(?={$jp})/u", $text, $matches, PREG_OFFSET_CAPTURE);
+        preg_match_all("/{$jp}[ \x{00A0}]+(?=({$start}))|{$ascii}[ \x{00A0}]+(?=({$jp}))/u", $text, $matches, PREG_SET_ORDER);
 
         $spots = [];
-        foreach ($matches[0] as [$match, $offset]) {
-            $spots[] = trim(substr($text, max(0, $offset - 3), strlen($match) + 6));
+        foreach ($matches as $match) {
+            $spots[] = $match[0].($match[2] ?? $match[1]);
         }
 
         return $spots;
