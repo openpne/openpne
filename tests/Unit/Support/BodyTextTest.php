@@ -98,18 +98,6 @@ class BodyTextTest extends TestCase
         $this->assertSame('', (string) BodyText::render(null));
     }
 
-    public function test_full_width_url_truncation_uses_display_width(): void
-    {
-        // Str::limit measures display width, so this 50-character URL with a full-width host (width 90)
-        // truncates where the TS linkify() mirror, measuring character count, deliberately does not.
-        $url = 'http://'.str_repeat('あ', 40).'.jp';
-
-        $html = (string) BodyText::render($url);
-
-        $this->assertStringContainsString('href="'.$url.'"', $html);
-        $this->assertStringContainsString('...<span class="sr-only" ', $html);
-    }
-
     /**
      * Shared with resources/js/lib/linkify.test.ts: keep both tables identical.
      *
@@ -130,16 +118,12 @@ class BodyTextTest extends TestCase
             'query and fragment' => ['https://example.com/a?q=1&b=2#frag', ['https://example.com/a?q=1&b=2#frag']],
             'percent-encoded japanese path' => ['https://ja.wikipedia.org/wiki/%E6%97%A5%E6%9C%AC%E8%AA%9E', ['https://ja.wikipedia.org/wiki/%E6%97%A5%E6%9C%AC%E8%AA%9E']],
             'decoded japanese path stops at it' => ['https://ja.wikipedia.org/wiki/日本語', ['https://ja.wikipedia.org/wiki/']],
-            'internationalized host' => ['https://例え.jp/a', ['https://例え.jp/a']],
-            'a label mixing ascii and japanese ends the host' => ['https://example.com東京.jp/path', ['https://example.com']],
-            'japanese after an internationalized host' => ['https://日本語.jpです', ['https://日本語.jp']],
-            'www with an internationalized host' => ['www.日本語.jp/a', ['www.日本語.jp/a']],
+            'internationalized host is not linked' => ['https://例え.jp/a', []],
+            'a leading dot in the host' => ['https://.example.com/path', ['https://.example.com/path']],
             'a domain later in the sentence' => ['https://example.comです。詳しくはexample.jp', ['https://example.com']],
             'japanese then a dot and ascii' => ['https://example.comを見て.NETを学ぶ', ['https://example.com']],
             'a file name later in the sentence' => ['https://nodejs.orgからNode.js 20を', ['https://nodejs.org']],
             'two www hosts joined by japanese' => ['www.a.jpとwww.b.jp', ['www.a.jp', 'www.b.jp']],
-            'internationalized label after ascii ones' => ['https://sub.日本語.jp/path', ['https://sub.日本語.jp/path']],
-            'latin letters outside ascii' => ['https://café.example/', ['https://café.example/']],
             'closing parenthesis' => ['(https://example.com/a)', ['https://example.com/a']],
             'closing bracket' => ['[https://example.com/a]', ['https://example.com/a']],
             'trailing question and exclamation marks' => ['https://example.com/a?! https://example.com/b,', ['https://example.com/a', 'https://example.com/b']],
@@ -174,25 +158,19 @@ class BodyTextTest extends TestCase
         $pattern = (new ReflectionClassConstant(BodyText::class, 'URL'))->getValue();
 
         $this->assertStringContainsString(
-            'const URL = /'.str_replace('\\p{Latin}', '\\p{sc=Latin}', substr($pattern, 1, -2)).'/gu;',
+            'const URL = /'.substr($pattern, 1, -1).'/g;',
             (string) file_get_contents(base_path('resources/js/lib/linkify.ts')),
         );
     }
 
     public function test_a_body_at_the_column_cap_matches_without_a_pcre_error(): void
     {
-        $bodies = ['https://'.str_repeat('a.', 32000), str_repeat('www.日', 13000), 'https://a'.str_repeat('.', 64000), 'https://'.str_repeat('a日', 20000)];
+        $bodies = ['https://'.str_repeat('a.', 32000), str_repeat('www.日', 13000), 'https://a'.str_repeat('.', 64000), 'https://'.str_repeat('a日', 20000), 'https://'.str_repeat('д', 25000).'.ru'];
 
         foreach ($bodies as $body) {
             BodyText::render($body);
             $this->assertSame(PREG_NO_ERROR, preg_last_error(), preg_last_error_msg());
         }
-    }
-
-    public function test_the_host_is_capped_at_127_labels_before_the_last(): void
-    {
-        $this->assertSame(['https://'.str_repeat('あ.', 127).'jp'], BodyText::urls('https://'.str_repeat('あ.', 127).'jp'));
-        $this->assertSame([], BodyText::urls('https://'.str_repeat('あ.', 128).'jp'));
     }
 
     public function test_an_apostrophe_or_tag_character_cannot_leave_the_href(): void
