@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Filament\Support\ScreenLink;
 use App\Services\SnsSettingService;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
@@ -56,6 +57,11 @@ class RegistrationSettings extends Page
     public function getTitle(): string|Htmlable
     {
         return __('Registration settings');
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [ScreenLink::to(InviteMembers::class)];
     }
 
     public function mount(): void

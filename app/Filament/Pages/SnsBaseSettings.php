@@ -70,6 +70,11 @@ class SnsBaseSettings extends Page
         return __('Basic SNS settings');
     }
 
+    public function getSubheading(): ?string
+    {
+        return __('The SNS name, title and administrator email address, and the surface mode: whether the site serves the Classic screens, the Modern screens or both.');
+    }
+
     public function mount(): void
     {
         $this->form->fill($this->currentValues());
