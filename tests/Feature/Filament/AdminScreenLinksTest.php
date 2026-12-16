@@ -112,4 +112,13 @@ class AdminScreenLinksTest extends TestCase
 
         $this->assertSame(1, substr_count($html, 'href="'.ThemeSettings::getUrl().'"'));
     }
+
+    public function test_the_home_and_notice_description_names_no_surface_on_a_modern_only_site(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ModernOnly->value);
+
+        Livewire::test(LandingPageSettings::class)
+            ->assertSee('ホームの上に出すお知らせ')
+            ->assertDontSee('モダン');
+    }
 }

@@ -74,7 +74,9 @@ class LandingPageSettings extends Page
 
     public function getSubheading(): ?string
     {
-        return __('What the Modern screens open as home and from the %community% list, and the notice at the top of the Modern home.');
+        return SurfaceResolver::classicAvailable()
+            ? __('What the Modern screens open as home and from the %community% list, and the notice at the top of the Modern home.')
+            : __('What opens as home and from the %community% list, and the notice at the top of the home.');
     }
 
     public function mount(): void

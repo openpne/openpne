@@ -1947,6 +1947,7 @@
     "What happened from :from to :to": ":from〜:toのできごと",
     "What happened on :date": ":dateのできごと",
     "What happened yesterday": "きのうのできごと",
+    "What opens as home and from the %community% list, and the notice at the top of the home.": "ホームに出すページ、%community%の一覧から開くページ、ホームの上に出すお知らせを設定します。",
     "What the Modern screens open as home and from the %community% list, and the notice at the top of the Modern home.": "モダンの画面で、ホームに出すページ、%community%の一覧から開くページ、ホームの上に出すお知らせを設定します。",
     "What you set here applies only to the Classic screens and does not reach phones: every phone visitor gets the Modern screens.": "ここで設定した内容はクラシック画面にだけ反映され、スマホには届きません（スマホからの閲覧は常にモダン）。",
     "What's new": "新着",
