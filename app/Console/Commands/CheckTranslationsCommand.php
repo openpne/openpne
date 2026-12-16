@@ -774,8 +774,7 @@ class CheckTranslationsCommand extends Command
     }
 
     /**
-     * `console` keeps its spaces, and so does each entry of the allowlist, which fails when one no
-     * longer names a spaced string (docs/internals/i18n.md, "Japanese wording").
+     * `console` and the allowlisted strings keep their spaces (docs/internals/i18n.md, "Japanese wording").
      *
      * @return int number of offending strings and stale allowlist entries
      */

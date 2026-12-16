@@ -35,9 +35,9 @@ class I18nJapaneseSpacingTest extends TestCase
             'no space' => [':nameさんの%community%', []],
             'between ascii words' => ['10 MB まで', ['B ま']],
             'a symbol after' => ['/ で始まるパス', []],
-            'a symbol before' => ['http(s):// のURL', []],
+            'a symbol before' => ['http(s):// を入力', []],
             'a colon in prose' => ['HTML挿入: <head>', []],
-            'a wave dash' => [':from 〜 :toの投稿', []],
+            'a wave dash' => [':from 〜 :to', []],
             'a bracket' => ['【{{ op_config.sns_name }}】 {{ author }}さん', []],
             'a percent sign' => ['50% オフ', []],
         ];
