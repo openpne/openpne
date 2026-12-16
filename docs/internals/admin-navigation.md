@@ -70,5 +70,9 @@ pins the order, so a new settings screen fails it until it is given a place.
 - **List pages carry no breadcrumbs** — at depth 1 the trail only self-links. The base
   [`ListPage`](../../app/Filament/Resources/Pages/ListPage.php) drops them; create, edit and view
   keep Filament's default trail.
+- **No global search in the top bar.** Filament's global search finds the record titles of a few
+  resources, never the settings screens, while a box above every page reads as searching the whole
+  panel. Each list keeps its own table search.
 
-[`AdminPageChromeTest`](../../tests/Feature/Filament/AdminPageChromeTest.php) enforces both.
+[`AdminPageChromeTest`](../../tests/Feature/Filament/AdminPageChromeTest.php) enforces the first two,
+[`AdminGlobalSearchTest`](../../tests/Feature/Filament/AdminGlobalSearchTest.php) the third.
