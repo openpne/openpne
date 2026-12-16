@@ -49,7 +49,10 @@ Those are the package's to place and label; the five groups keep their relative 
   group. A new sidebar entry is the second choice — a sidebar that grows a row per feature stops
   being scannable, and the cost lands on every operator, not just the one using the new feature.
 - **One home per screen.** A screen appears in the sidebar exactly once. Other ways to reach it are
-  links inside the pages that need them, never a second entry.
+  links inside the pages that need them, never a second entry. Such a link is a header or hint
+  action built by [`ScreenLink`](../../app/Filament/Support/ScreenLink.php), which names the screen
+  as the sidebar does and hides the link while the screen does not open (a registration mode
+  without invites, a surface mode that hides it).
 
 ## Settings order
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Pages;
 
 use App\Filament\Concerns\HiddenWhenClassicOnly;
+use App\Filament\Support\ScreenLink;
 use App\Services\SnsSettingService;
 use App\Support\ModernGroupList;
 use App\Support\ModernHome;
@@ -64,6 +65,16 @@ class LandingPageSettings extends Page
     public function getTitle(): string|Htmlable
     {
         return __('Home & notice settings');
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [ScreenLink::to(LoginScreenSettings::class)];
+    }
+
+    public function getSubheading(): ?string
+    {
+        return __('What the Modern screens open as home and from the %community% list, and the notice at the top of the Modern home.');
     }
 
     public function mount(): void

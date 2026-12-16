@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Filament\Support\ScreenLink;
 use App\Services\SnsSettingService;
 use App\Support\Feature;
 use App\Support\SnsSettingKey;
@@ -56,6 +57,11 @@ class FeatureSettings extends Page
     public function getTitle(): string|Htmlable
     {
         return __('Feature settings');
+    }
+
+    public function getSubheading(): ?string
+    {
+        return __('Switch each feature of the site on or off. A feature\'s own options are on its settings page.');
     }
 
     public function mount(): void
@@ -148,6 +154,10 @@ class FeatureSettings extends Page
             $toggle = Toggle::make($feature->settingKey()->value)
                 ->label($feature->label());
 
+            if (($screen = self::settingsScreen($feature)) !== null) {
+                $toggle->hintAction(ScreenLink::to($screen));
+            }
+
             if (isset($parents[$feature->value])) {
                 $toggle->live();
             }
@@ -171,5 +181,16 @@ class FeatureSettings extends Page
         return Section::make()
             ->description(__('A switched-off feature answers 404 and disappears from navigation and feeds. Nothing is deleted: switching it back on restores the feature as it was.'))
             ->schema($fields);
+    }
+
+    /** @return class-string|null */
+    private static function settingsScreen(Feature $feature): ?string
+    {
+        return match ($feature) {
+            Feature::Diary => DiarySettings::class,
+            Feature::Timeline => TimelineSettings::class,
+            Feature::Group => GroupSettings::class,
+            default => null,
+        };
     }
 }

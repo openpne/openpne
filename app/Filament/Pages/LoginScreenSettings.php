@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Pages;
 
 use App\Filament\Concerns\HiddenWhenClassicOnly;
+use App\Filament\Support\ScreenLink;
 use App\Services\SnsSettingService;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
@@ -62,6 +63,11 @@ class LoginScreenSettings extends Page
     public function getTitle(): string|Htmlable
     {
         return __('Login page settings');
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [ScreenLink::to(LandingPageSettings::class)];
     }
 
     public function mount(): void
