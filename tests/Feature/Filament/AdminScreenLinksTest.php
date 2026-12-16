@@ -53,7 +53,6 @@ class AdminScreenLinksTest extends TestCase
         return $sites;
     }
 
-    /** Every link opens on the site the test sets up, and a screen the site hides is never linked to. */
     #[DataProvider('sites')]
     public function test_each_screen_links_only_to_screens_that_open(SurfaceMode $surface, RegistrationMode $registration): void
     {

@@ -11,8 +11,6 @@ use Filament\Resources\Resource;
 final class ScreenLink
 {
     /**
-     * A link to another admin screen under its sidebar name and icon, shown only while that screen opens.
-     *
      * @param  class-string<Page>|class-string<\Filament\Resources\Resource>  $screen
      */
     public static function to(string $screen): Action

@@ -72,7 +72,7 @@ class SnsBaseSettings extends Page
 
     public function getSubheading(): ?string
     {
-        return __('The SNS name, title and administrator email address, and the surface mode: which of the Classic and Modern screens the site serves.');
+        return __('The SNS name, title and administrator email address, and the surface mode: whether the site serves the Classic screens, the Modern screens or both.');
     }
 
     public function mount(): void

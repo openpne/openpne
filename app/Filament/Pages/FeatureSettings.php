@@ -61,7 +61,7 @@ class FeatureSettings extends Page
 
     public function getSubheading(): ?string
     {
-        return __('Switch each feature of the site on or off. A feature\'s own options are on its settings page.');
+        return __('Switch each feature of the site on or off. A feature with a settings page of its own links to it from its switch.');
     }
 
     public function mount(): void
