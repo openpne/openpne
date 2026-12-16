@@ -151,7 +151,7 @@ class MailTemplateUpgradeSqlTest extends UpgradeSqlTestCase
         $rendered = app(MailTemplateService::class)->render(
             MailTemplate::FriendAccepted, 'ja', ['member' => ['name' => 'Bob']],
         );
-        $this->assertStringStartsWith('Bob さんがあなたの', $rendered->subject);
+        $this->assertStringStartsWith('Bobさんがあなたの', $rendered->subject);
     }
 
     public function test_an_empty_title_migrates_as_no_subject_override(): void
@@ -170,7 +170,7 @@ class MailTemplateUpgradeSqlTest extends UpgradeSqlTestCase
         $rendered = app(MailTemplateService::class)->render(
             MailTemplate::FriendAccepted, 'ja', ['member' => ['name' => 'Bob']],
         );
-        $this->assertStringStartsWith('Bob さんがあなたの', $rendered->subject);
+        $this->assertStringStartsWith('Bobさんがあなたの', $rendered->subject);
         $this->assertStringContainsString('Bobさんとフレンドになりました。', $rendered->body);
     }
 

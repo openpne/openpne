@@ -70,7 +70,7 @@ class MailTemplateSettingsTest extends TestCase
         $rendered = app(MailTemplateService::class)->render(
             MailTemplate::FriendAccepted, 'ja', ['member' => ['name' => 'Bob']],
         );
-        $this->assertStringStartsWith('Bob さんがあなたの', $rendered->subject);
+        $this->assertStringStartsWith('Bobさんがあなたの', $rendered->subject);
         $this->assertStringContainsString('カスタム本文 Bob', $rendered->body);
     }
 

@@ -108,7 +108,7 @@ class WebPushNudgeTest extends TestCase
         $this->notifyOfMessage($japanese, $sender);
         $this->notifyOfMessage($english, $sender);
 
-        $this->assertSame('Kaoru さんからメッセージが届きました。', $this->pushesTo('https://push.example.com/ja')[0]['title']);
+        $this->assertSame('Kaoruさんからメッセージが届きました。', $this->pushesTo('https://push.example.com/ja')[0]['title']);
         $this->assertSame('Kaoru sent you a message.', $this->pushesTo('https://push.example.com/en')[0]['title']);
     }
 

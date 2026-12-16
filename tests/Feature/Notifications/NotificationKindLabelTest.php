@@ -84,6 +84,6 @@ class NotificationKindLabelTest extends TestCase
     {
         $this->app->setLocale('ja');
 
-        $this->assertSame('Alice さんからフレンド申請が届いています。', NotificationKindLabel::for('friend_requested', null, 'Alice'));
+        $this->assertSame('Aliceさんからフレンド申請が届いています。', NotificationKindLabel::for('friend_requested', null, 'Alice'));
     }
 }
