@@ -74,14 +74,14 @@ class ClassicPagerComponentTest extends TestCase
         $this->assertStringContainsString('href="/friend/list?received_page=3"', $rendered);
     }
 
-    public function test_the_japanese_wording(): void
+    public function test_the_japanese_wording_matches_openpne_3(): void
     {
         $this->app->setLocale('ja');
 
         $rendered = $this->render($this->pager(total: 12, page: 2));
 
         $this->assertStringContainsString('>前を表示</a>', $rendered);
-        $this->assertStringContainsString('<p class="number">12件中6～10件目を表示</p>', $rendered);
+        $this->assertStringContainsString('<p class="number">12件中 6～10件目を表示</p>', $rendered);
         $this->assertStringContainsString('>次を表示</a>', $rendered);
     }
 

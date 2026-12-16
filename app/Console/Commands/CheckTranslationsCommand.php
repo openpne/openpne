@@ -80,6 +80,8 @@ class CheckTranslationsCommand extends Command
      */
     private const TERM_LITERAL_ALLOWLIST_FILE = 'lang/.i18n-term-literal-allowlist.json';
 
+    private const SPACING_ALLOWLIST_FILE = 'lang/.i18n-ja-spacing-allowlist.json';
+
     /**
      * Files that mention `__('...')` / `t('...')` without intending a real reference, skipped when
      * extracting.
@@ -772,15 +774,15 @@ class CheckTranslationsCommand extends Command
     }
 
     /**
-     * `console` keeps its spaces (docs/internals/i18n.md, "Japanese wording").
+     * `console` and the allowlisted strings keep their spaces (docs/internals/i18n.md, "Japanese wording").
      *
-     * @return int number of offending strings
+     * @return int number of offending strings and stale allowlist entries
      */
     private function reportJapaneseSpacing(string $base): int
     {
         $sources = [];
         foreach ($this->loadJsonDictionary("{$base}/lang/ja.json") as $key => $value) {
-            $sources[] = [(string) $value, 'lang/ja.json value of '.json_encode((string) $key, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)];
+            $sources["lang/ja.json {$key}"] = (string) $value;
         }
         foreach (glob("{$base}/lang/ja/*.php") ?: [] as $file) {
             $group = pathinfo($file, PATHINFO_FILENAME);
@@ -790,36 +792,66 @@ class CheckTranslationsCommand extends Command
             $arr = require $file;
             foreach (is_array($arr) ? Arr::dot($arr) : [] as $key => $value) {
                 if (is_string($value)) {
-                    $sources[] = [$value, "lang/ja/{$group}.php {$key}"];
+                    $sources["lang/ja/{$group}.php {$key}"] = $value;
                 }
             }
         }
         foreach (MailTemplateDefaults::all() as $key => $locales) {
             foreach (['subject', 'body'] as $part) {
                 if ($locales['ja'][$part] !== null) {
-                    $sources[] = [$locales['ja'][$part], "mail template {$key} ({$part})"];
+                    $sources["mail template {$key} {$part}"] = $locales['ja'][$part];
                 }
             }
         }
 
+        $allow = $this->loadSpacingAllowlist($base);
         $violations = [];
-        foreach ($sources as [$text, $origin]) {
+        foreach ($sources as $id => $text) {
             $spots = self::japaneseSpacingViolations($text);
-            if ($spots !== []) {
-                $violations[] = [$text, $origin, $spots];
+            if ($spots !== [] && ! isset($allow[$id])) {
+                $violations[] = [$text, $id, $spots];
+            }
+        }
+        $stale = self::staleSpacingAllowlistEntries($sources, array_keys($allow));
+
+        if ($violations !== []) {
+            $this->error(sprintf('Spaces between Japanese and ASCII letters, digits or a placeholder in ja wording (%d) — remove them, or list a string that reads better spaced in %s (docs/internals/i18n.md, "Japanese wording"):', count($violations), self::SPACING_ALLOWLIST_FILE));
+            foreach ($violations as [$text, $id, $spots]) {
+                $this->line(sprintf('  - %s  [%s]  ← %s', json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), implode(', ', $spots), $id));
+            }
+        }
+        if ($stale !== []) {
+            $this->error(sprintf('Entries in %s that name no string or a string with no such space (%d) — remove them:', self::SPACING_ALLOWLIST_FILE, count($stale)));
+            foreach ($stale as $id) {
+                $this->line("  - {$id}");
             }
         }
 
-        if ($violations === []) {
-            return 0;
-        }
+        return count($violations) + count($stale);
+    }
 
-        $this->error(sprintf('Spaces between Japanese and ASCII letters, digits or a placeholder in ja wording (%d) — remove them (docs/internals/i18n.md, "Japanese wording"):', count($violations)));
-        foreach ($violations as [$text, $origin, $spots]) {
-            $this->line(sprintf('  - %s  [%s]  ← %s', json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), implode(', ', $spots), $origin));
-        }
+    /**
+     * @return array<string, true>
+     */
+    private function loadSpacingAllowlist(string $base): array
+    {
+        $path = "{$base}/".self::SPACING_ALLOWLIST_FILE;
+        $data = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
 
-        return count($violations);
+        return array_fill_keys(array_map('strval', (array) (is_array($data) ? ($data['allow'] ?? []) : [])), true);
+    }
+
+    /**
+     * @param  array<string, string>  $sources  id => ja text
+     * @param  list<string>  $allow
+     * @return list<string> the allowlisted ids that name no source or a source with no such space
+     */
+    public static function staleSpacingAllowlistEntries(array $sources, array $allow): array
+    {
+        return array_values(array_filter(
+            $allow,
+            static fn (string $id): bool => ! isset($sources[$id]) || self::japaneseSpacingViolations($sources[$id]) === [],
+        ));
     }
 
     /**
