@@ -13,12 +13,11 @@ use Illuminate\Support\Str;
 final class BodyText
 {
     /**
-     * A bare http(s) or www-prefixed URL of printable ASCII other than quote and angle brackets, not ending
-     * in trailing punctuation and not preceded by an ASCII word character.
-     * Without u or i flags every class stays ASCII, so a URL stops at non-ASCII text as in OpenPNE 3;
-     * linkify.ts runs the same source.
+     * A host label before the last is Latin or non-Latin, never both, so Japanese glued to an ASCII host or
+     * path ends the URL; at most 127 such labels (DNS's limit) keeps the PCRE JIT stack bounded on any body.
+     * The u flag without i keeps the ASCII ranges ASCII; linkify.ts runs the same source with \p{sc=Latin}.
      */
-    private const URL = '%((?<![A-Za-z0-9_])(?:[Hh][Tt][Tt][Pp][Ss]?:\/\/|[Ww]{3}\.)[!#-;=?-~]+[#-(*+\-/-9=@-[\\\\^-~])%';
+    private const URL = '%((?<![A-Za-z0-9_])(?:[Hh][Tt][Tt][Pp][Ss]?:\/\/|[Ww]{3}\.)(?:(?:[0-9_\-\p{Latin}]+|(?:(?![0-9\p{Latin}])[\p{L}\p{M}\p{N}])+)\.){0,127}[!#-\-/-;=?-~][!#-;=?-~]*[#-(*+\-/-9=@-[\\\\^-~])%u';
 
     /** OpenPNE 3 truncates the visible link text (op_auto_link_text truncate_len). */
     private const VISIBLE_URL_LIMIT = 57;

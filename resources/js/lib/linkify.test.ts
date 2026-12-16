@@ -47,6 +47,15 @@ test('null and undefined render an empty text segment', () => {
     assert.deepEqual(linkify(undefined), [{ type: 'text', value: '' }]);
 });
 
+test('full-width url truncation is char-based (intentional divergence from PHP mb_strwidth)', () => {
+    // 50 code units (< 57) so nothing truncates here, where BodyText's display-width measure (90) would.
+    const url = `http://${'あ'.repeat(40)}.jp`;
+    const seg = linkify(url).find((s) => s.type === 'url');
+    assert.ok(seg);
+    assert.equal(seg.type === 'url' && seg.visible, url);
+    assert.ok(seg.type === 'url' && !seg.visible.endsWith('...'));
+});
+
 // Shared with BodyTextTest::urlCutCases(): keep both tables identical.
 const urlCutCases: [string, string, string[]][] = [
     ['hiragana after the url', 'https://youtu.be/dQw4w9WgXcQです', ['https://youtu.be/dQw4w9WgXcQ']],
@@ -65,7 +74,23 @@ const urlCutCases: [string, string, string[]][] = [
         ['https://ja.wikipedia.org/wiki/%E6%97%A5%E6%9C%AC%E8%AA%9E'],
     ],
     ['decoded japanese path stops at it', 'https://ja.wikipedia.org/wiki/日本語', ['https://ja.wikipedia.org/wiki/']],
-    ['internationalized host is not linked', 'https://例え.jp/a', []],
+    ['internationalized host', 'https://例え.jp/a', ['https://例え.jp/a']],
+    ['a label mixing ascii and japanese ends the host', 'https://example.com東京.jp/path', ['https://example.com']],
+    ['japanese after an internationalized host', 'https://日本語.jpです', ['https://日本語.jp']],
+    ['www with an internationalized host', 'www.日本語.jp/a', ['www.日本語.jp/a']],
+    ['a domain later in the sentence', 'https://example.comです。詳しくはexample.jp', ['https://example.com']],
+    ['japanese then a dot and ascii', 'https://example.comを見て.NETを学ぶ', ['https://example.com']],
+    ['a file name later in the sentence', 'https://nodejs.orgからNode.js 20を', ['https://nodejs.org']],
+    ['two www hosts joined by japanese', 'www.a.jpとwww.b.jp', ['www.a.jp', 'www.b.jp']],
+    ['internationalized label after ascii ones', 'https://sub.日本語.jp/path', ['https://sub.日本語.jp/path']],
+    ['latin letters outside ascii', 'https://café.example/', ['https://café.example/']],
+    ['closing parenthesis', '(https://example.com/a)', ['https://example.com/a']],
+    ['closing bracket', '[https://example.com/a]', ['https://example.com/a']],
+    ['trailing question and exclamation marks', 'https://example.com/a?! https://example.com/b,', ['https://example.com/a', 'https://example.com/b']],
+    ['upper-case www', 'WWW.EXAMPLE.COM/a', ['WWW.EXAMPLE.COM/a']],
+    ['underscore right before the url', '_https://example.com/a', []],
+    ['localhost with a port', 'https://localhost:8080/x', ['https://localhost:8080/x']],
+    ['ip address with a port', 'https://192.168.0.1:8080/x', ['https://192.168.0.1:8080/x']],
     ['punycode host', 'https://xn--r8jz45g.jp/a', ['https://xn--r8jz45g.jp/a']],
     ['www with japanese after', 'www.example.comです', ['www.example.com']],
     ['trailing ascii punctuation', 'https://example.com/a.', ['https://example.com/a']],
@@ -81,7 +106,7 @@ for (const [name, text, expected] of urlCutCases) {
         const hrefs = linkify(text).flatMap((s) => (s.type === 'url' ? [s.href] : []));
         assert.deepEqual(
             hrefs,
-            expected.map((url) => (url.startsWith('www.') ? `http://${url}` : url)),
+            expected.map((url) => (url.toLowerCase().startsWith('www.') ? `http://${url}` : url)),
         );
         assert.equal(linkify(text).map((s) => (s.type === 'url' ? s.visible : s.value)).join(''), text);
     });

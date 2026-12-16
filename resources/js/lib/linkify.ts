@@ -5,8 +5,8 @@
  */
 export type Segment = { type: 'text'; value: string } | { type: 'url'; href: string; visible: string };
 
-/** BodyText::URL, same source; no u or i flag, so every class stays ASCII. */
-const URL = /((?<![A-Za-z0-9_])(?:[Hh][Tt][Tt][Pp][Ss]?:\/\/|[Ww]{3}\.)[!#-;=?-~]+[#-(*+\-/-9=@-[\\^-~])/g;
+/** BodyText::URL, same source and flags; `\p{sc=Latin}` here is `\p{Latin}` there. */
+const URL = /((?<![A-Za-z0-9_])(?:[Hh][Tt][Tt][Pp][Ss]?:\/\/|[Ww]{3}\.)(?:(?:[0-9_\-\p{sc=Latin}]+|(?:(?![0-9\p{sc=Latin}])[\p{L}\p{M}\p{N}])+)\.){0,127}[!#-\-/-;=?-~][!#-;=?-~]*[#-(*+\-/-9=@-[\\^-~])/gu;
 
 /** BodyText::VISIBLE_URL_LIMIT. */
 const VISIBLE_URL_LIMIT = 57;
@@ -22,6 +22,8 @@ export function linkify(text: string | null | undefined): Segment[] {
             }
 
             const href = part.toLowerCase().startsWith('www.') ? `http://${part}` : part;
+            // BodyText truncates on display width (`Str::limit`), which agrees with a char count for
+            // ASCII URLs; full-width hosts are an intentional divergence.
             const visible = part.length > VISIBLE_URL_LIMIT ? `${part.slice(0, VISIBLE_URL_LIMIT)}...` : part;
 
             return { type: 'url', href, visible };
