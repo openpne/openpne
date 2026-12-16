@@ -42,4 +42,17 @@ class I18nJapaneseSpacingTest extends TestCase
             'a percent sign' => ['50% オフ', []],
         ];
     }
+
+    public function test_an_allowlist_entry_that_names_no_spaced_string_is_stale(): void
+    {
+        $sources = [
+            'lang/ja.json Kept' => '色は #2563eb のような',
+            'lang/ja.json Joined' => 'URLをコピー',
+        ];
+
+        $this->assertSame(
+            ['lang/ja.json Joined', 'lang/ja.json Gone'],
+            Cmd::staleSpacingAllowlistEntries($sources, ['lang/ja.json Kept', 'lang/ja.json Joined', 'lang/ja.json Gone']),
+        );
+    }
 }
