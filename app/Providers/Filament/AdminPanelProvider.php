@@ -104,7 +104,7 @@ class AdminPanelProvider extends PanelProvider
                 SetLocale::class,
             ])
             ->renderHook(
-                PanelsRenderHook::GLOBAL_SEARCH_AFTER,
+                PanelsRenderHook::USER_MENU_BEFORE,
                 fn (): View => view('filament.locale-switcher'),
             )
             // Shared client-side image lightbox; thumbnails dispatch `open-image-lightbox` to it.

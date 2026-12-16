@@ -12,7 +12,7 @@ class AdminGlobalSearchTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** Without a rendered snapshot the browser holds nothing to send a search to. */
+    /** Without a rendered snapshot the browser holds nothing to send a search to; the locale switch, once beside the box, must stay. */
     public function test_the_panel_renders_no_global_search(): void
     {
         $this->actingAsAdmin();
@@ -20,7 +20,8 @@ class AdminGlobalSearchTest extends TestCase
         $this->get('/admin')
             ->assertOk()
             ->assertDontSee('fi-global-search', false)
-            ->assertDontSee('Livewire\\\\GlobalSearch', false);
+            ->assertDontSee('Livewire\\\\GlobalSearch', false)
+            ->assertSee('op-locale-switch', false);
 
         Filament::setCurrentPanel('admin');
         $this->assertFalse(Filament::isGlobalSearchEnabled());
