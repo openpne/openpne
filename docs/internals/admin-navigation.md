@@ -17,7 +17,7 @@ The admin sidebar is the way back to the site, the Dashboard and five groups, re
 
 - **Members / Content** entries are plain entity nouns — what the screen lists (`Diaries`,
   `Files`). Term-configurable nouns go through `%term%` placeholders (see [i18n](i18n.md)).
-- **Settings** entries read `<Subject> settings` (`Branding settings`, `%Diary% settings`; ending in
+- **Settings** entries read `<Subject> settings` (`Logo & color settings`, `%Diary% settings`; ending in
   `設定` in Japanese), so an entry says what it configures without needing its group for context.
 - **No two entries may render the same label**, in either locale. This follows from the two rules
   above rather than standing on its own: one subject named twice means two screens claim one job.
@@ -50,6 +50,18 @@ Those are the package's to place and label; the five groups keep their relative 
   being scannable, and the cost lands on every operator, not just the one using the new feature.
 - **One home per screen.** A screen appears in the sidebar exactly once. Other ways to reach it are
   links inside the pages that need them, never a second entry.
+
+## Settings order
+
+The Settings group runs from the site as a whole to single features: the site itself, who joins and
+what members show, the texts and words it speaks in, how it looks and opens, then the feature
+switches and each feature's own settings.
+[`AdminNavigationConventionsTest`](../../tests/Feature/Filament/AdminNavigationConventionsTest.php)
+pins the order, so a new settings screen fails it until it is given a place.
+
+- **Place a new entry beside the entries it relates to**, not at the end because the end is free.
+- **Move or rename an existing entry only for a concrete gain to operators.** Every move costs each
+  operator who learned where the entry was.
 
 ## Page chrome
 

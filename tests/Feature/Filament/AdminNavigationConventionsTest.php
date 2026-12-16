@@ -4,6 +4,24 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
+use App\Filament\Pages\AiSettings;
+use App\Filament\Pages\BrandingSettings;
+use App\Filament\Pages\DiarySettings;
+use App\Filament\Pages\FeatureSettings;
+use App\Filament\Pages\GroupSettings;
+use App\Filament\Pages\ImageSettings;
+use App\Filament\Pages\LandingPageSettings;
+use App\Filament\Pages\LinkCardSettings;
+use App\Filament\Pages\LoginScreenSettings;
+use App\Filament\Pages\MailTemplateSettings;
+use App\Filament\Pages\MemberPrivacySettings;
+use App\Filament\Pages\RegistrationSettings;
+use App\Filament\Pages\SitePolicySettings;
+use App\Filament\Pages\SnsBaseSettings;
+use App\Filament\Pages\TermSettings;
+use App\Filament\Pages\TimelineSettings;
+use App\Filament\Resources\GroupCategories\GroupCategoryResource;
+use App\Filament\Resources\Profiles\ProfileResource;
 use Filament\Facades\Filament;
 use Filament\Pages\Dashboard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -153,5 +171,38 @@ class AdminNavigationConventionsTest extends TestCase
                 );
             }
         }
+    }
+
+    /** A new settings screen fails here until it is given its place in this list (docs/internals/admin-navigation.md, "Settings order"). */
+    public function test_settings_group_keeps_its_order(): void
+    {
+        $settings = __('Settings');
+
+        $screens = array_values(array_filter(
+            $this->navigableScreens(),
+            fn (string $screen): bool => $screen::getNavigationGroup() === $settings,
+        ));
+        usort($screens, fn (string $a, string $b): int => $a::getNavigationSort() <=> $b::getNavigationSort());
+
+        $this->assertSame([
+            SnsBaseSettings::class,
+            RegistrationSettings::class,
+            MemberPrivacySettings::class,
+            ProfileResource::class,
+            SitePolicySettings::class,
+            MailTemplateSettings::class,
+            TermSettings::class,
+            BrandingSettings::class,
+            LoginScreenSettings::class,
+            LandingPageSettings::class,
+            FeatureSettings::class,
+            TimelineSettings::class,
+            DiarySettings::class,
+            GroupSettings::class,
+            GroupCategoryResource::class,
+            ImageSettings::class,
+            LinkCardSettings::class,
+            AiSettings::class,
+        ], $screens);
     }
 }

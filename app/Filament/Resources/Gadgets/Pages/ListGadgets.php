@@ -18,7 +18,7 @@ class ListGadgets extends ListPage
 
     protected function phoneSurfaceNote(): string
     {
-        return __('Gadgets appear only on the Classic screens: every phone visitor gets the Modern screens. The Modern home shows its own notice and the Modern login screen its own message, edited under Settings > Landing page settings and Settings > Login page settings.');
+        return __('Gadgets appear only on the Classic screens: every phone visitor gets the Modern screens. The Modern home shows its own notice and the Modern login screen its own message, edited under Settings > Home & notice settings and Settings > Login page settings.');
     }
 
     protected function getHeaderActions(): array

@@ -32,7 +32,7 @@ use Illuminate\Support\Facades\DB;
  */
 class SitePolicySettings extends Page
 {
-    protected static ?int $navigationSort = 13;
+    protected static ?int $navigationSort = 5;
 
     /**
      * @var array<string, mixed>|null

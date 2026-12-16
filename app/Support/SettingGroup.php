@@ -7,14 +7,14 @@ namespace App\Support;
 /**
  * Which admin page a SnsSettingKey belongs to. Pages render only their own group
  * (SnsSettingKey::inGroup), so adding an Auth-group key never leaks it into the
- * identity "base settings" page.
+ * "Basic SNS settings" page.
  */
 enum SettingGroup
 {
-    /** Identity / display settings edited on the "Base settings" page. */
+    /** Identity / display settings edited on the "Basic SNS settings" page. */
     case Base;
 
-    /** How the install serves the Classic/Modern surfaces (App\Support\SurfaceMode); switched on the "Base settings" page apart from its form, and by openpne:surface-mode. */
+    /** How the install serves the Classic/Modern surfaces (App\Support\SurfaceMode); switched on the "Basic SNS settings" page apart from its form, and by openpne:surface-mode. */
     case Surface;
 
     /** Registration / authentication settings (added with the auth settings page). */
@@ -44,7 +44,7 @@ enum SettingGroup
     /** Whether members may create AI accounts, and how many each may own. */
     case Ai;
 
-    /** Per-site branding (brand color, logo mark, favicon), edited on the branding page. */
+    /** Per-site branding (brand color, logo mark, favicon), edited on the "Logo & color settings" page. */
     case Branding;
 
     /** The administrator-authored message shown on the login screen, edited on the login screen page. */
