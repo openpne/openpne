@@ -62,12 +62,17 @@ class SnsBaseSettings extends Page
 
     public static function getNavigationLabel(): string
     {
-        return __('Base settings');
+        return __('Basic SNS settings');
     }
 
     public function getTitle(): string|Htmlable
     {
-        return __('Base settings');
+        return __('Basic SNS settings');
+    }
+
+    public function getSubheading(): ?string
+    {
+        return __('The SNS name, title and administrator email address, and the surface mode: whether the site serves the Classic screens, the Modern screens or both.');
     }
 
     public function mount(): void
@@ -87,7 +92,7 @@ class SnsBaseSettings extends Page
         return $schema->components([$this->getFormContentComponent(), $this->surfaceModeSection()]);
     }
 
-    /** Apart from the form, so the base settings' Save never writes the surface mode. */
+    /** Apart from the form, so the Basic SNS settings' Save never writes the surface mode. */
     private function surfaceModeSection(): Section
     {
         return Section::make(SnsSettingKey::SurfaceMode->label())

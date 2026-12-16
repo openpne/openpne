@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ImageSettings extends Page
 {
-    protected static ?int $navigationSort = 18;
+    protected static ?int $navigationSort = 16;
 
     /**
      * @var array<string, mixed>|null

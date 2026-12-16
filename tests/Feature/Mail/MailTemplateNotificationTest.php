@@ -106,7 +106,7 @@ class MailTemplateNotificationTest extends TestCase
         app()->setLocale('ja');
         $mail = (new DirectMessageReceivedNotification($sender, $message))->toMail($recipient);
 
-        $this->assertSame('Kaoru さんからメッセージが届きました', $mail->subject);
+        $this->assertSame('Kaoruさんからメッセージが届きました', $mail->subject);
         $this->assertStringContainsString("See you at 10.\nBring the notes.", $this->renderMailText($mail));
     }
 

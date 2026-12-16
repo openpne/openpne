@@ -39,7 +39,7 @@ class MailTemplateSettings extends Page implements HasTable
 
     private const BODY_MAX_BYTES = 65535;
 
-    protected static ?int $navigationSort = 8;
+    protected static ?int $navigationSort = 6;
 
     protected string $view = 'filament.pages.mail-template-settings';
 

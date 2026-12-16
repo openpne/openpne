@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Pages;
 
 use App\Features\Branding\Actions\SaveBrandingSettings;
+use App\Filament\Support\ScreenLink;
 use App\Files\FormUpload;
 use App\Files\ImageProcessingException;
 use App\Files\ImageProcessorUnavailableException;
@@ -43,7 +44,7 @@ use Illuminate\Http\UploadedFile;
  */
 class BrandingSettings extends Page
 {
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 8;
 
     /**
      * @var array<string, mixed>|null
@@ -62,12 +63,12 @@ class BrandingSettings extends Page
 
     public static function getNavigationLabel(): string
     {
-        return __('Branding settings');
+        return __('Logo & color settings');
     }
 
     public function getTitle(): string|Htmlable
     {
-        return __('Branding settings');
+        return __('Logo & color settings');
     }
 
     public function mount(): void
@@ -117,7 +118,14 @@ class BrandingSettings extends Page
                         ->storeFiles(false),
                     'remove_brand_logo',
                     __('Remove the current logo'),
-                )->hidden(static fn (): bool => ! SurfaceResolver::modernAvailable()),
+                )
+                    ->headerActions([ScreenLink::to(ThemeSettings::class)])
+                    ->hidden(static fn (): bool => ! SurfaceResolver::modernAvailable()),
+
+                Section::make(SnsSettingKey::BrandLogoFile->label())
+                    ->description(__('The header logo is set on the Theme page.'))
+                    ->headerActions([ScreenLink::to(ThemeSettings::class)])
+                    ->visible(static fn (): bool => ! SurfaceResolver::modernAvailable()),
 
                 $this->fileSection(
                     SnsSettingKey::BrandFaviconFile,

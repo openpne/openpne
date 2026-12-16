@@ -10,6 +10,7 @@ use App\Features\Auth\Actions\RevokeRegistrationLink;
 use App\Features\Auth\MemberCapacity;
 use App\Features\Auth\RegistrationMode;
 use App\Features\Auth\RegistrationTokenSource;
+use App\Filament\Support\ScreenLink;
 use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Rules\NewEmailAddress;
@@ -77,6 +78,11 @@ class InviteMembers extends Page implements HasTable
     public function getTitle(): string|Htmlable
     {
         return __('Member invites');
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [ScreenLink::to(RegistrationSettings::class)];
     }
 
     public function mount(): void

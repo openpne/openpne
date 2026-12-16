@@ -109,7 +109,7 @@ class MailTemplateServiceTest extends TestCase
 
         $this->assertSame('Bob accepted your friend link request', $en->subject);
         $this->assertStringContainsString('Custom en', $en->body);
-        $this->assertStringStartsWith('Bob さんがあなたの', $ja->subject);
+        $this->assertStringStartsWith('Bobさんがあなたの', $ja->subject);
         $this->assertStringContainsString('Custom ja', $ja->body);
     }
 

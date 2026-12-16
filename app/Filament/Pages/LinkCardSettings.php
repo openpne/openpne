@@ -30,7 +30,7 @@ use Illuminate\Support\Facades\DB;
  */
 class LinkCardSettings extends Page
 {
-    protected static ?int $navigationSort = 14;
+    protected static ?int $navigationSort = 17;
 
     /**
      * @var array<string, mixed>|null

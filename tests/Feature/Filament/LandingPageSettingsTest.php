@@ -131,17 +131,17 @@ class LandingPageSettingsTest extends TestCase
         app()->setLocale('en');
         $name = LandingPageSettings::getNavigationLabel();
 
-        $this->assertSame('Landing page settings', $name);
+        $this->assertSame('Home & notice settings', $name);
         $this->assertSame(2, substr_count((string) file_get_contents(app_path('Upgrade/Runner/UpgradeRunner.php')), "the {$name} page"));
         $this->assertStringContainsString("the {$name} page", (string) file_get_contents(app_path('Upgrade/Runner/HomeNoticeStamp.php')));
         $this->assertStringContainsString("the {$name} page", (string) file_get_contents(base_path('docs/upgrading-from-openpne3.md')));
     }
 
-    public function test_an_administrator_opens_it_at_the_address_its_name_gives(): void
+    public function test_an_administrator_opens_it_at_the_landing_page_settings_address(): void
     {
         $this->assertSame('/admin/landing-page-settings', parse_url(LandingPageSettings::getUrl(), PHP_URL_PATH));
 
-        $this->get('/admin/landing-page-settings')->assertOk()->assertSee('Landing page settings');
+        $this->get('/admin/landing-page-settings')->assertOk()->assertSee('Home & notice settings');
         $this->get('/admin/look-settings')->assertNotFound();
     }
 

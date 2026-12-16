@@ -125,7 +125,7 @@ read through [`SnsSettingService`](../../app/Services/SnsSettingService.php), wi
 tier). A fresh install has no row and resolves to the config default; the OpenPNE 3 → 4
 upgrade writes a `classic_default` row so a migrated site keeps its Classic look
 ([`UpgradeRunner`](../../app/Upgrade/Runner/UpgradeRunner.php)). A live site is switched from the
-admin panel's Base settings page or by `openpne:surface-mode`, both through
+admin panel's Basic SNS settings page or by `openpne:surface-mode`, both through
 [`SnsSettingService`](../../app/Services/SnsSettingService.php): the command writes unconditionally,
 so a row it writes before an upgrade keeps the upgrade's stamp off, and the page writes only while the
 row is still what its dialog read, so a dialog left open never undoes another writer's switch.

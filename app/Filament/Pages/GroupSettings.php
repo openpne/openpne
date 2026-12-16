@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Filament\Pages;
 
 use App\Features\GroupTalk\GroupTalkNotifyMode;
+use App\Filament\Resources\GroupCategories\GroupCategoryResource;
+use App\Filament\Support\ScreenLink;
 use App\Services\SnsSettingService;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
@@ -34,7 +36,7 @@ use Livewire\Attributes\Locked;
  */
 class GroupSettings extends Page
 {
-    protected static ?int $navigationSort = 17;
+    protected static ?int $navigationSort = 14;
 
     /**
      * @var array<string, mixed>|null
@@ -67,6 +69,11 @@ class GroupSettings extends Page
     public function getTitle(): string|Htmlable
     {
         return __('%Community% settings');
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [ScreenLink::to(GroupCategoryResource::class)];
     }
 
     public function mount(): void
