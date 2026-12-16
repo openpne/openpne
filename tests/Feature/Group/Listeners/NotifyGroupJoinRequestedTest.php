@@ -112,7 +112,7 @@ class NotifyGroupJoinRequestedTest extends TestCase
         $notification = new GroupJoinRequestedNotification($group, $requester);
 
         $ja = $this->renderMailText($notification->toMail($admin));
-        $this->assertStringContainsString('Bob さんから Hiking', $ja);
+        $this->assertStringContainsString('BobさんからHiking', $ja);
         $this->assertStringContainsString($pending, $ja);
 
         app()->setLocale('en');

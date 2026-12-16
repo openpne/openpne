@@ -5,12 +5,10 @@ declare(strict_types=1);
 namespace App\Mail\Template;
 
 /**
- * Bodies are read verbatim from `resources/mail-templates/{locale}/{key}.twig` so the OpenPNE 3 text stays
- * byte-exact; subjects are single lines kept here, null only for the non-sendable signature. A template
- * with an OpenPNE 3 origin carries that project's `sample:` text verbatim
- * (`OpenPNE3/lib/config/config/mail_template.yml`), except that `diary-posted` and
- * `direct-message-received` quote the content the source wording only linked to, and the latter's
- * subject names the sender.
+ * Bodies are read verbatim from `resources/mail-templates/{locale}/{key}.twig`. An OpenPNE 3-origin
+ * template carries that project's `sample:` text (`OpenPNE3/lib/config/config/mail_template.yml`), except
+ * that `diary-posted` and `direct-message-received` quote the linked content, the latter's subject names
+ * the sender, and ja drops the space beside a variable (docs/internals/i18n.md, "Japanese wording").
  */
 final class MailTemplateDefaults
 {
@@ -26,7 +24,7 @@ final class MailTemplateDefaults
         ],
         'friend-accepted' => [
             'en' => '{{ member.name }} accepted your {{ op_term.friend }} link request',
-            'ja' => '{{ member.name }} さんがあなたの{{ op_term.friend }}リンクリクエストを承認しました',
+            'ja' => '{{ member.name }}さんがあなたの{{ op_term.friend }}リンクリクエストを承認しました',
         ],
         'password-reset' => [
             'en' => 'Reset your password',
@@ -42,7 +40,7 @@ final class MailTemplateDefaults
         ],
         'direct-message-received' => [
             'en' => '{{ member.name }} sent you a message',
-            'ja' => '{{ member.name }} さんからメッセージが届きました',
+            'ja' => '{{ member.name }}さんからメッセージが届きました',
         ],
         'diary-comment' => [
             'en' => 'New comment on "{{ diary_title }}"',
@@ -54,15 +52,15 @@ final class MailTemplateDefaults
         ],
         'timeline-mention' => [
             'en' => '{{ member_name }} mentioned you',
-            'ja' => '【{{ op_config.sns_name }}】{{ member_name }} さんからのメンション',
+            'ja' => '【{{ op_config.sns_name }}】{{ member_name }}さんからのメンション',
         ],
         'group-talk-mention' => [
             'en' => '{{ member_name }} mentioned you in {{ community_name }}',
-            'ja' => '【{{ op_config.sns_name }}】{{ community_name }} で {{ member_name }} さんからのメンション',
+            'ja' => '【{{ op_config.sns_name }}】{{ community_name }}で{{ member_name }}さんからのメンション',
         ],
         'group-talk-message' => [
             'en' => '{{ member_name }} posted in {{ community_name }}',
-            'ja' => '【{{ op_config.sns_name }}】{{ community_name }} のトークに {{ member_name }} さんが投稿',
+            'ja' => '【{{ op_config.sns_name }}】{{ community_name }}のトークに{{ member_name }}さんが投稿',
         ],
         'timeline-posting' => [
             'en' => 'New {{ op_term.activity }} post from {{ member_name }}',
@@ -75,11 +73,11 @@ final class MailTemplateDefaults
         ],
         'group-join' => [
             'en' => '{{ new_member.name }} registered your {{ op_term.community }}, {{ community.name }}',
-            'ja' => '{{ new_member.name }} さんがあなたの{{ op_term.community }}に参加しました',
+            'ja' => '{{ new_member.name }}さんがあなたの{{ op_term.community }}に参加しました',
         ],
         'group-join-request' => [
             'en' => '{{ member.name }} asked to join your {{ op_term.community }}, {{ community.name }}',
-            'ja' => '{{ member.name }} さんからあなたの{{ op_term.community }}に参加申請が届きました',
+            'ja' => '{{ member.name }}さんからあなたの{{ op_term.community }}に参加申請が届きました',
         ],
         'registration-complete' => [
             'en' => 'Information of the completion of registration',
@@ -91,7 +89,7 @@ final class MailTemplateDefaults
         ],
         'withdrawal-admin-notice' => [
             'en' => 'A member has withdrawn from {{ op_config.sns_name }}',
-            'ja' => '{{ op_config.sns_name }} からメンバーが退会しました',
+            'ja' => '{{ op_config.sns_name }}からメンバーが退会しました',
         ],
         'member-capacity-request' => [
             'en' => 'Request for more member capacity',

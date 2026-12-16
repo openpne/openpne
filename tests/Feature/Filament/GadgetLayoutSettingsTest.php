@@ -69,7 +69,7 @@ class GadgetLayoutSettingsTest extends TestCase
     {
         app()->setLocale('ja');
         Livewire::test(GadgetLayoutSettings::class)
-            ->assertSee('レイアウト A')
+            ->assertSee('レイアウトA')
             ->assertSeeHtml('上部, サイドメニュー, メイン, 下部');
     }
 

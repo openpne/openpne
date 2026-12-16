@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Mail\Template\MailTemplate;
+use App\Mail\Template\MailTemplateDefaults;
 use App\Notifications\Settings\NotificationCategory;
 use App\Notifications\Settings\NotificationKind;
 use App\Services\TermService;
@@ -142,6 +143,7 @@ class CheckTranslationsCommand extends Command
             + $this->reportReactPhpGroupKeys($base)
             + $this->reportLiteralTerms($base, $found)
             + $this->reportUnknownPlaceholders($base, $found)
+            + $this->reportJapaneseSpacing($base)
             + $this->reportVendorGaps($base);
         $this->reportCollisions($base);
         $this->reportNearFold($base);
@@ -767,6 +769,76 @@ class CheckTranslationsCommand extends Command
         }
 
         return count($violations);
+    }
+
+    /**
+     * `console` keeps its spaces (docs/internals/i18n.md, "Japanese wording").
+     *
+     * @return int number of offending strings
+     */
+    private function reportJapaneseSpacing(string $base): int
+    {
+        $sources = [];
+        foreach ($this->loadJsonDictionary("{$base}/lang/ja.json") as $key => $value) {
+            $sources[] = [(string) $value, 'lang/ja.json value of '.json_encode((string) $key, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)];
+        }
+        foreach (glob("{$base}/lang/ja/*.php") ?: [] as $file) {
+            $group = pathinfo($file, PATHINFO_FILENAME);
+            if ($group === 'console') {
+                continue;
+            }
+            $arr = require $file;
+            foreach (is_array($arr) ? Arr::dot($arr) : [] as $key => $value) {
+                if (is_string($value)) {
+                    $sources[] = [$value, "lang/ja/{$group}.php {$key}"];
+                }
+            }
+        }
+        foreach (MailTemplateDefaults::all() as $key => $locales) {
+            foreach (['subject', 'body'] as $part) {
+                if ($locales['ja'][$part] !== null) {
+                    $sources[] = [$locales['ja'][$part], "mail template {$key} ({$part})"];
+                }
+            }
+        }
+
+        $violations = [];
+        foreach ($sources as [$text, $origin]) {
+            $spots = self::japaneseSpacingViolations($text);
+            if ($spots !== []) {
+                $violations[] = [$text, $origin, $spots];
+            }
+        }
+
+        if ($violations === []) {
+            return 0;
+        }
+
+        $this->error(sprintf('Spaces between Japanese and ASCII letters, digits or a placeholder in ja wording (%d) — remove them (docs/internals/i18n.md, "Japanese wording"):', count($violations)));
+        foreach ($violations as [$text, $origin, $spots]) {
+            $this->line(sprintf('  - %s  [%s]  ← %s', json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), implode(', ', $spots), $origin));
+        }
+
+        return count($violations);
+    }
+
+    /**
+     * @return list<string> each offending spot, as the characters around the space
+     */
+    public static function japaneseSpacingViolations(string $text): array
+    {
+        // Ranges, not \p{Han}: PCRE matches a script property by script extension, which takes in 〜 and 】.
+        $jp = '[\x{3041}-\x{309F}\x{30A0}-\x{30FF}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}\x{3005}]';
+        $ascii = '(?:[A-Za-z0-9]|%[A-Za-z_]+%|\}\})';
+        $start = '(?:[A-Za-z0-9]|:[A-Za-z_]|%[A-Za-z_]+%|\{\{)';
+        preg_match_all("/{$jp}[ \x{00A0}]+(?={$start})|{$ascii}[ \x{00A0}]+(?={$jp})/u", $text, $matches, PREG_OFFSET_CAPTURE);
+
+        $spots = [];
+        foreach ($matches[0] as [$match, $offset]) {
+            $spots[] = trim(substr($text, max(0, $offset - 3), strlen($match) + 6));
+        }
+
+        return $spots;
     }
 
     /**
