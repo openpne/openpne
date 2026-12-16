@@ -72,3 +72,8 @@ pins the order, so a new settings screen fails it until it is given a place.
   keep Filament's default trail.
 
 [`AdminPageChromeTest`](../../tests/Feature/Filament/AdminPageChromeTest.php) enforces both.
+
+- **No global search in the top bar.** Filament's searches the record titles of resources, never
+  the settings screens, while a box above every page reads as searching the whole panel. Each list
+  keeps its own table search.
+  [`AdminGlobalSearchTest`](../../tests/Feature/Filament/AdminGlobalSearchTest.php) keeps it off.

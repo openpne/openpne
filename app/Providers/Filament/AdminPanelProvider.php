@@ -53,6 +53,7 @@ class AdminPanelProvider extends PanelProvider
             // No login page of its own: a guest is sent to the member login, and the member's
             // administrator role opens the panel (docs/internals/administrators.md, "The admin panel").
             ->authGuard('member')
+            ->globalSearch(false)
             ->defaultAvatarProvider(InitialsAvatarProvider::class)
             // Deliberately not brand_color(): the member realm follows the per-site brand
             // color, while the admin panel keeps a fixed accent of its own — one more cue,
