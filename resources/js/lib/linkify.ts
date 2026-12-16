@@ -5,8 +5,8 @@
  */
 export type Segment = { type: 'text'; value: string } | { type: 'url'; href: string; visible: string };
 
-/** Bare http(s):// or www. URL, ending before whitespace, a tag/quote char, or trailing punctuation. */
-const URL = /(\b(?:https?:\/\/|www\.)[^\s<>"]+[^\s<>".,;:!?)\]])/giu;
+/** BodyText::URL, same source; no u or i flag, so every class stays ASCII. */
+const URL = /((?<![A-Za-z0-9_])(?:[Hh][Tt][Tt][Pp][Ss]?:\/\/|[Ww]{3}\.)[!#-;=?-~]+[#-(*+\-/-9=@-[\\^-~])/g;
 
 /** BodyText::VISIBLE_URL_LIMIT. */
 const VISIBLE_URL_LIMIT = 57;
@@ -22,8 +22,6 @@ export function linkify(text: string | null | undefined): Segment[] {
             }
 
             const href = part.toLowerCase().startsWith('www.') ? `http://${part}` : part;
-            // BodyText truncates on display width (`Str::limit`), which agrees with a char count for
-            // ASCII URLs; full-width URLs are an intentional divergence.
             const visible = part.length > VISIBLE_URL_LIMIT ? `${part.slice(0, VISIBLE_URL_LIMIT)}...` : part;
 
             return { type: 'url', href, visible };

@@ -12,8 +12,13 @@ use Illuminate\Support\Str;
  */
 final class BodyText
 {
-    /** A bare http(s):// or www. URL, ending before whitespace, a tag/quote char, or trailing punctuation. */
-    private const URL = '~(\b(?:https?://|www\.)[^\s<>"]+[^\s<>".,;:!?)\]])~iu';
+    /**
+     * A bare http(s) or www-prefixed URL of printable ASCII other than quote and angle brackets, not ending
+     * in trailing punctuation and not preceded by an ASCII word character.
+     * Without u or i flags every class stays ASCII, so a URL stops at non-ASCII text as in OpenPNE 3;
+     * linkify.ts runs the same source.
+     */
+    private const URL = '%((?<![A-Za-z0-9_])(?:[Hh][Tt][Tt][Pp][Ss]?:\/\/|[Ww]{3}\.)[!#-;=?-~]+[#-(*+\-/-9=@-[\\\\^-~])%';
 
     /** OpenPNE 3 truncates the visible link text (op_auto_link_text truncate_len). */
     private const VISIBLE_URL_LIMIT = 57;
