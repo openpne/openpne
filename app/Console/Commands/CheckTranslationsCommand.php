@@ -828,14 +828,19 @@ class CheckTranslationsCommand extends Command
     public static function japaneseSpacingViolations(string $text): array
     {
         // Ranges, not \p{Han}: PCRE matches a script property by script extension, which takes in 〜 and 】.
-        $jp = '[\x{3041}-\x{309F}\x{30A0}-\x{30FF}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}\x{3005}]';
-        $ascii = '(?:[A-Za-z0-9]|%[A-Za-z_]+%|\}\})';
-        $start = '(?:[A-Za-z0-9]|:[A-Za-z_]|%[A-Za-z_]+%|\{\{)';
-        preg_match_all("/{$jp}[ \x{00A0}]+(?=({$start}))|{$ascii}[ \x{00A0}]+(?=({$jp}))/u", $text, $matches, PREG_SET_ORDER);
+        $jp = '[\x{3041}-\x{3096}\x{309D}-\x{309F}\x{30A1}-\x{30FA}\x{30FC}-\x{30FF}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}\x{3005}]';
+        $term = '%[A-Za-z_]+%';
+        $ascii = "(?:[A-Za-z0-9]|{$term}|\\}\\})";
+        $start = "(?:[A-Za-z0-9]|:[A-Za-z_]|{$term}|\\{\\{)";
+        // A term stands for a Japanese word in ja, so its gap to an ASCII letter or digit counts too.
+        preg_match_all(
+            "/{$jp}[ \x{00A0}]+(?=({$start}))|{$ascii}[ \x{00A0}]+(?=({$jp}))|{$term}[ \x{00A0}]+(?=([A-Za-z0-9]))|[A-Za-z0-9][ \x{00A0}]+(?=({$term}))/u",
+            $text, $matches, PREG_SET_ORDER,
+        );
 
         $spots = [];
         foreach ($matches as $match) {
-            $spots[] = $match[0].($match[2] ?? $match[1]);
+            $spots[] = $match[0].end($match);
         }
 
         return $spots;
