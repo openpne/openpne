@@ -65,6 +65,15 @@ class BodyRendererUrlsTest extends TestCase
         );
     }
 
+    public function test_an_op3_body_url_stops_at_the_japanese_after_it_as_it_is_drawn(): void
+    {
+        $body = '<op:b>https://youtu.be/dQw4w9WgXcQです</op:b>https://example.com/a。';
+
+        preg_match_all('/<a href="([^"]*)"/', (string) BodyRenderer::render($body, BodyFormat::Op3), $hrefs);
+        $this->assertSame(['https://youtu.be/dQw4w9WgXcQ', 'https://example.com/a'], $hrefs[1]);
+        $this->assertSame($hrefs[1], BodyRenderer::urls($body, BodyFormat::Op3));
+    }
+
     public function test_an_op3_tag_attribute_is_not_mistaken_for_a_url(): void
     {
         // The tags are stripped before matching, so a decoration attribute cannot read as a link.

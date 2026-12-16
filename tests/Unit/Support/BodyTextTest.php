@@ -3,6 +3,8 @@
 namespace Tests\Unit\Support;
 
 use App\Support\BodyText;
+use PHPUnit\Framework\Attributes\DataProvider;
+use ReflectionClassConstant;
 use Tests\TestCase;
 
 class BodyTextTest extends TestCase
@@ -96,16 +98,86 @@ class BodyTextTest extends TestCase
         $this->assertSame('', (string) BodyText::render(null));
     }
 
-    public function test_full_width_url_truncation_uses_display_width(): void
+    /**
+     * Shared with resources/js/lib/linkify.test.ts: keep both tables identical.
+     *
+     * @return array<string, array{string, list<string>}>
+     */
+    public static function urlCutCases(): array
     {
-        // Str::limit measures display width, so this 47-character full-width URL (width 87) truncates
-        // where the TS linkify() mirror, measuring character count, deliberately does not.
-        $url = 'http://'.str_repeat('あ', 40);
+        return [
+            'hiragana after the url' => ['https://youtu.be/dQw4w9WgXcQです', ['https://youtu.be/dQw4w9WgXcQ']],
+            'japanese right after the host' => ['https://example.comです', ['https://example.com']],
+            'kanji after the url' => ['https://example.com/a参照', ['https://example.com/a']],
+            'full-width period' => ['https://example.com/a。次', ['https://example.com/a']],
+            'full-width comma' => ['https://example.com/a、次', ['https://example.com/a']],
+            'full-width parentheses' => ['（https://example.com/a）', ['https://example.com/a']],
+            'corner brackets' => ['「https://example.com/a」', ['https://example.com/a']],
+            'japanese right before the url' => ['こちらhttps://example.com/a', ['https://example.com/a']],
+            'ascii letter right before the url' => ['xhttps://example.com/a', []],
+            'query and fragment' => ['https://example.com/a?q=1&b=2#frag', ['https://example.com/a?q=1&b=2#frag']],
+            'percent-encoded japanese path' => ['https://ja.wikipedia.org/wiki/%E6%97%A5%E6%9C%AC%E8%AA%9E', ['https://ja.wikipedia.org/wiki/%E6%97%A5%E6%9C%AC%E8%AA%9E']],
+            'decoded japanese path stops at it' => ['https://ja.wikipedia.org/wiki/日本語', ['https://ja.wikipedia.org/wiki/']],
+            'internationalized host is not linked' => ['https://例え.jp/a', []],
+            'a domain later in the sentence' => ['https://example.comです。詳しくはexample.jp', ['https://example.com']],
+            'japanese then a dot and ascii' => ['https://example.comを見て.NETを学ぶ', ['https://example.com']],
+            'a file name later in the sentence' => ['https://nodejs.orgからNode.js 20を', ['https://nodejs.org']],
+            'two www hosts joined by japanese' => ['www.a.jpとwww.b.jp', ['www.a.jp', 'www.b.jp']],
+            'closing parenthesis' => ['(https://example.com/a)', ['https://example.com/a']],
+            'closing bracket' => ['[https://example.com/a]', ['https://example.com/a']],
+            'trailing question and exclamation marks' => ['https://example.com/a?! https://example.com/b,', ['https://example.com/a', 'https://example.com/b']],
+            'upper-case www' => ['WWW.EXAMPLE.COM/a', ['WWW.EXAMPLE.COM/a']],
+            'localhost with a port' => ['https://localhost:8080/x', ['https://localhost:8080/x']],
+            'ip address with a port' => ['https://192.168.0.1:8080/x', ['https://192.168.0.1:8080/x']],
+            'punycode host' => ['https://xn--r8jz45g.jp/a', ['https://xn--r8jz45g.jp/a']],
+            'www with japanese after' => ['www.example.comです', ['www.example.com']],
+            'trailing ascii punctuation' => ['https://example.com/a.', ['https://example.com/a']],
+            'ascii outside the OpenPNE 3 set kept' => ['https://web.archive.org/web/*/example.com', ['https://web.archive.org/web/*/example.com']],
+            'apostrophe kept' => ["https://en.wikipedia.org/wiki/Schindler's_List", ["https://en.wikipedia.org/wiki/Schindler's_List"]],
+            'brackets and pipe kept' => ['https://example.com/s?f[t]=1|2', ['https://example.com/s?f[t]=1|2']],
+            'upper-case scheme' => ['HTTPS://EXAMPLE.COM/A', ['HTTPS://EXAMPLE.COM/A']],
+        ];
+    }
 
-        $html = (string) BodyText::render($url);
+    /** @param list<string> $expected */
+    #[DataProvider('urlCutCases')]
+    public function test_a_url_is_cut_at_the_first_non_url_character(string $text, array $expected): void
+    {
+        $matched = array_map(fn (string $url) => str_starts_with(strtolower($url), 'www.') ? 'http://'.$url : $url, $expected);
 
-        $this->assertStringContainsString('href="'.$url.'"', $html); // full href
-        $this->assertStringContainsString('...<span class="sr-only" ', $html); // width-based truncation adds an ellipsis
+        $this->assertSame($matched, BodyText::urls($text));
+        preg_match_all('/<a href="([^"]*)"/', (string) BodyText::render($text), $hrefs);
+        $this->assertSame(array_map(e(...), $matched), $hrefs[1]); // the link drawn is what a card is fetched for
+    }
+
+    public function test_linkify_ts_runs_the_same_pattern(): void
+    {
+        $pattern = (new ReflectionClassConstant(BodyText::class, 'URL'))->getValue();
+
+        $this->assertStringContainsString(
+            'const URL = /'.substr($pattern, 1, -1).'/g;',
+            (string) file_get_contents(base_path('resources/js/lib/linkify.ts')),
+        );
+    }
+
+    public function test_a_body_at_the_column_cap_matches_without_a_pcre_error(): void
+    {
+        $bodies = ['https://'.str_repeat('a.', 32000), str_repeat('www.日', 13000), 'https://a'.str_repeat('.', 64000), 'https://'.str_repeat('a日', 20000)];
+
+        foreach ($bodies as $body) {
+            BodyText::render($body);
+            $this->assertSame(PREG_NO_ERROR, preg_last_error(), preg_last_error_msg());
+        }
+    }
+
+    public function test_an_apostrophe_or_tag_character_cannot_leave_the_href(): void
+    {
+        $html = (string) BodyText::render("https://example.com/it's<b>x</b>");
+
+        $this->assertStringContainsString('href="https://example.com/it&#039;s"', $html);
+        $this->assertStringContainsString('>https://example.com/it&#039;s<span', $html);
+        $this->assertStringContainsString('&lt;b&gt;x&lt;/b&gt;', $html);
+        $this->assertStringNotContainsString('<b>', $html);
     }
 
     public function test_excerpt_collapses_newlines_to_spaces(): void
