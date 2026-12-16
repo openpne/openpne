@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Laravel\Passkeys\Passkey;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PragmaRX\Google2FA\Google2FA;
@@ -225,7 +226,7 @@ class ReauthOperationCheckTest extends TestCase
         }
 
         $this->assertSame($codes, $owner->fresh()->recoveryCodes());
-        $this->assertNull(cache()->get('fortify.2fa_codes.'.md5($otp)));
+        $this->assertTrue(app(TwoFactorAuthenticationProvider::class)->verify(decrypt($owner->two_factor_secret), $otp));
     }
 
     public function test_a_passkey_proof_for_one_ai_account_deletes_no_other(): void
