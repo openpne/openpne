@@ -39,7 +39,7 @@ class LandingPageSettings extends Page
 {
     use HiddenWhenClassicOnly;
 
-    protected static ?int $navigationSort = 16;
+    protected static ?int $navigationSort = 10;
 
     /**
      * @var array<string, mixed>|null
@@ -58,12 +58,12 @@ class LandingPageSettings extends Page
 
     public static function getNavigationLabel(): string
     {
-        return __('Landing page settings');
+        return __('Home & notice settings');
     }
 
     public function getTitle(): string|Htmlable
     {
-        return __('Landing page settings');
+        return __('Home & notice settings');
     }
 
     public function mount(): void

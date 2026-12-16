@@ -34,7 +34,7 @@ use Illuminate\Support\Facades\DB;
  */
 class AiSettings extends Page
 {
-    protected static ?int $navigationSort = 15;
+    protected static ?int $navigationSort = 18;
 
     /**
      * @var array<string, mixed>|null

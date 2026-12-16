@@ -31,7 +31,7 @@ use Illuminate\Support\Str;
  */
 class TermSettings extends Page
 {
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 7;
 
     /**
      * @var array<string, mixed>|null

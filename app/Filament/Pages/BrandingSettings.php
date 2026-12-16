@@ -43,7 +43,7 @@ use Illuminate\Http\UploadedFile;
  */
 class BrandingSettings extends Page
 {
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 8;
 
     /**
      * @var array<string, mixed>|null
@@ -62,12 +62,12 @@ class BrandingSettings extends Page
 
     public static function getNavigationLabel(): string
     {
-        return __('Branding settings');
+        return __('Logo & color settings');
     }
 
     public function getTitle(): string|Htmlable
     {
-        return __('Branding settings');
+        return __('Logo & color settings');
     }
 
     public function mount(): void

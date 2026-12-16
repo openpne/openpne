@@ -37,7 +37,7 @@ class LoginScreenSettings extends Page
 {
     use HiddenWhenClassicOnly;
 
-    protected static ?int $navigationSort = 7;
+    protected static ?int $navigationSort = 9;
 
     /**
      * @var array<string, mixed>|null
