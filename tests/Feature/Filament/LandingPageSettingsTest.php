@@ -137,7 +137,7 @@ class LandingPageSettingsTest extends TestCase
         $this->assertStringContainsString("the {$name} page", (string) file_get_contents(base_path('docs/upgrading-from-openpne3.md')));
     }
 
-    public function test_an_administrator_opens_it_at_its_address_from_before_the_rename(): void
+    public function test_an_administrator_opens_it_at_the_landing_page_settings_address(): void
     {
         $this->assertSame('/admin/landing-page-settings', parse_url(LandingPageSettings::getUrl(), PHP_URL_PATH));
 

@@ -55,7 +55,7 @@ Those are the package's to place and label; the five groups keep their relative 
 
 The Settings group runs from the site as a whole to single features: the site itself, who joins and
 what members show, the texts and words it speaks in, how it looks and opens, then the feature
-switches and each feature's own settings. `test_settings_group_keeps_its_order` in
+switches and each feature's own settings.
 [`AdminNavigationConventionsTest`](../../tests/Feature/Filament/AdminNavigationConventionsTest.php)
 pins the order, so a new settings screen fails it until it is given a place.
 
