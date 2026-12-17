@@ -40,7 +40,7 @@ class LandingPageSettings extends Page
 {
     use HiddenWhenClassicOnly;
 
-    protected static ?int $navigationSort = 10;
+    protected static ?int $navigationSort = 11;
 
     /**
      * @var array<string, mixed>|null

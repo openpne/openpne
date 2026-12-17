@@ -37,11 +37,13 @@
          the app's later import() of the same URL reuses the instance. --}}
     @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
     @inertiaHead
+    {!! \App\Support\OperatorContent::modernHead() !!}
     {!! layout_hook(\App\Support\LayoutHook::ModernHead) !!}
 </head>
 {{-- dvh, not vh: 100vh would keep the document taller than the visible viewport on mobile. --}}
 <body class="min-h-dvh bg-background font-sans text-foreground antialiased">
     @inertia
+    {!! \App\Support\OperatorContent::modernBodyEnd() !!}
     {!! layout_hook(\App\Support\LayoutHook::ModernBodyEnd) !!}
 </body>
 </html>

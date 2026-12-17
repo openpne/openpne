@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Services\SnsSettingService;
 use Illuminate\Foundation\ViteException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Vite;
 
 /**
- * Decides how administrator-written Classic page content prints; the `<head>` insert, having no Markdown
- * form, prints only under rawHtml() (docs/internals/security.md, "Administrator content").
+ * Decides how administrator-written page content prints; the Classic `<head>` insert and the Modern
+ * inserts, having no Markdown form, print only under rawHtml() (docs/internals/security.md, "Administrator content").
  */
 final class OperatorContent
 {
@@ -33,6 +34,25 @@ final class OperatorContent
 
             return '';
         }
+    }
+
+    public static function modernHead(): string
+    {
+        return self::modernInsert(SnsSettingKey::ModernHtmlHead);
+    }
+
+    public static function modernBodyEnd(): string
+    {
+        return self::modernInsert(SnsSettingKey::ModernHtmlBodyEnd);
+    }
+
+    private static function modernInsert(SnsSettingKey $key): string
+    {
+        if (! self::rawHtml() || ShellInsertions::withheld()) {
+            return '';
+        }
+
+        return (string) app(SnsSettingService::class)->get($key);
     }
 
     /** @return string what the page prints unescaped: the stored HTML in raw mode, sanitized Markdown output otherwise */

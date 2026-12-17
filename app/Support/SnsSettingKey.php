@@ -90,6 +90,11 @@ enum SnsSettingKey: string
 
     case FooterAfterMarkdown = 'footer_after_markdown';
 
+    /** Operator HTML for the Modern shell, printed only in raw mode (App\Support\OperatorContent::modernHead() / modernBodyEnd()). */
+    case ModernHtmlHead = 'modern_html_head';
+
+    case ModernHtmlBodyEnd = 'modern_html_body_end';
+
     /** The theme package under public/opSkinThemePlugin the Classic shell wears; '' is the default skin. */
     case ClassicTheme = 'classic_theme';
 
@@ -218,6 +223,7 @@ enum SnsSettingKey: string
             self::PcHtmlBottom, self::FooterBefore, self::FooterAfter,
             self::InsertTop2Markdown, self::InsertTopMarkdown, self::InsertBottom2Markdown, self::InsertBottomMarkdown,
             self::FooterBeforeMarkdown, self::FooterAfterMarkdown => SettingGroup::Design,
+            self::ModernHtmlHead, self::ModernHtmlBodyEnd => SettingGroup::ModernInsert,
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
@@ -283,6 +289,7 @@ enum SnsSettingKey: string
             // Not a copied value: written from the operator HTML above by App\Support\OperatorContentConversion.
             self::InsertTop2Markdown, self::InsertTopMarkdown, self::InsertBottom2Markdown, self::InsertBottomMarkdown,
             self::FooterBeforeMarkdown, self::FooterAfterMarkdown => null,
+            self::ModernHtmlHead, self::ModernHtmlBodyEnd => null,
             // Not a copied value: the feature flags upgrade through App\Upgrade\Steps\FeatureFlagUpgrade
             // steps, which write a row only for a unit OpenPNE 3 had switched off (see above).
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
@@ -340,7 +347,7 @@ enum SnsSettingKey: string
             SettingGroup::Diary, SettingGroup::SitePolicy, SettingGroup::GroupBoard,
             SettingGroup::Timeline, SettingGroup::LinkCard => $this->op3SourceName() !== null,
             SettingGroup::Auth, SettingGroup::Surface, SettingGroup::Features,
-            SettingGroup::Branding, SettingGroup::LoginScreen,
+            SettingGroup::Branding, SettingGroup::LoginScreen, SettingGroup::ModernInsert,
             SettingGroup::Ai, SettingGroup::LandingPage,
             SettingGroup::GroupTalk, SettingGroup::Images, SettingGroup::Theme,
             SettingGroup::Capacity => false,
@@ -424,7 +431,8 @@ enum SnsSettingKey: string
             // No custom CSS / HTML insertion until an operator sets it; the footer shows OpenPNE 3's bar.
             self::CustomCss, self::PcHtmlHead, self::PcHtmlTop2, self::PcHtmlTop, self::PcHtmlBottom2,
             self::PcHtmlBottom,
-            self::InsertTop2Markdown, self::InsertTopMarkdown, self::InsertBottom2Markdown, self::InsertBottomMarkdown => '',
+            self::InsertTop2Markdown, self::InsertTopMarkdown, self::InsertBottom2Markdown, self::InsertBottomMarkdown,
+            self::ModernHtmlHead, self::ModernHtmlBodyEnd => '',
             self::FooterBefore, self::FooterAfter => self::FOOTER_DEFAULT,
             self::FooterBeforeMarkdown, self::FooterAfterMarkdown => self::FOOTER_MARKDOWN_DEFAULT,
             // On, so an absent row runs the feature until an administrator says otherwise.
@@ -461,7 +469,7 @@ enum SnsSettingKey: string
     {
         // Stored verbatim, no trim: a stylesheet's @charset is only honored at the very start, and a
         // Markdown body may open with an indented code block.
-        if ($this === self::HomeNotice || in_array($this->group(), [SettingGroup::Design, SettingGroup::LoginScreen, SettingGroup::SitePolicy], true)) {
+        if ($this === self::HomeNotice || in_array($this->group(), [SettingGroup::Design, SettingGroup::ModernInsert, SettingGroup::LoginScreen, SettingGroup::SitePolicy], true)) {
             return is_string($value) ? $value : (string) $value;
         }
 
@@ -628,6 +636,8 @@ enum SnsSettingKey: string
             self::ModernHome => __('Page shown as home'),
             self::ModernGroupList => __('Page a joined %community% opens'),
             self::HomeNotice => __('Home notice'),
+            self::ModernHtmlHead => __('End of <head>'),
+            self::ModernHtmlBodyEnd => __('Before </body>'),
             self::ClassicTheme => __('Theme'),
             self::MemberCapacity => __('Member capacity'),
             self::AiAccountCapacity => __('AI account capacity'),
@@ -647,7 +657,7 @@ enum SnsSettingKey: string
             self::CustomCss, self::PcHtmlHead, self::PcHtmlTop2, self::PcHtmlTop, self::PcHtmlBottom2,
             self::PcHtmlBottom, self::FooterBefore, self::FooterAfter,
             self::InsertTop2Markdown, self::InsertTopMarkdown, self::InsertBottom2Markdown, self::InsertBottomMarkdown,
-            self::FooterBeforeMarkdown, self::FooterAfterMarkdown,
+            self::FooterBeforeMarkdown, self::FooterAfterMarkdown, self::ModernHtmlHead, self::ModernHtmlBodyEnd,
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
@@ -671,8 +681,8 @@ enum SnsSettingKey: string
     }
 
     /**
-     * Maximum stored size in BYTES. The Design CSS/HTML, the login screen message, the policy
-     * bodies and the home notice are multi-line free text bounded only by the `sns_settings.value`
+     * Maximum stored size in BYTES. The Design CSS/HTML, the Modern inserts, the login screen message,
+     * the policy bodies and the home notice are multi-line free text bounded only by the `sns_settings.value`
      * TEXT column (65535 bytes, matching OpenPNE 3's sns_config.value), so they are validated by
      * byte length, not the char-count maxLength() the short identity fields use.
      */
@@ -683,7 +693,7 @@ enum SnsSettingKey: string
         }
 
         return match ($this->group()) {
-            SettingGroup::Design, SettingGroup::LoginScreen, SettingGroup::SitePolicy => 65535,
+            SettingGroup::Design, SettingGroup::ModernInsert, SettingGroup::LoginScreen, SettingGroup::SitePolicy => 65535,
             default => $this->maxLength(),
         };
     }

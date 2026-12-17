@@ -6,9 +6,11 @@ namespace Tests\Feature\Filament;
 
 use App\Features\Auth\RegistrationMode;
 use App\Filament\Pages\BrandingSettings;
+use App\Filament\Pages\DesignSettings;
 use App\Filament\Pages\DiarySettings;
 use App\Filament\Pages\FeatureSettings;
 use App\Filament\Pages\GroupSettings;
+use App\Filament\Pages\HtmlInsertionSettings;
 use App\Filament\Pages\InviteMembers;
 use App\Filament\Pages\LandingPageSettings;
 use App\Filament\Pages\LoginScreenSettings;
@@ -40,13 +42,15 @@ class AdminScreenLinksTest extends TestCase
         $this->actingAsAdmin();
     }
 
-    /** @return array<string, array{SurfaceMode, RegistrationMode}> */
+    /** @return array<string, array{SurfaceMode, RegistrationMode, bool}> */
     public static function sites(): array
     {
         $sites = [];
         foreach ([SurfaceMode::ClassicOnly, SurfaceMode::ModernOnly, SurfaceMode::ClassicDefault] as $surface) {
             foreach ([RegistrationMode::Invite, RegistrationMode::Closed] as $registration) {
-                $sites["{$surface->value}, {$registration->value}"] = [$surface, $registration];
+                foreach ([false, true] as $raw) {
+                    $sites["{$surface->value}, {$registration->value}".($raw ? ', raw' : '')] = [$surface, $registration, $raw];
+                }
             }
         }
 
@@ -54,8 +58,9 @@ class AdminScreenLinksTest extends TestCase
     }
 
     #[DataProvider('sites')]
-    public function test_each_screen_links_only_to_screens_that_open(SurfaceMode $surface, RegistrationMode $registration): void
+    public function test_each_screen_links_only_to_screens_that_open(SurfaceMode $surface, RegistrationMode $registration, bool $raw): void
     {
+        config(['openpne.security.operator_raw_html' => $raw]);
         $this->setSnsSetting(SnsSettingKey::SurfaceMode, $surface->value);
         $this->setSnsSetting(SnsSettingKey::RegistrationMode, $registration->value);
 
@@ -70,12 +75,16 @@ class AdminScreenLinksTest extends TestCase
             LandingPageSettings::class => [LoginScreenSettings::getUrl()],
             FeatureSettings::class => [DiarySettings::getUrl(), TimelineSettings::getUrl(), GroupSettings::getUrl()],
             BrandingSettings::class => [ThemeSettings::getUrl()],
+            DesignSettings::class => [HtmlInsertionSettings::getUrl()],
+            HtmlInsertionSettings::class => [DesignSettings::getUrl()],
         ];
         $opens = [
             InviteMembers::getUrl() => InviteMembers::canAccess(),
             LandingPageSettings::getUrl() => LandingPageSettings::canAccess(),
             LoginScreenSettings::getUrl() => LoginScreenSettings::canAccess(),
             ThemeSettings::getUrl() => ThemeSettings::canAccess(),
+            DesignSettings::getUrl() => DesignSettings::canAccess(),
+            HtmlInsertionSettings::getUrl() => HtmlInsertionSettings::canAccess(),
         ];
 
         foreach ($links as $screen => $targets) {

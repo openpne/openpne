@@ -6,6 +6,7 @@ namespace App\Filament\Pages;
 
 use App\Filament\Concerns\HiddenWhenModernOnly;
 use App\Filament\Concerns\PhoneSurfaceSubheading;
+use App\Filament\Support\ScreenLink;
 use App\Services\SnsSettingService;
 use App\Support\OperatorContent;
 use App\Support\OperatorContentConversion;
@@ -66,6 +67,18 @@ class DesignSettings extends Page
     public function getTitle(): string|Htmlable
     {
         return __('Custom CSS & HTML');
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [ScreenLink::to(HtmlInsertionSettings::class)];
+    }
+
+    protected function phoneSurfaceNote(): string
+    {
+        return OperatorContent::rawHtml()
+            ? __('What you set here applies only to the Classic screens and does not reach phones: every phone visitor gets the Modern screens, which take their HTML from HTML insertion settings.')
+            : __('What you set here applies only to the Classic screens and does not reach phones: every phone visitor gets the Modern screens.');
     }
 
     public function mount(): void

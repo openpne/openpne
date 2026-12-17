@@ -32,7 +32,7 @@ use Illuminate\Support\Facades\DB;
  */
 class FeatureSettings extends Page
 {
-    protected static ?int $navigationSort = 11;
+    protected static ?int $navigationSort = 12;
 
     /**
      * @var array<string, mixed>|null

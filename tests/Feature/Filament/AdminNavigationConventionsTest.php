@@ -9,6 +9,7 @@ use App\Filament\Pages\BrandingSettings;
 use App\Filament\Pages\DiarySettings;
 use App\Filament\Pages\FeatureSettings;
 use App\Filament\Pages\GroupSettings;
+use App\Filament\Pages\HtmlInsertionSettings;
 use App\Filament\Pages\ImageSettings;
 use App\Filament\Pages\LandingPageSettings;
 use App\Filament\Pages\LinkCardSettings;
@@ -193,6 +194,7 @@ class AdminNavigationConventionsTest extends TestCase
             MailTemplateSettings::class,
             TermSettings::class,
             BrandingSettings::class,
+            HtmlInsertionSettings::class,
             LoginScreenSettings::class,
             LandingPageSettings::class,
             FeatureSettings::class,
