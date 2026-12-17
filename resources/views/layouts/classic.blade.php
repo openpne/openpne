@@ -40,7 +40,10 @@
     @endif
     {{-- The OpenPNE 3 skin has no visually-hidden class or new-tab notice rule, both of which the body
          HTML the server renders for both surfaces relies on (docs/internals/body-text.md, "Where a link opens"). --}}
-    <style>.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}[data-new-tab-notice]::before{content:' ' attr(data-new-tab-notice)}</style>
+    {{-- A baseline offset, unlike the themes' middle, ignores their 4px top margin, so one value centres a
+         checkbox or radio on its caption under all four shipped skins. :where keeps it at element
+         specificity, so a custom CSS rule naming a class or attribute still wins. --}}
+    <style>.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}[data-new-tab-notice]::before{content:' ' attr(data-new-tab-notice)}input:where([type=checkbox],[type=radio]){vertical-align:-0.125em}</style>
     @include('partials.markdown-body-style')
     {!! OperatorContent::jqueryScript() !!}
     {!! classic_html_slot('head') !!}
