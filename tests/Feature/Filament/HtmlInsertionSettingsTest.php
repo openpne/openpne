@@ -74,6 +74,7 @@ class HtmlInsertionSettingsTest extends TestCase
     {
         $head = "\n  <meta name=\"verify\" content=\"x\">\n";
         $body = "<script>\n  chat();\n</script>\n\n";
+        $this->setSnsSetting(SnsSettingKey::ModernHtmlHead, '<meta name="old">');
 
         Livewire::test(HtmlInsertionSettings::class)
             ->fillForm(['modern_html_head' => $head, 'modern_html_body_end' => $body])

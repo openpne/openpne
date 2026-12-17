@@ -612,9 +612,10 @@ is on, and the Modern inserts' admin screen opens only then. Each mode has its o
 and each admin form reads and writes only the storage of the mode in force, so switching modes
 loses nothing.
 
-An unclosed `<script>`, `<style>` or comment in a `<head>` insert swallows the rest of the page, the
-login screen's included. The host recovers by turning `OPENPNE_OPERATOR_RAW_HTML` off, which stops
-printing it, signing in, and turning it back on to correct it from the panel.
+An unclosed `<script>`, `<style>` or comment in the Modern `<head>` insert, or an unclosed `<script>`
+in Classic's, swallows the rest of the page, the login screen's included. The host recovers by turning `OPENPNE_OPERATOR_RAW_HTML` off, which stops
+printing it, while an administrator signs in through to the panel (its entry screen prints the
+inserts too), then turning it back on to correct it from there.
 
 The Modern home notice is Markdown in both modes and never passes through `OperatorContent`.
 
