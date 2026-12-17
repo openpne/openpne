@@ -29,10 +29,12 @@ class AdminPageChromeTest extends TestCase
         Filament::setCurrentPanel('admin');
         $this->actingAsAdmin();
 
-        // Open the two gates that would otherwise drop screens from this sweep: InviteMembers needs a
-        // mode that permits admin invites, the Appearance (Classic) screens need Classic served.
+        // Open the gates that would otherwise drop screens from this sweep: InviteMembers needs a mode
+        // that permits admin invites, the Appearance (Classic) screens need Classic served, and the
+        // HTML insertion screen needs raw mode.
         $this->setSnsSetting(SnsSettingKey::RegistrationMode, RegistrationMode::Invite->value);
         $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ClassicDefault->value);
+        config(['openpne.security.operator_raw_html' => true]);
     }
 
     public function test_every_resource_list_page_extends_the_breadcrumbless_base(): void

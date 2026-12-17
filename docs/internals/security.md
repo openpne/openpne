@@ -594,7 +594,11 @@ over a member account (see "Removal alone opens no account to the panel" under
 [Member two-factor authentication](#member-two-factor-authentication)).
 
 `OPENPNE_OPERATOR_RAW_HTML=true` switches all four to raw HTML, printed as stored, and brings back
-the `<head>` insert (`pc_html_head`), which has no Markdown form. It is an environment setting
+the `<head>` insert (`pc_html_head`), which has no Markdown form. It also opens the Modern inserts
+(*HTML insertion settings*), printed as stored at the end of `<head>` and before `</body>` of the
+Modern root view (`app.blade.php`), so on the login and admin-entry screens too. Modern writes them
+once per full page load, so a page `ShellInsertions` withholds is clear of them when loaded as a
+document, not when reached by an Inertia visit from a page that already ran them. It is an environment setting
 because it is the host's decision: whoever sets it accepts that an administrator of that site can do
 anything a page script can. Nothing in the admin panel changes it. `OPENPNE_OPERATOR_JQUERY` loads
 jQuery 3 ahead of the `<head>` insert, for administrator scripts written when OpenPNE 3 loaded jQuery
@@ -603,11 +607,11 @@ jQuery 3 ahead of the `<head>` insert, for administrator scripts written when Op
 [`OperatorContent`](../../app/Support/OperatorContent.php) reads the switch, and the helpers and
 gadget views print what its `render()` returns (`OperatorContentSinkTest`); the `<head>` insert,
 having no Markdown form, is printed by `classic_html_slot()` only while `OperatorContent::rawHtml()`
-is on. Each mode has its own storage, and each admin form reads and writes only the storage of the
-mode in force, so switching modes loses nothing.
+is on, as are the Modern inserts, whose admin screen opens only then. Each mode has its own storage,
+and each admin form reads and writes only the storage of the mode in force, so switching modes
+loses nothing.
 
-The Modern home notice is Markdown in both modes and never passes through `OperatorContent`, since
-Modern prints only sanitized HTML.
+The Modern home notice is Markdown in both modes and never passes through `OperatorContent`.
 
 What Markdown mode leaves open: custom CSS, which can restyle the page or load from another host; an
 image from another host, which tells that host when a page was viewed; and a link whose text

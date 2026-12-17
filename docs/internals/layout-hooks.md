@@ -7,7 +7,8 @@ returns, raw. OpenPNE itself registers nothing, stores nothing for a hook, and g
 administrator no screen for one: a hook is code, trusted like a view, and whatever it draws is as
 present as the shell around it. The operator-editable layer is a different thing — the Classic
 HTML insertion slots described in [classic-compatibility.md](classic-compatibility.md),
-"Design-customization compatibility". A package registers through
+"Design-customization compatibility", and the Modern inserts of raw mode ([security.md](security.md),
+"Administrator content"). A package registers through
 [`LayoutHooks`](../../app/Support/LayoutHooks.php).
 
 Several registrations on one position render in registration order. A closure may return a string,
@@ -41,8 +42,8 @@ React shell draws:
 
 | Case | Where | Who sees it |
 |---|---|---|
-| `ModernHead` | end of `<head>` | everyone, written once per full page load |
-| `ModernBodyEnd` | before `</body>` | everyone, once per full page load |
+| `ModernHead` | end of `<head>`, after the operator's Modern `<head>` insert | everyone, written once per full page load |
+| `ModernBodyEnd` | before `</body>`, after the operator's Modern body-end insert | everyone, once per full page load |
 | `ModernLeftNavEnd` | last child of the left `<aside>` ([`left-nav.tsx`](../../resources/js/components/left-nav.tsx)) | lg and wider |
 | `ModernMainStart` | inside `<main>`, after the flash, before the page ([`member-frame.tsx`](../../resources/js/components/member-frame.tsx)) | every width, every member-frame page |
 | `ModernMainEnd` | inside `<main>`, after the page | every width |

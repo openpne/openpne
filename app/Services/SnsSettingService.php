@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Overrides are cached in tiers (the keys below) so the per-request hot path never deserializes the
- * design blobs, the custom CSS body, the login message or the home notice. Every read and every
+ * design blobs, the custom CSS body, the Modern inserts, the login message or the home notice. Every read and every
  * forget goes through the memoized store, or a forget would leave this request answering from
  * before it (docs/internals/runtime.md, "Cache reads").
  */
@@ -23,6 +23,9 @@ class SnsSettingService
 
     /** Classic-render design keys (HTML insertion slots + footer); read only while rendering Classic. */
     private const DESIGN_CACHE_KEY = 'sns_settings:design';
+
+    /** The Modern `<head>` / body-end inserts; read only while rendering the Modern root view in raw mode. */
+    private const MODERN_INSERT_CACHE_KEY = 'sns_settings:modern_insert';
 
     /** The custom CSS document body, isolated so it never enters a shared map (read only by the endpoint). */
     private const CSS_CACHE_KEY = 'sns_settings:customizing_css';
@@ -50,7 +53,8 @@ class SnsSettingService
 
         $map = match ($key->group()) {
             SettingGroup::Design => $this->designOverrides(),
-            SettingGroup::LoginScreen => $this->loginScreenOverrides(),
+            SettingGroup::LoginScreen => $this->groupOverrides(self::LOGIN_SCREEN_CACHE_KEY, SettingGroup::LoginScreen),
+            SettingGroup::ModernInsert => $this->groupOverrides(self::MODERN_INSERT_CACHE_KEY, SettingGroup::ModernInsert),
             default => $this->coreOverrides(),
         };
 
@@ -117,6 +121,7 @@ class SnsSettingService
     {
         Cache::memo()->forget(self::CORE_CACHE_KEY);
         Cache::memo()->forget(self::DESIGN_CACHE_KEY);
+        Cache::memo()->forget(self::MODERN_INSERT_CACHE_KEY);
         Cache::memo()->forget(self::CSS_CACHE_KEY);
         Cache::memo()->forget(self::CSS_PRESENT_CACHE_KEY);
         Cache::memo()->forget(self::LOGIN_SCREEN_CACHE_KEY);
@@ -164,19 +169,19 @@ class SnsSettingService
     }
 
     /**
-     * Stored overrides for the login screen keys, read only while rendering the login screen.
+     * Stored overrides for a group cached as a tier of its own.
      *
      * @return array<string, string>
      */
-    private function loginScreenOverrides(): array
+    private function groupOverrides(string $cacheKey, SettingGroup $group): array
     {
-        return Cache::memo()->remember(self::LOGIN_SCREEN_CACHE_KEY, self::CACHE_TTL, function (): array {
+        return Cache::memo()->remember($cacheKey, self::CACHE_TTL, function () use ($group): array {
             if (! Schema::hasTable('sns_settings')) {
                 return [];
             }
 
             return DB::table('sns_settings')
-                ->whereIn('key', self::keyValues(SettingGroup::LoginScreen))
+                ->whereIn('key', self::keyValues($group))
                 ->pluck('value', 'key')
                 ->all();
         });
@@ -215,6 +220,7 @@ class SnsSettingService
         return [
             ...self::keyValues(SettingGroup::Design),
             ...self::keyValues(SettingGroup::LoginScreen),
+            ...self::keyValues(SettingGroup::ModernInsert),
             SnsSettingKey::HomeNotice->value,
         ];
     }

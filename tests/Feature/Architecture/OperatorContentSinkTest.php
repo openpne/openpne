@@ -42,4 +42,24 @@ class OperatorContentSinkTest extends TestCase
 
         $this->assertSame(['Support/OperatorContent.php'], $readers);
     }
+
+    /** Searched by name rather than inside `{!! !!}`, so a view that assigns the value first is caught too. */
+    public function test_only_the_sink_and_the_settings_layer_name_the_modern_inserts(): void
+    {
+        $readers = [];
+
+        foreach (Finder::create()->files()->in([app_path(), resource_path('views')])->name('*.php')->sortByName() as $file) {
+            if (preg_match('/ModernHtmlHead|ModernHtmlBodyEnd|modern_html_head|modern_html_body_end|SettingGroup::ModernInsert/', $file->getContents()) === 1) {
+                $readers[] = $file->getRelativePathname();
+            }
+        }
+        sort($readers);
+
+        $this->assertSame([
+            'Filament/Pages/HtmlInsertionSettings.php',
+            'Services/SnsSettingService.php',
+            'Support/OperatorContent.php',
+            'Support/SnsSettingKey.php',
+        ], $readers);
+    }
 }

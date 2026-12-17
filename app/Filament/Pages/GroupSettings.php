@@ -36,7 +36,7 @@ use Livewire\Attributes\Locked;
  */
 class GroupSettings extends Page
 {
-    protected static ?int $navigationSort = 14;
+    protected static ?int $navigationSort = 15;
 
     /**
      * @var array<string, mixed>|null

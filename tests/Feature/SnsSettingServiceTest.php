@@ -77,6 +77,22 @@ class SnsSettingServiceTest extends TestCase
         $this->assertArrayHasKey('login_message', (array) Cache::get('sns_settings:login_screen'));
     }
 
+    public function test_the_modern_inserts_stay_out_of_the_core_cache_and_are_dropped_with_the_rest(): void
+    {
+        DB::table('sns_settings')->insert(['key' => 'modern_html_body_end', 'value' => str_repeat('a', 1000)]);
+        $service = app(SnsSettingService::class);
+        $service->clearCache();
+
+        $this->assertSame(str_repeat('a', 1000), $service->get(SnsSettingKey::ModernHtmlBodyEnd));
+        $service->get(SnsSettingKey::SnsName);
+        $this->assertArrayNotHasKey('modern_html_body_end', (array) Cache::get('sns_settings'));
+
+        DB::table('sns_settings')->where('key', 'modern_html_body_end')->update(['value' => 'b']);
+        $service->clearCache();
+
+        $this->assertSame('b', $service->get(SnsSettingKey::ModernHtmlBodyEnd));
+    }
+
     public function test_the_home_notice_stays_out_of_the_core_cache_and_is_dropped_with_the_rest(): void
     {
         DB::table('sns_settings')->insert(['key' => 'home_notice', 'value' => str_repeat('a', 1000)]);

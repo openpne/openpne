@@ -41,7 +41,7 @@ class AdministratorRegistrationScreenTest extends TestCase
         $this->fakeViteAsset();
         $this->setSnsSetting(SnsSettingKey::RegistrationMode, 'invite');
 
-        foreach ([SnsSettingKey::PcHtmlHead, SnsSettingKey::PcHtmlTop2, SnsSettingKey::PcHtmlTop, SnsSettingKey::PcHtmlBottom2, SnsSettingKey::PcHtmlBottom, SnsSettingKey::FooterBefore, SnsSettingKey::FooterAfter] as $key) {
+        foreach ([SnsSettingKey::PcHtmlHead, SnsSettingKey::PcHtmlTop2, SnsSettingKey::PcHtmlTop, SnsSettingKey::PcHtmlBottom2, SnsSettingKey::PcHtmlBottom, SnsSettingKey::FooterBefore, SnsSettingKey::FooterAfter, SnsSettingKey::ModernHtmlHead, SnsSettingKey::ModernHtmlBodyEnd] as $key) {
             $this->setSnsSetting($key, $this->marker('setting-'.$key->value));
         }
         $this->setSnsSetting(SnsSettingKey::CustomCss, '@import url("https://'.self::MARK.'/custom.css");');
@@ -123,6 +123,8 @@ class AdministratorRegistrationScreenTest extends TestCase
         foreach ([LayoutHook::ModernHead, LayoutHook::ModernBodyEnd, LayoutHook::ModernAuthStart, LayoutHook::ModernAuthEnd] as $hook) {
             $this->assertStringContainsString('hook-'.$hook->value.'.js', $plain, $hook->value);
         }
+        $this->assertStringContainsString('/setting-modern_html_head.js', $plain);
+        $this->assertStringContainsString('/setting-modern_html_body_end.js', $plain);
         $this->assertStringNotContainsString('jquery/dist/jquery.min.js', $plain);
         $this->assertSame([self::MARK], $this->foreignHosts($plain));
 
