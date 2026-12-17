@@ -60,6 +60,16 @@ class HtmlInsertionSettingsTest extends TestCase
         $this->assertSame('<meta name="kept">', DB::table('sns_settings')->where('key', 'modern_html_head')->value('value'));
     }
 
+    public function test_a_screen_left_open_cannot_save_once_the_site_turns_classic_only(): void
+    {
+        $page = Livewire::test(HtmlInsertionSettings::class)->fillForm(['modern_html_head' => '<script>x()</script>']);
+
+        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ClassicOnly->value);
+        $page->call('save')->assertForbidden();
+
+        $this->assertNull(DB::table('sns_settings')->where('key', 'modern_html_head')->value('value'));
+    }
+
     public function test_values_are_stored_verbatim_and_reach_the_service(): void
     {
         $head = "\n  <meta name=\"verify\" content=\"x\">\n";
@@ -95,7 +105,7 @@ class HtmlInsertionSettingsTest extends TestCase
         $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ModernOnly->value);
 
         Livewire::test(HtmlInsertionSettings::class)
-            ->assertSee('全画面')
+            ->assertSee('管理画面を除く全画面')
             ->assertDontSee('モダン')
             ->assertDontSee('クラシック');
     }
@@ -103,7 +113,7 @@ class HtmlInsertionSettingsTest extends TestCase
     public function test_a_site_with_both_surfaces_is_told_how_the_two_differ(): void
     {
         Livewire::test(HtmlInsertionSettings::class)
-            ->assertSee('モダンの全画面')
+            ->assertSee('管理画面を除くモダンの全画面')
             ->assertSee('ページを開くたびに走ります');
     }
 }

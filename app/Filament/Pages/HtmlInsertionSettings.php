@@ -27,8 +27,7 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Edits the operator HTML the Modern root view prints raw (App\Support\OperatorContent::modernHead()),
- * so the screen opens only while raw mode is on and Modern is served (docs/internals/security.md, "Administrator content").
+ * Edits the operator HTML the Modern root view prints raw (docs/internals/security.md, "Administrator content").
  *
  * @property-read Schema $form
  */
@@ -69,8 +68,8 @@ class HtmlInsertionSettings extends Page
     public function getSubheading(): ?string
     {
         return SurfaceResolver::coexists()
-            ? __('Printed as written on every Modern screen, which every phone visitor gets, the login screen included. A screen loads it once when opened and keeps it while the visitor moves on, so a script does not run again and a change shows only after a reload. The Classic screens take theirs from Custom CSS & HTML, which runs on every page.')
-            : __('Printed as written on every screen, the login screen included. A screen loads it once when opened and keeps it while the visitor moves on, so a script does not run again and a change shows only after a reload.');
+            ? __('Printed as written on every Modern screen outside the admin panel, which every phone visitor gets, the login screen included. A screen loads it once when opened and keeps it while the visitor moves on, so a script does not run again and a change shows only after a reload. The Classic screens take theirs from Custom CSS & HTML, which runs on every page.')
+            : __('Printed as written on every screen outside the admin panel, the login screen included. A screen loads it once when opened and keeps it while the visitor moves on, so a script does not run again and a change shows only after a reload.');
     }
 
     protected function getHeaderActions(): array
@@ -114,14 +113,14 @@ class HtmlInsertionSettings extends Page
     {
         $data = $this->form->getState();
 
-        DB::transaction(function () use ($data): void {
-            foreach (SnsSettingKey::inGroup(SettingGroup::ModernInsert) as $key) {
-                DB::table('sns_settings')->updateOrInsert(
-                    ['key' => $key->value],
-                    ['value' => $key->encode($key->coerce($data[$key->value] ?? ''))],
-                );
-            }
-        });
+        DB::table('sns_settings')->upsert(
+            array_map(
+                fn (SnsSettingKey $key): array => ['key' => $key->value, 'value' => $key->encode($key->coerce($data[$key->value] ?? ''))],
+                SnsSettingKey::inGroup(SettingGroup::ModernInsert),
+            ),
+            ['key'],
+            ['value'],
+        );
 
         app(SnsSettingService::class)->clearCache();
 
@@ -151,8 +150,7 @@ class HtmlInsertionSettings extends Page
         return Textarea::make($key->value)
             ->label($key->label())
             ->rows(8)
-            // Bounded by bytes, as DesignSettings::field() is; the no-arg factory makes Filament pass the
-            // closure through as a rule, not inject its arguments.
+            // The no-arg factory makes Filament pass the closure through as a rule, not inject its arguments.
             ->rules([
                 fn (): Closure => function (string $attribute, mixed $value, Closure $fail) use ($key): void {
                     if (strlen((string) $value) > $key->maxBytes()) {

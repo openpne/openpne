@@ -24,7 +24,7 @@ class SnsSettingService
     /** Classic-render design keys (HTML insertion slots + footer); read only while rendering Classic. */
     private const DESIGN_CACHE_KEY = 'sns_settings:design';
 
-    /** The Modern `<head>` / body-end inserts; read only while rendering the Modern root view in raw mode. */
+    /** The Modern `<head>` / body-end inserts, TEXT-sized and so kept out of the core map read on every request. */
     private const MODERN_INSERT_CACHE_KEY = 'sns_settings:modern_insert';
 
     /** The custom CSS document body, isolated so it never enters a shared map (read only by the endpoint). */

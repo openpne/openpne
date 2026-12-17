@@ -18,7 +18,7 @@ in as any member does, so everything below about members holds for them.
   open the panel. This deviates from NIST SP 800-63B-4's AAL2-for-administrators SHOULD: a
   blanket requirement is impractical for the operator population.
 - **The login page and the entry screen are member pages.** On a site with
-  `OPENPNE_OPERATOR_RAW_HTML`, their Classic slots print an administrator's HTML, so one
+  `OPENPNE_OPERATOR_RAW_HTML`, their Classic slots and the Modern inserts print an administrator's HTML, so one
   administrator's script can read another's password as it is typed, and a script on any member
   page can drive the panel in an administrator's session
   ([Administrator content](#administrator-content)). Every administrator has the same powers, so
@@ -605,11 +605,16 @@ jQuery 3 ahead of the `<head>` insert, for administrator scripts written when Op
 (1.7.1) on every page; without raw mode it does nothing.
 
 [`OperatorContent`](../../app/Support/OperatorContent.php) reads the switch, and the helpers and
-gadget views print what its `render()` returns (`OperatorContentSinkTest`); the `<head>` insert,
-having no Markdown form, is printed by `classic_html_slot()` only while `OperatorContent::rawHtml()`
-is on, as are the Modern inserts, whose admin screen opens only then. Each mode has its own storage,
+gadget views print what its `render()` returns (`OperatorContentSinkTest`). Having no Markdown form,
+the `<head>` insert (through `classic_html_slot()`) and the Modern inserts (through
+`OperatorContent::modernHead()` / `modernBodyEnd()`) print only while `OperatorContent::rawHtml()`
+is on, and the Modern inserts' admin screen opens only then. Each mode has its own storage,
 and each admin form reads and writes only the storage of the mode in force, so switching modes
 loses nothing.
+
+An unclosed `<script>`, `<style>` or comment in a `<head>` insert swallows the rest of the page, the
+login screen's included. The host recovers by turning `OPENPNE_OPERATOR_RAW_HTML` off, which stops
+printing it, signing in, and turning it back on to correct it from the panel.
 
 The Modern home notice is Markdown in both modes and never passes through `OperatorContent`.
 

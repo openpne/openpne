@@ -164,8 +164,8 @@ written. Stdout carries only the URL, or one line of JSON
 ## The registration screen
 
 Every page drawn at a link to an address with a live invite draws nothing an operator or a package
-put in the shells: the Classic HTML slots, footer, banners, side-banner gadgets and custom CSS, and
-every layout hook on both surfaces ([layout-hooks.md](layout-hooks.md)). That is the completion
+put in the shells: the Classic HTML slots, footer, banners, side-banner gadgets and custom CSS, the
+Modern inserts, and every layout hook on both surfaces ([layout-hooks.md](layout-hooks.md)). That is the completion
 screen, the paused screen that stands in for it on a full site, and an error page at the same URL:
 `ShellInsertions` decides from the route and its token, so the 419 of a form left open past the
 session holds too. Every completion screen shows the address in a read-only field with

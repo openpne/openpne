@@ -8,6 +8,7 @@ use App\Filament\Pages\DesignSettings;
 use App\Services\SnsSettingService;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
+use App\Support\SurfaceMode;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,16 @@ class DesignSettingsTest extends TestCase
 
         Filament::setCurrentPanel('admin');
         $this->actingAsAdmin();
+    }
+
+    public function test_the_phone_note_names_the_modern_screen_only_in_raw_mode(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ClassicDefault->value);
+
+        Livewire::test(DesignSettings::class)->assertDontSee('「HTML挿入設定」で設定します');
+
+        config(['openpne.security.operator_raw_html' => true]);
+        Livewire::test(DesignSettings::class)->assertSee('「HTML挿入設定」で設定します');
     }
 
     public function test_saving_stores_every_design_field_verbatim(): void
