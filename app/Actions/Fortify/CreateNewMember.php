@@ -81,7 +81,7 @@ class CreateNewMember implements CreatesNewUsers
     private function registrationProfiles(): Collection
     {
         return Profile::query()
-            ->with('options')
+            ->with(['options', 'translations'])
             ->where('is_disp_regist', true)
             ->orderBy('sort_order')
             ->get();

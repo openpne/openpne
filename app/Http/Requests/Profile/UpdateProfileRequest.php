@@ -62,7 +62,7 @@ class UpdateProfileRequest extends FormRequest
     public function editableProfiles(): Collection
     {
         return $this->profilesCache ??= Profile::query()
-            ->with('options')
+            ->with(['options', 'translations'])
             ->where('is_disp_config', true)
             ->orderBy('sort_order')
             ->get();
