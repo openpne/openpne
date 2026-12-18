@@ -25,7 +25,7 @@ class CreateGroup
         }
 
         // compensating() (not a bare transaction) so a failed top-image byte write rolls back
-        // wholesale without orphaning bytes on a disk backend.
+        // wholesale without orphaning bytes on a backend outside the database.
         $group = $this->images->compensating(function (callable $store) use ($creator, $data, $image): Group {
             $group = Group::create([
                 'name' => $data->name,

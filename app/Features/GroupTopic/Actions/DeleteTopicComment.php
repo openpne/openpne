@@ -26,7 +26,7 @@ class DeleteTopicComment
     public function purge(GroupTopicComment $comment): void
     {
         // Collect the comment's owned image Files before the cascade drops the *_image link rows;
-        // their bytes (irreversible on a disk backend) are purged after the row is gone.
+        // their bytes (irreversible on a backend outside the database) are purged after the row is gone.
         $files = $comment->images()->with('file')->get()->pluck('file')->filter()->all();
 
         // Unlike OpenPNE 3, the topic settles back to its last surviving comment; the numbers stay.

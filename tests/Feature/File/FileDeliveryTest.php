@@ -9,6 +9,7 @@ use App\Models\MemberImage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\ImageBytes;
+use Tests\Support\MemoryFileStorage;
 use Tests\TestCase;
 
 class FileDeliveryTest extends TestCase
@@ -94,18 +95,17 @@ class FileDeliveryTest extends TestCase
         $this->assertStringStartsWith('attachment', (string) $response->headers->get('Content-Disposition'));
     }
 
-    public function test_url_is_always_an_app_route_even_on_a_disk_backend(): void
+    public function test_url_is_always_an_app_route_even_on_a_backend_outside_the_database(): void
     {
-        config()->set('openpne.files.disk', 'local');
-        Storage::fake('local');
+        $this->instance(FileStorage::class, new MemoryFileStorage);
 
         $owner = Member::factory()->create();
         $file = $this->memberImage($owner, 'image/png', ImageBytes::png(16, 8));
 
-        // File::url points at the app route, not a direct disk URL.
+        // File::url points at the app route, not a direct storage URL.
         $this->assertSame(route('file.show', ['file' => $file->name]), $file->url());
 
-        // And the disk backend streams through the app (status 200, not a redirect).
+        // And the backend streams through the app (status 200, not a redirect).
         $response = $this->actingAs($owner)->get($file->url());
         $response->assertOk();
         $this->assertSame([16, 8], array_slice((array) getimagesizefromstring($response->getContent()), 0, 2));

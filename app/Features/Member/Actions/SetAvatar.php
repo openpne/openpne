@@ -31,7 +31,7 @@ class SetAvatar
             return [$image, $replaced];
         });
 
-        // Bytes are irreversible on a disk backend; purge only now the new avatar is committed.
+        // Bytes are irreversible on a backend outside the database; purge only now the new avatar is committed.
         $replaced?->file?->delete();
 
         return $image;

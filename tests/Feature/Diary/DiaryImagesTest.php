@@ -6,7 +6,6 @@ use App\Features\Diary\Actions\CreateDiary;
 use App\Features\Diary\Actions\DeleteDiary;
 use App\Features\Diary\Data\DiaryFormData;
 use App\Features\Diary\DiaryAccess;
-use App\Files\DiskFileStorage;
 use App\Files\FileStorage;
 use App\Models\Diary;
 use App\Models\File;
@@ -15,9 +14,9 @@ use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Mockery;
 use RuntimeException;
+use Tests\Support\MemoryFileStorage;
 use Tests\TestCase;
 
 class DiaryImagesTest extends TestCase
@@ -175,12 +174,7 @@ class DiaryImagesTest extends TestCase
 
     public function test_a_failed_later_image_compensates_the_earlier_images_bytes(): void
     {
-        // A disk write is not transactional: when the second write fails and the outer transaction
-        // rolls back, the first image's bytes must be compensated off the disk rather than orphaned.
-        config(['openpne.files.disk' => 'local']);
-        Storage::fake('local');
-
-        $real = new DiskFileStorage('local');
+        $real = new MemoryFileStorage;
         $writes = 0;
         $this->instance(FileStorage::class, Mockery::mock(FileStorage::class, function ($mock) use ($real, &$writes) {
             $mock->shouldReceive('writeStream')->andReturnUsing(function ($file, $stream) use ($real, &$writes) {
@@ -207,7 +201,7 @@ class DiaryImagesTest extends TestCase
         $this->assertDatabaseCount('diaries', 0);
         $this->assertDatabaseCount('files', 0);
         $this->assertDatabaseCount('diary_images', 0);
-        $this->assertEmpty(Storage::disk('local')->allFiles());
+        $this->assertEmpty($real->names());
     }
 
     public function test_the_configured_cap_bounds_a_post_image(): void

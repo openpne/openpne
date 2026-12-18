@@ -84,10 +84,8 @@ Run them in the app root, as the user the site runs as.
    before going on.
 
 2. **Back up**, now that nothing is writing: a dump of the database, and `.env` if it is not
-   already kept somewhere else. With the default `OPENPNE_FILES_DISK=blob` the stored files are in
-   that dump. If the setting names a disk, copy what the disk holds at the same moment, so the
-   rows and the files they point to match. For SQLite, this writes a consistent copy of the
-   database the site's settings name:
+   already kept somewhere else. The stored files are in that dump. For SQLite, this writes a
+   consistent copy of the database the site's settings name:
 
    ```bash
    php artisan openpne:backup-sqlite /path/to/copy.sqlite
@@ -222,8 +220,7 @@ itself, so that the new tree is its own.
      ```
 
      Give `/srv/openpne/openpne-NEW/.env` what the last command shows it needs. The copy of
-     `storage/` takes the room and the time of everything in it, stored files included when
-     `OPENPNE_FILES_DISK` names a local disk. A site that keeps `.env` or `storage/` outside the
+     `storage/` takes the room and the time of everything in it. A site that keeps `.env` or `storage/` outside the
      app root ([runtime.md](internals/runtime.md)) carries neither, and runs the `chmod` line all
      the same: `bootstrap/cache` is in the release's tree.
 

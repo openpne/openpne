@@ -137,7 +137,7 @@ final class BoardSweep
     }
 
     /**
-     * Call after the transaction committed: the bytes are irreversible on a disk backend.
+     * Call after the transaction committed: the bytes are irreversible on a backend outside the database.
      *
      * @param  list<int>  $fileIds
      */

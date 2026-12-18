@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * A disk backend's byte write and the cache disk are not part of the surrounding transaction, so
+ * A byte write outside the database and the cache disk are not part of the surrounding transaction, so
  * compensating() tracks every File it stores and deletes their bytes and canonical best-effort when
  * that transaction fails. FileUploader only undoes a failure inside its own call, never a later one
  * in the outer transaction.

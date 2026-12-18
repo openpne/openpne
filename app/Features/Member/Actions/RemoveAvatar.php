@@ -22,7 +22,7 @@ class RemoveAvatar
             return $replaced;
         });
 
-        // Bytes are irreversible on a disk backend; purge only now the delete is committed.
+        // Bytes are irreversible on a backend outside the database; purge only now the delete is committed.
         $replaced?->file?->delete();
     }
 }

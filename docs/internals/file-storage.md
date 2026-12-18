@@ -2,11 +2,9 @@
 
 The bytes of an uploaded file live behind [`FileStorage`](../../app/Files/FileStorage.php), OpenPNE's
 own seam rather than a Laravel filesystem disk. The seam takes the `File` entity, not a path: the
-default backend keys bytes by `file_id` in the frozen `file_bin` table, which a path-string
-abstraction cannot address without re-deriving the id from `files` on every call, while the entity
-already carries both the id and the `name` token. [`DiskFileStorage`](../../app/Files/DiskFileStorage.php)
-keys by `name` when it is a token, else by its hash (`ImageTransform::directory`, the image cache's
-rule for the same OpenPNE 3 names).
+backend keys bytes by `file_id` in the frozen `file_bin` table, which a path-string abstraction
+cannot address without re-deriving the id from `files` on every call, while the entity already
+carries both the id and the `name` token.
 
 Delivery is not in the seam: every fetch goes through an app route whatever the backend is
 (`File::url()`, `File::publicUrl()`, the `/cache/img` variants), so it stays policy-gated and no
@@ -15,12 +13,14 @@ issued under the policy: [images.md](images.md), "The fast path") — and a rast
 its canonical ([security](security.md), "Inline delivery is re-encoded"), the stored bytes being
 read only to produce it.
 
-## The two backends
+## The backend
 
-`openpne.files.disk` selects one. `blob` (the default) keeps the bytes in the database, which is the
-OpenPNE 3 heritage layout and what makes a whole site, images included, one DB dump. Any other value
-names a disk declared in `config/filesystems.php`; register an S3 disk there before pointing
-`openpne.files.disk` at it.
+[`DbBlobFileStorage`](../../app/Files/DbBlobFileStorage.php) keeps the bytes in the database, which
+is the OpenPNE 3 heritage layout and what makes a whole site, images included, one DB dump. Another
+backend, object storage for one, is a `FileStorage` implementation bound in its place by a service
+provider; `openpne:upgrade-from-3` and `openpne:copy-database` read and write `file_bin` directly,
+so such a site moves those bytes itself. `OPENPNE_FILES_DISK` set to anything but `blob` fails the
+boot, since a site whose files were on a disk would otherwise find none of them.
 
 ## Memory shape
 
@@ -40,8 +40,9 @@ so a picture the processor refuses costs nothing to undo. A cache disk that refu
 does not fail the upload: the first view regenerates it, so a full or read-only cache disk degrades
 delivery — every inline view decodes again until the disk takes writes — but never posting.
 
-A disk backend's write cannot join the upload's transaction, so `FileUploader` deletes it and purges the
-cache when a step fails after the row was saved. The residual race is accepted: if the commit fails after a successful disk write and that
+A write outside the database cannot join the upload's transaction, so `FileUploader` deletes it and
+purges the cache when a step fails after the row was saved. The residual race is accepted: if the
+commit fails after a successful write outside the database and that
 delete does not run, the bytes are unreachable with no metadata row pointing at them and only waste
 space. A write that spans several files inside a wider transaction needs
 [`PostImages`](../../app/Files/PostImages.php), whose `compensating()` owns that transaction and

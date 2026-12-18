@@ -10,7 +10,6 @@ use App\Features\GroupEvent\Actions\DeleteEventComment;
 use App\Features\GroupEvent\Actions\SubmitEventComment;
 use App\Features\GroupEvent\Data\GroupEventFormData;
 use App\Features\GroupTopic\TopicReadAccess;
-use App\Files\DiskFileStorage;
 use App\Files\FileStorage;
 use App\Models\File;
 use App\Models\Group;
@@ -20,9 +19,9 @@ use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Mockery;
 use RuntimeException;
+use Tests\Support\MemoryFileStorage;
 use Tests\TestCase;
 
 class GroupEventImagesTest extends TestCase
@@ -186,12 +185,7 @@ class GroupEventImagesTest extends TestCase
 
     public function test_a_failed_later_image_compensates_the_earlier_images_bytes(): void
     {
-        // Drive a real disk backend so writeStream lands real bytes: a disk write is not
-        // transactional, so nothing but compensation would take them back.
-        config(['openpne.files.disk' => 'local']);
-        Storage::fake('local');
-
-        $real = new DiskFileStorage('local');
+        $real = new MemoryFileStorage;
         $writes = 0;
         $this->instance(FileStorage::class, Mockery::mock(FileStorage::class, function ($mock) use ($real, &$writes) {
             $mock->shouldReceive('writeStream')->andReturnUsing(function ($file, $stream) use ($real, &$writes) {
@@ -220,16 +214,13 @@ class GroupEventImagesTest extends TestCase
         $this->assertDatabaseCount('group_events', 0);
         $this->assertDatabaseCount('files', 0);
         $this->assertDatabaseCount('group_event_images', 0);
-        // And the first image's bytes were compensated — no orphan left on disk.
-        $this->assertEmpty(Storage::disk('local')->allFiles());
+        // And the first image's bytes were compensated — no orphan left in the store.
+        $this->assertEmpty($real->names());
     }
 
     public function test_a_failed_image_in_a_merged_participate_rolls_back_the_join_too(): void
     {
-        config(['openpne.files.disk' => 'local']);
-        Storage::fake('local');
-
-        $real = new DiskFileStorage('local');
+        $real = new MemoryFileStorage;
         $writes = 0;
         $this->instance(FileStorage::class, Mockery::mock(FileStorage::class, function ($mock) use ($real, &$writes) {
             $mock->shouldReceive('writeStream')->andReturnUsing(function ($file, $stream) use ($real, &$writes) {
@@ -259,6 +250,6 @@ class GroupEventImagesTest extends TestCase
         $this->assertDatabaseCount('group_event_comments', 0); // the comment rolled back
         $this->assertDatabaseCount('group_event_comment_images', 0);
         $this->assertDatabaseCount('files', 0);
-        $this->assertEmpty(Storage::disk('local')->allFiles()); // no orphan bytes
+        $this->assertEmpty($real->names()); // no orphan bytes
     }
 }
