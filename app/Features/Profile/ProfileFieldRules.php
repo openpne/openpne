@@ -56,6 +56,14 @@ class ProfileFieldRules
         return ["visibility.{$profile->getKey()}" => ['required', Rule::in($allowed)]];
     }
 
+    /** @return array<string, string> */
+    public function attributes(Profile $profile): array
+    {
+        $caption = $profile->getCaption(Profile::translationLang());
+
+        return ["profile.{$profile->getKey()}" => $caption, "profile.{$profile->getKey()}.*" => $caption];
+    }
+
     public function isUniqueText(Profile $profile): bool
     {
         return $profile->is_unique && in_array($profile->form_type, ['input', 'textarea'], true);

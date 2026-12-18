@@ -117,6 +117,20 @@ class GroupTopicRequestTest extends TestCase
             ->assertOk();
     }
 
+    public function test_errors_name_the_fields_by_their_form_labels(): void
+    {
+        $group = Group::factory()->create();
+        $author = $this->joined($group);
+        $topic = GroupTopic::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey()]);
+        $expected = [
+            'name' => __('validation.required', ['attribute' => __('Title')]),
+            'body' => __('validation.required', ['attribute' => __('Body')]),
+        ];
+
+        $this->actingAs($author)->withSession(['locale' => 'ja'])->post("/_t/topics/{$group->getKey()}", [])->assertSessionHasErrors($expected);
+        $this->actingAs($author)->withSession(['locale' => 'ja'])->post("/_t/topics/{$topic->getKey()}/update", [])->assertSessionHasErrors($expected);
+    }
+
     public function test_editing_is_404_for_a_non_editor(): void
     {
         $group = Group::factory()->create();

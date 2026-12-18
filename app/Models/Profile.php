@@ -127,6 +127,11 @@ class Profile extends Model
         );
     }
 
+    public static function translationLang(?string $locale = null): string
+    {
+        return self::TRANSLATION_LANG[$locale ?? app()->getLocale()] ?? 'en';
+    }
+
     private static function appLocale(string $translationLang): string
     {
         return array_search($translationLang, self::TRANSLATION_LANG, true) ?: app()->getLocale();

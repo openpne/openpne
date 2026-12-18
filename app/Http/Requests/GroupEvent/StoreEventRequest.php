@@ -112,6 +112,15 @@ class StoreEventRequest extends FormRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return PostImageRules::attributes();
+        return [
+            'name' => __('Title'),
+            'body' => __('Body'),
+            'open_date' => __('Open date'),
+            'open_date_comment' => __('Open date comment'),
+            'area' => __('Area'),
+            'application_deadline' => __('Application deadline'),
+            'capacity' => __('Capacity'),
+            ...PostImageRules::attributes(),
+        ];
     }
 }

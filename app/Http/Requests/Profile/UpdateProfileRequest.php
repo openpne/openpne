@@ -50,7 +50,12 @@ class UpdateProfileRequest extends FormRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return MemberNameRules::nicknameAttribute();
+        $attributes = MemberNameRules::nicknameAttribute();
+        foreach ($this->editableProfiles() as $profile) {
+            $attributes += app(ProfileFieldRules::class)->attributes($profile);
+        }
+
+        return $attributes;
     }
 
     /** @return Collection<int, Profile> */
