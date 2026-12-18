@@ -3,7 +3,6 @@
 namespace App\Providers;
 
 use App\Files\DbBlobFileStorage;
-use App\Files\DiskFileStorage;
 use App\Files\FileStorage;
 use App\Files\GdImageProcessor;
 use App\Files\GeneratedIconRaster;
@@ -43,16 +42,7 @@ class FilesServiceProvider extends ServiceProvider
 
         $this->app->scoped(VariantUrlSigner::class);
 
-        // Bound (not singleton) so each resolution reflects the current
-        // openpne.files.disk; the implementations are stateless and cheap to build.
-        $this->app->bind(FileStorage::class, function (): FileStorage {
-            $disk = config('openpne.files.disk');
-
-            // 'blob' is the DB-BLOB backend, not a filesystem disk name.
-            return $disk === 'blob'
-                ? new DbBlobFileStorage
-                : new DiskFileStorage($disk);
-        });
+        $this->app->bind(FileStorage::class, DbBlobFileStorage::class);
 
         $this->app->singleton(ImageProcessor::class, function (): ImageProcessor {
             // An unrecognised value throws rather than falling back to GD, so a typo never looks like
@@ -90,6 +80,15 @@ class FilesServiceProvider extends ServiceProvider
         if ($legacy !== null && $legacy !== '') {
             throw new InvalidArgumentException(
                 "OPENPNE_IMAGE_DRIVER [{$legacy}] is no longer read: unset it and use OPENPNE_IMAGE_PROCESSOR=gd (imagick support was removed). With a cached config, delete bootstrap/cache/config.php as well.",
+            );
+        }
+
+        // `files.disk` is the key a config cached by an earlier release still holds.
+        $disk = config('openpne.files.legacy_disk') ?? config('openpne.files.disk');
+
+        if ($disk !== null && $disk !== 'blob') {
+            throw new InvalidArgumentException(
+                "OPENPNE_FILES_DISK [{$disk}] is no longer read: files are kept only in the database's file_bin table, so files stored on that disk would not be found; stay on the earlier release until they are moved into file_bin. With a cached config, delete bootstrap/cache/config.php as well.",
             );
         }
 

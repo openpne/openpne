@@ -7,7 +7,6 @@ use App\Features\GroupTopic\Actions\CreateTopic;
 use App\Features\GroupTopic\Actions\UpdateTopic;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
-use App\Files\DiskFileStorage;
 use App\Files\FileStorage;
 use App\Files\ImageEdit;
 use App\Models\File;
@@ -19,9 +18,9 @@ use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Mockery;
 use RuntimeException;
+use Tests\Support\MemoryFileStorage;
 use Tests\TestCase;
 
 class GroupTopicEditImagesTest extends TestCase
@@ -195,17 +194,16 @@ class GroupTopicEditImagesTest extends TestCase
 
     public function test_a_failed_added_image_rolls_back_the_removal_and_leaves_no_orphan(): void
     {
-        config(['openpne.files.disk' => 'local']);
-        Storage::fake('local');
+        $real = new MemoryFileStorage;
+        $this->instance(FileStorage::class, $real);
 
         $group = Group::factory()->create();
         $author = $this->joined($group);
-        $topic = $this->topicWith($group, $author, [$this->fake('keep.png')]); // slot 1, bytes on the fake disk
+        $topic = $this->topicWith($group, $author, [$this->fake('keep.png')]); // slot 1, bytes in the store
         $image1 = $topic->images()->with('file')->first();
         $file1 = $image1->file;
 
-        // Fail the second added image's write; delegate the rest to the real disk.
-        $real = new DiskFileStorage('local');
+        // Fail the second added image's write; delegate the rest to the same store.
         $writes = 0;
         $this->instance(FileStorage::class, Mockery::mock(FileStorage::class, function ($mock) use ($real, &$writes) {
             $mock->shouldReceive('writeStream')->andReturnUsing(function ($file, $stream) use ($real, &$writes) {
@@ -230,9 +228,9 @@ class GroupTopicEditImagesTest extends TestCase
         // The removal rolled back: the original image and its bytes survive, no new image was added.
         $this->assertNotNull(GroupTopicImage::find($image1->id));
         $this->assertSame(1, $topic->fresh()->images()->count());
-        $this->assertTrue(Storage::disk('local')->exists($file1->name));
+        $this->assertTrue($real->exists($file1));
         // Only the surviving image's bytes remain — the first added image was compensated.
-        $this->assertCount(1, Storage::disk('local')->allFiles());
+        $this->assertCount(1, $real->names());
     }
 
     public function test_a_text_only_edit_leaves_images_untouched(): void

@@ -85,7 +85,7 @@ class SaveBrandingSettings
             }
         }
 
-        // After the commit: a disk backend's byte deletion cannot be rolled back.
+        // After the commit: a byte deletion outside the database cannot be rolled back.
         foreach ($superseded as $token) {
             $file = File::where('name', $token)->first();
 

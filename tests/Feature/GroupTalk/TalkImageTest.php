@@ -6,7 +6,6 @@ use App\Features\Group\Actions\DeleteGroup;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\GroupTalk\Actions\DeleteGroupMessage;
 use App\Features\GroupTopic\TopicReadAccess;
-use App\Files\DiskFileStorage;
 use App\Files\FileStorage;
 use App\Models\File;
 use App\Models\Group;
@@ -17,13 +16,15 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Storage;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Tests\Support\MemoryFileStorage;
 
 class TalkImageTest extends TalkTestCase
 {
+    private MemoryFileStorage $store;
+
     private function upload(string $name = 'shot.png'): UploadedFile
     {
         return UploadedFile::fake()->image($name, 40, 40);
@@ -209,15 +210,10 @@ class TalkImageTest extends TalkTestCase
             ->assertInertia(fn ($page) => $page->where('page.messages.0.images', []));
     }
 
-    /**
-     * Driven against a real disk backend, the only one where the row and the bytes can come apart:
-     * asserting over `files` rows alone would pass with no compensation at all.
-     */
+    /** Asserting over `files` rows alone would pass with no compensation at all. */
     public function test_a_failure_after_the_bytes_are_stored_leaves_no_message_and_no_bytes(): void
     {
-        config(['openpne.files.disk' => 'local']);
-        Storage::fake('local');
-        $real = new DiskFileStorage('local');
+        $real = new MemoryFileStorage;
         $this->instance(FileStorage::class, Mockery::mock(FileStorage::class, function ($mock) use ($real) {
             $mock->shouldReceive('writeStream')->andReturnUsing(fn ($file, $stream) => $real->writeStream($file, $stream));
             $mock->shouldReceive('delete')->andReturnUsing(fn ($file) => $real->delete($file));
@@ -249,14 +245,12 @@ class TalkImageTest extends TalkTestCase
         $this->assertDatabaseCount('group_messages', 0);
         $this->assertDatabaseCount('group_message_images', 0);
         $this->assertDatabaseCount('files', 0);
-        $this->assertEmpty(Storage::disk('local')->allFiles(), 'the stored bytes must be compensated off the disk');
+        $this->assertEmpty($real->names(), 'the stored bytes must be compensated out of the store');
     }
 
     public function test_a_second_file_failing_to_store_takes_the_first_with_it(): void
     {
-        config(['openpne.files.disk' => 'local']);
-        Storage::fake('local');
-        $real = new DiskFileStorage('local');
+        $real = new MemoryFileStorage;
         $writes = 0;
         $this->instance(FileStorage::class, Mockery::mock(FileStorage::class, function ($mock) use ($real, &$writes) {
             $mock->shouldReceive('writeStream')->andReturnUsing(function ($file, $stream) use ($real, &$writes) {
@@ -285,7 +279,7 @@ class TalkImageTest extends TalkTestCase
         $this->assertDatabaseCount('group_messages', 0);
         $this->assertDatabaseCount('group_message_images', 0);
         $this->assertDatabaseCount('files', 0);
-        $this->assertEmpty(Storage::disk('local')->allFiles(), 'the first file\'s bytes must be compensated off the disk');
+        $this->assertEmpty($real->names(), 'the first file\'s bytes must be compensated out of the store');
     }
 
     /** Every slot, not just the first: a purge that stopped at one would strand two files' bytes. */
@@ -334,10 +328,9 @@ class TalkImageTest extends TalkTestCase
         }
     }
 
-    public function test_a_failed_purge_leaves_the_bytes_on_the_disk(): void
+    public function test_a_failed_purge_leaves_the_bytes_in_storage(): void
     {
-        config(['openpne.files.disk' => 'local']);
-        Storage::fake('local');
+        $this->instance(FileStorage::class, $this->store = new MemoryFileStorage);
         $group = $this->group();
         $id = $this->postThreeImages($group, $this->memberOf($group));
         $files = $this->attachedFiles(GroupMessage::findOrFail($id));
@@ -355,8 +348,7 @@ class TalkImageTest extends TalkTestCase
 
     public function test_a_storage_failure_while_reclaiming_the_bytes_does_not_bring_the_message_back(): void
     {
-        config(['openpne.files.disk' => 'local']);
-        Storage::fake('local');
+        $this->instance(FileStorage::class, $this->store = new MemoryFileStorage);
         $group = $this->group();
         $id = $this->postThreeImages($group, $this->memberOf($group));
         $files = $this->attachedFiles(GroupMessage::findOrFail($id));
@@ -371,8 +363,7 @@ class TalkImageTest extends TalkTestCase
 
     public function test_a_storage_failure_while_reclaiming_the_talk_bytes_does_not_bring_the_group_back(): void
     {
-        config(['openpne.files.disk' => 'local']);
-        Storage::fake('local');
+        $this->instance(FileStorage::class, $this->store = new MemoryFileStorage);
         $group = $this->group();
         $id = $this->postThreeImages($group, $this->adminOf($group));
         $files = $this->attachedFiles(GroupMessage::findOrFail($id));
@@ -420,7 +411,7 @@ class TalkImageTest extends TalkTestCase
     {
         foreach ($files as $file) {
             $this->assertDatabaseHas('files', ['id' => $file->getKey()]);
-            Storage::disk('local')->assertExists($file->name);
+            $this->assertTrue($this->store->exists($file));
         }
     }
 

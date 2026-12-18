@@ -6,7 +6,6 @@ use App\Features\Diary\Actions\CreateDiary;
 use App\Features\Diary\Actions\UpdateDiary;
 use App\Features\Diary\Data\DiaryFormData;
 use App\Features\Diary\Exceptions\DiaryActionException;
-use App\Files\DiskFileStorage;
 use App\Files\FileStorage;
 use App\Files\ImageEdit;
 use App\Models\Diary;
@@ -17,9 +16,9 @@ use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Mockery;
 use RuntimeException;
+use Tests\Support\MemoryFileStorage;
 use Tests\TestCase;
 
 class DiaryEditImagesTest extends TestCase
@@ -147,15 +146,13 @@ class DiaryEditImagesTest extends TestCase
 
     public function test_a_failed_added_image_rolls_back_the_removal_and_leaves_no_orphan(): void
     {
-        config(['openpne.files.disk' => 'local']);
-        Storage::fake('local');
+        $real = new MemoryFileStorage;
+        $this->instance(FileStorage::class, $real);
 
         $author = Member::factory()->create();
-        $diary = $this->diaryWith($author, [$this->fake('keep.png')]); // slot 1, bytes on the fake disk
+        $diary = $this->diaryWith($author, [$this->fake('keep.png')]); // slot 1, bytes in the store
         $image1 = $diary->images()->with('file')->first();
         $file1 = $image1->file;
-
-        $real = new DiskFileStorage('local');
         $writes = 0;
         $this->instance(FileStorage::class, Mockery::mock(FileStorage::class, function ($mock) use ($real, &$writes) {
             $mock->shouldReceive('writeStream')->andReturnUsing(function ($file, $stream) use ($real, &$writes) {
@@ -180,8 +177,8 @@ class DiaryEditImagesTest extends TestCase
         // The removal rolled back: the original image and its bytes survive, no new image was added.
         $this->assertNotNull(DiaryImage::find($image1->id));
         $this->assertSame(1, $diary->fresh()->images()->count());
-        $this->assertTrue(Storage::disk('local')->exists($file1->name));
-        $this->assertCount(1, Storage::disk('local')->allFiles());
+        $this->assertTrue($real->exists($file1));
+        $this->assertCount(1, $real->names());
     }
 
     public function test_a_text_only_edit_leaves_images_untouched(): void

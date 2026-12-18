@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\Validator;
 use Inertia\Testing\AssertableInertia;
 use RuntimeException;
 use Tests\Support\ImageBytes;
+use Tests\Support\MemoryFileStorage;
 use Tests\TestCase;
 
 class UploadFileBoxTest extends TestCase
@@ -284,16 +285,17 @@ class UploadFileBoxTest extends TestCase
             }
         });
 
-        foreach (['blob', 'upload_box_disk'] as $disk) {
-            Storage::fake('upload_box_disk');
-            config(['openpne.files.disk' => $disk]);
+        foreach (['blob' => null, 'outside the database' => new MemoryFileStorage] as $backend => $store) {
+            if ($store !== null) {
+                $this->instance(FileStorage::class, $store);
+            }
 
             $this->actingAs($owner)->post('/files', ['file' => UploadedFile::fake()->createWithContent('photo.png', ImageBytes::png(16, 8))])->assertServerError();
 
-            $this->assertSame(0, File::query()->count(), $disk);
-            $this->assertSame(0, DB::table('file_bin')->count(), $disk);
-            $this->assertSame([], Storage::disk('upload_box_disk')->allFiles(), $disk);
-            $this->assertSame([], Storage::disk('image_cache')->allFiles(), $disk);
+            $this->assertSame(0, File::query()->count(), $backend);
+            $this->assertSame(0, DB::table('file_bin')->count(), $backend);
+            $this->assertSame([], $store?->names() ?? [], $backend);
+            $this->assertSame([], Storage::disk('image_cache')->allFiles(), $backend);
         }
     }
 

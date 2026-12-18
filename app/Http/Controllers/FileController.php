@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Every backend answers through here so FilePolicy gates each request; a disk backend is never
+ * Every backend answers through here so FilePolicy gates each request; a stored file is never
  * handed out as a bare Storage::url(). The route binds {file} by its opaque `name` token.
  */
 class FileController extends Controller

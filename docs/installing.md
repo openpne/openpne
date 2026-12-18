@@ -647,8 +647,7 @@ the role, in the admin panel's member list or with `php artisan openpne:admin:gr
 ## After the install
 
 - **Back up** the database, `.env` (it holds `APP_KEY`), `storage/oauth-private.key` and
-  `storage/oauth-public.key` if step 3 made them, and, when `OPENPNE_FILES_DISK` names a disk, the
-  files on it. With the default the stored files are in the database. For SQLite,
+  `storage/oauth-public.key` if step 3 made them. The stored files are in the database. For SQLite,
   `php artisan openpne:backup-sqlite /path/to/copy.sqlite` in the app root writes a consistent copy
   while the site runs, in place of an earlier copy at that path once it is whole, and leaves
   `copy.sqlite.lock` beside it for the next run; without

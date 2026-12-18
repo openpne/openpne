@@ -2,16 +2,17 @@
 
 namespace Tests\Feature\File;
 
-use App\Files\DiskFileStorage;
 use App\Files\FileStorage;
 use App\Files\FileUploader;
 use App\Models\File;
+use App\Providers\FilesServiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use RuntimeException;
+use Tests\Support\MemoryFileStorage;
 use Tests\TestCase;
 use Throwable;
 
@@ -133,14 +134,13 @@ class FileStorageTest extends TestCase
 
     public function test_name_collision_on_save_does_not_remove_the_existing_files_bytes(): void
     {
-        // The collision is forced by pinning the random token.
-        config()->set('openpne.files.disk', 'local');
-        Storage::fake('local');
+        // The collision is forced by pinning the random token; the store keys bytes by name, as a backend outside the database would.
+        $this->instance(FileStorage::class, $store = new MemoryFileStorage);
         Str::createRandomStringsUsing(fn (int $length): string => str_repeat('a', $length));
 
         try {
             $existing = app(FileUploader::class)->store(UploadedFile::fake()->createWithContent('a.bin', 'KEEP'));
-            Storage::disk('local')->assertExists($existing->name);
+            $this->assertTrue($store->exists($existing));
 
             try {
                 app(FileUploader::class)->store(UploadedFile::fake()->createWithContent('b.bin', 'OTHER'));
@@ -150,66 +150,46 @@ class FileStorageTest extends TestCase
             }
 
             // The pre-existing file's bytes must be untouched by the failed upload.
-            Storage::disk('local')->assertExists($existing->name);
+            $this->assertTrue($store->exists($existing));
             $this->assertSame('KEEP', $this->readAll(app(FileStorage::class), $existing));
         } finally {
             Str::createRandomStringsNormally();
         }
     }
 
-    public function test_local_disk_backend_roundtrip_and_delete(): void
+    public function test_a_files_disk_other_than_blob_fails_the_boot(): void
     {
-        // Control: the disk backend stores bytes by File::name on a Laravel disk.
-        config()->set('openpne.files.disk', 'local');
-        Storage::fake('local');
+        // Empty named the default filesystem disk, not the database.
+        foreach (['local', 's3', ''] as $disk) {
+            config(['openpne.files.legacy_disk' => $disk]);
 
-        $bytes = $this->binaryFixture(4096);
-        $upload = UploadedFile::fake()->createWithContent('doc.bin', $bytes);
+            try {
+                (new FilesServiceProvider($this->app))->register();
+                $this->fail("Expected OPENPNE_FILES_DISK={$disk} to be rejected.");
+            } catch (InvalidArgumentException $e) {
+                $this->assertStringContainsString("OPENPNE_FILES_DISK [{$disk}]", $e->getMessage());
+            }
+        }
 
-        $file = app(FileUploader::class)->store($upload);
-
-        Storage::disk('local')->assertExists($file->name);
-        $this->assertSame($bytes, $this->readAll(app(FileStorage::class), $file));
-
-        $file->delete();
-        Storage::disk('local')->assertMissing($file->name);
+        foreach ([null, 'blob'] as $disk) {
+            config(['openpne.files.legacy_disk' => $disk]);
+            (new FilesServiceProvider($this->app))->register();
+        }
     }
 
-    public function test_local_disk_keeps_an_openpne3_name_with_path_tricks_apart_from_its_victim(): void
+    public function test_a_disk_left_in_an_earlier_releases_cached_config_fails_the_boot(): void
     {
-        // The disk folds `\` and `..` in a path; the hashed key keeps the two files' bytes separate.
-        config()->set('openpne.files.disk', 'local');
-        Storage::fake('local');
-        $storage = app(FileStorage::class);
-        $victim = File::factory()->create(['name' => 'victimtoken']);
-        $tricky = File::factory()->create(['name' => '/m12/1699x\\..\\..\\victimtoken']);
-        $storage->writeStream($victim, $this->streamOf('victim bytes'));
-        $storage->writeStream($tricky, $this->streamOf('tricky bytes'));
+        config(['openpne.files.legacy_disk' => null, 'openpne.files.disk' => 'local']);
 
-        $this->assertSame('victim bytes', $this->readAll($storage, $victim));
-        $this->assertSame('tricky bytes', $this->readAll($storage, $tricky));
-        Storage::disk('local')->assertExists('legacy/'.sha1($tricky->name));
+        try {
+            (new FilesServiceProvider($this->app))->register();
+            $this->fail('Expected a cached openpne.files.disk=local to be rejected.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('OPENPNE_FILES_DISK [local]', $e->getMessage());
+        }
 
-        $storage->delete($tricky);
-
-        $this->assertTrue($storage->exists($victim));
-        $this->assertFalse($storage->exists($tricky));
-    }
-
-    public function test_local_disk_delete_is_idempotent(): void
-    {
-        config()->set('openpne.files.disk', 'local');
-        Storage::fake('local');
-        $storage = app(FileStorage::class);
-        $this->assertInstanceOf(DiskFileStorage::class, $storage);
-        $file = File::factory()->create();
-        $storage->writeStream($file, $this->streamOf('x'));
-
-        $storage->delete($file);
-        Storage::disk('local')->assertMissing($file->name);
-        $storage->delete($file);
-
-        $this->assertFalse($storage->exists($file));
+        config(['openpne.files.disk' => 'blob']);
+        (new FilesServiceProvider($this->app))->register();
     }
 
     private function readAll(FileStorage $storage, File $file): string

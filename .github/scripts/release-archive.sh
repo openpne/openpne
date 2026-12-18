@@ -269,7 +269,6 @@ update() {
     export OPENPNE_ENV_PATH=$work/etc LARAVEL_STORAGE_PATH=$storage
   fi
   set_env "$env_file" APP_URL "http://127.0.0.1:$port"
-  set_env "$env_file" OPENPNE_FILES_DISK local
   php artisan key:generate --force
   php artisan openpne:install
   php artisan queue:work --sleep=1 >"$work/worker.log" 2>&1 &

@@ -7,7 +7,6 @@ use App\Features\Diary\Actions\CreateDiary;
 use App\Features\Diary\Actions\DeleteComment;
 use App\Features\Diary\Actions\DeleteDiary;
 use App\Features\Diary\Data\DiaryFormData;
-use App\Files\DiskFileStorage;
 use App\Files\FileStorage;
 use App\Models\Diary;
 use App\Models\File;
@@ -16,9 +15,9 @@ use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Mockery;
 use RuntimeException;
+use Tests\Support\MemoryFileStorage;
 use Tests\TestCase;
 
 class DiaryCommentImagesTest extends TestCase
@@ -141,10 +140,7 @@ class DiaryCommentImagesTest extends TestCase
 
     public function test_a_failed_later_image_compensates_the_earlier_images_bytes(): void
     {
-        config(['openpne.files.disk' => 'local']);
-        Storage::fake('local');
-
-        $real = new DiskFileStorage('local');
+        $real = new MemoryFileStorage;
         $writes = 0;
         $this->instance(FileStorage::class, Mockery::mock(FileStorage::class, function ($mock) use ($real, &$writes) {
             $mock->shouldReceive('writeStream')->andReturnUsing(function ($file, $stream) use ($real, &$writes) {
@@ -173,6 +169,6 @@ class DiaryCommentImagesTest extends TestCase
         $this->assertDatabaseCount('diary_comments', 0);
         $this->assertDatabaseCount('files', 0);
         $this->assertDatabaseCount('diary_comment_images', 0);
-        $this->assertEmpty(Storage::disk('local')->allFiles());
+        $this->assertEmpty($real->names());
     }
 }

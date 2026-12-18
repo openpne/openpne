@@ -10,16 +10,14 @@ return [
     | File storage backend
     |--------------------------------------------------------------------------
     |
-    | Where uploaded file bytes are stored. 'blob' (the default) keeps them in
-    | the database `file_bin` table via DbBlobFileStorage, so a whole site is a
-    | single DB dump — the OpenPNE 3 heritage layout. Any other value names a
-    | disk declared in config/filesystems.php (e.g. 'local', 's3'), served by
-    | DiskFileStorage. See App\Providers\FilesServiceProvider.
+    | Uploaded file bytes are kept in the database `file_bin` table
+    | (App\Files\DbBlobFileStorage), so a whole site is a single DB dump.
+    | OPENPNE_FILES_DISK is read only to refuse any value but 'blob'.
     |
     */
 
     'files' => [
-        'disk' => env('OPENPNE_FILES_DISK', 'blob'),
+        'legacy_disk' => env('OPENPNE_FILES_DISK'),
         // Per-file cap for a non-picture attachment, in kilobytes; keep PHP's upload_max_filesize at or
         // above it and post_max_size above three of them (App\Files\AttachmentLimit, docs/internals/images.md).
         'max_upload_kilobytes' => (int) env('OPENPNE_FILE_MAX_UPLOAD_KB', AttachmentLimit::DEFAULT_KILOBYTES),

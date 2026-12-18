@@ -9,7 +9,6 @@ use App\Features\GroupTopic\Actions\DeleteTopic;
 use App\Features\GroupTopic\Actions\DeleteTopicComment;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\TopicReadAccess;
-use App\Files\DiskFileStorage;
 use App\Files\FileStorage;
 use App\Models\File;
 use App\Models\Group;
@@ -19,9 +18,9 @@ use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Mockery;
 use RuntimeException;
+use Tests\Support\MemoryFileStorage;
 use Tests\TestCase;
 
 class GroupTopicImagesTest extends TestCase
@@ -171,12 +170,7 @@ class GroupTopicImagesTest extends TestCase
 
     public function test_a_failed_later_image_compensates_the_earlier_images_bytes(): void
     {
-        // Drive a real disk backend so writeStream lands real bytes: a disk write is not
-        // transactional, so nothing but compensation would take them back.
-        config(['openpne.files.disk' => 'local']);
-        Storage::fake('local');
-
-        $real = new DiskFileStorage('local');
+        $real = new MemoryFileStorage;
         $writes = 0;
         $this->instance(FileStorage::class, Mockery::mock(FileStorage::class, function ($mock) use ($real, &$writes) {
             $mock->shouldReceive('writeStream')->andReturnUsing(function ($file, $stream) use ($real, &$writes) {
@@ -208,7 +202,7 @@ class GroupTopicImagesTest extends TestCase
         $this->assertDatabaseCount('group_topics', 0);
         $this->assertDatabaseCount('files', 0);
         $this->assertDatabaseCount('group_topic_images', 0);
-        // And the first image's bytes were compensated — no orphan left on disk.
-        $this->assertEmpty(Storage::disk('local')->allFiles());
+        // And the first image's bytes were compensated — no orphan left in the store.
+        $this->assertEmpty($real->names());
     }
 }

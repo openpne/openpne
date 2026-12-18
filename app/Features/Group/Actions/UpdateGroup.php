@@ -18,8 +18,8 @@ class UpdateGroup
     public function __construct(private readonly PostImages $images) {}
 
     /**
-     * A new image's bytes are rollback-safe; the replaced or removed File's bytes (irreversible on a
-     * disk backend) are purged only after commit.
+     * A new image's bytes are rollback-safe; the replaced or removed File's bytes (irreversible on a backend
+     * outside the database) are purged only after commit.
      */
     public function __invoke(Member $actor, Group $group, GroupFormData $data, ?UploadedFile $image = null, bool $removeImage = false): void
     {
