@@ -50,14 +50,19 @@ class UpdateProfileRequest extends FormRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return MemberNameRules::nicknameAttribute();
+        $attributes = MemberNameRules::nicknameAttribute();
+        foreach ($this->editableProfiles() as $profile) {
+            $attributes += app(ProfileFieldRules::class)->attributes($profile);
+        }
+
+        return $attributes;
     }
 
     /** @return Collection<int, Profile> */
     public function editableProfiles(): Collection
     {
         return $this->profilesCache ??= Profile::query()
-            ->with('options')
+            ->with(['options', 'translations'])
             ->where('is_disp_config', true)
             ->orderBy('sort_order')
             ->get();

@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Features\Auth\Actions\CompleteRegistration;
 use App\Models\Group;
 use App\Models\Member;
+use App\Models\Profile;
 use App\Models\RegistrationToken;
 use App\Services\TermService;
 use Illuminate\Database\QueryException;
@@ -192,6 +193,17 @@ class RegistrationCompletionTest extends TestCase
         $this->from("/register/{$token}")
             ->post("/register/{$token}", ['name' => '', 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD])
             ->assertSessionHasErrors(['name' => __('validation.required', ['attribute' => 'Handle'])]);
+    }
+
+    public function test_an_empty_required_profile_field_is_reported_under_its_caption(): void
+    {
+        $profile = Profile::factory()->create(['form_type' => 'input', 'is_required' => true, 'is_disp_regist' => true]);
+        $profile->setTranslation(Profile::translationLang(), 'Hometown');
+        $token = $this->issueToken();
+
+        $this->from("/register/{$token}")->withSession(['locale' => 'ja'])
+            ->post("/register/{$token}", [...$this->validForm(), 'profile' => [$profile->getKey() => '']])
+            ->assertSessionHasErrors(["profile.{$profile->getKey()}" => __('validation.required', ['attribute' => 'Hometown'])]);
     }
 
     public function test_a_password_mismatch_is_rejected(): void

@@ -41,12 +41,14 @@ class CreateNewMember implements CreatesNewUsers
             'email' => [...NewEmailAddress::rules(), Rule::unique(Member::class)],
             'password' => $this->passwordRules(),
         ];
+        $attributes = MemberNameRules::nicknameAttribute();
         foreach ($profiles as $profile) {
             // No member to exclude from a unique field's check: it does not exist yet.
             $rules += $this->fieldRules->forValue($profile) + $this->fieldRules->visibilityRule($profile);
+            $attributes += $this->fieldRules->attributes($profile);
         }
 
-        $validated = Validator::make($input, $rules, [], MemberNameRules::nicknameAttribute())->validate();
+        $validated = Validator::make($input, $rules, [], $attributes)->validate();
 
         return DB::transaction(function () use ($validated, $profiles): Member {
             $member = Member::create([
@@ -79,7 +81,7 @@ class CreateNewMember implements CreatesNewUsers
     private function registrationProfiles(): Collection
     {
         return Profile::query()
-            ->with('options')
+            ->with(['options', 'translations'])
             ->where('is_disp_regist', true)
             ->orderBy('sort_order')
             ->get();

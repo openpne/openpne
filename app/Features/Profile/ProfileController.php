@@ -16,6 +16,7 @@ use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Profile\UpdateProfileRequest;
 use App\Models\Member;
+use App\Models\Profile;
 use App\Services\GadgetService;
 use App\Support\Feature;
 use App\Support\GuestLoginRedirect;
@@ -140,6 +141,6 @@ class ProfileController extends Controller
     /** OpenPNE 3 (Doctrine I18n) lang codes: `ja_JP`, not `ja`. */
     private function translationLang(): string
     {
-        return app()->getLocale() === 'ja' ? 'ja_JP' : 'en';
+        return Profile::translationLang();
     }
 }

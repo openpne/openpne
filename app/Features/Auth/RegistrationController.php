@@ -13,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\RegisterEmailRequest;
 use App\Models\AdminRoleInvite;
 use App\Models\Member;
+use App\Models\Profile;
 use App\Models\RegistrationToken;
 use App\Notifications\Auth\MemberCapacityRequestNotification;
 use App\Rules\NewEmailAddress;
@@ -246,7 +247,7 @@ class RegistrationController extends Controller
 
     private function translationLang(): string
     {
-        return app()->getLocale() === 'ja' ? 'ja_JP' : 'en';
+        return Profile::translationLang();
     }
 
     /**

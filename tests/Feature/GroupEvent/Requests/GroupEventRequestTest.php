@@ -175,6 +175,26 @@ class GroupEventRequestTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_errors_name_the_fields_by_their_form_labels(): void
+    {
+        $group = Group::factory()->create();
+        $author = $this->joined($group);
+        $event = GroupEvent::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey()]);
+        $required = fn (string $label): string => __('validation.required', ['attribute' => __($label)]);
+        $expected = [
+            'name' => $required('Title'),
+            'body' => $required('Body'),
+            'open_date' => $required('Open date'),
+            'area' => $required('Area'),
+            'capacity' => __('validation.integer', ['attribute' => __('Capacity')]),
+            'application_deadline' => __('validation.date_format', ['attribute' => __('Application deadline'), 'format' => 'Y-m-d']),
+        ];
+        $payload = ['capacity' => 'many', 'application_deadline' => 'soon'];
+
+        $this->actingAs($author)->withSession(['locale' => 'ja'])->post("/_t/events/{$group->getKey()}", $payload)->assertSessionHasErrors($expected);
+        $this->actingAs($author)->withSession(['locale' => 'ja'])->post("/_t/events/{$event->getKey()}/update", $payload)->assertSessionHasErrors($expected);
+    }
+
     public function test_editing_allows_a_past_open_date(): void
     {
         $group = Group::factory()->create();

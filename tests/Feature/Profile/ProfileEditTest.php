@@ -345,6 +345,23 @@ class ProfileEditTest extends TestCase
         ])->assertSessionHasErrors("profile.{$profile->getKey()}");
     }
 
+    public function test_a_profile_field_error_is_reported_under_its_caption(): void
+    {
+        $member = Member::factory()->create(['locale' => 'ja']);
+        $text = Profile::factory()->create(['form_type' => 'input', 'is_required' => true]);
+        $text->setTranslation(Profile::translationLang(), 'Hometown');
+        $checkbox = Profile::factory()->create(['form_type' => 'checkbox']);
+        $checkbox->setTranslation(Profile::translationLang(), 'Hobbies');
+
+        $this->actingAs($member)->post('/member/edit/profile', [
+            'name' => $member->name,
+            'profile' => [$text->getKey() => '', $checkbox->getKey() => ['999999']],
+        ])->assertSessionHasErrors([
+            "profile.{$text->getKey()}" => __('validation.required', ['attribute' => 'Hometown']),
+            "profile.{$checkbox->getKey()}.0" => __('validation.in', ['attribute' => 'Hobbies']),
+        ]);
+    }
+
     public function test_value_regexp_rejects_a_non_matching_value(): void
     {
         $member = Member::factory()->create();
