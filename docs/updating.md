@@ -170,8 +170,7 @@ Leave the site down and go back to the release you came from:
    SQLite, stop the queue worker first, so that nothing holds the database open; then put the
    copied file back in place of the database file and remove the `-wal` and `-shm` files beside
    it, which belong to the file it replaces.)
-4. Restore the disk's files, if you copied them in step 2.
-5. Do step 8, start the queue worker again if you stopped it, then `php artisan up`.
+4. Do step 8, start the queue worker again if you stopped it, then `php artisan up`.
 
 ## From a release archive
 
@@ -282,8 +281,8 @@ itself, so that the new tree is its own.
 
    `/srv/openpne/openpne-failed` must not exist beforehand either.
 
-3. Do steps 1, 3 and 4 of [If a step fails](#if-a-step-fails): the `.env` if it is kept outside the
-   app root and you changed it, the database, the disk's files.
+3. Do steps 1 and 3 of [If a step fails](#if-a-step-fails): the `.env` if it is kept outside the
+   app root and you changed it, and the database.
 4. `php artisan view:clear`. With `storage/` outside the app root the two releases share the
    compiled views, and the old release would go on drawing the new one's.
 5. Reload PHP-FPM, run `php artisan optimize` if your deployment does, start the worker, then

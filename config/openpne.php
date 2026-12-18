@@ -12,7 +12,7 @@ return [
     |
     | Uploaded file bytes are kept in the database `file_bin` table
     | (App\Files\DbBlobFileStorage), so a whole site is a single DB dump.
-    | OPENPNE_FILES_DISK is read only to refuse a value other than 'blob'.
+    | OPENPNE_FILES_DISK is read only to refuse any value but 'blob'.
     |
     */
 

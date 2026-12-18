@@ -85,9 +85,9 @@ class FilesServiceProvider extends ServiceProvider
 
         $disk = config('openpne.files.legacy_disk');
 
-        if ($disk !== null && $disk !== '' && $disk !== 'blob') {
+        if ($disk !== null && $disk !== 'blob') {
             throw new InvalidArgumentException(
-                "OPENPNE_FILES_DISK [{$disk}] is no longer read: files are kept only in the database's file_bin table, so files stored on that disk would not be found. With a cached config, delete bootstrap/cache/config.php as well.",
+                "OPENPNE_FILES_DISK [{$disk}] is no longer read: files are kept only in the database's file_bin table, so files stored on that disk would not be found; stay on the earlier release until they are moved into file_bin. With a cached config, delete bootstrap/cache/config.php as well.",
             );
         }
 

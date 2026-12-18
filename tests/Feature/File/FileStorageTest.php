@@ -159,7 +159,8 @@ class FileStorageTest extends TestCase
 
     public function test_a_files_disk_other_than_blob_fails_the_boot(): void
     {
-        foreach (['local', 's3'] as $disk) {
+        // Empty named the default filesystem disk, not the database.
+        foreach (['local', 's3', ''] as $disk) {
             config(['openpne.files.legacy_disk' => $disk]);
 
             try {
@@ -170,8 +171,7 @@ class FileStorageTest extends TestCase
             }
         }
 
-        // A failed register() leaves the container without the bindings the rest of the suite resolves.
-        foreach ([null, '', 'blob'] as $disk) {
+        foreach ([null, 'blob'] as $disk) {
             config(['openpne.files.legacy_disk' => $disk]);
             (new FilesServiceProvider($this->app))->register();
         }

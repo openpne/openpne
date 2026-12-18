@@ -64,7 +64,7 @@ $diary->title === $want['title'] || $fail('the entry reads differently');
 
 $file = DiaryImage::where('diary_id', $diary->id)->first()?->file ?? $fail('the entry lost its picture');
 $storage = app(FileStorage::class);
-$storage->exists($file) || $fail('the stored file is not on the disk');
+$storage->exists($file) || $fail('the stored file is not in storage');
 hash('sha256', stream_get_contents($storage->readStream($file))) === $want['sha256'] || $fail('the stored file reads differently');
 
 echo "probe: the member signs in, the entry and its stored file read as written\n";

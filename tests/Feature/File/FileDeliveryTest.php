@@ -9,7 +9,6 @@ use App\Models\MemberImage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\ImageBytes;
-use Tests\Support\MemoryFileStorage;
 use Tests\TestCase;
 
 class FileDeliveryTest extends TestCase
@@ -95,10 +94,8 @@ class FileDeliveryTest extends TestCase
         $this->assertStringStartsWith('attachment', (string) $response->headers->get('Content-Disposition'));
     }
 
-    public function test_url_is_always_an_app_route_even_on_a_backend_outside_the_database(): void
+    public function test_url_is_an_app_route_that_streams_through_the_app(): void
     {
-        $this->instance(FileStorage::class, new MemoryFileStorage);
-
         $owner = Member::factory()->create();
         $file = $this->memberImage($owner, 'image/png', ImageBytes::png(16, 8));
 
