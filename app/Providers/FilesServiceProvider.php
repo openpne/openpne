@@ -83,7 +83,8 @@ class FilesServiceProvider extends ServiceProvider
             );
         }
 
-        $disk = config('openpne.files.legacy_disk');
+        // `files.disk` is the key a config cached by an earlier release still holds.
+        $disk = config('openpne.files.legacy_disk') ?? config('openpne.files.disk');
 
         if ($disk !== null && $disk !== 'blob') {
             throw new InvalidArgumentException(

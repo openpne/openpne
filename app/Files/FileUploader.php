@@ -10,8 +10,8 @@ use RuntimeException;
 use Throwable;
 
 /**
- * The metadata row, the bytes and the canonical are written inside one DB transaction; a disk
- * backend's write and the cache disk cannot join it, so both are compensated here rather than in
+ * The metadata row, the bytes and the canonical are written inside one DB transaction; a write
+ * outside the database and the cache disk cannot join it, so both are compensated here rather than in
  * FileObserver — a rollback never fires the deleting event (docs/internals/file-storage.md, "Writing
  * an upload"). A cache disk that will not take the canonical does not fail the upload.
  */

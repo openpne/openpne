@@ -177,6 +177,21 @@ class FileStorageTest extends TestCase
         }
     }
 
+    public function test_a_disk_left_in_an_earlier_releases_cached_config_fails_the_boot(): void
+    {
+        config(['openpne.files.legacy_disk' => null, 'openpne.files.disk' => 'local']);
+
+        try {
+            (new FilesServiceProvider($this->app))->register();
+            $this->fail('Expected a cached openpne.files.disk=local to be rejected.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertStringContainsString('OPENPNE_FILES_DISK [local]', $e->getMessage());
+        }
+
+        config(['openpne.files.disk' => 'blob']);
+        (new FilesServiceProvider($this->app))->register();
+    }
+
     private function readAll(FileStorage $storage, File $file): string
     {
         $stream = $storage->readStream($file);
