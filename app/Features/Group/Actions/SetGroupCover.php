@@ -12,7 +12,7 @@ use App\Models\Member;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
-/** Call it outside any transaction: the new bytes are undone only when this call's own transaction fails. */
+/** Like every PostImages::compensating() caller, the new bytes are undone only when this call's own transaction fails. */
 class SetGroupCover
 {
     public function __construct(private readonly PostImages $images) {}

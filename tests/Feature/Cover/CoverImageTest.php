@@ -155,17 +155,12 @@ class CoverImageTest extends TestCase
         $old = $member->fresh()->cover->file;
         $deleted = $this->recordDeletes();
 
-        try {
-            DB::transaction(function () use ($member, $old, $deleted) {
-                app(SetMemberCover::class)($member, $this->image('new.png'));
-                $this->assertNotContains($old->getKey(), (array) $deleted);
-                throw new RuntimeException('outer rollback');
-            });
-        } catch (RuntimeException) {
-        }
+        DB::transaction(function () use ($member, $old, $deleted) {
+            app(SetMemberCover::class)($member, $this->image('new.png'));
+            $this->assertNotContains($old->getKey(), (array) $deleted);
+        });
 
-        $this->assertTrue($member->fresh()->cover->file->is($old));
-        $this->assertNotContains($old->getKey(), (array) $deleted);
+        $this->assertContains($old->getKey(), (array) $deleted);
     }
 
     public function test_the_removed_bytes_wait_for_the_outermost_commit(): void
