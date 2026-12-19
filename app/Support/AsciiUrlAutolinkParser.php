@@ -59,10 +59,11 @@ final class AsciiUrlAutolinkParser implements InlineParserInterface
         $link->detach();
         $cursor->restoreState($state);
 
+        $cutAt = $m[0][1];
         $authorityEnd = self::authorityEnd($label);
-        $cut = self::trimTrailing(substr($label, 0, $m[0][1]));
+        $cut = self::trimTrailing(substr($label, 0, $cutAt));
 
-        if (self::pointsElsewhere($label, strlen($cut), $authorityEnd)) {
+        if (self::pointsElsewhere($label, $cutAt, $authorityEnd)) {
             $text = substr($label, 0, $authorityEnd);
             $cursor->advanceBy(mb_strlen($text, 'UTF-8'));
             $inlineContext->getContainer()->appendChild(new Text($text));
@@ -89,13 +90,13 @@ final class AsciiUrlAutolinkParser implements InlineParserInterface
     }
 
     /**
-     * Judged where the trimmed link ends, so trimming cannot carry it back past a boundary: ending in
-     * the userinfo, at a host label's end, or before a port that has a path after it would link a host
-     * or port the member did not write.
+     * A cut in the userinfo, after anything but a letter or digit, or before a port that
+     * has a path after it would link a host or port the member did not write; the cut kept ends in a
+     * character trimming leaves alone.
      */
-    private static function pointsElsewhere(string $label, int $end, int $authorityEnd): bool
+    private static function pointsElsewhere(string $label, int $cutAt, int $authorityEnd): bool
     {
-        if ($end >= $authorityEnd) {
+        if ($cutAt >= $authorityEnd) {
             return false;
         }
 
@@ -103,9 +104,9 @@ final class AsciiUrlAutolinkParser implements InlineParserInterface
         $at = strrpos(substr($label, $start, $authorityEnd - $start), '@');
         $hostStart = $at === false ? $start : $start + $at + 1;
 
-        return $end <= $hostStart
-            || $label[$end] === '.'
-            || ($authorityEnd < strlen($label) && preg_match('/:\d+$/D', substr($label, $end, $authorityEnd - $end)) === 1);
+        return $cutAt <= $hostStart
+            || preg_match('/[A-Za-z0-9]/', $label[$cutAt - 1]) !== 1
+            || ($authorityEnd < strlen($label) && preg_match('/:\d+$/D', substr($label, $cutAt, $authorityEnd - $cutAt)) === 1);
     }
 
     /** UrlAutolinkParser::parse()'s trailing rules, in its order, once each (pinned by test against league). */
