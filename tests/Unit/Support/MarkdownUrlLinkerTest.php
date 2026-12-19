@@ -96,8 +96,6 @@ class MarkdownUrlLinkerTest extends TestCase
     }
 
     /**
-     * URLs are read in the text after Markdown is parsed, and linked only when one text node holds them whole.
-     *
      * @return array<string, array{string, list<string>, string}>
      */
     public static function parsedBodies(): array
@@ -105,6 +103,10 @@ class MarkdownUrlLinkerTest extends TestCase
         return [
             'strong pair in a path' => ['https://e.com/__init__.py', [], 'https://e.com/init.py'],
             'emphasis pair in a path' => ['https://e.com/*x*', [], 'https://e.com/x'],
+            'emphasis pair inside a word' => ['https://e.com/a*b*c', [], 'https://e.com/abc'],
+            'strong pair in a fragment' => ['https://docs.python.org/3/reference/datamodel.html#object.__init__', [], 'https://docs.python.org/3/reference/datamodel.html#object.init'],
+            'emphasis pair after underscores' => ['https://e.com/path_with_*star*', [], 'https://e.com/path_with_star'],
+            'code ends a host' => ['https://e.com`x`.jp/', ['https://e.com'], 'https://e.comx.jp/'],
             'underscored name in a path' => ['https://x.com/_name_/status/1', [], 'https://x.com/name/status/1'],
             'strikethrough in a path' => ['https://e.com/~a~b', [], 'https://e.com/ab'],
             'unpaired underscores' => ['https://e.com/_next/static/a_b.js', ['https://e.com/_next/static/a_b.js'], 'https://e.com/_next/static/a_b.js'],
@@ -154,6 +156,9 @@ class MarkdownUrlLinkerTest extends TestCase
         $this->assertSame(['mailto:x@example.com'], MarkdownText::urls('https://ユーザー@example.org/x@example.com'));
         $this->assertSame(['https://e.com/a', 'mailto:b@e.com', 'https://f.com/b'], MarkdownText::urls("| https://e.com/a | b@e.com |\n|---|---|\n| https://f.com/b | x |"));
         $this->assertSame(['mailto:a_b@e.com'], MarkdownText::urls('a\_b@e.com'));
+        $this->assertSame(['y'], MarkdownText::urls('https://e.com/?q=[x](y)'), 'a link in a query is read as a link');
+        $this->assertSame(['https://z.org'], MarkdownText::urls("https://e.com/?a[0]=1\n\n[0]: https://z.org"), 'a reference in a query is read as a reference');
+        $this->assertSame(['https://e.com/?a[0]=1'], MarkdownText::urls('https://e.com/?a[0]=1'));
         $this->assertSame(['https://f.com'], MarkdownText::urls('`x@e.com` [y@e.com](https://f.com)'.PHP_EOL.PHP_EOL.'z@e.com-'), 'no mail in code, in a link label, or ending in a hyphen');
     }
 

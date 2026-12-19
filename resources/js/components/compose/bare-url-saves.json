@@ -24,7 +24,7 @@
     {"name": "port dropped when nothing follows it", "open": "https://example.comです:8080", "saved": "https://example.comです:8080", "urls": ["https://example.com"], "text": "https://example.comです:8080"},
     {"name": "port before a path refused", "open": "https://example.comです:8080/x", "saved": "https://example.comです:8080/x", "urls": [], "text": "https://example.comです:8080/x"},
     {"name": "refused authority with emphasis after it", "open": "https://www.例え.jp/*x*", "saved": "https://www.例え.jp/*x*", "urls": [], "text": "https://www.例え.jp/x"},
-    {"name": "entity trimmed before the cut", "open": "https://e.com/a&amp;です", "saved": "https://e.com/a&amp;です", "urls": ["https://e.com/a&"], "text": "https://e.com/a&です"},
+    {"name": "entity before the cut", "open": "https://e.com/a&amp;です", "saved": "https://e.com/a&amp;です", "urls": ["https://e.com/a&"], "text": "https://e.com/a&です"},
     {"name": "unmatched parenthesis trimmed before the cut", "open": "https://e.com/a)です", "saved": "https://e.com/a)です", "urls": ["https://e.com/a"], "text": "https://e.com/a)です"},
     {"name": "tilde trimmed before the cut", "open": "https://e.com/a~です", "saved": "https://e.com/a\\~です", "urls": ["https://e.com/a"], "text": "https://e.com/a~です"},
     {"name": "unpaired parenthesis before the cut left as text", "open": "https://e.com/a(bです)", "saved": "https://e.com/a(bです)", "urls": ["https://e.com/a(b"], "text": "https://e.com/a(bです)"},

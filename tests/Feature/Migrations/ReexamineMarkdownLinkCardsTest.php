@@ -23,7 +23,7 @@ class ReexamineMarkdownLinkCardsTest extends TestCase
 
     private function migration(): Migration
     {
-        return require database_path('migrations/2026_12_19_000002_reexamine_markdown_link_cards_after_urls_moved_after_parsing.php');
+        return require database_path('migrations/2026_12_19_000003_reexamine_markdown_link_cards_after_urls_moved_after_parsing.php');
     }
 
     public function test_it_names_every_table_with_a_link_card_and_a_format(): void
@@ -85,5 +85,15 @@ class ReexamineMarkdownLinkCardsTest extends TestCase
 
         $this->assertSame(0, DB::table('diaries')->whereNotNull('link_card_synced_at')->count());
         $this->assertSame(1, $updates);
+    }
+
+    public function test_it_reaches_past_the_first_chunk_of_rows(): void
+    {
+        Diary::factory()->count(1001)->create(['format' => 'markdown', 'body' => 'a']);
+        DB::table('diaries')->update(['link_card_synced_at' => now()]);
+
+        $this->migration()->up();
+
+        $this->assertSame(0, DB::table('diaries')->whereNotNull('link_card_synced_at')->count());
     }
 }
