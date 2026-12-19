@@ -97,13 +97,22 @@ sanitizer allowlist, so nothing authored there is dropped on save.
 
 ### Bare URLs
 
-Japanese prose runs straight on from a URL with no space, and league's GFM autolink takes any letter
-into the path, so `https://youtu.be/abcです` would link a page that does not exist.
-[`AsciiUrlAutolinkParser`](../../app/Support/AsciiUrlAutolinkParser.php) keeps league's
-`UrlAutolinkParser` and ends the link it finds before its first non-ASCII character, as `BodyText`
-does for a plain body, then applies league's trailing rules once more. A URL made of ASCII alone is
-linked exactly as league links it; after a cut, the rest of the line is read again, except that a bare
-URL starting inside the shortened range is not linked.
+The server alone decides which bare URL in a Markdown body is a link: the rich editor saves a URL
+as the text it is, with no link syntax.
+[`MarkdownUrlLinker`](../../app/Support/MarkdownUrlLinker.php) reads URLs after league has parsed
+the Markdown, so a URL the editor saved with `\_` or `&amp;` is read as the reader sees it. It
+reads each block's visible text, through emphasis, strikethrough and link labels, and links a URL
+only when one text node outside a link holds it whole; a URL that a node edge splits is not linked,
+since linking the part before the edge would point at an address the member did not write. A
+hand-written URL holding an emphasis pair (`https://e.com/__init__.py`) therefore shows as text;
+`<https://…>` or escaping the pair links it.
+
+The rules are league's `UrlAutolinkParser` and `EmailAutolinkParser`, applied to that text. Japanese
+prose runs straight on from a URL with no space, and league's pattern takes any letter into the
+path, so `https://youtu.be/abcです` would link a page that does not exist: a URL ends before its first
+non-ASCII character, as `BodyText` does for a plain body, then league's trailing rules apply once
+more. A bare URL starting inside the shortened range is not linked. A mail address is read only in
+text no URL claimed.
 
 The cut may leave a shorter host (`https://example.com東京.jp/` links `https://example.com`) or drop
 a port with no path after it. Three cuts inside the authority are refused instead, since each would
