@@ -7,12 +7,12 @@ use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
-    /** Every table whose model uses HasLinkCard (pinned by test). */
+    /** Every table whose model uses HasLinkCard. */
     public const TABLES = ['diaries', 'diary_comments', 'group_topics', 'group_topic_comments', 'group_events', 'group_event_comments', 'timeline_posts', 'group_messages'];
 
     private const CHUNK = 1000;
 
-    // A bare URL now ends before its first non-ASCII character (docs/internals/link-cards.md, "What does not reach back").
+    // Where a bare URL ends changed after these markers were set (docs/internals/link-cards.md, "What does not reach back").
     public function up(): void
     {
         foreach (self::TABLES as $table) {

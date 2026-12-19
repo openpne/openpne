@@ -157,8 +157,8 @@ never stored. That is the price of the marker that keeps a body with no link fro
 every view. A change to where a URL in a body ends ships with a migration that clears
 `link_card_synced_at` on every body holding `://` or `www.`, so each is examined once more on its next
 view. A web process or queue worker still running the older version would mark a body again under the
-older reading, which is why the update procedure runs migrations while the site is down
-([`updating.md`](../updating.md)).
+older reading; the update procedure runs migrations while the site is down, with none of them
+running ([`updating.md`](../updating.md)).
 
 ## What normalisation may and may not do
 
