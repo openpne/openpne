@@ -49,7 +49,7 @@ class ReexamineLinkCardsAfterTheUrlCutChangedTest extends TestCase
         $withoutCard = Diary::factory()->create(['body' => 'see www.example.comです']);
         $noUrl = Diary::factory()->create(['body' => 'no link here']);
         $unexamined = Diary::factory()->create(['body' => 'https://example.com']);
-        $post = TimelinePost::factory()->create(['body' => 'https://example.com/a']);
+        $post = TimelinePost::factory()->create(['body' => 'http://example.com/a']);
         $message = GroupMessage::factory()->create(['body' => 'https://example.com/b']);
 
         foreach ([[$withCard, $card->id], [$withoutCard, null], [$noUrl, null], [$post, $card->id], [$message, null]] as [$record, $cardId]) {

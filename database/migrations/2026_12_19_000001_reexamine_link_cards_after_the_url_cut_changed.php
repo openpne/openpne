@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
-    /** Every table whose model uses HasLinkCard. */
+    /** Every table whose model used HasLinkCard when this was written; a table given one later may lack the column here. */
     public const TABLES = ['diaries', 'diary_comments', 'group_topics', 'group_topic_comments', 'group_events', 'group_event_comments', 'timeline_posts', 'group_messages'];
 
     private const CHUNK = 1000;
