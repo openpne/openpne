@@ -92,7 +92,7 @@ test('an area reaching past the picture is cut to it, and one wholly outside wri
     const { calls } = canvasRecording([]);
 
     await exportCrop(file('image/jpeg'), { x: -10, y: 2900, width: 600, height: 200 }, HEADER_CROP, policy);
-    expect(calls.draws).toEqual([[0, 2900, 600, 100, 0, 0, 600, 100]]);
+    expect(calls.draws).toEqual([[0, 2900, 590, 100, 0, 0, 590, 100]]);
 
     expect(await exportCrop(file('image/jpeg'), { x: 5000, y: 0, width: 600, height: 200 }, HEADER_CROP, policy)).toBeNull();
     expect(await exportCrop(file('image/jpeg'), { x: 0, y: 0, width: Number.NaN, height: 200 }, HEADER_CROP, policy)).toBeNull();

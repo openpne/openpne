@@ -41,8 +41,8 @@ export async function exportCrop(file: File, area: Area, target: CropTarget, pol
     try {
         const x = Math.max(0, area.x);
         const y = Math.max(0, area.y);
-        const width = Math.min(area.width, bitmap.width - x);
-        const height = Math.min(area.height, bitmap.height - y);
+        const width = Math.min(area.width + Math.min(0, area.x), bitmap.width - x);
+        const height = Math.min(area.height + Math.min(0, area.y), bitmap.height - y);
         if (!(width >= 1 && height >= 1)) {
             return null;
         }

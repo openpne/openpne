@@ -217,7 +217,7 @@ server crop would have to guess. It is written whatever the shrink switch says, 
 quality and image cap the policy ships apart from `shrink`. A GIF, an animated WebP and a picture
 the browser cannot decode skip the frame and take the shrink path above; the server's square crop
 still frames them, as it frames every one of these pictures whatever ratio arrives.
-From the pick until the area is written the form holds no file, and `SingleImageInput` marks its
+From the pick until a framed picture's area is written the form holds no file, and `SingleImageInput` marks its
 input invalid, so the browser's own validation holds the submit of whatever form is around it.
 
 ### Dropping and pasting

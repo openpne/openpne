@@ -253,3 +253,39 @@ test('closing the frame puts focus back on the file input', async () => {
 
     await waitFor(() => expect(document.activeElement).toBe(input));
 });
+
+test('a write that throws is reported in the frame like one that writes nothing', async () => {
+    const view = renderWithProviders(<Picker />);
+    pick(view.getByLabelText('Picture'), jpeg());
+    await view.findByTestId('cropper');
+    vi.stubGlobal('createImageBitmap', async () => {
+        throw new DOMException('gone');
+    });
+
+    fireEvent.click(view.getByRole('button', { name: 'Use this area' }));
+
+    await waitFor(() => expect(view.getByRole('alert').textContent).toBe('The area could not be written. Try again, or pick another picture.'));
+    expect(view.getByTestId('value').textContent).toBe('none');
+});
+
+test('an earlier pick that finishes opening first does not release the hold on a later one still opening', async () => {
+    const gates: (() => void)[] = [];
+    vi.stubGlobal(
+        'createImageBitmap',
+        () =>
+            new Promise((resolve) => {
+                gates.push(() => resolve({ width: 1200, height: 900, close: () => {} }));
+            }),
+    );
+    const onSubmit = vi.fn();
+    const view = renderWithProviders(<FormPicker onSubmit={onSubmit} />);
+    const input = view.getByLabelText('Picture');
+
+    pick(input, jpeg('first.jpeg'));
+    pick(input, jpeg('second.jpeg'));
+    await waitFor(() => expect(gates).toHaveLength(2));
+    await act(async () => gates[0]());
+    fireEvent.click(view.getByRole('button', { name: 'Save' }));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+});

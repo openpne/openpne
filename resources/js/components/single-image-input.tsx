@@ -28,7 +28,7 @@ export function SingleImageInput({
     const t = useT();
     const input = useRef<HTMLInputElement>(null);
     const pending = picked.pending === true;
-    // The browser's own validation then holds every form around the input, whatever its submit handler does.
+    // This holds a submit the browser makes (a button or Enter) of the form around the input, and nothing posted another way.
     useEffect(() => {
         input.current?.setCustomValidity(pending ? t('The picture is still being prepared.') : '');
     }, [pending, t]);
