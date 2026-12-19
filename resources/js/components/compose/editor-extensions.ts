@@ -34,23 +34,19 @@ function pairedParentheses(url: string): boolean {
     return depth === 0;
 }
 
-/** A Lexer that keeps the inline text it is reading, for what precedes a bare URL in it. */
+/** A Lexer that keeps, for each inline text it is reading, the end of league's whole URL the server last shortened in it. */
 class SourceLexer extends Lexer {
-    readonly sources: string[] = [];
-
-    /** The inline text and end of league's whole URL the server last shortened in it, inside which no bare URL is linked. */
-    shortened: { source: string; end: number } | null = null;
+    readonly frames: { source: string; shortenedEnd: number }[] = [];
 
     override inlineTokens(src: string, tokens: Token[] = []): Token[] {
-        this.sources.push(src);
+        this.frames.push({ source: src, shortenedEnd: 0 });
         try {
             return super.inlineTokens(src, tokens);
         } finally {
-            this.sources.pop();
+            this.frames.pop();
         }
     }
 }
-
 
 /** marked's GFM bare URL read as the server reads it; a mail address is left to marked. */
 function readBareUrl(tokenizer: Tokenizer, src: string): Tokens.Link | Tokens.Text | undefined {
@@ -59,21 +55,17 @@ function readBareUrl(tokenizer: Tokenizer, src: string): Tokens.Link | Tokens.Te
         return token?.href.startsWith('mailto:') ? token : undefined;
     }
     // Text nested in emphasis is read on its own and starts after its marker, which the server accepts.
-    const lexer: unknown = tokenizer.lexer;
-    const source = lexer instanceof SourceLexer ? lexer.sources.at(-1) : undefined;
-    const at = source === undefined ? 0 : source.length - src.length;
-    if (source === undefined || !URL_MAY_FOLLOW.has(source.charAt(at - 1))) {
-        return undefined;
-    }
-    if (lexer instanceof SourceLexer && lexer.shortened?.source === source && at < lexer.shortened.end) {
+    const frame = tokenizer.lexer instanceof SourceLexer ? tokenizer.lexer.frames.at(-1) : undefined;
+    const at = frame === undefined ? 0 : frame.source.length - src.length;
+    if (frame === undefined || !URL_MAY_FOLLOW.has(frame.source.charAt(at - 1)) || at < frame.shortenedEnd) {
         return undefined;
     }
     const read = readServerUrl(src);
     if (!read || read.length === 0) {
         return undefined;
     }
-    if (read.shortened && lexer instanceof SourceLexer) {
-        lexer.shortened = { source, end: at + leagueUrlLength(src) };
+    if (read.shortened) {
+        frame.shortenedEnd = at + leagueUrlLength(src);
     }
     const raw = src.slice(0, read.length);
     // Saved as `[raw](raw)`, unpaired parentheses would end the link early and league writes brackets as `%5B` `%5D`.

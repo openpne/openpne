@@ -1758,5 +1758,130 @@
             "https://e.com/a"
         ],
         "text": "https://e.com/aです(https://f.com/b"
+    },
+    {
+        "name": "opened same refused url in two paragraphs",
+        "open": "https://e.comですuser@example.com\n\nhttps://e.comですuser@example.com",
+        "saved": "https://e.comですuser@example.com\n\nhttps://e.comですuser@example.com",
+        "urls": [],
+        "text": "https://e.comですuser@example.com\nhttps://e.comですuser@example.com"
+    },
+    {
+        "name": "opened same refused url in two list items",
+        "open": "- https://e.comですuser@example.com\n- https://e.comですuser@example.com",
+        "saved": "- https://e.comですuser@example.com\n- https://e.comですuser@example.com",
+        "urls": [],
+        "text": "https://e.comですuser@example.com\nhttps://e.comですuser@example.com"
+    },
+    {
+        "name": "opened same refused url in a quote twice",
+        "open": "> https://e.comですuser@example.com\n>\n> https://e.comですuser@example.com",
+        "saved": "> https://e.comですuser@example.com\n>\n> https://e.comですuser@example.com",
+        "urls": [],
+        "text": "https://e.comですuser@example.com\nhttps://e.comですuser@example.com"
+    },
+    {
+        "name": "opened same refused url in two table cells",
+        "open": "| a | b |\n|---|---|\n| https://e.comですuser@example.com | https://e.comですuser@example.com |",
+        "saved": "| a                               | b                               |\n| ------------------------------- | ------------------------------- |\n| https://e.comですuser@example.com | https://e.comですuser@example.com |",
+        "urls": [],
+        "text": "a\nb\n\n\n\n\nhttps://e.comですuser@example.com\nhttps://e.comですuser@example.com"
+    },
+    {
+        "name": "opened same refused url in a heading and a paragraph",
+        "open": "# https://e.comですuser@example.com\n\nhttps://e.comですuser@example.com",
+        "saved": "# https://e.comですuser@example.com\n\nhttps://e.comですuser@example.com",
+        "urls": [],
+        "text": "https://e.comですuser@example.com\nhttps://e.comですuser@example.com"
+    },
+    {
+        "name": "opened same shortened url in two paragraphs then a url",
+        "open": "https://e.com/aです(https://f.com)\n\nhttps://e.com/aです(https://f.com)",
+        "saved": "[https://e.com/a](https://e.com/a)です(https://f.com)\n\n[https://e.com/a](https://e.com/a)です(https://f.com)",
+        "urls": [
+            "https://e.com/a",
+            "https://f.com",
+            "https://e.com/a",
+            "https://f.com"
+        ],
+        "text": "https://e.com/aです(https://f.com)\nhttps://e.com/aです(https://f.com)"
+    },
+    {
+        "name": "opened url in emphasis inside a shortened range",
+        "open": "https://e.com/aです*https://f.com*",
+        "saved": "[https://e.com/a](https://e.com/a)です[*https://f.com*](https://f.com)",
+        "urls": [
+            "https://e.com/a",
+            "https://f.com"
+        ],
+        "text": "https://e.com/aですhttps://f.com"
+    },
+    {
+        "name": "opened shortened url in emphasis then a url",
+        "open": "*https://e.com/aです*https://f.com",
+        "saved": "*[https://e.com/a](https://e.com/a)です*[https://f.com](https://f.com)",
+        "urls": [
+            "https://e.com/a",
+            "https://f.com"
+        ],
+        "text": "https://e.com/aですhttps://f.com"
+    },
+    {
+        "name": "opened url in strong inside a shortened range",
+        "open": "https://e.com/aです**https://f.com**x",
+        "saved": "[https://e.com/a](https://e.com/a)です[**https://f.com**](https://f.com)x",
+        "urls": [
+            "https://e.com/a",
+            "https://f.com"
+        ],
+        "text": "https://e.com/aですhttps://f.comx"
+    },
+    {
+        "name": "opened shortened url in strikethrough then a url",
+        "open": "~~https://e.com/aです~~https://f.com",
+        "saved": "~~[https://e.com/a](https://e.com/a)です~~[https://f.com](https://f.com)",
+        "urls": [
+            "https://e.com/a",
+            "https://f.com"
+        ],
+        "text": "https://e.com/aですhttps://f.com"
+    },
+    {
+        "name": "opened emphasis then url inside a shortened range",
+        "open": "https://e.com/aです*x*https://f.com",
+        "saved": "[https://e.com/a](https://e.com/a)です*x*https://f.com",
+        "urls": [
+            "https://e.com/a",
+            "https://f.com"
+        ],
+        "text": "https://e.com/aですxhttps://f.com"
+    },
+    {
+        "name": "opened refused url in emphasis",
+        "open": "*https://e.comですuser@example.com*",
+        "saved": "*https://e.comですuser@example.com*",
+        "urls": [],
+        "text": "https://e.comですuser@example.com"
+    },
+    {
+        "name": "opened refused url inside a shortened range",
+        "open": "https://e.com/aです(https://x.comですuser@example.com)",
+        "saved": "[https://e.com/a](https://e.com/a)です(https://x.comです[user@example.com](mailto:user@example.com))",
+        "urls": [
+            "https://e.com/a",
+            "https://x.com",
+            "mailto:user@example.com"
+        ],
+        "text": "https://e.com/aです(https://x.comですuser@example.com)"
+    },
+    {
+        "name": "typed refused url inside a shortened range",
+        "typed": "https://e.com/aです(https://x.comですuser@example.com)",
+        "saved": "https://e.com/aです(https://x.comですuser@example.com)",
+        "urls": [
+            "https://e.com/a",
+            "mailto:user@example.com"
+        ],
+        "text": "https://e.com/aです(https://x.comですuser@example.com)"
     }
 ]
