@@ -3,9 +3,11 @@
 namespace Tests\Feature\Group;
 
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Files\ImageLadder;
 use App\Models\File;
 use App\Models\Group;
 use App\Models\GroupCategory;
+use App\Models\GroupCover;
 use App\Models\GroupEvent;
 use App\Models\GroupEventImage;
 use App\Models\GroupMember;
@@ -142,6 +144,7 @@ class GroupPageTest extends TestCase
             'group_category_id' => $category->getKey(),
             'description' => 'what this group is for',
         ]);
+        $cover = GroupCover::factory()->create(['group_id' => $group->getKey()])->file;
         $viewer = Member::factory()->create();
         $this->join($group, $viewer);
 
@@ -154,9 +157,10 @@ class GroupPageTest extends TestCase
                 ->where('group.categoryName', $category->name)
                 ->where('group.memberCount', 1)
                 ->where('group.registerPolicy', 'open')
-                // The hero paints a wide cover, so it takes the two rungs the header's srcset needs.
-                ->where('group.avatarUrl', $file->thumbnailUrl(640, 640, square: true))
-                ->where('group.avatarUrlLarge', $file->thumbnailUrl(1200, 1200, square: true))
+                ->where('group.avatarUrl', $file->thumbnailUrl(180, 180, square: true))
+                ->where('group.avatarUrlLarge', $file->thumbnailUrl(320, 320, square: true))
+                ->where('group.coverUrl', $cover->thumbnailUrl(750, 250, square: true, outputFormat: ImageLadder::variantFormat()))
+                ->where('group.coverUrlLarge', $cover->thumbnailUrl(1500, 500, square: true, outputFormat: ImageLadder::variantFormat()))
                 ->where('group.avatarColor', null)
                 ->where('group.isAi', false)
                 ->where('viewerRole', 'member')

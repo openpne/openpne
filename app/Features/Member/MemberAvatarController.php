@@ -4,6 +4,7 @@ namespace App\Features\Member;
 
 use App\Features\Member\Actions\RemoveAvatar;
 use App\Features\Member\Actions\SetAvatar;
+use App\Files\CoverRungs;
 use App\Files\ImageProcessingException;
 use App\Files\ImageProcessorUnavailableException;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
@@ -87,7 +88,7 @@ class MemberAvatarController extends Controller
     {
         $file = $this->viewer()->cover?->file;
 
-        return $file ? ['thumbnailUrl' => $file->thumbnailUrl(750, 250, square: true)] : null;
+        return $file ? ['thumbnailUrl' => CoverRungs::of($file)['coverUrl']] : null;
     }
 
     /**

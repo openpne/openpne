@@ -95,8 +95,9 @@ export default function GroupShow() {
             <ProfileHeader
                 profile={group}
                 as="h1"
+                shape="square"
                 clampBio={false}
-                afterBio={<YoutubeVideos videos={group.bioVideos} className="mx-auto mt-3 max-w-md" />}
+                afterBio={<YoutubeVideos videos={group.bioVideos} className="mt-3 max-w-md" />}
                 meta={
                     <div className="mt-0.5 space-y-0.5 text-sm text-muted-foreground">
                         {group.categoryName && <p>{group.categoryName}</p>}
@@ -111,7 +112,7 @@ export default function GroupShow() {
                     hasActions ? (
                         <div className="mt-3 space-y-3">
                             {isPending && (
-                                <div className="flex flex-col items-center gap-2">
+                                <div className="flex flex-col items-start gap-2">
                                     <p className="text-sm text-muted-foreground">{t('Your join request is awaiting approval.')}</p>
                                     <Button type="button" size="sm" variant="secondary" onClick={() => router.post(`/groups/${group.id}/join/cancel`)}>
                                         {t('Cancel request')}
@@ -120,7 +121,7 @@ export default function GroupShow() {
                             )}
 
                             {(canJoin || canLeave) && (
-                                <div className="flex flex-wrap justify-center gap-3">
+                                <div className="flex flex-wrap gap-3">
                                     {canJoin && (
                                         <Button type="button" onClick={join}>
                                             {group.registerPolicy === 'approval' ? t('Request to join') : t('Join')}
@@ -135,7 +136,7 @@ export default function GroupShow() {
                             )}
 
                             {canManage && (
-                                <div className="flex flex-wrap justify-center gap-4 text-sm">
+                                <div className="flex flex-wrap gap-4 text-sm">
                                     <Link href={`/groups/edit?id=${group.id}`} className="text-link hover:underline">
                                         {t('Edit %community%')}
                                     </Link>

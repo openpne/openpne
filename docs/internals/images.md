@@ -47,7 +47,8 @@ candidates, and every added size multiplies cached variants across the whole fil
 ## A variant may be asked for as WebP
 
 The URL names the format it wants twice, as OpenPNE 3's did (`/cache/img/webp/w640_h640/{name}.webp`),
-and that format is either the file's own or WebP. `ImageLadder` asks for WebP for its three ladders
+and that format is either the file's own or WebP. `ImageLadder` asks for WebP for its three ladders,
+and [`CoverRungs`](../../app/Files/CoverRungs.php) for the header image's two rungs,
 wherever the processor writes it ([`ImageIntake::writesWebp`](../../app/Files/ImageIntake.php):
 always under `imgproxy`, under `gd` when the host's libgd was built with it); every other variant
 URL — the 120px square, the canonical (`w_h`, re-encoded but never transcoded), the link-card

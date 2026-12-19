@@ -9,6 +9,7 @@ use App\Features\Group\Queries\ListMemberGroups;
 use App\Features\Home\Serializers\PageSections;
 use App\Features\Profile\Data\ProfileFieldValue;
 use App\Features\Timeline\Queries\MemberTimeline;
+use App\Files\CoverRungs;
 use App\Models\Member;
 use App\Support\Feature;
 use Illuminate\Support\Collection;
@@ -31,7 +32,7 @@ final class MemberPageSerializer
     /**
      * @param  Collection<int, ProfileFieldValue>  $fields  already resolved at the viewer's clearance
      * @param  'friend'|'sent'|'received'|'none'|null  $friendStatus  null = self, or no entry to offer
-     * @return array{profile: array{id: int, name: string, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: string|null, isAi: bool, bio: string|null, age: int|null, isSelf: bool, friendStatus: string|null}, fields: list<array{name: string, caption: string, value: string}>, groups: list<array{id: int, name: string, imageUrl: string|null, href: string}>, friends: list<array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool, href: string}>, recentPhotos: list<array{source: 'diary'|'timeline', href: string, image: array}>, recentDiaries: list<array>}
+     * @return array{profile: array{id: int, name: string, coverUrl: string|null, coverUrlLarge: string|null, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: string|null, isAi: bool, bio: string|null, age: int|null, isSelf: bool, friendStatus: string|null}, fields: list<array{name: string, caption: string, value: string}>, groups: list<array{id: int, name: string, imageUrl: string|null, href: string}>, friends: list<array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool, href: string}>, recentPhotos: list<array{source: 'diary'|'timeline', href: string, image: array}>, recentDiaries: list<array>}
      */
     public static function page(
         Member $viewer,
@@ -67,7 +68,7 @@ final class MemberPageSerializer
 
     /**
      * A guest gets the heading and the fields alone: every list is empty whatever its rows' own
-     * visibility, and the page carries the 180px picture only (docs/internals/member-profile.md, "Profile page audience").
+     * visibility.
      *
      * @param  Collection<int, ProfileFieldValue>  $fields  already resolved at a guest's clearance
      * @return array{profile: array<string, mixed>, fields: list<array{name: string, caption: string, value: string}>, groups: array{}, friends: array{}, recentPhotos: array{}, recentDiaries: array{}}
@@ -75,10 +76,7 @@ final class MemberPageSerializer
     public static function guestPage(Member $owner, Collection $fields, string $lang, ?int $age): array
     {
         return [
-            'profile' => [
-                ...self::profile($owner, $fields, $lang, isSelf: false, age: $age, friendStatus: null, cover: false),
-                'avatarUrlSmall' => $owner->avatar?->file?->thumbnailUrl(180, 180, square: true),
-            ],
+            'profile' => self::profile($owner, $fields, $lang, isSelf: false, age: $age, friendStatus: null, guest: true),
             'fields' => ProfileSerializer::fieldRows($fields, $lang),
             'groups' => [],
             'friends' => [],
@@ -88,10 +86,10 @@ final class MemberPageSerializer
     }
 
     /**
-     * The two avatar sizes are the hero's `srcset` rungs, a wide crop across the content column.
+     * A guest gets the 180px avatar alone and no header image (docs/internals/member-profile.md, "Profile page audience").
      *
      * @param  Collection<int, ProfileFieldValue>  $fields
-     * @return array{id: int, name: string, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: string|null, isAi: bool, bio: string|null, age: int|null, isSelf: bool, friendStatus: string|null}
+     * @return array{id: int, name: string, coverUrl: string|null, coverUrlLarge: string|null, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: string|null, isAi: bool, bio: string|null, age: int|null, isSelf: bool, friendStatus: string|null}
      */
     private static function profile(
         Member $owner,
@@ -100,15 +98,16 @@ final class MemberPageSerializer
         bool $isSelf,
         ?int $age,
         ?string $friendStatus,
-        bool $cover = true,
+        bool $guest = false,
     ): array {
-        $file = $cover ? $owner->avatar?->file : null;
+        $file = $owner->avatar?->file;
 
         return [
             'id' => $owner->getKey(),
             'name' => $owner->name,
-            'avatarUrl' => $file?->thumbnailUrl(640, 640, square: true),
-            'avatarUrlLarge' => $file?->thumbnailUrl(1200, 1200, square: true),
+            ...CoverRungs::of($guest ? null : $owner->cover?->file),
+            'avatarUrl' => $file?->thumbnailUrl(180, 180, square: true),
+            'avatarUrlLarge' => $guest ? null : $file?->thumbnailUrl(320, 320, square: true),
             'avatarColor' => $owner->avatar_color?->hex(),
             'isAi' => $owner->isAiAccount(),
             'bio' => ProfileSerializer::bio($fields, $lang),

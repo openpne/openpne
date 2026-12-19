@@ -5,6 +5,7 @@ namespace Tests\Feature\Profile;
 use App\Models\Diary;
 use App\Models\Gadget;
 use App\Models\Member;
+use App\Models\MemberCover;
 use App\Models\MemberImage;
 use App\Models\MemberProfile;
 use App\Models\Profile;
@@ -72,24 +73,26 @@ class MemberProfileRoutesTest extends TestCase
             );
     }
 
-    public function test_a_guest_gets_the_180px_avatar_and_neither_cover_size(): void
+    public function test_a_guest_gets_the_180px_avatar_and_no_header_image(): void
     {
         config(['openpne.surface_mode' => 'modern_default']);
         $owner = Member::factory()->create(['profile_visibility' => Visibility::Open]);
         MemberImage::factory()->create(['member_id' => $owner->getKey()]);
+        MemberCover::factory()->create(['member_id' => $owner->getKey()]);
         $file = $owner->fresh()->avatar->file;
 
         $response = $this->get("/member/{$owner->getKey()}")
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('profile.avatarUrlSmall', $file->thumbnailUrl(180, 180, square: true))
-                ->where('profile.avatarUrl', null)
-                ->where('profile.avatarUrlLarge', null));
+                ->where('profile.avatarUrl', $file->thumbnailUrl(180, 180, square: true))
+                ->where('profile.avatarUrlLarge', null)
+                ->where('profile.coverUrl', null)
+                ->where('profile.coverUrlLarge', null));
 
         // The page's JSON escapes each slash, so the size segments are matched in both spellings.
         $html = str_replace('\\/', '/', (string) $response->getContent());
         $this->assertStringContainsString('w180_h180', $html);
-        $this->assertStringNotContainsString('w640_h640', $html);
-        $this->assertStringNotContainsString('w1200_h1200', $html);
+        $this->assertStringNotContainsString('w320_h320', $html);
+        $this->assertStringNotContainsString('w750_h250', $html);
     }
 
     public function test_modern_owner_carries_the_chosen_badge_color_as_hex(): void
