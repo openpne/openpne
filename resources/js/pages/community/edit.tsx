@@ -10,9 +10,10 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Panel } from '@/components/ui/surface';
 import { Textarea } from '@/components/ui/textarea';
-import { useShrunkPick } from '@/components/images-field';
+import { useCroppedPick } from '@/components/cropped-pick';
 import { SingleImageInput } from '@/components/single-image-input';
 import { useT } from '@/lib/i18n';
+import { GROUP_PICTURE_CROP } from '@/lib/image-crop';
 import type { PageProps } from '@/types';
 
 interface EditCommunity {
@@ -60,7 +61,7 @@ export default function CommunityEdit() {
         image: null as File | null,
         remove_image: false,
     });
-    const image = useShrunkPick(form.data.image, (file) => form.setData('image', file));
+    const image = useCroppedPick(form.data.image, (file) => form.setData('image', file), GROUP_PICTURE_CROP);
 
     const submit = (e: FormEvent) => {
         e.preventDefault();

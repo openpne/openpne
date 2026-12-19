@@ -62,7 +62,8 @@ class ImageUploadAcceptPropTest extends TestCase
         app(SnsSettingService::class)->clearCache();
 
         $this->actingAs($member)->get('/dashboard')
-            ->assertInertia(fn ($page) => $page->where('imageUpload.shrink', null));
+            ->assertInertia(fn ($page) => $page->where('imageUpload.shrink', null)
+                ->where('imageUpload.crop', ['maxBytes' => 524288, 'quality' => 0.75]));
     }
 
     public function test_a_classic_form_renders_the_same_list(): void

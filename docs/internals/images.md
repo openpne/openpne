@@ -199,16 +199,25 @@ unoptimised PNG. Such a PNG reaches the proxy and PHP at its own size, so their 
 the cap. The canonical strips metadata on the way out ([security](security.md), "Inline delivery is
 re-encoded"); the stored bytes keep it.
 
-`SnsSettingKey::ImageUploadBrowserShrink` off ships null for the thresholds: every picker then sends
-the original, and the upload rules answer it. The switch is for a site whose members want their
-pixels kept.
+`SnsSettingKey::ImageUploadBrowserShrink` off ships null for the thresholds: every picker but the
+area picker below then sends the original, and the upload rules answer it. The switch is for a site
+whose members want their pixels kept.
 
 A Classic view with a file input includes `partials.classic-image-shrink`, which ships the same
 thresholds. A submit there while a shrink runs waits for it, where the browser can resend it from
 the same button (`requestSubmit`), instead of sending the original as Modern does: the full-page
 POST a refusal answers comes back without the picked files.
 
-### Dropping and pasting
+### Choosing the area
+
+The Modern avatar, group picture and header image pickers (`cropped-pick.tsx`) open the picture in a
+fixed-ratio frame and send only the area the member confirms, written by a canvas at most
+1500×500 or 640×640 and never enlarged: the crop is the member's choice of what is shown, which a
+server crop would have to guess. It is written whatever the shrink switch says, with the `crop`
+quality and image cap the policy ships apart from `shrink`. A GIF, an animated WebP and a picture
+the browser cannot decode skip the frame and take the shrink path above; the server's square crop
+still frames them, as it frames every one of these pictures whatever ratio arrives.
+
 
 The Modern pickers take a dropped picture, and the composers an image-only paste, through
 `useDropTarget` and `lib/file-drop.ts`; `app-shell.tsx` keeps a drop outside any target from opening

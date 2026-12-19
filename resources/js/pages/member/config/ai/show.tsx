@@ -19,9 +19,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { membersPhrase } from '@/lib/count-phrase';
 import { xsrfHeader } from '@/lib/csrf';
 import { raiseHttpFailure } from '@/lib/http-exception';
-import { useShrunkPick } from '@/components/images-field';
+import { useCroppedPick } from '@/components/cropped-pick';
 import { SingleImageInput } from '@/components/single-image-input';
 import { useT } from '@/lib/i18n';
+import { AVATAR_CROP } from '@/lib/image-crop';
 import { wipeOnPageCache } from '@/lib/page-cache-wipe';
 import type { ReauthState } from '@/lib/reauth-methods';
 import { useDateFormat } from '@/lib/use-date-format';
@@ -138,7 +139,7 @@ function IdentityPanel({ account, selfIntroduction }: { account: MemberRef; self
     const t = useT();
     const identity = useForm({ name: account.name, self_introduction: selfIntroduction?.value ?? '' });
     const image = useForm<{ image: File | null }>({ image: null });
-    const picked = useShrunkPick(image.data.image, (file) => image.setData('image', file));
+    const picked = useCroppedPick(image.data.image, (file) => image.setData('image', file), AVATAR_CROP);
     const removeImage = useForm({});
 
     return (

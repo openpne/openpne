@@ -8,9 +8,10 @@ import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { headingVariants } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
-import { useShrunkPick } from '@/components/images-field';
+import { useCroppedPick } from '@/components/cropped-pick';
 import { SingleImageInput } from '@/components/single-image-input';
 import { useT } from '@/lib/i18n';
+import { AVATAR_CROP } from '@/lib/image-crop';
 import { pickReadableTextColor } from '@/lib/identity-mark';
 import { cn } from '@/lib/utils';
 import type { AuthUser, PageProps } from '@/types';
@@ -39,7 +40,7 @@ export default function MemberAvatar() {
     const { avatar, cover, auth, badgeColor } = usePage<AvatarProps>().props;
 
     const upload = useForm<{ image: File | null }>({ image: null });
-    const image = useShrunkPick(upload.data.image, (file) => upload.setData('image', file));
+    const image = useCroppedPick(upload.data.image, (file) => upload.setData('image', file), AVATAR_CROP);
     const remove = useForm({});
     // Picking a swatch only updates the previews; the choice persists on the explicit save below.
     const color = useForm<{ avatar_color: string | null }>({ avatar_color: badgeColor.value });

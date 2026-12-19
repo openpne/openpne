@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { type useShrunkPick } from '@/components/images-field';
 import { assignToInput } from '@/lib/file-drop';
 import { useT } from '@/lib/i18n';
@@ -23,7 +23,7 @@ export function SingleImageInput({
     /** Whether a file-only paste into the form is taken too; a form with a body to write has one. */
     paste?: boolean;
     pictures?: boolean;
-    picked: ReturnType<typeof useShrunkPick>;
+    picked: ReturnType<typeof useShrunkPick> & { dialog?: ReactNode };
 }) {
     const t = useT();
     const input = useRef<HTMLInputElement>(null);
@@ -54,6 +54,7 @@ export function SingleImageInput({
             />
             {dragging && <p className="mt-1 text-xs text-muted-foreground">{pictures ? t('Drop a picture here') : t('Drop a file here')}</p>}
             {picked.busy && <p className="mt-1 text-xs text-muted-foreground">{pictures ? t('Processing images…') : t('Processing attachments…')}</p>}
+            {picked.dialog}
             {picked.note !== null && (
                 <p role="alert" className="mt-1 text-xs text-destructive">
                     {picked.note}

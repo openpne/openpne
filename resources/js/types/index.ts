@@ -60,6 +60,8 @@ export type FeatureKey = 'diary' | 'directMessage' | 'timeline' | 'group' | 'gro
 export interface ImageUploadPolicy {
     accept: string;
     shrink: { maxEdge: number; passthroughBytes: number; maxBytes: number; quality: number; keepsFrames: boolean } | null;
+    /** The area picker writes its crop whatever the shrink switch says. */
+    crop: { maxBytes: number; quality: number };
     /** The per-file cap on an attachment that is not a picture (AttachmentLimit). */
     attachmentMaxBytes: number;
 }

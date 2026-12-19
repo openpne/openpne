@@ -129,7 +129,7 @@ class ImageSettings extends Page
             ->schema([
                 Toggle::make(SnsSettingKey::ImageUploadBrowserShrink->value)
                     ->label(SnsSettingKey::ImageUploadBrowserShrink->label())
-                    ->helperText(__('A large picture (over :px px on a side, or over :kb KB) is shrunk on the member\'s device before it is sent, and its location data does not survive that. Off, the original file is sent and anything over the upload limit is refused.', [
+                    ->helperText(__('A large picture (over :px px on a side, or over :kb KB) is shrunk on the member\'s device before it is sent, and its location data does not survive that. Off, the original file is sent and anything over the upload limit is refused, except a profile image, %community% picture or header image, whose chosen area is always written on the device.', [
                         'px' => number_format(ImageUploadPolicy::maxEdge()),
                         'kb' => number_format(intdiv(ImageUploadPolicy::passthroughBytes(), 1024)),
                     ])),
