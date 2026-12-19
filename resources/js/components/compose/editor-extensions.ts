@@ -54,7 +54,7 @@ function cutBareUrl(token: Tokens.Link): Tokens.Link | Tokens.Text {
     const pointsElsewhere =
         cutAt < authorityEnd &&
         (cutAt <= hostStart ||
-            !/[A-Za-z0-9]/.test(raw[cutAt - 1]) ||
+            !/[A-Za-z0-9]/.test(raw[cutAt - 1] ?? '') ||
             ('/?#'.includes(raw[authorityEnd] ?? ' ') && /:\d+$/.test(raw.slice(cutAt, authorityEnd))));
     if (pointsElsewhere) {
         const text = raw.slice(0, authorityEnd);
