@@ -115,7 +115,7 @@ class GroupsTable
                             ->body($added === 1 ? __('1 member added.') : __(':count members added.', ['count' => $added]))
                             ->send();
                     }),
-                // Admin delete runs DeleteGroup's author-less core (purges the group's and all
+                // Admin delete runs DeleteGroup's author-less core (purges the group's header, talk and
                 // nested topic/event/comment image bytes); return truthy or DeleteAction reports failure.
                 DeleteAction::make()
                     ->using(function (Group $record): bool {

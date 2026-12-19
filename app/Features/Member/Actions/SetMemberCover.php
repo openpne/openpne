@@ -6,8 +6,12 @@ use App\Files\PostImages;
 use App\Models\Member;
 use App\Models\MemberCover;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 
-/** The member row lock serializes concurrent replaces on the unique `member_covers.member_id`. */
+/**
+ * The member row lock serializes concurrent replaces on the unique `member_covers.member_id`. Call it
+ * outside any transaction: the new bytes are undone only when this call's own transaction fails.
+ */
 class SetMemberCover
 {
     public function __construct(private readonly PostImages $images) {}
@@ -18,7 +22,8 @@ class SetMemberCover
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
 
             $replaced = $locked->cover()->with('file')->first();
-            $locked->cover()->delete();
+            // By primary key: a delete that finds no row would gap-lock the unique index and deadlock two first uploads (MySQL).
+            $replaced?->delete();
 
             $file = $store($upload, 'member', (int) $locked->getKey());
             $cover = $locked->cover()->create(['file_id' => $file->getKey()]);
@@ -26,8 +31,8 @@ class SetMemberCover
             return [$cover, $replaced];
         }, 'cover_image');
 
-        // Bytes are irreversible on a backend outside the database; purge only now the new cover is committed.
-        $replaced?->file?->delete();
+        // Bytes are irreversible on a backend outside the database; purge them only once the outermost transaction commits.
+        DB::afterCommit(fn () => $replaced?->file?->delete());
 
         return $cover;
     }

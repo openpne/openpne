@@ -3,10 +3,12 @@
 namespace Tests\Feature\Cover;
 
 use App\Features\Group\Actions\DeleteGroup;
+use App\Features\Group\Actions\RemoveGroupCover;
 use App\Features\Group\Actions\SetGroupCover;
 use App\Features\Group\Exceptions\GroupActionException;
 use App\Features\Group\GroupRole;
 use App\Features\Member\Actions\SetMemberCover;
+use App\Files\FileStorage;
 use App\Files\FileUploader;
 use App\Files\ImageProcessingException;
 use App\Models\File;
@@ -16,6 +18,7 @@ use App\Models\GroupMember;
 use App\Models\Member;
 use App\Models\MemberCover;
 use App\Support\Feature;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +49,40 @@ class CoverImageTest extends TestCase
     private function bytesOf(File $file): int
     {
         return DB::table('file_bin')->where('file_id', $file->getKey())->count();
+    }
+
+    /** Byte deletes as a backend outside the database would see them: a rollback does not undo them. */
+    private function recordDeletes(): \ArrayObject
+    {
+        $deleted = new \ArrayObject;
+        $inner = app(FileStorage::class);
+        $this->app->instance(FileStorage::class, new class($inner, $deleted) implements FileStorage
+        {
+            public function __construct(private FileStorage $inner, private \ArrayObject $deleted) {}
+
+            public function writeStream(File $file, $stream): void
+            {
+                $this->inner->writeStream($file, $stream);
+            }
+
+            public function readStream(File $file)
+            {
+                return $this->inner->readStream($file);
+            }
+
+            public function delete(File $file): void
+            {
+                $this->deleted[] = $file->getKey();
+                $this->inner->delete($file);
+            }
+
+            public function exists(File $file): bool
+            {
+                return $this->inner->exists($file);
+            }
+        });
+
+        return $deleted;
     }
 
     public function test_a_member_sets_a_header_image_they_own(): void
@@ -91,6 +128,11 @@ class CoverImageTest extends TestCase
         app(SetMemberCover::class)($member, $this->image('old.png'));
         $old = $member->fresh()->cover->file;
         $files = File::count();
+        $deleted = $this->recordDeletes();
+        $stored = [];
+        File::created(function (File $file) use (&$stored) {
+            $stored[] = $file->getKey();
+        });
         MemberCover::creating(fn () => throw new RuntimeException('row write failed'));
 
         try {
@@ -100,9 +142,49 @@ class CoverImageTest extends TestCase
         }
 
         $this->assertTrue($member->fresh()->cover->file->is($old));
-        $this->assertSame(1, $this->bytesOf($old));
         $this->assertSame($files, File::count());
-        $this->assertSame(1, DB::table('file_bin')->count());
+        // The new bytes are undone through the storage, as a backend outside the database needs; the old are left.
+        $this->assertCount(1, $stored);
+        $this->assertSame($stored, (array) $deleted);
+    }
+
+    public function test_the_replaced_bytes_wait_for_the_outermost_commit(): void
+    {
+        $member = Member::factory()->create();
+        app(SetMemberCover::class)($member, $this->image('old.png'));
+        $old = $member->fresh()->cover->file;
+        $deleted = $this->recordDeletes();
+
+        try {
+            DB::transaction(function () use ($member, $old, $deleted) {
+                app(SetMemberCover::class)($member, $this->image('new.png'));
+                $this->assertNotContains($old->getKey(), (array) $deleted);
+                throw new RuntimeException('outer rollback');
+            });
+        } catch (RuntimeException) {
+        }
+
+        $this->assertTrue($member->fresh()->cover->file->is($old));
+        $this->assertNotContains($old->getKey(), (array) $deleted);
+    }
+
+    public function test_the_removed_bytes_wait_for_the_outermost_commit(): void
+    {
+        [$group, $admin] = $this->groupWithAdmin();
+        app(SetGroupCover::class)($admin, $group, $this->image());
+        $file = $group->fresh()->cover->file;
+        $deleted = $this->recordDeletes();
+
+        try {
+            DB::transaction(function () use ($admin, $group) {
+                app(RemoveGroupCover::class)($admin, $group);
+                throw new RuntimeException('outer rollback');
+            });
+        } catch (RuntimeException) {
+        }
+
+        $this->assertTrue($group->fresh()->cover->file->is($file));
+        $this->assertNotContains($file->getKey(), (array) $deleted);
     }
 
     public function test_removing_clears_the_header_and_purges_its_bytes(): void
@@ -247,5 +329,69 @@ class CoverImageTest extends TestCase
         $this->actingAs($admin)->get(route('group.edit', ['id' => $group->getKey()]))
             ->assertInertia(fn (Assert $page) => $page->component('community/edit')
                 ->where('group.cover.thumbnailUrl', fn (string $url) => str_contains($url, 'w750_h250_sq')));
+    }
+
+    public function test_an_owner_gone_before_the_lock_leaves_no_file(): void
+    {
+        [$group, $admin] = $this->groupWithAdmin();
+        $member = Member::factory()->create();
+        $files = File::count();
+        Group::whereKey($group->getKey())->delete();
+        Member::whereKey($member->getKey())->delete();
+
+        foreach ([fn () => app(SetGroupCover::class)($admin, $group, $this->image()), fn () => app(SetMemberCover::class)($member, $this->image())] as $set) {
+            try {
+                $set();
+                $this->fail('expected the gone owner to be refused');
+            } catch (ModelNotFoundException) {
+            }
+        }
+
+        $this->assertSame($files, File::count());
+    }
+
+    public function test_a_viewer_the_owner_blocks_cannot_fetch_the_header(): void
+    {
+        $owner = Member::factory()->create();
+        $viewer = Member::factory()->create();
+        app(SetMemberCover::class)($owner, $this->image());
+        $file = $owner->fresh()->cover->file;
+
+        $this->actingAs($viewer)->get($file->url())->assertOk();
+        DB::table('member_blocks')->insert(['blocker_id' => $owner->getKey(), 'blocked_id' => $viewer->getKey(), 'created_at' => now()]);
+        $this->actingAs($viewer)->get($file->url())->assertNotFound();
+    }
+
+    public function test_a_group_header_is_not_served_with_the_group_feature_off(): void
+    {
+        [$group, $admin] = $this->groupWithAdmin();
+        app(SetGroupCover::class)($admin, $group, $this->image());
+        $file = $group->fresh()->cover->file;
+
+        $this->actingAs($admin)->get($file->url())->assertOk();
+        $this->setSnsSetting(Feature::Group->settingKey(), false);
+        $this->freshRequestState();
+        $this->actingAs($admin)->get($file->url())->assertNotFound();
+    }
+
+    public function test_a_picture_the_processor_refuses_is_reported_on_the_member_header_field(): void
+    {
+        $member = Member::factory()->create();
+        $this->mock(FileUploader::class)->shouldReceive('store')->andThrow(new ImageProcessingException('bad'));
+
+        $this->actingAs($member)->post(route('member.cover.update'), ['cover_image' => $this->image()])
+            ->assertSessionHasErrors('cover_image');
+    }
+
+    public function test_a_sub_admin_manages_the_group_header(): void
+    {
+        $group = Group::factory()->create();
+        $sub = Member::factory()->create();
+        GroupMember::factory()->subAdmin()->create(['group_id' => $group->getKey(), 'member_id' => $sub->getKey()]);
+
+        $this->actingAs($sub)->post(route('group.cover.update', $group), ['cover_image' => $this->image()])->assertRedirect();
+        $this->assertNotNull($group->fresh()->cover);
+        $this->actingAs($sub)->delete(route('group.cover.destroy', $group))->assertRedirect();
+        $this->assertNull($group->fresh()->cover);
     }
 }

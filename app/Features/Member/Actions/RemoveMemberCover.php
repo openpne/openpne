@@ -13,12 +13,12 @@ class RemoveMemberCover
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
 
             $removed = $locked->cover()->with('file')->first();
-            $locked->cover()->delete();
+            $removed?->delete();
 
             return $removed;
         });
 
-        // Bytes are irreversible on a backend outside the database; purge only now the delete is committed.
-        $removed?->file?->delete();
+        // Bytes are irreversible on a backend outside the database; purge them only once the outermost transaction commits.
+        DB::afterCommit(fn () => $removed?->file?->delete());
     }
 }
