@@ -4,7 +4,7 @@
  * independent safety belts"). Kept free of `@/` alias imports so the headless tests can load it
  * directly.
  */
-import { encodeHtmlEntities, Extension, Node } from '@tiptap/core';
+import { Extension, Node } from '@tiptap/core';
 import type { Editor, EditorOptions, Extensions, JSONContent, MarkdownRendererHelpers, MarkdownToken } from '@tiptap/core';
 import { Markdown } from '@tiptap/markdown';
 import type { MarkdownExtensionOptions } from '@tiptap/markdown';
@@ -13,17 +13,16 @@ import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
+import { BARE_URL_PREFIX, leagueUrlLength, readServerUrl, URL_MAY_FOLLOW } from './league-url.ts';
+import type { ServerUrl } from './league-url.ts';
 import { Lexer, Marked, Tokenizer } from 'marked';
-import type { Tokens } from 'marked';
+import type { Token, Tokens } from 'marked';
 
 /** marked's built-in list tokenizer, wrapped below to neutralise GFM task-item detection. */
 const originalListTokenizer = Tokenizer.prototype.list;
 const originalUrlTokenizer = Tokenizer.prototype.url;
 
 const NON_ASCII = /[\u0080-\u{10FFFF}]/u;
-// league's authority characters, since marked's range runs on to the next space; marked's ends at `<`.
-const AUTHORITY_END = /[^\p{L}\p{N}\p{S}\p{M}\-_.:@%[\]]|[/?#<]/u;
-
 function pairedParentheses(url: string): boolean {
     let depth = 0;
     for (const character of url) {
@@ -35,108 +34,91 @@ function pairedParentheses(url: string): boolean {
     return depth === 0;
 }
 
-/** Shrinks marked's bare URL holding non-ASCII text to the server's link (docs/internals/body-text.md, "Bare URLs"). */
-function cutBareUrl(token: Tokens.Link): Tokens.Link | Tokens.Text {
-    const raw = token.raw;
-    const nonAscii = raw.search(NON_ASCII);
-    if (nonAscii < 0 || token.href.startsWith('mailto:')) {
-        return token;
-    }
-    // league's URL ends at a backslash, which marked reads on past, and nothing is refused there.
-    const backslash = raw.indexOf('\\');
-    const escaped = backslash >= 0 && backslash < nonAscii;
-    const cutAt = escaped ? backslash : nonAscii;
+/** A Lexer that keeps the inline text it is reading, for what precedes a bare URL in it. */
+class SourceLexer extends Lexer {
+    readonly sources: string[] = [];
 
-    const start = /^www\./i.test(raw) ? 0 : raw.indexOf('://') + 3;
-    const length = raw.slice(start).search(AUTHORITY_END);
-    const authorityEnd = length < 0 ? raw.length : start + length;
-    const at = raw.slice(start, authorityEnd).lastIndexOf('@');
-    const hostStart = at < 0 ? start : start + at + 1;
-    let cut = raw.slice(0, cutAt).replace(/[?!.,:*_~]+$/, '');
-    const entity = /&[A-Za-z0-9]+;$/.exec(cut);
-    if (entity && entity.index > 0) {
-        cut = cut.slice(0, entity.index);
-    }
-    const unmatched = cut.split(')').length - cut.split('(').length;
-    if (cut.endsWith(')') && unmatched > 0) {
-        cut = cut.slice(0, -unmatched);
-    }
+    /** The inline text and end of league's whole URL the server last shortened in it, inside which no bare URL is linked. */
+    shortened: { source: string; end: number } | null = null;
 
-    // As on the server: a cut in the authority kept only after a letter or digit, which trimming leaves alone.
-    const pointsElsewhere =
-        !escaped &&
-        cutAt < authorityEnd &&
-        (cutAt <= hostStart ||
-            !/[A-Za-z0-9]/.test(raw[cutAt - 1] ?? '') ||
-            ('/?#'.includes(raw[authorityEnd] ?? ' ') && /:\d+$/.test(raw.slice(cutAt, authorityEnd))));
-    if (pointsElsewhere) {
-        const text = raw.slice(0, authorityEnd);
-        return { type: 'text', raw: text, text };
+    override inlineTokens(src: string, tokens: Token[] = []): Token[] {
+        this.sources.push(src);
+        try {
+            return super.inlineTokens(src, tokens);
+        } finally {
+            this.sources.pop();
+        }
     }
-
-    // Saved as `[cut](cut)`, a link whose parentheses do not pair would end early when read back.
-    if (!pairedParentheses(cut)) {
-        return { type: 'text', raw: cut, text: cut };
-    }
-    const prefix = token.href.slice(0, token.href.length - raw.length);
-    return { ...token, raw: cut, text: cut, href: prefix + cut, tokens: [{ type: 'text', raw: cut, text: cut }] };
 }
 
-/** marked's GFM bare URL up to its host, which its rule then extends to the next space or `<`. */
-const URL_START = /^(?:(?:[hH][tT][tT][pP][sS]?|[fF][tT][pP]):\/\/|www\.)(?:[a-zA-Z0-9-]+\.?)+/;
 
-/**
- * marked's bare URL at the start of src, cut as the server cuts it. One holding non-ASCII text is read
- * only as far as the cut looks, since marked would read and backpedal to the end of the line for each.
- */
+/** marked's GFM bare URL read as the server reads it; a mail address is left to marked. */
 function readBareUrl(tokenizer: Tokenizer, src: string): Tokens.Link | Tokens.Text | undefined {
-    const host = URL_START.exec(src);
-    const stop = host ? src.slice(host[0].length).search(/[\s<]|[\u0080-\u{10FFFF}]/u) : -1;
-    if (!host || stop < 0 || !NON_ASCII.test(src.charAt(host[0].length + stop))) {
+    if (!BARE_URL_PREFIX.test(src)) {
         const token = originalUrlTokenizer.call(tokenizer, src);
-        return token ? cutBareUrl(token) : token;
+        return token?.href.startsWith('mailto:') ? token : undefined;
     }
-
-    const start = host[0].startsWith('www.') ? 0 : src.indexOf('://') + 3;
-    const length = src.slice(start).search(AUTHORITY_END);
-    const end = Math.max(host[0].length + stop, length < 0 ? src.length : start + length) + 1;
-    const raw = src.slice(0, end);
-    const href = start === 0 ? `http://${raw}` : raw;
-    return cutBareUrl({ type: 'link', raw, text: raw, href, tokens: [{ type: 'text', raw, text: raw }] });
+    // Text nested in emphasis is read on its own and starts after its marker, which the server accepts.
+    const lexer: unknown = tokenizer.lexer;
+    const source = lexer instanceof SourceLexer ? lexer.sources.at(-1) : undefined;
+    const at = source === undefined ? 0 : source.length - src.length;
+    if (source === undefined || !URL_MAY_FOLLOW.has(source.charAt(at - 1))) {
+        return undefined;
+    }
+    if (lexer instanceof SourceLexer && lexer.shortened?.source === source && at < lexer.shortened.end) {
+        return undefined;
+    }
+    const read = readServerUrl(src);
+    if (!read || read.length === 0) {
+        return undefined;
+    }
+    if (read.shortened && lexer instanceof SourceLexer) {
+        lexer.shortened = { source, end: at + leagueUrlLength(src) };
+    }
+    const raw = src.slice(0, read.length);
+    // Saved as `[raw](raw)`, unpaired parentheses would end the link early and league writes brackets as `%5B` `%5D`.
+    if (read.href === null || !pairedParentheses(raw) || /[[\]]/.test(raw)) {
+        return { type: 'text', raw, text: raw };
+    }
+    return { type: 'link', raw, text: raw, href: read.href, tokens: [{ type: 'text', raw, text: raw }] };
 }
 
-const urlTokenizer = new Tokenizer();
-// The Lexer gives the tokenizer the GFM rules the editor reads with.
-new Lexer({ gfm: true, breaks: true, tokenizer: urlTokenizer });
+interface TextPart {
+    text: string;
+    url: ServerUrl | null;
+}
 
-/** league's UrlAutolinkParser::ALLOWED_AFTER: the server links a bare URL only after one of these. */
-const URL_MAY_FOLLOW = new Set(['', ' ', '\t', '\n', '\v', '\f', '\r', '*', '_', '~', '(']);
+/** What escaping leaves of a character for league: a backslash ends its URL, an entity starts with `&`. */
+function savedForLeague(character: string): string {
+    return /[\\`*_[\]~]/.test(character) ? '\\' : /[&<>]/.test(character) ? '&' : character;
+}
 
-/**
- * Splits plain text into the parts the server reads as a bare URL (as the editor reads them on open)
- * and the rest. A URL part stops at a `\` or backquote, where league's URL ends however it is written.
- */
-function bareUrlParts(text: string, before: string | null): { text: string; url: boolean }[] {
-    const parts: { text: string; url: boolean }[] = [];
+/** Splits plain text into the bare URLs the server reads in it, which a save writes as they are, and the rest. */
+function bareUrlParts(text: string, before: string | null): TextPart[] {
+    const parts: TextPart[] = [];
     let from = 0;
+    let blockedUntil = 0;
     for (let i = 0; i < text.length; i++) {
         const previous = i === 0 ? before : (text[i - 1] ?? '');
-        if (previous === null || !URL_MAY_FOLLOW.has(previous) || !/^(?:https?:\/\/|ftp:\/\/|www\.)/i.test(text.slice(i, i + 8))) {
+        if (i < blockedUntil || previous === null || !URL_MAY_FOLLOW.has(previous) || !BARE_URL_PREFIX.test(text.slice(i, i + 8))) {
             continue;
         }
-        const token = readBareUrl(urlTokenizer, text.slice(i));
-        if (!token || (token.type === 'link' && token.href.startsWith('mailto:'))) {
+        const rest = text.slice(i);
+        const read = readServerUrl(rest);
+        if (!read || read.length === 0) {
             continue;
         }
-        const read = token.raw;
-        const end = i + (read.search(/[\\`]/) < 0 ? read.length : read.search(/[\\`]/));
-        if (end > i) {
-            parts.push({ text: text.slice(from, i), url: false }, { text: text.slice(i, end), url: true });
-            from = end;
-            i = end - 1;
+        if (read.shortened) {
+            const after = rest.slice(read.length);
+            const stop = after.search(/[\s\\`*_[\]~]/);
+            const saved = after.slice(0, stop < 0 ? after.length : stop + 1).replace(/./gsu, savedForLeague);
+            blockedUntil = i + leagueUrlLength(rest.slice(0, read.length) + saved);
         }
+        parts.push({ text: text.slice(from, i), url: null }, { text: rest.slice(0, read.length), url: read });
+        from = i + read.length;
+        i = from - 1;
     }
-    parts.push({ text: text.slice(from), url: false });
+    parts.push({ text: text.slice(from), url: null });
     return parts;
 }
 
@@ -185,8 +167,20 @@ const BareUrlMarkdown = Markdown.extend({
             if (marked || parent?.type === 'codeBlock' || !/(?:https?|ftp):\/\/|www\./i.test(text)) {
                 return encode(text, node, parent);
             }
-            return bareUrlParts(text, characterBefore(node, parent))
-                .map((part) => (part.url ? encodeHtmlEntities(part.text) : encode(part.text, node, parent)))
+            const parts = bareUrlParts(text, characterBefore(node, parent));
+            return parts
+                .map((part, index) => {
+                    const url = parts[index - 1]?.url;
+                    const written = encode(part.text, node, parent);
+                    if (part.url || !url) {
+                        return part.url ? part.text : written;
+                    }
+                    // What follows a URL is escaped where the server would otherwise read on into it.
+                    const urlText = parts[index - 1]?.text ?? '';
+                    const reread = readServerUrl(urlText + written);
+                    const same = reread?.length === urlText.length && reread.href === url.href;
+                    return same || !/^[!-/:-@[-`{-~]/.test(part.text) ? written : `\\${part.text.charAt(0)}${encode(part.text.slice(1), node, parent)}`;
+                })
                 .join('');
         };
     },
@@ -214,6 +208,7 @@ function isHttpUrl(url: string): boolean {
  */
 function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
     const parser = new Marked();
+    parser.Lexer = SourceLexer;
     parser.use({
         tokenizer: {
             url(src) {

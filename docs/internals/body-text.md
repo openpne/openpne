@@ -111,12 +111,18 @@ link something the member did not write: inside the userinfo, after anything but
 and before a port with a path, query or fragment after it. A refused URL leaves its authority as
 text, and what follows it is read again.
 
-The rich editor's Markdown reader ([`editor-extensions.ts`](../../resources/js/components/compose/editor-extensions.ts))
-makes the same cut, except that it also links a bare URL starting inside a shortened range and shows
-a cut whose parentheses do not pair as text, since `[url](url)` would end that link early. A URL
-typed or pasted into it with non-ASCII text attached is left as text for the server to cut when the
-body is shown. On save, a bare URL left as text is written unescaped as far as the editor reads it,
-since the server ends a bare URL at a backslash.
+The rich editor reads bare URLs as the server does, from a copy of league's pattern in
+[`league-url.ts`](../../resources/js/components/compose/league-url.ts), which a PHP test compares with
+league's own. It reads them when a body is opened and again on save, where a URL the server will read
+is written unescaped, since an escape would end it. A URL typed or pasted with non-ASCII text attached
+is not linked as it is typed; the save leaves it for the server to cut. Two differences remain:
+- On open, a link that `[url](url)` would change is shown as text: one whose parentheses do not pair,
+  or one holding `[` or `]`, which league encodes in a link destination.
+- An escaped `*`, `_` or `~` ends the range the server shortened, so a URL typed after one in that
+  range is linked when saved.
+
+[`bare-url-saves.json`](../../resources/js/components/compose/bare-url-saves.json) holds what the
+editor saves for each case and what the server then links and shows.
 
 ### Authoring: the input method
 

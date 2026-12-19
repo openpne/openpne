@@ -21,6 +21,13 @@ const editor = makeEditor();
  * Trailing block separators the serializer appends carry no meaning, so the ends are trimmed; no
  * fixture here depends on edge whitespace.
  */
+/** Text typed into the editor: a blank line starts a paragraph, a line break is a hard break. */
+function typedDoc(text: string): JSONContent {
+    const lines = (paragraph: string): JSONContent[] =>
+        paragraph.split('\n').flatMap((line, i) => [...(i > 0 ? [{ type: 'hardBreak' }] : []), ...(line ? [{ type: 'text', text: line }] : [])]);
+    return { type: 'doc', content: text.split('\n\n').map((paragraph) => ({ type: 'paragraph', content: lines(paragraph) })) };
+}
+
 function roundTrip(md: string): string {
     parseMarkdown(editor, md);
     return serializeMarkdown(editor).trim();
@@ -162,7 +169,9 @@ test('tier-3: Japanese text adjacent to a URL', () => {
 // would point elsewhere.
 for (const [md, saved] of [
     ['https://youtu.be/abcです', '[https://youtu.be/abc](https://youtu.be/abc)です'],
-    ['（https://example.com）', '（[https://example.com](https://example.com)）'],
+    // The server links a bare URL only after a space, a line start or an emphasis or parenthesis marker.
+    ['（https://example.com）', '（https://example.com）'],
+    ['動画はhttps://e.com/a\\_bです', '動画はhttps://e.com/a\\_bです'],
     ['https://ja.wikipedia.org/wiki/日本語', '[https://ja.wikipedia.org/wiki/](https://ja.wikipedia.org/wiki/)日本語'],
     ['https://example.comです', '[https://example.com](https://example.com)です'],
     ['www.example.comです', '[www.example.com](http://www.example.com)です'],
@@ -181,12 +190,12 @@ for (const [md, saved] of [
     ['https://example.comです:8080#f', 'https://example.comです:8080#f'],
     ['https://日本.jp/*x*', 'https://日本.jp/*x*'],
     ['https://example.com-東京.jp/', 'https://example.com-東京.jp/'],
-    // The server links `https://example.com` here; the editor reads `@` as ending a user name and
-    // leaves it as text, which the server links on render.
-    ['https://example.comです@田中さん', 'https://example.comです@田中さん'],
+    ['https://example.comです@田中さん', '[https://example.com](https://example.com)です@田中さん'],
     ['https://e.com/a_b_c', '[https://e.com/a\\_b\\_c](https://e.com/a_b_c)'],
     ['**https://e.com**/a', '[**https://e.com**](https://e.com)/a'],
-    ['https://e.com/?a[]=1', '[https://e.com/?a\\[\\]=1](https://e.com/?a[]=1)'],
+    // Left as text, since league writes brackets in a link destination as `%5B` `%5D`, which breaks an IPv6 host.
+    ['https://e.com/?a[]=1', 'https://e.com/?a[]=1'],
+    ['https://[::1]/x', 'https://[::1]/x'],
     ['foo_bar@example.com', '[foo\\_bar@example.com](mailto:foo_bar@example.com)'],
 ] as const) {
     test(`tier-3: bare URL cut before non-ASCII: ${JSON.stringify(md)}`, () => {
@@ -306,13 +315,13 @@ for (const md of [
     });
 }
 
-/** Also read by tests/Unit/Support/EditorBareUrlSavesTest.php, which checks what the server links in `saved`. */
 test('a line of URLs cut before Japanese, ending in punctuation, opens and saves without reading to its end per URL', () => {
     const started = performance.now();
     roundTrip(`${'https://a.b/あ*'.repeat(2000)}${'.'.repeat(800)}`);
     assert.ok(performance.now() - started < 3000);
 });
 
+/** The server's side of each row, and that a typed row reads back as typed, is checked by EditorBareUrlSavesTest. */
 const bareUrlSaves = JSON.parse(readFileSync(new URL('./bare-url-saves.json', import.meta.url), 'utf8')) as {
     name: string;
     typed?: string;
@@ -326,7 +335,7 @@ for (const row of bareUrlSaves) {
         if (row.open !== undefined) {
             parseMarkdown(editor, row.open);
         } else {
-            editor.commands.setContent({ type: 'doc', content: [{ type: 'paragraph', content: row.nodes ?? [{ type: 'text', text: row.typed }] }] });
+            editor.commands.setContent(row.nodes ? { type: 'doc', content: [{ type: 'paragraph', content: row.nodes }] } : typedDoc(row.typed ?? ''));
         }
         assert.equal(serializeMarkdown(editor).trim(), row.saved);
     });
