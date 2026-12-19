@@ -95,6 +95,22 @@ The rich editor's schema
 ([`editor-extensions.ts`](../../resources/js/components/compose/editor-extensions.ts)) equals the
 sanitizer allowlist, so nothing authored there is dropped on save.
 
+### Bare URLs
+
+Japanese prose runs straight on from a URL with no space, and league's GFM autolink takes any letter
+into the path, so `https://youtu.be/abcです` would link a page that does not exist.
+[`AsciiUrlAutolinkParser`](../../app/Support/AsciiUrlAutolinkParser.php) keeps league's
+`UrlAutolinkParser` and ends the link it finds before its first non-ASCII character, as `BodyText`
+does for a plain body, then applies league's trailing rules once more. A URL made of ASCII alone is
+linked exactly as league links it; after a cut, the rest of the line is read again, except that a bare
+URL starting inside the shortened range is not linked.
+
+The cut may leave a shorter host (`https://example.com東京.jp/` links `https://example.com`) or drop
+a port with no path after it. Three cuts inside the authority are refused instead, since each would
+link something the member did not write: inside the userinfo, after anything but a letter or digit,
+and before a port with a path, query or fragment after it. A refused URL leaves its authority as
+text, and what follows it is read again.
+
 ### Authoring: the input method
 
 Modern presents one member-facing choice — the **input method**, behind the `…` on the body label
