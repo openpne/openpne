@@ -31,6 +31,7 @@ class MemberAvatarController extends Controller
             ]),
             SurfaceResolver::MODERN => fn (): InertiaResponse => Inertia::render('member/avatar', [
                 'avatar' => $this->avatarImage(),
+                'cover' => $this->coverImage(),
                 'badgeColor' => $this->badgeColor(),
             ]),
         ]);
@@ -79,6 +80,14 @@ class MemberAvatarController extends Controller
         $file = $this->viewer()->avatar?->file;
 
         return $file ? ['url' => $file->url(), 'thumbnailUrl' => $file->thumbnailUrl(320, 320, square: true)] : null;
+    }
+
+    /** @return array{thumbnailUrl: string}|null */
+    private function coverImage(): ?array
+    {
+        $file = $this->viewer()->cover?->file;
+
+        return $file ? ['thumbnailUrl' => $file->thumbnailUrl(750, 250, square: true)] : null;
     }
 
     /**

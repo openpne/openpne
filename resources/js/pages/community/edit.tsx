@@ -1,6 +1,7 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { type FormEvent } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
+import { CoverImageSection } from '@/components/cover-image-section';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
@@ -24,6 +25,7 @@ interface EditCommunity {
     topicReadAccess: string;
     topicPostAuthority: string;
     imageUrl: string | null;
+    cover: { thumbnailUrl: string } | null;
 }
 
 /** One enum choice, slug on the wire and the OpenPNE 3 caption as its label. */
@@ -198,6 +200,8 @@ export default function CommunityEdit() {
                     </Button>
                 </form>
             </Panel>
+
+            {isEdit && <CoverImageSection cover={group.cover} action={`/groups/${group.id}/cover`} />}
 
             {isEdit && canDelete && (
                 <div className="flex">

@@ -4,6 +4,7 @@ namespace Tests\Feature\Upgrade\Runner;
 
 use App\Console\Commands\SetupCommand;
 use App\Models\Member;
+use App\Models\MemberCover;
 use App\Models\UpgradeState;
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Runner\RunOptions;
@@ -302,6 +303,7 @@ class UpgradeRunnerTest extends TestCase
         DB::table('password_reset_tokens')->insert(['email' => $member->email, 'token' => 'pw', 'created_at' => now()]);
         $sessions->table((string) config('session.table'))->insert(['id' => 'session', 'user_id' => $id, 'payload' => '', 'last_activity' => time()]);
         $member->updatePushSubscription('https://push.example.test/endpoint');
+        MemberCover::factory()->create(['member_id' => $id]);
         $issue = DB::table('home_issues')->insertGetId(['number' => 1, 'issue_date' => '2026-11-01', 'window_start' => now(), 'published_at' => now()]);
         DB::table('home_issue_items')->insert(['home_issue_id' => $issue, 'section' => 'diaries', 'rank' => 1, 'source_type' => 'diary', 'source_id' => 1, 'score' => 1, 'stats' => '{}']);
 
@@ -311,7 +313,7 @@ class UpgradeRunnerTest extends TestCase
 
         (new UpgradeRunner(new InsertSelectCompiler, [new MemberUpgrade]))->reset();
 
-        $seeded = ['passkeys', 'personal_access_tokens', 'email_change_requests', 'oauth_access_tokens', 'oauth_refresh_tokens', 'oauth_auth_codes', 'oauth_device_codes', 'notifications', 'password_reset_tokens', 'push_subscriptions', 'home_issues', 'home_issue_items'];
+        $seeded = ['passkeys', 'personal_access_tokens', 'email_change_requests', 'oauth_access_tokens', 'oauth_refresh_tokens', 'oauth_auth_codes', 'oauth_device_codes', 'notifications', 'password_reset_tokens', 'push_subscriptions', 'home_issues', 'home_issue_items', 'member_covers'];
         foreach ($seeded as $table) {
             $this->assertDatabaseCount($table, 0);
         }

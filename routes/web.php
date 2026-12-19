@@ -18,6 +18,7 @@ use App\Features\DirectMessage\ConversationController;
 use App\Features\DirectMessage\DirectMessageController;
 use App\Features\Friend\FriendController;
 use App\Features\Group\GroupController;
+use App\Features\Group\GroupCoverController;
 use App\Features\Group\GroupMemberManageController;
 use App\Features\GroupEvent\GroupEventCommentController;
 use App\Features\GroupEvent\GroupEventController;
@@ -36,6 +37,7 @@ use App\Features\Member\EmailChangeLinkController;
 use App\Features\Member\InviteController;
 use App\Features\Member\MemberAvatarController;
 use App\Features\Member\MemberConfigController;
+use App\Features\Member\MemberCoverController;
 use App\Features\Member\MemberMfaController;
 use App\Features\Member\MemberPasskeyController;
 use App\Features\Member\MemberRecoveryCodesController;
@@ -776,6 +778,11 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/avatar/color', 'updateColor')->name('member.avatar.color');
     });
 
+    Route::prefix('member')->controller(MemberCoverController::class)->group(function () {
+        Route::post('/cover', 'update')->name('member.cover.update');
+        Route::delete('/cover', 'destroy')->name('member.cover.destroy');
+    });
+
     // OpenPNE 3 served the avatar editor at /member/image/config; preserve the URL.
     Route::get('/member/image/config', fn () => redirect()->route('member.avatar.edit'))
         ->name('member.image.config_compat');
@@ -826,6 +833,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/{group}/members/pending', 'pendingMembers')->whereNumber('group')->name('group.members.pending');
         Route::post('/{group}/members/approve', 'approve')->whereNumber('group')->middleware('throttle:group-join')->name('group.members.approve');
         Route::post('/{group}/members/decline', 'decline')->whereNumber('group')->middleware('throttle:group-join')->name('group.members.decline');
+        Route::post('/{group}/cover', [GroupCoverController::class, 'update'])->whereNumber('group')->name('group.cover.update');
+        Route::delete('/{group}/cover', [GroupCoverController::class, 'destroy'])->whereNumber('group')->name('group.cover.destroy');
 
         // The operation endpoints name their target in member_id, as OpenPNE 3 did through its
         // module/action fallback.

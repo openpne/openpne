@@ -38,6 +38,9 @@ class GuestFileDeliveryTest extends TestCase
             'member avatar' => ['member', true],
             // An OpenPNE 3 upload-plugin file sat behind login there.
             'member upload (not the avatar)' => ['member:upload', false],
+            // The guest profile shows the avatar only.
+            'member header image' => ['member:cover', false],
+            'group header image' => ['group:cover', false],
             'web-public diary' => ['diary', true],
             'web-public diary comment' => ['diaryComment', true],
             // Members-only surfaces: a guest never had a page to reach them from.
@@ -117,7 +120,9 @@ class GuestFileDeliveryTest extends TestCase
             $alias === '' ? null : $alias,
             $ownerModel instanceof Model ? (int) $ownerModel->getKey() : ($alias === 'widget' ? 1 : null),
         );
-        if ($alias === 'member' && $variant !== 'upload') {
+        if ($variant === 'cover') {
+            $ownerModel->cover()->create(['file_id' => $file->getKey()]);
+        } elseif ($alias === 'member' && $variant !== 'upload') {
             MemberImage::query()->create(['member_id' => $author->getKey(), 'file_id' => $file->getKey()]);
         }
 

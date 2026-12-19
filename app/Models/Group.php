@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable(['name', 'description', 'register_policy', 'topic_read_access', 'topic_post_authority', 'group_category_id', 'file_id', 'is_default', 'is_join_notification_enabled'])]
 #[Hidden(['pending_admin_note'])]
@@ -92,5 +93,11 @@ class Group extends Model
     public function image(): BelongsTo
     {
         return $this->belongsTo(File::class, 'file_id');
+    }
+
+    /** @return HasOne<GroupCover, $this> */
+    public function cover(): HasOne
+    {
+        return $this->hasOne(GroupCover::class, 'group_id');
     }
 }

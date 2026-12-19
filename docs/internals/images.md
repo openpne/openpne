@@ -75,7 +75,7 @@ the third in a process spawned per picture, and the last may fall back to either
 view draws. It asks `ImageCache` for each rung as a view does and decides nothing about who may see
 the picture; a rung it does not reach is drawn by its first view. The `_a` rungs are left to the
 hero that asks for them, each costing about a canonical. The stills are on the cache disk for every
-such picture whether or not anyone asks for them. An avatar, a group's picture, a banner and a link
+such picture whether or not anyone asks for them. An avatar, a header image, a group's picture, a banner and a link
 card's picture are not drawn ahead, and neither is a picture stored before this ran or under another
 encoder: `openpne:image-cache warm` makes canonicals only.
 
