@@ -36,7 +36,7 @@ class ReexamineLinkCardsAfterTheUrlCutChangedTest extends TestCase
             }
         }
 
-        $this->assertEqualsCanonicalizing($tables, $this->migration()::TABLES);
+        $this->assertEqualsCanonicalizing($tables, $this->migration()::TABLES, 'A model given HasLinkCard after this migration is left out of its TABLES: exclude its table here instead.');
     }
 
     public function test_it_offers_a_body_holding_a_url_to_the_read_path_again_and_nothing_else(): void
