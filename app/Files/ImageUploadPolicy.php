@@ -24,7 +24,7 @@ final class ImageUploadPolicy
 
     /**
      * Neither threshold exceeds the upload rules' own, so a picture that would be refused unshrunk
-     * is shrunk; `quality` is the canvas's 0..1, the config's 0..100 divided here.
+     * is shrunk.
      *
      * @return array{maxEdge: int, passthroughBytes: int, maxBytes: int, quality: float, keepsFrames: bool}|null
      */
@@ -45,12 +45,13 @@ final class ImageUploadPolicy
         ];
     }
 
-    /** The per-side limit is the in-process processor's; the sidecar has none to clamp to. */
+    /** The canvas's 0..1, from the config's 0..100. */
     public static function quality(): float
     {
         return (float) ((int) config('openpne.images.browser_shrink.jpeg_quality') / 100);
     }
 
+    /** The per-side limit is the in-process processor's; the sidecar has none to clamp to. */
     public static function maxEdge(): int
     {
         $edge = (int) config('openpne.images.browser_shrink.max_edge');

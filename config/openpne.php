@@ -59,7 +59,7 @@ return [
         // At 100, intervention/image writes a GD WebP variant lossless, several times the same rung at the default quality.
         'quality' => (int) env('OPENPNE_IMAGE_QUALITY', 85),
         // What the pickers of both surfaces re-encode on the member's device before the upload, switched off per site by
-        // SnsSettingKey::ImageUploadBrowserShrink (docs/internals/images.md, "Shrinking in the browser").
+        // SnsSettingKey::ImageUploadBrowserShrink; jpeg_quality also writes a Modern area pick, switched or not (docs/internals/images.md, "Shrinking in the browser").
         'browser_shrink' => [
             'max_edge' => 2048,
             'passthrough_kb' => 2048,

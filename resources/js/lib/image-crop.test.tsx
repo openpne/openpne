@@ -18,6 +18,7 @@ function canvasRecording(sizes: number[]) {
         getContext: () => ({
             drawImage: (...args: unknown[]) => calls.draws.push(args.slice(1) as number[]),
             fillRect: () => (calls.fills += 1),
+            clearRect: () => {},
             fillStyle: '',
         }),
         toBlob: (resolve: (blob: Blob) => void, type: string, quality?: number) => {
@@ -41,6 +42,8 @@ test('the chosen area is drawn down to the target width as a JPEG at the crop qu
     expect(calls.draws).toEqual([[30, 40, 3000, 1000, 0, 0, 1500, 500]]);
     expect(calls.blobs).toEqual([['image/jpeg', 0.6]]);
     expect(out?.name).toBe('IMG_1.jpg');
+    // The canvas would otherwise put a transparent WebP or AVIF on black.
+    expect(calls.fills).toBe(1);
 });
 
 test('an area smaller than the target is written at its own size, not enlarged', async () => {
@@ -83,4 +86,14 @@ test('a GIF, an animated WebP and an undecodable file are not opened in the fram
         throw new DOMException('unsupported');
     });
     expect(await croppable(file('image/heic'))).toBe(false);
+});
+
+test('an area reaching past the picture is cut to it, and one wholly outside writes nothing', async () => {
+    const { calls } = canvasRecording([]);
+
+    await exportCrop(file('image/jpeg'), { x: -10, y: 2900, width: 600, height: 200 }, HEADER_CROP, policy);
+    expect(calls.draws).toEqual([[0, 2900, 600, 100, 0, 0, 600, 100]]);
+
+    expect(await exportCrop(file('image/jpeg'), { x: 5000, y: 0, width: 600, height: 200 }, HEADER_CROP, policy)).toBeNull();
+    expect(await exportCrop(file('image/jpeg'), { x: 0, y: 0, width: Number.NaN, height: 200 }, HEADER_CROP, policy)).toBeNull();
 });

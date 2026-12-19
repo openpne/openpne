@@ -1,4 +1,4 @@
-import { type ChangeEvent, type ReactNode, useId, useRef, useState } from 'react';
+import { type ChangeEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import Cropper, { type Area } from 'react-easy-crop';
 import { useImageUpload, useShrunkPick } from '@/components/images-field';
 import { Button } from '@/components/ui/button';
@@ -9,18 +9,20 @@ import { type CropTarget, croppable, exportCrop } from '@/lib/image-crop';
 import { withinAttachmentCap } from '@/lib/image-picks';
 
 /**
- * The form holds no file until the area is confirmed, and a cancel leaves it with none; a picture
- * the cropper cannot open takes `useShrunkPick`'s path instead (docs/internals/images.md, "Choosing the area").
+ * The form holds no file from the pick until the area is confirmed, `pending` throughout, and a cancel
+ * leaves it with none; a picture the cropper cannot open takes `useShrunkPick`'s path instead (docs/internals/images.md, "Choosing the area").
  */
 export function useCroppedPick(
     value: File | null,
     setFile: (file: File | null) => void,
     target: CropTarget,
-): ReturnType<typeof useShrunkPick> & { dialog: ReactNode } {
+): ReturnType<typeof useShrunkPick> & { dialog: ReactNode; pending: boolean } {
     const fallback = useShrunkPick(value, setFile);
     const upload = useImageUpload();
     const [source, setSource] = useState<{ file: File; url: string } | null>(null);
     const [busy, setBusy] = useState(false);
+    const [opening, setOpening] = useState(false);
+    const [failed, setFailed] = useState(false);
     // The fallback's refusal note belongs to the pick that took the fallback, not to a later cropped one.
     const [fellBack, setFellBack] = useState(false);
     const input = useRef<HTMLInputElement | null>(null);
@@ -31,26 +33,30 @@ export function useCroppedPick(
         input.current = e.target;
         const token = ++generation.current;
         const raw = e.target.files?.[0] ?? null;
-        if (raw === null || withinAttachmentCap([raw], upload).refused || !(await croppable(raw))) {
-            if (token === generation.current) {
-                setFellBack(true);
-                fallback.pick(e);
-            }
-
-            return;
-        }
-        if (token !== generation.current) {
-            return;
-        }
-        setFellBack(false);
         setFile(null);
-        setSource({ file: raw, url: URL.createObjectURL(raw) });
+        setOpening(true);
+        try {
+            if (raw === null || withinAttachmentCap([raw], upload).refused || !(await croppable(raw))) {
+                if (token === generation.current) {
+                    setFellBack(true);
+                    fallback.pick(e);
+                }
+
+                return;
+            }
+            if (token === generation.current) {
+                setFellBack(false);
+                setFailed(false);
+                setSource({ file: raw, url: URL.createObjectURL(raw) });
+            }
+        } finally {
+            if (token === generation.current) {
+                setOpening(false);
+            }
+        }
     }
 
     function close(file: File | null) {
-        if (source !== null) {
-            URL.revokeObjectURL(source.url);
-        }
         setSource(null);
         if (file === null && input.current !== null) {
             input.current.value = '';
@@ -63,10 +69,17 @@ export function useCroppedPick(
             return;
         }
         const token = generation.current;
+        setFailed(false);
         setBusy(true);
         try {
-            const cropped = await exportCrop(source.file, area, target, upload.crop);
-            if (token === generation.current) {
+            const cropped = await exportCrop(source.file, area, target, upload.crop).catch(() => null);
+            if (token !== generation.current) {
+                return;
+            }
+            // A failed write keeps the frame open to try again or cancel, rather than leaving the form empty unannounced.
+            if (cropped === null) {
+                setFailed(true);
+            } else {
                 close(cropped);
             }
         } finally {
@@ -79,23 +92,42 @@ export function useCroppedPick(
         close(null);
     }
 
-    const dialog = <CropDialog key={source?.url ?? 'none'} url={source?.url ?? null} target={target} busy={busy} onCancel={cancel} onConfirm={confirm} />;
+    const url = source?.url ?? null;
+    useEffect(() => (url === null ? undefined : () => URL.revokeObjectURL(url)), [url]);
 
-    return { ...fallback, pick, busy: fallback.busy || busy, note: fellBack ? fallback.note : null, dialog };
+    const dialog = (
+        <CropDialog
+            key={url ?? 'none'}
+            url={url}
+            target={target}
+            busy={busy}
+            failed={failed}
+            onCancel={cancel}
+            onConfirm={confirm}
+            onClosed={() => input.current?.focus()}
+        />
+    );
+
+    return { ...fallback, pick, busy: fallback.busy || busy, note: fellBack ? fallback.note : null, dialog, pending: opening || source !== null };
 }
 
 function CropDialog({
     url,
     target,
     busy,
+    failed,
     onCancel,
     onConfirm,
+    onClosed,
 }: {
     url: string | null;
     target: CropTarget;
     busy: boolean;
+    failed: boolean;
     onCancel: () => void;
     onConfirm: (area: Area) => void;
+    /** With no trigger to return to, Radix would leave focus on the body. */
+    onClosed: () => void;
 }) {
     const t = useT();
     const zoomId = useId();
@@ -113,15 +145,22 @@ function CropDialog({
                 }
             }}
         >
-            <DialogContent className="max-w-lg" closeLabel={t('Close')}>
+            <DialogContent
+                className="max-w-lg"
+                closeLabel={t('Close')}
+                onCloseAutoFocus={(e) => {
+                    e.preventDefault();
+                    onClosed();
+                }}
+            >
                 <div className="space-y-2 pr-8">
                     <DialogTitle asChild>
                         <Heading as="h2" variant="section">
                             {t('Choose the area to show')}
                         </Heading>
                     </DialogTitle>
-                    <DialogDescription asChild>
-                        <p id={hintId} className="text-sm text-muted-foreground">
+                    <DialogDescription id={hintId} asChild>
+                        <p className="text-sm text-muted-foreground">
                             {t('Drag the picture or use the arrow keys to move it, and the slider to set its size.')}
                         </p>
                     </DialogDescription>
@@ -148,6 +187,11 @@ function CropDialog({
                     {t('Size')}
                 </label>
                 <input id={zoomId} type="range" min={1} max={3} step={0.05} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="w-full accent-primary" />
+                {failed && (
+                    <p role="alert" className="mt-2 text-sm text-destructive">
+                        {t('The area could not be written. Try again, or pick another picture.')}
+                    </p>
+                )}
                 <div className="mt-4 flex justify-end gap-2">
                     <Button type="button" variant="outline" onClick={onCancel} disabled={busy}>
                         {t('Cancel')}

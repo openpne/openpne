@@ -5,6 +5,7 @@ import { HEADER_CROP } from '@/lib/image-crop';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 import { useCroppedPick } from './cropped-pick';
+import { SingleImageInput } from './single-image-input';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 const page = {
@@ -32,17 +33,19 @@ vi.mock('react-easy-crop', async () => {
 
 let releaseBlob: () => void = () => {};
 let holdBlob = false;
+let blobAnswer: 'blob' | 'null' = 'blob';
 
 beforeEach(() => {
     holdBlob = false;
+    blobAnswer = 'blob';
     vi.stubGlobal('createImageBitmap', async () => ({ width: 1200, height: 900, close: () => {} }));
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:pick', revokeObjectURL: () => {} }));
     const canvas = {
         width: 0,
         height: 0,
-        getContext: () => ({ drawImage: () => {} }),
+        getContext: () => ({ drawImage: () => {}, clearRect: () => {}, fillRect: () => {} }),
         toBlob: (resolve: (blob: Blob) => void, type: string) => {
-            const answer = () => resolve(new Blob([new Uint8Array(8)], { type }));
+            const answer = () => resolve(blobAnswer === 'null' ? (null as unknown as Blob) : new Blob([new Uint8Array(8)], { type }));
             if (holdBlob) {
                 releaseBlob = answer;
             } else {
@@ -94,12 +97,15 @@ test('a cancel leaves the form and the input empty', async () => {
     const input = view.getByLabelText('Picture') as HTMLInputElement;
     pick(input, jpeg());
     await view.findByTestId('cropper');
+    // The test DOM reads a file input's value as '' whatever it holds, so the clearing is watched at its setter.
+    const cleared = vi.fn();
+    Object.defineProperty(input, 'value', { configurable: true, get: () => 'C:\\fakepath\\IMG_2.jpeg', set: cleared });
 
     fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
 
     await waitFor(() => expect(view.queryByTestId('cropper')).toBeNull());
     expect(view.getByTestId('value').textContent).toBe('none');
-    expect(input.value).toBe('');
+    expect(cleared).toHaveBeenCalledWith('');
 });
 
 test('a GIF skips the frame and enters the form as picked', async () => {
@@ -138,4 +144,112 @@ test('a write still running when the picker is picked again does not reach the f
     await act(async () => releaseBlob());
 
     expect(view.getByTestId('value').textContent).toBe('second.gif image/gif');
+});
+
+/** A decoder that waits for the returned release, for the window between a pick and its frame. */
+function slowDecode() {
+    let finish!: () => void;
+    const gate = new Promise<void>((resolve) => {
+        finish = resolve;
+    });
+    vi.stubGlobal('createImageBitmap', async () => {
+        await gate;
+
+        return { width: 1200, height: 900, close: () => {} };
+    });
+
+    return () => act(async () => finish());
+}
+
+function FormPicker({ onSubmit }: { onSubmit: (file: File | null) => void }) {
+    const [file, setFile] = useState<File | null>(null);
+    const picked = useCroppedPick(file, setFile, HEADER_CROP);
+
+    return (
+        <form
+            onSubmit={(e) => {
+                e.preventDefault();
+                onSubmit(file);
+            }}
+        >
+            <label htmlFor="pic">Picture</label>
+            <SingleImageInput id="pic" picked={picked} />
+            <output data-testid="value">{file === null ? 'none' : file.name}</output>
+            <button type="submit">Save</button>
+        </form>
+    );
+}
+
+test('a save while the picked picture is still being opened is held, not sent without it', async () => {
+    const finish = slowDecode();
+    const onSubmit = vi.fn();
+    const view = renderWithProviders(<FormPicker onSubmit={onSubmit} />);
+
+    pick(view.getByLabelText('Picture'), jpeg());
+    fireEvent.click(view.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await finish();
+    await view.findByTestId('cropper');
+});
+
+test('picking again after a confirmed area empties the form at once, and a save waits for the new area', async () => {
+    const onSubmit = vi.fn();
+    const view = renderWithProviders(<FormPicker onSubmit={onSubmit} />);
+    const input = view.getByLabelText('Picture');
+    pick(input, jpeg('first.jpeg'));
+    await view.findByTestId('cropper');
+    fireEvent.click(view.getByRole('button', { name: 'Use this area' }));
+    await waitFor(() => expect(view.getByTestId('value').textContent).toBe('first.jpg'));
+
+    const finish = slowDecode();
+    pick(input, jpeg('second.jpeg'));
+    expect(view.getByTestId('value').textContent).toBe('none');
+    fireEvent.click(view.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await finish();
+    await view.findByTestId('cropper');
+    fireEvent.click(view.getByRole('button', { name: 'Use this area' }));
+    await waitFor(() => expect(view.getByTestId('value').textContent).toBe('second.jpg'));
+    fireEvent.click(view.getByRole('button', { name: 'Save' }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ name: 'second.jpg' }));
+});
+
+test('a write that fails keeps the frame open with a note, and the form empty', async () => {
+    blobAnswer = 'null';
+    const view = renderWithProviders(<Picker />);
+    pick(view.getByLabelText('Picture'), jpeg());
+    await view.findByTestId('cropper');
+
+    fireEvent.click(view.getByRole('button', { name: 'Use this area' }));
+
+    await waitFor(() => expect(view.getByRole('alert').textContent).toBe('The area could not be written. Try again, or pick another picture.'));
+    expect(view.getByTestId('cropper')).not.toBeNull();
+    expect(view.getByTestId('value').textContent).toBe('none');
+});
+
+test('a picture still opening when another is picked does not open its frame afterwards', async () => {
+    const finish = slowDecode();
+    const view = renderWithProviders(<Picker />);
+    const input = view.getByLabelText('Picture');
+
+    pick(input, jpeg('first.jpeg'));
+    pick(input, new File([new Uint8Array(16)], 'second.gif', { type: 'image/gif' }));
+    await waitFor(() => expect(view.getByTestId('value').textContent).toBe('second.gif image/gif'));
+    await finish();
+
+    expect(view.queryByTestId('cropper')).toBeNull();
+    expect(view.getByTestId('value').textContent).toBe('second.gif image/gif');
+});
+
+test('closing the frame puts focus back on the file input', async () => {
+    const view = renderWithProviders(<Picker />);
+    const input = view.getByLabelText('Picture');
+    pick(input, jpeg());
+    await view.findByTestId('cropper');
+
+    fireEvent.click(view.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(document.activeElement).toBe(input));
 });

@@ -39,23 +39,36 @@ function toBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promi
 export async function exportCrop(file: File, area: Area, target: CropTarget, policy: ImageUploadPolicy['crop']): Promise<File | null> {
     const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
     try {
-        const scale = Math.min(1, target.width / area.width);
+        const x = Math.max(0, area.x);
+        const y = Math.max(0, area.y);
+        const width = Math.min(area.width, bitmap.width - x);
+        const height = Math.min(area.height, bitmap.height - y);
+        if (!(width >= 1 && height >= 1)) {
+            return null;
+        }
+        const scale = Math.min(1, target.width / width);
         const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(area.width * scale));
-        canvas.height = Math.max(1, Math.round(area.height * scale));
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
         const context = canvas.getContext('2d');
         if (!context) {
             return null;
         }
-        const draw = () => context.drawImage(bitmap, area.x, area.y, area.width, area.height, 0, 0, canvas.width, canvas.height);
-        draw();
+        // A JPEG has no alpha and the canvas would put a transparent WebP or AVIF on black, so it goes on white.
+        const draw = (onWhite: boolean) => {
+            context.clearRect(0, 0, canvas.width, canvas.height);
+            if (onWhite) {
+                context.fillStyle = '#fff';
+                context.fillRect(0, 0, canvas.width, canvas.height);
+            }
+            context.drawImage(bitmap, x, y, width, height, 0, 0, canvas.width, canvas.height);
+        };
         let type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+        draw(type === 'image/jpeg');
         let blob = await toBlob(canvas, type, policy.quality);
         if (blob !== null && type === 'image/png' && blob.size > policy.maxBytes) {
-            context.fillStyle = '#fff';
-            context.fillRect(0, 0, canvas.width, canvas.height);
-            draw();
             type = 'image/jpeg';
+            draw(true);
             blob = await toBlob(canvas, type, policy.quality);
         }
         if (blob === null) {

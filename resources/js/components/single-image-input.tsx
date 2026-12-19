@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { type useShrunkPick } from '@/components/images-field';
 import { assignToInput } from '@/lib/file-drop';
 import { useT } from '@/lib/i18n';
@@ -23,10 +23,15 @@ export function SingleImageInput({
     /** Whether a file-only paste into the form is taken too; a form with a body to write has one. */
     paste?: boolean;
     pictures?: boolean;
-    picked: ReturnType<typeof useShrunkPick> & { dialog?: ReactNode };
+    picked: ReturnType<typeof useShrunkPick> & { dialog?: ReactNode; pending?: boolean };
 }) {
     const t = useT();
     const input = useRef<HTMLInputElement>(null);
+    const pending = picked.pending === true;
+    // The browser's own validation then holds every form around the input, whatever its submit handler does.
+    useEffect(() => {
+        input.current?.setCustomValidity(pending ? t('The picture is still being prepared.') : '');
+    }, [pending, t]);
     const dragging = useDropTarget(input, {
         onFiles: (files) => {
             if (input.current) {
