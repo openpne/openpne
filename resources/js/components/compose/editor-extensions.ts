@@ -4,8 +4,8 @@
  * independent safety belts"). Kept free of `@/` alias imports so the headless tests can load it
  * directly.
  */
-import { Extension, Node } from '@tiptap/core';
-import type { Editor, EditorOptions, Extensions, MarkdownRendererHelpers, MarkdownToken } from '@tiptap/core';
+import { encodeHtmlEntities, Extension, Node } from '@tiptap/core';
+import type { Editor, EditorOptions, Extensions, JSONContent, MarkdownRendererHelpers, MarkdownToken } from '@tiptap/core';
 import { Markdown } from '@tiptap/markdown';
 import type { MarkdownExtensionOptions } from '@tiptap/markdown';
 import { renderTableToMarkdown, Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
@@ -13,7 +13,7 @@ import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
-import { Marked, Tokenizer } from 'marked';
+import { Lexer, Marked, Tokenizer } from 'marked';
 import type { Tokens } from 'marked';
 
 /** marked's built-in list tokenizer, wrapped below to neutralise GFM task-item detection. */
@@ -64,6 +64,94 @@ function cutBareUrl(token: Tokens.Link): Tokens.Link | Tokens.Text {
     const prefix = token.href.slice(0, token.href.length - raw.length);
     return { ...token, raw: cut, text: cut, href: prefix + cut, tokens: [{ type: 'text', raw: cut, text: cut }] };
 }
+
+const urlTokenizer = new Tokenizer();
+// The Lexer gives the tokenizer the GFM rules the editor reads with.
+new Lexer({ gfm: true, breaks: true, tokenizer: urlTokenizer });
+
+/** league's UrlAutolinkParser::ALLOWED_AFTER: the server links a bare URL only after one of these. */
+const URL_MAY_FOLLOW = new Set(['', ' ', '\t', '\n', '\v', '\f', '\r', '*', '_', '~', '(']);
+
+/**
+ * Splits plain text into the parts the server reads as a bare URL (as the editor reads them on open)
+ * and the rest. A URL part stops at a `\` or backquote, where league's URL ends however it is written.
+ */
+function bareUrlParts(text: string, before: string | null): { text: string; url: boolean }[] {
+    const parts: { text: string; url: boolean }[] = [];
+    let from = 0;
+    for (let i = 0; i < text.length; i++) {
+        const previous = i === 0 ? before : (text[i - 1] ?? '');
+        if (previous === null || !URL_MAY_FOLLOW.has(previous) || !/^(?:https?:\/\/|ftp:\/\/|www\.)/i.test(text.slice(i, i + 8))) {
+            continue;
+        }
+        const token = urlTokenizer.url(text.slice(i));
+        if (!token || token.type !== 'link' || token.href.startsWith('mailto:')) {
+            continue;
+        }
+        const read = cutBareUrl(token).raw;
+        const end = i + (read.search(/[\\`]/) < 0 ? read.length : read.search(/[\\`]/));
+        if (end > i) {
+            parts.push({ text: text.slice(from, i), url: false }, { text: text.slice(i, end), url: true });
+            from = end;
+            i = end - 1;
+        }
+    }
+    parts.push({ text: text.slice(from), url: false });
+    return parts;
+}
+
+const EMPHASIS_MARKS = new Set(['bold', 'italic', 'strike']);
+
+/**
+ * The source character before a text node; '' where only emphasis delimiters, whitespace or the line
+ * start can stand there, and null where it is unknown.
+ */
+function characterBefore(node: JSONContent, parent: JSONContent | undefined): string | null {
+    const siblings = parent?.content ?? [];
+    const index = siblings.indexOf(node);
+    if (index <= 0) {
+        return index === 0 ? '' : null;
+    }
+    const previous = siblings[index - 1];
+    if (previous?.type === 'hardBreak') {
+        return '\n';
+    }
+    if (previous?.type !== 'text') {
+        return null;
+    }
+    const before = (previous.marks ?? []).map((mark) => JSON.stringify(mark));
+    const here = (node.marks ?? []).map((mark) => JSON.stringify(mark));
+    const changed = [...before.filter((mark) => !here.includes(mark)), ...here.filter((mark) => !before.includes(mark))];
+    if (changed.length === 0) {
+        return (previous.text ?? '').slice(-1);
+    }
+    return changed.every((mark) => EMPHASIS_MARKS.has(JSON.parse(mark).type)) ? '' : null;
+}
+
+/**
+ * Leaves a bare URL in plain text unescaped, since the server ends a bare URL at a backslash and
+ * `https://e.com/a\_bです` would link `/a`; elsewhere the text is escaped as @tiptap/markdown escapes it.
+ */
+const BareUrlMarkdown = Markdown.extend({
+    onBeforeCreate(event) {
+        this.parent?.(event);
+        const manager = this.editor.markdown as unknown as {
+            encodeTextForMarkdown(text: string, node: JSONContent, parent?: JSONContent): string;
+            escapeMarkdownSyntax(text: string): string;
+        };
+        const encode = manager.encodeTextForMarkdown.bind(manager);
+        manager.encodeTextForMarkdown = (text, node, parent) => {
+            const before = characterBefore(node, parent);
+            const marked = (node.marks ?? []).some((mark) => mark.type === 'link' || mark.type === 'code');
+            if (marked || parent?.type === 'codeBlock') {
+                return encode(text, node, parent);
+            }
+            return bareUrlParts(text, before)
+                .map((part) => (part.url ? encodeHtmlEntities(part.text) : encode(part.text, node, parent)))
+                .join('');
+        };
+    },
+});
 
 /**
  * Textarea chrome (mirrors components/ui/textarea.tsx) applied to the ProseMirror editable —
@@ -335,7 +423,7 @@ export function composeExtensions(): Extensions {
         TableHeader.extend({ content: 'paragraph' }),
         TableCell.extend({ content: 'paragraph' }),
         MarkdownImage,
-        Markdown.configure({
+        BareUrlMarkdown.configure({
             marked: markdownParser(),
             // gfm = autolink + strikethrough + table (the server's GFM subset); breaks = single
             // newline → <br>, matching the server soft_break = "<br>".

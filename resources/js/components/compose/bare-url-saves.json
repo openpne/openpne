@@ -1,0 +1,170 @@
+[
+    {
+        "name": "typed url with an underscore, then japanese",
+        "typed": "https://example.com/foo_barです",
+        "saved": "https://example.com/foo_barです",
+        "urls": [
+            "https://example.com/foo_bar"
+        ],
+        "text": "https://example.com/foo_barです"
+    },
+    {
+        "name": "typed url with an underscore and parentheses",
+        "typed": "https://ja.wikipedia.org/wiki/Foo_(bar)です",
+        "saved": "https://ja.wikipedia.org/wiki/Foo_(bar)です",
+        "urls": [
+            "https://ja.wikipedia.org/wiki/Foo_(bar)"
+        ],
+        "text": "https://ja.wikipedia.org/wiki/Foo_(bar)です"
+    },
+    {
+        "name": "typed url with asterisks",
+        "typed": "https://e.com/a*b*です",
+        "saved": "https://e.com/a*b\\*です",
+        "urls": [
+            "https://e.com/a*b"
+        ],
+        "text": "https://e.com/a*b*です"
+    },
+    {
+        "name": "typed url with tildes",
+        "typed": "https://e.com/~a~です",
+        "saved": "https://e.com/~a\\~です",
+        "urls": [
+            "https://e.com/~a"
+        ],
+        "text": "https://e.com/~a~です"
+    },
+    {
+        "name": "url a member unlinked",
+        "typed": "https://e.com/a_b",
+        "saved": "https://e.com/a_b",
+        "urls": [
+            "https://e.com/a_b"
+        ],
+        "text": "https://e.com/a_b"
+    },
+    {
+        "name": "delimiters outside the url stay escaped",
+        "typed": "see _x_ and *y* https://e.com/a_b です _z_",
+        "saved": "see \\_x\\_ and \\*y\\* https://e.com/a_b です \\_z\\_",
+        "urls": [
+            "https://e.com/a_b"
+        ],
+        "text": "see _x_ and *y* https://e.com/a_b です _z_"
+    },
+    {
+        "name": "url right after japanese is not a bare url",
+        "typed": "動画はhttps://e.com/_x_ です",
+        "saved": "動画はhttps://e.com/\\_x\\_ です",
+        "urls": [],
+        "text": "動画はhttps://e.com/_x_ です"
+    },
+    {
+        "name": "url right after bold text",
+        "nodes": [
+            {
+                "type": "text",
+                "text": "bold",
+                "marks": [
+                    {
+                        "type": "bold"
+                    }
+                ]
+            },
+            {
+                "type": "text",
+                "text": "https://e.com/a_bです"
+            }
+        ],
+        "saved": "**bold**https://e.com/a_bです",
+        "urls": [
+            "https://e.com/a_b"
+        ],
+        "text": "boldhttps://e.com/a_bです"
+    },
+    {
+        "name": "url right after linked text",
+        "nodes": [
+            {
+                "type": "text",
+                "text": "site",
+                "marks": [
+                    {
+                        "type": "link",
+                        "attrs": {
+                            "href": "https://f.com"
+                        }
+                    }
+                ]
+            },
+            {
+                "type": "text",
+                "text": " https://e.com/a_bです"
+            }
+        ],
+        "saved": "[site](https://f.com) https://e.com/a_bです",
+        "urls": [
+            "https://f.com",
+            "https://e.com/a_b"
+        ],
+        "text": "site https://e.com/a_bです"
+    },
+    {
+        "name": "backquotes end the url either way",
+        "typed": "https://e.com/a`b`です",
+        "saved": "https://e.com/a\\`b\\`です",
+        "urls": [
+            "https://e.com/a"
+        ],
+        "text": "https://e.com/a`b`です"
+    },
+    {
+        "name": "brackets in a query",
+        "typed": "https://e.com/?a[]=1です",
+        "saved": "https://e.com/?a[]=1です",
+        "urls": [
+            "https://e.com/?a[]=1"
+        ],
+        "text": "https://e.com/?a[]=1です"
+    },
+    {
+        "name": "the server ends the url before a pipe the editor reads on",
+        "typed": "https://e.com/a|*b*c です",
+        "saved": "https://e.com/a|*b*c です",
+        "urls": [
+            "https://e.com/a"
+        ],
+        "text": "https://e.com/a|bc です"
+    },
+    {
+        "name": "underscore before a period, then a japanese label",
+        "open": "https://example.org_.例え.jp/",
+        "saved": "https://example.org_.例え.jp/",
+        "urls": [],
+        "text": "https://example.org_.例え.jp/"
+    },
+    {
+        "name": "trimmed underscore before a period, then japanese",
+        "open": "https://www.example_.日本.jp/",
+        "saved": "https://www.example_.日本.jp/",
+        "urls": [],
+        "text": "https://www.example_.日本.jp/"
+    },
+    {
+        "name": "japanese user name, mail address in the path",
+        "open": "https://ユーザー@example.org/x@example.com",
+        "saved": "https://ユーザー@example.org/[x@example.com](mailto:x@example.com)",
+        "urls": [
+            "mailto:x@example.com"
+        ],
+        "text": "https://ユーザー@example.org/x@example.com"
+    },
+    {
+        "name": "japanese before a mail address in the authority",
+        "open": "https://e.comですuser@example.com",
+        "saved": "https://e.comですuser@example.com",
+        "urls": [],
+        "text": "https://e.comですuser@example.com"
+    }
+]

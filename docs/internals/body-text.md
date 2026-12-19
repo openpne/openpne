@@ -113,7 +113,9 @@ text, and what follows it is read again.
 
 The rich editor's Markdown reader ([`editor-extensions.ts`](../../resources/js/components/compose/editor-extensions.ts))
 makes the same cut, so a body reopened and saved keeps the links the server rendered; a URL typed or
-pasted into it with non-ASCII text attached is not autolinked, and is cut by the server on save.
+pasted into it with non-ASCII text attached is not autolinked, and is cut by the server on save. On
+save, a bare URL left as plain text is written unescaped as far as the editor reads it, since the
+server ends a bare URL at a backslash.
 
 ### Authoring: the input method
 

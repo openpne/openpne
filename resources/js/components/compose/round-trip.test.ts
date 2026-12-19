@@ -2,6 +2,7 @@
 import './test-dom.ts';
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Editor } from '@tiptap/core';
 import type { JSONContent } from '@tiptap/core';
@@ -302,5 +303,25 @@ for (const md of [
 ]) {
     test(`tier-4 no raw HTML (parse path: ${JSON.stringify(md)})`, () => {
         assert.ok(!hasRawHtmlTag(roundTrip(md)), `unexpected raw tag from ${JSON.stringify(md)}`);
+    });
+}
+
+/** Also read by tests/Unit/Support/EditorBareUrlSavesTest.php, which checks what the server links in `saved`. */
+const bareUrlSaves = JSON.parse(readFileSync(new URL('./bare-url-saves.json', import.meta.url), 'utf8')) as {
+    name: string;
+    typed?: string;
+    nodes?: JSONContent[];
+    open?: string;
+    saved: string;
+}[];
+
+for (const row of bareUrlSaves) {
+    test(`bare URL save: ${row.name}`, () => {
+        if (row.open !== undefined) {
+            parseMarkdown(editor, row.open);
+        } else {
+            editor.commands.setContent({ type: 'doc', content: [{ type: 'paragraph', content: row.nodes ?? [{ type: 'text', text: row.typed }] }] });
+        }
+        assert.equal(serializeMarkdown(editor).trim(), row.saved);
     });
 }
