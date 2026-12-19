@@ -82,7 +82,7 @@ the page's guest gate and the member link card ask it rather than reading the co
 The page gate and the field gate are separate: a guest let onto a web-public page still sees only
 `is_public_web` fields, and each value keeps its own visibility.
 
-The guest's Modern page carries only the 180px picture
+The guest's Modern page carries only the 180px picture and no header image
 ([`MemberPageSerializer::guestPage()`](../../app/Features/Profile/Serializers/MemberPageSerializer.php)).
 That is what the page shows, not a limit on what a guest may fetch: image delivery gates the file,
 not which listed size a viewer asks for.

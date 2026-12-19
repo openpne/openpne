@@ -8,6 +8,7 @@ use App\Features\GroupEvent\Serializers\GroupEventSerializer;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
 use App\Features\GroupTopic\Serializers\GroupTopicSerializer;
 use App\Features\Home\Serializers\PageSections;
+use App\Files\CoverRungs;
 use App\Files\FileOwners;
 use App\Files\PostAttachments;
 use App\LinkCard\BodyAttachments;
@@ -87,7 +88,7 @@ final class GroupPageSerializer
      * avatarColor / isAi are the shared header's member fields, which a group carries nothing in —
      * the initial badge stands in when there is no cover.
      *
-     * @return array{id: int, name: string, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: null, isAi: false, bio: string|null, bioVideos: list<array{id: string, start: int|null, url: string, source: string, card: null}>, memberCount: int, categoryName: string|null, registerPolicy: string}
+     * @return array{id: int, name: string, coverUrl: string|null, coverUrlLarge: string|null, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: null, isAi: false, bio: string|null, bioVideos: list<array{id: string, start: int|null, url: string, source: string, card: null}>, memberCount: int, categoryName: string|null, registerPolicy: string}
      */
     private static function identity(Group $group): array
     {
@@ -96,8 +97,9 @@ final class GroupPageSerializer
         return [
             'id' => $group->getKey(),
             'name' => $group->name,
-            'avatarUrl' => $file?->thumbnailUrl(640, 640, square: true),
-            'avatarUrlLarge' => $file?->thumbnailUrl(1200, 1200, square: true),
+            ...CoverRungs::of($group->cover?->file),
+            'avatarUrl' => $file?->thumbnailUrl(180, 180, square: true),
+            'avatarUrlLarge' => $file?->thumbnailUrl(320, 320, square: true),
             'avatarColor' => null,
             'isAi' => false,
             'bio' => $group->description,

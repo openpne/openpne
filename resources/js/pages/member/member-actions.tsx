@@ -17,7 +17,7 @@ export interface MemberActionsProfile {
  * The two friend states are whole sentences, one of them carrying a member's name, so their pill has
  * to wrap — the button base would otherwise hold them on one line and push them off a phone.
  */
-const SENTENCE = 'whitespace-normal text-center';
+const SENTENCE = 'whitespace-normal text-left';
 
 /** A guest gets no entry at all: every one of them targets a route behind the login wall. */
 export function MemberActions({ profile }: { profile: MemberActionsProfile }) {
@@ -37,7 +37,7 @@ export function MemberActions({ profile }: { profile: MemberActionsProfile }) {
                 </ActionLink>
                 <ActionLink href="/member/avatar" variant="outline" size="sm" shape="pill">
                     <Camera className="size-4" strokeWidth={2.25} aria-hidden />
-                    {t('Edit profile image')}
+                    {t('Edit images')}
                 </ActionLink>
             </Row>
         );
@@ -87,5 +87,5 @@ export function MemberActions({ profile }: { profile: MemberActionsProfile }) {
 }
 
 function Row({ children }: { children: ReactNode }) {
-    return <div className="mt-3 flex flex-wrap items-center justify-center gap-2">{children}</div>;
+    return <div className="mt-3 flex flex-wrap items-center gap-2">{children}</div>;
 }

@@ -30,8 +30,6 @@ test('a page that has nothing else to say the subject with shows it whole', () =
 
     expect(container.querySelector('.line-clamp-2')).toBeNull();
     expect(container.textContent).toContain('and a second');
-    // Paragraphs read from a left edge, where the two-line lead-in stays centered with the name.
-    expect(container.querySelector('p')?.className).toContain('text-left');
 });
 
 test('an empty self-introduction leaves no room behind it', () => {
@@ -41,13 +39,29 @@ test('an empty self-introduction leaves no room behind it', () => {
     expect(container.querySelectorAll('p')).toHaveLength(0);
 });
 
-/** A guest's only picture is the 180px square, which the cover's full-width crop would stretch. */
-test('a small picture stands where the initial would, and no cover is drawn from it', () => {
-    const { container } = render(<ProfileHeader profile={{ ...profile, avatarUrlSmall: '/cache/small.jpg' }} />);
+test('the header image and the avatar are separate pictures', () => {
+    const { container } = render(
+        <ProfileHeader
+            profile={{ ...profile, coverUrl: '/c750', coverUrlLarge: '/c1500', avatarUrl: '/a180', avatarUrlLarge: '/a320' }}
+        />,
+    );
 
-    expect(container.querySelectorAll('img')).toHaveLength(1);
-    const image = container.querySelector('img');
-    expect(image?.getAttribute('src')).toBe('/cache/small.jpg');
-    expect(image?.className).toContain('size-20');
-    expect(image?.hasAttribute('srcset')).toBe(false);
+    const [cover, avatar] = Array.from(container.querySelectorAll('img'));
+    expect(cover?.getAttribute('srcset')).toBe('/c750 750w, /c1500 1500w');
+    expect(avatar?.getAttribute('srcset')).toBe('/a180 180w, /a320 320w');
+    expect(avatar?.className).toContain('rounded-full');
+});
+
+test('without a header image the colour band stands in, and a guest gets one avatar rung', () => {
+    const { container } = render(<ProfileHeader profile={{ ...profile, avatarUrl: '/a180' }} />);
+
+    const images = container.querySelectorAll('img');
+    expect(images).toHaveLength(1);
+    expect(images[0]?.hasAttribute('srcset')).toBe(false);
+});
+
+test('a group picture is a rounded square', () => {
+    const { container } = render(<ProfileHeader profile={{ ...profile, avatarUrl: '/a180' }} shape="square" />);
+
+    expect(container.querySelector('img')?.className).toContain('rounded-2xl');
 });

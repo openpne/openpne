@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Profile;
 
+use App\Files\ImageLadder;
 use App\Models\Diary;
 use App\Models\DiaryImage;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\Member;
+use App\Models\MemberCover;
 use App\Models\MemberImage;
 use App\Models\MemberProfile;
 use App\Models\Profile;
@@ -137,14 +139,16 @@ class MemberPageTest extends TestCase
         MemberImage::factory()->create(['member_id' => $owner->getKey()]);
         $viewer = Member::factory()->create();
 
-        // A wide crop across the content column, so it takes the cover sizes rather than a round
-        // face's.
+        MemberCover::factory()->create(['member_id' => $owner->getKey()]);
         $file = $owner->fresh()->avatar->file;
+        $cover = $owner->fresh()->cover->file;
 
         $this->actingAs($viewer)->get("/member/{$owner->getKey()}")
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('profile.avatarUrl', $file->thumbnailUrl(640, 640, square: true))
-                ->where('profile.avatarUrlLarge', $file->thumbnailUrl(1200, 1200, square: true))
+                ->where('profile.avatarUrl', $file->thumbnailUrl(180, 180, square: true))
+                ->where('profile.avatarUrlLarge', $file->thumbnailUrl(320, 320, square: true))
+                ->where('profile.coverUrl', $cover->thumbnailUrl(750, 250, square: true, outputFormat: ImageLadder::variantFormat()))
+                ->where('profile.coverUrlLarge', $cover->thumbnailUrl(1500, 500, square: true, outputFormat: ImageLadder::variantFormat()))
             );
     }
 
