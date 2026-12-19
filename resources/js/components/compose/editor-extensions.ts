@@ -18,6 +18,53 @@ import type { Tokens } from 'marked';
 
 /** marked's built-in list tokenizer, wrapped below to neutralise GFM task-item detection. */
 const originalListTokenizer = Tokenizer.prototype.list;
+const originalUrlTokenizer = Tokenizer.prototype.url;
+
+const NON_ASCII = /[\u0080-\u{10FFFF}]/u;
+
+/**
+ * The server's cut of a bare URL (docs/internals/body-text.md, "Bare URLs"): before the first
+ * non-ASCII character, then league's trailing rules once each, or text up to the end of the authority
+ * when the cut would link a host or port the member did not write.
+ */
+function cutBareUrl(token: Tokens.Link): Tokens.Link | Tokens.Text {
+    const raw = token.raw;
+    const cutAt = raw.search(NON_ASCII);
+    if (cutAt < 0 || token.href.startsWith('mailto:')) {
+        return token;
+    }
+
+    const start = /^www\./i.test(raw) ? 0 : raw.indexOf('://') + 3;
+    // league's authority characters, since marked's range runs on to the next space.
+    const length = raw.slice(start).search(/[^\p{L}\p{N}\p{S}\p{M}\-_.:@%[\]]|[/?#]/u);
+    const authorityEnd = length < 0 ? raw.length : start + length;
+    const at = raw.slice(start, authorityEnd).lastIndexOf('@');
+    const hostStart = at < 0 ? start : start + at + 1;
+    let cut = raw.slice(0, cutAt).replace(/[?!.,:*_~]+$/, '');
+    const entity = /&[A-Za-z0-9]+;$/.exec(cut);
+    if (entity && entity.index > 0) {
+        cut = cut.slice(0, entity.index);
+    }
+    const unmatched = cut.split(')').length - cut.split('(').length;
+    if (cut.endsWith(')') && unmatched > 0) {
+        cut = cut.slice(0, -unmatched);
+    }
+
+    // Judged where the trimmed link ends, as on the server.
+    const end = cut.length;
+    const pointsElsewhere =
+        end < authorityEnd &&
+        (end <= hostStart ||
+            raw[end] === '.' ||
+            ('/?#'.includes(raw[authorityEnd] ?? ' ') && /:\d+$/.test(raw.slice(end, authorityEnd))));
+    if (pointsElsewhere) {
+        const text = raw.slice(0, authorityEnd);
+        return { type: 'text', raw: text, text };
+    }
+
+    const prefix = token.href.slice(0, token.href.length - raw.length);
+    return { ...token, raw: cut, text: cut, href: prefix + cut, tokens: [{ type: 'text', raw: cut, text: cut }] };
+}
 
 /**
  * Textarea chrome (mirrors components/ui/textarea.tsx) applied to the ProseMirror editable —
@@ -43,6 +90,11 @@ function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
     const parser = new Marked();
     parser.use({
         tokenizer: {
+            url(src) {
+                const token = originalUrlTokenizer.call(this, src);
+                // marked's inline lexer takes any token with a `raw` here and reads on after it.
+                return token ? (cutBareUrl(token) as Tokens.Link) : token;
+            },
             html() {
                 return undefined;
             },
@@ -271,7 +323,8 @@ export function composeExtensions(): Extensions {
                 // setLink and autolink only ever create http/https links; a foreign scheme already
                 // in the Markdown survives the parse and is dropped by the server on render.
                 isAllowedUri: (url, ctx) => isHttpUrl(url) && ctx.defaultValidate(url),
-                shouldAutoLink: (url) => isHttpUrl(url),
+                // Typed or pasted, a URL running into non-ASCII text is left for the server's cut on save.
+                shouldAutoLink: (url) => isHttpUrl(url) && !NON_ASCII.test(url),
             },
             // A trailing filler paragraph serialises as a stray blank line, breaking the round-trip;
             // the compose field has no use for the click-below affordance.

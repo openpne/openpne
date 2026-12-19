@@ -157,6 +157,71 @@ test('tier-3: Japanese text adjacent to a URL', () => {
     assert.equal(roundTrip('日本語 https://example.com です'), '日本語 [https://example.com](https://example.com) です');
 });
 
+// The server's cut (AsciiUrlAutolinkParserTest pairs its rows with these): before the first non-ASCII
+// character, or the authority left as text when the cut would point elsewhere.
+for (const [md, saved] of [
+    ['https://youtu.be/abcです', '[https://youtu.be/abc](https://youtu.be/abc)です'],
+    ['（https://example.com）', '（[https://example.com](https://example.com)）'],
+    ['https://ja.wikipedia.org/wiki/日本語', '[https://ja.wikipedia.org/wiki/](https://ja.wikipedia.org/wiki/)日本語'],
+    ['https://example.comです', '[https://example.com](https://example.com)です'],
+    ['www.example.comです', '[www.example.com](http://www.example.com)です'],
+    ['https://openpne.jpでv4.0を公開', '[https://openpne.jp](https://openpne.jp)でv4.0を公開'],
+    ['http://intranet/資料', '[http://intranet/](http://intranet/)資料'],
+    ['https://example.com:8080/資料', '[https://example.com:8080/](https://example.com:8080/)資料'],
+    ['https://e.com/a.です', '[https://e.com/a](https://e.com/a).です'],
+    ['https://example.comで19:00から', '[https://example.com](https://example.com)で19:00から'],
+    ['https://日本.jp', 'https://日本.jp'],
+    ['https://www.例え.jp/', 'https://www.例え.jp/'],
+    ['https://team.exampleあ@example.org/path', 'https://team.exampleあ@example.org/path'],
+    ['https://user:pässword@example.org/', 'https://user:pässword@example.org/'],
+    ['https://ユーザー@example.org/', 'https://ユーザー@example.org/'],
+    ['https://example.comです:8080/x', 'https://example.comです:8080/x'],
+    ['https://example.comです:8080?q=1', 'https://example.comです:8080?q=1'],
+    ['https://example.comです:8080#f', 'https://example.comです:8080#f'],
+    ['https://日本.jp/*x*', 'https://日本.jp/*x*'],
+    // The server links `https://example.com` here; the editor reads `@` as ending a user name and
+    // leaves it as text, which the server links on render.
+    ['https://example.comです@田中さん', 'https://example.comです@田中さん'],
+    ['https://e.com/a_b_c', '[https://e.com/a\\_b\\_c](https://e.com/a_b_c)'],
+    ['**https://e.com**/a', '[**https://e.com**](https://e.com)/a'],
+    ['https://e.com/?a[]=1', '[https://e.com/?a\\[\\]=1](https://e.com/?a[]=1)'],
+    ['foo_bar@example.com', '[foo\\_bar@example.com](mailto:foo_bar@example.com)'],
+] as const) {
+    test(`tier-3: bare URL cut before non-ASCII: ${JSON.stringify(md)}`, () => {
+        assert.equal(roundTrip(md), saved);
+        assert.equal(roundTrip(saved), saved);
+    });
+}
+
+function linkHrefs(): string[] {
+    const hrefs: string[] = [];
+    editor.state.doc.descendants((node) => {
+        for (const mark of node.marks) {
+            if (mark.type.name === 'link') {
+                hrefs.push(String(mark.attrs.href));
+            }
+        }
+    });
+    return hrefs;
+}
+
+test('tier-3: a typed or pasted URL running into non-ASCII text is not autolinked', () => {
+    for (const [url, hrefs] of [
+        ['https://e.com/a', ['https://e.com/a']],
+        ['https://e.com/aです', []],
+        ['https://ja.wikipedia.org/wiki/日本語', []],
+    ] as const) {
+        editor.commands.setContent('');
+        editor.commands.insertContent(`${url} `);
+        assert.deepEqual(linkHrefs(), hrefs, `typed ${url}`);
+
+        editor.commands.setContent('');
+        editor.view.pasteText(url);
+        assert.deepEqual(linkHrefs(), hrefs, `pasted ${url}`);
+        assert.equal(editor.getText(), url);
+    }
+});
+
 test('tier-3: non-http link schemes are preserved by the editor (server drops them on render)', () => {
     assert.equal(roundTrip('[m](mailto:a@b.com)'), '[m](mailto:a@b.com)');
     assert.equal(roundTrip('[j](javascript:alert(1))'), '[j](javascript:alert(1))');
