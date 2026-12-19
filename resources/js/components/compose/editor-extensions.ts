@@ -275,8 +275,9 @@ export function composeExtensions(): Extensions {
             trailingNode: false,
         }),
         // Typing or pasting a bare URL leaves it text, since the server decides which bare URL is a link
-        // (docs/internals/body-text.md, "Bare URLs"); a URL pasted over a selection still links it.
-        Link.extend({ addPasteRules: () => [] }).configure({
+        // (docs/internals/body-text.md, "Bare URLs"); a URL pasted over a selection still links it. Link
+        // ties inclusive to autolink, so it is pinned: a label typed after setLink on an empty selection stays in the link.
+        Link.extend({ inclusive: () => true, addPasteRules: () => [] }).configure({
             openOnClick: false,
             autolink: false,
             defaultProtocol: 'https',

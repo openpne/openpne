@@ -147,10 +147,22 @@ test('typing or pasting a bare URL leaves it text; pasting one over a selection 
     e.view.pasteText('https://e.com/a');
     assert.equal(serializeMarkdown(e).trim(), '[word](https://e.com/a)');
 
-    // Text typed at a link's end stays outside it.
+    // Text typed at a link's end extends its label.
     e.commands.setTextSelection(e.state.doc.content.size - 1);
     e.view.dispatch(e.state.tr.insertText('です'));
-    assert.equal(serializeMarkdown(e).trim(), '[word](https://e.com/a)です');
+    assert.equal(serializeMarkdown(e).trim(), '[wordです](https://e.com/a)');
+    e.destroy();
+});
+
+test('a label typed after linking an empty selection is linked whole', () => {
+    const e = makeEditor();
+    e.chain().insertContent('see ').setLink({ href: 'https://g.com' }).run();
+    for (const ch of 'Google') {
+        e.view.dispatch(e.state.tr.insertText(ch));
+    }
+    e.view.dispatch(e.state.tr.insertText('日本'));
+    e.view.dispatch(e.state.tr.insertText('語'));
+    assert.equal(serializeMarkdown(e).trim(), 'see [Google日本語](https://g.com)');
     e.destroy();
 });
 
