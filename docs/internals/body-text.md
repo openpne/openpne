@@ -111,6 +111,10 @@ link something the member did not write: inside the userinfo, after anything but
 and before a port with a path, query or fragment after it. A refused URL leaves its authority as
 text, and what follows it is read again.
 
+The rich editor's Markdown reader ([`editor-extensions.ts`](../../resources/js/components/compose/editor-extensions.ts))
+makes the same cut, so a body reopened and saved keeps the links the server rendered; a URL typed or
+pasted into it with non-ASCII text attached is not autolinked, and is cut by the server on save.
+
 ### Authoring: the input method
 
 Modern presents one member-facing choice — the **input method**, behind the `…` on the body label
