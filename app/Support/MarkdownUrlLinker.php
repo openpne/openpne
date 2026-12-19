@@ -22,8 +22,8 @@ final class MarkdownUrlLinker
 {
     private const PREFIX = '~www\.|(?:https?|ftp)://~i';
 
-    /** Stands in the visible text for a node a URL does not run through (code, image, HTML); no URL character, not in ALLOWED_AFTER. */
-    private const STOP = '`';
+    /** Stands in the visible text for a node a URL does not run through (code, image, HTML): parsing turns U+0000 into U+FFFD, so no text holds it, and no URL pattern or ALLOWED_AFTER does. */
+    private const STOP = "\0";
 
     private static ?string $urlRegex = null;
 
@@ -199,7 +199,7 @@ final class MarkdownUrlLinker
             $before instanceof Newline => "\n",
             $before instanceof HtmlInline => '>',
             $before instanceof Text => mb_substr($before->getLiteral(), -1, null, 'UTF-8'),
-            default => null,
+            default => self::STOP,
         };
     }
 

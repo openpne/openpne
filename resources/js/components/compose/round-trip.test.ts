@@ -17,16 +17,16 @@ function makeEditor(): Editor {
 
 const editor = makeEditor();
 
-/**
- * Trailing block separators the serializer appends carry no meaning, so the ends are trimmed; no
- * fixture here depends on edge whitespace.
- */
 function typedDoc(text: string): JSONContent {
     const lines = (paragraph: string): JSONContent[] =>
         paragraph.split('\n').flatMap((line, i) => [...(i > 0 ? [{ type: 'hardBreak' }] : []), ...(line ? [{ type: 'text', text: line }] : [])]);
     return { type: 'doc', content: text.split('\n\n').map((paragraph) => ({ type: 'paragraph', content: lines(paragraph) })) };
 }
 
+/**
+ * Trailing block separators the serializer appends carry no meaning, so the ends are trimmed; no
+ * fixture here depends on edge whitespace.
+ */
 function roundTrip(md: string): string {
     parseMarkdown(editor, md);
     return serializeMarkdown(editor).trim();
