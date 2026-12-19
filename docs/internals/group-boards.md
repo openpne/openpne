@@ -69,8 +69,8 @@ allowed, and a new request silently replaces a different pending nominee.
 
 [`DeleteGroup::purge()`](../../app/Features/Group/Actions/DeleteGroup.php) reclaims what no cascade
 touches, File bytes and reactions (`reactable_id` is polymorphic and carries no foreign key), across
-the header image, the talk, the topics, the events and their comments: the reactions go in one transaction and the
-bytes after it commits. The group row is locked first, then every topic and event row under it
+the header image, the talk, the topics, the events and their comments: the reactions go in one
+transaction and the bytes after it commits. The group row is locked first, then every topic and event row under it
 ([`BoardSweep`](../../app/Features/Group/BoardSweep.php)); teardowns of one group are already
 serialised by its row, so no order among the board rows is needed. Only then does
 `DeleteGroup::__invoke` check that the actor is still the admin: that read takes the transaction's

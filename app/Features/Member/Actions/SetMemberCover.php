@@ -22,7 +22,7 @@ class SetMemberCover
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
 
             $replaced = $locked->cover()->with('file')->first();
-            // By primary key: a delete that finds no row would gap-lock the unique index and deadlock two first uploads (MySQL).
+            // By primary key: a delete that finds no row would gap-lock the unique index and deadlock two owners' first uploads (MySQL).
             $replaced?->delete();
 
             $file = $store($upload, 'member', (int) $locked->getKey());
