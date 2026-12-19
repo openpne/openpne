@@ -1,17 +1,18 @@
 import { useForm } from '@inertiajs/react';
-import { useShrunkPick } from '@/components/images-field';
+import { useCroppedPick } from '@/components/cropped-pick';
 import { SingleImageInput } from '@/components/single-image-input';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { headingVariants } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import { HEADER_CROP } from '@/lib/image-crop';
 
 /** The header image's own forms, posting to `action` (POST to set, DELETE to remove) apart from any save form on the page. */
 export function CoverImageSection({ cover, action }: { cover: { thumbnailUrl: string } | null; action: string }) {
     const t = useT();
     const upload = useForm<{ cover_image: File | null }>({ cover_image: null });
-    const image = useShrunkPick(upload.data.cover_image, (file) => upload.setData('cover_image', file));
+    const image = useCroppedPick(upload.data.cover_image, (file) => upload.setData('cover_image', file), HEADER_CROP);
     const remove = useForm({});
 
     return (

@@ -195,7 +195,7 @@ enum SnsSettingKey: string
 
     /**
      * On by default: a picture over the browser-side thresholds is re-encoded before it is sent, and
-     * off, the original goes up for the upload cap to answer (docs/internals/images.md, "Shrinking in the browser").
+     * off, the original goes up for the upload cap to answer, save a Modern area pick (docs/internals/images.md, "Shrinking in the browser").
      */
     case ImageUploadBrowserShrink = 'image_upload_browser_shrink';
 

@@ -11,7 +11,7 @@ import type { ImageUploadPolicy, PageProps } from '@/types';
 
 /**
  * What the server shipped the pickers: the types its processor reads (PostImageRules is the gate),
- * the shrink thresholds, null while the site has switched the shrink off, and the attachment cap.
+ * the shrink thresholds, null while the site has switched the shrink off, the area picker's cap and quality, and the attachment cap.
  */
 export function useImageUpload(): ImageUploadPolicy {
     return usePage<PageProps>().props.imageUpload;

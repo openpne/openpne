@@ -2,7 +2,7 @@ import { acceptedTypes } from '@/lib/image-picks';
 import type { ImageUploadPolicy } from '@/types';
 
 /** A WebP whose VP8X header sets the animation bit. */
-async function animatedWebp(file: File): Promise<boolean> {
+export async function animatedWebp(file: File): Promise<boolean> {
     if (file.type !== 'image/webp') {
         return false;
     }
