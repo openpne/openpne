@@ -18,7 +18,7 @@ class MemberObserver
      */
     public function deleted(Member $member): void
     {
-        // Queried by owner: the cascade has already dropped the member_images row, and no other file has one.
+        // Queried by owner: the cascade has already dropped the member_images and member_covers rows, and no other file has one.
         $ownerType = $member->getMorphClass();
         $ownerId = (int) $member->getKey();
         DB::afterCommit(fn () => $this->purgeFiles($ownerType, $ownerId));

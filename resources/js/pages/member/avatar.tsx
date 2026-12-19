@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { Check } from 'lucide-react';
+import { CoverImageSection } from '@/components/cover-image-section';
 import { InitialBadge } from '@/components/initial-badge';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -29,12 +30,13 @@ interface BadgeColorOption {
 type AvatarProps = PageProps & {
     auth: { user: AuthUser };
     avatar: AvatarImage | null;
+    cover: { thumbnailUrl: string } | null;
     badgeColor: { value: string | null; options: BadgeColorOption[] };
 };
 
 export default function MemberAvatar() {
     const t = useT();
-    const { avatar, auth, badgeColor } = usePage<AvatarProps>().props;
+    const { avatar, cover, auth, badgeColor } = usePage<AvatarProps>().props;
 
     const upload = useForm<{ image: File | null }>({ image: null });
     const image = useShrunkPick(upload.data.image, (file) => upload.setData('image', file));
@@ -46,10 +48,11 @@ export default function MemberAvatar() {
 
     return (
         <>
-            <Head title={t('Profile image')} />
-            <Heading variant="page">{t('Profile image')}</Heading>
+            <Head title={t('Profile and header images')} />
+            <Heading variant="page">{t('Profile and header images')}</Heading>
 
             <Panel bodyClassName="space-y-4">
+                <h2 className={headingVariants({ variant: 'section' })}>{t('Profile image')}</h2>
                 {avatar ? (
                     <img src={avatar.thumbnailUrl} alt={t('Profile image')} className="size-32 rounded-full object-cover" />
                 ) : (
@@ -105,6 +108,8 @@ export default function MemberAvatar() {
                     </form>
                 )}
             </Panel>
+
+            <CoverImageSection cover={cover} action="/member/cover" />
 
             <Panel bodyClassName="space-y-3">
                 <form

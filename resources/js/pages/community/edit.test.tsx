@@ -16,7 +16,8 @@ const inertia = vi.hoisted(() => ({
 vi.mock('@inertiajs/react', () => ({
     usePage: () => inertia.page,
     useForm: <T extends Record<string, unknown>>(initial: T) => {
-        inertia.formData = initial;
+        // The group's own form; the header image section keeps forms of its own.
+        if ('name' in initial) inertia.formData = initial;
         return { data: initial, setData: vi.fn(), errors: {}, processing: false, post: vi.fn() };
     },
     Link: ({ href, children, ...rest }: { href: string; children?: ReactNode }) => (
@@ -40,6 +41,7 @@ const existing = {
     topicReadAccess: 'everyone',
     topicPostAuthority: 'members',
     imageUrl: null,
+    cover: null,
 };
 
 function renderEdit(group: (Omit<typeof existing, 'categoryId'> & { categoryId: number | null }) | null) {

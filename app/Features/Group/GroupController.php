@@ -284,7 +284,7 @@ class GroupController extends Controller
         $group = $this->optionalGroupFrom($request);
         if ($group !== null) {
             abort_unless(Gate::allows('update', $group), 404);
-            $group->loadMissing('category', 'image');
+            $group->loadMissing('category', 'image', 'cover.file');
         }
         $categories = $this->editableCategories($group);
 
@@ -314,6 +314,7 @@ class GroupController extends Controller
                     'topicReadAccess' => $group->topic_read_access->slug(),
                     'topicPostAuthority' => $group->topic_post_authority->slug(),
                     'imageUrl' => $group->image?->thumbnailUrl(180, 180, square: true),
+                    'cover' => ($cover = $group->cover?->file) ? ['thumbnailUrl' => $cover->thumbnailUrl(750, 250, square: true)] : null,
                 ],
                 'categories' => $categories->map(fn (GroupCategory $category): array => [
                     'id' => $category->getKey(),

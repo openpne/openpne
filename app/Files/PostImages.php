@@ -38,17 +38,18 @@ class PostImages
      * @template T
      *
      * @param  callable(callable(UploadedFile, string, int): File): T  $work
+     * @param  string|null  $field  the form field a refused picture is reported on, in place of the related type's
      * @return T
      */
-    public function compensating(callable $work): mixed
+    public function compensating(callable $work, ?string $field = null): mixed
     {
         $stored = [];
-        $store = function (UploadedFile $upload, string $relatedType, int $relatedId) use (&$stored): File {
+        $store = function (UploadedFile $upload, string $relatedType, int $relatedId) use (&$stored, $field): File {
             try {
                 // count($stored) is this upload's 0-based slot (nothing tracked yet for it).
                 $file = $this->uploader->store($upload, $relatedType, $relatedId);
             } catch (ImageProcessingException|ImageProcessorUnavailableException $e) {
-                throw $this->processingFailed($relatedType, count($stored), $e);
+                throw $this->processingFailed($relatedType, count($stored), $e, $field);
             }
             $stored[] = $file;
 
@@ -101,9 +102,9 @@ class PostImages
      * `images.{slot}` where a single-image form keys `image`. A related type with no member-facing
      * field keeps the raw exception, which its own Filament caller converts.
      */
-    private function processingFailed(string $relatedType, int $slot, ImageProcessingException|ImageProcessorUnavailableException $e): Throwable
+    private function processingFailed(string $relatedType, int $slot, ImageProcessingException|ImageProcessorUnavailableException $e, ?string $field): Throwable
     {
-        $field = match ($relatedType) {
+        $field ??= match ($relatedType) {
             'timelinePost', 'group' => 'image',
             'diary', 'diaryComment', 'groupTopic', 'groupTopicComment',
             'groupEvent', 'groupEventComment', 'directMessage', 'groupMessage' => 'images.'.$slot,

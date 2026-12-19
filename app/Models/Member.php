@@ -419,6 +419,16 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
     }
 
     /**
+     * One per member, enforced by the `member_covers.member_id` unique key.
+     *
+     * @return HasOne<MemberCover, $this>
+     */
+    public function cover(): HasOne
+    {
+        return $this->hasOne(MemberCover::class, 'member_id');
+    }
+
+    /**
      * @return BelongsTo<Member, $this>
      */
     public function owner(): BelongsTo

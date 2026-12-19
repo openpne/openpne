@@ -70,6 +70,8 @@ return [
             '48x48', '76x76', '120x120', '180x180', '240x320', '320x320', '600x600',
             // Modern's fit ladder, and the cell-ratio crops (3:4 and 3:2) its grid places.
             '640x640', '1200x1200', '300x400', '600x800', '300x200', '600x400',
+            // The 3:1 header image (cover) on the member and group pages.
+            '750x250', '1500x500',
         ],
         // The fit sizes that may be asked for animated (`_a`), a subset of the above: each costs a
         // canonical-sized file per picture (docs/internals/images.md, "Adding a size").
