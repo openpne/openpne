@@ -32,7 +32,7 @@ const AVATAR_SIZES = '(min-width: 40rem) 120px, 88px';
 const AVATAR_BOX = 'size-22 border-4 border-card sm:size-30';
 
 /**
- * Nothing is drawn over the header image, so no text has to survive whatever was uploaded. `clampBio`
+ * No text is drawn over the header image, so none has to survive whatever was uploaded. `clampBio`
  * is false where nothing else on the page says what the subject is for.
  */
 export function ProfileHeader({
@@ -74,7 +74,6 @@ export function ProfileHeader({
             )}
 
             <div className="px-4 pb-4 sm:px-5">
-                {/* Half of the picture rises over the header's foot. */}
                 <div className="relative -mt-11 sm:-mt-15">
                     {profile.avatarUrl ? (
                         <img

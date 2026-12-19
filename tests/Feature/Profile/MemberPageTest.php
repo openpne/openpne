@@ -133,7 +133,7 @@ class MemberPageTest extends TestCase
         $this->assertSame([], $counts, 'a count of the owner\'s rows ran for a page that shows none');
     }
 
-    public function test_the_hero_takes_the_two_cover_rungs(): void
+    public function test_the_header_carries_the_avatar_and_header_image_rungs(): void
     {
         $owner = Member::factory()->create();
         MemberImage::factory()->create(['member_id' => $owner->getKey()]);

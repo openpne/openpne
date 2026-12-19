@@ -160,6 +160,7 @@ class GroupPageTest extends TestCase
                 ->where('group.avatarUrl', $file->thumbnailUrl(180, 180, square: true))
                 ->where('group.avatarUrlLarge', $file->thumbnailUrl(320, 320, square: true))
                 ->where('group.coverUrl', $cover->thumbnailUrl(750, 250, square: true, outputFormat: ImageLadder::variantFormat()))
+                ->where('group.coverUrlLarge', $cover->thumbnailUrl(1500, 500, square: true, outputFormat: ImageLadder::variantFormat()))
                 ->where('group.avatarColor', null)
                 ->where('group.isAi', false)
                 ->where('viewerRole', 'member')

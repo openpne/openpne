@@ -57,6 +57,7 @@ test('without a header image the colour band stands in, and a guest gets one ava
 
     const images = container.querySelectorAll('img');
     expect(images).toHaveLength(1);
+    expect(container.querySelector('.aspect-\\[3\\/1\\]')?.tagName).toBe('DIV');
     expect(images[0]?.hasAttribute('srcset')).toBe(false);
 });
 

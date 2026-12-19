@@ -34,6 +34,7 @@ use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
+use App\Files\CoverRungs;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Group\GroupRequest;
@@ -314,7 +315,7 @@ class GroupController extends Controller
                     'topicReadAccess' => $group->topic_read_access->slug(),
                     'topicPostAuthority' => $group->topic_post_authority->slug(),
                     'imageUrl' => $group->image?->thumbnailUrl(180, 180, square: true),
-                    'cover' => ($cover = $group->cover?->file) ? ['thumbnailUrl' => $cover->thumbnailUrl(750, 250, square: true)] : null,
+                    'cover' => ($cover = $group->cover?->file) ? ['thumbnailUrl' => CoverRungs::of($cover)['coverUrl']] : null,
                 ],
                 'categories' => $categories->map(fn (GroupCategory $category): array => [
                     'id' => $category->getKey(),
