@@ -10,6 +10,7 @@ use App\Models\GroupMessage;
 use App\Models\LinkCard;
 use App\Models\TimelinePost;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -70,11 +71,26 @@ class ReexamineLinkCardsAfterTheUrlCutChangedTest extends TestCase
         }
     }
 
-    public function test_it_reaches_past_the_first_chunk_of_ids(): void
+    public function test_it_updates_once_per_chunk_of_existing_rows_however_sparse_the_ids(): void
     {
         $first = Diary::factory()->create(['body' => 'https://example.com/a']);
         $far = Diary::factory()->create(['body' => 'https://example.com/b']);
-        DB::table('diaries')->where('id', $far->id)->update(['id' => $first->id + 2500]);
+        DB::table('diaries')->where('id', $far->id)->update(['id' => $first->id + 1_000_000]);
+        DB::table('diaries')->update(['link_card_synced_at' => now()]);
+
+        $updates = 0;
+        DB::listen(function (QueryExecuted $query) use (&$updates): void {
+            $updates += str_starts_with(strtolower($query->sql), 'update') ? 1 : 0;
+        });
+        $this->migration()->up();
+
+        $this->assertSame(0, DB::table('diaries')->whereNotNull('link_card_synced_at')->count());
+        $this->assertSame(1, $updates);
+    }
+
+    public function test_it_reaches_past_the_first_chunk_of_rows(): void
+    {
+        Diary::factory()->count(1001)->create(['body' => 'https://example.com/a']);
         DB::table('diaries')->update(['link_card_synced_at' => now()]);
 
         $this->migration()->up();
