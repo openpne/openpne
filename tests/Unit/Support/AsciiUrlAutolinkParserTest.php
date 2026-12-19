@@ -1,0 +1,120 @@
+<?php
+
+namespace Tests\Unit\Support;
+
+use App\Support\AsciiUrlAutolinkParser;
+use App\Support\MarkdownText;
+use League\CommonMark\Environment\Environment;
+use League\CommonMark\Extension\Autolink\AutolinkExtension;
+use League\CommonMark\Extension\Autolink\EmailAutolinkParser;
+use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
+use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
+use League\CommonMark\MarkdownConverter;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class AsciiUrlAutolinkParserTest extends TestCase
+{
+    /**
+     * @param  list<string>  $urls
+     */
+    #[DataProvider('bodies')]
+    public function test_links_a_bare_url_up_to_its_first_non_ascii_character(string $body, array $urls, string $text): void
+    {
+        $html = MarkdownText::render($body)->toHtml();
+        preg_match_all('~<a href="([^"]*)"~', $html, $hrefs);
+
+        $this->assertSame($urls, MarkdownText::urls($body));
+        $this->assertSame($urls, array_map(fn (string $href) => html_entity_decode($href, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $hrefs[1]));
+        $this->assertSame($text, trim(html_entity_decode(strip_tags(preg_replace('~<span class="sr-only"[^>]*></span>~', '', $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+    }
+
+    /**
+     * @return array<string, array{string, list<string>, string}>
+     */
+    public static function bodies(): array
+    {
+        return [
+            'hiragana after the url' => ['https://youtu.be/abcです', ['https://youtu.be/abc'], 'https://youtu.be/abcです'],
+            'full-width period' => ['https://example.com/a。次', ['https://example.com/a'], 'https://example.com/a。次'],
+            'full-width parentheses' => ['（https://example.com）', [], '（https://example.com）'],
+            'japanese path' => ['https://ja.wikipedia.org/wiki/日本語', ['https://ja.wikipedia.org/wiki/'], 'https://ja.wikipedia.org/wiki/日本語'],
+            'right after the host' => ['https://example.comです', ['https://example.com'], 'https://example.comです'],
+            'www host' => ['www.example.comです', ['http://www.example.com'], 'www.example.comです'],
+            'dotted text after the host' => ['https://openpne.jpでv4.0を公開', ['https://openpne.jp'], 'https://openpne.jpでv4.0を公開'],
+            'mid-label cut' => ['https://example.com東京.jp/', ['https://example.com'], 'https://example.com東京.jp/'],
+            'dotless host with a japanese path' => ['http://intranet/資料', ['http://intranet/'], 'http://intranet/資料'],
+            'port kept before a japanese path' => ['https://example.com:8080/資料', ['https://example.com:8080/'], 'https://example.com:8080/資料'],
+            'trailing rules applied after the cut' => ['https://e.com/a.です', ['https://e.com/a'], 'https://e.com/a.です'],
+            'inside parentheses' => ['(https://e.com/aです)', ['https://e.com/a'], '(https://e.com/aです)'],
+            'inside emphasis' => ['**https://e.com/aです**', ['https://e.com/a'], 'https://e.com/aです'],
+            'url inside the shortened range' => ['https://e.com/aです(https://f.com)', ['https://e.com/a'], 'https://e.com/aです(https://f.com)'],
+            'time after the host' => ['https://example.comで19:00から', ['https://example.com'], 'https://example.comで19:00から'],
+            'port with no path after the cut' => ['https://example.comです:8080', ['https://example.com'], 'https://example.comです:8080'],
+            'host starts in japanese' => ['https://日本.jp', [], 'https://日本.jp'],
+            'www label starts in japanese' => ['https://www.例え.jp/', [], 'https://www.例え.jp/'],
+            'third label starts in japanese' => ['https://a.b.例え.jp/', [], 'https://a.b.例え.jp/'],
+            'japanese host after userinfo' => ['https://user@日本.jp', [], 'https://user@日本.jp'],
+            'japanese in the user name' => ['https://team.exampleあ@example.org/path', [], 'https://team.exampleあ@example.org/path'],
+            'japanese in the password' => ['https://user:pässword@example.org/', [], 'https://user:pässword@example.org/'],
+            'katakana user name' => ['https://ユーザー@example.org/', [], 'https://ユーザー@example.org/'],
+            'user name made of the text before a mail address' => ['https://e.comですuser@example.com', [], 'https://e.comですuser@example.com'],
+            'port then path' => ['https://example.comです:8080/x', [], 'https://example.comです:8080/x'],
+            'port then query' => ['https://example.comです:8080?q=1', [], 'https://example.comです:8080?q=1'],
+            'port then fragment' => ['https://example.comです:8080#f', [], 'https://example.comです:8080#f'],
+            'refused authority leaves the rest to be read' => ['https://日本.jp/*x*', [], 'https://日本.jp/x'],
+            'japanese after a port' => ['https://example.com:8080です', ['https://example.com:8080'], 'https://example.com:8080です'],
+            'japanese after an ipv6 host' => ['https://[::1]あ', ['https://[::1]'], 'https://[::1]あ'],
+            'ascii url unchanged' => ['https://e.com/a_b_c', ['https://e.com/a_b_c'], 'https://e.com/a_b_c'],
+            'emphasis around an ascii url' => ['**https://e.com**/a', ['https://e.com'], 'https://e.com/a'],
+            'brackets in a query' => ['https://e.com/?a[]=1', ['https://e.com/?a[]=1'], 'https://e.com/?a[]=1'],
+            'escaped underscore' => ['https://e.com/a\_b', ['https://e.com/a'], 'https://e.com/a_b'],
+            'entity right before the scheme' => ['&#97;https://e.com/a', [], 'ahttps://e.com/a'],
+        ];
+    }
+
+    public function test_cuts_the_same_in_operator_text_a_table_and_a_heading(): void
+    {
+        $this->assertStringContainsString('<a href="https://youtu.be/abc"', MarkdownText::renderOperator('https://youtu.be/abcです')->toHtml());
+        $this->assertStringContainsString('<a href="https://e.com/a"', MarkdownText::render("| a |\n|---|\n| https://e.com/aです |")->toHtml());
+        $this->assertSame(['https://e.com/a'], MarkdownText::urls('# https://e.com/aです'));
+    }
+
+    /**
+     * The copied trailing rules and the Link shape the wrapper reads: league's own result for an ASCII
+     * URL before a space must equal the wrapper's for the same URL before Japanese.
+     */
+    #[DataProvider('asciiUrls')]
+    public function test_ends_a_cut_url_as_league_ends_one_before_a_space(string $url): void
+    {
+        $league = new Environment([]);
+        $league->addExtension(new CommonMarkCoreExtension);
+        $league->addExtension(new StrikethroughExtension);
+        $league->addExtension(new AutolinkExtension);
+
+        $wrapped = new Environment([]);
+        $wrapped->addExtension(new CommonMarkCoreExtension);
+        $wrapped->addExtension(new StrikethroughExtension);
+        $wrapped->addInlineParser(new EmailAutolinkParser);
+        $wrapped->addInlineParser(new AsciiUrlAutolinkParser);
+
+        $expected = trim((new MarkdownConverter($league))->convert($url.' ')->getContent());
+        $actual = trim((new MarkdownConverter($wrapped))->convert($url.'です')->getContent());
+
+        $this->assertStringContainsString('<a ', $expected);
+        $this->assertSame($expected, str_replace('です', '', $actual));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function asciiUrls(): array
+    {
+        $urls = ['https://e.com/a', 'www.e.com/a', 'https://e.com', 'https://e.com/a.', 'https://e.com/a?!.,:*_~', 'https://e.com/a)',
+            'https://e.com/(a)', 'https://e.com/a))', 'https://e.com/(a))', 'https://e.com/a&amp;', 'https://e.com/a&amp;.',
+            'https://e.com/a.&amp;', 'https://e.com/a);', 'https://e.com/a&b;)', 'https://e.com/a*', 'https://e.com/a_', 'https://e.com/a~',
+            'https://e.com/?q=1', 'https://e.com/#f', 'https://u:p@e.com/a', 'https://e.com:8080/a.'];
+
+        return array_combine($urls, array_map(fn (string $url) => [$url], $urls));
+    }
+}
