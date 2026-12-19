@@ -2,24 +2,27 @@
 
 namespace Tests\Unit\Support;
 
-use App\Support\AsciiUrlAutolinkParser;
 use App\Support\MarkdownText;
+use App\Support\MarkdownUrlLinker;
 use League\CommonMark\Environment\Environment;
+use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Extension\Autolink\AutolinkExtension;
 use League\CommonMark\Extension\Autolink\EmailAutolinkParser;
+use League\CommonMark\Extension\Autolink\UrlAutolinkParser;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
 use League\CommonMark\MarkdownConverter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-class AsciiUrlAutolinkParserTest extends TestCase
+class MarkdownUrlLinkerTest extends TestCase
 {
     /**
      * @param  list<string>  $urls
      */
     #[DataProvider('bodies')]
-    public function test_links_a_bare_url_up_to_its_first_non_ascii_character(string $body, array $urls, string $text): void
+    #[DataProvider('parsedBodies')]
+    public function test_links_a_bare_url_in_the_parsed_text(string $body, array $urls, string $text): void
     {
         $html = MarkdownText::render($body)->toHtml();
         preg_match_all('~<a href="([^"]*)"~', $html, $hrefs);
@@ -80,11 +83,68 @@ class AsciiUrlAutolinkParserTest extends TestCase
             'japanese after a port' => ['https://example.com:8080です', ['https://example.com:8080'], 'https://example.com:8080です'],
             'japanese after an ipv6 host' => ['https://[::1]あ', ['https://[::1]'], 'https://[::1]あ'],
             'ascii url unchanged' => ['https://e.com/a_b_c', ['https://e.com/a_b_c'], 'https://e.com/a_b_c'],
-            'emphasis around an ascii url' => ['**https://e.com**/a', ['https://e.com'], 'https://e.com/a'],
+            'emphasis splitting an ascii url' => ['**https://e.com**/a', [], 'https://e.com/a'],
             'brackets in a query' => ['https://e.com/?a[]=1', ['https://e.com/?a[]=1'], 'https://e.com/?a[]=1'],
-            'escaped underscore' => ['https://e.com/a\_b', ['https://e.com/a'], 'https://e.com/a_b'],
+            'escaped underscore' => ['https://e.com/a\_b', ['https://e.com/a_b'], 'https://e.com/a_b'],
             'entity right before the scheme' => ['&#97;https://e.com/a', [], 'ahttps://e.com/a'],
+            'entity in the query' => ['https://e.com/?a=1&amp;b=2', ['https://e.com/?a=1&b=2'], 'https://e.com/?a=1&b=2'],
+            'entity at the end' => ['https://e.com/a&amp;', ['https://e.com/a&'], 'https://e.com/a&'],
+            'entity in the authority' => ['https://example.com&#58;8080/a', ['https://example.com:8080/a'], 'https://example.com:8080/a'],
+            'entity in the scheme' => ['https&#x3A;//e.com/a', ['https://e.com/a'], 'https://e.com/a'],
+            'escaped colon in the scheme' => ['https\\://e.com/a', ['https://e.com/a'], 'https://e.com/a'],
         ];
+    }
+
+    /**
+     * @return array<string, array{string, list<string>, string}>
+     */
+    public static function parsedBodies(): array
+    {
+        return [
+            'strong pair in a path' => ['https://e.com/__init__.py', [], 'https://e.com/init.py'],
+            'emphasis pair in a path' => ['https://e.com/*x*', [], 'https://e.com/x'],
+            'emphasis pair inside a word' => ['https://e.com/a*b*c', [], 'https://e.com/abc'],
+            'strong pair in a fragment' => ['https://docs.python.org/3/reference/datamodel.html#object.__init__', [], 'https://docs.python.org/3/reference/datamodel.html#object.init'],
+            'emphasis pair after underscores' => ['https://e.com/path_with_*star*', [], 'https://e.com/path_with_star'],
+            'code ends a host' => ['https://e.com`x`.jp/', ['https://e.com'], 'https://e.comx.jp/'],
+            'underscored name in a path' => ['https://x.com/_name_/status/1', [], 'https://x.com/name/status/1'],
+            'strikethrough in a path' => ['https://e.com/~a~b', [], 'https://e.com/ab'],
+            'unpaired underscores' => ['https://e.com/_next/static/a_b.js', ['https://e.com/_next/static/a_b.js'], 'https://e.com/_next/static/a_b.js'],
+            'parenthesis after an underscore' => ['https://ja.wikipedia.org/wiki/Foo_(bar)', ['https://ja.wikipedia.org/wiki/Foo_(bar)'], 'https://ja.wikipedia.org/wiki/Foo_(bar)'],
+            'angle brackets keep a pair' => ['<https://e.com/__init__.py>', ['https://e.com/__init__.py'], 'https://e.com/__init__.py'],
+            'escaped pair' => ['https://e.com/\_\_init\_\_.py', ['https://e.com/__init__.py'], 'https://e.com/__init__.py'],
+            'emphasis splitting the host' => ['https://example.org._日本_.jp/', [], 'https://example.org.日本.jp/'],
+            'emphasis splitting the user name' => ['https://user._名前_@example.org/path', [], 'https://user.名前@example.org/path'],
+            'underscore emphasis inside the host' => ['https://foo._bar_.example.org/', [], 'https://foo.bar.example.org/'],
+            'star emphasis inside the host' => ['https://foo.*bar*.example.org/', [], 'https://foo.bar.example.org/'],
+            'www after emphasis in a path' => ['https://good.com/*a*www.evil.com', [], 'https://good.com/awww.evil.com'],
+            'strong before a split host' => ['**注意**https://foo._bar_.example.org/', [], '注意https://foo.bar.example.org/'],
+            'emphasis before a split host' => ['*a*https://example.org._日本_.jp/', [], 'ahttps://example.org.日本.jp/'],
+            'strong before and after' => ['**注意**https://e.com/a**b**', [], '注意https://e.com/ab'],
+            'strong around an ascii url' => ['**https://e.com/a**', ['https://e.com/a'], 'https://e.com/a'],
+            'strong after an ascii url' => ['**a**https://e.com/b', ['https://e.com/b'], 'ahttps://e.com/b'],
+            'code after the url' => ['https://e.com/a`x`', ['https://e.com/a'], 'https://e.com/ax'],
+            'japanese emphasis after the url' => ['https://e.com/a*注意*', ['https://e.com/a'], 'https://e.com/a注意'],
+            'japanese strong after the url' => ['https://e.com/a**です**', ['https://e.com/a'], 'https://e.com/aです'],
+            'strong japanese label after the host' => ['https://example.com**東京**.jp/', ['https://example.com'], 'https://example.com東京.jp/'],
+            'ascii strong after the url' => ['https://e.com/a_b**c**', [], 'https://e.com/a_bc'],
+            'code before the url' => ['`x`https://e.com/a', [], 'xhttps://e.com/a'],
+            'link before the url' => ['[a](https://a.org)https://e.com/a', ['https://a.org'], 'ahttps://e.com/a'],
+            'url as a link label' => ['[https://e.com](https://f.com)', ['https://f.com'], 'https://e.com'],
+            'url in a code span' => ['`https://e.com/a`', [], 'https://e.com/a'],
+            'url in an image' => ['![https://e.com/a](https://f.com/i.png)', [], 'https://e.com/a'],
+            'url after a line break' => ["x\nhttps://e.com/a", ['https://e.com/a'], "x\nhttps://e.com/a"],
+            'no mail inside a url' => ['https://u:p@e.com/a', ['https://u:p@e.com/a'], 'https://u:p@e.com/a'],
+            'no mail inside a split url' => ['https://e.com/*a*?to=x@e.com', [], 'https://e.com/a?to=x@e.com'],
+        ];
+    }
+
+    /** The linker reads these private constants of league's final classes by reflection. */
+    public function test_reads_the_rules_league_keeps_private(): void
+    {
+        $this->assertStringContainsString('(?:%s)://', (string) (new \ReflectionClassConstant(UrlAutolinkParser::class, 'REGEX'))->getValue());
+        $this->assertSame([null, ' ', "\t", "\n", "\x0b", "\x0c", "\x0d", '*', '_', '~', '('], (new \ReflectionClassConstant(UrlAutolinkParser::class, 'ALLOWED_AFTER'))->getValue());
+        $this->assertStringStartsWith('(?:\G|(?<!', (string) (new \ReflectionClassConstant(EmailAutolinkParser::class, 'REGEX'))->getValue());
     }
 
     public function test_cuts_the_same_in_operator_text_a_table_and_a_heading(): void
@@ -94,6 +154,12 @@ class AsciiUrlAutolinkParserTest extends TestCase
         $this->assertSame(['https://e.com/a'], MarkdownText::urls('# https://e.com/aです'));
         $this->assertSame(['https://example.com/', 'mailto:info@example.com'], MarkdownText::urls('https://example.com/資料?to=info@example.com'));
         $this->assertSame(['mailto:x@example.com'], MarkdownText::urls('https://ユーザー@example.org/x@example.com'));
+        $this->assertSame(['https://e.com/a', 'mailto:b@e.com', 'https://f.com/b'], MarkdownText::urls("| https://e.com/a | b@e.com |\n|---|---|\n| https://f.com/b | x |"));
+        $this->assertSame(['mailto:a_b@e.com'], MarkdownText::urls('a\_b@e.com'));
+        $this->assertSame(['y'], MarkdownText::urls('https://e.com/?q=[x](y)'), 'a link in a query is read as a link');
+        $this->assertSame(['https://z.org'], MarkdownText::urls("https://e.com/?a[0]=1\n\n[0]: https://z.org"), 'a reference in a query is read as a reference');
+        $this->assertSame(['https://e.com/?a[0]=1'], MarkdownText::urls('https://e.com/?a[0]=1'));
+        $this->assertSame(['https://f.com'], MarkdownText::urls('`x@e.com` [y@e.com](https://f.com)'.PHP_EOL.PHP_EOL.'z@e.com-'), 'no mail in code, in a link label, or ending in a hyphen');
     }
 
     /**
@@ -111,8 +177,7 @@ class AsciiUrlAutolinkParserTest extends TestCase
         $wrapped = new Environment([]);
         $wrapped->addExtension(new CommonMarkCoreExtension);
         $wrapped->addExtension(new StrikethroughExtension);
-        $wrapped->addInlineParser(new EmailAutolinkParser);
-        $wrapped->addInlineParser(new AsciiUrlAutolinkParser);
+        $wrapped->addEventListener(DocumentParsedEvent::class, new MarkdownUrlLinker);
 
         $expected = trim((new MarkdownConverter($league))->convert($url.' ')->getContent());
         $actual = trim((new MarkdownConverter($wrapped))->convert($url.'です')->getContent());
@@ -127,8 +192,8 @@ class AsciiUrlAutolinkParserTest extends TestCase
     public static function asciiUrls(): array
     {
         $urls = ['https://e.com/a', 'www.e.com/a', 'https://e.com', 'https://e.com/a.', 'https://e.com/a?!.,:*_~', 'https://e.com/a)',
-            'https://e.com/(a)', 'https://e.com/a))', 'https://e.com/(a))', 'https://e.com/a&amp;', 'https://e.com/a&amp;.',
-            'https://e.com/a.&amp;', 'https://e.com/a);', 'https://e.com/a&b;)', 'https://e.com/a*', 'https://e.com/a_', 'https://e.com/a~',
+            'https://e.com/(a)', 'https://e.com/a))', 'https://e.com/(a))',
+            'https://e.com/a);', 'https://e.com/a&b;)', 'https://e.com/a*', 'https://e.com/a_', 'https://e.com/a~',
             'https://e.com/?q=1', 'https://e.com/#f', 'https://u:p@e.com/a', 'https://e.com:8080/a.'];
 
         return array_combine($urls, array_map(fn (string $url) => [$url], $urls));

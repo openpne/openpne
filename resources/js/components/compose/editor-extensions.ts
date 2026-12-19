@@ -8,6 +8,7 @@ import { Extension, Node } from '@tiptap/core';
 import type { Editor, EditorOptions, Extensions, MarkdownRendererHelpers, MarkdownToken } from '@tiptap/core';
 import { Markdown } from '@tiptap/markdown';
 import type { MarkdownExtensionOptions } from '@tiptap/markdown';
+import { Link } from '@tiptap/extension-link';
 import { renderTableToMarkdown, Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { Transaction } from '@tiptap/pm/state';
@@ -47,6 +48,11 @@ function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
                 return undefined;
             },
             tag() {
+                return undefined;
+            },
+            // The server decides which bare URL is a link (docs/internals/body-text.md, "Bare URLs"), so
+            // a URL opens and saves as the text it is.
+            url() {
                 return undefined;
             },
             // The server renders `- [ ] x` literally and the schema has no task node, so letting
@@ -263,19 +269,23 @@ export function composeExtensions(): Extensions {
     return [
         StarterKit.configure({
             underline: false,
-            link: {
-                openOnClick: false,
-                autolink: true,
-                defaultProtocol: 'https',
-                protocols: ['http', 'https'],
-                // setLink and autolink only ever create http/https links; a foreign scheme already
-                // in the Markdown survives the parse and is dropped by the server on render.
-                isAllowedUri: (url, ctx) => isHttpUrl(url) && ctx.defaultValidate(url),
-                shouldAutoLink: (url) => isHttpUrl(url),
-            },
+            link: false,
             // A trailing filler paragraph serialises as a stray blank line, breaking the round-trip;
             // the compose field has no use for the click-below affordance.
             trailingNode: false,
+        }),
+        // Typing or pasting a bare URL leaves it text, since the server decides which bare URL is a link
+        // (docs/internals/body-text.md, "Bare URLs"); a URL pasted over a selection still links it. Link
+        // ties inclusive to autolink, so it is pinned: a label typed after setLink on an empty selection stays in the link.
+        Link.extend({ inclusive: () => true, addPasteRules: () => [] }).configure({
+            openOnClick: false,
+            autolink: false,
+            defaultProtocol: 'https',
+            protocols: ['http', 'https'],
+            // setLink only ever creates http/https links; a foreign scheme already in the Markdown
+            // survives the parse and is dropped by the server on render.
+            isAllowedUri: (url, ctx) => isHttpUrl(url) && ctx.defaultValidate(url),
+            shouldAutoLink: (url) => isHttpUrl(url),
         }),
         ComposeTable.configure({ resizable: false }),
         TableRow,
@@ -285,8 +295,8 @@ export function composeExtensions(): Extensions {
         MarkdownImage,
         Markdown.configure({
             marked: markdownParser(),
-            // gfm = autolink + strikethrough + table (the server's GFM subset); breaks = single
-            // newline → <br>, matching the server soft_break = "<br>".
+            // gfm = strikethrough + table (the server's GFM subset, its URL rule turned off above);
+            // breaks = single newline → <br>, matching the server soft_break = "<br>".
             markedOptions: { gfm: true, breaks: true },
         }),
         HeldSelection,

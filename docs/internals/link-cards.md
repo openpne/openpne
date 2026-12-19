@@ -155,8 +155,9 @@ group) is batched the same way, for the records just read, into a memo of pairs
 does not reach bodies already marked, and links posted while a site was on a non-standard port were
 never stored. That is the price of the marker that keeps a body with no link from being re-parsed on
 every view. A change to where a URL in a body ends ships with a migration that clears
-`link_card_synced_at` on every body holding `://` or `www.`, so each is examined once more on its next
-view. A web process or queue worker still running the older version would mark a body again under the
+`link_card_synced_at` on every body that may hold a URL read differently, so each is examined once
+more on its next view: a body holding `://` or `www.`, or every Markdown body when a URL may be
+written with an escape or an entity. A web process or queue worker still running the older version would mark a body again under the
 older reading; the update procedure runs migrations while the site is down, when neither reads a
 body ([`updating.md`](../updating.md)).
 
