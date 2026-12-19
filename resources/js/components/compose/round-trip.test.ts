@@ -158,8 +158,8 @@ test('tier-3: Japanese text adjacent to a URL', () => {
     assert.equal(roundTrip('日本語 https://example.com です'), '日本語 [https://example.com](https://example.com) です');
 });
 
-// The server's cut (AsciiUrlAutolinkParserTest pairs its rows with these): before the first non-ASCII
-// character, or the authority left as text when the cut would point elsewhere.
+// The server's cut: before the first non-ASCII character, or the authority left as text when the cut
+// would point elsewhere.
 for (const [md, saved] of [
     ['https://youtu.be/abcです', '[https://youtu.be/abc](https://youtu.be/abc)です'],
     ['（https://example.com）', '（[https://example.com](https://example.com)）'],
@@ -307,6 +307,12 @@ for (const md of [
 }
 
 /** Also read by tests/Unit/Support/EditorBareUrlSavesTest.php, which checks what the server links in `saved`. */
+test('a line of URLs cut before Japanese, ending in punctuation, opens and saves without reading to its end per URL', () => {
+    const started = performance.now();
+    roundTrip(`${'https://a.b/あ*'.repeat(2000)}${'.'.repeat(800)}`);
+    assert.ok(performance.now() - started < 3000);
+});
+
 const bareUrlSaves = JSON.parse(readFileSync(new URL('./bare-url-saves.json', import.meta.url), 'utf8')) as {
     name: string;
     typed?: string;

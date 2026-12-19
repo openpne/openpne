@@ -112,10 +112,11 @@ and before a port with a path, query or fragment after it. A refused URL leaves 
 text, and what follows it is read again.
 
 The rich editor's Markdown reader ([`editor-extensions.ts`](../../resources/js/components/compose/editor-extensions.ts))
-makes the same cut, so a body reopened and saved keeps the links the server rendered; a URL typed or
-pasted into it with non-ASCII text attached is not autolinked, and is cut by the server on save. On
-save, a bare URL left as plain text is written unescaped as far as the editor reads it, since the
-server ends a bare URL at a backslash.
+makes the same cut, except that it also links a bare URL starting inside a shortened range and shows
+a cut whose parentheses do not pair as text, since `[url](url)` would end that link early. A URL
+typed or pasted into it with non-ASCII text attached is left as text for the server to cut when the
+body is shown. On save, a bare URL left as text is written unescaped as far as the editor reads it,
+since the server ends a bare URL at a backslash.
 
 ### Authoring: the input method
 

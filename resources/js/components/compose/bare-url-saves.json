@@ -166,5 +166,130 @@
         "saved": "https://e.comですuser@example.com",
         "urls": [],
         "text": "https://e.comですuser@example.com"
+    },
+    {
+        "name": "typed url with an underscore in a video id",
+        "typed": "https://youtu.be/AbC_dEfです",
+        "saved": "https://youtu.be/AbC_dEfです",
+        "urls": [
+            "https://youtu.be/AbC_dEf"
+        ],
+        "text": "https://youtu.be/AbC_dEfです"
+    },
+    {
+        "name": "trimmed underscore after a period, then a japanese label",
+        "open": "https://example.org._例え.jp/",
+        "saved": "https://example.org._例え.jp/",
+        "urls": [],
+        "text": "https://example.org._例え.jp/"
+    },
+    {
+        "name": "trimmed underscore in the host after a user name",
+        "open": "https://user@_日本.jp",
+        "saved": "https://user@_日本.jp",
+        "urls": [],
+        "text": "https://user@_日本.jp"
+    },
+    {
+        "name": "underscore right before a japanese label",
+        "open": "https://example_日本.jp",
+        "saved": "https://example_日本.jp",
+        "urls": [],
+        "text": "https://example_日本.jp"
+    },
+    {
+        "name": "escape before japanese in a body saved escaped",
+        "open": "https://e.com/a\\_です",
+        "saved": "[https://e.com/a](https://e.com/a)\\_です",
+        "urls": [
+            "https://e.com/a"
+        ],
+        "text": "https://e.com/a_です"
+    },
+    {
+        "name": "escape in the host of a body saved escaped",
+        "open": "https://example.org\\_.例え.jp/",
+        "saved": "[https://example.org](https://example.org)\\_.例え.jp/",
+        "urls": [
+            "https://example.org"
+        ],
+        "text": "https://example.org_.例え.jp/"
+    },
+    {
+        "name": "port dropped when nothing follows it",
+        "open": "https://example.comです:8080",
+        "saved": "[https://example.com](https://example.com)です:8080",
+        "urls": [
+            "https://example.com"
+        ],
+        "text": "https://example.comです:8080"
+    },
+    {
+        "name": "port before a path refused",
+        "open": "https://example.comです:8080/x",
+        "saved": "https://example.comです:8080/x",
+        "urls": [],
+        "text": "https://example.comです:8080/x"
+    },
+    {
+        "name": "refused authority with emphasis after it",
+        "open": "https://www.例え.jp/*x*",
+        "saved": "https://www.例え.jp/*x*",
+        "urls": [],
+        "text": "https://www.例え.jp/x"
+    },
+    {
+        "name": "entity trimmed before the cut",
+        "open": "https://e.com/a&amp;です",
+        "saved": "[https://e.com/a](https://e.com/a)&amp;です",
+        "urls": [
+            "https://e.com/a"
+        ],
+        "text": "https://e.com/a&です"
+    },
+    {
+        "name": "unmatched parenthesis trimmed before the cut",
+        "open": "https://e.com/a)です",
+        "saved": "[https://e.com/a](https://e.com/a))です",
+        "urls": [
+            "https://e.com/a"
+        ],
+        "text": "https://e.com/a)です"
+    },
+    {
+        "name": "tilde trimmed before the cut",
+        "open": "https://e.com/a~です",
+        "saved": "[https://e.com/a](https://e.com/a)\\~です",
+        "urls": [
+            "https://e.com/a"
+        ],
+        "text": "https://e.com/a~です"
+    },
+    {
+        "name": "unpaired parenthesis before the cut left as text",
+        "open": "https://e.com/a(bです)",
+        "saved": "https://e.com/a(bです)",
+        "urls": [
+            "https://e.com/a(b"
+        ],
+        "text": "https://e.com/a(bです)"
+    },
+    {
+        "name": "unpaired parenthesis in a wikipedia title",
+        "open": "https://ja.wikipedia.org/wiki/Python_(プログラミング言語)",
+        "saved": "https://ja.wikipedia.org/wiki/Python_(プログラミング言語)",
+        "urls": [
+            "https://ja.wikipedia.org/wiki/Python_("
+        ],
+        "text": "https://ja.wikipedia.org/wiki/Python_(プログラミング言語)"
+    },
+    {
+        "name": "unpaired closing parenthesis in the path",
+        "open": "https://e.com/a);です",
+        "saved": "https://e.com/a);です",
+        "urls": [
+            "https://e.com/a);"
+        ],
+        "text": "https://e.com/a);です"
     }
 ]

@@ -21,22 +21,34 @@ const originalListTokenizer = Tokenizer.prototype.list;
 const originalUrlTokenizer = Tokenizer.prototype.url;
 
 const NON_ASCII = /[\u0080-\u{10FFFF}]/u;
+// league's authority characters, since marked's range runs on to the next space; marked's ends at `<`.
+const AUTHORITY_END = /[^\p{L}\p{N}\p{S}\p{M}\-_.:@%[\]]|[/?#<]/u;
 
-/**
- * The server's cut of a bare URL (docs/internals/body-text.md, "Bare URLs"): before the first
- * non-ASCII character, then league's trailing rules once each, or text up to the end of the authority
- * when the cut would link a host or port the member did not write.
- */
+function pairedParentheses(url: string): boolean {
+    let depth = 0;
+    for (const character of url) {
+        depth += character === '(' ? 1 : character === ')' ? -1 : 0;
+        if (depth < 0) {
+            return false;
+        }
+    }
+    return depth === 0;
+}
+
+/** Shrinks marked's bare URL holding non-ASCII text to the server's link (docs/internals/body-text.md, "Bare URLs"). */
 function cutBareUrl(token: Tokens.Link): Tokens.Link | Tokens.Text {
     const raw = token.raw;
-    const cutAt = raw.search(NON_ASCII);
-    if (cutAt < 0 || token.href.startsWith('mailto:')) {
+    const nonAscii = raw.search(NON_ASCII);
+    if (nonAscii < 0 || token.href.startsWith('mailto:')) {
         return token;
     }
+    // league's URL ends at a backslash, which marked reads on past, and nothing is refused there.
+    const backslash = raw.indexOf('\\');
+    const escaped = backslash >= 0 && backslash < nonAscii;
+    const cutAt = escaped ? backslash : nonAscii;
 
     const start = /^www\./i.test(raw) ? 0 : raw.indexOf('://') + 3;
-    // league's authority characters, since marked's range runs on to the next space.
-    const length = raw.slice(start).search(/[^\p{L}\p{N}\p{S}\p{M}\-_.:@%[\]]|[/?#]/u);
+    const length = raw.slice(start).search(AUTHORITY_END);
     const authorityEnd = length < 0 ? raw.length : start + length;
     const at = raw.slice(start, authorityEnd).lastIndexOf('@');
     const hostStart = at < 0 ? start : start + at + 1;
@@ -52,6 +64,7 @@ function cutBareUrl(token: Tokens.Link): Tokens.Link | Tokens.Text {
 
     // As on the server: a cut in the authority kept only after a letter or digit, which trimming leaves alone.
     const pointsElsewhere =
+        !escaped &&
         cutAt < authorityEnd &&
         (cutAt <= hostStart ||
             !/[A-Za-z0-9]/.test(raw[cutAt - 1] ?? '') ||
@@ -61,8 +74,35 @@ function cutBareUrl(token: Tokens.Link): Tokens.Link | Tokens.Text {
         return { type: 'text', raw: text, text };
     }
 
+    // Saved as `[cut](cut)`, a link whose parentheses do not pair would end early when read back.
+    if (!pairedParentheses(cut)) {
+        return { type: 'text', raw: cut, text: cut };
+    }
     const prefix = token.href.slice(0, token.href.length - raw.length);
     return { ...token, raw: cut, text: cut, href: prefix + cut, tokens: [{ type: 'text', raw: cut, text: cut }] };
+}
+
+/** marked's GFM bare URL up to its host, which its rule then extends to the next space or `<`. */
+const URL_START = /^(?:(?:[hH][tT][tT][pP][sS]?|[fF][tT][pP]):\/\/|www\.)(?:[a-zA-Z0-9-]+\.?)+/;
+
+/**
+ * marked's bare URL at the start of src, cut as the server cuts it. One holding non-ASCII text is read
+ * only as far as the cut looks, since marked would read and backpedal to the end of the line for each.
+ */
+function readBareUrl(tokenizer: Tokenizer, src: string): Tokens.Link | Tokens.Text | undefined {
+    const host = URL_START.exec(src);
+    const stop = host ? src.slice(host[0].length).search(/[\s<]|[\u0080-\u{10FFFF}]/u) : -1;
+    if (!host || stop < 0 || !NON_ASCII.test(src.charAt(host[0].length + stop))) {
+        const token = originalUrlTokenizer.call(tokenizer, src);
+        return token ? cutBareUrl(token) : token;
+    }
+
+    const start = host[0].startsWith('www.') ? 0 : src.indexOf('://') + 3;
+    const length = src.slice(start).search(AUTHORITY_END);
+    const end = Math.max(host[0].length + stop, length < 0 ? src.length : start + length) + 1;
+    const raw = src.slice(0, end);
+    const href = start === 0 ? `http://${raw}` : raw;
+    return cutBareUrl({ type: 'link', raw, text: raw, href, tokens: [{ type: 'text', raw, text: raw }] });
 }
 
 const urlTokenizer = new Tokenizer();
@@ -84,11 +124,11 @@ function bareUrlParts(text: string, before: string | null): { text: string; url:
         if (previous === null || !URL_MAY_FOLLOW.has(previous) || !/^(?:https?:\/\/|ftp:\/\/|www\.)/i.test(text.slice(i, i + 8))) {
             continue;
         }
-        const token = urlTokenizer.url(text.slice(i));
-        if (!token || token.type !== 'link' || token.href.startsWith('mailto:')) {
+        const token = readBareUrl(urlTokenizer, text.slice(i));
+        if (!token || (token.type === 'link' && token.href.startsWith('mailto:'))) {
             continue;
         }
-        const read = cutBareUrl(token).raw;
+        const read = token.raw;
         const end = i + (read.search(/[\\`]/) < 0 ? read.length : read.search(/[\\`]/));
         if (end > i) {
             parts.push({ text: text.slice(from, i), url: false }, { text: text.slice(i, end), url: true });
@@ -141,12 +181,11 @@ const BareUrlMarkdown = Markdown.extend({
         };
         const encode = manager.encodeTextForMarkdown.bind(manager);
         manager.encodeTextForMarkdown = (text, node, parent) => {
-            const before = characterBefore(node, parent);
             const marked = (node.marks ?? []).some((mark) => mark.type === 'link' || mark.type === 'code');
-            if (marked || parent?.type === 'codeBlock') {
+            if (marked || parent?.type === 'codeBlock' || !/(?:https?|ftp):\/\/|www\./i.test(text)) {
                 return encode(text, node, parent);
             }
-            return bareUrlParts(text, before)
+            return bareUrlParts(text, characterBefore(node, parent))
                 .map((part) => (part.url ? encodeHtmlEntities(part.text) : encode(part.text, node, parent)))
                 .join('');
         };
@@ -178,9 +217,8 @@ function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
     parser.use({
         tokenizer: {
             url(src) {
-                const token = originalUrlTokenizer.call(this, src);
                 // marked's inline lexer takes any token with a `raw` here and reads on after it.
-                return token ? (cutBareUrl(token) as Tokens.Link) : token;
+                return readBareUrl(this, src) as Tokens.Link | undefined;
             },
             html() {
                 return undefined;
