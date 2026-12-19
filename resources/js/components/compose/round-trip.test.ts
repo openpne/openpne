@@ -179,6 +179,7 @@ for (const [md, saved] of [
     ['https://example.comです:8080?q=1', 'https://example.comです:8080?q=1'],
     ['https://example.comです:8080#f', 'https://example.comです:8080#f'],
     ['https://日本.jp/*x*', 'https://日本.jp/*x*'],
+    ['https://example.com-東京.jp/', 'https://example.com-東京.jp/'],
     // The server links `https://example.com` here; the editor reads `@` as ending a user name and
     // leaves it as text, which the server links on render.
     ['https://example.comです@田中さん', 'https://example.comです@田中さん'],

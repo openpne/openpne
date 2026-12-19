@@ -50,13 +50,12 @@ function cutBareUrl(token: Tokens.Link): Tokens.Link | Tokens.Text {
         cut = cut.slice(0, -unmatched);
     }
 
-    // Judged where the trimmed link ends, as on the server.
-    const end = cut.length;
+    // As on the server: a cut in the authority kept only after a letter or digit, which trimming leaves alone.
     const pointsElsewhere =
-        end < authorityEnd &&
-        (end <= hostStart ||
-            raw[end] === '.' ||
-            ('/?#'.includes(raw[authorityEnd] ?? ' ') && /:\d+$/.test(raw.slice(end, authorityEnd))));
+        cutAt < authorityEnd &&
+        (cutAt <= hostStart ||
+            !/[A-Za-z0-9]/.test(raw[cutAt - 1]) ||
+            ('/?#'.includes(raw[authorityEnd] ?? ' ') && /:\d+$/.test(raw.slice(cutAt, authorityEnd))));
     if (pointsElsewhere) {
         const text = raw.slice(0, authorityEnd);
         return { type: 'text', raw: text, text };
