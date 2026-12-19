@@ -284,7 +284,7 @@ test('an earlier pick that finishes opening first does not release the hold on a
     pick(input, jpeg('first.jpeg'));
     pick(input, jpeg('second.jpeg'));
     await waitFor(() => expect(gates).toHaveLength(2));
-    await act(async () => gates[0]());
+    await act(async () => gates[0]?.());
     fireEvent.click(view.getByRole('button', { name: 'Save' }));
 
     expect(onSubmit).not.toHaveBeenCalled();
