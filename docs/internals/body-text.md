@@ -102,8 +102,8 @@ into the path, so `https://youtu.be/abcです` would link a page that does not e
 [`AsciiUrlAutolinkParser`](../../app/Support/AsciiUrlAutolinkParser.php) keeps league's
 `UrlAutolinkParser` and ends the link it finds before its first non-ASCII character, as `BodyText`
 does for a plain body, then applies league's trailing rules once more. A URL made of ASCII alone is
-linked exactly as league links it; after a cut, the rest of the line is read again, except that a URL
-starting inside the shortened range is not linked.
+linked exactly as league links it; after a cut, the rest of the line is read again, except that a bare
+URL starting inside the shortened range is not linked.
 
 The cut may leave a shorter host (`https://example.com東京.jp/` links `https://example.com`) or drop
 a port with no path after it. Three cuts inside the authority are refused instead, since each would
