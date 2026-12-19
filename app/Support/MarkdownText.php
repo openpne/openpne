@@ -4,7 +4,7 @@ namespace App\Support;
 
 use Illuminate\Support\HtmlString;
 use League\CommonMark\Environment\Environment;
-use League\CommonMark\Extension\Autolink\EmailAutolinkParser;
+use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Image;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Link;
@@ -188,8 +188,7 @@ final class MarkdownText
             'renderer' => ['soft_break' => "<br>\n"],
         ]);
         $environment->addExtension(new CommonMarkCoreExtension);
-        $environment->addInlineParser(new EmailAutolinkParser);
-        $environment->addInlineParser(new AsciiUrlAutolinkParser);
+        $environment->addEventListener(DocumentParsedEvent::class, new MarkdownUrlLinker);
         $environment->addExtension(new StrikethroughExtension);
         $environment->addExtension(new TableExtension);
 

@@ -2,6 +2,7 @@
 import './test-dom.ts';
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Editor } from '@tiptap/core';
 import type { JSONContent } from '@tiptap/core';
@@ -20,6 +21,12 @@ const editor = makeEditor();
  * Trailing block separators the serializer appends carry no meaning, so the ends are trimmed; no
  * fixture here depends on edge whitespace.
  */
+function typedDoc(text: string): JSONContent {
+    const lines = (paragraph: string): JSONContent[] =>
+        paragraph.split('\n').flatMap((line, i) => [...(i > 0 ? [{ type: 'hardBreak' }] : []), ...(line ? [{ type: 'text', text: line }] : [])]);
+    return { type: 'doc', content: text.split('\n\n').map((paragraph) => ({ type: 'paragraph', content: lines(paragraph) })) };
+}
+
 function roundTrip(md: string): string {
     parseMarkdown(editor, md);
     return serializeMarkdown(editor).trim();
@@ -119,8 +126,32 @@ for (const md of [
 
 // ─── tier 3: behavior pinning (assert the actual, not the ideal) ─────────────────────────────────
 
-test('tier-3: bare-URL autolink normalizes to an explicit link (server renders both identically)', () => {
-    assert.equal(roundTrip('https://example.com'), '[https://example.com](https://example.com)');
+test('tier-3: a bare URL opens and saves as text; an explicit link stays one', () => {
+    assert.equal(roundTrip('https://example.com/aです'), 'https://example.com/aです');
+    assert.equal(roundTrip('[https://e.com](https://e.com)'), '[https://e.com](https://e.com)');
+});
+
+test('typing or pasting a bare URL leaves it text; pasting one over a selection links the selection', () => {
+    const e = makeEditor();
+    for (const ch of 'https://e.com/aです ') {
+        e.view.dispatch(e.state.tr.insertText(ch));
+    }
+    assert.equal(serializeMarkdown(e).trim(), 'https://e.com/aです');
+
+    parseMarkdown(e, '');
+    e.view.pasteText('see https://e.com/a here');
+    assert.equal(serializeMarkdown(e).trim(), 'see https://e.com/a here');
+
+    parseMarkdown(e, 'word');
+    e.commands.selectAll();
+    e.view.pasteText('https://e.com/a');
+    assert.equal(serializeMarkdown(e).trim(), '[word](https://e.com/a)');
+
+    // Text typed at a link's end stays outside it.
+    e.commands.setTextSelection(e.state.doc.content.size - 1);
+    e.view.dispatch(e.state.tr.insertText('です'));
+    assert.equal(serializeMarkdown(e).trim(), '[word](https://e.com/a)です');
+    e.destroy();
 });
 
 test('tier-3: hard break serializes as two trailing spaces (server soft_break = <br>)', () => {
@@ -154,7 +185,7 @@ test('tier-3: image source preserved, alt/title round-trip, syntax kept safe', (
 });
 
 test('tier-3: Japanese text adjacent to a URL', () => {
-    assert.equal(roundTrip('日本語 https://example.com です'), '日本語 [https://example.com](https://example.com) です');
+    assert.equal(roundTrip('日本語 https://example.com です'), '日本語 https://example.com です');
 });
 
 test('tier-3: non-http link schemes are preserved by the editor (server drops them on render)', () => {
@@ -236,5 +267,25 @@ for (const md of [
 ]) {
     test(`tier-4 no raw HTML (parse path: ${JSON.stringify(md)})`, () => {
         assert.ok(!hasRawHtmlTag(roundTrip(md)), `unexpected raw tag from ${JSON.stringify(md)}`);
+    });
+}
+
+// The server's side of each row is checked by tests/Unit/Support/EditorBareUrlSavesTest.php.
+const bareUrlSaves = JSON.parse(readFileSync(new URL('./bare-url-saves.json', import.meta.url), 'utf8')) as {
+    name: string;
+    typed?: string;
+    nodes?: JSONContent[];
+    open?: string;
+    saved: string;
+}[];
+
+for (const row of bareUrlSaves) {
+    test(`bare URL save: ${row.name}`, () => {
+        if (row.open !== undefined) {
+            parseMarkdown(editor, row.open);
+        } else {
+            editor.commands.setContent(row.nodes ? { type: 'doc', content: [{ type: 'paragraph', content: row.nodes }] } : typedDoc(row.typed ?? ''));
+        }
+        assert.equal(serializeMarkdown(editor).trim(), row.saved);
     });
 }
