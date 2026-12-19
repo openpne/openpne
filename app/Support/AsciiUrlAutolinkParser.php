@@ -11,8 +11,7 @@ use League\CommonMark\Parser\Inline\InlineParserMatch;
 use League\CommonMark\Parser\InlineParserContext;
 
 /**
- * league's URL autolink, ended before its first non-ASCII character, or left as text when that cut
- * would point at another host (docs/internals/body-text.md, "Bare URLs").
+ * See docs/internals/body-text.md, "Bare URLs".
  */
 final class AsciiUrlAutolinkParser implements InlineParserInterface
 {
@@ -21,7 +20,7 @@ final class AsciiUrlAutolinkParser implements InlineParserInterface
     /** @var \WeakReference<Cursor>|null */
     private ?\WeakReference $shortenedCursor = null;
 
-    /** A URL starting before this byte of the shortened cursor's line is not autolinked, so a line costs one scan per URL rather than one per character. */
+    /** A URL starting before this byte of the shortened cursor's line is not autolinked, so a URL inside a shortened range costs no match to the end of the line. */
     private int $shortenedEnd = 0;
 
     public function __construct()
@@ -60,11 +59,10 @@ final class AsciiUrlAutolinkParser implements InlineParserInterface
         $link->detach();
         $cursor->restoreState($state);
 
-        $cutAt = $m[0][1];
         $authorityEnd = self::authorityEnd($label);
-        $cut = self::trimTrailing(substr($label, 0, $cutAt));
+        $cut = self::trimTrailing(substr($label, 0, $m[0][1]));
 
-        if (self::pointsElsewhere($label, $cutAt, $authorityEnd) || preg_match('~^(?:[a-z]+://|www\.)[^./?#]~i', $cut) !== 1) {
+        if (self::pointsElsewhere($label, strlen($cut), $authorityEnd)) {
             $text = substr($label, 0, $authorityEnd);
             $cursor->advanceBy(mb_strlen($text, 'UTF-8'));
             $inlineContext->getContainer()->appendChild(new Text($text));
@@ -91,12 +89,13 @@ final class AsciiUrlAutolinkParser implements InlineParserInterface
     }
 
     /**
-     * A cut inside the userinfo, at the start of a host label, or one that parts a port from the path
-     * after it, would link a host or port the member did not write.
+     * Judged where the trimmed link ends, so trimming cannot carry it back past a boundary: ending in
+     * the userinfo, at a host label's end, or before a port that has a path after it would link a host
+     * or port the member did not write.
      */
-    private static function pointsElsewhere(string $label, int $cutAt, int $authorityEnd): bool
+    private static function pointsElsewhere(string $label, int $end, int $authorityEnd): bool
     {
-        if ($cutAt >= $authorityEnd) {
+        if ($end >= $authorityEnd) {
             return false;
         }
 
@@ -104,9 +103,9 @@ final class AsciiUrlAutolinkParser implements InlineParserInterface
         $at = strrpos(substr($label, $start, $authorityEnd - $start), '@');
         $hostStart = $at === false ? $start : $start + $at + 1;
 
-        return $cutAt <= $hostStart
-            || $label[$cutAt - 1] === '.'
-            || ($authorityEnd < strlen($label) && preg_match('/:\d+$/D', substr($label, $cutAt, $authorityEnd - $cutAt)) === 1);
+        return $end <= $hostStart
+            || $label[$end] === '.'
+            || ($authorityEnd < strlen($label) && preg_match('/:\d+$/D', substr($label, $end, $authorityEnd - $end)) === 1);
     }
 
     /** UrlAutolinkParser::parse()'s trailing rules, in its order, once each (pinned by test against league). */

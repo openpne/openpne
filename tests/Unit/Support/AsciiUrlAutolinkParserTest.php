@@ -53,6 +53,15 @@ class AsciiUrlAutolinkParserTest extends TestCase
             'port with no path after the cut' => ['https://example.comです:8080', ['https://example.com'], 'https://example.comです:8080'],
             'host starts in japanese' => ['https://日本.jp', [], 'https://日本.jp'],
             'www label starts in japanese' => ['https://www.例え.jp/', [], 'https://www.例え.jp/'],
+            'trimming carries the cut back to a label end' => ['https://example.org._例え.jp/', [], 'https://example.org._例え.jp/'],
+            'trailing question mark after a port is not a query' => ['https://example.orgです:8080?', ['https://example.org'], 'https://example.orgです:8080?'],
+            'url on the next line of a shortened paragraph' => ["https://e.com/aです\nhttps://f.com/b", ['https://e.com/a', 'https://f.com/b'], "https://e.com/aです\nhttps://f.com/b"],
+            'url in the next paragraph' => ["https://e.com/aです(x\n\nhttps://f.com/b", ['https://e.com/a', 'https://f.com/b'], "https://e.com/aです(x\nhttps://f.com/b"],
+            'trimming carries the cut back to the scheme' => ['https://_日本.jp', [], 'https://_日本.jp'],
+            'trimming carries the cut back to the userinfo' => ['https://user@_日本.jp', [], 'https://user@_日本.jp'],
+            'ascii period then japanese' => ['https://example.com.です', [], 'https://example.com.です'],
+            'non-ascii latin letter in the path' => ['https://de.wikipedia.org/wiki/München', ['https://de.wikipedia.org/wiki/M'], 'https://de.wikipedia.org/wiki/München'],
+            'rest after a path cut is read again' => ['https://e.com/aです*x*', ['https://e.com/a'], 'https://e.com/aですx'],
             'third label starts in japanese' => ['https://a.b.例え.jp/', [], 'https://a.b.例え.jp/'],
             'japanese host after userinfo' => ['https://user@日本.jp', [], 'https://user@日本.jp'],
             'japanese in the user name' => ['https://team.exampleあ@example.org/path', [], 'https://team.exampleあ@example.org/path'],
@@ -78,6 +87,8 @@ class AsciiUrlAutolinkParserTest extends TestCase
         $this->assertStringContainsString('<a href="https://youtu.be/abc"', MarkdownText::renderOperator('https://youtu.be/abcです')->toHtml());
         $this->assertStringContainsString('<a href="https://e.com/a"', MarkdownText::render("| a |\n|---|\n| https://e.com/aです |")->toHtml());
         $this->assertSame(['https://e.com/a'], MarkdownText::urls('# https://e.com/aです'));
+        $this->assertSame(['https://example.com/', 'mailto:info@example.com'], MarkdownText::urls('https://example.com/資料?to=info@example.com'));
+        $this->assertSame(['mailto:x@example.com'], MarkdownText::urls('https://ユーザー@example.org/x@example.com'));
     }
 
     /**

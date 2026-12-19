@@ -97,15 +97,18 @@ sanitizer allowlist, so nothing authored there is dropped on save.
 
 ### Bare URLs
 
-Japanese prose runs straight on from a URL with no space, and CommonMark's autolink takes any letter
+Japanese prose runs straight on from a URL with no space, and league's GFM autolink takes any letter
 into the path, so `https://youtu.be/abcです` would link a page that does not exist.
 [`AsciiUrlAutolinkParser`](../../app/Support/AsciiUrlAutolinkParser.php) keeps league's
-`UrlAutolinkParser` and ends the link it finds before its first non-ASCII character, then trims the
-ending as league does. That is the cut `BodyText` makes for a plain body, so a path written in
-Japanese links up to the character before it. The cut never lengthens a link, so emphasis, escapes,
-entities and every ASCII URL read as league reads them. A cut that would link a host or port the
-member did not write (inside the userinfo, at the start of a host label, or between a port and the
-path after it) leaves the authority as text, and what follows it is read again.
+`UrlAutolinkParser` and ends the link it finds before its first non-ASCII character, as `BodyText`
+does for a plain body, then applies league's trailing rules once more. A URL made of ASCII alone is
+linked exactly as league links it; after a cut, the rest of the line is read again as ordinary text.
+
+The cut may leave a shorter host (`https://example.com東京.jp/` links `https://example.com`) or drop
+a port with no path after it. Three endings are refused instead, since each would link something the
+member did not write: inside the userinfo, at the end of a host label followed by more labels, and
+before a port with a path, query or fragment after it. A refused URL leaves its authority as text,
+and what follows it is read again.
 
 ### Authoring: the input method
 
