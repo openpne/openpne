@@ -49,4 +49,10 @@ class GroupTopicComment extends Model
     {
         return PostAttachments::pictures($this->images());
     }
+
+    /** @return HasMany<GroupTopicCommentImage, $this> */
+    public function nonPictures(): HasMany
+    {
+        return PostAttachments::nonPictures($this->images());
+    }
 }

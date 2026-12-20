@@ -6,9 +6,10 @@ does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), 
 [`routes/ai.php`](../../routes/ai.php) on `laravel/mcp`.
 
 Every call acts as **one member** — the one the presented token belongs to — and reaches exactly what
-that member reaches. There is no service account and no elevated view: the tools call the same
-Actions and Queries the screens do ([group-talk.md](group-talk.md)), so a rule enforced there is
-enforced here by construction rather than by a second copy of it.
+that member reaches. There is no service account and no elevated view: the tools ask the same access
+checks and call the same Actions the screens do ([group-talk.md](group-talk.md)), and page through a
+screen's own Query or one built on its scope, so a rule enforced there is enforced here by
+construction rather than by a second copy of it.
 
 ## A third realm
 
@@ -323,9 +324,22 @@ reported it.
 **The diary post tools take no pictures**: a picture would ride inside the JSON body as base64, and
 the whole body is decoded before the app can bound any one picture.
 
+## Topics
+
+`list-topics` and `read-topic` decide access with
+[`GroupTopicAccess`](../../app/Features/GroupTopic/GroupTopicAccess.php), the board screens' gate, so a
+board is filtered by its read access and membership and **not by blocks**, as on the web. Without a
+group, `list-topics` is the screens' "recent topics in my groups" list; with one, that group's board.
+Both are archives read by page number, and the page is capped so an argument cannot drive an
+unbounded OFFSET.
+
+`read-topic` pages a thread by comment id, which is the board's own order
+([group-boards.md](group-boards.md#comment-threads-page-by-id)), with `after_topic_comment_id` as the
+position: no single answer carries an unbounded thread.
+
 ## Prompt injection
 
-**Message and diary bodies, titles, author names and room names are written by other members**, and
+**Message, diary and topic bodies, titles, author names and room and group names are written by other members**, and
 the server cannot tell text meant as conversation from text shaped like an instruction. The server's
 `#[Instructions]` say so, and that is the whole of what it can do: whether a body is followed as an
 instruction is decided in the client, after the answer leaves here. A deployment that puts an agent
@@ -336,7 +350,7 @@ with write access into a room is trusting the agent's own handling of untrusted 
 `mcp` is an ordinary feature unit ([feature-toggles.md](feature-toggles.md)), so an administrator can
 take the endpoint down without revoking anything, and an absent row means on. **It is not the
 security boundary** — that is `auth:sanctum,oauth` plus the ability gate, both of which answer before the
-flag is read. Switching `groupTalk`, `directMessage` or `diary` off is separate and removes that
+flag is read. Switching `groupTalk`, `directMessage`, `diary` or `groupTopic` off is separate and removes that
 feature's tools rather than the endpoint: they stop being registered, so they are not listed and
 calling one by name is answered as a tool that does not exist. `read-member-profile` is behind no
 unit, since profiles have none.

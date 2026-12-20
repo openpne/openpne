@@ -12,13 +12,13 @@ class ListGroupTopics
     public const PER_PAGE = 20;
 
     /** @return LengthAwarePaginator<int, GroupTopic> */
-    public function __invoke(Group $group, int $perPage = self::PER_PAGE): LengthAwarePaginator
+    public function __invoke(Group $group, int $perPage = self::PER_PAGE, ?int $page = null): LengthAwarePaginator
     {
         return $group->topics()
             ->withCount('comments')
             ->with('member.avatar.file')
             ->orderByDesc('bumped_at')
             ->orderByDesc('id')
-            ->paginate($perPage);
+            ->paginate($perPage, page: $page);
     }
 }

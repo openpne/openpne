@@ -29,6 +29,8 @@ abstract class McpTestCase extends TestCase
         $this->setSnsSetting(SnsSettingKey::FeatureMcpEnabled, true);
         $this->setSnsSetting(SnsSettingKey::FeatureGroupTalkEnabled, true);
         $this->setSnsSetting(SnsSettingKey::FeatureDiaryEnabled, true);
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupEnabled, true);
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupTopicEnabled, true);
     }
 
     protected function group(TopicReadAccess $read = TopicReadAccess::Everyone): Group

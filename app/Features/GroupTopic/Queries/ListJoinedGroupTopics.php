@@ -16,7 +16,7 @@ class ListJoinedGroupTopics
     public const PER_PAGE = 50;
 
     /** @return LengthAwarePaginator<int, GroupTopic> */
-    public function __invoke(Member $viewer, int $perPage = self::PER_PAGE): LengthAwarePaginator
+    public function __invoke(Member $viewer, int $perPage = self::PER_PAGE, ?int $page = null): LengthAwarePaginator
     {
         // The ids first and the counts after: MySQL evaluates a projected subquery for every
         // candidate row before the sort cuts to the page (docs/internals/ordering.md, "Counts after the cut").
@@ -27,7 +27,7 @@ class ListJoinedGroupTopics
                 ->select('group_id'))
             ->orderByDesc('bumped_at')
             ->orderByDesc('id')
-            ->paginate($perPage);
+            ->paginate($perPage, page: $page);
         if ($page->isEmpty()) {
             return $page;
         }
