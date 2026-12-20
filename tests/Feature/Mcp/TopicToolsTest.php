@@ -216,7 +216,8 @@ class TopicToolsTest extends McpTestCase
         $group = $this->group();
         $topic = $this->topic($group, attributes: ['body' => '**bold** text', 'format' => BodyFormat::Markdown]);
         GroupTopicImage::factory()->create(['post_id' => $topic->getKey(), 'file_id' => File::factory()->create(['type' => 'image/png'])->getKey(), 'number' => 1]);
-        GroupTopicImage::factory()->create(['post_id' => $topic->getKey(), 'file_id' => File::factory()->create(['type' => 'application/pdf'])->getKey(), 'number' => 2]);
+        GroupTopicImage::factory()->create(['post_id' => $topic->getKey(), 'file_id' => File::factory()->create(['type' => 'image/jpeg'])->getKey(), 'number' => 2]);
+        GroupTopicImage::factory()->create(['post_id' => $topic->getKey(), 'file_id' => File::factory()->create(['type' => 'application/pdf'])->getKey(), 'number' => 3]);
         // Numbers against id order (docs/internals/group-boards.md, "Comment threads page by id").
         $first = $this->comment($topic, attributes: ['number' => 2, 'body' => 'first']);
         $second = $this->comment($topic, attributes: ['number' => 1, 'body' => 'second']);
@@ -237,7 +238,7 @@ class TopicToolsTest extends McpTestCase
                 ->where('topic.authorName', null)
                 ->where('topic.authorIsAi', null)
                 ->where('topic.commentCount', 3)
-                ->where('topic.imageCount', 1)
+                ->where('topic.imageCount', 2)
                 ->where('topic.fileCount', 1)
                 ->has('topic.comments', 3)
                 ->where('topic.comments.0.id', $first->getKey())

@@ -246,7 +246,7 @@ Text, plus picture bytes when a call asks for them. The MCP serializers
 ([`McpTalkSerializer`](../../app/Features/GroupTalk/Serializers/McpTalkSerializer.php) and its
 direct-message, diary and topic siblings) report attachments as counts, so a reader knows a message is not
 only what it says. No tool fetches a file's bytes; a picture's are fetched by naming the talk message
-or diary entry that holds it (a direct message's or a topic's pictures are counted only), through
+or diary entry that holds it (a direct message's, a topic's or its comments' pictures are counted only), through
 [`ImageCache`](../../app/Files/ImageCache.php), the generator the web routes already use, at a
 geometry from `ImageTransform::fromGeometry()`, so the size
 whitelist that stops a URL driving arbitrary thumbnail generation
