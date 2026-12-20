@@ -11,10 +11,6 @@ use App\Support\BodyRenderer;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
-/**
- * What the MCP topic tools put on the wire (docs/internals/mcp.md, "Topics"), apart from
- * {@see GroupTopicSerializer} for the reason McpDiarySerializer is apart from its screen sibling.
- */
 class McpGroupTopicSerializer
 {
     /** The highest page list-topics serves; a deeper OFFSET is refused rather than scanned. */
@@ -55,14 +51,16 @@ class McpGroupTopicSerializer
      */
     public static function detail(GroupTopic $topic, Collection $comments, bool $hasMoreComments, ?int $after): array
     {
+        $topic->loadCount(['comments', 'pictures', 'nonPictures']);
+
         return [
             'topicId' => (int) $topic->getKey(),
             ...self::group($topic),
             'title' => $topic->name,
             'body' => BodyRenderer::plainText($topic->body, $topic->format),
-            'commentCount' => (int) ($topic->comments_count ?? $topic->loadCount('comments')->comments_count),
-            'imageCount' => (int) $topic->loadCount('pictures')->pictures_count,
-            'fileCount' => (int) $topic->loadCount('nonPictures')->non_pictures_count,
+            'commentCount' => (int) $topic->comments_count,
+            'imageCount' => (int) $topic->pictures_count,
+            'fileCount' => (int) $topic->non_pictures_count,
             ...self::author($topic->member),
             ...self::times($topic),
             'comments' => $comments->map([self::class, 'comment'])->values()->all(),

@@ -6,6 +6,7 @@ namespace Tests\Feature\Mcp;
 
 use App\Features\GroupTopic\Queries\ListGroupTopics;
 use App\Features\GroupTopic\Queries\ListJoinedGroupTopics;
+use App\Features\GroupTopic\Serializers\McpGroupTopicSerializer;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Mcp\McpAbilities;
 use App\Mcp\Servers\OpenPneServer;
@@ -20,6 +21,7 @@ use App\Models\GroupTopicImage;
 use App\Models\Member;
 use App\Support\BodyFormat;
 use App\Support\SnsSettingKey;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 
@@ -98,7 +100,7 @@ class TopicToolsTest extends McpTestCase
                 ->etc());
     }
 
-    /** The screens' Queries resolve the page from the HTTP request, which on /mcp never carries one. */
+    /** The screens' Queries resolve the page from the HTTP request, which on /mcp is not where the argument is. */
     public function test_the_page_argument_reaches_both_lists(): void
     {
         $group = $this->group();
@@ -131,6 +133,27 @@ class TopicToolsTest extends McpTestCase
         $this->assertSame([], $topics(['page' => 3]));
     }
 
+    public function test_an_omitted_page_is_the_first_whatever_the_http_request_carries(): void
+    {
+        $group = $this->group();
+        $viewer = $this->memberOf($group);
+        foreach (range(1, ListJoinedGroupTopics::PER_PAGE + 1) as $i) {
+            $this->topic($group, attributes: ['bumped_at' => now()->subMinutes($i)]);
+        }
+        $token = $this->token($viewer, [McpAbilities::READ]);
+
+        foreach ([[], ['group_id' => $group->getKey()], ['page' => null], ['group_id' => $group->getKey(), 'page' => null]] as $arguments) {
+            $this->postJson('/mcp?page=2', [
+                'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call',
+                'params' => ['name' => 'list-topics', 'arguments' => $arguments],
+            ], ['Authorization' => 'Bearer '.$token])
+                ->assertOk()
+                ->assertJsonPath('result.structuredContent.page', 1)
+                ->assertJsonPath('result.structuredContent.hasMore', true);
+            $this->freshRequestState();
+        }
+    }
+
     public function test_the_page_is_capped(): void
     {
         Sanctum::actingAs(Member::factory()->create(), [McpAbilities::READ]);
@@ -138,6 +161,16 @@ class TopicToolsTest extends McpTestCase
         OpenPneServer::tool(ListTopicsTool::class, ['page' => 1001])->assertHasErrors(['page']);
         OpenPneServer::tool(ListTopicsTool::class, ['page' => 0])->assertHasErrors(['page']);
         OpenPneServer::tool(ListTopicsTool::class, ['page' => 1000])->assertOk();
+    }
+
+    public function test_the_last_page_served_does_not_offer_another(): void
+    {
+        $page = fn (int $number) => McpGroupTopicSerializer::topics(
+            new LengthAwarePaginator([], 100_000, 50, $number),
+        )['hasMore'];
+
+        $this->assertTrue($page(McpGroupTopicSerializer::MAX_PAGE - 1));
+        $this->assertFalse($page(McpGroupTopicSerializer::MAX_PAGE));
     }
 
     public function test_the_board_and_the_topic_follow_the_read_access_of_the_screens(): void
@@ -158,10 +191,10 @@ class TopicToolsTest extends McpTestCase
         OpenPneServer::tool(ReadTopicTool::class, ['topic_id' => $joinedTopic->getKey()])->assertOk();
 
         // Not a member of a members-only board, and nothing there at all, read the same.
-        OpenPneServer::tool(ListTopicsTool::class, ['group_id' => $closed->getKey()])->assertHasErrors(['No such group, topic']);
-        OpenPneServer::tool(ReadTopicTool::class, ['topic_id' => $closedTopic->getKey()])->assertHasErrors(['No such group, topic']);
-        OpenPneServer::tool(ListTopicsTool::class, ['group_id' => 999999])->assertHasErrors(['No such group, topic']);
-        OpenPneServer::tool(ReadTopicTool::class, ['topic_id' => 999999])->assertHasErrors(['No such group, topic']);
+        OpenPneServer::tool(ListTopicsTool::class, ['group_id' => $closed->getKey()])->assertHasErrors(['No such group or topic']);
+        OpenPneServer::tool(ReadTopicTool::class, ['topic_id' => $closedTopic->getKey()])->assertHasErrors(['No such group or topic']);
+        OpenPneServer::tool(ListTopicsTool::class, ['group_id' => 999999])->assertHasErrors(['No such group or topic']);
+        OpenPneServer::tool(ReadTopicTool::class, ['topic_id' => 999999])->assertHasErrors(['No such group or topic']);
     }
 
     /** The board screens apply no block filter (OpenPNE 3 neither), so a blocked reader still reads. */
@@ -184,11 +217,14 @@ class TopicToolsTest extends McpTestCase
         $topic = $this->topic($group, attributes: ['body' => '**bold** text', 'format' => BodyFormat::Markdown]);
         GroupTopicImage::factory()->create(['post_id' => $topic->getKey(), 'file_id' => File::factory()->create(['type' => 'image/png'])->getKey(), 'number' => 1]);
         GroupTopicImage::factory()->create(['post_id' => $topic->getKey(), 'file_id' => File::factory()->create(['type' => 'application/pdf'])->getKey(), 'number' => 2]);
-        $first = $this->comment($topic, attributes: ['number' => 1, 'body' => 'first']);
-        $second = $this->comment($topic, attributes: ['number' => 2, 'body' => 'second']);
+        // Numbers against id order (docs/internals/group-boards.md, "Comment threads page by id").
+        $first = $this->comment($topic, attributes: ['number' => 2, 'body' => 'first']);
+        $second = $this->comment($topic, attributes: ['number' => 1, 'body' => 'second']);
         GroupTopicCommentImage::factory()->create(['post_id' => $second->getKey(), 'file_id' => File::factory()->create(['type' => 'image/jpeg'])->getKey()]);
         $withdrawn = $this->comment($topic, attributes: ['number' => 3]);
         $withdrawn->member->delete();
+        $topic->member->delete();
+        $this->comment($this->topic($this->group(TopicReadAccess::MembersOnly)), attributes: ['body' => 'elsewhere']);
 
         Sanctum::actingAs(Member::factory()->create(), [McpAbilities::READ]);
 
@@ -197,10 +233,15 @@ class TopicToolsTest extends McpTestCase
             ->assertStructuredContent(fn ($json) => $json
                 ->where('topic.topicId', $topic->getKey())
                 ->where('topic.body', 'bold text')
+                ->where('topic.authorId', null)
+                ->where('topic.authorName', null)
+                ->where('topic.authorIsAi', null)
                 ->where('topic.commentCount', 3)
                 ->where('topic.imageCount', 1)
                 ->where('topic.fileCount', 1)
+                ->has('topic.comments', 3)
                 ->where('topic.comments.0.id', $first->getKey())
+                ->where('topic.comments.0.number', 2)
                 ->where('topic.comments.0.body', 'first')
                 ->where('topic.comments.1.id', $second->getKey())
                 ->where('topic.comments.1.imageCount', 1)
@@ -262,13 +303,19 @@ class TopicToolsTest extends McpTestCase
     {
         $topic = $this->topic($this->group());
         $token = $this->token(Member::factory()->create(), [McpAbilities::READ]);
-        $this->setSnsSetting(SnsSettingKey::FeatureGroupTopicEnabled, false);
-
-        $this->postJson('/mcp', [
+        $call = fn () => $this->postJson('/mcp', [
             'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call',
             'params' => ['name' => 'read-topic', 'arguments' => ['topic_id' => $topic->getKey()]],
-        ], ['Authorization' => 'Bearer '.$token])
-            ->assertJsonMissingPath('result.structuredContent')
+        ], ['Authorization' => 'Bearer '.$token]);
+
+        $call()->assertOk()->assertJsonPath('result.structuredContent.topic.title', $topic->name);
+        $this->freshRequestState();
+
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupTopicEnabled, false);
+        $call()
+            ->assertStatus(400)
+            ->assertJsonPath('error.message', 'Tool [read-topic] not found.')
+            ->assertJsonMissingPath('result')
             ->assertDontSee($topic->name);
     }
 }

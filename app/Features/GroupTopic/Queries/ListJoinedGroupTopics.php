@@ -20,7 +20,7 @@ class ListJoinedGroupTopics
     {
         // The ids first and the counts after: MySQL evaluates a projected subquery for every
         // candidate row before the sort cuts to the page (docs/internals/ordering.md, "Counts after the cut").
-        $page = GroupTopic::query()
+        $ids = GroupTopic::query()
             ->select('id')
             ->whereIn('group_id', GroupMember::query()
                 ->where('member_id', $viewer->getKey())
@@ -28,12 +28,12 @@ class ListJoinedGroupTopics
             ->orderByDesc('bumped_at')
             ->orderByDesc('id')
             ->paginate($perPage, page: $page);
-        if ($page->isEmpty()) {
-            return $page;
+        if ($ids->isEmpty()) {
+            return $ids;
         }
 
-        return $page->setCollection(GroupTopic::query()
-            ->whereIn('id', $page->getCollection()->modelKeys())
+        return $ids->setCollection(GroupTopic::query()
+            ->whereIn('id', $ids->getCollection()->modelKeys())
             ->withCount('comments')
             ->with('group')
             ->orderByDesc('bumped_at')

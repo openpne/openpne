@@ -32,7 +32,8 @@ class ListTopicsTool extends GroupTopicTool
             'page' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:'.McpGroupTopicSerializer::MAX_PAGE],
         ]);
         $member = $this->member($request);
-        $page = isset($validated['page']) ? (int) $validated['page'] : null;
+        // Resolved here: a null page sends paginate() to the HTTP request's own page input.
+        $page = (int) ($validated['page'] ?? 1);
 
         if (isset($validated['group_id'])) {
             $group = Group::query()->find((int) $validated['group_id']);
