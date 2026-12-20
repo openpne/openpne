@@ -339,6 +339,33 @@ another at a page edge.
 ([group-boards.md](group-boards.md#comment-threads-page-by-id)), with `after_topic_comment_id` as the
 position: no single answer carries an unbounded thread.
 
+## New comments
+
+`list-diary-comments` and `list-topic-comments` page comments by id past a position the caller hands
+back, across every entry or board in a feed tier: diaries through `DiaryVisibilityScope::applyFeed`,
+the tier of `list-diaries`, so the caller's own friends-only and private entries are not in it; boards
+through [`BoardReadScope`](../../app/Features/Group/BoardReadScope.php), the query form of
+`canViewBoard`. Ids, not times: a comment is never edited, and two comments can share a second.
+
+**The wait is a stop, not a filter.** A comment's `created_at` is stamped in PHP and its id assigned
+at insert, inside a transaction that may also process and store its pictures
+([`PostImages`](../../app/Files/PostImages.php)), so a lower id can commit after a higher one was
+read past. [`SettledFeed`](../../app/Support/Stream/SettledFeed.php) ends each page before the first
+visible comment younger than `SETTLE_SECONDS`, which also holds back every id above it, instead of
+leaving that comment out. The seconds are a margin over measured save times, not a bound: a commit
+slower than the wait, or a stamp from a server whose clock lags, can still be stepped over, and a
+clock set back (the end of daylight saving in the site timezone, [runtime.md](runtime.md#site-timezone))
+stalls the feed instead. The cut-off is compared in PHP, as `created_at` is the site's wall clock.
+
+**Only visible comments decide a page.** Visibility is applied in SQL before the limit, and an id past
+the newest is an empty answer rather than a refusal, so no answer differs by a comment the caller
+cannot read. A comment that becomes readable after the walk passed it (a board joined, an entry
+opened up) is not sent, nor is one outside an earlier scope after `group_id` changes. `read-diary`
+orders comments by `number`, so its last id is no position here.
+
+`read-topic` needs no wait: a comment locks its topic's row before it is inserted, so within one
+thread ids commit in order.
+
 ## Prompt injection
 
 **Message, diary and topic bodies, titles, author names and room and group names are written by other members**, and

@@ -3,17 +3,14 @@
 namespace App\Features\GroupTopic\Queries;
 
 use App\Features\Diary\Queries\SearchDiaries;
-use App\Features\GroupTopic\TopicReadAccess;
-use App\Models\Group;
+use App\Features\Group\BoardReadScope;
 use App\Models\GroupEvent;
-use App\Models\GroupMember;
 use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Support\Database\SearchCollation;
 use App\Support\SearchInputRejected;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
-/** Must admit exactly the boards GroupTopicAccess::canViewBoard admits. */
 class SearchGroupBoards
 {
     public const PER_PAGE = 20;
@@ -30,9 +27,7 @@ class SearchGroupBoards
 
         $query = $model::query()
             ->select('id')
-            ->where(fn ($q) => $q
-                ->whereIn('group_id', Group::query()->where('topic_read_access', TopicReadAccess::Everyone)->select('id'))
-                ->orWhereIn('group_id', GroupMember::query()->where('member_id', $viewer->getKey())->select('group_id')))
+            ->tap(fn ($q) => BoardReadScope::apply($q, $viewer))
             ->when($groupId !== null, fn ($q) => $q->where('group_id', $groupId));
 
         foreach ($terms as $term) {
