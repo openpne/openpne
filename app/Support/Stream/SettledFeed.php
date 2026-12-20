@@ -8,17 +8,14 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
-/**
- * Pages rows past an id, oldest first, stopping before the first visible row younger than
- * SETTLE_SECONDS (docs/internals/mcp.md, "New comments").
- */
+/** See docs/internals/mcp.md, "New comments". */
 final class SettledFeed
 {
     public const SIZE = 50;
 
     public const SETTLE_SECONDS = 15;
 
-    /** Longer than MySQL's default lock wait (50 s), the longest a save is expected to wait for its id. */
+    /** A margin for a save's wait between its stamp and its id, not a bound (docs/internals/mcp.md, "New comments"). */
     public const LOOKBACK_SECONDS = 60;
 
     /**

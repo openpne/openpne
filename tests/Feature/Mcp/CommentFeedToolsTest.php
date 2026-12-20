@@ -135,7 +135,7 @@ class CommentFeedToolsTest extends McpTestCase
     {
         $diary = $this->diary();
         $before = $this->onDiary($diary);
-        // A lower id stamped later than the id above it: the stamp/commit order a slow save produces.
+        // A lower id stamped later than the id above it, both committed: the page stops rather than filters.
         $young = $this->onDiary($diary, now()->subSeconds(SettledFeed::SETTLE_SECONDS - 5));
         $this->onDiary($diary, $this->settled());
 

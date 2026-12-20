@@ -283,8 +283,9 @@ then, report null.
 
 The diary tools call the same [`ShowDiary`](../../app/Features/Diary/Queries/ShowDiary.php) and
 [`ListRecentDiaries`](../../app/Features/Diary/Queries/ListRecentDiaries.php) the screens do, or build
-on the feed's scope ([New comments](#new-comments)), so the audience rules hold here by construction. An entry that is not there, one the caller may not read,
-and an author blocking them all answer the same single refusal.
+on the feed's scope ([New comments](#new-comments)), so the audience rules hold here by construction.
+An entry that is not there, one the caller may not read, and an author blocking them all answer the
+same single refusal.
 
 **The feed is the site's; the row gate is the caller's.** `list-diaries` is the "recently posted"
 feed, whose tier is the membership at large — so a friends-only or private entry is not in it, *not
@@ -359,9 +360,10 @@ stalls the feed instead, apart from the wait's own seconds right after the chang
 compared with `created_at` as stored wall-clock text, read from PHP's clock rather than the database's.
 Without a position, the first unsettled comment is sought only above the newest visible comment
 stamped `LOOKBACK_SECONDS` before the cut-off, as there is no `created_at` index to find it across the
-table; that walk back stops where the walk for the page itself would, unless the newest comments are
-all that young. A save still waiting for its id below a comment that waited longer than that for its
-own can be passed over there too.
+table; that walk goes no deeper than the page's own unless the newest visible comments are all that
+young. A young comment committed below one that waited longer than that for its id can be passed over
+there too. A comment stamped in the future stops every walk below it until its time; a call without a
+position steps past it.
 
 **Only visible comments decide a page.** Visibility is applied in SQL before the limit, and an id past
 the newest is an empty answer rather than a refusal, so no answer differs by a comment the caller
