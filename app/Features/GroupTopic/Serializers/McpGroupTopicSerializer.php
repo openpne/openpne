@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Features\GroupTopic\Serializers;
+
+use App\Models\GroupTopic;
+use App\Models\GroupTopicComment;
+use App\Models\Member;
+use App\Support\BodyRenderer;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
+
+class McpGroupTopicSerializer
+{
+    /** The highest page list-topics serves; a deeper OFFSET is refused rather than scanned. */
+    public const MAX_PAGE = 1000;
+
+    /**
+     * Callers load `group`, `member` and `comments_count` on every row.
+     *
+     * @param  LengthAwarePaginator<int, GroupTopic>  $page
+     * @return array{topics: list<array<string, mixed>>, page: int, hasMore: bool}
+     */
+    public static function topics(LengthAwarePaginator $page): array
+    {
+        return [
+            'topics' => $page->getCollection()->map([self::class, 'summary'])->values()->all(),
+            'page' => $page->currentPage(),
+            'hasMore' => $page->hasMorePages() && $page->currentPage() < self::MAX_PAGE,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function summary(GroupTopic $topic): array
+    {
+        return [
+            'topicId' => (int) $topic->getKey(),
+            ...self::group($topic),
+            'title' => $topic->name,
+            'excerpt' => BodyRenderer::excerpt($topic->body, $topic->format),
+            'commentCount' => (int) $topic->comments_count,
+            ...self::author($topic->member),
+            ...self::times($topic),
+        ];
+    }
+
+    /**
+     * @param  Collection<int, GroupTopicComment>  $comments  ascending by id, at most one page
+     * @return array<string, mixed>
+     */
+    public static function detail(GroupTopic $topic, Collection $comments, bool $hasMoreComments, ?int $after): array
+    {
+        $topic->loadCount(['comments', 'pictures', 'nonPictures']);
+
+        return [
+            'topicId' => (int) $topic->getKey(),
+            ...self::group($topic),
+            'title' => $topic->name,
+            'body' => BodyRenderer::plainText($topic->body, $topic->format),
+            'commentCount' => (int) $topic->comments_count,
+            'imageCount' => (int) $topic->pictures_count,
+            'fileCount' => (int) $topic->non_pictures_count,
+            ...self::author($topic->member),
+            ...self::times($topic),
+            'comments' => $comments->map([self::class, 'comment'])->values()->all(),
+            'hasMoreComments' => $hasMoreComments,
+            // Unchanged when nothing came back, so the caller can hand it straight back.
+            'lastTopicCommentId' => $comments->isEmpty() ? $after : (int) $comments->last()->getKey(),
+        ];
+    }
+
+    /** @return array{id: int, number: int, body: string, imageCount: int, fileCount: int, authorId: int|null, authorName: string|null, authorIsAi: bool|null, createdAt: string} */
+    public static function comment(GroupTopicComment $comment): array
+    {
+        return [
+            'id' => (int) $comment->getKey(),
+            'number' => (int) $comment->number,
+            'body' => $comment->body,
+            'imageCount' => (int) $comment->pictures_count,
+            'fileCount' => (int) $comment->non_pictures_count,
+            ...self::author($comment->member),
+            'createdAt' => $comment->created_at->toIso8601String(),
+        ];
+    }
+
+    /** @return array{groupId: int, groupName: string} */
+    private static function group(GroupTopic $topic): array
+    {
+        return ['groupId' => (int) $topic->group_id, 'groupName' => $topic->group->name];
+    }
+
+    /**
+     * All three are null for a withdrawn author: the FK sets member_id null and there is no account
+     * left to be an AI one.
+     *
+     * @return array{authorId: int|null, authorName: string|null, authorIsAi: bool|null}
+     */
+    private static function author(?Member $author): array
+    {
+        return [
+            'authorId' => $author?->getKey(),
+            'authorName' => $author?->name,
+            'authorIsAi' => $author?->isAiAccount(),
+        ];
+    }
+
+    /** @return array{createdAt: string, bumpedAt: string, editedAt: string|null} */
+    private static function times(GroupTopic $topic): array
+    {
+        return [
+            'createdAt' => $topic->created_at->toIso8601String(),
+            'bumpedAt' => $topic->bumped_at->toIso8601String(),
+            'editedAt' => $topic->edited_at?->toIso8601String(),
+        ];
+    }
+}
