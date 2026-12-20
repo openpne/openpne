@@ -46,9 +46,8 @@ final class SettledFeed
             return ['rows' => $kept->take(self::SIZE)->values(), 'hasMore' => $kept->count() > self::SIZE];
         }
 
-        // No position yet: the newest rows below the first unsettled one, found within the lookback
-        // rather than across the table, in one statement so all three reads share a snapshot.
-        $lookback = $visible->getModel()->newQuery()->toBase()
+        // One statement, so the lookback, the first unsettled id and the page share a snapshot.
+        $lookback = (clone $visible)->toBase()
             ->select($key)->where('created_at', '<=', $visible->getModel()->fromDateTime(now()->subSeconds(self::SETTLE_SECONDS + self::LOOKBACK_SECONDS)))
             ->orderByDesc($key)->limit(1);
         $firstUnsettled = (clone $visible)->toBase()

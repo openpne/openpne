@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Mcp;
 
+use App\Features\GroupTopic\Queries\TopicCommentFeed;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Mcp\McpAbilities;
 use App\Mcp\Servers\OpenPneServer;
@@ -242,6 +243,21 @@ class CommentFeedToolsTest extends McpTestCase
         $this->assertLessThan($young->getKey(), $content['lastDiaryCommentId']);
     }
 
+    /** An old-stamped hidden row above an unsettled readable one, as a long wait for an id or a clock set back leaves. */
+    public function test_a_hidden_comment_does_not_move_where_the_start_stops(): void
+    {
+        $readable = $this->diary();
+        $hidden = $this->diary(Visibility::Private);
+        $young = $this->onDiary($readable, now());
+        $this->assertSame([], $this->ids(ListDiaryCommentsTool::class));
+
+        $this->onDiary($hidden, $this->settled(SettledFeed::LOOKBACK_SECONDS * 2));
+
+        $this->assertSame([], $this->ids(ListDiaryCommentsTool::class));
+        $this->travel(SettledFeed::SETTLE_SECONDS + 1)->seconds();
+        $this->assertSame([$young->getKey()], $this->ids(ListDiaryCommentsTool::class));
+    }
+
     public function test_a_position_past_the_newest_is_an_empty_page(): void
     {
         $comment = $this->onDiary($this->diary());
@@ -286,6 +302,16 @@ class CommentFeedToolsTest extends McpTestCase
         $this->assertSame([$b->getKey()], $this->ids(ListTopicCommentsTool::class, ['group_id' => $joined->getKey()]));
         OpenPneServer::tool(ListTopicCommentsTool::class, ['group_id' => $closed->getKey()])->assertHasErrors(['No such group or topic']);
         OpenPneServer::tool(ListTopicCommentsTool::class, ['group_id' => 999999])->assertHasErrors(['No such group or topic']);
+    }
+
+    public function test_a_given_group_narrows_the_readable_boards_rather_than_replacing_them(): void
+    {
+        $closed = $this->group(TopicReadAccess::MembersOnly);
+        $this->onTopic($this->topicIn($closed));
+
+        $page = app(TopicCommentFeed::class)($this->viewer, $closed, 0);
+
+        $this->assertTrue($page['rows']->isEmpty());
     }
 
     public function test_switching_a_feature_off_takes_its_feed_away(): void

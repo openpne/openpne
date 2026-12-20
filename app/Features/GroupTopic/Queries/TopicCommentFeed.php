@@ -13,8 +13,7 @@ use Illuminate\Support\Collection;
 
 class TopicCommentFeed
 {
-    /** @return array{rows: Collection<int, GroupTopicComment>, hasMore: bool}
-     */
+    /** @return array{rows: Collection<int, GroupTopicComment>, hasMore: bool} */
     public function __invoke(Member $viewer, ?Group $group, ?int $after): array
     {
         return SettledFeed::page(
