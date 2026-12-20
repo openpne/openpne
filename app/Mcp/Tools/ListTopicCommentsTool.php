@@ -54,7 +54,7 @@ class ListTopicCommentsTool extends GroupTopicTool
             'group_id' => $schema->integer()->min(1)
                 ->description('One board to follow, as list-topics reports it in groupId; omit for every board you may read.'),
             'after_topic_comment_id' => $schema->integer()->min(0)
-                ->description('The lastTopicCommentId of your previous call with the same group_id; omit on the first.'),
+                ->description('The lastTopicCommentId of your previous call with the same group_id; omit on the first. A comment id from read-topic is not a position here.'),
         ];
     }
 }

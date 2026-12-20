@@ -282,8 +282,8 @@ then, report null.
 ## Diaries
 
 The diary tools call the same [`ShowDiary`](../../app/Features/Diary/Queries/ShowDiary.php) and
-[`ListRecentDiaries`](../../app/Features/Diary/Queries/ListRecentDiaries.php) the screens do, so the
-audience rules hold here by construction. An entry that is not there, one the caller may not read,
+[`ListRecentDiaries`](../../app/Features/Diary/Queries/ListRecentDiaries.php) the screens do, or build
+on the feed's scope ([New comments](#new-comments)), so the audience rules hold here by construction. An entry that is not there, one the caller may not read,
 and an author blocking them all answer the same single refusal.
 
 **The feed is the site's; the row gate is the caller's.** `list-diaries` is the "recently posted"
@@ -345,7 +345,7 @@ position: no single answer carries an unbounded thread.
 back, across every entry or board in a feed tier: diaries through `DiaryVisibilityScope::applyFeed`,
 the tier of `list-diaries`, so the caller's own friends-only and private entries are not in it; boards
 through [`BoardReadScope`](../../app/Features/Group/BoardReadScope.php), the query form of
-`canViewBoard`. Ids, not times: a comment is never edited, and two comments can share a second.
+`canViewBoard`. Ids, not times: two comments can share a second.
 
 **The wait is a stop, not a filter.** A comment's `created_at` is stamped in PHP and its id assigned
 at insert, inside a transaction that may also process and store its pictures
@@ -355,7 +355,12 @@ visible comment younger than `SETTLE_SECONDS`, which also holds back every id ab
 leaving that comment out. The seconds are a margin over measured save times, not a bound: a commit
 slower than the wait, or a stamp from a server whose clock lags, can still be stepped over, and a
 clock set back (the end of daylight saving in the site timezone, [runtime.md](runtime.md#site-timezone))
-stalls the feed instead. The cut-off is compared in PHP, as `created_at` is the site's wall clock.
+stalls the feed instead, apart from the wait's own seconds right after the change, for the cut-off is
+compared with `created_at` as stored wall-clock text, read from PHP's clock rather than the database's.
+Without a position, the first unsettled comment is sought only above the newest row stamped
+`LOOKBACK_SECONDS` before the cut-off, which keeps the read to the last minute of rows rather than the
+table (there is no `created_at` index): a save that waited longer than that for its id can be passed
+over there too.
 
 **Only visible comments decide a page.** Visibility is applied in SQL before the limit, and an id past
 the newest is an empty answer rather than a refusal, so no answer differs by a comment the caller

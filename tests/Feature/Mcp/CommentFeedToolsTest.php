@@ -102,7 +102,6 @@ class CommentFeedToolsTest extends McpTestCase
                 ->where('lastDiaryCommentId', $third->getKey())
                 ->etc());
 
-        // Nothing new: an empty page that hands the position back.
         OpenPneServer::tool(ListDiaryCommentsTool::class, ['after_diary_comment_id' => $third->getKey()])
             ->assertOk()
             ->assertStructuredContent(fn ($json) => $json
@@ -149,14 +148,39 @@ class CommentFeedToolsTest extends McpTestCase
         $this->assertSame($young->getKey(), $this->ids(ListDiaryCommentsTool::class, ['after_diary_comment_id' => $before->getKey()])[0]);
     }
 
+    /** More hidden rows than one page reads, so filtering after the limit would lose the last readable one. */
     public function test_a_comment_the_viewer_cannot_read_does_not_stop_a_page(): void
     {
         $readable = $this->diary();
         $before = $this->onDiary($readable);
-        $this->onDiary($this->diary(Visibility::Private), now());
+        $hidden = $this->diary(Visibility::Private);
+        $this->onDiary($hidden, now());
+        DiaryComment::factory()->count(SettledFeed::SIZE + 1)->create(['diary_id' => $hidden->getKey(), 'created_at' => $this->settled()]);
         $after = $this->onDiary($readable);
 
         $this->assertSame([$before->getKey(), $after->getKey()], $this->ids(ListDiaryCommentsTool::class, ['after_diary_comment_id' => 0]));
+        $this->assertSame([$before->getKey(), $after->getKey()], $this->ids(ListDiaryCommentsTool::class));
+    }
+
+    /** PHP reads a repeated wall-clock hour at its earlier offset, so instants would make a fresh comment look an hour old. */
+    public function test_a_clock_set_back_holds_comments_back_rather_than_releasing_them(): void
+    {
+        $zone = date_default_timezone_get();
+        date_default_timezone_set('America/New_York');
+        try {
+            $this->travelTo(Carbon::parse('2026-11-01 07:00:05', 'UTC'));
+            $diary = $this->diary();
+            $before = $this->onDiary($diary);
+            $fresh = $this->onDiary($diary);
+            // Now is 02:00:05 EST, just past the repeated hour; the comment was stamped ten seconds ago, in its second pass.
+            DB::table('diary_comments')->where('id', $before->getKey())->update(['created_at' => '2026-11-01 00:30:00']);
+            DB::table('diary_comments')->where('id', $fresh->getKey())->update(['created_at' => '2026-11-01 01:59:55']);
+
+            $this->assertSame([$before->getKey()], $this->ids(ListDiaryCommentsTool::class, ['after_diary_comment_id' => 0]));
+            $this->assertSame([$before->getKey()], $this->ids(ListDiaryCommentsTool::class));
+        } finally {
+            date_default_timezone_set($zone);
+        }
     }
 
     public function test_more_is_reported_only_for_a_settled_comment_past_the_page(): void
@@ -190,6 +214,32 @@ class CommentFeedToolsTest extends McpTestCase
         $this->assertSame($comments->slice(5)->map->getKey()->values()->all(), $ids);
         $this->assertFalse($content['hasMore']);
         $this->assertSame($comments->last()->getKey(), $content['lastDiaryCommentId']);
+    }
+
+    public function test_a_burst_of_unsettled_comments_does_not_empty_the_start(): void
+    {
+        $diary = $this->diary();
+        $settled = collect(range(1, 3))->map(fn () => $this->onDiary($diary));
+        DiaryComment::factory()->count(2 * SettledFeed::SIZE + 1)->create(['diary_id' => $diary->getKey(), 'created_at' => now()]);
+
+        $this->assertSame($settled->map->getKey()->values()->all(), $this->ids(ListDiaryCommentsTool::class));
+    }
+
+    /** Older-stamped ids above an unsettled one: saves that waited for their id, short of the lookback. */
+    public function test_the_start_stays_below_an_unsettled_comment_however_many_ids_sit_above_it(): void
+    {
+        $diary = $this->diary();
+        $settled = $this->onDiary($diary, $this->settled(SettledFeed::LOOKBACK_SECONDS * 2));
+        $young = $this->onDiary($diary, now());
+        DiaryComment::factory()->count(2 * SettledFeed::SIZE + 1)->create([
+            'diary_id' => $diary->getKey(),
+            'created_at' => now()->subSeconds(SettledFeed::SETTLE_SECONDS + 10),
+        ]);
+
+        $ids = $this->ids(ListDiaryCommentsTool::class, [], $content);
+
+        $this->assertSame([$settled->getKey()], $ids);
+        $this->assertLessThan($young->getKey(), $content['lastDiaryCommentId']);
     }
 
     public function test_a_position_past_the_newest_is_an_empty_page(): void
@@ -230,6 +280,9 @@ class CommentFeedToolsTest extends McpTestCase
                 ->where('lastTopicCommentId', $b->getKey())
                 ->etc());
 
+        $this->assertSame([$b->getKey()], $this->ids(ListTopicCommentsTool::class, ['after_topic_comment_id' => $a->getKey()]));
+        $this->assertSame([], $this->ids(ListTopicCommentsTool::class, ['after_topic_comment_id' => $b->getKey()], $content));
+        $this->assertSame($b->getKey(), $content['lastTopicCommentId']);
         $this->assertSame([$b->getKey()], $this->ids(ListTopicCommentsTool::class, ['group_id' => $joined->getKey()]));
         OpenPneServer::tool(ListTopicCommentsTool::class, ['group_id' => $closed->getKey()])->assertHasErrors(['No such group or topic']);
         OpenPneServer::tool(ListTopicCommentsTool::class, ['group_id' => 999999])->assertHasErrors(['No such group or topic']);
@@ -245,5 +298,32 @@ class CommentFeedToolsTest extends McpTestCase
 
         $this->assertFalse((new ListDiaryCommentsTool)->shouldRegister());
         $this->assertFalse((new ListTopicCommentsTool)->shouldRegister());
+    }
+
+    public function test_a_switched_off_feed_cannot_be_called_by_name(): void
+    {
+        $token = $this->token($this->viewer, [McpAbilities::READ]);
+        $call = fn (string $name) => $this->postJson('/mcp', [
+            'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call',
+            'params' => ['name' => $name, 'arguments' => []],
+        ], ['Authorization' => 'Bearer '.$token]);
+        $refused = function (string $name) use ($call): void {
+            $call($name)->assertStatus(400)->assertJsonPath('error.message', "Tool [{$name}] not found.");
+            $this->freshRequestState();
+        };
+
+        foreach (['list-diary-comments', 'list-topic-comments'] as $name) {
+            $call($name)->assertOk()->assertJsonPath('result.structuredContent.hasMore', false);
+            $this->freshRequestState();
+        }
+
+        $this->setSnsSetting(SnsSettingKey::FeatureDiaryEnabled, false);
+        $refused('list-diary-comments');
+
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupEnabled, false);
+        $refused('list-topic-comments');
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupEnabled, true);
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupTopicEnabled, false);
+        $refused('list-topic-comments');
     }
 }

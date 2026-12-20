@@ -13,10 +13,7 @@ use Illuminate\Support\Collection;
 
 class TopicCommentFeed
 {
-    /**
-     * A given group narrows the readable boards rather than replacing them, so the caller need not have checked it.
-     *
-     * @return array{rows: Collection<int, GroupTopicComment>, hasMore: bool}
+    /** @return array{rows: Collection<int, GroupTopicComment>, hasMore: bool}
      */
     public function __invoke(Member $viewer, ?Group $group, ?int $after): array
     {
@@ -25,10 +22,10 @@ class TopicCommentFeed
                 ->whereHas('topic', function ($topic) use ($viewer, $group): void {
                     BoardReadScope::apply($topic, $viewer);
                     $topic->when($group !== null, fn ($topic) => $topic->where('group_id', $group->getKey()));
-                })
-                ->with(['member', 'topic.group'])
-                ->withCount(['pictures', 'nonPictures']),
+                }),
             $after,
+            with: ['member', 'topic.group'],
+            withCount: ['pictures', 'nonPictures'],
         );
     }
 }

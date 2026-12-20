@@ -10,7 +10,6 @@ use App\Models\Member;
 use App\Support\Stream\SettledFeed;
 use Illuminate\Support\Collection;
 
-/** Comments on the entries of the cross-author feed tier, across every author. */
 class DiaryCommentFeed
 {
     /** @return array{rows: Collection<int, DiaryComment>, hasMore: bool} */
@@ -18,10 +17,10 @@ class DiaryCommentFeed
     {
         return SettledFeed::page(
             DiaryComment::query()
-                ->whereHas('diary', fn ($diary) => DiaryVisibilityScope::applyFeed($diary, $viewer))
-                ->with(['member', 'diary'])
-                ->withCount(['pictures', 'nonPictures']),
+                ->whereHas('diary', fn ($diary) => DiaryVisibilityScope::applyFeed($diary, $viewer)),
             $after,
+            with: ['member', 'diary'],
+            withCount: ['pictures', 'nonPictures'],
         );
     }
 }
