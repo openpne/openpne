@@ -7,7 +7,9 @@ namespace App\Mcp\Servers;
 use App\Mcp\Tools\AddTalkReactionTool;
 use App\Mcp\Tools\ListConversationsTool;
 use App\Mcp\Tools\ListDiariesTool;
+use App\Mcp\Tools\ListDiaryCommentsTool;
 use App\Mcp\Tools\ListTalkRoomsTool;
+use App\Mcp\Tools\ListTopicCommentsTool;
 use App\Mcp\Tools\ListTopicsTool;
 use App\Mcp\Tools\MarkDirectMessagesReadTool;
 use App\Mcp\Tools\MarkTalkReadTool;
@@ -62,10 +64,12 @@ class OpenPneServer extends Server
         ListDiariesTool::class,
         ReadDiaryTool::class,
         ReadDiaryImagesTool::class,
+        ListDiaryCommentsTool::class,
         PostDiaryTool::class,
         PostDiaryCommentTool::class,
         ListTopicsTool::class,
         ReadTopicTool::class,
+        ListTopicCommentsTool::class,
         ReadMemberProfileTool::class,
     ];
 }

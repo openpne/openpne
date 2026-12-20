@@ -120,4 +120,21 @@ class McpDiarySerializer
             'authorIsAi' => $author['isAi'],
         ];
     }
+
+    /**
+     * @param  array{rows: Collection<int, DiaryComment>, hasMore: bool}  $page  rows loaded with `diary`
+     * @return array{comments: list<array<string, mixed>>, hasMore: bool, lastDiaryCommentId: int|null}
+     */
+    public static function commentFeed(array $page, ?int $after): array
+    {
+        return [
+            'comments' => $page['rows']->map(fn (DiaryComment $comment) => [
+                ...self::comment($comment),
+                'diaryId' => (int) $comment->diary_id,
+                'diaryTitle' => $comment->diary->title,
+            ])->values()->all(),
+            'hasMore' => $page['hasMore'],
+            'lastDiaryCommentId' => $page['rows']->isEmpty() ? $after : (int) $page['rows']->last()->getKey(),
+        ];
+    }
 }

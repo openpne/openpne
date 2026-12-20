@@ -114,4 +114,22 @@ class McpGroupTopicSerializer
             'editedAt' => $topic->edited_at?->toIso8601String(),
         ];
     }
+
+    /**
+     * @param  array{rows: Collection<int, GroupTopicComment>, hasMore: bool}  $page  rows loaded with `topic.group`
+     * @return array{comments: list<array<string, mixed>>, hasMore: bool, lastTopicCommentId: int|null}
+     */
+    public static function commentFeed(array $page, ?int $after): array
+    {
+        return [
+            'comments' => $page['rows']->map(fn (GroupTopicComment $comment) => [
+                ...self::comment($comment),
+                'topicId' => (int) $comment->group_topic_id,
+                'topicTitle' => $comment->topic->name,
+                ...self::group($comment->topic),
+            ])->values()->all(),
+            'hasMore' => $page['hasMore'],
+            'lastTopicCommentId' => $page['rows']->isEmpty() ? $after : (int) $page['rows']->last()->getKey(),
+        ];
+    }
 }

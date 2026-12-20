@@ -282,9 +282,10 @@ then, report null.
 ## Diaries
 
 The diary tools call the same [`ShowDiary`](../../app/Features/Diary/Queries/ShowDiary.php) and
-[`ListRecentDiaries`](../../app/Features/Diary/Queries/ListRecentDiaries.php) the screens do, so the
-audience rules hold here by construction. An entry that is not there, one the caller may not read,
-and an author blocking them all answer the same single refusal.
+[`ListRecentDiaries`](../../app/Features/Diary/Queries/ListRecentDiaries.php) the screens do, or build
+on the feed's scope ([New comments](#new-comments)), so the audience rules hold here by construction.
+An entry that is not there, one the caller may not read, and an author blocking them all answer the
+same single refusal.
 
 **The feed is the site's; the row gate is the caller's.** `list-diaries` is the "recently posted"
 feed, whose tier is the membership at large — so a friends-only or private entry is not in it, *not
@@ -338,6 +339,40 @@ another at a page edge.
 `read-topic` pages a thread by comment id, which is the board's own order
 ([group-boards.md](group-boards.md#comment-threads-page-by-id)), with `after_topic_comment_id` as the
 position: no single answer carries an unbounded thread.
+
+## New comments
+
+`list-diary-comments` and `list-topic-comments` page comments by id past a position the caller hands
+back, across every entry or board in a feed tier: diaries through `DiaryVisibilityScope::applyFeed`,
+the tier of `list-diaries`, so the caller's own friends-only and private entries are not in it; boards
+through [`BoardReadScope`](../../app/Features/Group/BoardReadScope.php), the query form of
+`canViewBoard`. Ids, not times: two comments can share a second.
+
+**The wait is a stop, not a filter.** A comment's `created_at` is stamped in PHP and its id assigned
+at insert, inside a transaction that may also process and store its pictures
+([`PostImages`](../../app/Files/PostImages.php)), so a lower id can commit after a higher one was
+read past. [`SettledFeed`](../../app/Support/Stream/SettledFeed.php) ends each page before the first
+visible comment younger than `SETTLE_SECONDS`, which also holds back every id above it, instead of
+leaving that comment out. The seconds are a margin over measured save times, not a bound: a commit
+slower than the wait, or a stamp from a server whose clock lags, can still be stepped over, and a
+clock set back (the end of daylight saving in the site timezone, [runtime.md](runtime.md#site-timezone))
+stalls the feed instead, apart from the wait's own seconds right after the change, for the cut-off is
+compared with `created_at` as stored wall-clock text, read from PHP's clock rather than the database's.
+Without a position, the first unsettled comment is sought only above the newest visible comment
+stamped `LOOKBACK_SECONDS` before the cut-off, as there is no `created_at` index to find it across the
+table; that walk goes no deeper than the page's own unless the newest visible comments are all that
+young. A young comment committed below one that waited longer than that for its id can be passed over
+there too. A comment stamped in the future stops every walk below it until its time; a call without a
+position steps past it.
+
+**Only visible comments decide a page.** Visibility is applied in SQL before the limit, and an id past
+the newest is an empty answer rather than a refusal, so no answer differs by a comment the caller
+cannot read. A comment that becomes readable after the walk passed it (a board joined, an entry
+opened up) is not sent, nor is one outside an earlier scope after `group_id` changes. `read-diary`
+orders comments by `number`, so its last id is no position here.
+
+`read-topic` needs no wait: a comment locks its topic's row before it is inserted, so within one
+thread ids commit in order.
 
 ## Prompt injection
 

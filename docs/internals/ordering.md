@@ -7,7 +7,8 @@ rule; the feature documents record how each list applies it.
 ## Axes
 
 A list on the posting-time axis never orders by `id` alone: migrated rows carry OpenPNE 3 ids that
-are not monotonic in time, and an id stands in for time only until the first backdated row.
+are not monotonic in time, and an id stands in for time only until the first backdated row. The MCP
+comment feeds walk by id on purpose, as a position rather than a time ([mcp.md](mcp.md#new-comments)).
 
 An attachment's `number` is not unique within its parent, so every read that orders attachments by
 it orders by `(number, id)`.
@@ -54,7 +55,7 @@ position rather than a permission; the id is the row's primary key, an integer o
 is the ATOM form the server emitted, to the second as the time columns are, normalized to the site
 timezone on parse, and a URL carries the whole cursor percent-encoded as a query value.
 
-Feeds share one implementation, `App\Support\Stream`. The query handed to `StreamQuery::older` carries
+Time-ordered feeds share one implementation, `App\Support\Stream`. The query handed to `StreamQuery::older` carries
 the list's own scope, visibility and ownership included. The Modern component keeps the URL at the head
 (`preserveUrl`), so a reload or a shared link starts there; a stream that wrote its cursor into the URL
 would also collide with a second one on the page, so a page holds one stream. The Classic pager of a

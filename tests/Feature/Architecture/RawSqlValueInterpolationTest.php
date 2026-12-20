@@ -51,6 +51,11 @@ class RawSqlValueInterpolationTest extends TestCase
             '"{$subject} LIKE {$term} ESCAPE ?", [$pattern, self::ESCAPE], $boolean);' => 'the column is the caller\'s own, wrapped by the grammar, and the collation is the connection\'s configuration; the pattern and the escape character are bound',
             '"{$subject}{$collate} {$direction}", $bindings);' => 'the column is the caller\'s own, wrapped by the grammar, or a subquery whose values are bound; the collation is the connection\'s configuration and the direction is one of two words',
         ],
+        'app/Support/Stream/SettledFeed.php' => [
+            '"min({$wrappedKey})")' => 'the key column is the model\'s own, wrapped by the grammar',
+            '"{$wrappedKey} > coalesce((".$lookback->toSql().\'), 0)\', $lookback->getBindings())' => 'the key column is the model\'s own, wrapped by the grammar, and the subquery is a builder of the code\'s own whose values are bound',
+            '"{$wrappedKey} < coalesce((".$firstUnsettled->toSql().\'), ?)\', [...$firstUnsettled->getBindings(), PHP_INT_MAX])' => 'the key column is the model\'s own, wrapped by the grammar, and the subquery is a builder of the code\'s own whose values are bound; the fallback id is bound',
+        ],
         'app/Features/Member/Queries/VisibleSelfIntroductions.php' => [
             '"{$effVis} <= {$this->clearanceCase()}", [$viewerId, $viewerId])' => 'the visibility expression is composed by the code from an enum default; the viewer id is bound',
         ],
