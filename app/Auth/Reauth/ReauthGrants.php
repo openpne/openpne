@@ -103,7 +103,7 @@ final class ReauthGrants
     /**
      * Call inside the save's transaction, after locking `$locked`, before writing: a refusal throws, so
      * the transaction rolls back whatever it already wrote. Take that lock before the transaction's first
-     * plain read: under MariaDB's snapshot isolation a grant changed after that read fails the update with an error, not a refusal.
+     * plain read: that read fixes the snapshot, and the save's later plain reads would miss what committed while it waited on the lock.
      *
      * @throws ReauthGrantRefused
      */

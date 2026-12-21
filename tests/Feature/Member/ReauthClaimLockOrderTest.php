@@ -18,7 +18,7 @@ use PragmaRX\Google2FA\Google2FA;
 use Tests\Support\FakeAuthenticator;
 use Tests\TestCase;
 
-/** MariaDB's snapshot isolation fails a claim whose transaction read anything before the member lock with an error, not a refusal. */
+/** A read before the member lock fixes the snapshot, so the save's later plain reads would miss what committed while it waited on the lock. */
 class ReauthClaimLockOrderTest extends TestCase
 {
     use RefreshDatabase;

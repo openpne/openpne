@@ -108,6 +108,9 @@ return [
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                // Off as on MySQL, which the app's lock-then-read order is written for, and inside a MariaDB-only
+                // comment so a MySQL server still answers 1273 (docs/internals/runtime.md, "Database server").
+                Mysql::ATTR_INIT_COMMAND => "/*M!100203 IF (SELECT COUNT(*) FROM information_schema.SYSTEM_VARIABLES WHERE VARIABLE_NAME = 'INNODB_SNAPSHOT_ISOLATION') > 0 THEN EXECUTE IMMEDIATE 'SET SESSION innodb_snapshot_isolation=OFF'; END IF */",
             ]) : [],
         ],
 
