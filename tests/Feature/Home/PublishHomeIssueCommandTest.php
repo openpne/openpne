@@ -13,6 +13,7 @@ use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class PublishHomeIssueCommandTest extends TestCase
@@ -196,6 +197,31 @@ class PublishHomeIssueCommandTest extends TestCase
             ->assertSuccessful();
 
         $this->assertDatabaseCount('home_issues', 0);
+    }
+
+    /** The day before is published by another writer just before the run locks, as a rebuild that waited ahead of it would. */
+    public function test_a_run_that_waited_on_another_writer_chains_from_what_it_wrote(): void
+    {
+        $this->story(CarbonImmutable::parse('2026-08-24 03:00:00'));
+        $this->story(CarbonImmutable::parse('2026-08-25 12:00:00'));
+        $this->story(CarbonImmutable::parse('2026-08-26 12:00:00'));
+        $this->artisan('openpne:publish-home-issue --date=2026-08-23')->assertSuccessful();
+        $written = false;
+        DB::beforeExecuting(function (string $sql) use (&$written): void {
+            if ($written || ! preg_match('/^select max\(["`]number["`]\)/', $sql)) {
+                return;
+            }
+            $written = true;
+            $this->assertNotNull(app(PublishHomeIssue::class)(CarbonImmutable::now(), null, HomeIssueDay::window(CarbonImmutable::parse('2026-08-25'))));
+        });
+
+        $this->artisan('openpne:publish-home-issue')
+            ->expectsOutputToContain('Published issue 2026-08-26 (No. 3): 1 stories')
+            ->assertSuccessful();
+
+        $this->assertTrue($written);
+        $issue = HomeIssue::query()->whereDate('issue_date', '2026-08-26')->firstOrFail();
+        $this->assertSame('2026-08-26 06:00:00', $issue->window_start->toDateTimeString());
     }
 
     /** One story and nothing else: an author from before the window is not also a newcomer. */
