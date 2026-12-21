@@ -14,17 +14,16 @@ use League\CommonMark\Parser\InlineParserContext;
  */
 final class UrlRangeTextParser implements InlineParserInterface
 {
-    /** What may precede `www.`: JavaScript's `\s` spelled out (PCRE's `\s` also takes U+0085), `*`, `_`, `~` or `(`, as in the editor's `urlRangeMayStart()`. */
-    private const WWW_AFTER = '/^[\t\n\x0b\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}*_~(]$/u';
-
     /** @var \WeakReference<Cursor>|null */
     private ?\WeakReference $cursor = null;
 
     private int $end = 0;
 
+    private static ?string $regex = null;
+
     public function getMatchDefinition(): InlineParserMatch
     {
-        return InlineParserMatch::regex('(?:https?|ftp):\/\/|www\.|[_~]');
+        return InlineParserMatch::regex('(?:https?|ftp):\/\/|[_~]');
     }
 
     public function parse(InlineParserContext $inlineContext): bool
@@ -35,7 +34,7 @@ final class UrlRangeTextParser implements InlineParserInterface
         $character = $cursor->getCurrentCharacter();
 
         if ($character !== '_' && $character !== '~') {
-            if (! $inRange && self::mayStart($inlineContext->getFullMatch(), $cursor->peek(-1))) {
+            if (! $inRange && preg_match('/^[A-Za-z]$/', $cursor->peek(-1) ?? '') !== 1) {
                 $this->cursor = \WeakReference::create($cursor);
                 $this->end = $at + self::length($cursor->getLine(), $at);
             }
@@ -54,21 +53,20 @@ final class UrlRangeTextParser implements InlineParserInterface
         return true;
     }
 
-    private static function mayStart(string $prefix, ?string $before): bool
+    /** MarkdownUrlLinker::urlRegex() stopped in a path, query or fragment where a range ends (`*`, `[`, `]`, `~~`), so it does not read a path, query or fragment past where a range is cut (pinned by test). */
+    private static function regex(): string
     {
-        if ($before === null) {
-            return true;
-        }
-
-        return strcasecmp($prefix, 'www.') === 0
-            ? preg_match(self::WWW_AFTER, $before) === 1
-            : preg_match('/^[A-Za-z]$/', $before) !== 1;
+        return self::$regex ??= str_replace(
+            ["\\~!$&'\\[\\]()*+", "\\~!$&'()*+", ']++|%[0-9A-Fa-f]{2})*+'],
+            ["!$&'()+", "!$&'()+", ']++|\\~(?!\\~)|%[0-9A-Fa-f]{2})*+'],
+            MarkdownUrlLinker::urlRegex(),
+        );
     }
 
     /** League's URL pattern from $at, ended before the first `*`, `` ` ``, `~~`, `[` or `]` and without GFM's trailing punctuation. */
     private static function length(string $line, int $at): int
     {
-        if (preg_match(MarkdownUrlLinker::urlRegex(), $line, $match, 0, $at) !== 1) {
+        if (preg_match(self::regex(), $line, $match, 0, $at) !== 1) {
             return 0;
         }
 

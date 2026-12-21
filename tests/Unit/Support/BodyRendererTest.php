@@ -83,10 +83,6 @@ class BodyRendererTest extends TestCase
             'https://example.com/path',
             BodyRenderer::plainText('https://example.com/path', BodyFormat::Markdown),
         );
-        $this->assertSame(
-            'www.example.com',
-            BodyRenderer::plainText('www.example.com', BodyFormat::Markdown),
-        );
         // An unsafe scheme loses its href at the sanitizer; only the label remains.
         $this->assertSame(
             'click',

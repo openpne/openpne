@@ -30,11 +30,11 @@ class TimelineBodyFormatTest extends TestCase
     public function test_member_feed_body_links_urls(): void
     {
         $member = Member::factory()->create();
-        TimelinePost::factory()->create(['member_id' => $member->getKey(), 'body' => 'go www.example.org now']);
+        TimelinePost::factory()->create(['member_id' => $member->getKey(), 'body' => 'go https://www.example.org now']);
 
         $this->actingAs($member)->get("/member/{$member->getKey()}/timeline")
             ->assertOk()
-            ->assertSee('href="http://www.example.org"', false)
-            ->assertSee('>www.example.org<span class="sr-only" ', false);
+            ->assertSee('href="https://www.example.org"', false)
+            ->assertSee('>https://www.example.org<span class="sr-only" ', false);
     }
 }

@@ -64,7 +64,7 @@ between entities goes through [`BodyText`](../../app/Support/BodyText.php) (esca
 `nl2br`), and an entity's range becomes an anchor around its escaped text. Its architecture is
 `Op3Text`'s — cut the entities out first, send only what is between them through the shared plain
 renderer, so no escaping or autolink rule is restated ([body-text.md](body-text.md)). **An entity's
-own text is never autolinked**: a member named `www.example.com` would otherwise nest an anchor
+own text is never autolinked**: a member named `https://example.com` would otherwise nest an anchor
 inside the mention's own. With no entities the output is `BodyText`'s exactly, pinned by test.
 
 Classic renders it through `<x-timeline-body>`; Modern receives the ranges as

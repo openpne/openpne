@@ -41,12 +41,9 @@ class BodyTextTest extends TestCase
         $this->assertStringContainsString('<a href="http://sns.example.test/diary/1">http://sns.example.test/diary/1</a>', $html);
     }
 
-    public function test_www_url_gets_an_http_scheme_in_the_href(): void
+    public function test_a_bare_www_host_stays_text(): void
     {
-        $html = (string) BodyText::render('go to www.example.com now');
-
-        $this->assertStringContainsString('href="http://www.example.com"', $html);
-        $this->assertStringContainsString('>www.example.com<span class="sr-only" ', $html);
+        $this->assertSame('go to www.example.com now', (string) BodyText::render('go to www.example.com now'));
     }
 
     public function test_trailing_punctuation_stays_outside_the_link(): void
@@ -122,15 +119,15 @@ class BodyTextTest extends TestCase
             'a domain later in the sentence' => ['https://example.comです。詳しくはexample.jp', ['https://example.com']],
             'japanese then a dot and ascii' => ['https://example.comを見て.NETを学ぶ', ['https://example.com']],
             'a file name later in the sentence' => ['https://nodejs.orgからNode.js 20を', ['https://nodejs.org']],
-            'two www hosts joined by japanese' => ['www.a.jpとwww.b.jp', ['www.a.jp', 'www.b.jp']],
+            'two www hosts joined by japanese' => ['www.a.jpとwww.b.jp', []],
             'closing parenthesis' => ['(https://example.com/a)', ['https://example.com/a']],
             'closing bracket' => ['[https://example.com/a]', ['https://example.com/a']],
             'trailing question and exclamation marks' => ['https://example.com/a?! https://example.com/b,', ['https://example.com/a', 'https://example.com/b']],
-            'upper-case www' => ['WWW.EXAMPLE.COM/a', ['WWW.EXAMPLE.COM/a']],
+            'upper-case www' => ['WWW.EXAMPLE.COM/a', []],
             'localhost with a port' => ['https://localhost:8080/x', ['https://localhost:8080/x']],
             'ip address with a port' => ['https://192.168.0.1:8080/x', ['https://192.168.0.1:8080/x']],
             'punycode host' => ['https://xn--r8jz45g.jp/a', ['https://xn--r8jz45g.jp/a']],
-            'www with japanese after' => ['www.example.comです', ['www.example.com']],
+            'www with japanese after' => ['www.example.comです', []],
             'trailing ascii punctuation' => ['https://example.com/a.', ['https://example.com/a']],
             'ascii outside the OpenPNE 3 set kept' => ['https://web.archive.org/web/*/example.com', ['https://web.archive.org/web/*/example.com']],
             'apostrophe kept' => ["https://en.wikipedia.org/wiki/Schindler's_List", ["https://en.wikipedia.org/wiki/Schindler's_List"]],
@@ -143,11 +140,9 @@ class BodyTextTest extends TestCase
     #[DataProvider('urlCutCases')]
     public function test_a_url_is_cut_at_the_first_non_url_character(string $text, array $expected): void
     {
-        $matched = array_map(fn (string $url) => str_starts_with(strtolower($url), 'www.') ? 'http://'.$url : $url, $expected);
-
-        $this->assertSame($matched, BodyText::urls($text));
+        $this->assertSame($expected, BodyText::urls($text));
         preg_match_all('/<a href="([^"]*)"/', (string) BodyText::render($text), $hrefs);
-        $this->assertSame(array_map(e(...), $matched), $hrefs[1]); // the link drawn is what a card is fetched for
+        $this->assertSame(array_map(e(...), $expected), $hrefs[1]); // the link drawn is what a card is fetched for
     }
 
     public function test_linkify_ts_runs_the_same_pattern(): void
@@ -162,7 +157,7 @@ class BodyTextTest extends TestCase
 
     public function test_a_body_at_the_column_cap_matches_without_a_pcre_error(): void
     {
-        $bodies = ['https://'.str_repeat('a.', 32000), str_repeat('www.日', 13000), 'https://a'.str_repeat('.', 64000), 'https://'.str_repeat('a日', 20000)];
+        $bodies = ['https://'.str_repeat('a.', 32000), str_repeat('http://日', 7000), 'https://a'.str_repeat('.', 64000), 'https://'.str_repeat('a日', 20000)];
 
         foreach ($bodies as $body) {
             BodyText::render($body);

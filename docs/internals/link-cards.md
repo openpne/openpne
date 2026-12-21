@@ -154,10 +154,9 @@ group) is batched the same way, for the records just read, into a memo of pairs
 **A body is examined once, until a migration clears its marker.** A kind added to the resolver later
 does not reach bodies already marked, and links posted while a site was on a non-standard port were
 never stored. That is the price of the marker that keeps a body with no link from being re-parsed on
-every view. A change to where a URL in a body ends ships with a migration that clears
-`link_card_synced_at` on every body that may hold a URL read differently, so each is examined once
-more on its next view: a body holding `://` or `www.`, or every Markdown body when a URL may be
-written with an escape or an entity. A web process or queue worker still running the older version would mark a body again under the
+every view. A change to how a body's URLs are read ships with a migration that clears `link_card_synced_at` only
+when an old card may point somewhere the member did not write; a card merely missing or left over
+waits for the body's next edit. A web process or queue worker still running the older version would mark a body again under the
 older reading; the update procedure runs migrations while the site is down, when neither reads a
 body ([`updating.md`](../updating.md)).
 

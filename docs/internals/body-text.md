@@ -107,30 +107,37 @@ since linking the part before the edge would point at an address the member did 
 
 While league parses, [`UrlRangeTextParser`](../../app/Support/UrlRangeTextParser.php) reads `_`
 and `~` inside a URL's range as text, so a hand-written `https://x.com/_name_` cannot pair with a mark
-before or after it. A range starts at `http://`, `https://`, `ftp://` or `www.` in any case, and
+before or after it. A range starts at `http://`, `https://` or `ftp://` in any case, and
 is league's URL pattern ended before the first `*`, `` ` ``, `~~`, `[` or `]`, so the editor's own
 emphasis beside a URL, a code span and a link in a query still parse. `*` is not part of the range: a
 URL's lone `*` may pair with a later one, and a URL holding a `*` pair (`https://e.com/a*b*c`) shows
 as text; `<https://…>` or escaping links it.
 
 The editor reads the same ranges when it opens a body, so that opening and saving keeps how the server
-reads them: the `urlRange` extension in `editor-extensions.ts` starts one only after the characters
-the server allows, link labels included, and the `emStrongMask` hook hides a range's `_` and `~` from
-marked's emphasis, which scans ahead in the unparsed text. The shared table `bare-url-saves.json` pins the
+reads them: the `urlRange` extension in `editor-extensions.ts` starts one where `UrlRangeTextParser`
+does, link labels included, and the `emStrongMask` hook hides a range's `_` and `~` from
+marked's emphasis, which scans ahead in the text with only escapes, code, links, tags and autolinks hidden. The shared table `bare-url-saves.json` pins the
 shapes.
 
-The rules are league's `UrlAutolinkParser` and `EmailAutolinkParser`, applied to that text. Japanese
-prose runs straight on from a URL with no space, and league's pattern takes any letter into the
-path, so `https://youtu.be/abcです` would link a page that does not exist: a URL ends before its first
-non-ASCII character, as `BodyText` does for a plain body, then league's trailing rules apply once
-more. A bare URL starting inside the shortened range is not linked. A mail address is read only in
-text no URL claimed.
+Only a URL with a scheme links, in a Markdown, plain or OpenPNE 3 body: a bare `www.` host and a mail
+address stay text, as nobody chose to link them and the rules for where they start kept linking text
+that was not one. The URL pattern is league's `UrlAutolinkParser`, applied to that
+text. Where a URL may start is `BodyText`'s rule for a plain body: not straight after an ASCII
+letter, digit or `_` in the same text node, so a URL right after Japanese (`こちらhttps://…`) or after
+markup, which ends a text node (`` `x`https://… ``, `[a](b)https://…`, `**a**https://…`,
+`_https://…_`), links. Japanese prose runs straight
+on from a URL with no space, and league's pattern takes any letter into the path, so
+`https://youtu.be/abcです` would link a page that does not exist: a URL ends before its first non-ASCII
+character, as `BodyText` does, then league's trailing rules apply once more. When the run of URL
+characters ends at that character after a `/`, `?` or `#`, the pattern reads only up to it and the text
+after the cut is read for URLs again; otherwise the URL is read whole, and a URL whose prefix lies
+inside what it read is not linked (`https://日本.jp/aとhttps://b.com` links nothing).
 
 The cut may leave a shorter host (`https://example.com東京.jp/` links `https://example.com`) or drop
 a port with no path after it. Three cuts inside the authority are refused instead, since each would
 link something the member did not write: inside the userinfo, after anything but a letter or digit,
 and before a port with a path, query or fragment after it. A refused URL leaves its authority as
-text, and what follows it is read again.
+text.
 
 ### Authoring: the input method
 

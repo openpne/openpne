@@ -64,13 +64,13 @@ class DiaryBodyFormatTest extends TestCase
         $diary = Diary::factory()->create(['member_id' => $owner->getKey()]);
         DiaryComment::factory()->for($diary)->create([
             'number' => 1,
-            'body' => 'see www.example.org <b>x</b>',
+            'body' => 'see https://www.example.org <b>x</b>',
         ]);
 
         $this->actingAs($owner)->get("/diary/{$diary->getKey()}")
             ->assertOk()
-            ->assertSee('href="http://www.example.org"', false)
-            ->assertSee('>www.example.org<span class="sr-only" ', false)
+            ->assertSee('href="https://www.example.org"', false)
+            ->assertSee('>https://www.example.org<span class="sr-only" ', false)
             ->assertSee('&lt;b&gt;x&lt;/b&gt;', false);
     }
 }

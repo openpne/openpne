@@ -77,7 +77,7 @@ class Op3PolicyMarkdownTest extends TestCase
         $this->assertStringNotContainsString('body{}', $html);
     }
 
-    public function test_urls_and_hosts_become_links(): void
+    public function test_urls_become_links(): void
     {
         // A documented departure from OpenPNE 3 (which linked nothing here): MarkdownText autolinks,
         // and escaping the colon / dots to prevent it would leave `https\://` in the operator's editor.
@@ -85,16 +85,11 @@ class Op3PolicyMarkdownTest extends TestCase
             '<a href="https://example.test/terms"',
             $this->render('詳しくは https://example.test/terms をご覧ください。'),
         );
-        $this->assertStringContainsString(
-            '<a href="http://www.example.test"',
-            $this->render('詳しくは www.example.test をご覧ください。'),
-        );
+        $this->assertStringNotContainsString('<a', $this->render('詳しくは www.example.test をご覧ください。'));
     }
 
     public function test_an_email_address_survives_as_text(): void
     {
-        // Autolinked to a mailto: the sanitizer allows only http(s) hrefs, so what is left is the
-        // address itself — readable, which is what the policy needs.
         $html = $this->render('お問い合わせは info@example.test まで。');
 
         $this->assertStringNotContainsString('href="mailto:', $html);

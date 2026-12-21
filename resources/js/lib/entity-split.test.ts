@@ -118,10 +118,10 @@ test('an astral emoji before the hashtag does not shift the range', () => {
 });
 
 test('a display name containing a url stays inside the mention segment', () => {
-    // A member named "www.example.com": the range never reaches linkify, so no anchor nests here.
-    assert.deepEqual(splitEntities('hi @www.example.com', [alice(3, 16)]), [
+    // A member named "https://example.com": the range never reaches linkify, so no anchor nests here.
+    assert.deepEqual(splitEntities('hi @https://example.com', [alice(3, 20)]), [
         { kind: 'text', text: 'hi ' },
-        { kind: 'mention', text: '@www.example.com', memberId: 7 },
+        { kind: 'mention', text: '@https://example.com', memberId: 7 },
         { kind: 'text', text: '' },
     ]);
 });

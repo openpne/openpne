@@ -35,34 +35,28 @@ function isHttpUrl(url: string): boolean {
     return /^https?:\/\//i.test(url);
 }
 
-/** League's UrlAutolinkParser::REGEX without backtracking into its possessive groups, its IPv6 host shortened since `[` ends a range. */
+/** League's UrlAutolinkParser::REGEX without backtracking into its possessive groups, its IPv6 host shortened and its path, query and fragment stopped where a range ends, as the server's UrlRangeTextParser::regex(). */
 const URL_PATTERN = new RegExp(
     '^(?:(?:https?|ftp)://(?:(?:(?:[_.\\p{L}\\p{N}-]|%[0-9A-Fa-f]{2})+:)?(?:[_.\\p{L}\\p{N}-]|%[0-9A-Fa-f]{2})+@)?|www\\.)' +
         '(?:(?:(?=((?:xn--[a-z0-9-]+\\.)*))\\1xn--[a-z0-9-]+|(?:[\\p{L}\\p{N}\\p{S}\\p{M}_-]+\\.){1,127}[\\p{L}\\p{N}\\p{M}]+|[a-z0-9_-]+)\\.?' +
         '|\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|\\[[0-9a-f:.]+\\])' +
         '(?::[0-9]+)?' +
-        "(?:/(?:[\\p{L}\\p{N}\\-._~!$&'()*+,;=:@/]|%[0-9A-Fa-f]{2})*)?" +
-        "(?:\\?(?:[\\p{L}\\p{N}\\-._~!$&'\\[\\]()*+,;=:@/?]|%[0-9A-Fa-f]{2})*)?" +
-        "(?:#(?:[\\p{L}\\p{N}\\-._~!$&'()*+,;=:@/?]|%[0-9A-Fa-f]{2})*)?",
+        "(?:/(?:[\\p{L}\\p{N}\\-._!$&'()+,;=:@/]|~(?!~)|%[0-9A-Fa-f]{2})*)?" +
+        "(?:\\?(?:[\\p{L}\\p{N}\\-._!$&'()+,;=:@/?]|~(?!~)|%[0-9A-Fa-f]{2})*)?" +
+        "(?:#(?:[\\p{L}\\p{N}\\-._!$&'()+,;=:@/?]|~(?!~)|%[0-9A-Fa-f]{2})*)?",
     'iu',
 );
 
-/** What may precede `www.`, as marked's text rule stops before it: its `\s` spelled out to match the server's UrlRangeTextParser. */
-const WWW_AFTER = /^[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff*_~(]$/;
-
 /** The prefixes a URL range starts at, in any case as league's. */
-const URL_START = /^(?:(?:https?|ftp):\/\/|www\.)/i;
+const URL_START = /^(?:https?|ftp):\/\//i;
 
 /** Whether a URL range may start at `src` after the character `before` (none at the start of text), as on the server. */
 function urlRangeMayStart(src: string, before: string | undefined): boolean {
     if (!URL_START.test(src)) {
         return false;
     }
-    if (before === undefined) {
-        return true;
-    }
 
-    return /^www\./i.test(src) ? WWW_AFTER.test(before) : !/^[A-Za-z]$/.test(before);
+    return before === undefined || !/^[A-Za-z]$/.test(before);
 }
 
 /** `src` with each `_` and `~` inside a URL range replaced by a letter, its length kept. */
@@ -116,7 +110,7 @@ function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
             {
                 name: 'urlRange',
                 level: 'inline',
-                // marked's own text rule stops only before a lowercase `www.`.
+                // marked's own text rule stops only before a lowercase scheme.
                 start: (src) => src.search(new RegExp(URL_START.source.slice(1), 'i')),
                 tokenizer(src, tokens) {
                     const before = tokens.at(-1)?.raw.slice(-1) ?? (this.lexer.state.inLink ? '[' : undefined);

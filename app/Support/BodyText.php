@@ -14,9 +14,9 @@ final class BodyText
 {
     /**
      * Without u or i flags every class stays ASCII, so a URL ends at the first non-ASCII character,
-     * host included; linkify.ts runs the same source.
+     * host included; linkify.ts runs the same source. Unlike OpenPNE 3, a bare `www.` host is left as text (docs/internals/body-text.md, "Bare URLs").
      */
-    private const URL = '%((?<![A-Za-z0-9_])(?:[Hh][Tt][Tt][Pp][Ss]?:\/\/|[Ww]{3}\.)[!#-;=?-~]+[#-(*+\-/-9=@-[\\\\^-~])%';
+    private const URL = '%((?<![A-Za-z0-9_])[Hh][Tt][Tt][Pp][Ss]?:\/\/[!#-;=?-~]+[#-(*+\-/-9=@-[\\\\^-~])%';
 
     /** OpenPNE 3 truncates the visible link text (op_auto_link_text truncate_len). */
     private const VISIBLE_URL_LIMIT = 57;
@@ -28,7 +28,7 @@ final class BodyText
     private const DECORATION_TAG = '/(?:&lt;|<)(\/?)(op:\w+)(?:\s+((?:(?!&lt;|<).)*))?(?:&gt;|>)/i';
 
     /**
-     * Matched and prefixed exactly as render() links them, so a card is never fetched for text the
+     * Matched exactly as render() links them, so a card is never fetched for text the
      * reader does not see as a link.
      *
      * @return list<string>
@@ -39,7 +39,7 @@ final class BodyText
             return [];
         }
 
-        return array_map(self::absolute(...), $matches[1]);
+        return $matches[1];
     }
 
     public static function render(?string $text): HtmlString
@@ -81,15 +81,8 @@ final class BodyText
     private static function link(string $url): string
     {
         $visible = Str::limit($url, self::VISIBLE_URL_LIMIT, '...');
-        $href = self::absolute($url);
-        $target = LinkTarget::of($href);
+        $target = LinkTarget::of($url);
 
-        return '<a href="'.e($href).'"'.$target->attributes().'>'.e($visible).$target->notice().'</a>';
-    }
-
-    /** A matched URL as an absolute one: a bare `www.` host is http, as OpenPNE 3 assumed. */
-    private static function absolute(string $url): string
-    {
-        return str_starts_with(strtolower($url), 'www.') ? 'http://'.$url : $url;
+        return '<a href="'.e($url).'"'.$target->attributes().'>'.e($visible).$target->notice().'</a>';
     }
 }
