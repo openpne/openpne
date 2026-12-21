@@ -151,7 +151,8 @@ run that cannot begin within the busy timeout, stay loud.
 
 `--date=YYYY-MM-DD` publishes a past day from **its own** window — `(D 06:00, D+1 06:00]`, with
 `published_at` at the end of it — rather than chaining from the last issue. It refuses a day
-already inside a published issue's window: a backfill names every day it wants, so it cannot re-report
+already inside a published issue's window, checked before the lock, so a backfill run at the moment
+of the scheduled one can still overlap the issue it publishes: a backfill names every day it wants, so it cannot re-report
 a stretch an issue already covers — and a chained window is as long as the gap it closed, the first
 one a week. `--dry-run` reports what an issue would hold without writing it, with or without a date.
 
