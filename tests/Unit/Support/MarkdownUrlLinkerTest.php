@@ -101,25 +101,25 @@ class MarkdownUrlLinkerTest extends TestCase
     public static function parsedBodies(): array
     {
         return [
-            'strong pair in a path' => ['https://e.com/__init__.py', [], 'https://e.com/init.py'],
+            'underscore pair in a path is text' => ['https://e.com/__init__.py', ['https://e.com/__init__.py'], 'https://e.com/__init__.py'],
             'emphasis pair in a path' => ['https://e.com/*x*', [], 'https://e.com/x'],
             'emphasis pair inside a word' => ['https://e.com/a*b*c', [], 'https://e.com/abc'],
-            'strong pair in a fragment' => ['https://docs.python.org/3/reference/datamodel.html#object.__init__', [], 'https://docs.python.org/3/reference/datamodel.html#object.init'],
+            'trailing underscores leave a fragment' => ['https://docs.python.org/3/reference/datamodel.html#object.__init__', ['https://docs.python.org/3/reference/datamodel.html#object.__init'], 'https://docs.python.org/3/reference/datamodel.html#object.__init__'],
             'emphasis pair after underscores' => ['https://e.com/path_with_*star*', [], 'https://e.com/path_with_star'],
             'code ends a host' => ['https://e.com`x`.jp/', ['https://e.com'], 'https://e.comx.jp/'],
-            'underscored name in a path' => ['https://x.com/_name_/status/1', [], 'https://x.com/name/status/1'],
-            'strikethrough in a path' => ['https://e.com/~a~b', [], 'https://e.com/ab'],
+            'underscored name in a path' => ['https://x.com/_name_/status/1', ['https://x.com/_name_/status/1'], 'https://x.com/_name_/status/1'],
+            'tildes in a path are text' => ['https://e.com/~a~b', ['https://e.com/~a~b'], 'https://e.com/~a~b'],
             'unpaired underscores' => ['https://e.com/_next/static/a_b.js', ['https://e.com/_next/static/a_b.js'], 'https://e.com/_next/static/a_b.js'],
             'parenthesis after an underscore' => ['https://ja.wikipedia.org/wiki/Foo_(bar)', ['https://ja.wikipedia.org/wiki/Foo_(bar)'], 'https://ja.wikipedia.org/wiki/Foo_(bar)'],
             'angle brackets keep a pair' => ['<https://e.com/__init__.py>', ['https://e.com/__init__.py'], 'https://e.com/__init__.py'],
             'escaped pair' => ['https://e.com/\_\_init\_\_.py', ['https://e.com/__init__.py'], 'https://e.com/__init__.py'],
-            'emphasis splitting the host' => ['https://example.org._日本_.jp/', [], 'https://example.org.日本.jp/'],
-            'emphasis splitting the user name' => ['https://user._名前_@example.org/path', [], 'https://user.名前@example.org/path'],
-            'underscore emphasis inside the host' => ['https://foo._bar_.example.org/', [], 'https://foo.bar.example.org/'],
+            'underscores around a japanese label' => ['https://example.org._日本_.jp/', [], 'https://example.org._日本_.jp/'],
+            'underscores around a japanese user name' => ['https://user._名前_@example.org/path', [], 'https://user._名前_@example.org/path'],
+            'underscores inside the host' => ['https://foo._bar_.example.org/', ['https://foo._bar_.example.org/'], 'https://foo._bar_.example.org/'],
             'star emphasis inside the host' => ['https://foo.*bar*.example.org/', [], 'https://foo.bar.example.org/'],
             'www after emphasis in a path' => ['https://good.com/*a*www.evil.com', [], 'https://good.com/awww.evil.com'],
-            'strong before a split host' => ['**注意**https://foo._bar_.example.org/', [], '注意https://foo.bar.example.org/'],
-            'emphasis before a split host' => ['*a*https://example.org._日本_.jp/', [], 'ahttps://example.org.日本.jp/'],
+            'strong before underscores in the host' => ['**注意**https://foo._bar_.example.org/', ['https://foo._bar_.example.org/'], '注意https://foo._bar_.example.org/'],
+            'emphasis before a japanese label' => ['*a*https://example.org._日本_.jp/', [], 'ahttps://example.org._日本_.jp/'],
             'strong before and after' => ['**注意**https://e.com/a**b**', [], '注意https://e.com/ab'],
             'strong around an ascii url' => ['**https://e.com/a**', ['https://e.com/a'], 'https://e.com/a'],
             'strong after an ascii url' => ['**a**https://e.com/b', ['https://e.com/b'], 'ahttps://e.com/b'],
@@ -136,7 +136,24 @@ class MarkdownUrlLinkerTest extends TestCase
             'url after a line break' => ["x\nhttps://e.com/a", ['https://e.com/a'], "x\nhttps://e.com/a"],
             'no mail inside a url' => ['https://u:p@e.com/a', ['https://u:p@e.com/a'], 'https://u:p@e.com/a'],
             'no mail inside a split url' => ['https://e.com/*a*?to=x@e.com', [], 'https://e.com/a?to=x@e.com'],
+            'tilde in a url and a later tilde' => ['研究室 https://www.example.ac.jp/~tanaka/ です。受付は10~12時。', ['https://www.example.ac.jp/~tanaka/'], '研究室 https://www.example.ac.jp/~tanaka/ です。受付は10~12時。'],
+            'underscore in a url and a later underscore' => ["https://x.com/_tanaka のポスト\n(^_^)", ['https://x.com/_tanaka'], "https://x.com/_tanaka のポスト\n(^_^)"],
+            'emphasis around a url' => ['_https://e.com/a_', ['https://e.com/a'], 'https://e.com/a'],
+            'strikethrough after a url' => ['https://e.com/a~~b~~', [], 'https://e.com/ab'],
+            'a bracket ends the range' => ['https://e.com/?q=[_x_](https://y.org)', ['https://y.org'], 'https://e.com/?q=x'],
+            'no range after a letter' => ['ahttps://e.com/_x_', [], 'ahttps://e.com/x'],
+            'no www range after a period' => ['x.www.e.com/_x_', [], 'x.www.e.com/x'],
+            'www range after a space' => ['see www.e.com/_x_', ['http://www.e.com/_x'], 'see www.e.com/_x_'],
+            'no range in a link label' => ['[https://e.com/_a_](https://f.com)', ['https://f.com'], 'https://e.com/a'],
+            'range after japanese' => ['こちらhttps://e.com/_x_ です', [], 'こちらhttps://e.com/_x_ です'],
+            'html before the url' => ['<b>https://e.com/a', [], '<b>https://e.com/a'],
+            'unfinished www before a url' => ['see www. and https://e.com/a', ['https://e.com/a'], 'see www. and https://e.com/a'],
         ];
+    }
+
+    public function test_links_only_the_url_after_a_prefix_that_matched_nothing(): void
+    {
+        $this->assertMatchesRegularExpression('~^<p>see www\. and <a [^>]*>https://e\.com/a<~', MarkdownText::render('see www. and https://e.com/a')->toHtml());
     }
 
     /** The linker reads these private constants of league's final classes by reflection. */

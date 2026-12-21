@@ -35,6 +35,36 @@ function isHttpUrl(url: string): boolean {
     return /^https?:\/\//i.test(url);
 }
 
+/** League's UrlAutolinkParser::REGEX, its possessive groups written so they cannot backtrack differently. */
+const URL_PATTERN = new RegExp(
+    '^(?:(?:https?|ftp)://(?:(?:(?:[_.\\p{L}\\p{N}-]|%[0-9A-Fa-f]{2})+:)?(?:[_.\\p{L}\\p{N}-]|%[0-9A-Fa-f]{2})+@)?|www\\.)' +
+        '(?:(?:(?=((?:xn--[a-z0-9-]+\\.)*))\\1xn--[a-z0-9-]+|(?:[\\p{L}\\p{N}\\p{S}\\p{M}_-]+\\.){1,127}[\\p{L}\\p{N}\\p{M}]+|[a-z0-9_-]+)\\.?' +
+        '|\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|\\[[0-9a-f:.]+\\])' +
+        '(?::[0-9]+)?' +
+        "(?:/(?:[\\p{L}\\p{N}\\-._~!$&'()*+,;=:@/]|%[0-9A-Fa-f]{2})*)?" +
+        "(?:\\?(?:[\\p{L}\\p{N}\\-._~!$&'\\[\\]()*+,;=:@/?]|%[0-9A-Fa-f]{2})*)?" +
+        "(?:#(?:[\\p{L}\\p{N}\\-._~!$&'()*+,;=:@/?]|%[0-9A-Fa-f]{2})*)?",
+    'iu',
+);
+
+/**
+ * The length of the URL range at the start of `src`, inside which `_` and `~` are text: it must
+ * match the server's UrlRangeTextParser (docs/internals/body-text.md, "Bare URLs").
+ */
+function urlRangeLength(src: string): number {
+    const match = URL_PATTERN.exec(src);
+    if (!match) {
+        return 0;
+    }
+    let url = match[0];
+    const cut = url.search(/[*[\]]|~~/);
+    if (cut >= 0) {
+        url = url.slice(0, cut);
+    }
+
+    return url.replace(/[?!.,:*_~]+$/, '').length;
+}
+
 /**
  * Never emits raw-HTML tokens: wherever `window.DOMParser` exists @tiptap/markdown would feed them
  * through each extension's parseHTML and turn `<strong>x</strong>` into bold, where the server
@@ -51,9 +81,17 @@ function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
                 return undefined;
             },
             // The server decides which bare URL is a link (docs/internals/body-text.md, "Bare URLs"), so
-            // a URL opens and saves as the text it is.
-            url() {
-                return undefined;
+            // a URL opens and saves as the text it is, its range read as the server reads it.
+            url(src) {
+                const length = urlRangeLength(src);
+                if (length === 0) {
+                    return undefined;
+                }
+                const text = src.slice(0, length);
+                const token: Tokens.Text = { type: 'text', raw: text, text };
+
+                // marked types url() as returning a link, but reads any token it returns.
+                return token as unknown as Tokens.Link;
             },
             // The server renders `- [ ] x` literally and the schema has no task node, so letting
             // marked strip the marker would lose it on the first save; done at the tokenizer, a
@@ -274,10 +312,12 @@ export function composeExtensions(): Extensions {
             // the compose field has no use for the click-below affordance.
             trailingNode: false,
         }),
-        // Typing or pasting a bare URL leaves it text, since the server decides which bare URL is a link
-        // (docs/internals/body-text.md, "Bare URLs"); a URL pasted over a selection still links it. Link
-        // ties inclusive to autolink, so it is pinned: a label typed after setLink on an empty selection stays in the link.
-        Link.extend({ inclusive: () => true, addPasteRules: () => [] }).configure({
+        // A typed or pasted bare URL stays text, as the server decides which is a link (docs/internals/body-text.md, "Bare URLs").
+        Link.extend({
+            // Link ties inclusive to autolink, so a label typed after setLink on an empty selection needs it pinned.
+            inclusive: () => true,
+            addPasteRules: () => [],
+        }).configure({
             openOnClick: false,
             autolink: false,
             defaultProtocol: 'https',

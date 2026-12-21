@@ -103,8 +103,15 @@ as the text it is, with no link syntax.
 the Markdown, so a URL the editor saved with `\_` or `&amp;` is read as the reader sees it. It
 reads each block's visible text, through emphasis, strikethrough and link labels, and links a URL
 only when one text node outside a link holds it whole; a URL that a node edge splits is not linked,
-since linking the part before the edge would point at an address the member did not write. A
-hand-written URL holding an emphasis pair (`https://e.com/__init__.py`) therefore shows as text;
+since linking the part before the edge would point at an address the member did not write.
+
+While league parses, [`UrlRangeTextParser`](../../app/Support/UrlRangeTextParser.php) reads `_`
+and `~` inside a URL's range as text, so a hand-written `https://x.com/_name_` cannot pair with a mark
+later in the paragraph. The range is league's URL pattern ended before the first `*`, `~~`, `[` or
+`]`, so the editor's own emphasis beside a URL and a link in a query still parse. The editor reads
+the same range when it opens a body (`urlRangeLength()` in `editor-extensions.ts`), and a range
+starts only where marked would read a URL, so opening and saving a body does not change how the
+server reads it. A hand-written URL holding a `*` pair (`https://e.com/a*b*c`) still shows as text;
 `<https://…>` or escaping the pair links it.
 
 The rules are league's `UrlAutolinkParser` and `EmailAutolinkParser`, applied to that text. Japanese

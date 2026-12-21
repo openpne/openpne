@@ -229,7 +229,7 @@ final class MarkdownUrlLinker
     }
 
     /** League's UrlAutolinkParser::REGEX, a private constant of a final class read by reflection (pinned by test). */
-    private static function urlRegex(): string
+    public static function urlRegex(): string
     {
         return self::$urlRegex ??= sprintf((string) (new \ReflectionClassConstant(UrlAutolinkParser::class, 'REGEX'))->getValue(), 'http|https|ftp');
     }
