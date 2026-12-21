@@ -21,7 +21,7 @@ class ReexamineMarkdownLinkCardsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function migration(): Migration
+    protected function migration(): Migration
     {
         return require database_path('migrations/2026_12_19_000003_reexamine_markdown_link_cards_after_urls_moved_after_parsing.php');
     }

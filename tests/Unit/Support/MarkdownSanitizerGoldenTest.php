@@ -93,7 +93,7 @@ class MarkdownSanitizerGoldenTest extends TestCase
         'raw html is text' => ["<script>alert(1)</script>\n<img src=x onerror=alert(1)>\n<a href=\"javascript:x\">a</a>\n<!-- c -->\n<div>\n\n*md*\n\n</div>", "&lt;script&gt;alert(1)&lt;/script&gt;\n&lt;img src&#61;x onerror&#61;alert(1)&gt;\n&lt;a href&#61;&#34;javascript:x&#34;&gt;a&lt;/a&gt;\n&lt;!-- c --&gt;\n&lt;div&gt;\n<p><em>md</em></p>\n&lt;/div&gt;\n"],
         'images as alt text' => ['![alt **b** `c`](https://example.org/a.png "t") ![](https://example.org/empty.png) ![a<b>"q"](javascript:x)', "<p>alt b c  a&lt;b&gt;&#34;q&#34;</p>\n"],
         'emphasis edge cases' => ['__a__b_c_ *a **b** c* snake_case_word 2*3*4 **unclosed', "<p>_<em>a__b_c</em> <em>a <strong>b</strong> c</em> snake_case_word 2<em>3</em>4 **unclosed</p>\n"],
-        'html-looking autolink' => ['<https://example.org/<script>> <javascript:alert(1)> <mailto:a@b.c>', "<p>&lt;https://example.org/&lt;script&gt;&gt; <a rel=\"noopener noreferrer nofollow\" target=\"_blank\">javascript:alert(1)</a> <a rel=\"noopener noreferrer nofollow\" target=\"_blank\">mailto:a&#64;b.c</a></p>\n"],
+        'html-looking autolink' => ['<https://example.org/<script>> <javascript:alert(1)> <mailto:a@b.c>', "<p>&lt;<a href=\"https://example.org/\" target=\"_blank\" rel=\"noopener noreferrer nofollow\">https://example.org/<span class=\"sr-only\" data-new-tab-notice=\"新しいタブで開く\"></span></a>&lt;script&gt;&gt; <a rel=\"noopener noreferrer nofollow\" target=\"_blank\">javascript:alert(1)</a> <a rel=\"noopener noreferrer nofollow\" target=\"_blank\">mailto:a&#64;b.c</a></p>\n"],
         'empty' => ['', ''],
         'whitespace only' => [" \n\t\n ", ''],
     ];
