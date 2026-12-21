@@ -38,8 +38,7 @@ abstract class McpTool extends Tool
     }
 
     /**
-     * The arguments as every site takes them, which docs/mcp-tools.md prints; schema() may narrow
-     * them to what this site offers.
+     * The arguments as every site takes them; schema() may narrow them to what this site offers.
      *
      * @return array<string, Type>
      */

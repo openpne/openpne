@@ -14,10 +14,12 @@ final class ToolReferenceTest extends McpTestCase
 {
     public function test_the_committed_reference_is_what_the_tools_generate(): void
     {
+        $stale = ToolReference::PATH.' is out of date: run `'.ToolReference::COMMAND.'` and commit the result.';
+        $this->assertFileExists(base_path(ToolReference::PATH), $stale);
         $this->assertSame(
             file_get_contents(base_path(ToolReference::PATH)),
             app(ToolReference::class)->render(),
-            ToolReference::PATH.' is out of date: run `'.ToolReference::COMMAND.'` and commit the result.',
+            $stale,
         );
     }
 

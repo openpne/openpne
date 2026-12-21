@@ -155,9 +155,11 @@ about it. [`docs/mcp-tools.md`](../mcp-tools.md) is printed from the same classe
 `php artisan openpne:mcp:tool-reference` (`App\Mcp\ToolReference`), and a test fails while the
 committed file differs. It reads no setting, so it lists every tool of the version with the switches
 each needs; a tool whose arguments depend on the site, as `post-diary`'s audiences do, gives the
-reference every value through `referenceSchema()` and narrows `schema()` for tools/list. A tool that answers `structuredContent` declares its shape as an `outputSchema`, which
-tools/list publishes open to added keys; the tests under `tests/Feature/Mcp` check every answer against
-it with each object closed (`tests/Feature/Mcp/Support/OutputSchemaCheck.php`).
+reference every value through `referenceSchema()` and narrows `schema()` for tools/list.
+
+A tool that answers `structuredContent` declares its shape as an `outputSchema`, which tools/list
+publishes open to added keys; the tests under `tests/Feature/Mcp` check every answer against it with
+each object closed (`tests/Feature/Mcp/Support/OutputSchemaCheck.php`).
 
 `list-talk-rooms` reports, beside each room's unread count, `unreadMentions`: how many of those are
 addressed to the caller. That is the reason an agent can poll one call: a room with something

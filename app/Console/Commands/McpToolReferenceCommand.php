@@ -16,7 +16,11 @@ class McpToolReferenceCommand extends Command
 
     public function handle(ToolReference $reference): int
     {
-        file_put_contents(base_path(ToolReference::PATH), $reference->render());
+        if (file_put_contents(base_path(ToolReference::PATH), $reference->render()) === false) {
+            $this->error('Could not write '.ToolReference::PATH.'.');
+
+            return self::FAILURE;
+        }
 
         $this->info('Wrote '.ToolReference::PATH.'.');
 

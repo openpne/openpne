@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mcp;
 
 use App\Mcp\Servers\OpenPneServer;
+use App\Mcp\Tools\Concerns\AnswersWithImages;
 use App\Mcp\Tools\McpTool;
 use App\Support\Feature;
 use App\Support\ThrottleDefaults;
@@ -38,7 +39,7 @@ final class ToolReference
             '',
             '- Every call needs a token with the `'.McpAbilities::READ.'` ability. A tool that writes also needs `'.McpAbilities::WRITE.'`, and refuses a token without it before reading any argument.',
             '- The whole endpoint is behind the `'.Feature::Mcp->value.'` feature switch. A tool is offered only while every switch listed for it is on as well.',
-            '- A tool with an answer schema returns the answer as `structuredContent` and the same JSON as text. Objects in an answer may gain keys in later versions.',
+            '- Objects in an answer may gain keys in later versions.',
             '',
             '## Rate limits',
             '',
@@ -46,7 +47,7 @@ final class ToolReference
             '',
             '- '.ThrottleDefaults::MCP.' HTTP requests to `/mcp` a minute per token, counting `initialize`, `tools/list` and notifications as well as tool calls (`OPENPNE_THROTTLE_MCP`).',
             '- '.ThrottleDefaults::MCP_IP.' HTTP requests to `/mcp` a minute per IP address, counted before the token is read and shared by everyone calling from that address, such as every user of a hosted client (`OPENPNE_THROTTLE_MCP_IP`).',
-            '- `send-direct-message` also allows '.ThrottleDefaults::DIRECT_MESSAGE.' messages a minute per member: the same setting as direct messages on the web (`OPENPNE_THROTTLE_DIRECT_MESSAGE`), counted separately from them.',
+            '- `send-direct-message` also allows '.ThrottleDefaults::DIRECT_MESSAGE.' calls a minute per member, refused ones included: the same setting as direct messages on the web (`OPENPNE_THROTTLE_DIRECT_MESSAGE`), counted separately from them.',
             '',
             '## Tools',
             '',
@@ -76,7 +77,15 @@ final class ToolReference
 
             array_push($lines, '', '### Answer', '');
             $output = JsonSchema::object($tool->outputSchema(...))->toArray();
-            array_push($lines, ...(isset($output['properties']) ? $this->fields($output, false, 0) : ['Text only, no structured content.']));
+
+            if (! isset($output['properties'])) {
+                $lines[] = 'Text only, no structured content.';
+            } else {
+                $lines[] = in_array(AnswersWithImages::class, class_uses_recursive($tool), true)
+                    ? 'The content is the pictures, as image data; `structuredContent` describes them:'
+                    : '`structuredContent`, repeated as JSON text in the content:';
+                array_push($lines, '', ...$this->fields($output, false, 0));
+            }
 
             if ($tool->limits() !== []) {
                 array_push($lines, '', '### Limits', '');
@@ -152,11 +161,7 @@ final class ToolReference
      */
     private function field(string $label, array $schema, ?string $presence, bool $arguments, int $depth): array
     {
-        $unknown = array_diff(array_keys($schema), self::KNOWN_KEYWORDS);
-
-        if ($unknown !== []) {
-            throw new LogicException('The reference cannot print '.implode(', ', $unknown).'; teach '.self::class.' to.');
-        }
+        $this->refuseUnprintable($schema, self::KNOWN_KEYWORDS);
 
         $facts = array_values(array_filter([
             $this->type($schema),
@@ -200,27 +205,46 @@ final class ToolReference
             return $lines;
         }
 
-        return $this->children($items, $arguments, $depth);
+        if (isset($items['properties'])) {
+            $this->refuseUnprintable($items, ['type', 'properties', 'required']);
+
+            return $this->fields($items, $arguments, $depth);
+        }
+
+        return array_keys($items) === ['type'] ? [] : $this->field('Each item', $items, null, $arguments, $depth);
+    }
+
+    /**
+     * @param  array<string, mixed>  $schema
+     * @param  list<string>  $printable
+     */
+    private function refuseUnprintable(array $schema, array $printable): void
+    {
+        $unknown = array_diff(array_keys($schema), $printable);
+
+        if ($unknown !== []) {
+            throw new LogicException('The reference cannot print '.implode(', ', $unknown).'; teach '.self::class.' to.');
+        }
     }
 
     /** @param  array<string, mixed>  $schema */
     private function type(array $schema): string
     {
-        if (isset($schema['items'])) {
-            $items = $schema['items'];
-
-            return 'array of '.(isset($items['anyOf']) ? 'objects in one of '.count($items['anyOf']).' forms' : $this->plural($this->type($items)));
-        }
-
         if (! isset($schema['type'])) {
             throw new LogicException('The reference needs a type on every schema it prints.');
         }
 
         $types = (array) $schema['type'];
         $nullable = in_array('null', $types, true);
-        $types = array_values(array_diff($types, ['null']));
+        $types = array_map(fn (string $type): string => $type === 'array' && isset($schema['items']) ? $this->arrayOf($schema['items']) : $type, array_values(array_diff($types, ['null'])));
 
-        return implode(' or ', $types).($nullable ? ' or null' : '');
+        return $types === [] ? 'null' : implode(' or ', $types).($nullable ? ' or null' : '');
+    }
+
+    /** @param  array<string, mixed>  $items */
+    private function arrayOf(array $items): string
+    {
+        return 'array of '.(isset($items['anyOf']) ? 'objects in one of '.count($items['anyOf']).' forms' : $this->plural($this->type($items)));
     }
 
     private function plural(string $type): string
