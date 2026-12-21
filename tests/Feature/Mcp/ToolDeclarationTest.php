@@ -135,7 +135,7 @@ class ToolDeclarationTest extends McpTestCase
     }
 
     /** The answer itself is checked against the declaration by McpTestCase on every call. */
-    public function test_each_tool_answers_a_populated_call_as_it_declares(): void
+    public function test_each_tool_answers_a_call_as_it_declares(): void
     {
         $me = Member::factory()->create();
         $other = Member::factory()->create();

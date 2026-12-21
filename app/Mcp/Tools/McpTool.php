@@ -26,8 +26,7 @@ abstract class McpTool extends Tool
     protected const MISSING_WRITE = 'This token may only read. Writing needs the '.McpAbilities::WRITE.' ability.';
 
     /**
-     * Every unit the tool needs; each feature's base lists its own and nothing adds a condition
-     * elsewhere, so this list is the whole of when the tool is offered.
+     * Every unit the tool needs, and the only condition shouldRegister() reads.
      *
      * @return list<Feature>
      */

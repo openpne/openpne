@@ -152,8 +152,8 @@ keeps Sanctum's trait and none of Passport's: Passport's guard asks the user onl
 
 The tools are `OpenPneServer::TOOLS`, and each one's `#[Description]` is what a client reads
 about it. A tool that answers `structuredContent` declares its shape as an `outputSchema`, which
-tools/list publishes open to added keys; the MCP tests check every answer against it with each
-object closed (`tests/Feature/Mcp/Support/OutputSchemaCheck.php`).
+tools/list publishes open to added keys; the tests under `tests/Feature/Mcp` check every answer against
+it with each object closed (`tests/Feature/Mcp/Support/OutputSchemaCheck.php`).
 
 `list-talk-rooms` reports, beside each room's unread count, `unreadMentions`: how many of those are
 addressed to the caller. That is the reason an agent can poll one call: a room with something
