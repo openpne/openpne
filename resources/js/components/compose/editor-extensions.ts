@@ -35,7 +35,7 @@ function isHttpUrl(url: string): boolean {
     return /^https?:\/\//i.test(url);
 }
 
-/** League's UrlAutolinkParser::REGEX, its possessive groups written so they cannot backtrack differently. */
+/** League's UrlAutolinkParser::REGEX without backtracking into its possessive groups, its IPv6 host shortened since `[` ends a range. */
 const URL_PATTERN = new RegExp(
     '^(?:(?:https?|ftp)://(?:(?:(?:[_.\\p{L}\\p{N}-]|%[0-9A-Fa-f]{2})+:)?(?:[_.\\p{L}\\p{N}-]|%[0-9A-Fa-f]{2})+@)?|www\\.)' +
         '(?:(?:(?=((?:xn--[a-z0-9-]+\\.)*))\\1xn--[a-z0-9-]+|(?:[\\p{L}\\p{N}\\p{S}\\p{M}_-]+\\.){1,127}[\\p{L}\\p{N}\\p{M}]+|[a-z0-9_-]+)\\.?' +
@@ -47,6 +47,34 @@ const URL_PATTERN = new RegExp(
     'iu',
 );
 
+/** Whether a URL range may start at `src` after the character `before` (none at the start of text), as on the server. */
+function urlRangeMayStart(src: string, before: string | undefined): boolean {
+    if (!/^(?:https?:\/\/|ftp:\/\/|www\.)/.test(src)) {
+        return false;
+    }
+    if (before === undefined) {
+        return true;
+    }
+
+    return src.startsWith('www.') ? /^[\s*_~(]$/.test(before) : !/^[A-Za-z]$/.test(before);
+}
+
+/** `src` with each `_` and `~` inside a URL range replaced by a letter, its length kept. */
+function maskUrlRanges(src: string): string {
+    let masked = '';
+    let from = 0;
+    for (const match of src.matchAll(/https?:\/\/|ftp:\/\/|www\./g)) {
+        if (match.index < from || !urlRangeMayStart(src.slice(match.index), src[match.index - 1])) {
+            continue;
+        }
+        const end = match.index + urlRangeLength(src.slice(match.index));
+        masked += src.slice(from, match.index) + src.slice(match.index, end).replace(/[_~]/g, 'a');
+        from = end;
+    }
+
+    return masked + src.slice(from);
+}
+
 /**
  * The length of the URL range at the start of `src`, inside which `_` and `~` are text: it must
  * match the server's UrlRangeTextParser (docs/internals/body-text.md, "Bare URLs").
@@ -57,7 +85,7 @@ function urlRangeLength(src: string): number {
         return 0;
     }
     let url = match[0];
-    const cut = url.search(/[*[\]]|~~/);
+    const cut = url.search(/[*[\]`]|~~/);
     if (cut >= 0) {
         url = url.slice(0, cut);
     }
@@ -73,6 +101,32 @@ function urlRangeLength(src: string): number {
 function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
     const parser = new Marked();
     parser.use({
+        hooks: {
+            // emphasis scans ahead in the raw text, where a range's `_` and `~` would still pair.
+            emStrongMask: maskUrlRanges,
+        },
+        // An extension, unlike url(), is also tried inside a link label, where the server reads the range too.
+        extensions: [
+            {
+                name: 'urlRange',
+                level: 'inline',
+                tokenizer(src, tokens) {
+                    const before = tokens.at(-1)?.raw.slice(-1) ?? (this.lexer.state.inLink ? '[' : undefined);
+                    if (!urlRangeMayStart(src, before)) {
+                        return undefined;
+                    }
+                    const length = urlRangeLength(src);
+                    if (length === 0) {
+                        return undefined;
+                    }
+                    // marked forgets the previous character after an extension's token, so its own text
+                    // rule reads the last character and emphasis right after the range sees it.
+                    const text = src.slice(0, length - Array.from(src.slice(0, length)).at(-1)!.length);
+
+                    return { type: 'text', raw: text, text };
+                },
+            },
+        ],
         tokenizer: {
             html() {
                 return undefined;
@@ -80,18 +134,9 @@ function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
             tag() {
                 return undefined;
             },
-            // The server decides which bare URL is a link (docs/internals/body-text.md, "Bare URLs"), so
-            // a URL opens and saves as the text it is, its range read as the server reads it.
-            url(src) {
-                const length = urlRangeLength(src);
-                if (length === 0) {
-                    return undefined;
-                }
-                const text = src.slice(0, length);
-                const token: Tokens.Text = { type: 'text', raw: text, text };
-
-                // marked types url() as returning a link, but reads any token it returns.
-                return token as unknown as Tokens.Link;
+            // The server decides which bare URL is a link (docs/internals/body-text.md, "Bare URLs").
+            url() {
+                return undefined;
             },
             // The server renders `- [ ] x` literally and the schema has no task node, so letting
             // marked strip the marker would lose it on the first save; done at the tokenizer, a

@@ -10,11 +10,11 @@ use League\CommonMark\Parser\InlineParserContext;
 
 /**
  * Reads `_` and `~` inside a URL's range as text, so they cannot pair with a mark outside it.
- * The range and where one may start match the editor's `urlRangeLength()` and marked's text rule, so opening a body in the editor reads it as the server does (docs/internals/body-text.md, "Bare URLs").
+ * The range and where one may start match the editor's `urlRange` extension, so opening a body in the editor reads it as the server does (docs/internals/body-text.md, "Bare URLs").
  */
 final class UrlRangeTextParser implements InlineParserInterface
 {
-    /** Where marked's text rule stops before `www.`: start of text, whitespace as JavaScript's `\s`, `*`, `_`, `~` or `(`. */
+    /** What may precede `www.`: whitespace as JavaScript's `\s`, `*`, `_`, `~` or `(`, as in the editor's `urlRangeMayStart()`. */
     private const WWW_AFTER = '/^[\s\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}*_~(]$/u';
 
     /** @var \WeakReference<Cursor>|null */
@@ -35,8 +35,7 @@ final class UrlRangeTextParser implements InlineParserInterface
         $character = $cursor->getCurrentCharacter();
 
         if ($character !== '_' && $character !== '~') {
-            // Inside an open bracket, as marked reads no URL in a link label.
-            if (! $inRange && $inlineContext->getDelimiterStack()->getLastBracket() === null && self::mayStart($inlineContext->getFullMatch(), $cursor->peek(-1))) {
+            if (! $inRange && self::mayStart($inlineContext->getFullMatch(), $cursor->peek(-1))) {
                 $this->cursor = \WeakReference::create($cursor);
                 $this->end = $at + self::length($cursor->getLine(), $at);
             }
@@ -57,16 +56,20 @@ final class UrlRangeTextParser implements InlineParserInterface
 
     private static function mayStart(string $prefix, ?string $before): bool
     {
+        // marked reads only a lowercase prefix as the start of a URL.
+        if (strtolower($prefix) !== $prefix) {
+            return false;
+        }
         if ($before === null) {
             return true;
         }
 
-        return strcasecmp($prefix, 'www.') === 0
+        return $prefix === 'www.'
             ? preg_match(self::WWW_AFTER, $before) === 1
             : preg_match('/^[A-Za-z]$/', $before) !== 1;
     }
 
-    /** League's URL pattern from $at, ended before the first `*`, `~~`, `[` or `]` and without GFM's trailing punctuation. */
+    /** League's URL pattern from $at, ended before the first `*`, `` ` ``, `~~`, `[` or `]` and without GFM's trailing punctuation. */
     private static function length(string $line, int $at): int
     {
         if (preg_match(MarkdownUrlLinker::urlRegex(), $line, $match, 0, $at) !== 1) {
@@ -74,7 +77,7 @@ final class UrlRangeTextParser implements InlineParserInterface
         }
 
         $url = $match[0];
-        $url = substr($url, 0, strcspn($url, '*[]'));
+        $url = substr($url, 0, strcspn($url, '*[]`'));
         $twoTildes = strpos($url, '~~');
 
         return strlen(rtrim($twoTildes === false ? $url : substr($url, 0, $twoTildes), '?!.,:*_~'));

@@ -144,7 +144,9 @@ class MarkdownUrlLinkerTest extends TestCase
             'no range after a letter' => ['ahttps://e.com/_x_', [], 'ahttps://e.com/x'],
             'no www range after a period' => ['x.www.e.com/_x_', [], 'x.www.e.com/x'],
             'www range after a space' => ['see www.e.com/_x_', ['http://www.e.com/_x'], 'see www.e.com/_x_'],
-            'no range in a link label' => ['[https://e.com/_a_](https://f.com)', ['https://f.com'], 'https://e.com/a'],
+            'range in a link label' => ['[https://e.com/_a_](https://f.com)', ['https://f.com'], 'https://e.com/_a_'],
+            'range in a plain bracket' => ['[see https://example.org/_x_]', ['https://example.org/_x'], '[see https://example.org/_x_]'],
+            'no range from an uppercase prefix' => ['see WWW.e.com/_x_ and HTTPS://e.com/_y_', [], 'see WWW.e.com/x and HTTPS://e.com/y'],
             'range after japanese' => ['こちらhttps://e.com/_x_ です', [], 'こちらhttps://e.com/_x_ です'],
             'html before the url' => ['<b>https://e.com/a', [], '<b>https://e.com/a'],
             'unfinished www before a url' => ['see www. and https://e.com/a', ['https://e.com/a'], 'see www. and https://e.com/a'],
@@ -172,6 +174,7 @@ class MarkdownUrlLinkerTest extends TestCase
         $this->assertSame(['https://example.com/', 'mailto:info@example.com'], MarkdownText::urls('https://example.com/資料?to=info@example.com'));
         $this->assertSame(['mailto:x@example.com'], MarkdownText::urls('https://ユーザー@example.org/x@example.com'));
         $this->assertSame(['https://e.com/a', 'mailto:b@e.com', 'https://f.com/b'], MarkdownText::urls("| https://e.com/a | b@e.com |\n|---|---|\n| https://f.com/b | x |"));
+        $this->assertSame(['https://e.com/a'], MarkdownText::urls("|https://e.com/a|b|\n|---|---|\n|x|"));
         $this->assertSame(['mailto:a_b@e.com'], MarkdownText::urls('a\_b@e.com'));
         $this->assertSame(['y'], MarkdownText::urls('https://e.com/?q=[x](y)'), 'a link in a query is read as a link');
         $this->assertSame(['https://z.org'], MarkdownText::urls("https://e.com/?a[0]=1\n\n[0]: https://z.org"), 'a reference in a query is read as a reference');

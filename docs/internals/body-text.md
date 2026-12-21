@@ -107,12 +107,17 @@ since linking the part before the edge would point at an address the member did 
 
 While league parses, [`UrlRangeTextParser`](../../app/Support/UrlRangeTextParser.php) reads `_`
 and `~` inside a URL's range as text, so a hand-written `https://x.com/_name_` cannot pair with a mark
-later in the paragraph. The range is league's URL pattern ended before the first `*`, `~~`, `[` or
-`]`, so the editor's own emphasis beside a URL and a link in a query still parse. The editor reads
-the same range when it opens a body (`urlRangeLength()` in `editor-extensions.ts`), and a range
-starts only where marked would read a URL, so opening and saving a body does not change how the
-server reads it. A hand-written URL holding a `*` pair (`https://e.com/a*b*c`) still shows as text;
-`<https://…>` or escaping the pair links it.
+before or after it. A range starts only at a lowercase `http://`, `https://`, `ftp://` or `www.`, and
+is league's URL pattern ended before the first `*`, `` ` ``, `~~`, `[` or `]`, so the editor's own
+emphasis beside a URL, a code span and a link in a query still parse. `*` is not part of the range: a
+URL's lone `*` may pair with a later one, and a URL holding a `*` pair (`https://e.com/a*b*c`) shows
+as text; `<https://…>` or escaping links it.
+
+The editor reads the same ranges when it opens a body, so that opening and saving keeps how the server
+reads them: the `urlRange` extension in `editor-extensions.ts` starts one only after the characters
+the server allows, link labels included, and the `emStrongMask` hook hides a range's `_` and `~` from
+marked's emphasis, which scans ahead in the raw text. The shared table `bare-url-saves.json` pins the
+shapes.
 
 The rules are league's `UrlAutolinkParser` and `EmailAutolinkParser`, applied to that text. Japanese
 prose runs straight on from a URL with no space, and league's pattern takes any letter into the
