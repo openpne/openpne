@@ -27,6 +27,8 @@ final class MarkdownUrlLinker
 
     private static ?string $urlRegex = null;
 
+    private static ?string $asciiUrlRegex = null;
+
     private static ?string $mailRegex = null;
 
     public function __invoke(DocumentParsedEvent $event): void
@@ -164,7 +166,7 @@ final class MarkdownUrlLinker
             $pathCut = $stop < strlen($visible) && ord($visible[$stop]) >= 0x80 && $lastSeparator >= $authorityStart;
             // One copy of the run serves every prefix in it, as league's anchored pattern looks at nothing before its offset.
             $result = $pathCut
-                ? preg_match(self::urlRegex(), $run, $match, 0, $at - $runStart)
+                ? preg_match(self::asciiUrlRegex(), $run, $match, 0, $at - $runStart)
                 : preg_match(self::urlRegex(), $visible, $match, 0, $at);
             // As league does when PCRE gives up: later URLs in the block would hit the same limit.
             if ($result === false) {
@@ -234,6 +236,12 @@ final class MarkdownUrlLinker
     public static function urlRegex(): string
     {
         return self::$urlRegex ??= sprintf((string) (new \ReflectionClassConstant(UrlAutolinkParser::class, 'REGEX'))->getValue(), 'http|https|ftp');
+    }
+
+    /** urlRegex() without `u`, for an ASCII run alone, where it matches the same and PHP does not check the run's UTF-8 again at each offset. */
+    private static function asciiUrlRegex(): string
+    {
+        return self::$asciiUrlRegex ??= (string) preg_replace('/u(?=[A-Za-z]*$)/', '', self::urlRegex());
     }
 
     /** League's EmailAutolinkParser::REGEX, read as urlRegex() is, with its "where the last match ended" anchor at the start only. */

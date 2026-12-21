@@ -193,6 +193,13 @@ class MarkdownUrlLinkerTest extends TestCase
         $this->assertStringStartsWith('(?:\G|(?<!', (string) (new \ReflectionClassConstant(EmailAutolinkParser::class, 'REGEX'))->getValue());
     }
 
+    public function test_reads_an_ascii_run_without_checking_its_utf8_at_each_offset(): void
+    {
+        $ascii = (new \ReflectionMethod(MarkdownUrlLinker::class, 'asciiUrlRegex'))->invoke(null);
+
+        $this->assertSame(preg_replace('/~ixuA$/', '~ixA', MarkdownUrlLinker::urlRegex()), $ascii);
+    }
+
     public function test_reads_again_after_the_ascii_characters_league_takes_into_a_path_query_or_fragment(): void
     {
         $set = (string) (new \ReflectionClassConstant(MarkdownUrlLinker::class, 'URL_ASCII'))->getValue();
