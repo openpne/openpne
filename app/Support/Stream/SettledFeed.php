@@ -36,10 +36,14 @@ final class SettledFeed
         $rows = (clone $visible)->with($with)->withCount($withCount);
 
         if ($after !== null) {
-            $kept = $rows->where($key, '>', $after)->orderBy($key)->limit(self::SIZE + 1)->get()
-                ->takeWhile(fn (Model $row): bool => strcmp($row->getRawOriginal('created_at'), $cutoff) <= 0);
+            // The ids first and the rows after: a count in the projection can run for every candidate (docs/internals/ordering.md, "Counts after the cut").
+            $kept = (clone $visible)->toBase()->select([$key, $visible->qualifyColumn('created_at')])
+                ->where($key, '>', $after)->orderBy($key)->limit(self::SIZE + 1)->get()
+                ->takeWhile(fn (object $row): bool => strcmp($row->created_at, $cutoff) <= 0);
+            $ids = $kept->take(self::SIZE)->pluck($visible->getModel()->getKeyName());
+            $page = $ids->isEmpty() ? $visible->getModel()->newCollection() : $rows->whereIn($key, $ids)->orderBy($key)->get();
 
-            return ['rows' => $kept->take(self::SIZE)->values(), 'hasMore' => $kept->count() > self::SIZE];
+            return ['rows' => $page, 'hasMore' => $kept->count() > self::SIZE];
         }
 
         // One statement, so the lookback, the first unsettled id and the page share a snapshot.
