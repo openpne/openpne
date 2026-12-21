@@ -124,6 +124,17 @@ class ToolDeclarationTest extends McpTestCase
         }
     }
 
+    public function test_the_reaction_tools_go_with_group_talk_even_while_reactions_stay_on(): void
+    {
+        $this->setSnsSetting(Feature::GroupTalk->settingKey(), false);
+        $token = $this->token(Member::factory()->create());
+
+        $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'], ['Authorization' => 'Bearer '.$token])
+            ->assertOk()
+            ->assertDontSee('add-talk-reaction')
+            ->assertDontSee('remove-talk-reaction');
+    }
+
     public function test_every_tool_that_declares_an_output_schema_has_a_case_below(): void
     {
         $declaring = collect($this->tools())
