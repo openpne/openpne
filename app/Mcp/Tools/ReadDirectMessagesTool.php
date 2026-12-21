@@ -61,6 +61,12 @@ class ReadDirectMessagesTool extends DirectMessageTool
         ]);
     }
 
+    /** @return array<string, int> */
+    public function limits(): array
+    {
+        return ['Messages per page' => ConversationMessages::PER_PAGE];
+    }
+
     /**
      * @return array<string, Type>
      */

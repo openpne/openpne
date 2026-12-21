@@ -37,6 +37,12 @@ class ListTalkRoomsTool extends TalkTool
         return Response::structured(McpTalkSerializer::rooms($page));
     }
 
+    /** @return array<string, int> */
+    public function limits(): array
+    {
+        return ['Rooms per page' => JoinedTalkRooms::PER_PAGE];
+    }
+
     /**
      * @return array<string, Type>
      */

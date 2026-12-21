@@ -2,6 +2,7 @@
 
 use App\Files\AttachmentLimit;
 use App\Files\UploadLimit;
+use App\Support\ThrottleDefaults;
 
 return [
 
@@ -220,7 +221,7 @@ return [
         // The @mention picker is keystroke-driven (debounced) like the preview, so it shares its cap.
         'mention_search' => (int) env('OPENPNE_THROTTLE_MENTION_SEARCH', 60),
         'mention_search_ip' => (int) env('OPENPNE_THROTTLE_MENTION_SEARCH_IP', 120),
-        'direct_message' => (int) env('OPENPNE_THROTTLE_DIRECT_MESSAGE', 10),
+        'direct_message' => (int) env('OPENPNE_THROTTLE_DIRECT_MESSAGE', ThrottleDefaults::DIRECT_MESSAGE),
         'direct_message_ip' => (int) env('OPENPNE_THROTTLE_DIRECT_MESSAGE_IP', 30),
         'friend' => (int) env('OPENPNE_THROTTLE_FRIEND', 15),
         'friend_ip' => (int) env('OPENPNE_THROTTLE_FRIEND_IP', 40),
@@ -243,8 +244,8 @@ return [
         // The MCP endpoint, in two layers that answer different questions: `mcp` is what one token
         // may spend and `mcp_ip` is what an unauthenticated caller may try, so the per-IP one runs
         // ahead of authentication (App\Http\Middleware\ThrottleMcpByIp).
-        'mcp' => (int) env('OPENPNE_THROTTLE_MCP', 60),
-        'mcp_ip' => (int) env('OPENPNE_THROTTLE_MCP_IP', 60),
+        'mcp' => (int) env('OPENPNE_THROTTLE_MCP', ThrottleDefaults::MCP),
+        'mcp_ip' => (int) env('OPENPNE_THROTTLE_MCP_IP', ThrottleDefaults::MCP_IP),
         // The unauthenticated OAuth endpoints, in their own buckets so a client's token refreshes and
         // registrations never spend the `/mcp` budget of the same address. A hosted client reaches
         // the site from a few shared addresses, so one bucket serves all of its users.

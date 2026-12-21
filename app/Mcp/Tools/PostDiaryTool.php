@@ -86,11 +86,35 @@ class PostDiaryTool extends DiaryTool
      */
     public function schema(JsonSchema $schema): array
     {
+        return $this->fields($schema, array_keys(self::offeredBySlug()));
+    }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function referenceSchema(JsonSchema $schema): array
+    {
+        return $this->fields($schema, array_map(fn (Visibility $tier): string => $tier->slug(), Visibility::cases()));
+    }
+
+    /** @return array<string, int> */
+    public function limits(): array
+    {
+        return ['Bytes in the title' => self::BODY_MAX_BYTES, 'Bytes in the body' => self::BODY_MAX_BYTES];
+    }
+
+    /**
+     * @param  list<string>  $audiences
+     * @return array<string, Type>
+     */
+    private function fields(JsonSchema $schema, array $audiences): array
+    {
         return [
-            'title' => $schema->string()->required()->description('The entry\'s title.'),
+            'title' => $schema->string()->required()
+                ->description('The entry\'s title, at most '.self::BODY_MAX_BYTES.' bytes.'),
             'body' => $schema->string()->required()
                 ->description('The entry\'s text, at most '.self::BODY_MAX_BYTES.' bytes — bytes, not characters, so a Japanese one costs about three each.'),
-            'visibility' => $schema->string()->enum(array_keys(self::offeredBySlug()))
+            'visibility' => $schema->string()->enum($audiences)
                 ->description('Who may read it. Omitted, your account\'s own default is used (all members unless you have set another). open: anyone on the web. members: everyone signed in. friends: your friends. private: only you. Which of these are offered is the site\'s decision, and an audience it does not offer is refused.'),
             'format' => $schema->string()->enum([BodyFormat::Plain->value, BodyFormat::Markdown->value])->default(BodyFormat::Plain->value)
                 ->description('How the text is read: plain leaves it as typed, markdown renders it.'),

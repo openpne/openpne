@@ -9,6 +9,8 @@ use App\Mcp\McpAbilities;
 use App\Models\Member;
 use App\Support\Feature;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Tool;
@@ -31,6 +33,27 @@ abstract class McpTool extends Tool
      * @return list<Feature>
      */
     public function features(): array
+    {
+        return [];
+    }
+
+    /**
+     * The arguments as every site takes them, which docs/mcp-tools.md prints; schema() may narrow
+     * them to what this site offers.
+     *
+     * @return array<string, Type>
+     */
+    public function referenceSchema(JsonSchema $schema): array
+    {
+        return $this->schema($schema);
+    }
+
+    /**
+     * Fixed figures a call is held to, printed in docs/mcp-tools.md; each is the constant the call itself reads.
+     *
+     * @return array<string, int>
+     */
+    public function limits(): array
     {
         return [];
     }

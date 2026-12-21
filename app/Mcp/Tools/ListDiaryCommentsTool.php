@@ -33,6 +33,12 @@ class ListDiaryCommentsTool extends DiaryTool
         return Response::structured(McpDiarySerializer::commentFeed($feed($this->member($request), $after), $after));
     }
 
+    /** @return array<string, int> */
+    public function limits(): array
+    {
+        return ['Comments per answer' => SettledFeed::SIZE, 'Seconds a new comment is held back' => SettledFeed::SETTLE_SECONDS];
+    }
+
     /**
      * @return array<string, Type>
      */

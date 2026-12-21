@@ -45,6 +45,12 @@ class ListTopicCommentsTool extends GroupTopicTool
         return Response::structured(McpGroupTopicSerializer::commentFeed($feed($member, $group, $after), $after));
     }
 
+    /** @return array<string, int> */
+    public function limits(): array
+    {
+        return ['Comments per answer' => SettledFeed::SIZE, 'Seconds a new comment is held back' => SettledFeed::SETTLE_SECONDS];
+    }
+
     /**
      * @return array<string, Type>
      */

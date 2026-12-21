@@ -53,6 +53,12 @@ class ReadTopicTool extends GroupTopicTool
         )]);
     }
 
+    /** @return array<string, int> */
+    public function limits(): array
+    {
+        return ['Comments per page' => GroupTopicCommentThread::SIZE];
+    }
+
     /**
      * @return array<string, Type>
      */
