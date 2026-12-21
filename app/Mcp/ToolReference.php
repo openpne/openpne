@@ -47,7 +47,7 @@ final class ToolReference
             '',
             '- '.ThrottleDefaults::MCP.' HTTP requests to `/mcp` a minute per token, counting `initialize`, `tools/list` and notifications as well as tool calls (`OPENPNE_THROTTLE_MCP`).',
             '- '.ThrottleDefaults::MCP_IP.' HTTP requests to `/mcp` a minute per IP address, counted before the token is read and shared by everyone calling from that address, such as every user of a hosted client (`OPENPNE_THROTTLE_MCP_IP`).',
-            '- `send-direct-message` also allows '.ThrottleDefaults::DIRECT_MESSAGE.' calls a minute per member, refused ones included: the same setting as direct messages on the web (`OPENPNE_THROTTLE_DIRECT_MESSAGE`), counted separately from them.',
+            '- `send-direct-message` also allows '.ThrottleDefaults::DIRECT_MESSAGE.' calls a minute per member, counting from the ability check on, so a call refused for its arguments or recipient counts too: the same setting as direct messages on the web (`OPENPNE_THROTTLE_DIRECT_MESSAGE`), counted separately from them.',
             '',
             '## Tools',
             '',
@@ -196,6 +196,7 @@ final class ToolReference
         }
 
         if (isset($items['anyOf'])) {
+            $this->refuseUnprintable($items, ['anyOf']);
             $lines = [];
 
             foreach ($items['anyOf'] as $i => $branch) {

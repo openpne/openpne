@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Mcp\Support;
 
+use App\Mcp\Tools\Concerns\AnswersWithImages;
 use Laravel\Mcp\Server\Tool;
 use Opis\JsonSchema\Errors\ErrorFormatter;
 use Opis\JsonSchema\Validator;
@@ -38,6 +39,11 @@ final class OutputSchemaCheck
             }
 
             return;
+        }
+
+        // docs/mcp-tools.md promises the JSON as text from every tool but the picture ones.
+        if (! in_array(AnswersWithImages::class, class_uses_recursive($tool), true) && json_decode($wire->content[0]->text ?? 'null') != $structured) {
+            self::$violations[] = $tool->name().': answered structuredContent without the same JSON as its first text content';
         }
 
         $outcome = (new Validator)->validate($structured, json_decode((string) json_encode(self::closed($declared))));
