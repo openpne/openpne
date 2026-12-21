@@ -21,7 +21,7 @@ class ReexamineLinkCardsAfterBareUrlReadingChangedTest extends ReexamineMarkdown
         return require database_path('migrations/2026_12_21_000001_reexamine_link_cards_after_bare_url_reading_changed.php');
     }
 
-    public function test_it_names_every_table_with_a_link_card_for_www(): void
+    public function test_it_names_every_table_with_a_link_card(): void
     {
         $tables = [];
         foreach (Finder::create()->files()->in(app_path('Models'))->name('*.php')->depth(0) as $file) {
@@ -31,22 +31,25 @@ class ReexamineLinkCardsAfterBareUrlReadingChangedTest extends ReexamineMarkdown
             }
         }
 
-        $this->assertEqualsCanonicalizing($tables, $this->migration()::WWW_TABLES, 'A model given HasLinkCard after this migration is left out of its WWW_TABLES: exclude its table here instead.');
+        $this->assertEqualsCanonicalizing($tables, $this->migration()::CARD_TABLES, 'A model given HasLinkCard after this migration is left out of its CARD_TABLES: exclude its table here instead.');
     }
 
-    public function test_it_offers_a_body_of_any_format_holding_www_to_the_read_path_again(): void
+    public function test_it_offers_a_body_of_any_format_with_a_card_to_the_read_path_again(): void
     {
         $synced = now()->subDay()->startOfSecond();
         $card = LinkCard::factory()->create();
 
         $plain = Diary::factory()->create(['format' => 'plain', 'body' => 'see WWW.example.org']);
-        $comment = DiaryComment::factory()->create(['body' => 'see www.example.org']);
+        $comment = DiaryComment::factory()->create(['body' => 'see wWw.example.org']);
         $post = TimelinePost::factory()->create(['body' => 'see www.example.org']);
-        $plainUrl = Diary::factory()->create(['format' => 'plain', 'body' => 'https://e.com/a']);
-        $commentUrl = DiaryComment::factory()->create(['body' => 'https://e.com/a']);
+        $plainWithout = Diary::factory()->create(['format' => 'plain', 'body' => 'no link']);
+        $commentWithout = DiaryComment::factory()->create(['body' => 'no link']);
 
-        foreach ([$plain, $comment, $post, $plainUrl, $commentUrl] as $record) {
+        foreach ([$plain, $comment, $post] as $record) {
             DB::table($record->getTable())->where('id', $record->id)->update(['link_card_id' => $card->id, 'link_card_synced_at' => $synced]);
+        }
+        foreach ([$plainWithout, $commentWithout] as $record) {
+            DB::table($record->getTable())->where('id', $record->id)->update(['link_card_synced_at' => $synced]);
         }
 
         $this->migration()->up();
@@ -54,8 +57,9 @@ class ReexamineLinkCardsAfterBareUrlReadingChangedTest extends ReexamineMarkdown
         $row = fn (Model $record): object => DB::table($record->getTable())->where('id', $record->id)->first();
         foreach ([$plain, $comment, $post] as $record) {
             $this->assertNull($row($record)->link_card_synced_at, $record->getTable());
+            $this->assertSame($card->id, (int) $row($record)->link_card_id);
         }
-        foreach ([$plainUrl, $commentUrl] as $record) {
+        foreach ([$plainWithout, $commentWithout] as $record) {
             $this->assertNotNull($row($record)->link_card_synced_at, $record->getTable());
         }
     }

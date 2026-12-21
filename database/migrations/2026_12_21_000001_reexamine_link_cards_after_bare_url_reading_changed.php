@@ -11,14 +11,14 @@ return new class extends Migration
     public const TABLES = ['diaries', 'group_topics', 'group_events'];
 
     /** Every table whose model used HasLinkCard when this was written. */
-    public const WWW_TABLES = ['diaries', 'diary_comments', 'group_topics', 'group_topic_comments', 'group_events', 'group_event_comments', 'timeline_posts', 'group_messages'];
+    public const CARD_TABLES = ['diaries', 'diary_comments', 'group_topics', 'group_topic_comments', 'group_events', 'group_event_comments', 'timeline_posts', 'group_messages'];
 
     private const CHUNK = 1000;
 
-    // Which bare URLs a body links changed after these markers were set: in Markdown a URL straight after Japanese, markup or a cut URL now links, and in any format a bare `www.` host no longer does.
+    // Which bare URLs a body links changed after these markers were set: in Markdown a URL straight after Japanese, markup or a cut URL now links, and in any format a bare `www.` host, which may be the card's URL, no longer does.
     public function up(): void
     {
-        foreach (self::WWW_TABLES as $table) {
+        foreach (self::CARD_TABLES as $table) {
             $markdown = in_array($table, self::TABLES, true);
             $after = 0;
             while (($upTo = $this->lastIdOfNextChunk($table, $after)) !== null) {
@@ -27,8 +27,8 @@ return new class extends Migration
                     ->where('id', '<=', $upTo)
                     ->whereNotNull('link_card_synced_at')
                     ->where(fn ($query) => $markdown
-                        ? $query->where('format', 'markdown')->orWhere('body', 'like', '%www.%')
-                        : $query->where('body', 'like', '%www.%'))
+                        ? $query->where('format', 'markdown')->orWhereNotNull('link_card_id')
+                        : $query->whereNotNull('link_card_id'))
                     ->update(['link_card_synced_at' => null]);
                 $after = $upTo;
             }

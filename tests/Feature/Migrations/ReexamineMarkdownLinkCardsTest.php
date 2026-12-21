@@ -52,7 +52,7 @@ class ReexamineMarkdownLinkCardsTest extends TestCase
         $plain = Diary::factory()->create(['format' => 'plain', 'body' => 'https://e.com/a']);
         $unexamined = Diary::factory()->create(['format' => 'markdown', 'body' => 'https://e.com/b']);
 
-        foreach ([[$withCard, $card->id], [$escapedScheme, null], [$escapedWww, null], [$plain, $card->id]] as [$record, $cardId]) {
+        foreach ([[$withCard, $card->id], [$escapedScheme, null], [$escapedWww, null], [$plain, null]] as [$record, $cardId]) {
             DB::table($record->getTable())->where('id', $record->id)->update(['link_card_id' => $cardId, 'link_card_synced_at' => $synced, 'updated_at' => $updated]);
         }
         DB::table('diaries')->where('id', $unexamined->id)->update(['updated_at' => $updated]);
