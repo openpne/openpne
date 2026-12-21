@@ -26,8 +26,10 @@ class DisableMemberMfaByAdministrator
 
         $held = DB::transaction(function () use ($member, $actor): ?bool {
             $administrators = AdministratorLock::hold();
+            // Locking, though hold() already holds the row: a plain read here would fix the snapshot before
+            // the member is locked, and a passkey registered in between would read as no factor held.
             if (! $administrators->contains((int) $actor->getKey())
-                || (int) Member::whereKey($actor->getKey())->value('admin_generation') !== (int) $actor->admin_generation) {
+                || (int) Member::whereKey($actor->getKey())->lockForUpdate()->value('admin_generation') !== (int) $actor->admin_generation) {
                 return null;
             }
 
