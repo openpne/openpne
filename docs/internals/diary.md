@@ -74,7 +74,8 @@ The previous/next navigation of the sidemenu calendar
 
 The site-wide search screen (`/diary/search`) carries OpenPNE 3's three `op_diary_plugin_search_*`
 settings through [`DiarySearch`](../../app/Features/Diary/DiarySearch.php). They do not reach the
-Modern member archive's keyword filter, an OpenPNE 4 face OpenPNE 3 never had.
+Modern member archive's keyword filter, an OpenPNE 4 face OpenPNE 3 never had; under a keyword
+that filter spends the `search` rate limit the search screens share.
 
 ## Reactions
 

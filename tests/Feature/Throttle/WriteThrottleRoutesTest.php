@@ -78,6 +78,8 @@ class WriteThrottleRoutesTest extends TestCase
             'group.events.reactions.index' => ['group.events.reactions.index', 'throttle:reaction-read'],
             'group.events.comment.reactions.index' => ['group.events.comment.reactions.index', 'throttle:reaction-read'],
             'diary.search' => ['diary.search', 'throttle:search'],
+            'diary.list_member' => ['diary.list_member', 'throttle:search'],
+            'diary.list_member.archive' => ['diary.list_member.archive', 'throttle:search'],
             'member.search' => ['member.search', 'throttle:search'],
             'group.search' => ['group.search', 'throttle:search'],
             'group.board_search.in_group' => ['group.board_search.in_group', 'throttle:search'],

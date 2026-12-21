@@ -373,11 +373,12 @@ Route::middleware(['auth.session', EnsureFeatureEnabled::class.':diary', EnsureW
         // Literal-prefix routes must precede the {diary} wildcard.
         Route::get('/search', 'search')->middleware('throttle:search')->name('diary.search');
         Route::get('/list', 'list')->name('diary.list');
-        Route::get('/listMember/{member?}', 'listMember')->whereNumber('member')->missing($memberMissing)->name('diary.list_member');
+        Route::get('/listMember/{member?}', 'listMember')->whereNumber('member')->missing($memberMissing)->middleware('throttle:search')->name('diary.list_member');
         // Calendar archive: same listMember view narrowed to a month or day.
         Route::get('/listMember/{member}/{year}/{month}/{day?}', 'listMemberArchive')
             ->where(['member' => '[0-9]+', 'year' => '[12][0-9]{3}', 'month' => '0?[1-9]|1[0-2]', 'day' => '0?[1-9]|[12][0-9]|3[01]'])
             ->missing($memberMissing)
+            ->middleware('throttle:search')
             ->name('diary.list_member.archive');
         Route::get('/{diary}', 'show')->whereNumber('diary')->name('diary.show');
     });
