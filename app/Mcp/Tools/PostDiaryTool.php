@@ -8,7 +8,7 @@ use App\Features\Diary\Actions\CreateDiary;
 use App\Features\Diary\Data\DiaryFormData;
 use App\Features\Diary\DiaryVisibility;
 use App\Features\Diary\Serializers\McpDiarySerializer;
-use App\Mcp\McpAbilities;
+use App\Mcp\Attributes\Writes;
 use App\Rules\MaxBytes;
 use App\Support\BodyFormat;
 use App\Support\Visibility;
@@ -26,14 +26,15 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Name('post-diary')]
 #[Title('Post a diary')]
 #[Description('Write a diary entry as yourself, visible immediately. Mind the audience: an entry for all members — the default unless your account prefers another — or for anyone on the web is announced to the site\'s active members (minus those who opted out of the mail), by mail and on the site. Post at private when it is a note for yourself.')]
+#[Writes]
 class PostDiaryTool extends DiaryTool
 {
     public function handle(Request $request, CreateDiary $create): Response|ResponseFactory
     {
         $member = $this->member($request);
 
-        if (! $member->tokenCan(McpAbilities::WRITE)) {
-            return Response::error(self::MISSING_WRITE);
+        if (($refused = $this->refuseMissingWrite($member)) !== null) {
+            return $refused;
         }
 
         self::refuseImages($request);
@@ -110,5 +111,13 @@ class PostDiaryTool extends DiaryTool
         }
 
         return $offered;
+    }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return ['diary' => McpDiarySerializer::summarySchema($schema)->required()];
     }
 }

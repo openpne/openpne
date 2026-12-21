@@ -42,4 +42,12 @@ class ListConversationsTool extends DirectMessageTool
                 ->description('Which page of conversations to return, '.ConversationList::PER_PAGE.' to a page.'),
         ];
     }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return McpConversationSerializer::conversationsSchema($schema);
+    }
 }

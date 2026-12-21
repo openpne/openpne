@@ -6,12 +6,15 @@ namespace Tests\Feature\Mcp;
 
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Mcp\McpAbilities;
+use App\Mcp\Servers\OpenPneServer;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Feature\Mcp\Support\CheckedCallTool;
+use Tests\Feature\Mcp\Support\OutputSchemaCheck;
 use Tests\TestCase;
 
 /**
@@ -31,6 +34,15 @@ abstract class McpTestCase extends TestCase
         $this->setSnsSetting(SnsSettingKey::FeatureDiaryEnabled, true);
         $this->setSnsSetting(SnsSettingKey::FeatureGroupEnabled, true);
         $this->setSnsSetting(SnsSettingKey::FeatureGroupTopicEnabled, true);
+
+        OutputSchemaCheck::$violations = [];
+        $this->app->resolving(OpenPneServer::class, fn (OpenPneServer $server) => $server->addMethod('tools/call', CheckedCallTool::class));
+    }
+
+    /** Every answer a test drew from a tool matched the outputSchema that tool declares. */
+    protected function assertPostConditions(): void
+    {
+        $this->assertSame([], OutputSchemaCheck::$violations);
     }
 
     protected function group(TopicReadAccess $read = TopicReadAccess::Everyone): Group

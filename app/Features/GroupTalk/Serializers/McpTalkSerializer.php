@@ -11,7 +11,10 @@ use App\Files\PostAttachments;
 use App\Models\GroupMessage;
 use App\Models\GroupMessageMention;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\JsonSchema\Types\ObjectType;
+use Illuminate\JsonSchema\Types\Type;
 
 /**
  * A separate shape from the Modern surface's ({@see GroupMessageSerializer}, {@see TalkRoomSerializer})
@@ -125,5 +128,66 @@ class McpTalkSerializer
             'lastPage' => $paginator->lastPage(),
             'total' => $paginator->total(),
         ];
+    }
+
+    /** @return array<string, Type> */
+    public static function roomsSchema(JsonSchema $schema): array
+    {
+        return [
+            'rooms' => $schema->array()->items($schema->object([
+                'groupId' => $schema->integer()->required(),
+                'name' => $schema->string()->required(),
+                'unread' => $schema->integer()->required(),
+                'unreadMentions' => $schema->integer()->nullable()->required(),
+                'muted' => $schema->boolean()->required(),
+                'lastMessageAt' => $schema->string()->nullable()->required(),
+            ]))->required(),
+            'page' => $schema->integer()->required(),
+            'lastPage' => $schema->integer()->required(),
+            'total' => $schema->integer()->required(),
+        ];
+    }
+
+    /** @return array<string, Type> */
+    public static function pageSchema(JsonSchema $schema): array
+    {
+        return [
+            'messages' => $schema->array()->items(self::messageSchema($schema))->required(),
+            'hasOlder' => $schema->boolean()->required(),
+            'hasNewer' => $schema->boolean()->required(),
+            'previousCursor' => $schema->string()->nullable()->required(),
+            'nextCursor' => $schema->string()->nullable()->required(),
+        ];
+    }
+
+    public static function messageSchema(JsonSchema $schema): ObjectType
+    {
+        return $schema->object([
+            'id' => $schema->integer()->required(),
+            'body' => $schema->string()->required(),
+            'authorId' => $schema->integer()->nullable()->required(),
+            'authorName' => $schema->string()->nullable()->required(),
+            'authorIsAi' => $schema->boolean()->required(),
+            'createdAt' => $schema->string()->required(),
+            'cursor' => $schema->string()->required(),
+            'hasImages' => $schema->boolean()->required(),
+            'imageCount' => $schema->integer()->required(),
+            'fileCount' => $schema->integer()->required(),
+            'mentions' => $schema->array()->items($schema->integer())->required(),
+            'inReplyTo' => $schema->object([
+                'id' => $schema->integer()->required(),
+                'authorId' => $schema->integer()->nullable()->required(),
+            ])->nullable()->required(),
+            'reactions' => self::reactionsSchema($schema)->required(),
+        ]);
+    }
+
+    public static function reactionsSchema(JsonSchema $schema): Type
+    {
+        return $schema->array()->items($schema->object([
+            'emoji' => $schema->string()->required(),
+            'count' => $schema->integer()->required(),
+            'mine' => $schema->boolean()->required(),
+        ]));
     }
 }

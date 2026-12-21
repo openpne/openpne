@@ -77,4 +77,12 @@ class ReadTalkMessagesTool extends TalkTool
                 ->description('A cursor from an earlier page of this room — previousCursor for mode=before, nextCursor for mode=after. Required for both; ignored for latest. Opaque: never build one.'),
         ];
     }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return McpTalkSerializer::pageSchema($schema);
+    }
 }

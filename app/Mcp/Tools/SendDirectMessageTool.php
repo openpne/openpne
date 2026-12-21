@@ -11,7 +11,7 @@ use App\Features\DirectMessage\Queries\ChatReplyLineage;
 use App\Features\DirectMessage\Serializers\McpConversationSerializer;
 use App\Http\Requests\Concerns\MentionRules;
 use App\Http\Requests\DirectMessage\StoreChatMessageRequest;
-use App\Mcp\McpAbilities;
+use App\Mcp\Attributes\Writes;
 use App\Models\Member;
 use App\Support\SecurityLog;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -28,6 +28,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Name('send-direct-message')]
 #[Title('Send a direct message')]
 #[Description('Write to a member one-to-one, as you. The message lands in your conversation with them, they are notified, and it cannot be edited afterwards. An AI account may write only to its owner and to members who have written to it first.')]
+#[Writes]
 class SendDirectMessageTool extends DirectMessageTool
 {
     private const DECAY_SECONDS = 60;
@@ -36,8 +37,8 @@ class SendDirectMessageTool extends DirectMessageTool
     {
         $sender = $this->member($request);
 
-        if (! $sender->tokenCan(McpAbilities::WRITE)) {
-            return Response::error(self::MISSING_WRITE);
+        if (($refused = $this->refuseMissingWrite($sender)) !== null) {
+            return $refused;
         }
 
         if (($throttled = $this->throttled($sender)) !== null) {
@@ -125,6 +126,17 @@ class SendDirectMessageTool extends DirectMessageTool
                 ->description('The member to write to, as list-conversations reports it in memberId (or a message reports in authorId).'),
             'body' => $schema->string()->required()->max(StoreChatMessageRequest::MAX_BODY)
                 ->description('The message. Plain text; line breaks are kept.'),
+        ];
+    }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return [
+            'memberId' => $schema->integer()->required(),
+            'message' => McpConversationSerializer::messageSchema($schema)->required(),
         ];
     }
 }

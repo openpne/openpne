@@ -65,4 +65,12 @@ class ReadTopicTool extends GroupTopicTool
                 ->description('The lastTopicCommentId of an earlier answer for this topic, to read the comments after it; omit to start at the first.'),
         ];
     }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return ['topic' => McpGroupTopicSerializer::detailSchema($schema)->required()];
+    }
 }

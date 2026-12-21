@@ -12,7 +12,10 @@ use App\Files\PostAttachments;
 use App\Models\DirectMessage;
 use App\Models\Member;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\JsonSchema\Types\ObjectType;
+use Illuminate\JsonSchema\Types\Type;
 
 /**
  * The bearer client's shape, separate from the Modern surface's ({@see ConversationMessageSerializer})
@@ -95,5 +98,53 @@ class McpConversationSerializer
             'previousCursor' => $messages === [] ? null : $messages[0]['cursor'],
             'nextCursor' => $messages === [] ? null : $messages[count($messages) - 1]['cursor'],
         ];
+    }
+
+    /** @return array<string, Type> */
+    public static function conversationsSchema(JsonSchema $schema): array
+    {
+        return [
+            'conversations' => $schema->array()->items($schema->object([
+                'memberId' => $schema->integer()->nullable()->required(),
+                'name' => $schema->string()->nullable()->required(),
+                'isAi' => $schema->boolean()->required(),
+                'unread' => $schema->integer()->required(),
+                'lastMessageAt' => $schema->string()->required(),
+                'preview' => $schema->string()->required(),
+            ]))->required(),
+            'page' => $schema->integer()->required(),
+            'lastPage' => $schema->integer()->required(),
+            'total' => $schema->integer()->required(),
+        ];
+    }
+
+    /** @return array<string, Type> */
+    public static function pageSchema(JsonSchema $schema): array
+    {
+        return [
+            'messages' => $schema->array()->items(self::messageSchema($schema))->required(),
+            'hasOlder' => $schema->boolean()->required(),
+            'hasNewer' => $schema->boolean()->required(),
+            'previousCursor' => $schema->string()->nullable()->required(),
+            'nextCursor' => $schema->string()->nullable()->required(),
+        ];
+    }
+
+    public static function messageSchema(JsonSchema $schema): ObjectType
+    {
+        return $schema->object([
+            'id' => $schema->integer()->required(),
+            'body' => $schema->string()->required(),
+            'subject' => $schema->string()->nullable()->required(),
+            'authorId' => $schema->integer()->nullable()->required(),
+            'authorName' => $schema->string()->nullable()->required(),
+            'authorIsAi' => $schema->boolean()->required(),
+            'isOwn' => $schema->boolean()->required(),
+            'createdAt' => $schema->string()->required(),
+            'cursor' => $schema->string()->required(),
+            'hasImages' => $schema->boolean()->required(),
+            'imageCount' => $schema->integer()->required(),
+            'fileCount' => $schema->integer()->required(),
+        ]);
     }
 }

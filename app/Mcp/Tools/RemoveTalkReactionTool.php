@@ -7,6 +7,7 @@ namespace App\Mcp\Tools;
 use App\Features\GroupTalk\Actions\RemoveMessageReaction;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Http\Requests\Reactions\StoreReactionRequest;
+use App\Mcp\Attributes\Writes;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -21,6 +22,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 #[Title('Take back a talk reaction')]
 #[Description('Take your own emoji off a message in a group talk room. Removing one you do not hold changes nothing. Answers with the message\'s reactions as they now stand.')]
 #[IsIdempotent]
+#[Writes]
 class RemoveTalkReactionTool extends TalkReactionTool
 {
     public function handle(Request $request, RemoveMessageReaction $remove, ReactionAggregates $reactions): Response|ResponseFactory

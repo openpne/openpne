@@ -13,9 +13,9 @@ abstract class TalkTool extends McpTool
 {
     protected const REFUSED = 'No such talk room, message or position — or it is not yours to read.';
 
-    public function shouldRegister(): bool
+    public function features(): array
     {
-        return Feature::GroupTalk->enabled();
+        return [Feature::GroupTalk];
     }
 
     protected function readableRoom(Member $member, int $groupId): ?Group

@@ -57,4 +57,12 @@ class ListTopicCommentsTool extends GroupTopicTool
                 ->description('The lastTopicCommentId of your previous call with the same group_id; omit on the first. A comment id from read-topic is not a position here.'),
         ];
     }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return McpGroupTopicSerializer::commentFeedSchema($schema);
+    }
 }

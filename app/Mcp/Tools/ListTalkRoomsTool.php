@@ -47,4 +47,12 @@ class ListTalkRoomsTool extends TalkTool
                 ->description('Which page of rooms to return, '.JoinedTalkRooms::PER_PAGE.' to a page.'),
         ];
     }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return McpTalkSerializer::roomsSchema($schema);
+    }
 }

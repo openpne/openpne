@@ -8,7 +8,10 @@ use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Support\BodyRenderer;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\JsonSchema\Types\ObjectType;
+use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Collection;
 
 class McpGroupTopicSerializer
@@ -130,6 +133,100 @@ class McpGroupTopicSerializer
             ])->values()->all(),
             'hasMore' => $page['hasMore'],
             'lastTopicCommentId' => $page['rows']->isEmpty() ? $after : (int) $page['rows']->last()->getKey(),
+        ];
+    }
+
+    /** @return array<string, Type> */
+    public static function topicsSchema(JsonSchema $schema): array
+    {
+        return [
+            'topics' => $schema->array()->items($schema->object([
+                'topicId' => $schema->integer()->required(),
+                ...self::groupSchema($schema),
+                'title' => $schema->string()->required(),
+                'excerpt' => $schema->string()->required(),
+                'commentCount' => $schema->integer()->required(),
+                ...self::authorSchema($schema),
+                ...self::timesSchema($schema),
+            ]))->required(),
+            'page' => $schema->integer()->required(),
+            'hasMore' => $schema->boolean()->required(),
+        ];
+    }
+
+    public static function detailSchema(JsonSchema $schema): ObjectType
+    {
+        return $schema->object([
+            'topicId' => $schema->integer()->required(),
+            ...self::groupSchema($schema),
+            'title' => $schema->string()->required(),
+            'body' => $schema->string()->required(),
+            'commentCount' => $schema->integer()->required(),
+            'imageCount' => $schema->integer()->required(),
+            'fileCount' => $schema->integer()->required(),
+            ...self::authorSchema($schema),
+            ...self::timesSchema($schema),
+            'comments' => $schema->array()->items($schema->object(self::commentProperties($schema)))->required(),
+            'hasMoreComments' => $schema->boolean()->required(),
+            'lastTopicCommentId' => $schema->integer()->nullable()->required(),
+        ]);
+    }
+
+    /** @return array<string, Type> */
+    public static function commentFeedSchema(JsonSchema $schema): array
+    {
+        return [
+            'comments' => $schema->array()->items($schema->object([
+                ...self::commentProperties($schema),
+                'topicId' => $schema->integer()->required(),
+                'topicTitle' => $schema->string()->required(),
+                ...self::groupSchema($schema),
+            ]))->required(),
+            'hasMore' => $schema->boolean()->required(),
+            'lastTopicCommentId' => $schema->integer()->nullable()->required(),
+        ];
+    }
+
+    /** @return array<string, Type> */
+    private static function commentProperties(JsonSchema $schema): array
+    {
+        return [
+            'id' => $schema->integer()->required(),
+            'number' => $schema->integer()->required(),
+            'body' => $schema->string()->required(),
+            'imageCount' => $schema->integer()->required(),
+            'fileCount' => $schema->integer()->required(),
+            ...self::authorSchema($schema),
+            'createdAt' => $schema->string()->required(),
+        ];
+    }
+
+    /** @return array<string, Type> */
+    private static function groupSchema(JsonSchema $schema): array
+    {
+        return [
+            'groupId' => $schema->integer()->required(),
+            'groupName' => $schema->string()->required(),
+        ];
+    }
+
+    /** @return array<string, Type> */
+    private static function authorSchema(JsonSchema $schema): array
+    {
+        return [
+            'authorId' => $schema->integer()->nullable()->required(),
+            'authorName' => $schema->string()->nullable()->required(),
+            'authorIsAi' => $schema->boolean()->nullable()->required(),
+        ];
+    }
+
+    /** @return array<string, Type> */
+    private static function timesSchema(JsonSchema $schema): array
+    {
+        return [
+            'createdAt' => $schema->string()->required(),
+            'bumpedAt' => $schema->string()->required(),
+            'editedAt' => $schema->string()->nullable()->required(),
         ];
     }
 }

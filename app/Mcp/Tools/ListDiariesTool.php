@@ -52,4 +52,12 @@ class ListDiariesTool extends DiaryTool
                 ->description('The olderCursor of an earlier answer, to read the '.ListRecentDiaries::PER_PAGE.' diaries before it; omit for the newest.'),
         ];
     }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return McpDiarySerializer::diariesSchema($schema);
+    }
 }

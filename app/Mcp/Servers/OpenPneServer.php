@@ -13,6 +13,7 @@ use App\Mcp\Tools\ListTopicCommentsTool;
 use App\Mcp\Tools\ListTopicsTool;
 use App\Mcp\Tools\MarkDirectMessagesReadTool;
 use App\Mcp\Tools\MarkTalkReadTool;
+use App\Mcp\Tools\McpTool;
 use App\Mcp\Tools\PostDiaryCommentTool;
 use App\Mcp\Tools\PostDiaryTool;
 use App\Mcp\Tools\PostTalkMessageTool;
@@ -48,8 +49,12 @@ class OpenPneServer extends Server
     /** The library pages tools/list at 15, and a client that does not follow the cursor loses the tools past it. */
     public int $defaultPaginationLength = 50;
 
-    /** @var array<int, class-string<Tool>> */
-    protected array $tools = [
+    /**
+     * Every tool this version has, before a unit switched off narrows it (McpTool::shouldRegister()).
+     *
+     * @var list<class-string<McpTool>>
+     */
+    public const TOOLS = [
         ListTalkRoomsTool::class,
         ReadTalkMessagesTool::class,
         ReadTalkMessageImagesTool::class,
@@ -72,4 +77,7 @@ class OpenPneServer extends Server
         ListTopicCommentsTool::class,
         ReadMemberProfileTool::class,
     ];
+
+    /** @var array<int, class-string<Tool>> */
+    protected array $tools = self::TOOLS;
 }
