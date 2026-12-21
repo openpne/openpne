@@ -8,6 +8,7 @@ import { Extension, Node } from '@tiptap/core';
 import type { Editor, EditorOptions, Extensions, MarkdownRendererHelpers, MarkdownToken } from '@tiptap/core';
 import { Markdown } from '@tiptap/markdown';
 import type { MarkdownExtensionOptions } from '@tiptap/markdown';
+import { Link } from '@tiptap/extension-link';
 import { renderTableToMarkdown, Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { Transaction } from '@tiptap/pm/state';
@@ -34,6 +35,70 @@ function isHttpUrl(url: string): boolean {
     return /^https?:\/\//i.test(url);
 }
 
+/** League's UrlAutolinkParser::REGEX without backtracking into its possessive groups, its IPv6 host shortened since `[` ends a range. */
+const URL_PATTERN = new RegExp(
+    '^(?:(?:https?|ftp)://(?:(?:(?:[_.\\p{L}\\p{N}-]|%[0-9A-Fa-f]{2})+:)?(?:[_.\\p{L}\\p{N}-]|%[0-9A-Fa-f]{2})+@)?|www\\.)' +
+        '(?:(?:(?=((?:xn--[a-z0-9-]+\\.)*))\\1xn--[a-z0-9-]+|(?:[\\p{L}\\p{N}\\p{S}\\p{M}_-]+\\.){1,127}[\\p{L}\\p{N}\\p{M}]+|[a-z0-9_-]+)\\.?' +
+        '|\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|\\[[0-9a-f:.]+\\])' +
+        '(?::[0-9]+)?' +
+        "(?:/(?:[\\p{L}\\p{N}\\-._~!$&'()*+,;=:@/]|%[0-9A-Fa-f]{2})*)?" +
+        "(?:\\?(?:[\\p{L}\\p{N}\\-._~!$&'\\[\\]()*+,;=:@/?]|%[0-9A-Fa-f]{2})*)?" +
+        "(?:#(?:[\\p{L}\\p{N}\\-._~!$&'()*+,;=:@/?]|%[0-9A-Fa-f]{2})*)?",
+    'iu',
+);
+
+/** What may precede `www.`, as marked's text rule stops before it: its `\s` spelled out to match the server's UrlRangeTextParser. */
+const WWW_AFTER = /^[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff*_~(]$/;
+
+/** The prefixes a URL range starts at, in any case as league's. */
+const URL_START = /^(?:(?:https?|ftp):\/\/|www\.)/i;
+
+/** Whether a URL range may start at `src` after the character `before` (none at the start of text), as on the server. */
+function urlRangeMayStart(src: string, before: string | undefined): boolean {
+    if (!URL_START.test(src)) {
+        return false;
+    }
+    if (before === undefined) {
+        return true;
+    }
+
+    return /^www\./i.test(src) ? WWW_AFTER.test(before) : !/^[A-Za-z]$/.test(before);
+}
+
+/** `src` with each `_` and `~` inside a URL range replaced by a letter, its length kept. */
+function maskUrlRanges(src: string): string {
+    let masked = '';
+    let from = 0;
+    for (const match of src.matchAll(new RegExp(URL_START.source.slice(1), 'gi'))) {
+        if (match.index < from || !urlRangeMayStart(src.slice(match.index), src[match.index - 1])) {
+            continue;
+        }
+        const end = match.index + urlRangeLength(src.slice(match.index));
+        masked += src.slice(from, match.index) + src.slice(match.index, end).replace(/[_~]/g, 'a');
+        from = end;
+    }
+
+    return masked + src.slice(from);
+}
+
+/**
+ * The length of the URL range at the start of `src`, inside which `_` and `~` are text: it must
+ * match the server's UrlRangeTextParser (docs/internals/body-text.md, "Bare URLs").
+ */
+function urlRangeLength(src: string): number {
+    const match = URL_PATTERN.exec(src);
+    if (!match) {
+        return 0;
+    }
+    let url = match[0];
+    const cut = url.search(/[*[\]`]|~~/);
+    if (cut >= 0) {
+        url = url.slice(0, cut);
+    }
+
+    return url.replace(/[?!.,:*_~]+$/, '').length;
+}
+
 /**
  * Never emits raw-HTML tokens: wherever `window.DOMParser` exists @tiptap/markdown would feed them
  * through each extension's parseHTML and turn `<strong>x</strong>` into bold, where the server
@@ -42,11 +107,43 @@ function isHttpUrl(url: string): boolean {
 function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
     const parser = new Marked();
     parser.use({
+        hooks: {
+            // emphasis scans ahead in the unparsed text, where a range's `_` and `~` would still pair.
+            emStrongMask: maskUrlRanges,
+        },
+        // An extension, unlike url(), is also tried inside a link label, where the server reads the range too.
+        extensions: [
+            {
+                name: 'urlRange',
+                level: 'inline',
+                // marked's own text rule stops only before a lowercase `www.`.
+                start: (src) => src.search(new RegExp(URL_START.source.slice(1), 'i')),
+                tokenizer(src, tokens) {
+                    const before = tokens.at(-1)?.raw.slice(-1) ?? (this.lexer.state.inLink ? '[' : undefined);
+                    if (!urlRangeMayStart(src, before)) {
+                        return undefined;
+                    }
+                    const length = urlRangeLength(src);
+                    if (length === 0) {
+                        return undefined;
+                    }
+                    // marked forgets the previous character after an extension's token, so its own text
+                    // rule reads the last character and emphasis right after the range sees it.
+                    const text = src.slice(0, length - Array.from(src.slice(0, length)).at(-1)!.length);
+
+                    return { type: 'text', raw: text, text };
+                },
+            },
+        ],
         tokenizer: {
             html() {
                 return undefined;
             },
             tag() {
+                return undefined;
+            },
+            // The server decides which bare URL is a link (docs/internals/body-text.md, "Bare URLs").
+            url() {
                 return undefined;
             },
             // The server renders `- [ ] x` literally and the schema has no task node, so letting
@@ -263,19 +360,25 @@ export function composeExtensions(): Extensions {
     return [
         StarterKit.configure({
             underline: false,
-            link: {
-                openOnClick: false,
-                autolink: true,
-                defaultProtocol: 'https',
-                protocols: ['http', 'https'],
-                // setLink and autolink only ever create http/https links; a foreign scheme already
-                // in the Markdown survives the parse and is dropped by the server on render.
-                isAllowedUri: (url, ctx) => isHttpUrl(url) && ctx.defaultValidate(url),
-                shouldAutoLink: (url) => isHttpUrl(url),
-            },
+            link: false,
             // A trailing filler paragraph serialises as a stray blank line, breaking the round-trip;
             // the compose field has no use for the click-below affordance.
             trailingNode: false,
+        }),
+        // A typed or pasted bare URL stays text, as the server decides which is a link (docs/internals/body-text.md, "Bare URLs").
+        Link.extend({
+            // Link ties inclusive to autolink, so a label typed after setLink on an empty selection needs it pinned.
+            inclusive: () => true,
+            addPasteRules: () => [],
+        }).configure({
+            openOnClick: false,
+            autolink: false,
+            defaultProtocol: 'https',
+            protocols: ['http', 'https'],
+            // setLink only ever creates http/https links; a foreign scheme already in the Markdown
+            // survives the parse and is dropped by the server on render.
+            isAllowedUri: (url, ctx) => isHttpUrl(url) && ctx.defaultValidate(url),
+            shouldAutoLink: (url) => isHttpUrl(url),
         }),
         ComposeTable.configure({ resizable: false }),
         TableRow,
@@ -285,8 +388,8 @@ export function composeExtensions(): Extensions {
         MarkdownImage,
         Markdown.configure({
             marked: markdownParser(),
-            // gfm = autolink + strikethrough + table (the server's GFM subset); breaks = single
-            // newline → <br>, matching the server soft_break = "<br>".
+            // gfm = strikethrough + table (the server's GFM subset, its URL rule turned off above);
+            // breaks = single newline → <br>, matching the server soft_break = "<br>".
             markedOptions: { gfm: true, breaks: true },
         }),
         HeldSelection,
