@@ -57,12 +57,12 @@ class MarkdownTextTest extends TestCase
         $this->assertStringContainsString('<br', $this->render("a\nb"));
     }
 
-    public function test_autolinks_a_bare_url_and_a_www_host(): void
+    public function test_autolinks_a_bare_url_but_not_a_www_host(): void
     {
         $html = $this->render('see http://example.com and www.foo.org');
 
         $this->assertStringContainsString('href="http://example.com"', $html);
-        $this->assertStringContainsString('www.foo.org', $html);
+        $this->assertStringContainsString('and www.foo.org</p>', $html);
         // The sanitizer forces a hardened rel + a new tab on every link to another site.
         $this->assertStringContainsString('rel="noopener noreferrer nofollow"', $html);
         $this->assertStringContainsString('target="_blank"', $html);

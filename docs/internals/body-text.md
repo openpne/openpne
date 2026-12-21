@@ -68,6 +68,7 @@ deltas from OpenPNE 3, pinned by [`Op3TextTest`](../../tests/Unit/Support/Op3Tex
   this renderer is XSS-safe on its own: a literal `<b>` or `<script>` stays escaped text, and a
   quote in text renders `&quot;` where the OpenPNE 3 unit test's semi-escaped inputs showed a bare
   `"`.
+- **A bare `www.` host stays text** ("Bare URLs").
 - **A close tag with no open span is dropped**, where OpenPNE 3 emitted an orphan `</span>`, so the
   fragment stays balanced for `dangerouslySetInnerHTML`. Unclosed opens are still auto-closed at
   the end (`htmlTagFollowup`).
@@ -116,7 +117,7 @@ as text; `<https://…>` or escaping links it.
 The editor reads the same ranges when it opens a body, so that opening and saving keeps how the server
 reads them: the `urlRange` extension in `editor-extensions.ts` starts one where `UrlRangeTextParser`
 does, link labels included, and the `emStrongMask` hook hides a range's `_` and `~` from
-marked's emphasis, which scans ahead in the text with only escapes replaced. The shared table `bare-url-saves.json` pins the
+marked's emphasis, which scans ahead in the text with only escapes, code, links, tags and autolinks hidden. The shared table `bare-url-saves.json` pins the
 shapes.
 
 Only a URL with a scheme links, in a Markdown, plain or OpenPNE 3 body: a bare `www.` host and a mail
@@ -137,7 +138,7 @@ The cut may leave a shorter host (`https://example.com東京.jp/` links `https:/
 a port with no path after it. Three cuts inside the authority are refused instead, since each would
 link something the member did not write: inside the userinfo, after anything but a letter or digit,
 and before a port with a path, query or fragment after it. A refused URL leaves its authority as
-text, and a mail address may be read after it.
+text.
 
 ### Authoring: the input method
 

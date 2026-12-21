@@ -186,7 +186,7 @@ class MarkdownUrlLinkerTest extends TestCase
         $this->assertSame('see Http://e.com/_x_ and HTTPS://e.com/_y_ z', trim(strip_tags(preg_replace('~<span class="sr-only"[^>]*></span>~', '', MarkdownText::render($body)->toHtml()))));
     }
 
-    /** The linker reads these private constants of league's final classes by reflection. */
+    /** The linker reads this private constant of league's final class by reflection. */
     public function test_reads_the_rules_league_keeps_private(): void
     {
         $this->assertStringContainsString('(?:%s)://', (string) (new \ReflectionClassConstant(UrlAutolinkParser::class, 'REGEX'))->getValue());
@@ -198,6 +198,8 @@ class MarkdownUrlLinkerTest extends TestCase
         $read = fn (string $text): string => preg_match($regex, $text, $match) === 1 ? $match[0] : '';
 
         $this->assertSame(3, substr_count($regex, '|\~(?!\~)|'));
+        $this->assertSame('http://a.com/b?c', $read('http://a.com/b?c*d'));
+        $this->assertSame('http://a.com/b#c', $read('http://a.com/b#c*d'));
         $this->assertSame('http://a.com/b', $read('http://a.com/b*c'));
         $this->assertSame('http://a.com/b?c', $read('http://a.com/b?c[d]e'));
         $this->assertSame('http://a.com/b?c', $read('http://a.com/b?c]d'));

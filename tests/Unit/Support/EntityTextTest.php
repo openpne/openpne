@@ -126,10 +126,10 @@ class EntityTextTest extends TestCase
 
     public function test_a_display_name_containing_a_url_is_not_autolinked_inside_the_anchor(): void
     {
-        // A member named "www.example.com": autolinking the range would nest an anchor in an anchor.
-        $html = (string) EntityText::render('hi @www.example.com', [$this->mention(3, 16)]);
+        // A member named "https://example.com": autolinking the range would nest an anchor in an anchor.
+        $html = (string) EntityText::render('hi @https://example.com', [$this->mention(3, 20)]);
 
-        $this->assertSame('hi <a href="/member/7" class="mention">@www.example.com</a>', $html);
+        $this->assertSame('hi <a href="/member/7" class="mention">@https://example.com</a>', $html);
     }
 
     public function test_a_display_name_with_markup_is_escaped(): void

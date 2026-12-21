@@ -5,7 +5,7 @@
     {"name": "typed url with tildes", "typed": "https://e.com/~a~です", "saved": "https://e.com/\\~a\\~です", "urls": ["https://e.com/~a"], "text": "https://e.com/~a~です"},
     {"name": "url a member unlinked", "typed": "https://e.com/a_b", "saved": "https://e.com/a\\_b", "urls": ["https://e.com/a_b"], "text": "https://e.com/a_b"},
     {"name": "delimiters outside the url stay escaped", "typed": "see _x_ and *y* https://e.com/a_b です _z_", "saved": "see \\_x\\_ and \\*y\\* https://e.com/a\\_b です \\_z\\_", "urls": ["https://e.com/a_b"], "text": "see _x_ and *y* https://e.com/a_b です _z_"},
-    {"name": "url right after japanese is not a bare url", "typed": "動画はhttps://e.com/_x_ です", "saved": "動画はhttps://e.com/\\_x\\_ です", "urls": ["https://e.com/_x"], "text": "動画はhttps://e.com/_x_ です"},
+    {"name": "url right after japanese", "typed": "動画はhttps://e.com/_x_ です", "saved": "動画はhttps://e.com/\\_x\\_ です", "urls": ["https://e.com/_x"], "text": "動画はhttps://e.com/_x_ です"},
     {"name": "url right after bold text", "saved": "**bold**https://e.com/a\\_bです", "urls": ["https://e.com/a_b"], "text": "boldhttps://e.com/a_bです", "nodes": [{"type": "text", "text": "bold", "marks": [{"type": "bold"}]}, {"type": "text", "text": "https://e.com/a_bです"}]},
     {"name": "url right after linked text", "saved": "[site](https://f.com) https://e.com/a\\_bです", "urls": ["https://f.com", "https://e.com/a_b"], "text": "site https://e.com/a_bです", "nodes": [{"type": "text", "text": "site", "marks": [{"type": "link", "attrs": {"href": "https://f.com"}}]}, {"type": "text", "text": " https://e.com/a_bです"}]},
     {"name": "backquotes end the url either way", "typed": "https://e.com/a`b`です", "saved": "https://e.com/a\\`b\\`です", "urls": ["https://e.com/a"], "text": "https://e.com/a`b`です"},

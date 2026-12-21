@@ -90,8 +90,6 @@ class Op3PolicyMarkdownTest extends TestCase
 
     public function test_an_email_address_survives_as_text(): void
     {
-        // Autolinked to a mailto: the sanitizer allows only http(s) hrefs, so what is left is the
-        // address itself — readable, which is what the policy needs.
         $html = $this->render('お問い合わせは info@example.test まで。');
 
         $this->assertStringNotContainsString('href="mailto:', $html);
