@@ -79,7 +79,9 @@ class TopicToolsTest extends McpTestCase
                 ->where('topics.1.topicId', $quiet->getKey())
                 ->where('topics.1.editedAt', null)
                 ->where('page', 1)
-                ->where('hasMore', false));
+                ->where('hasMore', false)
+                ->where('afterTopicId', $quiet->getKey())
+                ->where('hasNewer', false));
     }
 
     public function test_without_a_group_it_lists_the_joined_groups_only(): void
@@ -167,6 +169,7 @@ class TopicToolsTest extends McpTestCase
     {
         $page = fn (int $number) => McpGroupTopicSerializer::topics(
             new LengthAwarePaginator([], 100_000, 50, $number),
+            null,
         )['hasMore'];
 
         $this->assertTrue($page(McpGroupTopicSerializer::MAX_PAGE - 1));

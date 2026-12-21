@@ -301,6 +301,7 @@ feed, whose tier is the membership at large — so a friends-only or private ent
 even the caller's own*, exactly as on the web. `read-diary` asks the row gate instead and opens
 anything the caller may see, their own private entries included. The tool's description says so: an
 agent that saw its own entry missing from the feed would otherwise conclude the post was lost.
+`after_diary_id` walks the same tier by id ([New comments](#new-comments)).
 
 **Posting notifies.** An entry for all members — the usual default — or for anyone on the web
 notifies the active membership, as the diary feature's own fan-out does from any surface
@@ -344,6 +345,7 @@ group, `list-topics` is the screens' "recent topics in my groups" list; with one
 Both are archives read by page number, and the page is capped so an argument cannot drive an
 unbounded OFFSET; a topic commented on mid-walk moves to the front, so a walk can miss it and repeat
 another at a page edge.
+`after_topic_id` walks the same scope by id instead ([New comments](#new-comments)).
 
 `read-topic` pages a thread by comment id, which is the board's own order
 ([group-boards.md](group-boards.md#comment-threads-page-by-id)), with `after_topic_comment_id` as the
@@ -356,6 +358,18 @@ back, across every entry or board in a feed tier: diaries through `DiaryVisibili
 the tier of `list-diaries`, so the caller's own friends-only and private entries are not in it; boards
 through [`BoardReadScope`](../../app/Features/Group/BoardReadScope.php), the query form of
 `canViewBoard`. Ids, not times: two comments can share a second.
+
+`list-diaries` and `list-topics` walk the same way when handed `after_diary_id` / `after_topic_id`,
+through [`DiaryFeedAfter`](../../app/Features/Diary/Queries/DiaryFeedAfter.php) and
+[`TopicFeedAfter`](../../app/Features/GroupTopic/Queries/TopicFeedAfter.php) over each tool's own
+scope, so a topic is sent once, when it is started. A position on `bumped_at`, or on the unindexed
+`edited_at` / `updated_at` that edits move, would be a time, and a clock set back would leave the
+activity of the repeated hour behind it for good; so neither new comments nor edits lift a topic or a
+diary into these walks. Their first position comes in an answer without one, below the first
+unsettled visible id: for diaries the highest id on the newest-first page, which holds every
+unsettled visible row whenever it reaches a settled one; for topics, whose page 1 goes by activity,
+the most recently stamped row, found by one statement over the whole scope along the `created_at`
+indexes. Neither uses the lookback, and a viewer who sees no settled row gets no start.
 
 **The wait is a stop, not a filter.** A comment's `created_at` is stamped in PHP and its id assigned
 at insert, inside a transaction that may also process and store its pictures
