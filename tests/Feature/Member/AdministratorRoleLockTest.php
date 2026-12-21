@@ -33,6 +33,7 @@ use Illuminate\Support\Str;
 use Livewire\Livewire;
 use PDOException;
 use RuntimeException;
+use Tests\Concerns\CapturesSecurityLog;
 use Tests\Concerns\MigratesUpgradeTargetsOnce;
 use Tests\Concerns\OpensSecondConnection;
 use Tests\TestCase;
@@ -45,7 +46,7 @@ use Tests\TestCase;
  */
 class AdministratorRoleLockTest extends TestCase
 {
-    use MigratesUpgradeTargetsOnce, OpensSecondConnection;
+    use CapturesSecurityLog, MigratesUpgradeTargetsOnce, OpensSecondConnection;
 
     private const LOCK_WAIT = 1205;
 
@@ -158,6 +159,7 @@ class AdministratorRoleLockTest extends TestCase
     public function test_a_first_passkey_registered_just_before_the_removal_locks_the_member_is_reported_removed(): void
     {
         Notification::fake();
+        $this->captureSecurityLog();
         $actor = $this->administrator();
         $target = Member::factory()->create();
         // Enough members, counted, that hold() reads its index rather than locking every row, the target's included.
@@ -175,6 +177,7 @@ class AdministratorRoleLockTest extends TestCase
         $this->assertSame(['done'], $outcomes->getArrayCopy());
         $this->assertSame(AdministratorMfaResult::Disabled, $result);
         $this->assertSame(0, $target->passkeys()->count());
+        $this->assertSame((string) $target->getKey(), $this->assertOneSecurityEvent('mfa.disabled')['member_id']);
         Notification::assertSentTo($target, MfaDisabledNotification::class);
     }
 
