@@ -14,8 +14,8 @@ use League\CommonMark\Parser\InlineParserContext;
  */
 final class UrlRangeTextParser implements InlineParserInterface
 {
-    /** What may precede `www.`: whitespace as JavaScript's `\s`, `*`, `_`, `~` or `(`, as in the editor's `urlRangeMayStart()`. */
-    private const WWW_AFTER = '/^[\s\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}*_~(]$/u';
+    /** What may precede `www.`: JavaScript's `\s` spelled out (PCRE's `\s` also takes U+0085), `*`, `_`, `~` or `(`, as in the editor's `urlRangeMayStart()`. */
+    private const WWW_AFTER = '/^[\t\n\x0b\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}*_~(]$/u';
 
     /** @var \WeakReference<Cursor>|null */
     private ?\WeakReference $cursor = null;
@@ -56,15 +56,11 @@ final class UrlRangeTextParser implements InlineParserInterface
 
     private static function mayStart(string $prefix, ?string $before): bool
     {
-        // marked reads only a lowercase prefix as the start of a URL.
-        if (strtolower($prefix) !== $prefix) {
-            return false;
-        }
         if ($before === null) {
             return true;
         }
 
-        return $prefix === 'www.'
+        return strcasecmp($prefix, 'www.') === 0
             ? preg_match(self::WWW_AFTER, $before) === 1
             : preg_match('/^[A-Za-z]$/', $before) !== 1;
     }

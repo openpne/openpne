@@ -47,23 +47,29 @@ const URL_PATTERN = new RegExp(
     'iu',
 );
 
+/** What may precede `www.`, as marked's text rule stops before it: its `\s` spelled out to match the server's UrlRangeTextParser. */
+const WWW_AFTER = /^[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff*_~(]$/;
+
+/** The prefixes a URL range starts at, in any case as league's. */
+const URL_START = /^(?:(?:https?|ftp):\/\/|www\.)/i;
+
 /** Whether a URL range may start at `src` after the character `before` (none at the start of text), as on the server. */
 function urlRangeMayStart(src: string, before: string | undefined): boolean {
-    if (!/^(?:https?:\/\/|ftp:\/\/|www\.)/.test(src)) {
+    if (!URL_START.test(src)) {
         return false;
     }
     if (before === undefined) {
         return true;
     }
 
-    return src.startsWith('www.') ? /^[\s*_~(]$/.test(before) : !/^[A-Za-z]$/.test(before);
+    return /^www\./i.test(src) ? WWW_AFTER.test(before) : !/^[A-Za-z]$/.test(before);
 }
 
 /** `src` with each `_` and `~` inside a URL range replaced by a letter, its length kept. */
 function maskUrlRanges(src: string): string {
     let masked = '';
     let from = 0;
-    for (const match of src.matchAll(/https?:\/\/|ftp:\/\/|www\./g)) {
+    for (const match of src.matchAll(new RegExp(URL_START.source.slice(1), 'gi'))) {
         if (match.index < from || !urlRangeMayStart(src.slice(match.index), src[match.index - 1])) {
             continue;
         }
@@ -102,7 +108,7 @@ function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
     const parser = new Marked();
     parser.use({
         hooks: {
-            // emphasis scans ahead in the raw text, where a range's `_` and `~` would still pair.
+            // emphasis scans ahead in the unparsed text, where a range's `_` and `~` would still pair.
             emStrongMask: maskUrlRanges,
         },
         // An extension, unlike url(), is also tried inside a link label, where the server reads the range too.
@@ -110,6 +116,8 @@ function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
             {
                 name: 'urlRange',
                 level: 'inline',
+                // marked's own text rule stops only before a lowercase `www.`.
+                start: (src) => src.search(new RegExp(URL_START.source.slice(1), 'i')),
                 tokenizer(src, tokens) {
                     const before = tokens.at(-1)?.raw.slice(-1) ?? (this.lexer.state.inLink ? '[' : undefined);
                     if (!urlRangeMayStart(src, before)) {

@@ -250,7 +250,7 @@
     {"name": "opened emoticon before a url", "open": "(^_^) https://ja.wikipedia.org/wiki/Foo_(bar)", "saved": "(^\\_^) https://ja.wikipedia.org/wiki/Foo\\_(bar)", "urls": ["https://ja.wikipedia.org/wiki/Foo_(bar)"], "text": "(^_^) https://ja.wikipedia.org/wiki/Foo_(bar)"},
     {"name": "opened backticks in a url", "open": "https://a`b`.com/", "saved": "https://a`b`.com/", "urls": ["https://a"], "text": "https://ab.com/"},
     {"name": "opened underscores right after a url", "open": "https://foo.bar.example.org~]$~,", "saved": "https://foo.bar.example.org\\~\\]$\\~,", "urls": ["https://foo.bar.example.org"], "text": "https://foo.bar.example.org~]$~,"},
-    {"name": "opened uppercase scheme and an emoticon", "open": "HTTPS://x.com/_tanaka (^_^)", "saved": "HTTPS://x.com/*tanaka (^*^)", "urls": [], "text": "HTTPS://x.com/tanaka (^^)"},
+    {"name": "opened uppercase scheme and an emoticon", "open": "HTTPS://x.com/_tanaka (^_^)", "saved": "HTTPS://x.com/\\_tanaka (^\\_^)", "urls": ["HTTPS://x.com/_tanaka"], "text": "HTTPS://x.com/_tanaka (^_^)"},
     {"name": "opened punycode url and an emoticon", "open": "https://xn--abc.jp/_x_ (^_^)", "saved": "https://xn--abc.jp/\\_x\\_ (^\\_^)", "urls": ["https://xn--abc.jp/_x"], "text": "https://xn--abc.jp/_x_ (^_^)"},
     {"name": "opened trailing underscore after a quote", "open": "https://e.com/a/_\"b_", "saved": "https://e.com/a/*\"b*", "urls": ["https://e.com/a/"], "text": "https://e.com/a/\"b"},
     {"name": "opened www url in parentheses", "open": "(www.e.com/_x_)", "saved": "(www.e.com/\\_x\\_)", "urls": ["http://www.e.com/_x_"], "text": "(www.e.com/_x_)"},
@@ -260,5 +260,17 @@
     {"name": "opened underscore after an asterisk in a url", "open": "https://e.com/a*b_c_", "saved": "https://e.com/a\\*b\\_c\\_", "urls": ["https://e.com/a*b_c"], "text": "https://e.com/a*b_c_"},
     {"name": "opened tilde before a url and a closing tilde in it", "open": "~x https://e.com/a~.b", "saved": "\\~x https://e.com/a\\~.b", "urls": ["https://e.com/a~.b"], "text": "~x https://e.com/a~.b"},
     {"name": "opened underscores after an asterisk in a url", "open": "https://e.com/a*b/_c_", "saved": "https://e.com/a\\*b/*c*", "urls": [], "text": "https://e.com/a*b/c"},
-    {"name": "opened underscores after backticks in a url", "open": "https://a`b`.com/_c_", "saved": "https://a`b`.com/*c*", "urls": ["https://a"], "text": "https://ab.com/c"}
+    {"name": "opened underscores after backticks in a url", "open": "https://a`b`.com/_c_", "saved": "https://a`b`.com/*c*", "urls": ["https://a"], "text": "https://ab.com/c"},
+    {"name": "opened www url after a next line character", "open": "_a\u0085www.e.com/_x_", "saved": "\\_a\u0085www.e.com/*x*", "urls": [], "text": "_a\u0085www.e.com/x"},
+    {"name": "opened www url after an ideographic space", "open": "_a\u3000www.e.com/_x_", "saved": "*a\u3000www.e.com/\\_x*", "urls": [], "text": "a\u3000www.e.com/_x"},
+    {"name": "opened www url after a no-break space", "open": "_a\u00a0www.e.com/_x_", "saved": "*a\u00a0www.e.com/\\_x*", "urls": [], "text": "a\u00a0www.e.com/_x"},
+    {"name": "opened capitalised scheme", "open": "Https://x.com/_name_/status/1", "saved": "Https://x.com/\\_name\\_/status/1", "urls": ["Https://x.com/_name_/status/1"], "text": "Https://x.com/_name_/status/1"},
+    {"name": "opened uppercase www and underscores", "open": "see WWW.e.com/_x_ and _y_", "saved": "see WWW.e.com/\\_x\\_ and *y*", "urls": ["WWW.e.com/_x"], "text": "see WWW.e.com/_x_ and y"},
+    {"name": "opened uppercase www at the start", "open": "WWW.e.com/_x_ and _y_", "saved": "WWW.e.com/\\_x\\_ and *y*", "urls": ["WWW.e.com/_x"], "text": "WWW.e.com/_x_ and y"},
+    {"name": "opened emoticon before a capitalised scheme", "open": "(^_^) Https://ja.wikipedia.org/wiki/Foo_(bar)", "saved": "(^\\_^) Https://ja.wikipedia.org/wiki/Foo\\_(bar)", "urls": ["Https://ja.wikipedia.org/wiki/Foo_(bar)"], "text": "(^_^) Https://ja.wikipedia.org/wiki/Foo_(bar)"},
+    {"name": "opened capitalised www and a tilde", "open": "Www.example.ac.jp/~tanaka/ 受付は10~12時。", "saved": "Www.example.ac.jp/\\~tanaka/ 受付は10\\~12時。", "urls": ["Www.example.ac.jp/~tanaka/"], "text": "Www.example.ac.jp/~tanaka/ 受付は10~12時。"},
+    {"name": "opened www url after a letter", "open": "_a xwww.e.com/b_ c", "saved": "*a xwww.e.com/b* c", "urls": [], "text": "a xwww.e.com/b c"},
+    {"name": "opened scheme after a letter", "open": "~a xhttps://e.com/b~ c", "saved": "~~a xhttps://e.com/b~~ c", "urls": [], "text": "a xhttps://e.com/b c"},
+    {"name": "opened www url after a letter in emphasis", "open": "awww.e.com/_/)_)", "saved": "awww.e.com/*/)*)", "urls": [], "text": "awww.e.com//))"},
+    {"name": "opened capitalised www after a digit", "open": "_a 1Www.e.com/b_/c", "saved": "*a 1Www.e.com/b*/c", "urls": [], "text": "a 1Www.e.com/b/c"}
 ]

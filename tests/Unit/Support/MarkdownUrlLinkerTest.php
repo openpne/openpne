@@ -146,7 +146,6 @@ class MarkdownUrlLinkerTest extends TestCase
             'www range after a space' => ['see www.e.com/_x_', ['http://www.e.com/_x'], 'see www.e.com/_x_'],
             'range in a link label' => ['[https://e.com/_a_](https://f.com)', ['https://f.com'], 'https://e.com/_a_'],
             'range in a plain bracket' => ['[see https://example.org/_x_]', ['https://example.org/_x'], '[see https://example.org/_x_]'],
-            'no range from an uppercase prefix' => ['see WWW.e.com/_x_ and HTTPS://e.com/_y_', [], 'see WWW.e.com/x and HTTPS://e.com/y'],
             'range after japanese' => ['こちらhttps://e.com/_x_ です', [], 'こちらhttps://e.com/_x_ です'],
             'html before the url' => ['<b>https://e.com/a', [], '<b>https://e.com/a'],
             'unfinished www before a url' => ['see www. and https://e.com/a', ['https://e.com/a'], 'see www. and https://e.com/a'],
@@ -156,6 +155,14 @@ class MarkdownUrlLinkerTest extends TestCase
     public function test_links_only_the_url_after_a_prefix_that_matched_nothing(): void
     {
         $this->assertMatchesRegularExpression('~^<p>see www\. and <a [^>]*>https://e\.com/a<~', MarkdownText::render('see www. and https://e.com/a')->toHtml());
+    }
+
+    public function test_reads_a_range_from_a_prefix_in_any_case(): void
+    {
+        $body = 'see Www.e.com/_x_ and HTTPS://e.com/_y_ _z_';
+
+        $this->assertSame(['Www.e.com/_x', 'HTTPS://e.com/_y'], MarkdownText::urls($body));
+        $this->assertSame('see Www.e.com/_x_ and HTTPS://e.com/_y_ z', trim(strip_tags(preg_replace('~<span class="sr-only"[^>]*></span>~', '', MarkdownText::render($body)->toHtml()))));
     }
 
     /** The linker reads these private constants of league's final classes by reflection. */
