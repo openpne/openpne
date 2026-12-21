@@ -279,8 +279,20 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('group-join', $this->writeLimiter('group', 'group', 'group_ip'));
         RateLimiter::for('reaction', $this->writeLimiter('reaction', 'reaction', 'reaction_ip'));
         RateLimiter::for('reaction-read', $this->writeLimiter('reaction-read', 'reaction_read', 'reaction_read_ip'));
-        RateLimiter::for('search', $this->writeLimiter('search', 'search', 'search_ip'));
+        $search = $this->writeLimiter('search', 'search', 'search_ip');
+        RateLimiter::for('search', fn (Request $request): array|Limit => self::isUnfilteredMemberArchive($request) ? Limit::none() : $search($request));
         RateLimiter::for('mcp', $this->tokenLimiter());
+    }
+
+    /** A member's diary archive scans the table only under a keyword; with one it spends the search budget it shares with /diary/search. */
+    private static function isUnfilteredMemberArchive(Request $request): bool
+    {
+        if (! $request->routeIs('diary.list_member', 'diary.list_member.archive')) {
+            return false;
+        }
+        $keyword = $request->query('keyword');
+
+        return ! is_string($keyword) || trim($keyword) === '';
     }
 
     /**

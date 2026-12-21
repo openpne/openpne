@@ -87,6 +87,53 @@ class WriteThrottleBehaviorTest extends TestCase
         $this->assertNotSame(429, $this->getAs($b, '/member/search?name=a')->status());
     }
 
+    public function test_a_member_archive_spends_the_search_budget_only_under_a_keyword(): void
+    {
+        config(['openpne.throttle.search' => 2, 'openpne.throttle.search_ip' => 1000]);
+
+        $a = Member::factory()->create();
+        $archive = "/diary/listMember/{$a->getKey()}";
+        foreach ([$archive, "{$archive}?keyword=", "{$archive}?keyword=%20%09", "{$archive}?keyword=%E3%80%80", "{$archive}?keyword[]=a", "{$archive}/2026/12"] as $uri) {
+            foreach (range(1, 3) as $ignored) {
+                $this->assertNotSame(429, $this->getAs($a, $uri)->status(), $uri);
+            }
+        }
+
+        $this->assertNotSame(429, $this->getAs($a, '/diary/search?keyword=a')->status());
+        $this->assertNotSame(429, $this->getAs($a, "{$archive}?keyword=a")->status());
+        $this->getAs($a, "{$archive}/2026/12?keyword=a")->assertStatus(429);
+    }
+
+    public function test_a_member_archive_counts_a_keyword_the_search_would_reject(): void
+    {
+        config(['openpne.throttle.search' => 1, 'openpne.throttle.search_ip' => 1000]);
+
+        $a = Member::factory()->create();
+        $archive = "/diary/listMember/{$a->getKey()}";
+        $this->assertNotSame(429, $this->getAs($a, "{$archive}?keyword=".str_repeat('a', 500))->status());
+        $this->getAs($a, "{$archive}?keyword=a")->assertStatus(429);
+    }
+
+    public function test_a_guest_reading_a_web_public_archive_counts_by_address_under_a_keyword(): void
+    {
+        config(['openpne.throttle.search' => 1, 'openpne.throttle.search_ip' => 1000]);
+
+        $author = Member::factory()->create();
+        $archive = "/diary/listMember/{$author->getKey()}?keyword=a";
+        $this->get($archive);
+        $this->get($archive)->assertStatus(429);
+    }
+
+    public function test_a_keyword_free_site_search_still_counts(): void
+    {
+        config(['openpne.throttle.search' => 2, 'openpne.throttle.search_ip' => 1000]);
+
+        $a = Member::factory()->create();
+        $this->assertNotSame(429, $this->getAs($a, '/diary/search')->status());
+        $this->assertNotSame(429, $this->getAs($a, '/member/search')->status());
+        $this->getAs($a, '/diary/search')->assertStatus(429);
+    }
+
     public function test_per_ip_limb_caps_across_members_sharing_an_address(): void
     {
         // Member limb off, IP limb tight: two members on one address (127.0.0.1 in tests) share it.
