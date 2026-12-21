@@ -74,10 +74,11 @@ class PublishHomeIssueCommand extends Command
             return self::SUCCESS;
         }
 
-        $issue = $publish($asOf, null, $window);
+        // A chained window is read again under the publish lock, past any writer this run waits on.
+        $issue = $publish($asOf, null, $date === null ? null : $window);
 
         if ($issue === null) {
-            $this->nothingQualified($window);
+            $this->nothingQualified($date === null ? $publish->window($now) : $window);
 
             return self::SUCCESS;
         }

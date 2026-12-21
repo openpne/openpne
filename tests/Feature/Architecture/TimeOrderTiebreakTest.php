@@ -39,7 +39,7 @@ class TimeOrderTiebreakTest extends TestCase
     /** @var array<string, string> orders whose column is unique in that one query, with the reason, by file:line */
     private const UNIQUE_ON_ITS_OWN = [
         'app/Features/Diary/Queries/MemberDiaryMonthlyCounts.php:30' => 'ym is the group key',
-        'app/Console/Commands/PublishHomeIssueCommand.php:136' => 'windows do not overlap (windowIsClear), so one issue per window_start',
+        'app/Console/Commands/PublishHomeIssueCommand.php:137' => 'windows do not overlap (windowIsClear), so one issue per window_start',
         'app/Console/Commands/RebuildHomeIssuesCommand.php:78' => 'windows do not overlap (windowIsClear), so one issue per window_start',
         'app/Console/Commands/RebuildHomeIssuesCommand.php:163' => 'windows do not overlap (windowIsClear), so one issue per window_start',
     ];

@@ -144,8 +144,8 @@ A run takes the lock on the highest number first and only then reads the archive
 window chains from, whether the day is published, what earlier issues carried — so a run that waited
 on another writer plans over what that writer committed. SQLite compiles `lockForUpdate` away, but a
 transaction there begins holding the write lock, so the loser waits for the winner's commit and finds
-its issue. On MySQL the two runs can deadlock on the locking read, and the retry finds it too; should
-both get past the lock (an empty table has no row to lock), the loser violates the unique instead.
+its issue. On MySQL the two runs can deadlock on the locking read — on an empty table, which has no
+row to lock, on their inserts — and the retry finds it too.
 The loser answers with the issue the winner published; a failed write with no issue for the day, and a
 run that cannot begin within the busy timeout, stay loud.
 
@@ -171,9 +171,10 @@ boundary (published before windows snapped to it), is every day back to the firs
 archive whole. The whole rebuild is one transaction, which is what makes `--dry-run` exact: it runs
 the rebuild, numbers included, and rolls it back. It takes the same lock before its checks and the
 drop read the archive, so a publish that lands during a rebuild, a dry run included, waits for it and
-then plans over the rebuilt archive. A publish retries a lock wait that times out, so it fails, as any
-failed publication does ([Publish on read](#publish-on-read)), only once a rebuild outlasts three of
-them; run it away from the scheduled run all the same.
+then plans over the rebuilt archive. On MySQL a publish retries a lock wait that times out, so it
+fails, as any failed publication does ([Publish on read](#publish-on-read)), only once a rebuild
+outlasts three of them; on SQLite, once it outlasts the busy timeout. Run it away from the scheduled
+run all the same.
 
 ### Publish on read
 
