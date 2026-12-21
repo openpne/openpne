@@ -238,6 +238,8 @@ DB_PASSWORD=...
 On MariaDB 10.11 or later, make the database with `COLLATE utf8mb4_nopad_bin` and write
 `DB_CONNECTION=mariadb`: the `mariadb` connection names MariaDB's own collations, which every MariaDB
 from 10.11 has, while 10.11 has no `utf8mb4_0900_bin`.
+The connection also turns `innodb_snapshot_isolation` off in its own sessions, whatever the server's
+global value: OpenPNE takes its locks as MySQL, which has no such check, needs them.
 
 A MySQL server shared by many sites needs its table definition cache sized as
 [runtime.md](internals/runtime.md#table-definition-cache) says.

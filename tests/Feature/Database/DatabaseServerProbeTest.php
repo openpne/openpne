@@ -6,6 +6,7 @@ namespace Tests\Feature\Database;
 
 use App\Database\DatabaseServerProbe;
 use Illuminate\Support\Facades\DB;
+use Pdo\Mysql;
 use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -46,6 +47,21 @@ class DatabaseServerProbeTest extends TestCase
 
         $this->assertSame([false, true], [$server?->mariaDb, $server?->supported()]);
         $this->assertArrayNotHasKey('openpne_server_probe', DB::getConnections());
+    }
+
+    public function test_the_mariadb_connection_pointed_at_mysql_is_still_told_apart(): void
+    {
+        $this->requireMysql();
+        $mariadb = config('database.connections.mariadb');
+        $this->assertArrayHasKey(Mysql::ATTR_INIT_COMMAND, $mariadb['options']);
+        config(['database.connections.probe_test' => [
+            ...config('database.connections.'.config('database.default')),
+            'driver' => 'mariadb', 'collation' => $mariadb['collation'], 'options' => $mariadb['options'],
+        ]]);
+
+        $server = (new DatabaseServerProbe)->behind('probe_test');
+
+        $this->assertSame([false, true], [$server?->mariaDb, $server?->supported()]);
     }
 
     #[DataProvider('mysqlFamilyDrivers')]

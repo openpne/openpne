@@ -14,7 +14,6 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
-use RuntimeException;
 use Tests\Concerns\MigratesUpgradeTargetsOnce;
 use Tests\Concerns\OpensSecondConnection;
 use Tests\TestCase;
@@ -25,20 +24,12 @@ class DeleteProfileOptionLockTest extends TestCase
 
     private const LOCK_WAIT = 1205;
 
-    private ?string $snapshotIsolation = null;
-
     protected function setUp(): void
     {
         parent::setUp();
 
         if (! in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
             $this->markTestSkipped('Two connections need a server; sqlite :memory: has one.');
-        }
-
-        // MariaDB turned it on by default only in 11.6.2, so the lane on an older one sets it.
-        $this->snapshotIsolation = DB::selectOne("SHOW VARIABLES LIKE 'innodb_snapshot_isolation'")?->Value;
-        if ($this->snapshotIsolation !== null) {
-            DB::statement('SET SESSION innodb_snapshot_isolation = ON');
         }
 
         $this->openSecondConnection();
@@ -48,9 +39,6 @@ class DeleteProfileOptionLockTest extends TestCase
     {
         if (in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
             $this->closeSecondConnection();
-        }
-        if ($this->snapshotIsolation !== null) {
-            DB::statement("SET SESSION innodb_snapshot_isolation = {$this->snapshotIsolation}");
         }
 
         parent::tearDown();
@@ -129,9 +117,6 @@ class DeleteProfileOptionLockTest extends TestCase
         app(DeleteProfileOption::class)($option);
 
         $this->assertSame(1, $attempts);
-        if ($this->snapshotIsolation !== null) {
-            $this->assertSame('ON', DB::selectOne("SHOW SESSION VARIABLES LIKE 'innodb_snapshot_isolation'")->Value);
-        }
         $this->assertSame(['done', 'done'], array_slice($outcomes, 0, 2));
         $this->assertStringStartsWith('waited:delete from `member_profiles`', (string) ($outcomes[2] ?? null));
         $this->assertSame(
@@ -139,51 +124,6 @@ class DeleteProfileOptionLockTest extends TestCase
             array_map(fn (Member $member): array => MemberProfile::query()->where('member_id', $member->getKey())->get()
                 ->map(fn (MemberProfile $row): array => [$row->profile_option_id, $row->visibility])->sole(), $members),
         );
-    }
-
-    public function test_snapshot_isolation_comes_back_when_a_listener_throws_after_switching_it_off(): void
-    {
-        if ($this->snapshotIsolation === null) {
-            $this->markTestSkipped('Only MariaDB has innodb_snapshot_isolation.');
-        }
-        $option = ProfileOption::factory()->create();
-        $thrown = false;
-        DB::listen(function (QueryExecuted $query) use (&$thrown): void {
-            if (! $thrown && $query->sql === 'SET SESSION innodb_snapshot_isolation = OFF') {
-                $thrown = true;
-                throw new RuntimeException('listener');
-            }
-        });
-
-        try {
-            app(DeleteProfileOption::class)($option);
-            $this->fail('The listener did not throw.');
-        } catch (RuntimeException $e) {
-            $this->assertSame('listener', $e->getMessage());
-        }
-
-        $this->assertSame('ON', DB::selectOne("SHOW SESSION VARIABLES LIKE 'innodb_snapshot_isolation'")->Value);
-    }
-
-    public function test_a_connection_with_snapshot_isolation_off_is_left_alone(): void
-    {
-        if ($this->snapshotIsolation === null) {
-            $this->markTestSkipped('Only MariaDB has innodb_snapshot_isolation.');
-        }
-        DB::statement('SET SESSION innodb_snapshot_isolation = OFF');
-        $option = ProfileOption::factory()->create();
-        $sets = [];
-        DB::listen(function (QueryExecuted $query) use (&$sets): void {
-            if (str_starts_with($query->sql, 'SET SESSION innodb_snapshot_isolation')) {
-                $sets[] = $query->sql;
-            }
-        });
-
-        app(DeleteProfileOption::class)($option);
-
-        $this->assertModelMissing($option);
-        $this->assertSame([], $sets);
-        $this->assertSame('OFF', DB::selectOne("SHOW SESSION VARIABLES LIKE 'innodb_snapshot_isolation'")->Value);
     }
 
     /** On a table this small MySQL rewrites a list of ids by scanning the whole primary key, which locks every row until the delete commits. */
