@@ -52,10 +52,14 @@ abstract class McpTool extends Tool
         return (new ReflectionClass($this))->getAttributes(Writes::class) !== [];
     }
 
-    /** A tool that writes calls this before it reads any argument, so a read-only token learns nothing from the answer. */
+    /**
+     * A tool marked #[Writes] calls this before it reads any argument, so a read-only token learns
+     * nothing from the answer; it asks for the ability whether or not the mark is there, so a missing
+     * mark cannot open the write.
+     */
     protected function refuseMissingWrite(Member $member): ?Response
     {
-        return $this->writes() && ! $member->tokenCan(McpAbilities::WRITE) ? Response::error(self::MISSING_WRITE) : null;
+        return $member->tokenCan(McpAbilities::WRITE) ? null : Response::error(self::MISSING_WRITE);
     }
 
     /** The endpoint authenticated before any tool ran (routes/ai.php). */
