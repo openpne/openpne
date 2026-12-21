@@ -32,6 +32,12 @@ class ListConversationsTool extends DirectMessageTool
         return Response::structured(McpConversationSerializer::conversations($page));
     }
 
+    /** @return array<string, int> */
+    public function limits(): array
+    {
+        return ['Conversations per page' => ConversationList::PER_PAGE];
+    }
+
     /**
      * @return array<string, Type>
      */

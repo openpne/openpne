@@ -60,6 +60,12 @@ class PostDiaryCommentTool extends DiaryTool
         return Response::structured(['comment' => McpDiarySerializer::comment($comment)]);
     }
 
+    /** @return array<string, int> */
+    public function limits(): array
+    {
+        return ['Bytes in the body' => self::BODY_MAX_BYTES];
+    }
+
     /**
      * @return array<string, Type>
      */

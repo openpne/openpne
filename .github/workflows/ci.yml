@@ -26,7 +26,8 @@ jobs:
   # a "skipped" conclusion, which branch protection treats as satisfied — a paths-ignore filter
   # would instead never report the status, so a required check would wait forever on a docs-only PR.
   # A file is "docs" iff it is a *.md (any depth), under docs/, or LICENSE; anything else is code,
-  # as is docs/installing-on-a-shared-host.md, whose commands the release-archive job runs.
+  # as are docs/installing-on-a-shared-host.md, whose commands the release-archive job runs, and
+  # docs/mcp-tools.md, which a test compares with what the MCP tools generate.
   # On an unknown base (first push / force-push) or no diff, fall back to running the full CI.
   #
   # NOTE: the required-checks set must include this "Detect changed paths" job, not just the lanes:
@@ -80,7 +81,7 @@ jobs:
           if [ -z "$files" ]; then
             echo "no changed files; running full CI"
             echo "code=true" >> "$GITHUB_OUTPUT"
-          elif printf '%s\n' "$files" | grep -qvE "$docs_re" || printf '%s\n' "$files" | grep -qxF docs/installing-on-a-shared-host.md; then
+          elif printf '%s\n' "$files" | grep -qvE "$docs_re" || printf '%s\n' "$files" | grep -qxF -e docs/installing-on-a-shared-host.md -e docs/mcp-tools.md; then
             echo "non-docs change detected; running code lanes"
             echo "code=true" >> "$GITHUB_OUTPUT"
           else

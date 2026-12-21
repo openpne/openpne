@@ -42,6 +42,12 @@ class ListDiariesTool extends DiaryTool
         return Response::structured(McpDiarySerializer::diaries($page));
     }
 
+    /** @return array<string, int> */
+    public function limits(): array
+    {
+        return ['Diaries per page' => ListRecentDiaries::PER_PAGE];
+    }
+
     /**
      * @return array<string, Type>
      */

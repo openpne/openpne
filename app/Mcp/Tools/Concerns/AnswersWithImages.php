@@ -112,6 +112,12 @@ trait AnswersWithImages
         return Response::make($images)->withStructuredContent(['images' => $described]);
     }
 
+    /** @return array<string, int> */
+    public function limits(): array
+    {
+        return ['Bytes of pictures in one answer' => self::MAX_BYTES];
+    }
+
     private function tooLarge(): Response
     {
         return Response::error(

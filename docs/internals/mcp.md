@@ -1,8 +1,8 @@
 # MCP server
 
 OpenPNE answers the [Model Context Protocol](https://modelcontextprotocol.io) over streamable HTTP at
-`/mcp`, so an AI client can take part in a group's talk, and in the site's diaries, the way a member
-does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
+`/mcp`, so an AI client can take part in a group's talk and board topics, the site's diaries and a
+member's direct messages, and read profiles, the way a member does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
 [`routes/ai.php`](../../routes/ai.php) on `laravel/mcp`.
 
 Every call acts as **one member** — the one the presented token belongs to — and reaches exactly what
@@ -151,9 +151,15 @@ keeps Sanctum's trait and none of Passport's: Passport's guard asks the user onl
 ## Tools
 
 The tools are `OpenPneServer::TOOLS`, and each one's `#[Description]` is what a client reads
-about it. A tool that answers `structuredContent` declares its shape as an `outputSchema`, which
-tools/list publishes open to added keys; the tests under `tests/Feature/Mcp` check every answer against
-it with each object closed (`tests/Feature/Mcp/Support/OutputSchemaCheck.php`).
+about it. [`docs/mcp-tools.md`](../mcp-tools.md) is printed from the same classes by
+`php artisan openpne:mcp:tool-reference` (`App\Mcp\ToolReference`), and a test fails while the
+committed file differs. It reads no setting, so it lists every tool of the version with the switches
+each needs; a tool whose arguments depend on the site, as `post-diary`'s audiences do, gives the
+reference every value through `referenceSchema()` and narrows `schema()` for tools/list.
+
+A tool that answers `structuredContent` declares its shape as an `outputSchema`, which tools/list
+publishes open to added keys; the tests under `tests/Feature/Mcp` check every answer against it with
+each object closed (`tests/Feature/Mcp/Support/OutputSchemaCheck.php`).
 
 `list-talk-rooms` reports, beside each room's unread count, `unreadMentions`: how many of those are
 addressed to the caller. That is the reason an agent can poll one call: a room with something
@@ -390,9 +396,10 @@ with write access into a room is trusting the agent's own handling of untrusted 
 `mcp` is an ordinary feature unit ([feature-toggles.md](feature-toggles.md)), so an administrator can
 take the endpoint down without revoking anything, and an absent row means on. **It is not the
 security boundary** — that is `auth:sanctum,oauth` plus the ability gate, both of which answer before the
-flag is read. Switching `groupTalk`, `directMessage`, `diary` or `groupTopic` off is separate and removes that
-feature's tools rather than the endpoint: they stop being registered, so they are not listed and
-calling one by name is answered as a tool that does not exist. `read-member-profile` is behind no
+flag is read. Switching off a unit a tool lists in `features()`, or that unit's parent, is separate and
+removes that tool rather than the endpoint ([`docs/mcp-tools.md`](../mcp-tools.md) lists each tool's
+units): it stops being registered, so it is not listed and calling it by name is answered as a tool
+that does not exist. `read-member-profile` is behind no
 unit, since profiles have none.
 
 ## Rate limits

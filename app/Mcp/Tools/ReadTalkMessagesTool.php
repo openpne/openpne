@@ -63,6 +63,12 @@ class ReadTalkMessagesTool extends TalkTool
         return Response::structured(McpTalkSerializer::page($page, $replies($group, $page->messages, with: []), $chips));
     }
 
+    /** @return array<string, int> */
+    public function limits(): array
+    {
+        return ['Messages per page' => GroupTalkMessages::PER_PAGE];
+    }
+
     /**
      * @return array<string, Type>
      */

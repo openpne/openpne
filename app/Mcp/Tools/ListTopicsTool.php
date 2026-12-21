@@ -50,6 +50,12 @@ class ListTopicsTool extends GroupTopicTool
         return Response::structured(McpGroupTopicSerializer::topics($topics));
     }
 
+    /** @return array<string, int> */
+    public function limits(): array
+    {
+        return ['Topics per page, without group_id' => ListJoinedGroupTopics::PER_PAGE, 'Topics per page, with group_id' => ListGroupTopics::PER_PAGE];
+    }
+
     /**
      * @return array<string, Type>
      */
