@@ -19,6 +19,7 @@ use App\Filament\Pages\RegistrationSettings;
 use App\Models\AdminRoleInvite;
 use App\Models\Member;
 use App\Models\RegistrationToken;
+use App\Notifications\Member\MfaDisabledNotification;
 use App\Support\SnsSettingKey;
 use ArrayObject;
 use Carbon\CarbonInterface;
@@ -151,6 +152,30 @@ class AdministratorRoleLockTest extends TestCase
         $this->assertSame(['done'], $outcomes->getArrayCopy());
         $this->assertSame(1, $target->passkeys()->count());
         Notification::assertNothingSent();
+    }
+
+    /** The member registers a first passkey once the removal has checked the actor, before it locks the member. */
+    public function test_a_first_passkey_registered_just_before_the_removal_locks_the_member_is_reported_removed(): void
+    {
+        Notification::fake();
+        $actor = $this->administrator();
+        $target = Member::factory()->create();
+        // Enough members, counted, that hold() reads its index rather than locking every row, the target's included.
+        Member::factory()->count(30)->create();
+        DB::statement('analyze table `members`');
+
+        $outcomes = $this->after('/select `admin_generation` from `members`/is', fn (): string => $this->raced(function () use ($target): void {
+            DB::transaction(function () use ($target): void {
+                $fresh = Member::whereKey($target->getKey())->lockForUpdate()->firstOrFail();
+                $fresh->passkeys()->create(['name' => 'key', 'credential_id' => Str::random(16), 'credential' => []]);
+            });
+        }));
+        $result = app(DisableMemberMfaByAdministrator::class)($target, $actor);
+
+        $this->assertSame(['done'], $outcomes->getArrayCopy());
+        $this->assertSame(AdministratorMfaResult::Disabled, $result);
+        $this->assertSame(0, $target->passkeys()->count());
+        Notification::assertSentTo($target, MfaDisabledNotification::class);
     }
 
     public function test_a_ban_arriving_while_the_grant_holds_the_member_waits(): void
