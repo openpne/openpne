@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Throttle;
 
+use App\Models\Diary;
 use App\Models\Member;
+use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -95,7 +97,7 @@ class WriteThrottleBehaviorTest extends TestCase
         $archive = "/diary/listMember/{$a->getKey()}";
         foreach ([$archive, "{$archive}?keyword=", "{$archive}?keyword=%20%09", "{$archive}?keyword=%E3%80%80", "{$archive}?keyword[]=a", "{$archive}/2026/12"] as $uri) {
             foreach (range(1, 3) as $ignored) {
-                $this->assertNotSame(429, $this->getAs($a, $uri)->status(), $uri);
+                $this->assertSame(200, $this->getAs($a, $uri)->status(), $uri);
             }
         }
 
@@ -119,8 +121,9 @@ class WriteThrottleBehaviorTest extends TestCase
         config(['openpne.throttle.search' => 1, 'openpne.throttle.search_ip' => 1000]);
 
         $author = Member::factory()->create();
+        Diary::factory()->create(['member_id' => $author->getKey(), 'visibility' => Visibility::Open]);
         $archive = "/diary/listMember/{$author->getKey()}?keyword=a";
-        $this->get($archive);
+        $this->get($archive)->assertOk();
         $this->get($archive)->assertStatus(429);
     }
 

@@ -284,7 +284,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('mcp', $this->tokenLimiter());
     }
 
-    /** A member's diary archive scans the table only under a keyword; with one it spends the search budget it shares with /diary/search. */
+    /** A member's diary archive runs a LIKE over that member's entries only under a keyword; with one it spends the budget the search screens share. */
     private static function isUnfilteredMemberArchive(Request $request): bool
     {
         if (! $request->routeIs('diary.list_member', 'diary.list_member.archive')) {
