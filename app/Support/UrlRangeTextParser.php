@@ -14,13 +14,18 @@ use League\CommonMark\Parser\InlineParserContext;
  */
 final class UrlRangeTextParser implements InlineParserInterface
 {
-    /** What `www.` does not start after: a character that joins it to a longer host, URL or mail address, as in the editor's `urlRangeMayStart()`. */
-    public const WWW_NOT_AFTER = '/^[A-Za-z0-9\-.@\/?#=&%+]$/';
+    /** What `www.` does not start after: a character that joins it to a longer host, URL or mail address, U+3002, U+FF0E and U+FF61 being read as `.` in a host name, as in the editor's `urlRangeMayStart()`. */
+    public const WWW_NOT_AFTER = '/^[A-Za-z0-9\-.@\/?#=&%+。．｡]$/u';
 
     /** @var \WeakReference<Cursor>|null */
     private ?\WeakReference $cursor = null;
 
     private int $end = 0;
+
+    /** Where the run of mail-address characters that the last `www.` was in ends, and where its mail address ends (0 for none): every `www.` in that run shares both. */
+    private int $localEnd = 0;
+
+    private int $mailEnd = 0;
 
     public function getMatchDefinition(): InlineParserMatch
     {
@@ -31,13 +36,14 @@ final class UrlRangeTextParser implements InlineParserInterface
     {
         $cursor = $inlineContext->getCursor();
         $at = $cursor->getBytePosition();
-        $inRange = $this->cursor?->get() === $cursor && $at < $this->end;
+        $sameCursor = $this->cursor?->get() === $cursor;
+        $inRange = $sameCursor && $at < $this->end;
         $character = $cursor->getCurrentCharacter();
 
         if ($character !== '_' && $character !== '~') {
-            if (! $inRange && self::mayStart($inlineContext->getFullMatch(), $cursor->peek(-1), $cursor->getLine(), $at)) {
+            if (! $inRange && self::mayStart($inlineContext->getFullMatch(), $cursor->peek(-1))) {
                 $this->cursor = \WeakReference::create($cursor);
-                $this->end = $at + self::length($cursor->getLine(), $at);
+                $this->end = $at + $this->length($cursor->getLine(), $at, $sameCursor);
             }
 
             return false;
@@ -54,18 +60,30 @@ final class UrlRangeTextParser implements InlineParserInterface
         return true;
     }
 
-    private static function mayStart(string $prefix, ?string $before, string $line, int $at): bool
+    private static function mayStart(string $prefix, ?string $before): bool
     {
-        if (strcasecmp($prefix, 'www.') !== 0) {
-            return $before === null || preg_match('/^[A-Za-z]$/', $before) !== 1;
+        if ($before === null) {
+            return true;
         }
 
-        return ($before === null || preg_match(self::WWW_NOT_AFTER, $before) !== 1) && ! MarkdownUrlLinker::mailStartsAt($line, $at);
+        return strcasecmp($prefix, 'www.') === 0
+            ? preg_match(self::WWW_NOT_AFTER, $before) !== 1
+            : preg_match('/^[A-Za-z]$/', $before) !== 1;
     }
 
-    /** League's URL pattern from $at, ended before the first `*`, `` ` ``, `~~`, `[` or `]` and without GFM's trailing punctuation. */
-    private static function length(string $line, int $at): int
+    /** A mail address starting at $at, which is read before a URL, or league's URL pattern from $at, ended before the first `*`, `` ` ``, `~~`, `[` or `]` and without GFM's trailing punctuation. */
+    private function length(string $line, int $at, bool $sameCursor): int
     {
+        if (strcasecmp(substr($line, $at, 4), 'www.') === 0) {
+            if (! $sameCursor || $at >= $this->localEnd) {
+                $this->localEnd = $at + strspn($line, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-_+', $at);
+                $mail = ($line[$this->localEnd] ?? '') === '@' ? MarkdownUrlLinker::mailLengthAt($line, $at) : 0;
+                $this->mailEnd = $mail > 0 ? $at + $mail : 0;
+            }
+            if ($this->mailEnd > 0) {
+                return $this->mailEnd - $at;
+            }
+        }
         if (preg_match(MarkdownUrlLinker::urlRegex(), $line, $match, 0, $at) !== 1) {
             return 0;
         }

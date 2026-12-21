@@ -301,7 +301,11 @@
     {"name": "opened www url after >", "open": "a>www.e.com/_x_ _y_", "saved": "a&gt;www.e.com/\\_x\\_ *y*", "urls": ["http://www.e.com/_x"], "text": "a>www.e.com/_x_ y"},
     {"name": "opened www url after japanese", "open": "確認はwww.e.com/_x_で", "saved": "確認はwww.e.com/\\_x\\_で", "urls": ["http://www.e.com/_x"], "text": "確認はwww.e.com/_x_で"},
     {"name": "opened www mail address after a colon", "open": "連絡先:www.notes+tag@example.org", "saved": "連絡先:www.notes+tag@example.org", "urls": ["mailto:www.notes+tag@example.org"], "text": "連絡先:www.notes+tag@example.org"},
-    {"name": "opened www url after an ideographic full stop", "open": "portal。www.example.org/_x_", "saved": "portal。www.example.org/\\_x\\_", "urls": ["http://www.example.org/_x"], "text": "portal。www.example.org/_x_"},
-    {"name": "opened www url after a fullwidth full stop", "open": "portal．www.example.org/_x_", "saved": "portal．www.example.org/\\_x\\_", "urls": ["http://www.example.org/_x"], "text": "portal．www.example.org/_x_"},
-    {"name": "opened www mail address with underscores", "open": "連絡先 www._a_@example.org", "saved": "連絡先 www.*a*@example.org", "urls": [], "text": "連絡先 www.a@example.org"}
+    {"name": "opened www url after an ideographic full stop", "open": "portal。www.example.org/_x_", "saved": "portal。www.example.org/*x*", "urls": [], "text": "portal。www.example.org/x"},
+    {"name": "opened www url after a fullwidth full stop", "open": "portal．www.example.org/_x_", "saved": "portal．www.example.org/*x*", "urls": [], "text": "portal．www.example.org/x"},
+    {"name": "opened www mail address with underscores", "open": "連絡先 www._a_@example.org", "saved": "連絡先 www.\\_a\\_@example.org", "urls": ["mailto:www._a_@example.org"], "text": "連絡先 www._a_@example.org"},
+    {"name": "opened www url after a halfwidth ideographic full stop", "open": "portal｡www.example.org/_x_", "saved": "portal｡www.example.org/*x*", "urls": [], "text": "portal｡www.example.org/x"},
+    {"name": "opened www url after an ideographic comma", "open": "portal、www.example.org/_x_", "saved": "portal、www.example.org/\\_x\\_", "urls": ["http://www.example.org/_x"], "text": "portal、www.example.org/_x_"},
+    {"name": "opened www mail address with underscores around a word", "open": "mail www._notes_+tag@example.org", "saved": "mail www.\\_notes\\_+tag@example.org", "urls": ["mailto:www._notes_+tag@example.org"], "text": "mail www._notes_+tag@example.org"},
+    {"name": "opened www mail address with underscores after a plus", "open": "mail www.a+_b_@example.org", "saved": "mail www.a+\\_b\\_@example.org", "urls": ["mailto:www.a+_b_@example.org"], "text": "mail www.a+_b_@example.org"}
 ]

@@ -171,7 +171,7 @@ final class MarkdownUrlLinker
 
             // Markup before a URL does not count, as a reader does not see it (docs/internals/body-text.md, "Bare URLs").
             if (! isset($afterNode[$at]) && (preg_match('/^[A-Za-z0-9_]$/', $visible[$at - 1]) === 1
-                || (strcasecmp($prefix, 'www.') === 0 && preg_match(UrlRangeTextParser::WWW_NOT_AFTER, $visible[$at - 1]) === 1))) {
+                || (strcasecmp($prefix, 'www.') === 0 && preg_match(UrlRangeTextParser::WWW_NOT_AFTER, ord($visible[$at - 1]) < 0x80 ? $visible[$at - 1] : substr($visible, max(0, $at - 3), 3)) === 1))) {
                 continue;
             }
 
@@ -276,13 +276,15 @@ final class MarkdownUrlLinker
         return $mails;
     }
 
-    /** Whether mails() would read an address starting at $at in $text, whatever is before it. */
-    public static function mailStartsAt(string $text, int $at): bool
+    /** The length of the address mails() would read starting at $at in $text, whatever is before it, or 0. */
+    public static function mailLengthAt(string $text, int $at): int
     {
         self::$mailAtRegex ??= '/'.substr(self::mailRegex(), strpos(self::mailRegex(), '))') + 2).'A';
+        if (preg_match(self::$mailAtRegex, $text, $match, 0, $at) !== 1 || in_array(substr($match[0], -1), ['-', '_'], true)) {
+            return 0;
+        }
 
-        return preg_match(self::$mailAtRegex, $text, $match, 0, $at) === 1
-            && ! in_array(substr($match[0], -1), ['-', '_'], true);
+        return strlen($match[0]) - (str_ends_with($match[0], '.') ? 1 : 0);
     }
 
     /** League's EmailAutolinkParser::REGEX, read as urlRegex() is, with its "where the last match ended" anchor at the start only. */

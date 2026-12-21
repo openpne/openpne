@@ -48,9 +48,9 @@ const URL_PATTERN = new RegExp(
 );
 
 /** What `www.` does not start after: a character that joins it to a longer host, URL or mail address, as in the server's UrlRangeTextParser. */
-const WWW_NOT_AFTER = /^[A-Za-z0-9\-.@/?#=&%+]$/;
+const WWW_NOT_AFTER = /^[A-Za-z0-9\-.@/?#=&%+。．｡]$/u;
 
-/** A mail address as the server's MarkdownUrlLinker::mailStartsAt() reads one, which a `www.` range does not start in. */
+/** A mail address as the server's MarkdownUrlLinker::mailLengthAt() reads one, which a range at its `www.` covers. */
 const MAIL_AT = /^[A-Za-z0-9.\-_+]+@[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_.]+/;
 
 /** The prefixes a URL range starts at, in any case as league's. */
@@ -61,12 +61,11 @@ function urlRangeMayStart(src: string, before: string | undefined): boolean {
     if (!URL_START.test(src)) {
         return false;
     }
-    if (!/^www\./i.test(src)) {
-        return before === undefined || !/^[A-Za-z]$/.test(before);
+    if (before === undefined) {
+        return true;
     }
-    const mail = MAIL_AT.exec(src)?.[0];
 
-    return (before === undefined || !WWW_NOT_AFTER.test(before)) && !(mail && !/[-_]$/.test(mail));
+    return /^www\./i.test(src) ? !WWW_NOT_AFTER.test(before) : !/^[A-Za-z]$/.test(before);
 }
 
 /** `src` with each `_` and `~` inside a URL range replaced by a letter, its length kept. */
@@ -90,6 +89,10 @@ function maskUrlRanges(src: string): string {
  * match the server's UrlRangeTextParser (docs/internals/body-text.md, "Bare URLs").
  */
 function urlRangeLength(src: string): number {
+    const mail = /^www\./i.test(src) ? MAIL_AT.exec(src)?.[0] : undefined;
+    if (mail && !/[-_]$/.test(mail)) {
+        return mail.length - (mail.endsWith('.') ? 1 : 0);
+    }
     const match = URL_PATTERN.exec(src);
     if (!match) {
         return 0;
