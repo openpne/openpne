@@ -173,6 +173,10 @@ final class MarkdownUrlLinker
             if ($result !== 1) {
                 continue;
             }
+            // League's pattern reads no userinfo after `www.`, so a match running into `@` and a domain is the start of a mail address.
+            if (strcasecmp($prefix, 'www.') === 0 && preg_match('/@[A-Za-z0-9_-]+\./A', $visible, $domain, 0, $at + strlen($match[0])) === 1) {
+                continue;
+            }
 
             $url = self::trimTrailing($match[0]);
             if (preg_match('/[^\x00-\x7F]/', $url, $nonAscii, PREG_OFFSET_CAPTURE) === 1) {
@@ -201,7 +205,7 @@ final class MarkdownUrlLinker
         return $spans;
     }
 
-    /** EmailAutolinkParser's rules over text no URL claimed, so a mail address is never read out of a URL. */
+    /** EmailAutolinkParser's rules over text no URL claimed, so a mail address is never read out of a URL that was read; a URL not started after a letter, digit or `_` claims nothing. */
     private static function insertWithMail(Text $text, string $part): void
     {
         $from = 0;
