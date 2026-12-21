@@ -40,6 +40,27 @@ class TermSettingsTest extends TestCase
         ]);
     }
 
+    public function test_changing_an_overridden_field_updates_the_row(): void
+    {
+        DB::table('term_overrides')->insert([
+            'name' => 'friend',
+            'locale' => 'ja',
+            'value' => 'ともだち',
+        ]);
+
+        Livewire::test(TermSettings::class)
+            ->fillForm(['ja__friend' => 'なかま'])
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('term_overrides', [
+            'name' => 'friend',
+            'locale' => 'ja',
+            'value' => 'なかま',
+        ]);
+        $this->assertDatabaseCount('term_overrides', 1);
+    }
+
     public function test_resetting_a_field_to_its_default_value_deletes_the_row(): void
     {
         DB::table('term_overrides')->insert([
