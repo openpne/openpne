@@ -110,9 +110,12 @@ class TermSettings extends Page
                         continue;
                     }
 
-                    DB::table('term_overrides')->updateOrInsert(
-                        ['name' => $name, 'locale' => $locale],
-                        ['value' => $submitted],
+                    // One statement, not updateOrInsert: its existence check reads the snapshot, so a row
+                    // another admin reset meanwhile was updated, not inserted, and the value dropped.
+                    DB::table('term_overrides')->upsert(
+                        ['name' => $name, 'locale' => $locale, 'value' => $submitted],
+                        ['name', 'locale'],
+                        ['value'],
                     );
                 }
             }
