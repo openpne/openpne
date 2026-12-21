@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Home;
 
+use App\Features\Home\Actions\PublishHomeIssue;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\HomeIssue;
@@ -11,6 +12,7 @@ use App\Models\Member;
 use App\Models\TimelinePost;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -180,6 +182,31 @@ class RebuildHomeIssuesCommandTest extends TestCase
         $this->assertSame($level, DB::transactionLevel());
         $this->assertSame($before, HomeIssue::query()->pluck('number', 'id')->all());
         $this->assertDatabaseCount('home_issue_items', 2);
+    }
+
+    /** The clock is read again once the rebuild holds the publish lock, so an issue that went out before then is rebuilt rather than dropped. */
+    public function test_an_issue_published_once_the_rebuild_began_is_rebuilt_with_it(): void
+    {
+        $this->archive();
+        $this->story(CarbonImmutable::parse('2026-08-26 12:00:00'));
+        Carbon::setTestNow('2026-08-27 05:59:59');
+        $published = false;
+        DB::listen(function (QueryExecuted $query) use (&$published): void {
+            if ($published || ! preg_match('/^select \* from [`"]home_issues[`"] where [`"]window_start[`"] </', $query->sql)) {
+                return;
+            }
+            $published = true;
+            Carbon::setTestNow('2026-08-27 06:00:01');
+            $this->assertNotNull(app(PublishHomeIssue::class)(CarbonImmutable::now()));
+        });
+
+        $this->artisan('openpne:rebuild-home-issues')
+            ->expectsOutputToContain('Dropped 3 issues dated 2026-08-23 – 2026-08-26.')
+            ->expectsOutputToContain('Rebuilt 2026-08-23 – 2026-08-26: 3 issues, 1 blank days.')
+            ->assertSuccessful();
+
+        $this->assertTrue($published);
+        $this->assertSame(['2026-08-23' => 1, '2026-08-25' => 2, '2026-08-26' => 3], $this->numbersByDate());
     }
 
     /** The dry run is the rebuild itself, rolled back: what it reports is what a real run would write. */

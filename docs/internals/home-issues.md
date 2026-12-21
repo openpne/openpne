@@ -166,8 +166,10 @@ one. A chained issue inside the stretch becomes one issue per day; an issue reac
 `--from` is refused with the day to name instead — which, for an archive whose issues closed off the
 boundary (published before windows snapped to it), is every day back to the first: rebuild such an
 archive whole. The whole rebuild is one transaction, which is what makes `--dry-run` exact: it runs
-the rebuild, numbers included, and rolls it back. Nothing locks out the schedule, so run it away
-from the scheduled run.
+the rebuild, numbers included, and rolls it back. Before it reads anything it takes the lock a
+publish writes under, so a publish that lands during it waits for the commit and then goes out over
+the rebuilt archive; one that waits longer than the database's lock wait fails as any failed
+publication does ([Publish on read](#publish-on-read)), so run it away from 06:00 all the same.
 
 ### Publish on read
 

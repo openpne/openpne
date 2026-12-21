@@ -28,15 +28,13 @@ class RebuildHomeIssuesCommand extends Command
 
     public function handle(PublishHomeIssue $publish): int
     {
-        $now = CarbonImmutable::now();
-        $latest = HomeIssueDay::latest($now);
         $from = $this->firstDay();
 
         if ($from === null) {
             return self::FAILURE;
         }
 
-        if ($from->greaterThan($latest)) {
+        if ($from->greaterThan(HomeIssueDay::latest(CarbonImmutable::now()))) {
             $this->error(sprintf(
                 'Day %s is not over yet: it runs to %s.',
                 $from->toDateString(),
@@ -75,7 +73,10 @@ class RebuildHomeIssuesCommand extends Command
         DB::beginTransaction();
 
         try {
-            $this->rebuild($publish, $from, $latest, $boundary, $dryRun);
+            // The lock a publish writes under, taken before anything is read: a publish either
+            // committed first, and the clock read after it reaches its day, or waits for this commit.
+            $publish->nextNumber();
+            $this->rebuild($publish, $from, HomeIssueDay::latest(CarbonImmutable::now()), $boundary, $dryRun);
 
             $dryRun ? DB::rollBack() : DB::commit();
         } catch (Throwable $e) {
