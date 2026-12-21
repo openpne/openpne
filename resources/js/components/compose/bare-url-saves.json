@@ -6,8 +6,8 @@
     {"name": "url a member unlinked", "typed": "https://e.com/a_b", "saved": "https://e.com/a\\_b", "urls": ["https://e.com/a_b"], "text": "https://e.com/a_b"},
     {"name": "delimiters outside the url stay escaped", "typed": "see _x_ and *y* https://e.com/a_b です _z_", "saved": "see \\_x\\_ and \\*y\\* https://e.com/a\\_b です \\_z\\_", "urls": ["https://e.com/a_b"], "text": "see _x_ and *y* https://e.com/a_b です _z_"},
     {"name": "url right after japanese is not a bare url", "typed": "動画はhttps://e.com/_x_ です", "saved": "動画はhttps://e.com/\\_x\\_ です", "urls": ["https://e.com/_x"], "text": "動画はhttps://e.com/_x_ です"},
-    {"name": "url right after bold text", "nodes": [{"type": "text", "text": "bold", "marks": [{"type": "bold"}]}, {"type": "text", "text": "https://e.com/a_bです"}], "saved": "**bold**https://e.com/a\\_bです", "urls": ["https://e.com/a_b"], "text": "boldhttps://e.com/a_bです"},
-    {"name": "url right after linked text", "nodes": [{"type": "text", "text": "site", "marks": [{"type": "link", "attrs": {"href": "https://f.com"}}]}, {"type": "text", "text": " https://e.com/a_bです"}], "saved": "[site](https://f.com) https://e.com/a\\_bです", "urls": ["https://f.com", "https://e.com/a_b"], "text": "site https://e.com/a_bです"},
+    {"name": "url right after bold text", "saved": "**bold**https://e.com/a\\_bです", "urls": ["https://e.com/a_b"], "text": "boldhttps://e.com/a_bです", "nodes": [{"type": "text", "text": "bold", "marks": [{"type": "bold"}]}, {"type": "text", "text": "https://e.com/a_bです"}]},
+    {"name": "url right after linked text", "saved": "[site](https://f.com) https://e.com/a\\_bです", "urls": ["https://f.com", "https://e.com/a_b"], "text": "site https://e.com/a_bです", "nodes": [{"type": "text", "text": "site", "marks": [{"type": "link", "attrs": {"href": "https://f.com"}}]}, {"type": "text", "text": " https://e.com/a_bです"}]},
     {"name": "backquotes end the url either way", "typed": "https://e.com/a`b`です", "saved": "https://e.com/a\\`b\\`です", "urls": ["https://e.com/a"], "text": "https://e.com/a`b`です"},
     {"name": "brackets in a query", "typed": "https://e.com/?a[]=1です", "saved": "https://e.com/?a\\[\\]=1です", "urls": ["https://e.com/?a[]=1"], "text": "https://e.com/?a[]=1です"},
     {"name": "the server ends the url before a pipe the editor reads on", "typed": "https://e.com/a|*b*c です", "saved": "https://e.com/a|\\*b\\*c です", "urls": ["https://e.com/a"], "text": "https://e.com/a|*b*c です"},
@@ -128,7 +128,7 @@
     {"name": "url typed after emphasis markers", "typed": "*https://e.com/a_bです", "saved": "\\*https://e.com/a\\_bです", "urls": ["https://e.com/a_b"], "text": "*https://e.com/a_bです"},
     {"name": "percent sign without hex digits typed in a path", "typed": "https://e.com/a%zz*b*です", "saved": "https://e.com/a%zz\\*b\\*です", "urls": ["https://e.com/a"], "text": "https://e.com/a%zz*b*です"},
     {"name": "caret and pipe typed in a path", "typed": "https://e.com/a^b|*c*です", "saved": "https://e.com/a^b|\\*c\\*です", "urls": ["https://e.com/a"], "text": "https://e.com/a^b|*c*です"},
-    {"name": "url after an explicit link", "nodes": [{"type": "text", "text": "x", "marks": [{"type": "link", "attrs": {"href": "https://a.com"}}]}, {"type": "text", "text": "https://e.com/a*b*です"}], "saved": "[x](https://a.com)https://e.com/a\\*b\\*です", "urls": ["https://a.com", "https://e.com/a*b"], "text": "xhttps://e.com/a*b*です"},
+    {"name": "url after an explicit link", "saved": "[x](https://a.com)https://e.com/a\\*b\\*です", "urls": ["https://a.com", "https://e.com/a*b"], "text": "xhttps://e.com/a*b*です", "nodes": [{"type": "text", "text": "x", "marks": [{"type": "link", "attrs": {"href": "https://a.com"}}]}, {"type": "text", "text": "https://e.com/a*b*です"}]},
     {"name": "reopened after japanese", "open": "動画はhttps://e.com/foo\\_barです", "saved": "動画はhttps://e.com/foo\\_barです", "urls": ["https://e.com/foo_bar"], "text": "動画はhttps://e.com/foo_barです"},
     {"name": "reopened after an arrow", "open": "見て→https://e.com/a\\_bです", "saved": "見て→https://e.com/a\\_bです", "urls": ["https://e.com/a_b"], "text": "見て→https://e.com/a_bです"},
     {"name": "question marks after a port then a query", "typed": "https://example.comです:8080??q=1", "saved": "https://example.comです:8080??q=1", "urls": [], "text": "https://example.comです:8080??q=1"},
@@ -299,5 +299,9 @@
     {"name": "opened www url after }", "open": "a}www.e.com/_x_ _y_", "saved": "a}www.e.com/\\_x\\_ *y*", "urls": ["http://www.e.com/_x"], "text": "a}www.e.com/_x_ y"},
     {"name": "opened www url after <", "open": "a<www.e.com/_x_ _y_", "saved": "a&lt;www.e.com/\\_x\\_ *y*", "urls": ["http://www.e.com/_x"], "text": "a<www.e.com/_x_ y"},
     {"name": "opened www url after >", "open": "a>www.e.com/_x_ _y_", "saved": "a&gt;www.e.com/\\_x\\_ *y*", "urls": ["http://www.e.com/_x"], "text": "a>www.e.com/_x_ y"},
-    {"name": "opened www url after japanese", "open": "確認はwww.e.com/_x_で", "saved": "確認はwww.e.com/\\_x\\_で", "urls": ["http://www.e.com/_x"], "text": "確認はwww.e.com/_x_で"}
+    {"name": "opened www url after japanese", "open": "確認はwww.e.com/_x_で", "saved": "確認はwww.e.com/\\_x\\_で", "urls": ["http://www.e.com/_x"], "text": "確認はwww.e.com/_x_で"},
+    {"name": "opened www mail address after a colon", "open": "連絡先:www.notes+tag@example.org", "saved": "連絡先:www.notes+tag@example.org", "urls": ["mailto:www.notes+tag@example.org"], "text": "連絡先:www.notes+tag@example.org"},
+    {"name": "opened www url after an ideographic full stop", "open": "portal。www.example.org/_x_", "saved": "portal。www.example.org/\\_x\\_", "urls": ["http://www.example.org/_x"], "text": "portal。www.example.org/_x_"},
+    {"name": "opened www url after a fullwidth full stop", "open": "portal．www.example.org/_x_", "saved": "portal．www.example.org/\\_x\\_", "urls": ["http://www.example.org/_x"], "text": "portal．www.example.org/_x_"},
+    {"name": "opened www mail address with underscores", "open": "連絡先 www._a_@example.org", "saved": "連絡先 www.*a*@example.org", "urls": [], "text": "連絡先 www.a@example.org"}
 ]

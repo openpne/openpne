@@ -31,6 +31,8 @@ final class MarkdownUrlLinker
 
     private static ?string $mailRegex = null;
 
+    private static ?string $mailAtRegex = null;
+
     public function __invoke(DocumentParsedEvent $event): void
     {
         $blocks = [];
@@ -135,7 +137,17 @@ final class MarkdownUrlLinker
             }
         }
 
+        $mails = [];
+        foreach ($pieces as [$text, $literal, $inLink, $start]) {
+            if ($text !== null && ! $inLink && str_contains($literal, '@')) {
+                foreach (self::mails($literal) as [$mail, $mailAt]) {
+                    $mails[] = [$start + $mailAt, $start + $mailAt + strlen($mail)];
+                }
+            }
+        }
+
         $spans = [];
+        $mail = 0;
         $piece = 0;
         $cursor = 0;
         $readEnd = 0;
@@ -146,6 +158,14 @@ final class MarkdownUrlLinker
         foreach ($prefixes[0] as [$prefix, $at]) {
             // A URL inside one read whole is not read again, so a run of them costs one match.
             if ($at < $cursor || $at + strlen($prefix) <= $readEnd) {
+                continue;
+            }
+
+            // A mail address is read first, so a URL does not start inside one (docs/internals/body-text.md, "Bare URLs").
+            while (isset($mails[$mail]) && $mails[$mail][1] <= $at) {
+                $mail++;
+            }
+            if (isset($mails[$mail]) && $mails[$mail][0] <= $at) {
                 continue;
             }
 
@@ -173,10 +193,6 @@ final class MarkdownUrlLinker
                 break;
             }
             if ($result !== 1) {
-                continue;
-            }
-            // League's pattern reads no userinfo after `www.`, so a match running into `@` and a domain is the start of a mail address.
-            if (strcasecmp($prefix, 'www.') === 0 && preg_match('/@[A-Za-z0-9_-]+\./A', $visible, $domain, 0, $at + strlen($match[0])) === 1) {
                 continue;
             }
 
@@ -207,24 +223,16 @@ final class MarkdownUrlLinker
         return $spans;
     }
 
-    /** EmailAutolinkParser's rules over text no URL claimed, so a mail address is never read out of a URL that was read; a URL not started after a letter, digit or `_` claims nothing. */
+    /** Mail addresses in text no URL claimed, so a mail address is never read out of a URL that was read; a prefix not read as a URL claims nothing. */
     private static function insertWithMail(Text $text, string $part): void
     {
         $from = 0;
-        $offset = 0;
-        while ($part !== '' && preg_match(self::mailRegex(), $part, $match, PREG_OFFSET_CAPTURE, $offset) === 1) {
-            [$mail, $at] = $match[0];
-            $offset = $at + 1;
-            if (in_array(substr($mail, -1), ['-', '_'], true)) {
-                continue;
-            }
-
-            $mail = str_ends_with($mail, '.') ? substr($mail, 0, -1) : $mail;
+        foreach (self::mails($part) as [$mail, $at]) {
             if ($at > $from) {
                 $text->insertBefore(new Text(substr($part, $from, $at - $from)));
             }
             $text->insertBefore(new Link('mailto:'.$mail, $mail));
-            $from = $offset = $at + strlen($mail);
+            $from = $at + strlen($mail);
         }
 
         if ($from < strlen($part)) {
@@ -242,6 +250,39 @@ final class MarkdownUrlLinker
     private static function asciiUrlRegex(): string
     {
         return self::$asciiUrlRegex ??= (string) preg_replace('/u(?=[A-Za-z]*$)/', '', self::urlRegex());
+    }
+
+    /**
+     * EmailAutolinkParser's rules over $text.
+     *
+     * @return list<array{0: string, 1: int}> [address, offset]
+     */
+    private static function mails(string $text): array
+    {
+        $mails = [];
+        $offset = 0;
+        while ($text !== '' && preg_match(self::mailRegex(), $text, $match, PREG_OFFSET_CAPTURE, $offset) === 1) {
+            [$mail, $at] = $match[0];
+            $offset = $at + 1;
+            if (in_array(substr($mail, -1), ['-', '_'], true)) {
+                continue;
+            }
+
+            $mail = str_ends_with($mail, '.') ? substr($mail, 0, -1) : $mail;
+            $mails[] = [$mail, $at];
+            $offset = $at + strlen($mail);
+        }
+
+        return $mails;
+    }
+
+    /** Whether mails() would read an address starting at $at in $text, whatever is before it. */
+    public static function mailStartsAt(string $text, int $at): bool
+    {
+        self::$mailAtRegex ??= '/'.substr(self::mailRegex(), strpos(self::mailRegex(), '))') + 2).'A';
+
+        return preg_match(self::$mailAtRegex, $text, $match, 0, $at) === 1
+            && ! in_array(substr($match[0], -1), ['-', '_'], true);
     }
 
     /** League's EmailAutolinkParser::REGEX, read as urlRegex() is, with its "where the last match ended" anchor at the start only. */

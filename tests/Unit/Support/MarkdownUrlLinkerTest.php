@@ -224,7 +224,9 @@ class MarkdownUrlLinkerTest extends TestCase
         $this->assertSame(['https://e.com/a'], MarkdownText::urls("|https://e.com/a|b|\n|---|---|\n|x|"));
         $this->assertSame(['mailto:a_b@e.com'], MarkdownText::urls('a\_b@e.com'));
         $this->assertSame(['mailto:info@www.example.co.jp'], MarkdownText::urls('info@www.example.co.jp'), 'www inside a mail address');
-        $this->assertSame(['mailto:www.info@example.co.jp', 'mailto:www.a.b@e.com'], MarkdownText::urls('連絡先www.info@example.co.jp www.a.b@e.com'), 'a mail address starting with www');
+        $this->assertSame(['mailto:www.info@example.co.jp', 'mailto:www.a.b@e.com', 'mailto:www.notes+tag@example.org'], MarkdownText::urls('連絡先www.info@example.co.jp www.a.b@e.com 連絡先:www.notes+tag@example.org'), 'a mail address starting with www');
+        $this->assertSame(['https://user:pw@e.com/x'], MarkdownText::urls('https://user:pw@e.com/x'), 'a mail address inside a URL that starts first');
+        $this->assertSame(['http://www.example.org/guide', 'http://www.example.org/guide'], MarkdownText::urls("portal。www.example.org/guide\n\nportal．www.example.org/guide"), 'a full-width full stop is not a host separator');
         $this->assertSame(['y'], MarkdownText::urls('https://e.com/?q=[x](y)'), 'a link in a query is read as a link');
         $this->assertSame(['https://z.org'], MarkdownText::urls("https://e.com/?a[0]=1\n\n[0]: https://z.org"), 'a reference in a query is read as a reference');
         $this->assertSame(['https://e.com/?a[0]=1'], MarkdownText::urls('https://e.com/?a[0]=1'));

@@ -35,7 +35,7 @@ final class UrlRangeTextParser implements InlineParserInterface
         $character = $cursor->getCurrentCharacter();
 
         if ($character !== '_' && $character !== '~') {
-            if (! $inRange && self::mayStart($inlineContext->getFullMatch(), $cursor->peek(-1))) {
+            if (! $inRange && self::mayStart($inlineContext->getFullMatch(), $cursor->peek(-1), $cursor->getLine(), $at)) {
                 $this->cursor = \WeakReference::create($cursor);
                 $this->end = $at + self::length($cursor->getLine(), $at);
             }
@@ -54,15 +54,13 @@ final class UrlRangeTextParser implements InlineParserInterface
         return true;
     }
 
-    private static function mayStart(string $prefix, ?string $before): bool
+    private static function mayStart(string $prefix, ?string $before, string $line, int $at): bool
     {
-        if ($before === null) {
-            return true;
+        if (strcasecmp($prefix, 'www.') !== 0) {
+            return $before === null || preg_match('/^[A-Za-z]$/', $before) !== 1;
         }
 
-        return strcasecmp($prefix, 'www.') === 0
-            ? preg_match(self::WWW_NOT_AFTER, $before) !== 1
-            : preg_match('/^[A-Za-z]$/', $before) !== 1;
+        return ($before === null || preg_match(self::WWW_NOT_AFTER, $before) !== 1) && ! MarkdownUrlLinker::mailStartsAt($line, $at);
     }
 
     /** League's URL pattern from $at, ended before the first `*`, `` ` ``, `~~`, `[` or `]` and without GFM's trailing punctuation. */
