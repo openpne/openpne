@@ -10,8 +10,8 @@ abstract class GroupTopicTool extends McpTool
 {
     protected const REFUSED = 'No such group or topic — or it is not yours to read.';
 
-    public function shouldRegister(): bool
+    public function features(): array
     {
-        return Feature::GroupTopic->enabled();
+        return [Feature::GroupTopic];
     }
 }

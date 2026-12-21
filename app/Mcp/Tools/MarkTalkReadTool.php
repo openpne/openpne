@@ -6,7 +6,7 @@ namespace App\Mcp\Tools;
 
 use App\Features\GroupTalk\Actions\MarkTalkRead;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
-use App\Mcp\McpAbilities;
+use App\Mcp\Attributes\Writes;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -18,14 +18,15 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Name('mark-talk-read')]
 #[Title('Mark a talk room read')]
 #[Description('Record that you have read a room as far as one message. Only ever moves forward, so naming an older message changes nothing.')]
+#[Writes]
 class MarkTalkReadTool extends TalkTool
 {
     public function handle(Request $request, MarkTalkRead $markRead): Response
     {
         $member = $this->member($request);
 
-        if (! $member->tokenCan(McpAbilities::WRITE)) {
-            return Response::error(self::MISSING_WRITE);
+        if (($refused = $this->refuseMissingWrite($member)) !== null) {
+            return $refused;
         }
 
         $validated = $request->validate([

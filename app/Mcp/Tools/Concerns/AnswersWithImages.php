@@ -11,6 +11,8 @@ use App\Files\ImageProcessingException;
 use App\Files\ImageProcessorUnavailableException;
 use App\Files\ImageTransform;
 use App\Models\File;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 
@@ -116,5 +118,29 @@ trait AnswersWithImages
             'These pictures come to more than the '.intdiv(self::MAX_BYTES, 1024 * 1024)
             .' MB one call may return. Ask for size=thumbnail, which also reports the ids, or for a single one with image_id.',
         );
+    }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return [
+            'images' => $schema->array()->items($schema->anyOf([
+                $schema->object([
+                    'number' => $schema->integer()->required(),
+                    'id' => $schema->integer()->required(),
+                    'width' => $schema->integer()->nullable()->required(),
+                    'height' => $schema->integer()->nullable()->required(),
+                    'mimeType' => $schema->string()->required(),
+                    'byteSize' => $schema->integer()->required(),
+                ]),
+                $schema->object([
+                    'number' => $schema->integer()->required(),
+                    'id' => $schema->integer()->required(),
+                    'unavailable' => $schema->boolean()->enum([true])->required(),
+                ]),
+            ]))->required(),
+        ];
     }
 }

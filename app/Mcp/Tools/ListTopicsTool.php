@@ -62,4 +62,12 @@ class ListTopicsTool extends GroupTopicTool
                 ->description('The page to read; ask for the next one while hasMore is true.'),
         ];
     }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return McpGroupTopicSerializer::topicsSchema($schema);
+    }
 }

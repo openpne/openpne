@@ -10,7 +10,7 @@ use App\Features\GroupTalk\Exceptions\GroupTalkActionFailure;
 use App\Features\GroupTalk\Serializers\McpTalkSerializer;
 use App\Features\GroupTalk\TalkBody;
 use App\Features\Timeline\Actions\ResolveMentions;
-use App\Mcp\McpAbilities;
+use App\Mcp\Attributes\Writes;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
@@ -28,14 +28,15 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Name('post-talk-message')]
 #[Title('Post a talk message')]
 #[Description('Say something in a group talk room you belong to. The message is posted as you, is visible to the room immediately, and cannot be edited afterwards. Answering a message by its id records the answer against it — the room sees which message you replied to — and addresses its author, who is then notified.')]
+#[Writes]
 class PostTalkMessageTool extends TalkTool
 {
     public function handle(Request $request, CreateGroupMessage $create, ResolveMentions $mentions): Response|ResponseFactory
     {
         $member = $this->member($request);
 
-        if (! $member->tokenCan(McpAbilities::WRITE)) {
-            return Response::error(self::MISSING_WRITE);
+        if (($refused = $this->refuseMissingWrite($member)) !== null) {
+            return $refused;
         }
 
         $body = $request->get('body');
@@ -200,5 +201,13 @@ class PostTalkMessageTool extends TalkTool
             'reply_to_message_id' => $schema->integer()->min(1)
                 ->description('A message in the same room to answer, as read-talk-messages reports it in id. Your message is recorded as a reply to it, which the room reads on screen and which read-talk-messages reports in inReplyTo. Its author is also addressed at the head of your text and notified. No one is addressed when the message is your own or its author has withdrawn or left the room; the mentions of the posted message say who was.'),
         ];
+    }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return ['message' => McpTalkSerializer::messageSchema($schema)->required()];
     }
 }

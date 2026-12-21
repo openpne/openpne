@@ -15,9 +15,9 @@ abstract class DiaryTool extends McpTool
     /** Bytes, not characters: the TEXT column's own size, which MySQL enforces at insert time. */
     protected const BODY_MAX_BYTES = 65535;
 
-    public function shouldRegister(): bool
+    public function features(): array
     {
-        return Feature::Diary->enabled();
+        return [Feature::Diary];
     }
 
     /**

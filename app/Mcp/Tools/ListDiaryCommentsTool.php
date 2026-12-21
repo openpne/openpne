@@ -43,4 +43,12 @@ class ListDiaryCommentsTool extends DiaryTool
                 ->description('The lastDiaryCommentId of your previous call; omit on the first. A comment id from read-diary is not a position here.'),
         ];
     }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return McpDiarySerializer::commentFeedSchema($schema);
+    }
 }

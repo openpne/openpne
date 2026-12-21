@@ -7,7 +7,7 @@ namespace App\Mcp\Tools;
 use App\Features\DirectMessage\Actions\MarkConversationRead;
 use App\Features\DirectMessage\DirectMessageNotificationRows;
 use App\Features\DirectMessage\Exceptions\DirectMessageActionException;
-use App\Mcp\McpAbilities;
+use App\Mcp\Attributes\Writes;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -19,14 +19,15 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Name('mark-direct-messages-read')]
 #[Title('Mark a direct-message conversation read')]
 #[Description('Record that you have read your conversation with a member as far as one message: every message they sent you up to it is marked read. Naming an older message changes nothing already read.')]
+#[Writes]
 class MarkDirectMessagesReadTool extends DirectMessageTool
 {
     public function handle(Request $request, MarkConversationRead $markRead, DirectMessageNotificationRows $feedRows): Response
     {
         $viewer = $this->member($request);
 
-        if (! $viewer->tokenCan(McpAbilities::WRITE)) {
-            return Response::error(self::MISSING_WRITE);
+        if (($refused = $this->refuseMissingWrite($viewer)) !== null) {
+            return $refused;
         }
 
         $validated = $request->validate([

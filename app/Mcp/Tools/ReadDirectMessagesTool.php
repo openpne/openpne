@@ -75,4 +75,15 @@ class ReadDirectMessagesTool extends DirectMessageTool
                 ->description('A cursor from an earlier page of this conversation — previousCursor for mode=before, nextCursor for mode=after. Opaque: never build one.'),
         ];
     }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return [
+            'memberId' => $schema->integer()->required(),
+            ...McpConversationSerializer::pageSchema($schema),
+        ];
+    }
 }

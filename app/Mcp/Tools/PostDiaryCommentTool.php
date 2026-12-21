@@ -7,7 +7,7 @@ namespace App\Mcp\Tools;
 use App\Features\Diary\Actions\CreateComment;
 use App\Features\Diary\Queries\ShowDiary;
 use App\Features\Diary\Serializers\McpDiarySerializer;
-use App\Mcp\McpAbilities;
+use App\Mcp\Attributes\Writes;
 use App\Rules\MaxBytes;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -22,14 +22,15 @@ use Laravel\Mcp\Server\Attributes\Title;
 #[Name('post-diary-comment')]
 #[Title('Comment on a diary')]
 #[Description('Add a comment to a diary you can read, as yourself. The entry\'s author is notified, as is everyone who has already commented on it. Comments cannot be edited afterwards.')]
+#[Writes]
 class PostDiaryCommentTool extends DiaryTool
 {
     public function handle(Request $request, ShowDiary $show, CreateComment $create): Response|ResponseFactory
     {
         $member = $this->member($request);
 
-        if (! $member->tokenCan(McpAbilities::WRITE)) {
-            return Response::error(self::MISSING_WRITE);
+        if (($refused = $this->refuseMissingWrite($member)) !== null) {
+            return $refused;
         }
 
         self::refuseImages($request);
@@ -70,5 +71,13 @@ class PostDiaryCommentTool extends DiaryTool
             'body' => $schema->string()->required()
                 ->description('The comment text, at most '.self::BODY_MAX_BYTES.' bytes — bytes, not characters, so a Japanese one costs about three each.'),
         ];
+    }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return ['comment' => McpDiarySerializer::commentSchema($schema)->required()];
     }
 }

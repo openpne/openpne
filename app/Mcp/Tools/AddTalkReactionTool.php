@@ -8,6 +8,7 @@ use App\Features\GroupTalk\Actions\AddMessageReaction;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Http\Requests\Reactions\StoreReactionRequest;
+use App\Mcp\Attributes\Writes;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -24,6 +25,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 #[Description('Put an emoji on a message in a group talk room you belong to, as you — a quick acknowledgement that adds no message to the room and notifies nobody. Adding one you already hold changes nothing. Answers with the message\'s reactions as they now stand.')]
 #[IsIdempotent]
 #[IsDestructive(false)]
+#[Writes]
 class AddTalkReactionTool extends TalkReactionTool
 {
     public function handle(Request $request, AddMessageReaction $add, ReactionAggregates $reactions): Response|ResponseFactory

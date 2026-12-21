@@ -9,6 +9,10 @@ use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Support\BodyRenderer;
 use App\Support\Stream\StreamPage;
+use App\Support\Visibility;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\JsonSchema\Types\ObjectType;
+use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Collection;
 
 /**
@@ -135,6 +139,87 @@ class McpDiarySerializer
             ])->values()->all(),
             'hasMore' => $page['hasMore'],
             'lastDiaryCommentId' => $page['rows']->isEmpty() ? $after : (int) $page['rows']->last()->getKey(),
+        ];
+    }
+
+    /** @return array<string, Type> */
+    public static function diariesSchema(JsonSchema $schema): array
+    {
+        return [
+            'diaries' => $schema->array()->items(self::summarySchema($schema))->required(),
+            'hasOlder' => $schema->boolean()->required(),
+            'olderCursor' => $schema->string()->nullable()->required(),
+        ];
+    }
+
+    public static function summarySchema(JsonSchema $schema): ObjectType
+    {
+        return $schema->object([
+            'diaryId' => $schema->integer()->required(),
+            'title' => $schema->string()->required(),
+            'excerpt' => $schema->string()->required(),
+            ...self::entrySchema($schema),
+        ]);
+    }
+
+    public static function detailSchema(JsonSchema $schema): ObjectType
+    {
+        return $schema->object([
+            'diaryId' => $schema->integer()->required(),
+            'title' => $schema->string()->required(),
+            'body' => $schema->string()->required(),
+            ...self::entrySchema($schema),
+            'comments' => $schema->array()->items(self::commentSchema($schema))->required(),
+        ]);
+    }
+
+    public static function commentSchema(JsonSchema $schema): ObjectType
+    {
+        return $schema->object(self::commentProperties($schema));
+    }
+
+    /** @return array<string, Type> */
+    public static function commentFeedSchema(JsonSchema $schema): array
+    {
+        return [
+            'comments' => $schema->array()->items($schema->object([
+                ...self::commentProperties($schema),
+                'diaryId' => $schema->integer()->required(),
+                'diaryTitle' => $schema->string()->required(),
+            ]))->required(),
+            'hasMore' => $schema->boolean()->required(),
+            'lastDiaryCommentId' => $schema->integer()->nullable()->required(),
+        ];
+    }
+
+    /** @return array<string, Type> */
+    private static function entrySchema(JsonSchema $schema): array
+    {
+        return [
+            'visibility' => $schema->string()->enum(array_map(fn (Visibility $tier): string => $tier->slug(), Visibility::cases()))->required(),
+            'commentCount' => $schema->integer()->required(),
+            'imageCount' => $schema->integer()->required(),
+            'fileCount' => $schema->integer()->required(),
+            'authorId' => $schema->integer()->required(),
+            'authorName' => $schema->string()->required(),
+            'authorIsAi' => $schema->boolean()->required(),
+            'createdAt' => $schema->string()->required(),
+        ];
+    }
+
+    /** @return array<string, Type> */
+    private static function commentProperties(JsonSchema $schema): array
+    {
+        return [
+            'id' => $schema->integer()->required(),
+            'number' => $schema->integer()->required(),
+            'body' => $schema->string()->required(),
+            'imageCount' => $schema->integer()->required(),
+            'fileCount' => $schema->integer()->required(),
+            'authorId' => $schema->integer()->nullable()->required(),
+            'authorName' => $schema->string()->nullable()->required(),
+            'authorIsAi' => $schema->boolean()->nullable()->required(),
+            'createdAt' => $schema->string()->required(),
         ];
     }
 }

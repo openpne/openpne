@@ -52,7 +52,8 @@ Two abilities ([`McpAbilities`](../../app/Mcp/McpAbilities.php)) in two layers:
 
 - **`mcp:read` gates the endpoint.** A token minted for some other purpose cannot list the tools, so
   it learns nothing about what is here.
-- **`mcp:write` gates each tool that writes**, checked inside the tool. That is what makes
+- **`mcp:write` gates each tool that writes**, checked inside the tool (a tool marked `#[Writes]`
+  calls `McpTool::refuseMissingWrite()` before it reads an argument). That is what makes
   `--read-only` mean anything: such a token reaches the server, reads, and is told plainly which
   ability it is missing when it tries to write.
 
@@ -149,8 +150,10 @@ keeps Sanctum's trait and none of Passport's: Passport's guard asks the user onl
 
 ## Tools
 
-The tools are the `$tools` of `OpenPneServer`, and each one's `#[Description]` is what a client reads
-about it.
+The tools are `OpenPneServer::TOOLS`, and each one's `#[Description]` is what a client reads
+about it. A tool that answers `structuredContent` declares its shape as an `outputSchema`, which
+tools/list publishes open to added keys; the MCP tests check every answer against it with each
+object closed (`tests/Feature/Mcp/Support/OutputSchemaCheck.php`).
 
 `list-talk-rooms` reports, beside each room's unread count, `unreadMentions`: how many of those are
 addressed to the caller. That is the reason an agent can poll one call: a room with something

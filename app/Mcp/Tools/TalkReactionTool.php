@@ -6,8 +6,8 @@ namespace App\Mcp\Tools;
 
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
 use App\Features\GroupTalk\GroupTalkAccess;
+use App\Features\GroupTalk\Serializers\McpTalkSerializer;
 use App\Features\Reactions\Queries\ReactionAggregates;
-use App\Mcp\McpAbilities;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Support\Feature;
@@ -25,9 +25,9 @@ use Laravel\Mcp\ResponseFactory;
  */
 abstract class TalkReactionTool extends TalkTool
 {
-    public function shouldRegister(): bool
+    public function features(): array
     {
-        return parent::shouldRegister() && Feature::Reactions->enabled();
+        return [...parent::features(), Feature::Reactions];
     }
 
     /**
@@ -38,8 +38,8 @@ abstract class TalkReactionTool extends TalkTool
     {
         $member = $this->member($request);
 
-        if (! $member->tokenCan(McpAbilities::WRITE)) {
-            return Response::error(self::MISSING_WRITE);
+        if (($refused = $this->refuseMissingWrite($member)) !== null) {
+            return $refused;
         }
 
         $validated = $request->validate([
@@ -91,4 +91,15 @@ abstract class TalkReactionTool extends TalkTool
     }
 
     abstract protected function emojiSchema(JsonSchema $schema): Type;
+
+    /**
+     * @return array<string, Type>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return [
+            'messageId' => $schema->integer()->required(),
+            'reactions' => McpTalkSerializer::reactionsSchema($schema)->required(),
+        ];
+    }
 }

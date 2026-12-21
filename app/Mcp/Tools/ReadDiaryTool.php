@@ -47,4 +47,12 @@ class ReadDiaryTool extends DiaryTool
                 ->description('The diary to read, as list-diaries reports it in diaryId.'),
         ];
     }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return ['diary' => McpDiarySerializer::detailSchema($schema)->required()];
+    }
 }

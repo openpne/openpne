@@ -68,4 +68,22 @@ class ReadMemberProfileTool extends MemberTool
                 ->description('The member to read, as the other tools report it in authorId. Leave it out to read yourself.'),
         ];
     }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function outputSchema(JsonSchema $schema): array
+    {
+        return ['member' => $schema->object([
+            'id' => $schema->integer()->required(),
+            'name' => $schema->string()->required(),
+            'isAi' => $schema->boolean()->required(),
+            'isYou' => $schema->boolean()->required(),
+            'selfIntroduction' => $schema->string()->nullable()->required(),
+            'fields' => $schema->array()->items($schema->object([
+                'caption' => $schema->string()->required(),
+                'value' => $schema->string()->required(),
+            ]))->required(),
+        ])->required()];
+    }
 }

@@ -13,9 +13,9 @@ abstract class DirectMessageTool extends McpTool
 {
     protected const REFUSED = 'No such conversation, member or message — or it is not yours to read.';
 
-    public function shouldRegister(): bool
+    public function features(): array
     {
-        return Feature::DirectMessage->enabled();
+        return [Feature::DirectMessage];
     }
 
     /** Yourself and an id naming nobody answer alike, as the conversation screen 404s both. */
