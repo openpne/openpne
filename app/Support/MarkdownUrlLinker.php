@@ -123,6 +123,8 @@ final class MarkdownUrlLinker
         if (preg_match_all(self::PREFIX, $visible, $prefixes, PREG_OFFSET_CAPTURE) < 1) {
             return [];
         }
+        // PHP marks a string as valid UTF-8 only after a `u` match from offset 0, so without this each match from an offset checks the rest of the text again.
+        preg_match('/^/u', $visible);
 
         $afterNode = [];
         foreach ($pieces as [$text, , , $start, $node]) {
