@@ -12,7 +12,6 @@ use App\Models\Member;
 use App\Models\TimelinePost;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -184,15 +183,15 @@ class RebuildHomeIssuesCommandTest extends TestCase
         $this->assertDatabaseCount('home_issue_items', 2);
     }
 
-    /** The clock is read again once the rebuild holds the publish lock, so an issue that went out before then is rebuilt rather than dropped. */
+    /** The day closes, and its issue goes out, after the rebuild started and just before it locks. */
     public function test_an_issue_published_once_the_rebuild_began_is_rebuilt_with_it(): void
     {
         $this->archive();
         $this->story(CarbonImmutable::parse('2026-08-26 12:00:00'));
         Carbon::setTestNow('2026-08-27 05:59:59');
         $published = false;
-        DB::listen(function (QueryExecuted $query) use (&$published): void {
-            if ($published || ! preg_match('/^select \* from [`"]home_issues[`"] where [`"]window_start[`"] </', $query->sql)) {
+        DB::beforeExecuting(function (string $sql) use (&$published): void {
+            if ($published || ! preg_match('/^select max\(["`]number["`]\)/', $sql)) {
                 return;
             }
             $published = true;
@@ -207,6 +206,31 @@ class RebuildHomeIssuesCommandTest extends TestCase
 
         $this->assertTrue($published);
         $this->assertSame(['2026-08-23' => 1, '2026-08-25' => 2, '2026-08-26' => 3], $this->numbersByDate());
+    }
+
+    /** A chained issue reaching back past --from goes out after the rebuild started and just before it locks. */
+    public function test_an_issue_published_once_the_rebuild_began_and_reaching_past_from_refuses_it(): void
+    {
+        $this->story(CarbonImmutable::parse('2026-08-21 03:00:00'));
+        $this->story(CarbonImmutable::parse('2026-08-22 12:00:00'));
+        $this->story(CarbonImmutable::parse('2026-08-26 12:00:00'));
+        $this->artisan('openpne:publish-home-issue --date=2026-08-20')->assertSuccessful();
+        Carbon::setTestNow('2026-08-27 05:59:59');
+        $published = false;
+        DB::beforeExecuting(function (string $sql) use (&$published): void {
+            if ($published || ! preg_match('/^select max\(["`]number["`]\)/', $sql)) {
+                return;
+            }
+            $published = true;
+            Carbon::setTestNow('2026-08-27 06:00:01');
+            $this->assertNotNull(app(PublishHomeIssue::class)(CarbonImmutable::now()));
+        });
+
+        $this->artisan('openpne:rebuild-home-issues --from=2026-08-25')
+            ->expectsOutputToContain('Issue 2026-08-26 (No. 2) covers 2026-08-21 06:00:00 – 2026-08-27 06:00:00, which reaches back past 2026-08-25; rebuild from 2026-08-21 instead.')
+            ->assertFailed();
+
+        $this->assertTrue($published);
     }
 
     /** The dry run is the rebuild itself, rolled back: what it reports is what a real run would write. */

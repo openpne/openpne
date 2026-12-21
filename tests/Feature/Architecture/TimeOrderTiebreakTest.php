@@ -40,8 +40,8 @@ class TimeOrderTiebreakTest extends TestCase
     private const UNIQUE_ON_ITS_OWN = [
         'app/Features/Diary/Queries/MemberDiaryMonthlyCounts.php:30' => 'ym is the group key',
         'app/Console/Commands/PublishHomeIssueCommand.php:136' => 'windows do not overlap (windowIsClear), so one issue per window_start',
-        'app/Console/Commands/RebuildHomeIssuesCommand.php:56' => 'windows do not overlap (windowIsClear), so one issue per window_start',
-        'app/Console/Commands/RebuildHomeIssuesCommand.php:153' => 'windows do not overlap (windowIsClear), so one issue per window_start',
+        'app/Console/Commands/RebuildHomeIssuesCommand.php:78' => 'windows do not overlap (windowIsClear), so one issue per window_start',
+        'app/Console/Commands/RebuildHomeIssuesCommand.php:163' => 'windows do not overlap (windowIsClear), so one issue per window_start',
     ];
 
     public function test_every_literal_time_order_ends_on_a_unique_key(): void

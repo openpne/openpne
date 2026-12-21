@@ -137,14 +137,17 @@ reads and one insert, seconds rather than minutes.
 
 Nothing guards a double run but the database. `home_issues.issue_date` is unique, and that uniqueness
 **is** the guarantee: a second run the same day finds the issue and writes nothing, and two runs that
-overlap resolve by one of them failing its write and reporting what the other wrote. There is no job
+overlap resolve by one of them reporting what the other wrote. There is no job
 to deduplicate and nothing to unwind.
 
-SQLite compiles `lockForUpdate` away, but a transaction there begins holding the write lock, so the
-loser waits for the winner's commit, reads the number after it and violates the unique. MySQL's loser
-violates it too, after a retry that re-reads the number when the two runs deadlock on the locking
-read. The loser answers with the issue the winner published; a failed write with no issue for the
-day, and a run that cannot begin within the busy timeout, stay loud.
+A run takes the lock on the highest number first and only then reads the archive — the last issue its
+window chains from, whether the day is published, what earlier issues carried — so a run that waited
+on another writer plans over what that writer committed. SQLite compiles `lockForUpdate` away, but a
+transaction there begins holding the write lock, so the loser waits for the winner's commit and finds
+its issue. On MySQL the two runs can deadlock on the locking read, and the retry finds it too; should
+both get past the lock (an empty table has no row to lock), the loser violates the unique instead.
+The loser answers with the issue the winner published; a failed write with no issue for the day, and a
+run that cannot begin within the busy timeout, stay loud.
 
 `--date=YYYY-MM-DD` publishes a past day from **its own** window — `(D 06:00, D+1 06:00]`, with
 `published_at` at the end of it — rather than chaining from the last issue. It refuses a day
@@ -166,10 +169,11 @@ one. A chained issue inside the stretch becomes one issue per day; an issue reac
 `--from` is refused with the day to name instead — which, for an archive whose issues closed off the
 boundary (published before windows snapped to it), is every day back to the first: rebuild such an
 archive whole. The whole rebuild is one transaction, which is what makes `--dry-run` exact: it runs
-the rebuild, numbers included, and rolls it back. Before it reads anything it takes the lock a
-publish writes under, so a publish that lands during it waits for the commit and then goes out over
-the rebuilt archive; one that waits longer than the database's lock wait fails as any failed
-publication does ([Publish on read](#publish-on-read)), so run it away from 06:00 all the same.
+the rebuild, numbers included, and rolls it back. It takes the same lock before its checks and the
+drop read the archive, so a publish that lands during a rebuild, a dry run included, waits for it and
+then plans over the rebuilt archive. A publish retries a lock wait that times out, so it fails, as any
+failed publication does ([Publish on read](#publish-on-read)), only once a rebuild outlasts three of
+them; run it away from the scheduled run all the same.
 
 ### Publish on read
 
@@ -179,7 +183,7 @@ issue's `published_at` with the last 06:00 boundary, and when that boundary has 
 runs the publisher as of the boundary — the same window, the same date, the same `published_at` the
 scheduled run would have written. A host with no cron therefore has the same front page as one with it;
 a day's issue appears on the first visit after 06:00 rather than at the scheduled run, and the first reader of
-the day pays the publication, seconds. A reader who arrives before anyone else in a week publishes
+the day pays the publication, seconds — longer if a rebuild holds the lock. A reader who arrives before anyone else in a week publishes
 one issue spanning the week, which is the chained window above.
 
 The attempt is made **once per boundary**, through `Cache::add` on a key named for the boundary's

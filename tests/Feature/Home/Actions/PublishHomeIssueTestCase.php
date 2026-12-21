@@ -21,9 +21,11 @@ use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Database\ConcurrencyErrorDetector;
 use Illuminate\Database\Connection;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use PDOException;
 use Tests\TestCase;
 use Throwable;
@@ -94,36 +96,37 @@ abstract class PublishHomeIssueTestCase extends TestCase
     }
 
     /**
-     * Publish a rival issue after the run's "is it published?" check and before its transaction,
-     * which is the only window the DB unique has to cover. Driven from inside the run because the
-     * suite has one connection.
-     *
-     * @param  (callable(): void)|null  $then  runs once the rival is in
+     * A rival publishes the day while the run plans: on the suite's one connection, the run's insert
+     * fails with $error and the rival's row is there once the run has rolled back.
      */
-    protected function raceInARivalIssue(?callable $then = null): void
+    protected function raceInARivalIssue(string $error = 'SQLSTATE[23000]: Integrity constraint violation: 19 UNIQUE constraint failed: home_issues.issue_date'): void
     {
         $this->raced = false;
 
-        Member::retrieved(function () use ($then): void {
-            if ($this->raced) {
+        DB::beforeExecuting(function (string $query, array $bindings, Connection $connection) use ($error): void {
+            if ($this->raced || ! str_contains($query, 'insert into') || ! str_contains($query, 'home_issues')) {
                 return;
             }
             $this->raced = true;
 
-            DB::table('home_issues')->insert([
-                'number' => 999,
-                // The day this run is about to date its issue to, written the way the model writes
-                // it so the unique sees one value and not two spellings.
-                'issue_date' => HomeIssueDay::of($this->now()->subSecond()),
-                'window_start' => $this->now()->subDay(),
-                'published_at' => $this->now(),
-                'created_at' => $this->now(),
-                'updated_at' => $this->now(),
-            ]);
+            Event::listen(TransactionRolledBack::class, function (): void {
+                if (HomeIssue::query()->where('number', 999)->exists()) {
+                    return;
+                }
 
-            if ($then !== null) {
-                $then();
-            }
+                DB::table('home_issues')->insert([
+                    'number' => 999,
+                    // The day this run is about to date its issue to, written the way the model writes
+                    // it so the unique sees one value and not two spellings.
+                    'issue_date' => HomeIssueDay::of($this->now()->subSecond()),
+                    'window_start' => $this->now()->subDay(),
+                    'published_at' => $this->now(),
+                    'created_at' => $this->now(),
+                    'updated_at' => $this->now(),
+                ]);
+            });
+
+            throw new QueryException($connection->getName(), $query, $bindings, new PDOException($error));
         });
     }
 

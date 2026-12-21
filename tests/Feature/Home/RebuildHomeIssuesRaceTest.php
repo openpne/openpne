@@ -43,7 +43,7 @@ class RebuildHomeIssuesRaceTest extends TestCase
         parent::tearDown();
     }
 
-    /** The scheduled publish landing between the rebuild's read of what to drop and the drop: before the lock, the drop took the new issue and nothing put it back. */
+    /** The scheduled publish lands between the rebuild's read of what to drop and the drop. */
     public function test_a_publish_during_the_rebuild_waits_for_it_and_then_goes_out(): void
     {
         foreach (['2026-08-24 03:00:00', '2026-08-26 03:00:00', '2026-08-26 12:00:00'] as $at) {

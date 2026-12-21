@@ -59,27 +59,29 @@ final class PublishHomeIssue
      */
     public function __invoke(CarbonImmutable $now, ?SourceRef $pin = null, ?HomeIssueWindow $window = null): ?HomeIssue
     {
-        $window ??= $this->window($now);
-
-        $existing = $this->publishedOn($window->lastDay());
-        if ($existing !== null) {
-            return $existing;
-        }
-
-        $plan = $this->plan($now, $pin, $window);
-        if ($plan === null) {
-            return null;
-        }
+        $given = $window;
 
         try {
-            // Retried for MySQL, where two runs can deadlock on the locking read: the retry re-reads
-            // the maximum and the loser violates the unique, as SQLite's does after waiting to begin.
-            return DB::transaction(fn (): HomeIssue => $this->write($plan), attempts: 3);
+            // Retried for MySQL, where two runs can deadlock on the locking read.
+            return DB::transaction(function () use ($now, $pin, $given): ?HomeIssue {
+                // Planned under the number lock, so a run that waited on another writer of the archive
+                // plans over what that writer committed (docs/internals/home-issues.md, "Schedule and idempotency").
+                $number = $this->nextNumber();
+                $window = $given ?? $this->window($now);
+
+                $existing = $this->publishedOn($window->lastDay());
+                if ($existing !== null) {
+                    return $existing;
+                }
+
+                $plan = $this->plan($now, $pin, $window);
+
+                return $plan === null ? null : $this->write($plan, $number);
+            }, attempts: 3);
         } catch (QueryException $e) {
-            // Another run took this date between the check above and the insert, so the loser has
-            // nothing to unwind and reports what the winner wrote — a failure with no issue to report
-            // is a different fault and stays loud.
-            return $this->publishedOn($window->lastDay()) ?? throw $e;
+            // A run that failed while another published the day reports what the other wrote; a
+            // failure with no issue to report stays loud.
+            return $this->publishedOn(($given ?? $this->window($now))->lastDay()) ?? throw $e;
         }
     }
 
@@ -249,10 +251,10 @@ final class PublishHomeIssue
     }
 
     /** The issue and its ledger, in one transaction — an issue with half a ledger is not an issue. */
-    private function write(HomeIssuePlan $plan): HomeIssue
+    private function write(HomeIssuePlan $plan, int $number): HomeIssue
     {
         $issue = HomeIssue::create([
-            'number' => $this->nextNumber(),
+            'number' => $number,
             'issue_date' => $plan->issueDate,
             'window_start' => $plan->window->start,
             'published_at' => $plan->window->end,

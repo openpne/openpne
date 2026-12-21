@@ -34,14 +34,38 @@ class RebuildHomeIssuesCommand extends Command
             return self::FAILURE;
         }
 
-        if ($from->greaterThan(HomeIssueDay::latest(CarbonImmutable::now()))) {
+        $dryRun = (bool) $this->option('dry-run');
+
+        DB::beginTransaction();
+
+        try {
+            // The lock a publish writes under, taken before the checks and the drop read the archive: a
+            // publish either committed first, and the clock read after it reaches its day, or waits.
+            $publish->nextNumber();
+            $rebuilt = $this->rebuildFrom($publish, $from, $dryRun);
+
+            $dryRun || ! $rebuilt ? DB::rollBack() : DB::commit();
+        } catch (Throwable $e) {
+            DB::rollBack();
+
+            throw $e;
+        }
+
+        return $rebuilt ? self::SUCCESS : self::FAILURE;
+    }
+
+    private function rebuildFrom(PublishHomeIssue $publish, CarbonImmutable $from, bool $dryRun): bool
+    {
+        $latest = HomeIssueDay::latest(CarbonImmutable::now());
+
+        if ($from->greaterThan($latest)) {
             $this->error(sprintf(
                 'Day %s is not over yet: it runs to %s.',
                 $from->toDateString(),
                 HomeIssueDay::window($from)->end->toDateTimeString(),
             ));
 
-            return self::FAILURE;
+            return false;
         }
 
         $boundary = HomeIssueDay::window($from)->start;
@@ -65,27 +89,12 @@ class RebuildHomeIssuesCommand extends Command
                 HomeIssueDay::of(CarbonImmutable::parse($straddling->window_start))->toDateString(),
             ));
 
-            return self::FAILURE;
+            return false;
         }
 
-        $dryRun = (bool) $this->option('dry-run');
+        $this->rebuild($publish, $from, $latest, $boundary, $dryRun);
 
-        DB::beginTransaction();
-
-        try {
-            // The lock a publish writes under, taken before anything is read: a publish either
-            // committed first, and the clock read after it reaches its day, or waits for this commit.
-            $publish->nextNumber();
-            $this->rebuild($publish, $from, HomeIssueDay::latest(CarbonImmutable::now()), $boundary, $dryRun);
-
-            $dryRun ? DB::rollBack() : DB::commit();
-        } catch (Throwable $e) {
-            DB::rollBack();
-
-            throw $e;
-        }
-
-        return self::SUCCESS;
+        return true;
     }
 
     private function rebuild(PublishHomeIssue $publish, CarbonImmutable $from, CarbonImmutable $latest, CarbonImmutable $boundary, bool $dryRun): void

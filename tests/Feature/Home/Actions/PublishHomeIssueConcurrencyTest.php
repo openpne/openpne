@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Home\Actions;
 
+use App\Features\Home\Data\HomeIssueDay;
+use App\Features\Home\HomeIssueSection;
 use App\Models\HomeIssueItem;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 class PublishHomeIssueConcurrencyTest extends PublishHomeIssueTestCase
 {
@@ -43,6 +47,31 @@ class PublishHomeIssueConcurrencyTest extends PublishHomeIssueTestCase
         $this->assertDatabaseCount('home_issue_items', 0);
     }
 
+    /** The day before is published by another writer just before this run locks, as a rebuild that waited ahead of it would. */
+    public function test_a_run_that_waited_on_another_writer_plans_from_what_it_wrote(): void
+    {
+        $author = $this->at($this->now()->subDays(30), fn (): Member => Member::factory()->create());
+        $this->previousIssue($this->now()->subDays(3));
+        $earlier = $this->at(CarbonImmutable::parse('2026-08-25 12:00:00'), fn (): TimelinePost => TimelinePost::factory()->for($author)->create());
+        $story = $this->at(CarbonImmutable::parse('2026-08-26 12:00:00'), fn (): TimelinePost => TimelinePost::factory()->for($author)->create());
+        $written = false;
+        DB::beforeExecuting(function (string $sql) use (&$written): void {
+            if ($written || ! preg_match('/^select max\(["`]number["`]\)/', $sql)) {
+                return;
+            }
+            $written = true;
+            $this->assertNotNull($this->publish(window: HomeIssueDay::window(CarbonImmutable::parse('2026-08-25'))));
+        });
+
+        $issue = $this->publish();
+
+        $this->assertTrue($written);
+        $this->assertNotNull($issue);
+        $this->assertSame('2026-08-26 06:00:00', $issue->window_start->toDateTimeString());
+        $this->assertSame([$this->ref($story)], $this->refs($issue, HomeIssueSection::Stories));
+        $this->assertSame([$this->ref($earlier)], $this->refs($this->action()->publishedOn(CarbonImmutable::parse('2026-08-25')), HomeIssueSection::Stories));
+    }
+
     public function test_an_issue_inserted_underneath_the_run_is_reported_not_duplicated(): void
     {
         $this->at($this->now()->subHour(), fn (): Member => Member::factory()->create());
@@ -63,7 +92,7 @@ class PublishHomeIssueConcurrencyTest extends PublishHomeIssueTestCase
         $this->at($this->now()->subHour(), fn (): Member => Member::factory()->create());
 
         $this->concurrencyDetectionOff();
-        $this->raceInARivalIssue(fn () => $this->failTheWrite());
+        $this->raceInARivalIssue('SQLSTATE[HY000]: General error: 5 database is locked');
 
         $issue = $this->publish();
 
