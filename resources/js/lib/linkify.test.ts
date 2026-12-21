@@ -14,9 +14,8 @@ test('http url becomes a url segment with the full href', () => {
     ]);
 });
 
-test('www url gets an http scheme in the href, visible text unchanged', () => {
-    const [, url] = linkify('go to www.example.com now');
-    assert.deepEqual(url, { type: 'url', href: 'http://www.example.com', visible: 'www.example.com' });
+test('a bare www host stays text', () => {
+    assert.deepEqual(linkify('go to www.example.com now'), [{ type: 'text', value: 'go to www.example.com now' }]);
 });
 
 test('trailing punctuation stays outside the url', () => {
@@ -69,15 +68,15 @@ const urlCutCases: [string, string, string[]][] = [
     ['a domain later in the sentence', 'https://example.comです。詳しくはexample.jp', ['https://example.com']],
     ['japanese then a dot and ascii', 'https://example.comを見て.NETを学ぶ', ['https://example.com']],
     ['a file name later in the sentence', 'https://nodejs.orgからNode.js 20を', ['https://nodejs.org']],
-    ['two www hosts joined by japanese', 'www.a.jpとwww.b.jp', ['www.a.jp', 'www.b.jp']],
+    ['two www hosts joined by japanese', 'www.a.jpとwww.b.jp', []],
     ['closing parenthesis', '(https://example.com/a)', ['https://example.com/a']],
     ['closing bracket', '[https://example.com/a]', ['https://example.com/a']],
     ['trailing question and exclamation marks', 'https://example.com/a?! https://example.com/b,', ['https://example.com/a', 'https://example.com/b']],
-    ['upper-case www', 'WWW.EXAMPLE.COM/a', ['WWW.EXAMPLE.COM/a']],
+    ['upper-case www', 'WWW.EXAMPLE.COM/a', []],
     ['localhost with a port', 'https://localhost:8080/x', ['https://localhost:8080/x']],
     ['ip address with a port', 'https://192.168.0.1:8080/x', ['https://192.168.0.1:8080/x']],
     ['punycode host', 'https://xn--r8jz45g.jp/a', ['https://xn--r8jz45g.jp/a']],
-    ['www with japanese after', 'www.example.comです', ['www.example.com']],
+    ['www with japanese after', 'www.example.comです', []],
     ['trailing ascii punctuation', 'https://example.com/a.', ['https://example.com/a']],
     ['ascii outside the OpenPNE 3 set kept', 'https://web.archive.org/web/*/example.com', ['https://web.archive.org/web/*/example.com']],
     ['apostrophe kept', "https://en.wikipedia.org/wiki/Schindler's_List", ["https://en.wikipedia.org/wiki/Schindler's_List"]],
@@ -88,10 +87,7 @@ const urlCutCases: [string, string, string[]][] = [
 for (const [name, text, expected] of urlCutCases) {
     test(`url cut: ${name}`, () => {
         const hrefs = linkify(text).flatMap((s) => (s.type === 'url' ? [s.href] : []));
-        assert.deepEqual(
-            hrefs,
-            expected.map((url) => (url.toLowerCase().startsWith('www.') ? `http://${url}` : url)),
-        );
+        assert.deepEqual(hrefs, expected);
         assert.equal(linkify(text).map((s) => (s.type === 'url' ? s.visible : s.value)).join(''), text);
     });
 }

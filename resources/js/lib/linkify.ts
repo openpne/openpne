@@ -1,12 +1,12 @@
 /**
- * The URL regex, the www.→http:// href rule and the 57-char visible truncation are kept in lockstep
+ * The URL regex and the 57-char visible truncation are kept in lockstep
  * with App\Support\BodyText, with the shared cases pinned on both sides (docs/internals/body-text.md,
  * "Render authority is the server"). Where a link opens is decided one level up, by <BodyLink>.
  */
 export type Segment = { type: 'text'; value: string } | { type: 'url'; href: string; visible: string };
 
 /** BodyText::URL, same source; no u or i flag, so every class stays ASCII. */
-const URL = /((?<![A-Za-z0-9_])(?:[Hh][Tt][Tt][Pp][Ss]?:\/\/|[Ww]{3}\.)[!#-;=?-~]+[#-(*+\-/-9=@-[\\^-~])/g;
+const URL = /((?<![A-Za-z0-9_])[Hh][Tt][Tt][Pp][Ss]?:\/\/[!#-;=?-~]+[#-(*+\-/-9=@-[\\^-~])/g;
 
 /** BodyText::VISIBLE_URL_LIMIT. */
 const VISIBLE_URL_LIMIT = 57;
@@ -21,9 +21,8 @@ export function linkify(text: string | null | undefined): Segment[] {
                 return { type: 'text', value: part };
             }
 
-            const href = part.toLowerCase().startsWith('www.') ? `http://${part}` : part;
             const visible = part.length > VISIBLE_URL_LIMIT ? `${part.slice(0, VISIBLE_URL_LIMIT)}...` : part;
 
-            return { type: 'url', href, visible };
+            return { type: 'url', href: part, visible };
         });
 }

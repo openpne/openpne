@@ -107,7 +107,7 @@ since linking the part before the edge would point at an address the member did 
 
 While league parses, [`UrlRangeTextParser`](../../app/Support/UrlRangeTextParser.php) reads `_`
 and `~` inside a URL's range as text, so a hand-written `https://x.com/_name_` cannot pair with a mark
-before or after it. A range starts at `http://`, `https://`, `ftp://` or `www.` in any case, and
+before or after it. A range starts at `http://`, `https://` or `ftp://` in any case, and
 is league's URL pattern ended before the first `*`, `` ` ``, `~~`, `[` or `]`, so the editor's own
 emphasis beside a URL, a code span and a link in a query still parse. `*` is not part of the range: a
 URL's lone `*` may pair with a later one, and a URL holding a `*` pair (`https://e.com/a*b*c`) shows
@@ -119,24 +119,19 @@ does, link labels included, and the `emStrongMask` hook hides a range's `_` and 
 marked's emphasis, which scans ahead in the text with only escapes replaced. The shared table `bare-url-saves.json` pins the
 shapes.
 
-The URL and mail patterns are league's `UrlAutolinkParser` and `EmailAutolinkParser`, applied to that
+Only a URL with a scheme links, in a Markdown, plain or OpenPNE 3 body: a bare `www.` host and a mail
+address stay text, as nobody chose to link them and the rules for where they start kept linking text
+that was not one. The URL pattern is league's `UrlAutolinkParser`, applied to that
 text. Where a URL may start is `BodyText`'s rule for a plain body: not straight after an ASCII
 letter, digit or `_` in the same text node, so a URL right after Japanese (`こちらhttps://…`) or after
 markup, which ends a text node (`` `x`https://… ``, `[a](b)https://…`, `**a**https://…`,
-`_https://…_`), links. `www.` also does not start after a character that joins it to a longer host,
-URL or mail address (`UrlRangeTextParser::WWW_NOT_AFTER`: `stg-www.example.jp`, `a/www.b.com`,
-`info@www.example.jp`), which `BodyText` still links from; the set holds U+3002, U+FF0E and U+FF61, which a
-host name reads as `.` (`portal。www.example.org` links nothing), and no other non-ASCII character. A
-URL does not start inside a mail address, which is read first (`www.notes+tag@example.org` is one
-mail address, and the editor's range covers one starting at `www.`), while a URL that starts first
-keeps one in its userinfo (`https://user:pw@e.com/`). Japanese prose runs straight
+`_https://…_`), links. Japanese prose runs straight
 on from a URL with no space, and league's pattern takes any letter into the path, so
 `https://youtu.be/abcです` would link a page that does not exist: a URL ends before its first non-ASCII
 character, as `BodyText` does, then league's trailing rules apply once more. When the run of URL
 characters ends at that character after a `/`, `?` or `#`, the pattern reads only up to it and the text
 after the cut is read for URLs again; otherwise the URL is read whole, and a URL whose prefix lies
-inside what it read is not linked (`https://日本.jp/aとhttps://b.com` links nothing). A mail address
-is linked only in text no URL claimed.
+inside what it read is not linked (`https://日本.jp/aとhttps://b.com` links nothing).
 
 The cut may leave a shorter host (`https://example.com東京.jp/` links `https://example.com`) or drop
 a port with no path after it. Three cuts inside the authority are refused instead, since each would

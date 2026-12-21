@@ -8,7 +8,6 @@ use App\Support\UrlRangeTextParser;
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Extension\Autolink\AutolinkExtension;
-use League\CommonMark\Extension\Autolink\EmailAutolinkParser;
 use League\CommonMark\Extension\Autolink\UrlAutolinkParser;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
@@ -45,8 +44,8 @@ class MarkdownUrlLinkerTest extends TestCase
             'right after japanese' => ['こちらhttps://e.com/a', ['https://e.com/a'], 'こちらhttps://e.com/a'],
             'www joined to a longer host' => ['stg-www.example.jp foo.www.example.com', [], 'stg-www.example.jp foo.www.example.com'],
             'www in a path or a query' => ['example.com/www.foo.com ?u=www.x.com a_www.e.com', [], 'example.com/www.foo.com ?u=www.x.com a_www.e.com'],
-            'www after a label colon' => ['HP:www.example.com', ['http://www.example.com'], 'HP:www.example.com'],
-            'www right after japanese' => ['こちらwww.e.com/a', ['http://www.e.com/a'], 'こちらwww.e.com/a'],
+            'www after a label colon' => ['HP:www.example.com', [], 'HP:www.example.com'],
+            'www right after japanese' => ['こちらwww.e.com/a', [], 'こちらwww.e.com/a'],
             'after an ascii letter' => ['ahttps://e.com/a', [], 'ahttps://e.com/a'],
             'after a digit' => ['1https://e.com/a', [], '1https://e.com/a'],
             'after a shown underscore' => ['a_https://e.com/a', [], 'a_https://e.com/a'],
@@ -55,7 +54,7 @@ class MarkdownUrlLinkerTest extends TestCase
             'after an unclosed asterisk' => ['x *https://e.com/a', ['https://e.com/a'], 'x *https://e.com/a'],
             'japanese path' => ['https://ja.wikipedia.org/wiki/日本語', ['https://ja.wikipedia.org/wiki/'], 'https://ja.wikipedia.org/wiki/日本語'],
             'right after the host' => ['https://example.comです', ['https://example.com'], 'https://example.comです'],
-            'www host' => ['www.example.comです', ['http://www.example.com'], 'www.example.comです'],
+            'www host' => ['www.example.comです', [], 'www.example.comです'],
             'dotted text after the host' => ['https://openpne.jpでv4.0を公開', ['https://openpne.jp'], 'https://openpne.jpでv4.0を公開'],
             'mid-label cut' => ['https://example.com東京.jp/', ['https://example.com'], 'https://example.com東京.jp/'],
             'dotless host with a japanese path' => ['http://intranet/資料', ['http://intranet/'], 'http://intranet/資料'],
@@ -165,7 +164,7 @@ class MarkdownUrlLinkerTest extends TestCase
             'a bracket ends the range' => ['https://e.com/?q=[_x_](https://y.org)', ['https://y.org'], 'https://e.com/?q=x'],
             'no range after a letter' => ['ahttps://e.com/_x_', [], 'ahttps://e.com/x'],
             'no www range after a period' => ['x.www.e.com/_x_', [], 'x.www.e.com/x'],
-            'www range after a space' => ['see www.e.com/_x_', ['http://www.e.com/_x'], 'see www.e.com/_x_'],
+            'no www range after a space' => ['see www.e.com/_x_', [], 'see www.e.com/x'],
             'range in a link label' => ['[https://e.com/_a_](https://f.com)', ['https://f.com'], 'https://e.com/_a_'],
             'range in a plain bracket' => ['[see https://example.org/_x_]', ['https://example.org/_x'], '[see https://example.org/_x_]'],
             'range after japanese' => ['こちらhttps://e.com/_x_ です', ['https://e.com/_x'], 'こちらhttps://e.com/_x_ です'],
@@ -181,17 +180,16 @@ class MarkdownUrlLinkerTest extends TestCase
 
     public function test_reads_a_range_from_a_prefix_in_any_case(): void
     {
-        $body = 'see Www.e.com/_x_ and HTTPS://e.com/_y_ _z_';
+        $body = 'see Http://e.com/_x_ and HTTPS://e.com/_y_ _z_';
 
-        $this->assertSame(['Www.e.com/_x', 'HTTPS://e.com/_y'], MarkdownText::urls($body));
-        $this->assertSame('see Www.e.com/_x_ and HTTPS://e.com/_y_ z', trim(strip_tags(preg_replace('~<span class="sr-only"[^>]*></span>~', '', MarkdownText::render($body)->toHtml()))));
+        $this->assertSame(['Http://e.com/_x', 'HTTPS://e.com/_y'], MarkdownText::urls($body));
+        $this->assertSame('see Http://e.com/_x_ and HTTPS://e.com/_y_ z', trim(strip_tags(preg_replace('~<span class="sr-only"[^>]*></span>~', '', MarkdownText::render($body)->toHtml()))));
     }
 
     /** The linker reads these private constants of league's final classes by reflection. */
     public function test_reads_the_rules_league_keeps_private(): void
     {
         $this->assertStringContainsString('(?:%s)://', (string) (new \ReflectionClassConstant(UrlAutolinkParser::class, 'REGEX'))->getValue());
-        $this->assertStringStartsWith('(?:\G|(?<!', (string) (new \ReflectionClassConstant(EmailAutolinkParser::class, 'REGEX'))->getValue());
     }
 
     public function test_a_range_reads_a_url_only_up_to_where_the_range_ends(): void
@@ -203,7 +201,7 @@ class MarkdownUrlLinkerTest extends TestCase
         $this->assertSame('http://a.com/b', $read('http://a.com/b*c'));
         $this->assertSame('http://a.com/b?c', $read('http://a.com/b?c[d]e'));
         $this->assertSame('http://a.com/b?c', $read('http://a.com/b?c]d'));
-        $this->assertSame('www.a.com/~b?c~d#e', $read('www.a.com/~b?c~d#e~~f'));
+        $this->assertSame('https://a.com/~b?c~d#e', $read('https://a.com/~b?c~d#e~~f'));
     }
 
     public function test_reads_an_ascii_run_without_checking_its_utf8_at_each_offset(): void
@@ -231,21 +229,15 @@ class MarkdownUrlLinkerTest extends TestCase
         $this->assertStringContainsString('<a href="https://youtu.be/abc"', MarkdownText::renderOperator('https://youtu.be/abcです')->toHtml());
         $this->assertStringContainsString('<a href="https://e.com/a"', MarkdownText::render("| a |\n|---|\n| https://e.com/aです |")->toHtml());
         $this->assertSame(['https://e.com/a'], MarkdownText::urls('# https://e.com/aです'));
-        $this->assertSame(['https://example.com/', 'mailto:info@example.com'], MarkdownText::urls('https://example.com/資料?to=info@example.com'));
-        $this->assertSame(['mailto:x@example.com'], MarkdownText::urls('https://ユーザー@example.org/x@example.com'));
-        $this->assertSame(['https://e.com/a', 'mailto:b@e.com', 'https://f.com/b'], MarkdownText::urls("| https://e.com/a | b@e.com |\n|---|---|\n| https://f.com/b | x |"));
+        $this->assertSame(['https://example.com/'], MarkdownText::urls('https://example.com/資料?to=info@example.com'));
+        $this->assertSame([], MarkdownText::urls('https://ユーザー@example.org/x@example.com'));
+        $this->assertSame(['https://e.com/a', 'https://f.com/b'], MarkdownText::urls("| https://e.com/a | b@e.com |\n|---|---|\n| https://f.com/b | x |"));
         $this->assertSame(['https://e.com/a'], MarkdownText::urls("|https://e.com/a|b|\n|---|---|\n|x|"));
-        $this->assertSame(['mailto:a_b@e.com'], MarkdownText::urls('a\_b@e.com'));
-        $this->assertSame(['mailto:info@www.example.co.jp'], MarkdownText::urls('info@www.example.co.jp'), 'www inside a mail address');
-        $this->assertSame(['mailto:www.info@example.co.jp', 'mailto:www.a.b@e.com', 'mailto:www.notes+tag@example.org'], MarkdownText::urls('連絡先www.info@example.co.jp www.a.b@e.com 連絡先:www.notes+tag@example.org'), 'a mail address starting with www');
-        $this->assertSame(['https://user:pw@e.com/x'], MarkdownText::urls('https://user:pw@e.com/x'), 'a mail address inside a URL that starts first');
-        $this->assertSame([], MarkdownText::urls("portal。www.example.org/guide\n\nportal．www.example.org/guide\n\nportal｡www.example.org/guide"), 'what a host name reads as a full stop');
-        $this->assertSame(['http://www.example.org/guide', 'http://www.example.org/guide'], MarkdownText::urls("portal、www.example.org/guide\n\n連絡先：www.example.org/guide"), 'other full-width punctuation');
-        $this->assertSame(['mailto:www._notes_+tag@example.org'], MarkdownText::urls('mail www._notes_+tag@example.org'), 'a mail address whose underscores could pair');
+        $this->assertSame([], MarkdownText::urls('a\_b@e.com info@www.example.co.jp 連絡先www.notes+tag@example.org portal、www.example.org/guide'), 'neither a mail address nor a bare www. host links');
+        $this->assertSame(['https://user:pw@e.com/x'], MarkdownText::urls('https://user:pw@e.com/x'));
         $this->assertSame(['y'], MarkdownText::urls('https://e.com/?q=[x](y)'), 'a link in a query is read as a link');
         $this->assertSame(['https://z.org'], MarkdownText::urls("https://e.com/?a[0]=1\n\n[0]: https://z.org"), 'a reference in a query is read as a reference');
         $this->assertSame(['https://e.com/?a[0]=1'], MarkdownText::urls('https://e.com/?a[0]=1'));
-        $this->assertSame(['https://f.com'], MarkdownText::urls('`x@e.com` [y@e.com](https://f.com)'.PHP_EOL.PHP_EOL.'z@e.com-'), 'no mail in code, in a link label, or ending in a hyphen');
     }
 
     /**
@@ -277,7 +269,7 @@ class MarkdownUrlLinkerTest extends TestCase
      */
     public static function asciiUrls(): array
     {
-        $urls = ['https://e.com/a', 'www.e.com/a', 'https://e.com', 'https://e.com/a.', 'https://e.com/a?!.,:*_~', 'https://e.com/a)',
+        $urls = ['https://e.com/a', 'https://e.com', 'https://e.com/a.', 'https://e.com/a?!.,:*_~', 'https://e.com/a)',
             'https://e.com/(a)', 'https://e.com/a))', 'https://e.com/(a))',
             'https://e.com/a);', 'https://e.com/a&b;)', 'https://e.com/a*', 'https://e.com/a_', 'https://e.com/a~',
             'https://e.com/?q=1', 'https://e.com/#f', 'https://u:p@e.com/a', 'https://e.com:8080/a.'];

@@ -47,25 +47,16 @@ const URL_PATTERN = new RegExp(
     'iu',
 );
 
-/** What `www.` does not start after: a character that joins it to a longer host, URL or mail address, as in the server's UrlRangeTextParser. */
-const WWW_NOT_AFTER = /^[A-Za-z0-9\-.@/?#=&%+。．｡]$/u;
-
-/** A mail address as the server's MarkdownUrlLinker::mailLengthAt() reads one, which a range at its `www.` covers. */
-const MAIL_AT = /^[A-Za-z0-9.\-_+]+@[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_.]+/;
-
 /** The prefixes a URL range starts at, in any case as league's. */
-const URL_START = /^(?:(?:https?|ftp):\/\/|www\.)/i;
+const URL_START = /^(?:https?|ftp):\/\//i;
 
 /** Whether a URL range may start at `src` after the character `before` (none at the start of text), as on the server. */
 function urlRangeMayStart(src: string, before: string | undefined): boolean {
     if (!URL_START.test(src)) {
         return false;
     }
-    if (before === undefined) {
-        return true;
-    }
 
-    return /^www\./i.test(src) ? !WWW_NOT_AFTER.test(before) : !/^[A-Za-z]$/.test(before);
+    return before === undefined || !/^[A-Za-z]$/.test(before);
 }
 
 /** `src` with each `_` and `~` inside a URL range replaced by a letter, its length kept. */
@@ -89,10 +80,6 @@ function maskUrlRanges(src: string): string {
  * match the server's UrlRangeTextParser (docs/internals/body-text.md, "Bare URLs").
  */
 function urlRangeLength(src: string): number {
-    const mail = /^www\./i.test(src) ? MAIL_AT.exec(src)?.[0] : undefined;
-    if (mail && !/[-_]$/.test(mail)) {
-        return mail.length - (mail.endsWith('.') ? 1 : 0);
-    }
     const match = URL_PATTERN.exec(src);
     if (!match) {
         return 0;
@@ -123,7 +110,7 @@ function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
             {
                 name: 'urlRange',
                 level: 'inline',
-                // marked's own text rule stops only before a lowercase `www.`.
+                // marked's own text rule stops only before a lowercase scheme.
                 start: (src) => src.search(new RegExp(URL_START.source.slice(1), 'i')),
                 tokenizer(src, tokens) {
                     const before = tokens.at(-1)?.raw.slice(-1) ?? (this.lexer.state.inLink ? '[' : undefined);

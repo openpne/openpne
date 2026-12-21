@@ -10,19 +10,25 @@ return new class extends Migration
     /** Every table with a link card and a format column when this was written. */
     public const TABLES = ['diaries', 'group_topics', 'group_events'];
 
+    /** Every table whose model used HasLinkCard when this was written. */
+    public const WWW_TABLES = ['diaries', 'diary_comments', 'group_topics', 'group_topic_comments', 'group_events', 'group_event_comments', 'timeline_posts', 'group_messages'];
+
     private const CHUNK = 1000;
 
-    // Which bare URLs a Markdown body links changed after these markers were set: a URL straight after Japanese, markup or a cut URL now links.
+    // Which bare URLs a body links changed after these markers were set: in Markdown a URL straight after Japanese, markup or a cut URL now links, and in any format a bare `www.` host no longer does.
     public function up(): void
     {
-        foreach (self::TABLES as $table) {
+        foreach (self::WWW_TABLES as $table) {
+            $markdown = in_array($table, self::TABLES, true);
             $after = 0;
             while (($upTo = $this->lastIdOfNextChunk($table, $after)) !== null) {
                 DB::table($table)
                     ->where('id', '>', $after)
                     ->where('id', '<=', $upTo)
-                    ->where('format', 'markdown')
                     ->whereNotNull('link_card_synced_at')
+                    ->where(fn ($query) => $markdown
+                        ? $query->where('format', 'markdown')->orWhere('body', 'like', '%www.%')
+                        : $query->where('body', 'like', '%www.%'))
                     ->update(['link_card_synced_at' => null]);
                 $after = $upTo;
             }

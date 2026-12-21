@@ -2,7 +2,7 @@
  * Mirrors App\Support\EntityText, with the shared cases pinned on both sides
  * (docs/internals/body-text.md, "Render authority is the server"). Mentions and tags never intersect,
  * so offset order is the whole merge, and an entity's own text is never linkified, which keeps a
- * display name containing `www.` from nesting an anchor.
+ * display name containing a URL from nesting an anchor.
  */
 
 /** Half-open [offset, offset + length) in Unicode code points, ascending and non-overlapping. */

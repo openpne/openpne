@@ -7,7 +7,7 @@ use Illuminate\Support\HtmlString;
 /**
  * Ranges are half-open [offset, offset+length) in code points, ascending and non-overlapping; the
  * write path guarantees that shape and nothing is re-checked here. An entity's own text is escaped
- * but never autolinked, or a display name containing `www.` would nest an anchor inside the entity's.
+ * but never autolinked, or a display name containing a URL would nest an anchor inside the entity's.
  */
 final class EntityText
 {

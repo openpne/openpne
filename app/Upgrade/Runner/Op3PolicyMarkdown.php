@@ -10,7 +10,7 @@ use League\HTMLToMarkdown\HtmlConverter;
 /**
  * Rewrites an OpenPNE 3 site-policy body (raw HTML printed through nl2br with escaping off) as
  * Markdown that App\Support\MarkdownText renders the same way. Deliberate difference: MarkdownText
- * autolinks bare URLs, `www.` hosts and email addresses, which OpenPNE 3 left as text.
+ * autolinks bare URLs with a scheme, which OpenPNE 3 left as text.
  */
 final class Op3PolicyMarkdown
 {
