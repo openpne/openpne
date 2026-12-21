@@ -136,6 +136,9 @@ final class MarkdownUrlLinker
         $cursor = 0;
         $readEnd = 0;
         $stop = 0;
+        $runStart = 0;
+        $run = '';
+        $lastSeparator = -1;
         foreach ($prefixes[0] as [$prefix, $at]) {
             // A URL inside one read whole is not read again, so a run of them costs one match.
             if ($at < $cursor || $at + strlen($prefix) <= $readEnd) {
@@ -149,13 +152,16 @@ final class MarkdownUrlLinker
 
             if ($at >= $stop) {
                 $stop = $at + strspn($visible, self::URL_ASCII, $at);
+                $runStart = $at;
+                $run = substr($visible, $at, $stop - $at);
+                $lastSeparator = max(array_map(fn (string $c): int => ($i = strrpos($run, $c)) === false ? -1 : $runStart + $i, ['/', '?', '#']));
             }
             $authorityStart = $at + strlen($prefix);
             // A URL is cut at its first non-ASCII character, so the pattern reads only up to it unless the cut falls in the authority.
-            $pathCut = $stop < strlen($visible) && ord($visible[$stop]) >= 0x80
-                && strcspn($visible, '/?#', $authorityStart, $stop - $authorityStart) < $stop - $authorityStart;
+            $pathCut = $stop < strlen($visible) && ord($visible[$stop]) >= 0x80 && $lastSeparator >= $authorityStart;
+            // One copy of the run serves every prefix in it, as league's anchored pattern looks at nothing before its offset.
             $result = $pathCut
-                ? preg_match(self::urlRegex(), substr($visible, $at, $stop - $at), $match)
+                ? preg_match(self::urlRegex(), $run, $match, 0, $at - $runStart)
                 : preg_match(self::urlRegex(), $visible, $match, 0, $at);
             // As league does when PCRE gives up: later URLs in the block would hit the same limit.
             if ($result === false) {

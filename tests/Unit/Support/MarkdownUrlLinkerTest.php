@@ -61,6 +61,8 @@ class MarkdownUrlLinkerTest extends TestCase
             'inside emphasis' => ['**https://e.com/aです**', ['https://e.com/a'], 'https://e.com/aです'],
             'url inside the shortened range' => ['https://e.com/aです(https://f.com)', ['https://e.com/a', 'https://f.com'], 'https://e.com/aです(https://f.com)'],
             'url after a cut url and japanese' => ['こちらhttps://a.com/xとhttps://b.com/y', ['https://a.com/x', 'https://b.com/y'], 'こちらhttps://a.com/xとhttps://b.com/y'],
+            'url after a query cut and japanese' => ['https://e.com?aとhttps://f.com/x', ['https://e.com?a', 'https://f.com/x'], 'https://e.com?aとhttps://f.com/x'],
+            'url after a fragment cut and japanese' => ['https://e.com#aとhttps://f.com/x', ['https://e.com#a', 'https://f.com/x'], 'https://e.com#aとhttps://f.com/x'],
             'url after a host cut and japanese' => ['詳細はhttps://example.comまたはhttps://f.com/x', ['https://example.com', 'https://f.com/x'], '詳細はhttps://example.comまたはhttps://f.com/x'],
             'no url read inside one refused at its host' => ['https://日本.jp/aとhttps://b.com', [], 'https://日本.jp/aとhttps://b.com'],
             'no url read inside one with a bracket in its query' => ['https://e.com/?a[b]です(https://f.com)', ['https://e.com/?a[b]'], 'https://e.com/?a[b]です(https://f.com)'],
