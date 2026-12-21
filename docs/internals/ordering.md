@@ -8,7 +8,8 @@ rule; the feature documents record how each list applies it.
 
 A list on the posting-time axis never orders by `id` alone: migrated rows carry OpenPNE 3 ids that
 are not monotonic in time, and an id stands in for time only until the first backdated row. The MCP
-comment feeds walk by id on purpose, as a position rather than a time ([mcp.md](mcp.md#new-comments)).
+comment feeds, and `list-diaries` / `list-topics` given a position, walk by id on purpose, as a
+position rather than a time ([mcp.md](mcp.md#new-comments)).
 
 An attachment's `number` is not unique within its parent, so every read that orders attachments by
 it orders by `(number, id)`.

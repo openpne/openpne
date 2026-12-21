@@ -21,7 +21,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-topic-comments')]
 #[Title('List new topic comments')]
-#[Description('Comments on the group board topics you may read, across every such board and old topics included, oldest first; group_id narrows it to one board. Hand lastTopicCommentId back as after_topic_comment_id to get the comments added since, and call again at once while hasMore is true; without it you get the latest ones, as a place to start. A comment is held back for about '.SettledFeed::SETTLE_SECONDS.' seconds after it is written, and one that becomes readable to you only later (a board you join afterwards) is not sent. Start again without a position when you change group_id.')]
+#[Description('Comments on the group board topics you may read, across every such board and old topics included, oldest first; group_id narrows it to one board. Hand lastTopicCommentId back as after_topic_comment_id to get the comments added since, and call again at once while hasMore is true; without it you get the latest ones, as a place to start. A comment is held back for about '.SettledFeed::SETTLE_SECONDS.' seconds after it is written; the wait is not a guarantee, and one still being saved when a later one is sent can be missed. One that becomes readable to you only later (a board you join afterwards) is not sent. Start again without a position when you change group_id.')]
 #[IsReadOnly]
 class ListTopicCommentsTool extends GroupTopicTool
 {

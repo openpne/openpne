@@ -87,14 +87,31 @@ class McpDiarySerializer
 
     /**
      * @param  StreamPage<Diary>  $page
-     * @return array{diaries: list<array<string, mixed>>, hasOlder: bool, olderCursor: ?string}
+     * @return array{diaries: list<array<string, mixed>>, hasOlder: bool, olderCursor: ?string, afterDiaryId: int|null, hasNewer: bool}
      */
-    public static function diaries(StreamPage $page): array
+    public static function diaries(StreamPage $page, ?int $start): array
     {
         return [
             'diaries' => $page->rows->map([self::class, 'summary'])->values()->all(),
             'hasOlder' => $page->hasOlder,
             'olderCursor' => $page->olderCursor()?->__toString(),
+            'afterDiaryId' => $start,
+            'hasNewer' => false,
+        ];
+    }
+
+    /**
+     * @param  array{rows: Collection<int, Diary>, hasMore: bool}  $page
+     * @return array{diaries: list<array<string, mixed>>, hasOlder: bool, olderCursor: ?string, afterDiaryId: int, hasNewer: bool}
+     */
+    public static function diariesAfter(array $page, int $after): array
+    {
+        return [
+            'diaries' => $page['rows']->map([self::class, 'summary'])->values()->all(),
+            'hasOlder' => false,
+            'olderCursor' => null,
+            'afterDiaryId' => $page['rows']->isEmpty() ? $after : (int) $page['rows']->last()->getKey(),
+            'hasNewer' => $page['hasMore'],
         ];
     }
 
@@ -149,6 +166,8 @@ class McpDiarySerializer
             'diaries' => $schema->array()->items(self::summarySchema($schema))->required(),
             'hasOlder' => $schema->boolean()->required(),
             'olderCursor' => $schema->string()->nullable()->required(),
+            'afterDiaryId' => $schema->integer()->nullable()->required(),
+            'hasNewer' => $schema->boolean()->required(),
         ];
     }
 

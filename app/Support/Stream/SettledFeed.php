@@ -30,8 +30,7 @@ final class SettledFeed
      */
     public static function page(Builder $visible, ?int $after, array $with = [], array $withCount = []): array
     {
-        // Compared as the stored wall-clock text, so a clock set back stalls the feed rather than lifting the wait.
-        $cutoff = $visible->getModel()->fromDateTime(now()->subSeconds(self::SETTLE_SECONDS));
+        $cutoff = self::cutoff($visible->getModel());
         $key = $visible->getModel()->getQualifiedKeyName();
         $wrappedKey = $visible->getQuery()->getGrammar()->wrap($key);
         $rows = (clone $visible)->with($with)->withCount($withCount);
@@ -56,5 +55,52 @@ final class SettledFeed
             ->orderByDesc($key)->limit(self::SIZE)->get();
 
         return ['rows' => $newest->reverse()->values(), 'hasMore' => false];
+    }
+
+    /** Compared as the stored wall-clock text, so a clock set back stalls a feed rather than lifting the wait. */
+    public static function cutoff(Model $model): string
+    {
+        return $model->fromDateTime(now()->subSeconds(self::SETTLE_SECONDS));
+    }
+
+    /**
+     * A first position for page(), from rows the caller already read: every visible row younger than
+     * $cutoff must be among them, which a newest-first page that reaches a settled row guarantees.
+     *
+     * @param  Collection<int, Model>  $rows
+     */
+    public static function startAmong(Collection $rows, string $cutoff): ?int
+    {
+        $ids = $rows->map(fn (Model $row): int => (int) $row->getKey());
+        $firstUnsettled = $rows->filter(fn (Model $row): bool => strcmp($row->getRawOriginal('created_at'), $cutoff) > 0)
+            ->map(fn (Model $row): int => (int) $row->getKey())->min() ?? PHP_INT_MAX;
+        $start = $ids->filter(fn (int $id): bool => $id < $firstUnsettled)->max();
+
+        return $start === null ? null : (int) $start;
+    }
+
+    /**
+     * A first position for page() over the whole of $visible: the newest settled row below the first
+     * unsettled one, in one statement so both halves share a snapshot.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $visible
+     */
+    public static function start(Builder $visible): ?int
+    {
+        $cutoff = self::cutoff($visible->getModel());
+        $key = $visible->getModel()->getQualifiedKeyName();
+        $wrappedKey = $visible->getQuery()->getGrammar()->wrap($key);
+        $time = $visible->qualifyColumn('created_at');
+        $firstUnsettled = (clone $visible)->toBase()
+            ->selectRaw("min({$wrappedKey})")
+            ->where($time, '>', $cutoff);
+        $start = (clone $visible)->toBase()
+            ->whereRaw("{$wrappedKey} < coalesce((".$firstUnsettled->toSql().'), ?)', [...$firstUnsettled->getBindings(), PHP_INT_MAX])
+            ->orderByDesc($time)->orderByDesc($key)
+            ->value($key);
+
+        return $start === null ? null : (int) $start;
     }
 }

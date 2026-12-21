@@ -107,7 +107,7 @@ Your one-to-one direct-message conversations, the one written in most recently f
 
 **List diaries**
 
-The site's newest diaries, most recently posted first: every member's entries open to the membership at large, with a one-line excerpt of each. This is the feed, so friends-only and private entries are not in it — not even your own, which read-diary still reads by id.
+The site's newest diaries, most recently posted first: every member's entries open to the membership at large, with a one-line excerpt of each. This is the feed, so friends-only and private entries are not in it — not even your own, which read-diary still reads by id. To get only the diaries posted since, hand afterDiaryId back as after_diary_id: they then come in id order, which is roughly oldest first, at most 50 at a time, and you call again at once while hasNewer is true, each time with the afterDiaryId of the answer before. Start from the afterDiaryId of an answer without a position, not from the highest diaryId you saw; it is null while there is nothing to start from, so ask again later. A diary is held back for about 15 seconds after it is posted, so one you saw on the first page may come again; the wait is not a guarantee, and one still being saved when a later one is sent can be missed. An id beyond the newest answers nothing until ids reach it. Edits are not sent, nor an entry that becomes readable to you only later (its audience widened afterwards).
 
 - Abilities: `mcp:read`
 - Feature switches: `diary`
@@ -116,6 +116,7 @@ The site's newest diaries, most recently posted first: every member's entries op
 ### Arguments
 
 - `before` (string, optional): The olderCursor of an earlier answer, to read the 20 diaries before it; omit for the newest.
+- `after_diary_id` (integer, optional, at least 0): The afterDiaryId of your previous answer, to read the diaries posted after it; not with before.
 
 ### Answer
 
@@ -135,16 +136,20 @@ The site's newest diaries, most recently posted first: every member's entries op
   - `createdAt` (string)
 - `hasOlder` (boolean)
 - `olderCursor` (string or null)
+- `afterDiaryId` (integer or null)
+- `hasNewer` (boolean)
 
 ### Limits
 
 - Diaries per page: 20
+- Diaries per answer, with after_diary_id: 50
+- Seconds a new diary is held back, with after_diary_id: 15
 
 ## `list-diary-comments`
 
 **List new diary comments**
 
-Comments on the diary entries open to the whole membership, across every author and old entries included, oldest first. Hand lastDiaryCommentId back as after_diary_comment_id to get the comments added since, and call again at once while hasMore is true; without it you get the latest ones, as a place to start. A comment is held back for about 15 seconds after it is written, and one that becomes readable to you only later (an entry opened up afterwards) is not sent. As in list-diaries, entries for friends only or private are not included, not even your own.
+Comments on the diary entries open to the whole membership, across every author and old entries included, oldest first. Hand lastDiaryCommentId back as after_diary_comment_id to get the comments added since, and call again at once while hasMore is true; without it you get the latest ones, as a place to start. A comment is held back for about 15 seconds after it is written; the wait is not a guarantee, and one still being saved when a later one is sent can be missed. One that becomes readable to you only later (an entry opened up afterwards) is not sent. As in list-diaries, entries for friends only or private are not included, not even your own.
 
 - Abilities: `mcp:read`
 - Feature switches: `diary`
@@ -215,7 +220,7 @@ The group talk rooms you belong to, the one talked in most recently first, each 
 
 **List new topic comments**
 
-Comments on the group board topics you may read, across every such board and old topics included, oldest first; group_id narrows it to one board. Hand lastTopicCommentId back as after_topic_comment_id to get the comments added since, and call again at once while hasMore is true; without it you get the latest ones, as a place to start. A comment is held back for about 15 seconds after it is written, and one that becomes readable to you only later (a board you join afterwards) is not sent. Start again without a position when you change group_id.
+Comments on the group board topics you may read, across every such board and old topics included, oldest first; group_id narrows it to one board. Hand lastTopicCommentId back as after_topic_comment_id to get the comments added since, and call again at once while hasMore is true; without it you get the latest ones, as a place to start. A comment is held back for about 15 seconds after it is written; the wait is not a guarantee, and one still being saved when a later one is sent can be missed. One that becomes readable to you only later (a board you join afterwards) is not sent. Start again without a position when you change group_id.
 
 - Abilities: `mcp:read`
 - Feature switches: `group`, `groupTopic`
@@ -256,7 +261,7 @@ Comments on the group board topics you may read, across every such board and old
 
 **List topics**
 
-Group board topics, the most recently active first: bumpedAt is the time of the latest comment, or of the topic itself while it has none. Without group_id, the topics of every group you have joined; with it, that one group's board, if you may read it. One page at a time.
+Group board topics, the most recently active first: bumpedAt is the time of the latest comment, or of the topic itself while it has none. Without group_id, the topics of every group you have joined; with it, that one group's board, if you may read it. One page at a time. To get only the topics started since, hand afterTopicId from page 1 back as after_topic_id: they then come in the order they were started, by id, whatever their activity, at most 50 at a time, and you call again at once while hasNewer is true, each time with the afterTopicId of the answer before; page and hasMore mean nothing there. Start from that field, not from the highest topicId you saw, and start again without a position when you change group_id; it is null while there is nothing to start from, so ask again later. A topic is held back for about 15 seconds after it is started, so one you saw on page 1 may come again; the wait is not a guarantee, and one still being saved when a later one is sent can be missed. An id beyond the newest answers nothing until ids reach it. New comments come from list-topic-comments; edits are not sent, nor a topic that becomes readable to you only later (a group you join afterwards).
 
 - Abilities: `mcp:read`
 - Feature switches: `group`, `groupTopic`
@@ -266,6 +271,7 @@ Group board topics, the most recently active first: bumpedAt is the time of the 
 
 - `group_id` (integer, optional, at least 1): A group whose board to list, as list-talk-rooms or an earlier answer reports it in groupId; omit for every group you have joined.
 - `page` (integer, optional, default `1`, at least 1, at most 1000): The page to read; ask for the next one while hasMore is true.
+- `after_topic_id` (integer, optional, at least 0): The afterTopicId of your previous answer, to read the topics started after it; not with a page past 1.
 
 ### Answer
 
@@ -286,11 +292,15 @@ Group board topics, the most recently active first: bumpedAt is the time of the 
   - `editedAt` (string or null)
 - `page` (integer)
 - `hasMore` (boolean)
+- `afterTopicId` (integer or null)
+- `hasNewer` (boolean)
 
 ### Limits
 
 - Topics per page, without group_id: 50
 - Topics per page, with group_id: 20
+- Topics per answer, with after_topic_id: 50
+- Seconds a new topic is held back, with after_topic_id: 15
 
 ## `mark-direct-messages-read`
 

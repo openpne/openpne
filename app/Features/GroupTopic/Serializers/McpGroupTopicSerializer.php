@@ -23,14 +23,33 @@ class McpGroupTopicSerializer
      * Callers load `group`, `member` and `comments_count` on every row.
      *
      * @param  LengthAwarePaginator<int, GroupTopic>  $page
-     * @return array{topics: list<array<string, mixed>>, page: int, hasMore: bool}
+     * @return array{topics: list<array<string, mixed>>, page: int, hasMore: bool, afterTopicId: int|null, hasNewer: bool}
      */
-    public static function topics(LengthAwarePaginator $page): array
+    public static function topics(LengthAwarePaginator $page, ?int $start): array
     {
         return [
             'topics' => $page->getCollection()->map([self::class, 'summary'])->values()->all(),
             'page' => $page->currentPage(),
             'hasMore' => $page->hasMorePages() && $page->currentPage() < self::MAX_PAGE,
+            'afterTopicId' => $start,
+            'hasNewer' => false,
+        ];
+    }
+
+    /**
+     * `page` and `hasMore` keep their types for a client holding the schema from before the position.
+     *
+     * @param  array{rows: Collection<int, GroupTopic>, hasMore: bool}  $page  rows loaded as for topics()
+     * @return array{topics: list<array<string, mixed>>, page: int, hasMore: bool, afterTopicId: int, hasNewer: bool}
+     */
+    public static function topicsAfter(array $page, int $after): array
+    {
+        return [
+            'topics' => $page['rows']->map([self::class, 'summary'])->values()->all(),
+            'page' => 1,
+            'hasMore' => false,
+            'afterTopicId' => $page['rows']->isEmpty() ? $after : (int) $page['rows']->last()->getKey(),
+            'hasNewer' => $page['hasMore'],
         ];
     }
 
@@ -151,6 +170,8 @@ class McpGroupTopicSerializer
             ]))->required(),
             'page' => $schema->integer()->required(),
             'hasMore' => $schema->boolean()->required(),
+            'afterTopicId' => $schema->integer()->nullable()->required(),
+            'hasNewer' => $schema->boolean()->required(),
         ];
     }
 
