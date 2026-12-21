@@ -68,7 +68,6 @@ deltas from OpenPNE 3, pinned by [`Op3TextTest`](../../tests/Unit/Support/Op3Tex
   this renderer is XSS-safe on its own: a literal `<b>` or `<script>` stays escaped text, and a
   quote in text renders `&quot;` where the OpenPNE 3 unit test's semi-escaped inputs showed a bare
   `"`.
-- **A bare `www.` host stays text** ("Bare URLs").
 - **A close tag with no open span is dropped**, where OpenPNE 3 emitted an orphan `</span>`, so the
   fragment stays balanced for `dangerouslySetInnerHTML`. Unclosed opens are still auto-closed at
   the end (`htmlTagFollowup`).
