@@ -42,6 +42,9 @@ class MarkdownUrlLinkerTest extends TestCase
             'full-width period' => ['https://example.com/a。次', ['https://example.com/a'], 'https://example.com/a。次'],
             'full-width parentheses' => ['（https://example.com）', ['https://example.com'], '（https://example.com）'],
             'right after japanese' => ['こちらhttps://e.com/a', ['https://e.com/a'], 'こちらhttps://e.com/a'],
+            'www joined to a longer host' => ['stg-www.example.jp foo.www.example.com', [], 'stg-www.example.jp foo.www.example.com'],
+            'www in a path or a query' => ['example.com/www.foo.com ?u=www.x.com a_www.e.com', [], 'example.com/www.foo.com ?u=www.x.com a_www.e.com'],
+            'www after a label colon' => ['HP:www.example.com', ['http://www.example.com'], 'HP:www.example.com'],
             'www right after japanese' => ['こちらwww.e.com/a', ['http://www.e.com/a'], 'こちらwww.e.com/a'],
             'after an ascii letter' => ['ahttps://e.com/a', [], 'ahttps://e.com/a'],
             'after a digit' => ['1https://e.com/a', [], '1https://e.com/a'],
@@ -190,6 +193,19 @@ class MarkdownUrlLinkerTest extends TestCase
         $this->assertStringStartsWith('(?:\G|(?<!', (string) (new \ReflectionClassConstant(EmailAutolinkParser::class, 'REGEX'))->getValue());
     }
 
+    public function test_reads_again_after_the_ascii_characters_league_takes_into_a_path_query_or_fragment(): void
+    {
+        $set = (string) (new \ReflectionClassConstant(MarkdownUrlLinker::class, 'URL_ASCII'))->getValue();
+        foreach (range(0x21, 0x7E) as $code) {
+            $c = chr($code);
+            $read = false;
+            foreach (['https://e.com/a', 'https://e.com/?a', 'https://e.com/#a'] as $head) {
+                $read = $read || (preg_match(MarkdownUrlLinker::urlRegex(), $head.($c === '%' ? '%41' : $c).'b', $m) === 1 && str_ends_with($m[0], 'b'));
+            }
+            $this->assertSame($read && ! in_array($c, ['[', ']'], true), str_contains($set, $c), $c);
+        }
+    }
+
     public function test_cuts_the_same_in_operator_text_a_table_and_a_heading(): void
     {
         $this->assertStringContainsString('<a href="https://youtu.be/abc"', MarkdownText::renderOperator('https://youtu.be/abcです')->toHtml());
@@ -200,6 +216,7 @@ class MarkdownUrlLinkerTest extends TestCase
         $this->assertSame(['https://e.com/a', 'mailto:b@e.com', 'https://f.com/b'], MarkdownText::urls("| https://e.com/a | b@e.com |\n|---|---|\n| https://f.com/b | x |"));
         $this->assertSame(['https://e.com/a'], MarkdownText::urls("|https://e.com/a|b|\n|---|---|\n|x|"));
         $this->assertSame(['mailto:a_b@e.com'], MarkdownText::urls('a\_b@e.com'));
+        $this->assertSame(['mailto:info@www.example.co.jp'], MarkdownText::urls('info@www.example.co.jp'), 'www inside a mail address');
         $this->assertSame(['y'], MarkdownText::urls('https://e.com/?q=[x](y)'), 'a link in a query is read as a link');
         $this->assertSame(['https://z.org'], MarkdownText::urls("https://e.com/?a[0]=1\n\n[0]: https://z.org"), 'a reference in a query is read as a reference');
         $this->assertSame(['https://e.com/?a[0]=1'], MarkdownText::urls('https://e.com/?a[0]=1'));

@@ -14,8 +14,8 @@ use League\CommonMark\Parser\InlineParserContext;
  */
 final class UrlRangeTextParser implements InlineParserInterface
 {
-    /** What may precede `www.`: JavaScript's `\s` spelled out (PCRE's `\s` also takes U+0085), `*`, `_`, `~` or `(`, as in the editor's `urlRangeMayStart()`. */
-    private const WWW_AFTER = '/^[\t\n\x0b\f\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}*_~(]$/u';
+    /** What `www.` does not start after: a character that joins it to a longer host, URL or mail address, as in the editor's `urlRangeMayStart()`. */
+    public const WWW_NOT_AFTER = '/^[A-Za-z0-9\-.@\/?#=&%+]$/';
 
     /** @var \WeakReference<Cursor>|null */
     private ?\WeakReference $cursor = null;
@@ -61,7 +61,7 @@ final class UrlRangeTextParser implements InlineParserInterface
         }
 
         return strcasecmp($prefix, 'www.') === 0
-            ? preg_match(self::WWW_AFTER, $before) === 1
+            ? preg_match(self::WWW_NOT_AFTER, $before) !== 1
             : preg_match('/^[A-Za-z]$/', $before) !== 1;
     }
 

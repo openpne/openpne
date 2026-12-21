@@ -47,8 +47,8 @@ const URL_PATTERN = new RegExp(
     'iu',
 );
 
-/** What may precede `www.`, as marked's text rule stops before it: its `\s` spelled out to match the server's UrlRangeTextParser. */
-const WWW_AFTER = /^[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff*_~(]$/;
+/** What `www.` does not start after: a character that joins it to a longer host, URL or mail address, as in the server's UrlRangeTextParser. */
+const WWW_NOT_AFTER = /^[A-Za-z0-9\-.@/?#=&%+]$/;
 
 /** The prefixes a URL range starts at, in any case as league's. */
 const URL_START = /^(?:(?:https?|ftp):\/\/|www\.)/i;
@@ -62,7 +62,7 @@ function urlRangeMayStart(src: string, before: string | undefined): boolean {
         return true;
     }
 
-    return /^www\./i.test(src) ? WWW_AFTER.test(before) : !/^[A-Za-z]$/.test(before);
+    return /^www\./i.test(src) ? !WWW_NOT_AFTER.test(before) : !/^[A-Za-z]$/.test(before);
 }
 
 /** `src` with each `_` and `~` inside a URL range replaced by a letter, its length kept. */

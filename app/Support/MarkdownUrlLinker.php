@@ -146,7 +146,8 @@ final class MarkdownUrlLinker
             }
 
             // Markup before a URL does not count, as a reader does not see it (docs/internals/body-text.md, "Bare URLs").
-            if (! isset($afterNode[$at]) && preg_match('/^[A-Za-z0-9_]$/', $visible[$at - 1]) === 1) {
+            if (! isset($afterNode[$at]) && (preg_match('/^[A-Za-z0-9_]$/', $visible[$at - 1]) === 1
+                || (strcasecmp($prefix, 'www.') === 0 && preg_match(UrlRangeTextParser::WWW_NOT_AFTER, $visible[$at - 1]) === 1))) {
                 continue;
             }
 
