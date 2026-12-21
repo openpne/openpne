@@ -35,15 +35,15 @@ function isHttpUrl(url: string): boolean {
     return /^https?:\/\//i.test(url);
 }
 
-/** League's UrlAutolinkParser::REGEX without backtracking into its possessive groups, its IPv6 host shortened since `[` ends a range. */
+/** League's UrlAutolinkParser::REGEX without backtracking into its possessive groups, its IPv6 host shortened and its path, query and fragment stopped where a range ends, as the server's UrlRangeTextParser::regex(). */
 const URL_PATTERN = new RegExp(
     '^(?:(?:https?|ftp)://(?:(?:(?:[_.\\p{L}\\p{N}-]|%[0-9A-Fa-f]{2})+:)?(?:[_.\\p{L}\\p{N}-]|%[0-9A-Fa-f]{2})+@)?|www\\.)' +
         '(?:(?:(?=((?:xn--[a-z0-9-]+\\.)*))\\1xn--[a-z0-9-]+|(?:[\\p{L}\\p{N}\\p{S}\\p{M}_-]+\\.){1,127}[\\p{L}\\p{N}\\p{M}]+|[a-z0-9_-]+)\\.?' +
         '|\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|\\[[0-9a-f:.]+\\])' +
         '(?::[0-9]+)?' +
-        "(?:/(?:[\\p{L}\\p{N}\\-._~!$&'()*+,;=:@/]|%[0-9A-Fa-f]{2})*)?" +
-        "(?:\\?(?:[\\p{L}\\p{N}\\-._~!$&'\\[\\]()*+,;=:@/?]|%[0-9A-Fa-f]{2})*)?" +
-        "(?:#(?:[\\p{L}\\p{N}\\-._~!$&'()*+,;=:@/?]|%[0-9A-Fa-f]{2})*)?",
+        "(?:/(?:[\\p{L}\\p{N}\\-._!$&'()+,;=:@/]|~(?!~)|%[0-9A-Fa-f]{2})*)?" +
+        "(?:\\?(?:[\\p{L}\\p{N}\\-._!$&'()+,;=:@/?]|~(?!~)|%[0-9A-Fa-f]{2})*)?" +
+        "(?:#(?:[\\p{L}\\p{N}\\-._!$&'()+,;=:@/?]|~(?!~)|%[0-9A-Fa-f]{2})*)?",
     'iu',
 );
 

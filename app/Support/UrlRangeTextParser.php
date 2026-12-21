@@ -27,6 +27,8 @@ final class UrlRangeTextParser implements InlineParserInterface
 
     private int $mailEnd = 0;
 
+    private static ?string $regex = null;
+
     public function getMatchDefinition(): InlineParserMatch
     {
         return InlineParserMatch::regex('(?:https?|ftp):\/\/|www\.|[_~]');
@@ -60,6 +62,16 @@ final class UrlRangeTextParser implements InlineParserInterface
         return true;
     }
 
+    /** MarkdownUrlLinker::urlRegex() stopped in a path, query or fragment where a range ends (`*`, `[`, `]`, `~~`), so it reads no further than a range needs (pinned by test). */
+    private static function regex(): string
+    {
+        return self::$regex ??= str_replace(
+            ["\\~!$&'\\[\\]()*+", "\\~!$&'()*+", ']++|%[0-9A-Fa-f]{2})*+'],
+            ["!$&'()+", "!$&'()+", ']++|\\~(?!\\~)|%[0-9A-Fa-f]{2})*+'],
+            MarkdownUrlLinker::urlRegex(),
+        );
+    }
+
     private static function mayStart(string $prefix, ?string $before): bool
     {
         if ($before === null) {
@@ -84,7 +96,11 @@ final class UrlRangeTextParser implements InlineParserInterface
                 return $this->mailEnd - $at;
             }
         }
-        if (preg_match(MarkdownUrlLinker::urlRegex(), $line, $match, 0, $at) !== 1) {
+        if (! $sameCursor) {
+            // PHP marks a string as valid UTF-8 only after a `u` match from offset 0, so without this each match from an offset checks the rest of the line again.
+            preg_match('/^/u', $line);
+        }
+        if (preg_match(self::regex(), $line, $match, 0, $at) !== 1) {
             return 0;
         }
 

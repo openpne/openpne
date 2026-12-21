@@ -4,6 +4,7 @@ namespace Tests\Unit\Support;
 
 use App\Support\MarkdownText;
 use App\Support\MarkdownUrlLinker;
+use App\Support\UrlRangeTextParser;
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Extension\Autolink\AutolinkExtension;
@@ -191,6 +192,18 @@ class MarkdownUrlLinkerTest extends TestCase
     {
         $this->assertStringContainsString('(?:%s)://', (string) (new \ReflectionClassConstant(UrlAutolinkParser::class, 'REGEX'))->getValue());
         $this->assertStringStartsWith('(?:\G|(?<!', (string) (new \ReflectionClassConstant(EmailAutolinkParser::class, 'REGEX'))->getValue());
+    }
+
+    public function test_a_range_reads_a_url_only_up_to_where_the_range_ends(): void
+    {
+        $regex = (new \ReflectionMethod(UrlRangeTextParser::class, 'regex'))->invoke(null);
+        $read = fn (string $text): string => preg_match($regex, $text, $match) === 1 ? $match[0] : '';
+
+        $this->assertSame(3, substr_count($regex, '|\~(?!\~)|'));
+        $this->assertSame('http://a.com/b', $read('http://a.com/b*c'));
+        $this->assertSame('http://a.com/b?c', $read('http://a.com/b?c[d]e'));
+        $this->assertSame('http://a.com/b?c', $read('http://a.com/b?c]d'));
+        $this->assertSame('www.a.com/~b?c~d#e', $read('www.a.com/~b?c~d#e~~f'));
     }
 
     public function test_reads_an_ascii_run_without_checking_its_utf8_at_each_offset(): void
