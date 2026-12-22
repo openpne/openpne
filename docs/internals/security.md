@@ -524,8 +524,9 @@ carry them too. The screens whose URL holds a mailed link's token (registration 
 reset, the email-change landings) carry `NoStore`, which also keeps that URL from becoming the
 session's previous URL ([sessions.md](sessions.md#the-previous-url)). `no-referrer` leaves
 `redirect()->back()` nothing else to follow, so a refused submission names its form
-(`RegistrationController::register()`, `ResetPasswordController`), and the auth shell's language
-switch sends the page it is on. `NoStore:recorded` is for a form
+(`RegistrationController::register()`, `ResetPasswordController`), and a form that can stand on any
+page, the language switch and the admin bar's, sends the page it is on for
+`SameOriginReferer::namedOr()`. `NoStore:recorded` is for a form
 whose URL carries no secret.
 
 Deliberately not set:

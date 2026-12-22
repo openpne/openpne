@@ -55,7 +55,8 @@ class WithdrawMember
      * withdrawal stops part-way, so GrantAdministrator refuses the half-purged member. The same commit
      * signs every device out and ends every token, the member's and their AI accounts'. A member
      * withdrawing themselves passes their session and grant, claimed in the same commit and only for
-     * a withdrawal not yet started, and every refusal leaves the grant unused.
+     * a withdrawal not yet started, and every refusal leaves the grant unused. That session is left
+     * signed in for the caller to end, so a second press during the purge is answered WithdrawalStarted.
      *
      * @throws AdministratorRoleHeld
      * @throws WithdrawalStarted
@@ -69,6 +70,10 @@ class WithdrawMember
 
         DB::transaction(function () use ($member, $session, $grant): void {
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
+            // Ahead of the credential: a second press past the door before the first committed carries the generation that commit ended.
+            if ($session !== null && $locked?->withdrawal_started_at !== null) {
+                throw new WithdrawalStarted;
+            }
             if ($session !== null && ($locked === null || ! SessionCredential::stillHolds($session, $locked))) {
                 throw new AuthenticationException;
             }
@@ -80,10 +85,6 @@ class WithdrawMember
                 throw new AdministratorRoleHeld;
             }
 
-            if ($session !== null && $locked->withdrawal_started_at !== null) {
-                throw new WithdrawalStarted;
-            }
-
             if ($session !== null) {
                 ReauthGrants::claim($session, $locked, ReauthPurpose::Withdrawal, null, $grant);
             }
@@ -92,10 +93,15 @@ class WithdrawMember
                 $locked->forceFill(['withdrawal_started_at' => now()])->save();
             }
 
-            SessionRevocation::revokeMember($locked);
+            SessionRevocation::revokeMember($locked, $session);
             MemberTokens::deleteAll($locked);
             AiAccountTokens::revokeOwnedBy($locked);
         }, attempts: 3);
+
+        // Stored now, not at the end of the request: until then a second press reads the generation the commit ended.
+        if ($session !== null) {
+            rescue(fn () => $session->save());
+        }
     }
 
     /** Once start() committed, also to finish a withdrawal that stopped part-way. */

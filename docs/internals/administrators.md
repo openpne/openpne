@@ -105,7 +105,7 @@ the withdrawal form answers 403, and `WithdrawMember` and `RejectMemberLogin` th
 `AdministratorRoleHeld` for a grant that lands after the caller looked.
 
 A withdrawal first commits `members.withdrawal_started_at` under the member row's lock, before
-anything is purged, and refuses an administrator there. The same commit ends the member's sessions and
+anything is purged, and refuses an administrator there. The same commit ends the member's sessions, but for the one that submitted it, which that request signs out, and
 every token of theirs and of their AI accounts. The mark stays if the withdrawal stops part
 way, so a half-purged member is never granted the role; it goes with the row.
 

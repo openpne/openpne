@@ -120,9 +120,7 @@ Route::post('/locale', function (Request $request) {
 
     // A full page load: the React i18n provider reads `locale` only at app boot, so an XHR-followed
     // 302 would leave it on the old locale.
-    // The auth shell names its page: some of its screens send no Referer and are not the previous URL.
-    $page = $request->input('return');
-    $target = SameOriginReferer::ownUrl($page) ? $page : SameOriginReferer::or($request, $request->session()->previousUrl() ?? route('home'));
+    $target = SameOriginReferer::namedOr($request, route('home'));
     if ($request->header('X-Inertia')) {
         return Inertia::location($target);
     }

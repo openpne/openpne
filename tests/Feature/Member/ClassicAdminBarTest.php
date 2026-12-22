@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Member;
 
+use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use App\Support\ClassicAdminBar;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -89,6 +90,19 @@ class ClassicAdminBarTest extends TestCase
         $this->post('/member/config/admin-bar/show')->assertRedirect('/diary');
         $this->withHeader('Referer', url('/search'))->post('/member/config/admin-bar/hide')->assertRedirect('/search');
         $this->withHeader('Referer', url('/search'))->post('/member/config/admin-bar/show')->assertRedirect('/search');
+    }
+
+    public function test_hiding_on_a_page_opened_by_a_mailed_link_returns_to_it(): void
+    {
+        $admin = Member::factory()->administrator()->create();
+        $raw = str_repeat('a', 40);
+        EmailChangeRequest::create(['member_id' => $admin->id, 'new_email' => 'new@example.com', 'token' => hash('sha256', $raw), 'created_at' => now()]);
+        $page = route('member.config.email.confirm', ['token' => $raw]);
+
+        $this->actingAs($admin, 'member')->get($page)->assertOk()
+            ->assertSeeInOrder(['class="op-admin-bar__hide"', 'name="return" value="'.$page.'"', 'op-admin-bar__hide-btn'], false);
+        $this->post('/member/config/admin-bar/hide', ['return' => $page])->assertRedirect($page);
+        $this->post('/member/config/admin-bar/show', ['return' => 'https://elsewhere.example/'])->assertRedirect(route('member.config'));
     }
 
     public function test_a_member_who_cannot_enter_the_panel_is_refused_and_stores_nothing(): void

@@ -17,7 +17,7 @@ class ClassicAdminBarController extends Controller
         $this->authorizeViewer();
         $this->viewer()->setClassicAdminBar(ClassicAdminBar::Hidden);
 
-        return redirect(SameOriginReferer::or($request, $request->session()->previousUrl() ?? route('home')))
+        return redirect(SameOriginReferer::namedOr($request, route('home')))
             ->with('status', __('The admin bar is hidden. Bring it back from "Show the admin bar" in your settings.'));
     }
 
@@ -26,7 +26,7 @@ class ClassicAdminBarController extends Controller
         $this->authorizeViewer();
         $this->viewer()->setClassicAdminBar(ClassicAdminBar::Shown);
 
-        return redirect(SameOriginReferer::or($request, $request->session()->previousUrl() ?? route('member.config')))
+        return redirect(SameOriginReferer::namedOr($request, route('member.config')))
             ->with('status', __('The admin bar is shown again.'));
     }
 
