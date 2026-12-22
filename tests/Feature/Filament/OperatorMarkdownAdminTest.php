@@ -186,7 +186,7 @@ class OperatorMarkdownAdminTest extends TestCase
         $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'freeArea', 'sort_order' => 0]);
         GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => 'value_markdown', 'value' => 'old']);
 
-        $this->asOpenedBeforeTheUpdate(Livewire::test(DesignSettings::class), ['storedMarkdown', 'filledKeys'])
+        $this->asOpenedBeforeTheUpdate(Livewire::test(DesignSettings::class), ['storedMarkdown'])
             ->fillForm(['customizing_css' => 'a{}', 'insert_top_markdown' => '', 'insert_bottom_markdown' => 'new'])
             ->call('save')->assertHasNoErrors();
         $this->asOpenedBeforeTheUpdate(Livewire::test(BannerSettings::class), ['storedMarkdown'])
@@ -202,6 +202,25 @@ class OperatorMarkdownAdminTest extends TestCase
         $this->assertDatabaseMissing('sns_settings', ['key' => 'footer_after_markdown']);
         $this->assertSame('', Banner::where('name', 'top_after')->value('markdown'));
         $this->assertSame('', (string) GadgetConfig::where(['gadget_id' => $gadget->id, 'name' => 'value_markdown'])->value('value'));
+    }
+
+    public function test_a_page_opened_before_an_update_keeps_what_the_other_mode_stored(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::PcHtmlTop, '<b>insert</b>');
+        $this->setSnsSetting(SnsSettingKey::InsertTopMarkdown, '**insert**');
+
+        foreach ([false, true] as $raw) {
+            config(['openpne.security.operator_raw_html' => $raw]);
+            $page = $this->asOpenedBeforeTheUpdate(Livewire::test(DesignSettings::class), ['storedMarkdown']);
+            config(['openpne.security.operator_raw_html' => ! $raw]);
+
+            $css = $raw ? 'a{}' : 'b{}';
+            $page->set('data.customizing_css', $css)->call('save')->assertHasNoErrors();
+
+            $this->assertDatabaseHas('sns_settings', ['key' => 'customizing_css', 'value' => $css]);
+            $this->assertDatabaseHas('sns_settings', ['key' => 'pc_html_top', 'value' => '<b>insert</b>']);
+            $this->assertDatabaseHas('sns_settings', ['key' => 'insert_top_markdown', 'value' => '**insert**']);
+        }
     }
 
     /**

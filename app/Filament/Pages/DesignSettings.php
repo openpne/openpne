@@ -56,10 +56,6 @@ class DesignSettings extends Page
     #[Locked]
     public ?array $storedMarkdown = null;
 
-    /** @var list<string>|null the keys the form was filled with, which are the other mode's once the host switches it; null as above */
-    #[Locked]
-    public ?array $filledKeys = null;
-
     public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
     {
         return Heroicon::OutlinedPaintBrush;
@@ -101,7 +97,6 @@ class DesignSettings extends Page
     {
         // Before the values: a row stored in between is then shown but counted as unstored, which only keeps it.
         $this->storedMarkdown = $this->storedMarkdownKeys();
-        $this->filledKeys = array_map(static fn (SnsSettingKey $key): string => $key->value, $this->keys());
 
         $this->form->fill($this->currentValues());
     }
@@ -147,14 +142,16 @@ class DesignSettings extends Page
 
     public function save(): void
     {
+        // The page's own state, which holds only what it showed: the host may have switched the raw-HTML mode since.
+        $shown = $this->data ?? [];
         $data = $this->form->getState();
 
-        DB::transaction(function () use ($data): void {
+        DB::transaction(function () use ($data, $shown): void {
             $storedMarkdown = $this->storedMarkdown ?? $this->storedMarkdownKeys();
 
             foreach ($this->keys() as $key) {
                 // Not shown to the administrator, so its emptiness is not theirs.
-                if ($this->filledKeys !== null && ! in_array($key->value, $this->filledKeys, true)) {
+                if (! array_key_exists($key->value, $shown)) {
                     continue;
                 }
 
