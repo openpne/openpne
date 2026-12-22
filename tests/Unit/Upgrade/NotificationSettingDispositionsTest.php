@@ -38,6 +38,8 @@ class NotificationSettingDispositionsTest extends TestCase
 
         $this->assertStringContainsString('DirectMessageMailSettingUpgrade', $dispositions[DirectMessageMailSettingUpgrade::TEMPLATE_GATE]);
         $this->assertStringStartsWith('Dropped:', $dispositions['is_send_pc_birthday_mail']);
+        $this->assertStringStartsWith('Dropped:', $dispositions['is_send_mobile_birthday_mail']);
+        $this->assertContains('is_send_mobile_friendLinkComplete_mail', StepRegistry::knownMemberConfigNames());
     }
 
     public function test_the_direct_message_mail_steps_run_after_the_generic_settings_step(): void

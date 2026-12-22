@@ -113,6 +113,41 @@ class MemberNotificationSettingUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertSame(0, DB::table('member_notification_settings')->count());
     }
 
+    public function test_the_friend_accepted_mail_follows_the_switch_of_the_address_that_becomes_the_email(): void
+    {
+        $both = $this->activeMember()->getKey();
+        $blankPc = $this->activeMember()->getKey();
+        $onlyPcSwitch = $this->activeMember()->getKey();
+        foreach ([
+            [$this->memberId, 'mobile_address', 'm@example.com'],
+            [$this->memberId, 'is_send_pc_friendLinkComplete_mail', '1'],
+            [$this->memberId, 'is_send_mobile_friendLinkComplete_mail', '1'],
+            [$this->memberId, 'is_send_mobile_friendLinkComplete_mail', '0'],
+            [$both, 'pc_address', 'p@example.com'],
+            [$both, 'is_send_pc_friendLinkComplete_mail', '1'],
+            [$both, 'is_send_mobile_friendLinkComplete_mail', '0'],
+            [$blankPc, 'pc_address', 'old@example.com'],
+            [$blankPc, 'pc_address', ''],
+            [$blankPc, 'is_send_mobile_friendLinkComplete_mail', '0'],
+            [$onlyPcSwitch, 'mobile_address', 'n@example.com'],
+            [$onlyPcSwitch, 'is_send_pc_friendLinkComplete_mail', '0'],
+            [$onlyPcSwitch, 'is_send_mobile_birthday_mail', '0'],
+        ] as $i => [$member, $name, $value]) {
+            $this->seedConfig($i + 1, $member, $name, $value);
+        }
+
+        $this->runUpgrade();
+
+        $rows = DB::table('member_notification_settings')->orderBy('member_id')->get(['member_id', 'kind', 'channel', 'is_enabled'])
+            ->map(static fn ($row): array => [$row->member_id, $row->kind, $row->channel, (int) $row->is_enabled])->all();
+        $this->assertSame([
+            [$this->memberId, 'friend_link_complete', 'mail', 0],
+            [$both, 'friend_link_complete', 'mail', 1],
+            [$blankPc, 'friend_link_complete', 'mail', 0],
+            [$onlyPcSwitch, 'friend_link_complete', 'mail', 0],
+        ], $rows);
+    }
+
     private function runUpgrade(): void
     {
         DB::statement((new InsertSelectCompiler)->compile(new MemberNotificationSettingUpgrade));

@@ -341,6 +341,8 @@ final class StepRegistry
             'notification_center' => 'Dropped: OpenPNE 3 stored each member\'s notification-center items as one serialized value; OpenPNE 4 notifications are written by OpenPNE 4 events, so the list starts empty.',
             'password_recovery_token' => 'Dropped: opAuthMailAddressPlugin\'s pending password-recovery token, transient; OpenPNE 4 issues its own reset links.',
             'is_send_pc_birthday_mail' => 'Dropped: OpenPNE 3\'s mail-settings form wrote it for the friends\' birthday mail, which OpenPNE 4 does not send.',
+            'is_send_mobile_birthday_mail' => 'Dropped: the mobile address\'s switch for the friends\' birthday mail, which OpenPNE 4 does not send.',
+            MemberNotificationSettingUpgrade::MOBILE_FRIEND_LINK_COMPLETE => 'member_notification_settings[friend_link_complete, mail] for a member with no PC address, whose mobile address becomes the email; else dropped, as it governed only the mobile address. MemberNotificationSettingUpgrade.',
             'is_send_pc_friendLinkRequest_mail' => 'Dropped: OpenPNE 3\'s mail-settings form wrote it for the friendLinkRequest template, but the friend-request mail read `is_send_pc_friendLinkConfirm_mail` (migrated as friend_link_confirm), so it never took effect.',
             self::MEMBER_CONFIG_COMMUNITY_MESSAGE_UNSUBSCRIBE_PREFIX.'*' => 'Dropped: opMessagePlugin\'s per-community opt-out from community messages; only past letters are carried, so there is nothing left to opt out of.',
         ];

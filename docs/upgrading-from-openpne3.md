@@ -62,6 +62,15 @@ Set the `MAIL_*` lines in the same pass. With `MAIL_FROM_ADDRESS` set, OpenPNE 4
 from that address and puts the administrator's address in Reply-To; left at the placeholder, it sends
 from the administrator's address as OpenPNE 3 did.
 
+Check what the server is before creating anything on it:
+
+```console
+$ mysql -h 127.0.0.1 -u openpne -p -e 'SELECT VERSION()'
+```
+
+The answer has to be 8.0.17 or later without `MariaDB` in it. The upgrade does not run on MariaDB, and
+there `php artisan migrate` can stop partway with `DB_CONNECTION=mysql`, leaving tables behind.
+
 Create the file first (`cp .env.example .env`) and edit it, then install — but create the schema
 with `php artisan migrate` alone, **not `openpne:install`**: the install command also seeds the
 navigation, gadgets, profile fields and banner slots of a new site, and the upgrade brings those from
@@ -210,6 +219,7 @@ data the upgrade does not recognise, not carried.
 | `W-UPLOAD-OWNERLESS` | Upload-plugin files whose member or community the upgrade does not carry. They arrive with no owner, so their `/f/show` links answer 404; delete them in the source, or afterwards with `php artisan openpne:prune-ownerless-files` (`--dry-run` first) or in the admin file list. |
 | `W-TIMELINE-OFF-WITH-POSTS` | `opTimelinePlugin` is disabled and the site placed neither an activity box nor a link to an activity page, so the timeline comes up switched off, with this many posts behind it. Nothing is lost: if members still read or wrote activities, switch it on under *Settings → Feature settings*. |
 | `W-TIMELINE-PLUGIN-GADGET` | Timeline gadgets of a disabled `opTimelinePlugin`, on a site whose timeline stays on for OpenPNE 3's own activity. OpenPNE 3 did not show them, so they are not copied; place one again on the gadget settings page if you want it. |
+| `W-SMARTPHONE-FREE-AREA` | Free areas with content on the smartphone layout's footer, login, profile or community screens (the line gives how many on each, and their ids). They are not copied, and phones get the Modern screens. Copy the HTML out of OpenPNE 3 while it is still up, and see [stage 6](#6-cutover) for where it can go. |
 | `W-MEMBER-EMAIL-WHITESPACE` | Members whose email has whitespace at either end. OpenPNE 4 trims what is typed, so they cannot sign in nor reset the password. The value migrates as it is: trim it in the source, or afterwards in `members.email`. |
 | `W-ADMIN-USER-NOT-COPIED` | OpenPNE 3's administrator accounts (`admin_user`). None is copied: an administrator in OpenPNE 4 is a member holding the role, which [stage 4](#4-run-the-upgrade) gives after the run. |
 | `W-MEMBER-EMAIL-NON-ASCII` | Members whose email has a character outside printable ASCII: a non-ASCII letter, a control character or a space inside it. A browser's email field refuses a non-ASCII local part and may send a non-ASCII domain as punycode, so such a member may not sign in or reset the password from a browser; OpenPNE 4 takes only ASCII addresses when one is entered, and on MySQL the stored address may hold an ASCII one it compares equal to ([identifiers](internals/text-comparison.md#identifiers)). The value migrates as it is: replace it in `members.email` with an ASCII address the member reads. |
@@ -283,8 +293,8 @@ either way.
 The run also records the set of steps it was started under. If you update OpenPNE 4 partway
 through a migration and the update changed that set — a step added, removed or reordered, the
 SQL of a step changed, or one of the later passes revised — the run refuses to resume rather
-than mix two versions, names what changed, and points at `--force-restart`, which empties the
-tables the upgrade owns along with its records of what ran. The same refusal covers an update
+than mix two versions, names what changed, and says what you can do: finish on the version that started it, or
+`--force-restart`, which empties the tables the upgrade owns along with its records of what ran. The same refusal covers an update
 that renames the steps or the tables they write. So run the upgrade and `openpne:verify-upgrade` on
 one version: finish a stopped run on the version that started it, or, on a site nobody uses yet,
 start over on the new one from a fresh database (stages 1 and 2).
@@ -637,7 +647,10 @@ While a site serves both surfaces, the login message is separate from the login 
 gadget under *Appearance (Classic) → Gadgets*, as the home notice is from the home's gadgets: edit
 the other each time you change one. Links added to the Classic navigation have no Modern
 counterpart; put one that signed-in phone visitors need in the home notice, and one guests need in
-the login message. Then migrate the data people will actually keep using:
+the login message. A script or other HTML the OpenPNE 3 smartphone layout carried in a free area can
+go in *Settings → HTML insertion settings*, which prints it at the end of `<head>` or of `<body>` on
+every Modern screen; the page is there only while the site prints administrators' HTML as written
+(`OPENPNE_OPERATOR_RAW_HTML`). Then migrate the data people will actually keep using:
 
 1. Stop writes to OpenPNE 3 — maintenance mode, or however that site takes traffic. From here on,
    nothing new is being written that the dump could miss.

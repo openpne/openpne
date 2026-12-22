@@ -45,6 +45,7 @@ class WarningTest extends TestCase
             ['W-ADMIN-REQUEST-EARLIER-ADMIN', 'dropped'],
             ['W-TIMELINE-OFF-WITH-POSTS', 'review'],
             ['W-TIMELINE-PLUGIN-GADGET', 'dropped'],
+            ['W-SMARTPHONE-FREE-AREA', 'dropped'],
             ['W-MEMBER-EMAIL-WHITESPACE', 'review'],
             ['W-MEMBER-EMAIL-NON-ASCII', 'review'],
             ['W-MEMBER-EMAIL-UNDELIVERABLE', 'review'],
