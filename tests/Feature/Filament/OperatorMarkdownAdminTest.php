@@ -163,6 +163,20 @@ class OperatorMarkdownAdminTest extends TestCase
         $this->assertSame('', Banner::where('name', 'top_after')->value('markdown'));
     }
 
+    public function test_a_save_from_a_page_opened_in_raw_mode_leaves_the_markdown_it_never_showed(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::FooterAfter, '<b>footer</b>');
+        config(['openpne.security.operator_raw_html' => true]);
+        $design = Livewire::test(DesignSettings::class);
+
+        config(['openpne.security.operator_raw_html' => false]);
+        $this->artisan('openpne:convert-operator-html')->assertSuccessful();
+        $design->call('save')->assertHasNoErrors();
+
+        $this->assertDatabaseHas('sns_settings', ['key' => 'footer_after_markdown', 'value' => '**footer**']);
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'footer_before_markdown']);
+    }
+
     public function test_a_stored_footer_set_back_to_the_default_is_saved(): void
     {
         $this->setSnsSetting(SnsSettingKey::FooterAfterMarkdown, 'custom');

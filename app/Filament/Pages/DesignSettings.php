@@ -54,6 +54,10 @@ class DesignSettings extends Page
     #[Locked]
     public array $storedMarkdown = [];
 
+    /** @var list<string> the keys the form was filled with, which are the other mode's once the host switches it */
+    #[Locked]
+    public array $filledKeys = [];
+
     public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
     {
         return Heroicon::OutlinedPaintBrush;
@@ -102,6 +106,8 @@ class DesignSettings extends Page
             ->pluck('key')
             ->all();
 
+        $this->filledKeys = array_map(static fn (SnsSettingKey $key): string => $key->value, $this->keys());
+
         $this->form->fill($this->currentValues());
     }
 
@@ -138,6 +144,11 @@ class DesignSettings extends Page
 
         DB::transaction(function () use ($data): void {
             foreach ($this->keys() as $key) {
+                // Not shown to the administrator, so its emptiness is not theirs.
+                if (! in_array($key->value, $this->filledKeys, true)) {
+                    continue;
+                }
+
                 $value = $key->coerce($data[$key->value] ?? '');
 
                 // The form shows the default for an absent row, so a value left at it counts as blank.

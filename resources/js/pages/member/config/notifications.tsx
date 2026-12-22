@@ -8,7 +8,7 @@ import { Heading } from '@/components/ui/heading';
 import { RadioPill } from '@/components/ui/radio-pill';
 import { xsrfHeader } from '@/lib/csrf';
 import { useT } from '@/lib/i18n';
-import { currentSubscription, isIosNotInstalled, permissionState, subscribeThisDevice, unsubscribeThisDevice } from '@/lib/push';
+import { currentSubscription, isIosNotInstalled, permissionState, PUSH_REPLACED_EVENT, subscribeThisDevice, unsubscribeThisDevice } from '@/lib/push';
 import { requestUnreadRefresh } from '@/lib/unread-refresh';
 import type { PageProps } from '@/types';
 
@@ -74,6 +74,8 @@ function PushSection() {
 
     useEffect(() => {
         syncDevice();
+        window.addEventListener(PUSH_REPLACED_EVENT, syncDevice);
+        return () => window.removeEventListener(PUSH_REPLACED_EVENT, syncDevice);
     }, [syncDevice]);
 
     if (!push) {

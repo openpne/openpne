@@ -195,6 +195,29 @@ function clearBinding(): void {
     }
 }
 
+const PUSH_KEYS_SEEN_KEY = 'openpne-push-keys-seen';
+
+/** Fired on `window` once a replacement ended, either way, so a screen showing this device's state re-reads it. */
+export const PUSH_REPLACED_EVENT = 'openpne:push-replaced';
+
+/**
+ * Whether a page's key is the newest this tab has been given. Going Back redraws a page with the key it
+ * was first drawn with, and replacing for that one would swap a working subscription for a dead one. Per
+ * tab, as the history those pages come from is. The Classic script mirrors it.
+ */
+function isNewestKey(vapidPublicKey: string): boolean {
+    try {
+        const seen = JSON.parse(sessionStorage.getItem(PUSH_KEYS_SEEN_KEY) ?? '[]') as string[];
+        if (seen.includes(vapidPublicKey)) {
+            return seen.at(-1) === vapidPublicKey;
+        }
+        sessionStorage.setItem(PUSH_KEYS_SEEN_KEY, JSON.stringify([...seen, vapidPublicKey]));
+    } catch {
+        // Blocked storage: take the page's word.
+    }
+    return true;
+}
+
 /**
  * A push row belongs to whoever last POSTed its endpoint, so this re-POST reclaims ownership for the
  * member signed in now and heals a cap-pruned row (docs/internals/notifications.md, "Web push").
@@ -203,6 +226,8 @@ function clearBinding(): void {
  * browser. A subscription made with a key the site no longer uses is replaced first.
  */
 export async function reconcileSubscription(memberId: number, vapidPublicKey: string): Promise<void> {
+    // Before any return, so a key met while this device has no subscription counts as seen too.
+    const newestKey = isNewestKey(vapidPublicKey);
     if (!pushSupported() || Notification.permission !== 'granted') {
         return;
     }
@@ -211,12 +236,16 @@ export async function reconcileSubscription(memberId: number, vapidPublicKey: st
     if (!registration || !sub) {
         return;
     }
-    if (madeWithOtherKey(sub.options?.applicationServerKey, vapidPublicKey)) {
+    if (newestKey && madeWithOtherKey(sub.options?.applicationServerKey, vapidPublicKey)) {
         // subscribe() refuses a different key while the old subscription stands. Should it fail after
         // this, the device reads as not subscribed and the settings page offers to turn it on again.
-        await sub.unsubscribe();
-        clearBinding();
-        sub = await subscribeWithKey(registration, vapidPublicKey);
+        try {
+            await sub.unsubscribe();
+            clearBinding();
+            sub = await subscribeWithKey(registration, vapidPublicKey);
+        } finally {
+            window.dispatchEvent(new Event(PUSH_REPLACED_EVENT));
+        }
     }
     const marker = readBinding();
     if (!shouldReconcile(marker, sub.endpoint, memberId, Date.now(), RECONCILE_TTL_MS)) {

@@ -10,12 +10,17 @@ const KEY = 'BO5SA4Xiyb-wPdT3EWpWvOGRjrvEucN9EtkwksRsS_nlZMAdk6YS5eMi4ITeOzfWHAI
 const OTHER_KEY = KEY.replace(/8$/, '0');
 const classic = readFileSync(fileURLToPath(new URL('../../public/js/push-reconcile.js', import.meta.url)), 'utf8');
 
+let pageKey = KEY;
+
 const surfaces = {
-    modern: () => reconcileSubscription(7, KEY).catch(() => {}),
-    classic: () => runInThisContext(classic),
+    modern: (key = KEY) => reconcileSubscription(7, key).catch(() => {}),
+    classic: (key = KEY) => {
+        pageKey = key;
+        runInThisContext(classic);
+    },
 };
 
-const GLOBALS = ['navigator', 'window', 'document', 'Notification', 'localStorage', 'fetch'];
+const GLOBALS = ['navigator', 'window', 'document', 'Notification', 'localStorage', 'sessionStorage', 'fetch'];
 const saved = GLOBALS.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
 
 afterEach(() => {
@@ -28,8 +33,14 @@ afterEach(() => {
     }
 });
 
+const storage = (map) => ({
+    getItem: (key) => map.get(key) ?? null,
+    setItem: (key, value) => map.set(key, value),
+    removeItem: (key) => map.delete(key),
+});
+
 function browser({ madeWith, refuses = false }) {
-    const state = { current: null, posted: [], calls: [], storage: new Map() };
+    const state = { current: null, posted: [], calls: [], events: [], storage: new Map(), session: new Map() };
     const make = (endpoint, key) => ({
         endpoint,
         options: { applicationServerKey: key && urlBase64ToUint8Array(key).buffer },
@@ -59,20 +70,17 @@ function browser({ madeWith, refuses = false }) {
         document: {
             cookie: '',
             querySelector: (selector) => (selector.startsWith('script')
-                ? { getAttribute: (name) => ({ 'data-push-member-id': '7', 'data-push-key': KEY })[name] ?? null }
+                ? { getAttribute: (name) => ({ 'data-push-member-id': '7', 'data-push-key': pageKey })[name] ?? null }
                 : { getAttribute: () => 'csrf' }),
         },
-        localStorage: {
-            getItem: (key) => state.storage.get(key) ?? null,
-            setItem: (key, value) => state.storage.set(key, value),
-            removeItem: (key) => state.storage.delete(key),
-        },
+        localStorage: storage(state.storage),
+        sessionStorage: storage(state.session),
         fetch: async (url, { body }) => {
             state.posted.push([url, JSON.parse(body).endpoint]);
             return { ok: true, status: 201 };
         },
     };
-    values.window = { ...values, PushManager: class {} };
+    values.window = { ...values, PushManager: class {}, dispatchEvent: (event) => state.events.push(event.type) };
     for (const [name, value] of Object.entries(values)) {
         Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
     }
@@ -103,11 +111,24 @@ for (const [name, load] of Object.entries(surfaces)) {
         }
     });
 
+    test(`${name}: a page redrawn from history does not bring its earlier key back`, async () => {
+        const state = browser({ madeWith: KEY });
+        for (const key of [OTHER_KEY, KEY, OTHER_KEY]) {
+            state.calls = [];
+            // The first page predates the change, when the subscription matched it.
+            state.current.options.applicationServerKey = urlBase64ToUint8Array(state.session.size === 0 ? OTHER_KEY : KEY).buffer;
+            await load(key);
+            await settle();
+            assert.deepEqual(state.calls, []);
+        }
+    });
+
     test(`${name}: a refused replacement leaves the device unsubscribed, not claiming to receive`, async () => {
         const state = browser({ madeWith: OTHER_KEY, refuses: true });
         await load();
         await settle();
         assert.equal(state.current, null);
+        assert.deepEqual(state.events, name === 'modern' ? ['openpne:push-replaced'] : []);
         assert.deepEqual(state.posted, []);
         assert.equal(state.storage.has('openpne-push-bound'), false);
     });

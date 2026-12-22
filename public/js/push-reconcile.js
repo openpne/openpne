@@ -75,10 +75,26 @@
         });
     }
 
+    // Mirrors isNewestKey in resources/js/lib/push.ts, on the same storage: a page redrawn from the
+    // tab's history carries the key it was first drawn with.
+    function isNewestKey() {
+        try {
+            var seen = JSON.parse(sessionStorage.getItem('openpne-push-keys-seen') || '[]');
+            if (seen.indexOf(siteKey) !== -1) {
+                return seen[seen.length - 1] === siteKey;
+            }
+            sessionStorage.setItem('openpne-push-keys-seen', JSON.stringify(seen.concat(siteKey)));
+        } catch {
+            // Blocked storage: take the page's word.
+        }
+        return true;
+    }
+    var newestKey = isNewestKey();
+
     // Resolves to the subscription to reconcile: the given one, or its replacement under the site's
     // current key. subscribe() refuses a different key while the old subscription stands.
     function withCurrentKey(registration, sub) {
-        if (!madeWithOtherKey(sub.options && sub.options.applicationServerKey)) {
+        if (!newestKey || !madeWithOtherKey(sub.options && sub.options.applicationServerKey)) {
             return sub;
         }
         return sub.unsubscribe().then(function () {
