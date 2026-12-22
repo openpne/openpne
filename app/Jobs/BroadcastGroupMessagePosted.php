@@ -75,7 +75,7 @@ class BroadcastGroupMessagePosted implements ShouldQueue
 
         $author = $message->author;
 
-        $audience->select('id', 'email', 'locale')
+        $audience->select('id', 'email', 'locale', 'owner_member_id')
             ->chunkById(self::CHUNK, function (EloquentCollection $members) use ($message, $author, $kind, $webDefault, $mailDefault, $mailEnabled): void {
                 $explicit = $this->explicitChoices($kind, $members->pluck('id'));
 

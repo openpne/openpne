@@ -2,6 +2,7 @@
 
 namespace App\Features\Member\Queries;
 
+use App\Features\Block\BlockLookup;
 use App\Features\Profile\AgeVisibility;
 use App\Models\Member;
 use App\Models\Profile;
@@ -94,10 +95,7 @@ class SearchMembers
 
         $this->applyAgeFilter($query, $viewer, $ageRange);
 
-        $query->whereNotExists(fn ($q) => $q->select(DB::raw(1))
-            ->from('member_blocks')
-            ->whereColumn('member_blocks.blocker_id', 'members.id')
-            ->where('member_blocks.blocked_id', $viewer->getKey()));
+        BlockLookup::excludeOwnersBlockingViewer($query, $viewer, 'members.id');
 
         return $query->orderByDesc('created_at')->orderByDesc('id')->paginate($perPage)->withQueryString();
     }

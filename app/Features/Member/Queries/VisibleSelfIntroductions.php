@@ -2,6 +2,7 @@
 
 namespace App\Features\Member\Queries;
 
+use App\Features\Block\BlockLookup;
 use App\Models\Member;
 use App\Models\Profile;
 use App\Services\PresetProfileService;
@@ -45,10 +46,7 @@ class VisibleSelfIntroductions
             ->whereNotNull('value')
             ->where('value', '<>', '')
             ->whereRaw("{$effVis} <= {$this->clearanceCase()}", [$viewerId, $viewerId])
-            ->whereNotExists(fn ($q) => $q->select(DB::raw(1))
-                ->from('member_blocks')
-                ->whereColumn('member_blocks.blocker_id', 'member_profiles.member_id')
-                ->where('member_blocks.blocked_id', $viewerId))
+            ->tap(fn ($q) => BlockLookup::excludeOwnersBlockingViewer($q, $viewer, 'member_profiles.member_id'))
             ->pluck('value', 'member_id')
             ->all();
 

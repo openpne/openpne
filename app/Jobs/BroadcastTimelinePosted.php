@@ -64,7 +64,7 @@ class BroadcastTimelinePosted implements ShouldQueue
         // The shared posting template is admin-toggleable; resolved once per broadcast, not per recipient.
         $mailEnabled = $templates->isEnabled(MailTemplate::TimelinePostingNotified);
 
-        $audience->select('id', 'email', 'locale')
+        $audience->select('id', 'email', 'locale', 'owner_member_id')
             ->chunkById(self::CHUNK, function (EloquentCollection $members) use ($post, $author, $friendIds, $mailEnabled): void {
                 $optedOut = $this->optedOut($members->pluck('id'));
 

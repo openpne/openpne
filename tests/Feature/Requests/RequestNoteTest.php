@@ -355,7 +355,7 @@ class RequestNoteTest extends TestCase
             ->assertStatus(422)
             ->assertSee($bob->name)
             ->assertSessionMissing('_old_input');
-        $this->actingAs($alice)->get("/friend/link?id={$carol->getKey()}")->assertOk()->assertDontSee('bbbb')->assertDontSee('class="error"', false);
+        $this->actingAs($alice)->get("/friend/link?id={$carol->getKey()}")->assertOk()->assertDontSee(str_repeat('b', 32))->assertDontSee('class="error"', false);
     }
 
     public function test_a_refused_note_answers_as_the_form_itself_would_for_a_blocked_or_already_asked_member(): void

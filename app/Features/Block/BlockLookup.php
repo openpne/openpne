@@ -10,17 +10,44 @@ use Illuminate\Support\Facades\DB;
 /** See docs/internals/feature-modules.md, "Authorization and visibility". */
 class BlockLookup
 {
+    /**
+     * The ids a block on $member may be held under: their own, and their owner's for an AI account.
+     * Every read of "does this block reach $member" goes through this or restates it in SQL.
+     *
+     * @return non-empty-list<int>
+     */
+    public static function idsBlockedAs(Member $member): array
+    {
+        $id = (int) $member->getKey();
+
+        // A model read with a narrowed select carries no owner, which must not read as "has none".
+        $ownerId = array_key_exists('owner_member_id', $member->getAttributes())
+            ? $member->owner_member_id
+            : DB::table('members')->where('id', $id)->value('owner_member_id');
+
+        return $ownerId === null ? [$id] : [$id, (int) $ownerId];
+    }
+
+    /**
+     * Whether $blocker's own block list names $target, for managing that list. Not a visibility
+     * rule: a block that reaches an AI account through its owner answers false here.
+     */
+    public static function blockListNames(Member $blocker, Member $target): bool
+    {
+        return DB::table('member_blocks')
+            ->where('blocker_id', $blocker->getKey())
+            ->where('blocked_id', $target->getKey())
+            ->exists();
+    }
+
     public static function hasAnyBlockBetween(Member $a, Member $b): bool
     {
-        $aId = $a->getKey();
-        $bId = $b->getKey();
-
         return DB::table('member_blocks')
-            ->where(function ($q) use ($aId, $bId) {
-                $q->where('blocker_id', $aId)->where('blocked_id', $bId);
+            ->where(function ($q) use ($a, $b) {
+                $q->where('blocker_id', $a->getKey())->whereIn('blocked_id', self::idsBlockedAs($b));
             })
-            ->orWhere(function ($q) use ($aId, $bId) {
-                $q->where('blocker_id', $bId)->where('blocked_id', $aId);
+            ->orWhere(function ($q) use ($a, $b) {
+                $q->where('blocker_id', $b->getKey())->whereIn('blocked_id', self::idsBlockedAs($a));
             })
             ->exists();
     }
@@ -35,7 +62,7 @@ class BlockLookup
 
         return DB::table('member_blocks')
             ->where('blocker_id', $owner->getKey())
-            ->where('blocked_id', $viewer->getKey())
+            ->whereIn('blocked_id', self::idsBlockedAs($viewer))
             ->exists();
     }
 
@@ -47,13 +74,13 @@ class BlockLookup
      */
     public static function excludeOwnersBlockingViewer(Builder $query, Member $viewer, string $ownerColumn): void
     {
-        $viewerId = $viewer->getKey();
+        $viewerIds = self::idsBlockedAs($viewer);
 
-        $query->whereNotExists(function (Builder $sub) use ($viewerId, $ownerColumn) {
+        $query->whereNotExists(function (Builder $sub) use ($viewerIds, $ownerColumn) {
             $sub->select(DB::raw(1))
                 ->from('member_blocks')
                 ->whereColumn('member_blocks.blocker_id', $ownerColumn)
-                ->where('member_blocks.blocked_id', $viewerId);
+                ->whereIn('member_blocks.blocked_id', $viewerIds);
         });
     }
 
@@ -65,16 +92,26 @@ class BlockLookup
     public static function excludeBlockedBetween(Builder $query, Member $other, string $memberColumn): void
     {
         $otherId = $other->getKey();
+        $otherIds = self::idsBlockedAs($other);
 
-        $query->whereNotExists(function (Builder $sub) use ($otherId, $memberColumn) {
+        $query->whereNotExists(function (Builder $sub) use ($otherId, $otherIds, $memberColumn) {
             $sub->select(DB::raw(1))
                 ->from('member_blocks')
-                ->where(function (Builder $q) use ($otherId, $memberColumn) {
-                    $q->whereColumn('member_blocks.blocker_id', $memberColumn)->where('member_blocks.blocked_id', $otherId);
+                ->where(function (Builder $q) use ($otherIds, $memberColumn) {
+                    $q->whereColumn('member_blocks.blocker_id', $memberColumn)->whereIn('member_blocks.blocked_id', $otherIds);
                 })
                 ->orWhere(function (Builder $q) use ($otherId, $memberColumn) {
                     $q->where('member_blocks.blocker_id', $otherId)->whereColumn('member_blocks.blocked_id', $memberColumn);
                 });
+        });
+
+        // An AI account whose owner $other blocks.
+        $query->whereNotExists(function (Builder $sub) use ($otherId, $memberColumn) {
+            $sub->select(DB::raw(1))
+                ->from('members as ai_accounts')
+                ->join('member_blocks', 'member_blocks.blocked_id', '=', 'ai_accounts.owner_member_id')
+                ->whereColumn('ai_accounts.id', $memberColumn)
+                ->where('member_blocks.blocker_id', $otherId);
         });
     }
 }

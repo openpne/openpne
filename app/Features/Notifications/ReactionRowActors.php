@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Notifications;
 
+use App\Features\Block\BlockLookup;
 use App\Features\Reactions\Notifications\ReactedContent;
 use App\Models\Member;
 use App\Models\Reaction;
@@ -43,7 +44,7 @@ final class ReactionRowActors
 
         $latestByContent = self::latestReactionPerMember($rows->filter(static fn (DatabaseNotification $row): bool => isset($viewable[$row->getKey()])));
 
-        $blocked = self::blockedPairs($recipients->keys()->all());
+        $blocked = self::blockedPairs($recipients);
 
         $out = [];
         foreach ($rows as $row) {
@@ -106,26 +107,36 @@ final class ReactionRowActors
      * Either direction counts, as everywhere a block hides a member. Bound by the recipients alone, so the
      * number of reactors on a page never reaches the driver's bind limit (docs/internals/runtime.md, "Bound parameters").
      *
-     * @param  list<int>  $recipientIds
+     * @param  Collection<int, Member>  $recipients
      * @return array<int, array<int, true>> recipient id => member id
      */
-    private static function blockedPairs(array $recipientIds): array
+    private static function blockedPairs(Collection $recipients): array
     {
         $out = [];
-        DB::table('member_blocks')
-            ->whereIn('blocker_id', $recipientIds)
-            ->orWhereIn('blocked_id', $recipientIds)
-            ->get(['blocker_id', 'blocked_id'])
-            ->each(static function (object $block) use (&$out, $recipientIds): void {
-                $blocker = (int) $block->blocker_id;
-                $blocked = (int) $block->blocked_id;
-                if (in_array($blocker, $recipientIds, true)) {
-                    $out[$blocker][$blocked] = true;
-                }
-                if (in_array($blocked, $recipientIds, true)) {
-                    $out[$blocked][$blocker] = true;
-                }
-            });
+
+        $made = DB::table('member_blocks')->whereIn('blocker_id', $recipients->keys()->all());
+        foreach ($made->clone()->get(['blocker_id', 'blocked_id']) as $block) {
+            $out[(int) $block->blocker_id][(int) $block->blocked_id] = true;
+        }
+        $aiAccounts = $made->join('members', 'members.owner_member_id', '=', 'member_blocks.blocked_id')
+            ->get(['member_blocks.blocker_id', 'members.id']);
+        foreach ($aiAccounts as $aiAccount) {
+            $out[(int) $aiAccount->blocker_id][(int) $aiAccount->id] = true;
+        }
+
+        /** @var array<int, list<int>> $recipientsByBlockedId */
+        $recipientsByBlockedId = [];
+        foreach ($recipients as $recipientId => $recipient) {
+            foreach (BlockLookup::idsBlockedAs($recipient) as $id) {
+                $recipientsByBlockedId[$id][] = $recipientId;
+            }
+        }
+        $received = DB::table('member_blocks')->whereIn('blocked_id', array_keys($recipientsByBlockedId))->get(['blocker_id', 'blocked_id']);
+        foreach ($received as $block) {
+            foreach ($recipientsByBlockedId[(int) $block->blocked_id] as $recipientId) {
+                $out[$recipientId][(int) $block->blocker_id] = true;
+            }
+        }
 
         return $out;
     }
