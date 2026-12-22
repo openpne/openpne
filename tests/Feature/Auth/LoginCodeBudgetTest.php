@@ -15,9 +15,14 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
+use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
+use Laravel\Passkeys\Actions\StorePasskey;
+use Laravel\Passkeys\Support\WebAuthn;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Concerns\CapturesSecurityLog;
+use Tests\Support\FakeAuthenticator;
 use Tests\TestCase;
+use Webauthn\PublicKeyCredential;
 
 /** See docs/internals/security.md, "The sign-in code budget". */
 class LoginCodeBudgetTest extends TestCase
@@ -141,6 +146,23 @@ class LoginCodeBudgetTest extends TestCase
         $this->post('/two-factor-challenge', ['code' => $this->otp()])->assertSessionHasErrors('code');
 
         $this->post('/two-factor-challenge', ['recovery_code' => $this->member->recoveryCodes()[0]]);
+
+        $this->assertAuthenticatedAs($this->member);
+    }
+
+    public function test_a_passkey_signs_in_while_codes_are_paused(): void
+    {
+        $authenticator = FakeAuthenticator::forApp();
+        $registration = app(GenerateRegistrationOptions::class)($this->member);
+        $credential = WebAuthn::fromJson(json_encode($authenticator->attest(WebAuthn::toBrowserArray($registration))), PublicKeyCredential::class);
+        app(StorePasskey::class)($this->member, 'phone', $credential, $registration);
+
+        $this->countFailures(ReauthCodeBudget::MAX_CONSECUTIVE);
+        $this->startChallenge();
+        $this->post('/two-factor-challenge', ['code' => $this->otp()])->assertSessionHasErrors(['code' => __(self::PAUSED)]);
+
+        $options = $this->getJson('/passkeys/login/options')->assertOk()->json('options');
+        $this->postJson('/passkeys/login', ['credential' => $authenticator->assert($options)])->assertOk();
 
         $this->assertAuthenticatedAs($this->member);
     }
