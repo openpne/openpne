@@ -484,7 +484,6 @@ class ProfileEditTest extends TestCase
         return [
             'zero date' => ['0000-00-00', ''],
             'zero month and day' => ['1980-00-00', ''],
-            'year 0' => ['0000-05-03', ''],
             'overflowing day' => ['2020-02-31', ''],
             'calendar date' => ['1990-05-03', '1990-05-03'],
             'other format the date rule accepts' => ['1990/5/3', '1990-05-03'],
@@ -512,6 +511,39 @@ class ProfileEditTest extends TestCase
         $row = $this->resaveFromTheEditForm($member, $anniversary, $stored, $offered);
 
         $this->assertSame($offered === '' ? null : $offered, $row?->value);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function yearlessDates(): array
+    {
+        return ['padded' => ['0000-05-03'], 'unpadded' => ['0-5-3']];
+    }
+
+    #[DataProvider('yearlessDates')]
+    public function test_a_birthday_stored_without_its_year_outlives_a_save_that_leaves_the_field_empty(string $stored): void
+    {
+        $member = Member::factory()->create();
+        $birthday = Profile::factory()->preset('birthday')->create(['form_type' => 'date', 'is_edit_public_flag' => true, 'default_visibility' => Visibility::Friends]);
+
+        $row = $this->resaveFromTheEditForm($member, $birthday, $stored, '');
+
+        $this->assertSame($stored, $row?->value);
+        $this->assertNull($row->value_datetime);
+        $this->assertSame(Visibility::Members, $row->visibility);
+        $this->assertSame('05月03日', $row->displayValue());
+
+        // A full date replaces it, and that one clears as usual.
+        foreach (['1990-05-03' => '1990-05-03', '' => null] as $submitted => $expected) {
+            $this->actingAs($member)->post('/member/edit/profile', [
+                'name' => $member->name,
+                'profile' => [$birthday->getKey() => $submitted],
+                'visibility' => [$birthday->getKey() => (string) Visibility::Members->value],
+            ])->assertSessionHasNoErrors();
+
+            $row = MemberProfile::query()->where('profile_id', $birthday->getKey())->sole();
+            $this->assertNull($row->value);
+            $this->assertSame($expected, $row->value_datetime?->format('Y-m-d'));
+        }
     }
 
     private function resaveFromTheEditForm(Member $member, Profile $profile, string $stored, string $offered): ?MemberProfile

@@ -16,7 +16,8 @@
  * prior member's pushes. Otherwise (our own, or ownership unknown) only a definitive 4xx refusal sheds
  * it; a 408/425/429/5xx or a dropped request is the server not answering, so keep the subscription and
  * retry on the next navigation — a transient outage must not unsubscribe a member's own device. Never
- * registers a worker — Classic only reconciles or invalidates a subscription that already exists.
+ * registers a worker — Classic only reconciles or invalidates a subscription that already exists, or
+ * replaces one made with a key the site no longer uses.
  *
  * Also the Classic receiver of a notification tap (public/sw.js): the worker's `open-offer` is answered
  * on its port, and the `open` that follows names the destination — no router here, so the page goes
@@ -49,6 +50,60 @@
     var memberId = scriptTag ? parseInt(scriptTag.getAttribute('data-push-member-id'), 10) : NaN;
     if (Number.isNaN(memberId)) {
         return; // no member id emitted (guest / unconfigured): nothing to reconcile ownership to
+    }
+
+    var siteKey = scriptTag.getAttribute('data-push-key') || '';
+
+    // Mirrors urlBase64ToUint8Array in resources/js/lib/push.ts.
+    function keyBytes(base64) {
+        var padding = '='.repeat((4 - (base64.length % 4)) % 4);
+        var raw = atob((base64 + padding).replace(/-/g, '+').replace(/_/g, '/'));
+        return Uint8Array.from(raw, function (c) {
+            return c.charCodeAt(0);
+        });
+    }
+
+    // Mirrors madeWithOtherKey in resources/js/lib/push.ts (push.test.ts pins the cases).
+    function madeWithOtherKey(subscriptionKey) {
+        if (!subscriptionKey) {
+            return false; // a browser that does not report the key: unknown counts as current
+        }
+        var used = new Uint8Array(subscriptionKey);
+        var current = keyBytes(siteKey);
+        return used.length !== current.length || used.some(function (byte, i) {
+            return byte !== current[i];
+        });
+    }
+
+    // Mirrors isNewestKey in resources/js/lib/push.ts, on the same storage: a page redrawn from the
+    // tab's history carries the key it was first drawn with.
+    function isNewestKey() {
+        try {
+            var seen = JSON.parse(sessionStorage.getItem('openpne-push-keys-seen') || '[]');
+            if (seen.indexOf(siteKey) !== -1) {
+                return seen[seen.length - 1] === siteKey;
+            }
+            sessionStorage.setItem('openpne-push-keys-seen', JSON.stringify(seen.concat(siteKey)));
+        } catch {
+            // Blocked storage: take the page's word.
+        }
+        return true;
+    }
+    var newestKey = isNewestKey();
+
+    // Resolves to the subscription to reconcile: the given one, or its replacement under the site's
+    // current key. subscribe() refuses a different key while the old subscription stands.
+    function withCurrentKey(registration, sub) {
+        if (!newestKey || !madeWithOtherKey(sub.options && sub.options.applicationServerKey)) {
+            return sub;
+        }
+        return sub.unsubscribe().then(function () {
+            clearBinding();
+            return registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: keyBytes(siteKey),
+            });
+        });
     }
 
     // Mirrors shouldReconcile in resources/js/lib/push.ts (push.test.ts pins the cases).
@@ -100,7 +155,9 @@
     try {
         navigator.serviceWorker.getRegistration()
             .then(function (registration) {
-                return registration ? registration.pushManager.getSubscription() : null;
+                return registration && registration.pushManager.getSubscription().then(function (sub) {
+                    return sub && withCurrentKey(registration, sub);
+                });
             })
             .then(function (sub) {
                 if (!sub) {
@@ -148,7 +205,7 @@
                     });
             })
             .catch(function () {
-                // getRegistration / getSubscription failed: no subscription handle, so nothing to
+                // getRegistration / getSubscription / subscribe failed: no subscription handle, so nothing to
                 // unsubscribe — the fail-closed guarantee is scoped to a rejected rebind POST.
             });
     } catch {

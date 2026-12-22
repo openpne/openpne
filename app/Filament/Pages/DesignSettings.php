@@ -27,6 +27,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Locked;
 
 /**
  * Every value is stored verbatim, with no trimming, so a stylesheet's leading @charset and any
@@ -48,6 +49,14 @@ class DesignSettings extends Page
      * @var array<string, mixed>|null
      */
     public ?array $data = [];
+
+    /** @var list<string> the Markdown keys that had a stored row when the form was filled */
+    #[Locked]
+    public array $storedMarkdown = [];
+
+    /** @var list<string> the keys the form was filled with, which are the other mode's once the host switches it */
+    #[Locked]
+    public array $filledKeys = [];
 
     public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
     {
@@ -83,6 +92,22 @@ class DesignSettings extends Page
 
     public function mount(): void
     {
+        $this->fillForm();
+    }
+
+    private function fillForm(): void
+    {
+        // Before the values: a row stored in between is then shown but counted as unstored, which only keeps it.
+        $this->storedMarkdown = DB::table('sns_settings')
+            ->whereIn('key', array_map(
+                static fn (SnsSettingKey $key): string => $key->value,
+                array_filter($this->keys(), static fn (SnsSettingKey $key): bool => $key->isOperatorMarkdown()),
+            ))
+            ->pluck('key')
+            ->all();
+
+        $this->filledKeys = array_map(static fn (SnsSettingKey $key): string => $key->value, $this->keys());
+
         $this->form->fill($this->currentValues());
     }
 
@@ -119,10 +144,15 @@ class DesignSettings extends Page
 
         DB::transaction(function () use ($data): void {
             foreach ($this->keys() as $key) {
+                // Not shown to the administrator, so its emptiness is not theirs.
+                if (! in_array($key->value, $this->filledKeys, true)) {
+                    continue;
+                }
+
                 $value = $key->coerce($data[$key->value] ?? '');
 
                 // The form shows the default for an absent row, so a value left at it counts as blank.
-                if ($key->isOperatorMarkdown() && ! OperatorContentConversion::savesMarkdown(DB::table('sns_settings')->where('key', $key->value)->exists(), (string) $value, (string) $key->default())) {
+                if ($key->isOperatorMarkdown() && ! OperatorContentConversion::savesMarkdown(in_array($key->value, $this->storedMarkdown, true), (string) $value, (string) $key->default())) {
                     continue;
                 }
 
@@ -140,7 +170,7 @@ class DesignSettings extends Page
             ->title(__('Saved'))
             ->send();
 
-        $this->form->fill($this->currentValues());
+        $this->fillForm();
     }
 
     /**

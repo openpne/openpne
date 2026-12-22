@@ -7,6 +7,7 @@ use App\Services\GadgetService;
 use App\Support\GadgetConfigRow;
 use App\Support\OperatorContentConversion;
 use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Locked;
 
 /**
  * Moves the `config_*` form inputs to/from gadget_configs (the model itself has no config columns),
@@ -16,6 +17,10 @@ trait PersistsGadgetConfig
 {
     /** @var array<string, mixed> */
     private array $gadgetConfig = [];
+
+    /** Whether the gadget's Markdown body was stored when the form was filled. */
+    #[Locked]
+    public bool $markdownStored = false;
 
     /**
      * @param  array<string, mixed>  $data
@@ -54,7 +59,7 @@ trait PersistsGadgetConfig
                 $row = ['value' => $value === null ? null : (string) $value];
                 $stored = GadgetConfigRow::lockedExists($target['gadget_id'], $target['name']);
 
-                if ($target['name'] === OperatorContentConversion::GADGET_MARKDOWN && ! OperatorContentConversion::savesMarkdown($stored, (string) $value)) {
+                if ($target['name'] === OperatorContentConversion::GADGET_MARKDOWN && ! OperatorContentConversion::savesMarkdown($this->markdownStored, (string) $value)) {
                     continue;
                 }
 

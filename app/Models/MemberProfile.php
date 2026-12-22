@@ -113,11 +113,22 @@ class MemberProfile extends Model
             return null;
         }
 
+        // PHP reads a bare `0-5-3`, which OpenPNE 3 composed when an OpenID provider withheld the year, as 2000.
+        $value = (string) preg_replace('/^0{1,4}(?=-\d{1,2}-\d{1,2}$)/D', '0000', $value);
+
         ['year' => $y, 'month' => $m, 'day' => $d] = date_parse($value);
 
         // Year 0 is checked as 2000, the same leap year.
         return is_int($y) && is_int($m) && is_int($d) && checkdate($m, $d, $y === 0 ? 2000 : $y)
             ? Carbon::create($y, $m, $d)
             : null;
+    }
+
+    /** A stored month and day whose year (0) no date input can hold, so the edit form shows the field empty. */
+    public function withholdsYear(): bool
+    {
+        $date = $this->storedDate();
+
+        return $date !== null && $date->year < 1;
     }
 }
