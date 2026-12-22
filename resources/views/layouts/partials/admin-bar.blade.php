@@ -2,7 +2,7 @@
      also cuts inheritance: font, colour and cursor are passed down by hand. --}}
 @php($adminPanel = \Filament\Facades\Filament::getPanel('admin'))
 @php($viewer = auth('member')->user())
-{{-- Only on a GET page: the controller returns to the referring page, which for a page drawn in reply to a POST is
+{{-- Only on a GET page: the controller returns to the page the form is on, which for a page drawn in reply to a POST is
      not the page the administrator saw. --}}
 @if (request()->isMethod('GET') && $viewer?->canAccessPanel($adminPanel) && $viewer->classicAdminBar() === \App\Support\ClassicAdminBar::Shown)
 <nav id="opAdminBar" aria-label="{{ __('Admin bar') }}">
@@ -13,6 +13,7 @@
         </a>
         <form class="op-admin-bar__hide" method="post" action="{{ route('member.config.admin_bar.hide') }}">
             @csrf
+            <x-classic.return-field />
             <button type="submit" class="op-admin-bar__hide-btn">{{ __('Hide this bar') }}</button>
         </form>
     </div>

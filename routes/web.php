@@ -121,9 +121,7 @@ Route::post('/locale', function (Request $request) {
 
     // A full page load: the React i18n provider reads `locale` only at app boot, so an XHR-followed
     // 302 would leave it on the old locale.
-    // The auth shell names its page: some of its screens send no Referer and are not the previous URL.
-    $page = $request->input('return');
-    $target = SameOriginReferer::ownUrl($page) ? $page : SameOriginReferer::or($request, $request->session()->previousUrl() ?? route('home'));
+    $target = SameOriginReferer::namedOr($request, route('home'));
     if ($request->header('X-Inertia')) {
         return Inertia::location($target);
     }
@@ -743,8 +741,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     Route::controller(MemberDeviceController::class)->group(function () {
         Route::get('/member/config/devices', 'edit')->name('member.config.devices.edit');
-        Route::post('/member/config/devices/others/delete', 'destroyOthers')->name('member.config.devices.destroy_others');
-        Route::post('/member/config/devices/{device}/delete', 'destroy')->where('device', '[0-9a-f]{64}')->name('member.config.devices.destroy');
+        // One at a time per session: a second press must read the generation the first one gave the session, not save the old one back.
+        Route::post('/member/config/devices/others/delete', 'destroyOthers')->block()->name('member.config.devices.destroy_others');
+        Route::post('/member/config/devices/{device}/delete', 'destroy')->where('device', '[0-9a-f]{64}')->block()->name('member.config.devices.destroy');
     });
 
     Route::controller(MemberPasskeyController::class)->group(function () {

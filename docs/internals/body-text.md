@@ -148,8 +148,8 @@ a letter on the other. [`CjkEmphasisParser`](../../app/Support/CjkEmphasisParser
 open before punctuation, or close after it, when a Japanese, Chinese or Korean character stands on
 either side. It departs from CommonMark no further than that:
 
-- Only `**` and `~~`. A single `*` or `~` is common as a sign in prose (`価格*（税込）`, `3日~（金）`), and
-  pairing two of them would remove both from the page.
+- Only `**`. A single `*`, a `~` and a `~~` are common as signs in prose (`価格*（税込）`, `3日~（金）`,
+  `楽しかった~~！`), and pairing two of them would remove both from the page.
 - A run does not open before a closing bracket, comma or full stop, nor close after an opening
   bracket or quotation mark, so `価格**、送料**、` stays text.
 - A `**` written as a sign right before an opening bracket (`価格**（税込）は**重要**です`) does open, and
@@ -160,9 +160,11 @@ either side. It departs from CommonMark no further than that:
 The editor finds emphasis with its own copy of the whole rule,
 [`emphasis-delimiters.ts`](../../resources/js/components/compose/emphasis-delimiters.ts), in place of
 marked's, so that it opens what the server shows. When it saves a mark that would still read as text,
-it writes the character outside the mark as a character reference (bold `/a` after `abc` is
-`ab&#99;**/a**`), whose `&` or `;` counts as punctuation. The shared table `emphasis-saves.json` pins
-both sides.
+it writes the separator `&#8288;` outside the mark (bold `/a` after `abc` is `abc&#8288;**/a**`), whose
+`&` or `;` counts as punctuation. The words beside the mark stay as written, since a search reads the
+stored body. [`MarkSeparatorParser`](../../app/Support/MarkSeparatorParser.php) and the editor drop the
+separator as they read a body, so it is in no page, excerpt or mail. The shared table
+`emphasis-saves.json` pins both sides.
 
 A body the editor saved while it read such bold as text holds `\*\*「重要」\*\*`, which nothing
 tells from asterisks a member meant, so it stays text until its author sets the bold again.

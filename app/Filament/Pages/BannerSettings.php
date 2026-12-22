@@ -52,9 +52,9 @@ class BannerSettings extends Page
      */
     public ?array $data = [];
 
-    /** @var list<string> the placements that had Markdown stored when the form was filled */
+    /** @var list<string>|null the placements that had Markdown stored when the form was filled; null on a page opened before the site was updated to record it */
     #[Locked]
-    public array $storedMarkdown = [];
+    public ?array $storedMarkdown = null;
 
     public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
     {
@@ -125,7 +125,7 @@ class BannerSettings extends Page
             }
             $markdown = (string) ($data[$name.'_markdown'] ?? '');
             // NULL reads as "not converted yet", so an emptied text is stored as ''.
-            if ($mode === 'html' && ! OperatorContent::rawHtml() && OperatorContentConversion::savesMarkdown(in_array($name, $this->storedMarkdown, true), $markdown)) {
+            if ($mode === 'html' && ! OperatorContent::rawHtml() && OperatorContentConversion::savesMarkdown($this->storedMarkdown === null ? $banner->markdown !== null : in_array($name, $this->storedMarkdown, true), $markdown)) {
                 $banner->markdown = $markdown;
             }
             $banner->save();

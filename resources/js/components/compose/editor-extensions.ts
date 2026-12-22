@@ -16,7 +16,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import { Marked, Tokenizer } from 'marked';
 import type { Lexer, Tokens } from 'marked';
-import { emphasisPairs, pendingMark, pendingTags, settleMarks } from './emphasis-delimiters.ts';
+import { emphasisPairs, MARK_SEPARATOR, pendingMark, pendingTags, settleMarks } from './emphasis-delimiters.ts';
 import type { EmphasisPair } from './emphasis-delimiters.ts';
 
 /** marked's built-in list tokenizer, wrapped below to neutralise GFM task-item detection. */
@@ -89,7 +89,7 @@ function urlRangeLength(src: string): number {
         return 0;
     }
     let url = match[0];
-    const cut = url.search(/[*[\]`]|~~/);
+    const cut = url.search(new RegExp(`[*[\\]\`]|~~|${MARK_SEPARATOR}`));
     if (cut >= 0) {
         url = url.slice(0, cut);
     }
@@ -160,6 +160,13 @@ function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
         },
         // An extension, unlike url(), is also tried inside a link label, where the server reads the range too.
         extensions: [
+            {
+                // A token no node reads, so the separator is not in the text a member edits.
+                name: 'markSeparator',
+                level: 'inline',
+                start: (src) => src.indexOf(MARK_SEPARATOR),
+                tokenizer: (src) => (src.startsWith(MARK_SEPARATOR) ? { type: 'markSeparator', raw: MARK_SEPARATOR } : undefined),
+            },
             {
                 name: 'urlRange',
                 level: 'inline',
