@@ -132,6 +132,37 @@ class OperatorMarkdownAdminTest extends TestCase
         $this->assertNull(Banner::where('name', 'top_after')->value('markdown'));
     }
 
+    public function test_a_save_keeps_what_the_conversion_wrote_after_the_form_was_opened(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::PcHtmlTop, '<b>insert</b>');
+        $this->setSnsSetting(SnsSettingKey::FooterAfter, '<b>footer</b>');
+        Banner::create(['name' => 'top_after', 'is_use_html' => true, 'html' => '<b>banner</b>']);
+        $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'freeArea', 'sort_order' => 0]);
+        GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => 'value', 'value' => '<b>gadget</b>']);
+
+        $design = Livewire::test(DesignSettings::class);
+        $banner = Livewire::test(BannerSettings::class);
+        $edit = Livewire::test(EditGadget::class, ['record' => $gadget->getKey()]);
+
+        $this->artisan('openpne:convert-operator-html')->assertSuccessful();
+
+        $design->fillForm(['insert_bottom_markdown' => 'new'])->call('save')->assertHasNoErrors();
+        $banner->call('save')->assertHasNoErrors();
+        $edit->fillForm(['sort_order' => 20])->call('save')->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('sns_settings', ['key' => 'insert_top_markdown', 'value' => '**insert**']);
+        $this->assertDatabaseHas('sns_settings', ['key' => 'footer_after_markdown', 'value' => '**footer**']);
+        $this->assertDatabaseHas('sns_settings', ['key' => 'insert_bottom_markdown', 'value' => 'new']);
+        $this->assertSame('**banner**', Banner::where('name', 'top_after')->value('markdown'));
+        $this->assertDatabaseHas('gadget_configs', ['gadget_id' => $gadget->id, 'name' => 'value_markdown', 'value' => '**gadget**']);
+
+        // The save showed the converted values, so emptying one now is the administrator's own change.
+        $design->fillForm(['insert_top_markdown' => ''])->call('save')->assertHasNoErrors();
+        $banner->fillForm(['top_after_markdown' => ''])->call('save')->assertHasNoErrors();
+        $this->assertDatabaseHas('sns_settings', ['key' => 'insert_top_markdown', 'value' => '']);
+        $this->assertSame('', Banner::where('name', 'top_after')->value('markdown'));
+    }
+
     public function test_a_stored_footer_set_back_to_the_default_is_saved(): void
     {
         $this->setSnsSetting(SnsSettingKey::FooterAfterMarkdown, 'custom');

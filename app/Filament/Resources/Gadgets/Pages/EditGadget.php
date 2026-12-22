@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Gadgets\Pages;
 use App\Filament\Resources\Gadgets\GadgetResource;
 use App\Filament\Resources\Gadgets\Schemas\GadgetForm;
 use App\Services\GadgetService;
+use App\Support\OperatorContentConversion;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 
@@ -29,6 +30,7 @@ class EditGadget extends EditRecord
     protected function mutateFormDataBeforeFill(array $data): array
     {
         $this->record->loadMissing('configs');
+        $this->markdownStored = $this->record->configs->contains('name', OperatorContentConversion::GADGET_MARKDOWN);
         foreach ($this->record->configs as $config) {
             $data[GadgetForm::CONFIG_PREFIX.$config->name] = $config->value;
         }

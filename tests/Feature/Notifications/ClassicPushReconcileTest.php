@@ -36,7 +36,8 @@ class ClassicPushReconcileTest extends TestCase
             ->get('/member/config?category=notification')
             ->assertOk()
             ->assertSee('js/push-reconcile.js', false)
-            ->assertSee('data-push-member-id="'.$member->getKey().'"', false);
+            ->assertSee('data-push-member-id="'.$member->getKey().'"', false)
+            ->assertSee('data-push-key="'.config('webpush.vapid.public_key').'"', false);
     }
 
     public function test_a_guest_classic_page_never_loads_the_reconcile_script(): void

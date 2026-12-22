@@ -32,6 +32,27 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
     return registration.pushManager.getSubscription();
 }
 
+function subscribeWithKey(registration: ServiceWorkerRegistration, vapidPublicKey: string): Promise<PushSubscription> {
+    return registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+    });
+}
+
+/**
+ * A push service accepts sends only under the key a subscription was made with, so one made before the
+ * site's key changed is dead. An unknown key (a browser that does not report it) counts as current.
+ * The Classic script mirrors it.
+ */
+export function madeWithOtherKey(subscriptionKey: ArrayBuffer | null | undefined, vapidPublicKey: string): boolean {
+    if (!subscriptionKey) {
+        return false;
+    }
+    const used = new Uint8Array(subscriptionKey);
+    const current = urlBase64ToUint8Array(vapidPublicKey);
+    return used.length !== current.length || used.some((byte, i) => byte !== current[i]);
+}
+
 /**
  * MUST be called from a user gesture: the first step asks for the notification permission, which
  * browsers only grant in response to one. Returns 'denied' when permission is refused and 'error' on
@@ -50,10 +71,7 @@ export async function subscribeThisDevice(vapidPublicKey: string): Promise<'subs
         // only a second attempt (worker now active) succeeds.
         await navigator.serviceWorker.register('/sw.js');
         const registration = await navigator.serviceWorker.ready;
-        sub = await registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
-        });
+        sub = await subscribeWithKey(registration, vapidPublicKey);
         const json = sub.toJSON();
         const res = await fetch('/push/subscriptions', {
             method: 'POST',
@@ -182,16 +200,23 @@ function clearBinding(): void {
  * member signed in now and heals a cap-pruned row (docs/internals/notifications.md, "Web push").
  * `getRegistration()`, not `.ready` which never resolves when no worker is registered, keeps a member
  * who never subscribed a no-op, and with no existing subscription this never subscribes a fresh
- * browser.
+ * browser. A subscription made with a key the site no longer uses is replaced first.
  */
-export async function reconcileSubscription(memberId: number): Promise<void> {
+export async function reconcileSubscription(memberId: number, vapidPublicKey: string): Promise<void> {
     if (!pushSupported() || Notification.permission !== 'granted') {
         return;
     }
     const registration = await navigator.serviceWorker.getRegistration();
-    const sub = await registration?.pushManager.getSubscription();
-    if (!sub) {
+    let sub = await registration?.pushManager.getSubscription();
+    if (!registration || !sub) {
         return;
+    }
+    if (madeWithOtherKey(sub.options?.applicationServerKey, vapidPublicKey)) {
+        // subscribe() refuses a different key while the old subscription stands. Should it fail after
+        // this, the device reads as not subscribed and the settings page offers to turn it on again.
+        await sub.unsubscribe();
+        clearBinding();
+        sub = await subscribeWithKey(registration, vapidPublicKey);
     }
     const marker = readBinding();
     if (!shouldReconcile(marker, sub.endpoint, memberId, Date.now(), RECONCILE_TTL_MS)) {

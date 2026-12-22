@@ -72,7 +72,7 @@ test('a push-configured page resumes registration and reconciles the subscriptio
     arrive({ push: { vapidPublicKey: 'k' }, memberId: 42 });
     render(<UnreadSync />);
     expect(pushLib.resumeRegistration).toHaveBeenCalledTimes(1);
-    expect(pushLib.reconcileSubscription).toHaveBeenCalledWith(42);
+    expect(pushLib.reconcileSubscription).toHaveBeenCalledWith(42, 'k');
 
     cleanup();
     vi.clearAllMocks();

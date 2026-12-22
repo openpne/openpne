@@ -322,6 +322,12 @@ shows is another member's on any non-2xx or a dropped request; our own or an own
 definitive refusal, so a 408/425/429/5xx or a dropped request keeps it until the next navigation
 retries (not a timer), which extends the window the payload paragraph accepts.
 
+The same reconcile replaces a subscription made with a public key other than the site's current one,
+which a push service no longer accepts sends for: it unsubscribes, subscribes under the current key
+and POSTs the new endpoint. The old row goes when its endpoint next answers 404/410. Where the
+browser refuses the new subscription, the device is left unsubscribed, so the settings page offers to
+turn it on rather than claiming it receives.
+
 That endpoint is a URL the site later POSTs to, on a client that neither validates the destination nor
 pins the connection — see [outbound-http.md](outbound-http.md#the-push-endpoint-seam) for what holds
 its shape.

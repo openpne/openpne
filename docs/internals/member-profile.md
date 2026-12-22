@@ -50,7 +50,10 @@ in place.
 For a row without `value_datetime`, [`MemberProfile::storedDate()`](../../app/Models/MemberProfile.php)
 reads no date where PHP would roll a zero or overflowing month or day into another one (`0000-00-00`
 is November 30), but keeps year 0, so a birthday imported with its year withheld shows its month and
-day, as in OpenPNE 3.
+day, as in OpenPNE 3. No date input can hold that year, so the edit form shows the field empty, and
+[`SaveMemberProfile`](../../app/Features/Profile/Actions/SaveMemberProfile.php) keeps such a row when
+the field comes back empty, updating only its visibility. A member who wants it gone enters a full
+date first and clears that.
 
 ## Visibility
 

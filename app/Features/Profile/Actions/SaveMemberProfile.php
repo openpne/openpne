@@ -56,6 +56,17 @@ class SaveMemberProfile
         $raw = $data->values[$id] ?? null;
         $visibility = $this->visibilityFor($profile, $data->visibilities[$id] ?? null);
 
+        if ($profile->form_type === 'date' && ($raw === null || $raw === '')) {
+            $row = $member->memberProfiles()->where('profile_id', $id)->first();
+
+            // The form showed this row as an empty field, so an empty submission is not the member clearing it.
+            if ($row !== null && $row->withholdsYear()) {
+                $row->update(['visibility' => $visibility]);
+
+                return;
+            }
+        }
+
         $member->memberProfiles()->where('profile_id', $id)->delete();
 
         if ($profile->form_type === 'checkbox') {

@@ -30,6 +30,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\HtmlString;
+use Livewire\Attributes\Locked;
 
 /**
  * The custom-content mode edits `html` or `markdown`, following App\Support\OperatorContent::rawHtml().
@@ -50,6 +51,10 @@ class BannerSettings extends Page
      * @var array<string, mixed>|null
      */
     public ?array $data = [];
+
+    /** @var list<string> the placements that had Markdown stored when the form was filled */
+    #[Locked]
+    public array $storedMarkdown = [];
 
     public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
     {
@@ -120,7 +125,7 @@ class BannerSettings extends Page
             }
             $markdown = (string) ($data[$name.'_markdown'] ?? '');
             // NULL reads as "not converted yet", so an emptied text is stored as ''.
-            if ($mode === 'html' && ! OperatorContent::rawHtml() && OperatorContentConversion::savesMarkdown($banner->markdown !== null, $markdown)) {
+            if ($mode === 'html' && ! OperatorContent::rawHtml() && OperatorContentConversion::savesMarkdown(in_array($name, $this->storedMarkdown, true), $markdown)) {
                 $banner->markdown = $markdown;
             }
             $banner->save();
@@ -147,8 +152,12 @@ class BannerSettings extends Page
     private function currentValues(): array
     {
         $values = [];
+        $this->storedMarkdown = [];
         foreach (self::PLACEMENTS as $name) {
             $banner = Banner::firstOrCreate(['name' => $name]);
+            if ($banner->markdown !== null) {
+                $this->storedMarkdown[] = $name;
+            }
             $values[$name.'_mode'] = $banner->is_use_html ? 'html' : 'images';
             $values[$name.'_html'] = (string) $banner->html;
             $values[$name.'_markdown'] = (string) $banner->markdown;
