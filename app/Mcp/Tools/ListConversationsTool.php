@@ -22,9 +22,12 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[IsReadOnly]
 class ListConversationsTool extends DirectMessageTool
 {
+    /** No list is this long; past it the offset would overflow. */
+    private const MAX_PAGE = 1_000_000;
+
     public function handle(Request $request, ConversationList $conversations): ResponseFactory|Response
     {
-        $validated = $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
+        $validated = $request->validate(['page' => ['sometimes', 'integer', 'min:1', 'max:'.self::MAX_PAGE]]);
 
         // There is no URL here, so the query's own page resolver would answer page one every time.
         $page = $conversations($this->member($request), ConversationList::PER_PAGE, (int) ($validated['page'] ?? 1));
@@ -44,7 +47,7 @@ class ListConversationsTool extends DirectMessageTool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'page' => $schema->integer()->min(1)->default(1)
+            'page' => $schema->integer()->min(1)->max(self::MAX_PAGE)->default(1)
                 ->description('Which page of conversations to return, '.ConversationList::PER_PAGE.' to a page.'),
         ];
     }

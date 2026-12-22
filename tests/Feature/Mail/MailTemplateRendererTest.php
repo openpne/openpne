@@ -156,4 +156,9 @@ class MailTemplateRendererTest extends TestCase
         $this->assertSame('Hi X Y', $out);
         $this->assertStringNotContainsString("\n", $out);
     }
+
+    public function test_a_malformed_value_does_not_keep_the_subject_from_collapsing(): void
+    {
+        $this->assertSame('X? Y', $this->renderer()->renderSubject('{{ name }}', ['name' => "X\xFF\r\nY"]));
+    }
 }
