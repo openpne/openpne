@@ -81,7 +81,10 @@ class FirstStepsWidgetTest extends TestCase
         $this->assertFalse(FirstStepsWidget::canView());
 
         DB::table('jobs')->insert(['queue' => 'default', 'payload' => '{}', 'attempts' => 0, 'created_at' => 0, 'available_at' => 0]);
-        Livewire::test(FirstStepsWidget::class)->assertSee('Nothing works the queue');
+        Livewire::test(FirstStepsWidget::class)->assertSee('Nothing is working the queue now');
+
+        DB::table('jobs')->insert(['queue' => 'default', 'payload' => '{}', 'attempts' => 1, 'created_at' => 0, 'available_at' => 0, 'reserved_at' => time()]);
+        $this->assertFalse(FirstStepsWidget::canView());
     }
 
     public function test_a_lone_administrator_is_sent_to_invite_or_to_the_mode_that_forbids_it(): void

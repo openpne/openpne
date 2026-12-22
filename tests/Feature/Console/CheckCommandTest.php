@@ -441,7 +441,7 @@ class CheckCommandTest extends TestCase
         ]);
     }
 
-    public function test_jobs_left_in_the_database_queue_say_nothing_works_it(): void
+    public function test_jobs_left_in_the_database_queue_say_nothing_works_it_unless_a_worker_is_on_one(): void
     {
         $this->installEnv();
         Artisan::call('openpne:install');
@@ -457,6 +457,17 @@ class CheckCommandTest extends TestCase
         $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en'])
             ->expectsOutputToContain('waited in the queue longer than ten minutes: 1.')
             ->assertFailed();
+
+        // A worker killed on its job leaves the mark behind.
+        DB::table('jobs')->insert([...$job, 'available_at' => time() - 7200, 'reserved_at' => time() - 120]);
+        $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en'])
+            ->expectsOutputToContain('Nothing is working the queue now')
+            ->assertFailed();
+
+        DB::table('jobs')->insert([...$job, 'available_at' => time() - 7200, 'reserved_at' => time() - 5]);
+        $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en'])
+            ->expectsOutputToContain('[ OK ] Jobs that have waited in the queue longer than ten minutes: 1. A worker is on the queue now.')
+            ->assertSuccessful();
     }
 
     public function test_a_schedule_offset_is_reported_and_a_bad_one_fails(): void

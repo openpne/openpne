@@ -1163,6 +1163,24 @@ class SetupCommandTest extends TestCase
         $this->assertFileDoesNotExist($this->layout->mysqlOptionFile());
     }
 
+    public function test_an_env_naming_a_collation_the_server_lacks_is_said_as_a_refusal(): void
+    {
+        $settings = (array) config('database.connections.'.$this->connection);
+        if (! in_array($settings['driver'] ?? null, ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('Needs the MySQL or MariaDB test connection.');
+        }
+        $this->withEnv();
+        config([
+            'database.connections.setup_collation' => [...$settings, 'collation' => 'utf8mb4_no_such'],
+            'database.default' => 'setup_collation',
+        ]);
+
+        $this->runSetup()
+            ->expectsOutputToContain('The database does not answer: SQLSTATE[HY000]')
+            ->doesntExpectOutputToContain('Creating the tables')
+            ->assertFailed();
+    }
+
     public function test_the_mysql_option_file_is_its_own_step_for_an_env_written_by_hand(): void
     {
         $this->withEnv();

@@ -230,7 +230,16 @@ class SetupCommand extends Command
 
             return self::FAILURE;
         }
-        if ($server !== null && ($tables = self::tablesOfOthers(DB::connection($connection))) !== []) {
+        $tables = [];
+        if ($server !== null) {
+            try {
+                $tables = self::tablesOfOthers(DB::connection($connection));
+            } catch (Throwable $e) {
+                // The probe reads a server that refuses the connection's collation, which is said below.
+                $unanswered = $e;
+            }
+        }
+        if ($tables !== []) {
             $this->sayShared((string) DB::connection($connection)->getDatabaseName(), $tables);
 
             return self::FAILURE;
