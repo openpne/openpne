@@ -3,6 +3,7 @@
 namespace App\Features\GroupTalk;
 
 use App\Models\GroupMessage;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 
@@ -17,17 +18,19 @@ final class UnreadTalkScope
      * every message of the group for a correlated one (docs/internals/ordering.md, "Correlated reads").
      *
      * @param  EloquentBuilder<GroupMessage>  $messages
+     * @param  CarbonInterface|string  $at  a string is `talk_read_at` as stored: parsed, a time inside a
+     *                                      daylight-saving gap would come back an hour later
      * @return EloquentBuilder<GroupMessage>
      */
-    public static function since(EloquentBuilder $messages, GroupTalkCursor $boundary, int $viewerId): EloquentBuilder
+    public static function since(EloquentBuilder $messages, CarbonInterface|string $at, int $id, int $viewerId): EloquentBuilder
     {
         // Strictly after the cursor tuple: `created_at` alone cannot separate two messages written
-        // in one second.
+        // in one second. The leading bound adds no condition; it is the one an index range starts from.
         $messages
-            ->where('group_messages.created_at', '>=', $boundary->at)
+            ->where('group_messages.created_at', '>=', $at)
             ->where(fn (EloquentBuilder $after) => $after
-                ->where('group_messages.created_at', '>', $boundary->at)
-                ->orWhere('group_messages.id', '>', $boundary->id));
+                ->where('group_messages.created_at', '>', $at)
+                ->orWhere('group_messages.id', '>', $id));
 
         self::byOthers($messages, $viewerId);
 

@@ -2,72 +2,50 @@
 
 namespace App\Features\GroupTalk\Queries;
 
-use App\Features\GroupTalk\GroupTalkCursor;
 use App\Features\GroupTalk\UnreadTalkScope;
 use App\Models\GroupMessage;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
-/** One statement for all the given rooms, each counted from its own boundary. */
+/** One statement for all the given rooms, so a room never has more unread mentions than unread messages. */
 class UnreadTalkCounts
 {
     /**
-     * @param  array<int, GroupTalkCursor>  $boundaries  the viewer's read cursors, keyed by group id
-     * @return array<int, int> keyed by group id
+     * @param  array<int, array{at: string, id: int}>  $boundaries  the viewer's read cursors as stored, keyed by group id
+     * @return array<int, array{count: int, mentions: int|null}> keyed by group id; `mentions` is how many of the
+     *                                                           unread address the viewer, by a mention or a reply, or null when not asked
      */
-    public function __invoke(int $viewerId, array $boundaries): array
-    {
-        return $this->count($boundaries, fn (int $groupId, GroupTalkCursor $boundary): EloquentBuilder => $this->unread($viewerId, $groupId, $boundary));
-    }
-
-    /**
-     * How many of the unread address the viewer, by a mention or by a reply to them.
-     *
-     * @param  array<int, GroupTalkCursor>  $boundaries  the viewer's read cursors, keyed by group id
-     * @return array<int, int> keyed by group id
-     */
-    public function mentions(int $viewerId, array $boundaries): array
-    {
-        return $this->count($boundaries, fn (int $groupId, GroupTalkCursor $boundary): EloquentBuilder => $this->addressing(
-            $this->unread($viewerId, $groupId, $boundary),
-            $viewerId,
-        ));
-    }
-
-    /**
-     * @param  array<int, GroupTalkCursor>  $boundaries
-     * @param  callable(int, GroupTalkCursor): EloquentBuilder<GroupMessage>  $messages
-     * @return array<int, int>
-     */
-    private function count(array $boundaries, callable $messages): array
+    public function __invoke(int $viewerId, array $boundaries, bool $withMentions = false): array
     {
         if ($boundaries === []) {
             return [];
         }
 
         $query = DB::query();
-        foreach ($boundaries as $groupId => $boundary) {
-            $query->selectSub($messages($groupId, $boundary)->selectRaw('count(*)'), "room_{$groupId}");
+        foreach ($boundaries as $groupId => ['at' => $at, 'id' => $id]) {
+            $unread = fn (): EloquentBuilder => UnreadTalkScope::since(
+                GroupMessage::query()->selectRaw('count(*)')->where('group_messages.group_id', $groupId),
+                $at,
+                $id,
+                $viewerId,
+            );
+            $query->selectSub($unread(), "unread_{$groupId}");
+            if ($withMentions) {
+                $query->selectSub($this->addressing($unread(), $viewerId), "mentions_{$groupId}");
+            }
         }
         $row = (array) $query->first();
 
         $counts = [];
         foreach (array_keys($boundaries) as $groupId) {
-            $counts[$groupId] = (int) $row["room_{$groupId}"];
+            $counts[$groupId] = [
+                'count' => (int) $row["unread_{$groupId}"],
+                'mentions' => $withMentions ? (int) $row["mentions_{$groupId}"] : null,
+            ];
         }
 
         return $counts;
-    }
-
-    /** @return EloquentBuilder<GroupMessage> */
-    private function unread(int $viewerId, int $groupId, GroupTalkCursor $boundary): EloquentBuilder
-    {
-        return UnreadTalkScope::since(
-            GroupMessage::query()->where('group_messages.group_id', $groupId),
-            $boundary,
-            $viewerId,
-        );
     }
 
     /**

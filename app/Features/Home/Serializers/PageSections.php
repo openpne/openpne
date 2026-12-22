@@ -117,6 +117,7 @@ final class PageSections
     public static function people(Collection $people): array
     {
         return $people->map(function (Member $person): array {
+            // As in groups(): FilePolicy would otherwise read the row again to sign the avatar's URL.
             if ($person->avatar !== null) {
                 app(FileOwners::class)->note($person);
             }

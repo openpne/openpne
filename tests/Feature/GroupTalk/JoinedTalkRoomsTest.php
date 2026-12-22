@@ -195,7 +195,7 @@ class JoinedTalkRoomsTest extends TalkTestCase
         $this->assertNull(app(JoinedTalkRooms::class)($viewer)->items()[0]->unreadMentions);
     }
 
-    /** Absent from the SQL, not merely unread: the nav runs this query on every page. */
+    /** Absent from the SQL, not merely unread: the nav is read on every page. */
     public function test_the_nav_never_counts_mentions(): void
     {
         $group = $this->group();

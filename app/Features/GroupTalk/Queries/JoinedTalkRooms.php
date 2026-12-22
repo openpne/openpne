@@ -2,12 +2,10 @@
 
 namespace App\Features\GroupTalk\Queries;
 
-use App\Features\GroupTalk\GroupTalkCursor;
 use App\Features\GroupTalk\TalkRoom;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
-use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Support\Collection;
@@ -64,36 +62,24 @@ class JoinedTalkRooms
     }
 
     /**
-     * @param  Collection<int, Group>  $groups  rows of {@see ordered()}
-     * @return array<int, int> keyed by group id; a room with nothing unread may be absent
-     */
-    public function unread(Member $viewer, Collection $groups): array
-    {
-        return ($this->counts)((int) $viewer->getKey(), $this->boundaries($groups));
-    }
-
-    /**
-     * The read cursors of the rooms whose newest message lies after them; the others hold nothing
+     * Counts only the rooms whose newest message lies after the read cursor; the others hold nothing
      * unread, and on most page views that is every room.
      *
-     * @param  Collection<int, Group>  $groups
-     * @return array<int, GroupTalkCursor>
+     * @param  Collection<int, Group>  $groups  rows of {@see ordered()}
+     * @return array<int, array{count: int, mentions: int|null}> keyed by group id; a room with nothing unread may be absent
      */
-    private function boundaries(Collection $groups): array
+    public function unread(Member $viewer, Collection $groups, bool $withMentions = false): array
     {
         $boundaries = [];
         foreach ($groups as $group) {
-            $boundary = new GroupTalkCursor(CarbonImmutable::parse($group->talk_read_at), (int) $group->talk_read_message_id);
-            if ($group->latest_message_at === null) {
-                continue;
-            }
-            $latest = new GroupTalkCursor(CarbonImmutable::parse($group->latest_message_at), (int) $group->latest_message_id);
-            if ([$latest->at, $latest->id] > [$boundary->at, $boundary->id]) {
-                $boundaries[(int) $group->getKey()] = $boundary;
+            $at = (string) $group->talk_read_at;
+            $id = (int) $group->talk_read_message_id;
+            if ($group->latest_message_at !== null && [(string) $group->latest_message_at, (int) $group->latest_message_id] > [$at, $id]) {
+                $boundaries[(int) $group->getKey()] = ['at' => $at, 'id' => $id];
             }
         }
 
-        return $boundaries;
+        return ($this->counts)((int) $viewer->getKey(), $boundaries, $withMentions);
     }
 
     /**
@@ -102,10 +88,7 @@ class JoinedTalkRooms
      */
     private function rooms(Member $viewer, Collection $groups, bool $withUnreadMentions): Collection
     {
-        $unread = $this->unread($viewer, $groups);
-        $mentions = $withUnreadMentions
-            ? $this->counts->mentions((int) $viewer->getKey(), $this->boundaries($groups))
-            : null;
+        $unread = $this->unread($viewer, $groups, $withUnreadMentions);
 
         // The ordering already named the exact rows, so the bodies are one lookup by primary key
         // rather than a "newest message" query per room.
@@ -116,10 +99,10 @@ class JoinedTalkRooms
 
         return $groups->map(fn (Group $group): TalkRoom => new TalkRoom(
             group: $group,
-            unread: $unread[$group->getKey()] ?? 0,
+            unread: $unread[$group->getKey()]['count'] ?? 0,
             muted: (bool) $group->is_talk_muted,
             latest: $messages->get($group->latest_message_id),
-            unreadMentions: $mentions === null ? null : ($mentions[$group->getKey()] ?? 0),
+            unreadMentions: $withUnreadMentions ? ($unread[$group->getKey()]['mentions'] ?? 0) : null,
         ));
     }
 }

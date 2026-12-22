@@ -37,7 +37,7 @@ class NavTalkRooms
                     'name' => $group->name,
                     // A sidebar row paints its image at 24px, so 48 is the whitelisted size that covers it at 2x.
                     'imageUrl' => $group->image?->thumbnailUrl(48, 48, square: true),
-                    'unread' => $unread[$group->getKey()] ?? 0,
+                    'unread' => $unread[$group->getKey()]['count'] ?? 0,
                     'muted' => (bool) $group->is_talk_muted,
                 ];
             })->values()->all(),

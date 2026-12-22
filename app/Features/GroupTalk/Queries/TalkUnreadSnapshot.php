@@ -2,7 +2,6 @@
 
 namespace App\Features\GroupTalk\Queries;
 
-use App\Features\GroupTalk\GroupTalkCursor;
 use App\Models\Group;
 use App\Models\Member;
 use Carbon\CarbonImmutable;
@@ -33,12 +32,12 @@ class TalkUnreadSnapshot
             return null;
         }
 
-        $boundary = new GroupTalkCursor(CarbonImmutable::parse($row->talk_read_at), (int) $row->talk_read_message_id);
+        $boundary = ['at' => (string) $row->talk_read_at, 'id' => (int) $row->talk_read_message_id];
 
         return [
-            'count' => ($this->counts)($viewerId, [$groupId => $boundary])[$groupId],
-            'at' => $boundary->at,
-            'id' => $boundary->id,
+            'count' => ($this->counts)($viewerId, [$groupId => $boundary])[$groupId]['count'],
+            'at' => CarbonImmutable::parse($boundary['at']),
+            'id' => $boundary['id'],
         ];
     }
 }

@@ -201,6 +201,29 @@ class UnreadTalkTest extends TalkTestCase
         $this->assertSame(0, $this->navCount($viewer));
     }
 
+    /** Migrated times are stored unconverted, so a cursor can name a time the site's zone skips. */
+    public function test_a_cursor_inside_a_daylight_saving_gap_counts_from_the_time_it_stores(): void
+    {
+        $zone = date_default_timezone_get();
+        config(['app.timezone' => 'America/New_York']);
+        date_default_timezone_set('America/New_York');
+
+        try {
+            $group = $this->group();
+            $viewer = $this->memberOf($group);
+            foreach (['02:10:00', '02:40:00', '03:05:00'] as $time) {
+                DB::table('group_messages')->where('id', GroupMessage::factory()->create(['group_id' => $group->getKey()])->getKey())
+                    ->update(['created_at' => "2026-03-08 {$time}"]);
+            }
+            DB::table('group_members')->where('member_id', $viewer->getKey())->update(['talk_read_at' => '2026-03-08 02:20:00', 'talk_read_message_id' => 0]);
+
+            $this->assertSame(2, $this->countsFor($viewer)[$group->getKey()]['count']);
+            $this->assertSame(1, $this->navCount($viewer));
+        } finally {
+            date_default_timezone_set($zone);
+        }
+    }
+
     public function test_each_room_is_counted_from_its_own_cursor(): void
     {
         $viewer = Member::factory()->create();
