@@ -32,6 +32,8 @@ class OperatorCssTest extends TestCase
             'text that begins as a url does' => ['a::after{content:"//"} b::after{content:"https://"} i::after{content:"Data: "}'],
             'attribute selector' => ['a[href^="https://"],a[href*= /**/ "//other.example/"]{color:red}'],
             'namespace' => ['@namespace svg url(http://www.w3.org/2000/svg); @namespace "http://www.w3.org/1999/xhtml"; a{b:c}'],
+            'full-width names' => ['body　a,.★,.×{font-family:ＭＳ　Ｐゴシック,serif}'],
+            'inline image' => ['a{background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 fill=%27%23fff%27/%3E")}'],
             'line continuation' => ["a{content:\"a\\\nb\"}"],
         ];
     }
@@ -64,6 +66,13 @@ class OperatorCssTest extends TestCase
             'nested stylesheet of another type' => ['@\\69mport /**/ url(data:application/octet-stream,@import%20url(//other.example/a));'],
             'after a namespace' => ['@namespace x{} a{background:url(//other.example/a)}'],
             'after a byte order mark' => ["\u{FEFF}url(x\"){} a{background:url(//other.example/a)} \""],
+            'unquoted capitals' => ['a{background:URL(//other.example/a)}'],
+            'at-keyword in a value' => ['a{--c:red;background:var(--c,@namespace) url(//other.example/a)}'],
+            'escaped at-keyword in a value' => ['a{--c:red;background:var(--c,@\\6e AMESPACE) image-set("//other.example/a" 1x)}'],
+            'at-keyword in a nested value' => ['@media all{a{--c:red;background:var(--c,@namespace x) url(//other.example/a)}}'],
+            'after an equals sign' => ['a{--c:red;background:var(--c,=url(//other.example/a))}'],
+            'data with a fragment' => ['a{filter:url("data:image/svg+xml,//other.example/a#f")}'],
+            'data with an escaped fragment' => ['a{filter:url(data:image/svg+xml,//other.example/a\\23 f)}'],
             'spaced type' => ['@import url("data: text/css,@import%20url(//other.example/a)");'],
             'after a name that only looks like a url' => ['@url(x ")" {} a{background:url(//other.example/a)} "'],
             'after a hash that only looks like a url' => ['#url(x ")" {} a{background:url(//other.example/a)} "'],
@@ -82,7 +91,7 @@ class OperatorCssTest extends TestCase
         $served = OperatorCss::served($css);
 
         $this->assertStringNotContainsString('other.example', $served);
-        $this->assertStringContainsString('about:invalid', $served);
+        $this->assertMatchesRegularExpression('/about:invalid|""|\'\'/', $served);
         $this->assertCount(1, OperatorCss::otherHosts($css));
         $this->assertSame($served, OperatorCss::served($served));
     }
@@ -99,9 +108,10 @@ class OperatorCssTest extends TestCase
         $this->assertSame(['//other.example/a'], OperatorCss::otherHosts('a{background:url(//other.example/a)}'));
     }
 
-    public function test_a_character_that_is_no_name_does_not_become_a_space(): void
+    public function test_an_emptied_text_prints_nothing(): void
     {
-        $this->assertSame('body?a{color:red}', OperatorCss::served("body\u{3000}a{color:red}"));
+        $this->assertSame('a::after{content:""}', OperatorCss::served('a::after{content:"https://other.example/a"}'));
+        $this->assertSame('a{background:url("about:invalid")}', OperatorCss::served('a{background:url("https://other.example/a")}'));
     }
 
     public function test_only_the_reference_changes(): void
