@@ -20,6 +20,7 @@ use App\Upgrade\SourceSchema;
 use App\Upgrade\StepRegistry;
 use App\Upgrade\Steps\DirectMessageMailSettingUpgrade;
 use App\Upgrade\Steps\FileUpgrade;
+use App\Upgrade\Steps\GadgetConfigUpgrade;
 use App\Upgrade\Steps\GadgetUpgrade;
 use App\Upgrade\Steps\GroupUpgrade;
 use App\Upgrade\Steps\MemberNotificationSettingUpgrade;
@@ -63,7 +64,10 @@ final class UpgradeRunner
     /** The `step_key` of the completion marker, written once on the first full success; not a step either. */
     public const RUN_KEY = 'upgrade_completed';
 
-    public const LEGACY_SPLIT_MESSAGE = 'the upgrade state was written before this version recorded the set of steps, and MemberNotificationSettingUpgrade, completed by an older build, copied the direct-message mail settings that this version copies in DirectMessageNewMailSettingUpgrade and DirectMessageNewOnlyFriendsMailSettingUpgrade, so it cannot be resumed — finish it with the build that started it, or re-run with --force-restart to start over from an empty target.';
+    /** Ends every refusal to resume. A site completed before the completion marker existed can be refused too, so it names who may restart. */
+    private const RESTART_ADVICE = 'finish it with the build that started it, or, on a site nobody uses yet, start over with --force-restart, which empties the OpenPNE 4 tables. If that run stops on `file` and `file_bin`, start again from a fresh database (docs/upgrading-from-openpne3.md, stages 1 and 2).';
+
+    public const LEGACY_SPLIT_MESSAGE = 'the upgrade state was written before this version recorded the set of steps, and MemberNotificationSettingUpgrade, completed by an older build, copied the direct-message mail settings that this version copies in DirectMessageNewMailSettingUpgrade and DirectMessageNewOnlyFriendsMailSettingUpgrade, so it cannot be resumed — '.self::RESTART_ADVICE;
 
     /** @param list<UpgradeStep>|null $steps */
     public function __construct(
@@ -198,6 +202,9 @@ final class UpgradeRunner
         $timelineReport = ! $source->hasErrors() && $this->hasStep(PluginFeatureUpgrade::class) && $this->hasStep(GadgetUpgrade::class) && $this->hasStep(TimelinePostUpgrade::class)
             ? (new TimelinePluginPreflight)->inspect($options->sourcePrefix, $options->sourceDatabase)
             : new PreflightReport([], []);
+        $phoneAreaReport = ! $source->hasErrors() && $this->hasStep(GadgetConfigUpgrade::class)
+            ? (new SmartphoneAreaPreflight)->inspect($options->sourcePrefix, $options->sourceDatabase)
+            : new PreflightReport([], []);
         $loginReport = ! $source->hasErrors()
             ? (new LoginPreflight)->inspect($this->steps(), $options->sourcePrefix, $options->sourceDatabase)
             : new PreflightReport([], []);
@@ -212,7 +219,7 @@ final class UpgradeRunner
 
         // Before the abort, not after: these are already known, and an operator preparing a cutover
         // should see everything the source needs fixed in one run rather than one abort at a time.
-        foreach (array_merge($mailReport->warnings, $activityReport->warnings, $niceReport->warnings, $uploadReport->warnings, $adminRequestReport->warnings, $timelineReport->warnings, $loginReport->warnings) as $warning) {
+        foreach (array_merge($mailReport->warnings, $activityReport->warnings, $niceReport->warnings, $uploadReport->warnings, $adminRequestReport->warnings, $timelineReport->warnings, $phoneAreaReport->warnings, $loginReport->warnings) as $warning) {
             $report->warning($warning);
         }
 
@@ -534,8 +541,7 @@ final class UpgradeRunner
             // adopting it would leave the renamed steps looking never-run.
             if (UpgradeState::query()->exists()) {
                 return new ResumeVerdict(ResumeVerdict::BLOCKED, 'the upgrade state has checkpoints but no naming-epoch marker, so it was '
-                    .'written under earlier step/table names and cannot be resumed — re-run with '
-                    .'--force-restart to start over from an empty target.');
+                    .'written under earlier step/table names and cannot be resumed — '.self::RESTART_ADVICE);
             }
 
             return new ResumeVerdict(ResumeVerdict::FRESH);
@@ -547,10 +553,10 @@ final class UpgradeRunner
         if ($found !== self::NAMING_EPOCH) {
             return new ResumeVerdict(ResumeVerdict::BLOCKED, sprintf(
                 'the upgrade state was written under naming epoch %s, but this version is epoch %d. '
-                .'Its checkpoints name steps and tables that have since been renamed, so it cannot be resumed — '
-                .'re-run with --force-restart to start over from an empty target.',
+                .'Its checkpoints name steps and tables that have since been renamed, so it cannot be resumed — %s',
                 var_export($found, true),
                 self::NAMING_EPOCH,
+                self::RESTART_ADVICE,
             ));
         }
 
@@ -577,14 +583,14 @@ final class UpgradeRunner
         if ($stored === null) {
             $why = $format === RunManifest::FORMAT ? 'its phases are not readable' : 'format '.var_export($format, true).' where this version reads '.RunManifest::FORMAT;
 
-            return new ResumeVerdict(ResumeVerdict::BLOCKED, "the upgrade state carries a run manifest this version cannot read ({$why}), so it cannot be resumed — re-run with --force-restart to start over from an empty target.");
+            return new ResumeVerdict(ResumeVerdict::BLOCKED, "the upgrade state carries a run manifest this version cannot read ({$why}), so it cannot be resumed — ".self::RESTART_ADVICE);
         }
 
         $difference = $this->manifest()->firstDifference($stored);
         if ($difference !== null) {
             return new ResumeVerdict(
                 ResumeVerdict::BLOCKED,
-                "the upgrade state was written under a different set of steps: {$difference}, so it cannot be resumed — re-run with --force-restart to start over from an empty target.",
+                "the upgrade state was written under a different set of steps: {$difference}, so it cannot be resumed — ".self::RESTART_ADVICE,
                 trim(explode(' ', $difference)[0], '`'),
             );
         }
@@ -692,7 +698,8 @@ final class UpgradeRunner
                 continue;
             }
 
-            if ($this->isCompleted($key)) {
+            // A restart's dry run still sees the checkpoints its reset would clear.
+            if (! $options->forceRestart && $this->isCompleted($key)) {
                 $report->skipped($key, 'already completed');
 
                 continue;

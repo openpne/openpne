@@ -140,6 +140,22 @@ class UpgradeRunnerSqlTest extends UpgradeSqlTestCase
         $this->assertDatabaseHas('openpne4_upgrade_state', ['step_key' => 'FriendshipUpgrade', 'status' => UpgradeState::STATUS_COMPLETED]);
     }
 
+    public function test_a_restarts_dry_run_plans_the_steps_it_would_run_again(): void
+    {
+        $this->seedGraph();
+        $runner = $this->runner($this->relationSteps());
+        $this->assertTrue($runner->run(new RunOptions));
+
+        $lines = [];
+        $this->assertTrue($runner->run(new RunOptions(dryRun: true, forceRestart: true), function (string $line) use (&$lines): void {
+            $lines[] = $line;
+        }));
+
+        $this->assertContains('PLAN FriendshipUpgrade:', $lines);
+        $this->assertStringNotContainsString('already completed', implode("\n", $lines));
+        $this->assertDatabaseCount('friendships', 2);
+    }
+
     public function test_a_not_runnable_step_is_skipped(): void
     {
         $this->seedGraph();

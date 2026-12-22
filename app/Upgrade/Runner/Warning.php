@@ -56,6 +56,7 @@ final class Warning
         AdminRequestPreflight::W_EARLIER_ADMIN => self::DROPPED,
         TimelinePluginPreflight::W_OFF_WITH_POSTS => self::REVIEW,
         TimelinePluginPreflight::W_PLUGIN_GADGET => self::DROPPED,
+        SmartphoneAreaPreflight::W_FREE_AREA => self::DROPPED,
         LoginPreflight::W_MEMBER_EMAIL => self::REVIEW,
         LoginPreflight::W_MEMBER_EMAIL_NON_ASCII => self::REVIEW,
         LoginPreflight::W_MEMBER_EMAIL_UNDELIVERABLE => self::REVIEW,

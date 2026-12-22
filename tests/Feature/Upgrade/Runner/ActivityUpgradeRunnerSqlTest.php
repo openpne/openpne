@@ -58,7 +58,7 @@ class ActivityUpgradeRunnerSqlTest extends UpgradeSqlTestCase
 
         $plan = $this->runUpgrade(new RunOptions(dryRun: true));
 
-        $this->assertContains("PLAN would point every migrated group membership's talk read cursor at the group's latest migrated message.", $plan);
+        $this->assertContains("PLAN would point every migrated group membership's talk read cursor at the group's latest migrated message, or at the time of the run where it has none.", $plan);
         $this->assertSame(0, DB::table('group_messages')->count() + DB::table('group_members')->count() + DB::table('timeline_posts')->count());
 
         $lines = $this->runUpgrade(new RunOptions);

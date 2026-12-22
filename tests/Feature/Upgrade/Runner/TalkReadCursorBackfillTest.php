@@ -45,7 +45,7 @@ class TalkReadCursorBackfillTest extends TestCase
         $this->assertStringContainsString('DONE talk_read_cursor_backfill: 2 memberships changed (', implode("\n", $this->out));
     }
 
-    public function test_a_same_second_tie_goes_to_the_higher_id_and_a_silent_group_keeps_the_default(): void
+    public function test_a_same_second_tie_goes_to_the_higher_id_and_a_silent_group_names_no_message(): void
     {
         [$talking, $silent] = Group::factory()->count(2)->create();
         $member = Member::factory()->create();
@@ -62,6 +62,22 @@ class TalkReadCursorBackfillTest extends TestCase
         $snapshot = TalkReadCursor::snapshot($talking->id);
         $this->assertSame(['talk_read_at' => '2015-05-06 07:08:09', 'talk_read_message_id' => 2], ['talk_read_at' => $snapshot['talk_read_at']->format('Y-m-d H:i:s'), 'talk_read_message_id' => $snapshot['talk_read_message_id']]);
         $this->assertDatabaseHas('group_members', ['group_id' => $silent->id, 'talk_read_message_id' => 0]);
+    }
+
+    public function test_a_silent_group_is_read_up_to_the_run_on_the_apps_clock(): void
+    {
+        $group = Group::factory()->create();
+        [$viewer, $author] = Member::factory()->count(2)->create();
+        $this->walkedMembership($group, $viewer);
+        // The column default is the database's clock, which here runs nine hours ahead of the app's.
+        DB::table('group_members')->update(['talk_read_at' => now()->addHours(9)]);
+
+        $this->freezeSecond();
+        $this->assertTrue($this->runPass());
+
+        $this->assertDatabaseHas('group_members', ['group_id' => $group->id, 'talk_read_at' => now()->format('Y-m-d H:i:s'), 'talk_read_message_id' => 0]);
+        GroupMessage::factory()->create(['group_id' => $group->id, 'member_id' => $author->id, 'created_at' => now()->addHour(), 'updated_at' => now()->addHour()]);
+        $this->assertSame(1, app(TalkUnreadSnapshot::class)($group, $viewer)['count']);
     }
 
     public function test_skips_unless_the_run_owns_both_tables_and_after_a_completed_checkpoint(): void

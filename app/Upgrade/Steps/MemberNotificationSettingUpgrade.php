@@ -12,9 +12,14 @@ use App\Upgrade\UpgradeStep;
  * Imports every kind's source key but the direct-message mail ones, an unwired kind included since
  * the upgrade is one-shot. '0' is the only opt-out (the source's fail-open default); the filter
  * keeps the latest row per (member_id, name), as member_config has no such unique.
+ * OpenPNE 3 kept a switch per address, and MemberUpgrade falls back to the mobile one: for a member
+ * with no PC address the friend-accepted mail follows the mobile switch alone (on when
+ * never saved, whatever the PC one says), the only stock mobile switch of a kind here.
  */
 class MemberNotificationSettingUpgrade extends UpgradeStep
 {
+    public const MOBILE_FRIEND_LINK_COMPLETE = 'is_send_mobile_friendLinkComplete_mail';
+
     protected string $source = 'member_config';
 
     protected string $target = 'member_notification_settings';
@@ -41,7 +46,12 @@ class MemberNotificationSettingUpgrade extends UpgradeStep
 
         // Latest row per (member_id, name): collapse any KV duplicates to the most recently
         // written one so the (member_id, kind, channel) unique target never sees two rows.
-        return "`name` IN ({$names})"
+        $config = SourceRef::table('member_config');
+        $noPcAddress = "COALESCE((SELECT `a`.`value` FROM {$config} `a` WHERE `a`.`member_id` = `member_config`.`member_id` AND `a`.`name` = 'pc_address' ORDER BY `a`.`id` DESC LIMIT 1), '') = ''";
+        $pcName = NotificationKind::FriendLinkComplete->op3ConfigName(NotificationChannel::Mail);
+
+        return "((`name` IN ({$names}) AND NOT (`name` = '{$pcName}' AND {$noPcAddress}))"
+            ." OR (`name` = '".self::MOBILE_FRIEND_LINK_COMPLETE."' AND {$noPcAddress}))"
             .' AND `id` = (SELECT MAX(`m2`.`id`) FROM '.SourceRef::table('member_config').' `m2`'
             .' WHERE `m2`.`member_id` = `member_config`.`member_id` AND `m2`.`name` = `member_config`.`name`)';
     }
@@ -71,6 +81,7 @@ class MemberNotificationSettingUpgrade extends UpgradeStep
             static fn (array $pair): string => sprintf("WHEN '%s' THEN '%s'", $pair[0]->op3ConfigName($pair[1]), $pair[0]->value),
             $this->pairs(),
         );
+        $whens[] = sprintf("WHEN '%s' THEN '%s'", self::MOBILE_FRIEND_LINK_COMPLETE, NotificationKind::FriendLinkComplete->value);
 
         return 'CASE `name` '.implode(' ', $whens).' END';
     }
@@ -82,6 +93,7 @@ class MemberNotificationSettingUpgrade extends UpgradeStep
             static fn (array $pair): string => sprintf("WHEN '%s' THEN '%s'", $pair[0]->op3ConfigName($pair[1]), $pair[1]->value),
             $this->pairs(),
         );
+        $whens[] = sprintf("WHEN '%s' THEN '%s'", self::MOBILE_FRIEND_LINK_COMPLETE, NotificationChannel::Mail->value);
 
         return 'CASE `name` '.implode(' ', $whens).' END';
     }

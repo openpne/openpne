@@ -101,7 +101,8 @@ class KnownConfigNamesTest extends TestCase
         }
 
         // A dropped is_send_ name (one OpenPNE 3 wrote but never read) is recognised but never a target,
-        // and the mail-template gate is read into the direct-message kinds rather than a kind of its own.
+        // and the mail-template gate is read into the direct-message kinds rather than a kind of its own, as the mobile
+        // friend-accepted switch is into the PC one's.
         $dropped = array_keys(array_filter(
             StepRegistry::memberConfigDispositions(),
             static fn (string $disposition): bool => str_starts_with($disposition, 'Dropped:'),
@@ -109,7 +110,7 @@ class KnownConfigNamesTest extends TestCase
         $sendKeys = array_filter(
             StepRegistry::knownMemberConfigNames(),
             static fn (string $name): bool => str_starts_with($name, 'is_send_') && ! in_array($name, $dropped, true)
-                && $name !== DirectMessageMailSettingUpgrade::TEMPLATE_GATE,
+                && ! in_array($name, [DirectMessageMailSettingUpgrade::TEMPLATE_GATE, MemberNotificationSettingUpgrade::MOBILE_FRIEND_LINK_COMPLETE], true),
         );
         $this->assertCount(
             count($importable) * count(NotificationChannel::cases()),
