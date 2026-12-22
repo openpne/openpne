@@ -223,6 +223,21 @@ class OperatorMarkdownAdminTest extends TestCase
         }
     }
 
+    public function test_a_gadget_opened_before_an_update_keeps_a_body_its_form_did_not_have(): void
+    {
+        config(['openpne.security.operator_raw_html' => true]);
+        $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'freeArea', 'sort_order' => 0]);
+        GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => 'value', 'value' => '<b>body</b>']);
+        $page = $this->asOpenedBeforeTheUpdate(Livewire::test(EditGadget::class, ['record' => $gadget->getKey()]), ['markdownStored']);
+
+        config(['openpne.security.operator_raw_html' => false]);
+        GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => 'value_markdown', 'value' => '**body**']);
+        $page->set('data.sort_order', 5)->call('save')->assertHasNoFormErrors();
+
+        $this->assertSame(5, $gadget->refresh()->sort_order);
+        $this->assertDatabaseHas('gadget_configs', ['gadget_id' => $gadget->id, 'name' => 'value_markdown', 'value' => '**body**']);
+    }
+
     /**
      * The page as an older release sent it, whose state lacks the properties added since.
      *
