@@ -31,6 +31,16 @@ final class OperatorCss
         .'|'.self::NAME.'++'
         .'|.)~su';
 
+    /**
+     * An SVG of comments and tags alone, no text, whose attributes hold nothing an address needs (":", "/", "\" or an
+     * entity), but for the namespaces. What does not match is emptied, so list what is safe here, never what is not.
+     */
+    private const PLAIN_SVG = '~\A\s*+(?:<\?xml(?:\s++(?:version|encoding|standalone)=(?:"(?:1\.0|utf-8|yes|no)"|\'(?:1\.0|utf-8|yes|no)\'))++\s*+\?>)?+'
+        .'(?:\s++|<!--(?:(?!--)[\s\x20-\x7E])*+-->|</?[a-z][\w.:-]*+(?:\s++(?:'
+        .'xmlns(?::\w++)?\s*+=\s*+(?:"http://www\.w3\.org/[\w/]*+"|\'http://www\.w3\.org/[\w/]*+\')'
+        .'|[a-z][\w.:-]*+\s*+=\s*+(?:"(?:(?!["<&:/\\\\])[\s\x20-\x7E])*+"|\'(?:(?![\'<&:/\\\\])[\s\x20-\x7E])*+\')'
+        .'))*+\s*+/?>)++\z~i';
+
     /** What an emptied reference becomes: an empty one would name the stylesheet itself. */
     private const NOWHERE = 'about:invalid';
 
@@ -173,26 +183,25 @@ final class OperatorCss
         if (preg_match('#^data:(?:image|font|application)/#i', $url) !== 1) {
             return false;
         }
-        if (! str_contains($url, '#') || preg_match('#^data:(?:font/|image/(?:png|gif|jpe?g|webp|avif)[;,]|application/(?:x-)?font)#i', $url) === 1) {
+        if (! str_contains($url, '#') || preg_match('#^data:(?![^,]*xml)(?:font/|image/(?:png|gif|jpe?g|webp|avif)[;,]|application/(?:x-)?font)#i', $url) === 1) {
             return true;
         }
 
         [$type, $body] = explode(',', $url, 2);
-        $body = rawurldecode($body);
+        $body = rawurldecode(explode('#', $body, 2)[0]);
         if (stripos($type, 'base64') !== false) {
-            $body = preg_match('/;base64$/iD', $type) === 1 ? (string) base64_decode(explode('#', $body, 2)[0]) : '';
+            $body = preg_match('/; *base64$/iD', $type) === 1 ? (string) base64_decode($body) : '';
         }
-        // The names of SVG and XLink are the only addresses it may hold, and nothing in it may be spelled another way.
-        $body = (string) preg_replace('#http://www\.w3\.org/[\w/]*#', '', $body);
 
-        return $body !== '' && preg_match('#[^\t\r\n\x20-\x7E]|[@\\\\&]|<[!?]|//|https?:#i', $body) !== 1;
+        return preg_match(self::PLAIN_SVG, $body) === 1;
     }
 
     private static function hostName(string $host): string
     {
         // An address in Japanese letters and its xn-- form are one host; "ß" and "ss" are two, as to a browser.
+        // Older ICU data still turns the capital "ẞ" into "ss".
         return preg_match('/[^\x00-\x7F]/', $host) === 1
-            ? (idn_to_ascii($host, IDNA_NONTRANSITIONAL_TO_ASCII) ?: $host)
+            ? (idn_to_ascii(str_replace('ẞ', 'ß', $host), IDNA_NONTRANSITIONAL_TO_ASCII) ?: $host)
             : strtolower($host);
     }
 }

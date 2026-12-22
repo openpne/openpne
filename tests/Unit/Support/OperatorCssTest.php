@@ -37,6 +37,10 @@ class OperatorCssTest extends TestCase
             'full-width name before a parenthesis' => ["a{b:x\u{3000}foo(1) あurl(1)} #\u{3000}url{b:c}"],
             'inline filter' => ['a{filter:url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\'><filter id=\'g\'><feColorMatrix type=\'saturate\' values=\'0\'/></filter></svg>#g")}'],
             'inline filter in base64' => ['a{filter:url(data:image/svg+xml;base64,'.base64_encode('<svg xmlns="http://www.w3.org/2000/svg"><filter id="g"/></svg>').'#g)}'],
+            'exported inline filter' => ['a{filter:url(DATA:image/svg+xml;charset=utf-8; BASE64,'.base64_encode("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- http://editor.example -->\n<svg version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\">\n\t<filter id=\"g\"><feGaussianBlur in=\"SourceGraphic\" stdDeviation=\"5\" /></filter>\n</svg>").'#g)}'],
+            'encoded inline filter' => ['a{filter:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cfilter%20id=%22g%22/%3E%3C/svg%3E#g")}'],
+            'inline font with a fragment' => ['@font-face{src:url(data:font/woff;base64,AAAA#iefix),url(data:application/x-font-woff;base64,AAAA#x),url(data:application/font-woff;base64,AAAA#x)}'],
+            'inline font of an application type' => ['@font-face{src:url(data:application/vnd.ms-fontobject;base64,AAAA)}'],
             'inline picture with a fragment' => ['a{background:url(data:image/png;base64,iVBORw0KGgo=#a)}'],
             'line continuation' => ["a{content:\"a\\\nb\"}"],
         ];
@@ -78,6 +82,7 @@ class OperatorCssTest extends TestCase
             'data with a fragment' => ['a{filter:url("data:image/svg+xml,//other.example/a#f")}'],
             'data in base64 with a fragment' => ['a{filter:url(data:image/svg+xml;base64,'.base64_encode('//other.example/a').'#f)}'],
             'data in an unknown form with a fragment' => ['a{filter:url(data:image/svg+xml;base64;charset=utf-8,'.base64_encode('<svg/>').'#other.example)}'],
+            'data of a font type that names xml' => ['a{filter:url("data:font/xml,//other.example/a#f")}'],
             'data with an entity and a fragment' => ['a{filter:url("data:image/svg+xml,<svg a=\'&#47;/other.example\'/>#f")}'],
             'data with an escaped fragment' => ['a{filter:url(data:image/svg+xml,//other.example/a\\23 f)}'],
             'spaced type' => ['@import url("data: text/css,@import%20url(//other.example/a)");'],
@@ -107,6 +112,30 @@ class OperatorCssTest extends TestCase
         $this->assertSame($served, OperatorCss::served($served));
     }
 
+    #[TestWith(["<rect fill='//other.example'/>"])]
+    #[TestWith(["<rect fill='x:y'/>"])]
+    #[TestWith(["<rect fill='http://www.w3.org/a'/>"])]
+    #[TestWith(["<rect fill='&#58;'/>"])]
+    #[TestWith(["<rect fill='\\5c 3a'/>"])]
+    #[TestWith(["<rect fill='あ'/>"])]
+    #[TestWith(['<rect fill=x/>'])]
+    #[TestWith(['<style>*{}</style>'])]
+    #[TestWith(["<?xml-stylesheet href='a'?>"])]
+    #[TestWith(["<!DOCTYPE svg [<!ENTITY a 'b'>]>"])]
+    #[TestWith(['<!-- あ -->'])]
+    #[TestWith(["<rect xmlns='http://www.w3.org.other.example/'/>"])]
+    #[TestWith(["<rect xmlns='http://wwwxw3.org/'/>"])]
+    public function test_an_inline_filter_that_holds_more_than_plain_shapes_is_emptied(string $markup): void
+    {
+        $svg = "<svg xmlns='http://www.w3.org/2000/svg'>%s<filter id='g'/></svg>";
+        $url = static fn (string $body, string $type): string => 'a{filter:url("data:'.$type.','.$body.'#g")}';
+
+        foreach (['image/svg+xml' => rawurlencode(...), 'image/svg+xml;base64' => base64_encode(...)] as $type => $encode) {
+            $this->assertSame([], OperatorCss::otherHosts($url($encode(sprintf($svg, "<rect fill='red'/>")), $type)));
+            $this->assertCount(1, OperatorCss::otherHosts($url($encode(sprintf($svg, $markup)), $type)));
+        }
+    }
+
     #[TestWith(['https://my_sns.example.test', 'https://my_sns.example.test/a.png'])]
     #[TestWith(['https://日本語.jp', 'https://xn--wgv71a119e.jp/a.png'])]
     #[TestWith(['https://xn--wgv71a119e.jp', '//日本語.jp/a.png'])]
@@ -120,6 +149,7 @@ class OperatorCssTest extends TestCase
     }
 
     #[TestWith(['https://fass.example.test', 'https://faß.example.test/a.png'])]
+    #[TestWith(['https://fass.example.test', 'https://faẞ.example.test/a.png'])]
     #[TestWith(['https://οδος.example.test', 'https://οδοσ.example.test/a.png'])]
     public function test_a_similar_address_is_another_host(string $site, string $url): void
     {
