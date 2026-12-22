@@ -117,6 +117,7 @@ class MemberNotificationSettingUpgradeSqlTest extends UpgradeSqlTestCase
     {
         $both = $this->activeMember()->getKey();
         $blankPc = $this->activeMember()->getKey();
+        // No mobile row: OpenPNE 3 mailed the phone whatever the PC switch said, so no row is written and the default stays on.
         $onlyPcSwitch = $this->activeMember()->getKey();
         foreach ([
             [$this->memberId, 'mobile_address', 'm@example.com'],
@@ -144,7 +145,6 @@ class MemberNotificationSettingUpgradeSqlTest extends UpgradeSqlTestCase
             [$this->memberId, 'friend_link_complete', 'mail', 0],
             [$both, 'friend_link_complete', 'mail', 1],
             [$blankPc, 'friend_link_complete', 'mail', 0],
-            [$onlyPcSwitch, 'friend_link_complete', 'mail', 0],
         ], $rows);
     }
 

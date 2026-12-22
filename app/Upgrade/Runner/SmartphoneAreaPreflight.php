@@ -61,6 +61,6 @@ final class SmartphoneAreaPreflight
         }
 
         return 'source has '.array_sum(array_map(count(...), $ids)).' free area(s) with content on the smartphone layout outside its home: '.implode('; ', $places)
-            .' — not copied. Phones get the Modern screens: keep a copy of the HTML before OpenPNE 3 goes, and put what is still needed in the login message or the HTML insertion settings.';
+            .' — not copied. Phones get the Modern screens: keep a copy of the HTML before OpenPNE 3 goes, and put what is still needed in the login message or the HTML insertion settings (docs/upgrading-from-openpne3.md, stage 6).';
     }
 }

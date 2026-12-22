@@ -14,9 +14,9 @@ use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
- * Runs the commands of docs/upgrading-from-openpne3.md, as printed and in the order printed, against
+ * Runs the console blocks of docs/upgrading-from-openpne3.md, as printed and in the order printed, against
  * a small site on the whole OpenPNE 3 schema: a renamed command or option, or a step that only works
- * alone, fails here instead of on the reader's server.
+ * alone, fails here instead of on the reader's server. OTHER_LAYOUT and commands in the prose are not run.
  */
 class UpgradeGuideCommandsTest extends TestCase
 {

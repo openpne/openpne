@@ -13,7 +13,8 @@ use App\Upgrade\UpgradeStep;
  * the upgrade is one-shot. '0' is the only opt-out (the source's fail-open default); the filter
  * keeps the latest row per (member_id, name), as member_config has no such unique.
  * OpenPNE 3 kept a switch per address, and MemberUpgrade falls back to the mobile one: for a member
- * with no PC address the friend-accepted mail follows the mobile switch, the only stock one of a kind here.
+ * with no PC address the friend-accepted mail follows the mobile switch alone (on when
+ * never saved, whatever the PC one says), the only stock mobile switch of a kind here.
  */
 class MemberNotificationSettingUpgrade extends UpgradeStep
 {
@@ -47,10 +48,9 @@ class MemberNotificationSettingUpgrade extends UpgradeStep
         // written one so the (member_id, kind, channel) unique target never sees two rows.
         $config = SourceRef::table('member_config');
         $noPcAddress = "COALESCE((SELECT `a`.`value` FROM {$config} `a` WHERE `a`.`member_id` = `member_config`.`member_id` AND `a`.`name` = 'pc_address' ORDER BY `a`.`id` DESC LIMIT 1), '') = ''";
-        $mobileRow = "EXISTS (SELECT 1 FROM {$config} `b` WHERE `b`.`member_id` = `member_config`.`member_id` AND `b`.`name` = '".self::MOBILE_FRIEND_LINK_COMPLETE."')";
         $pcName = NotificationKind::FriendLinkComplete->op3ConfigName(NotificationChannel::Mail);
 
-        return "((`name` IN ({$names}) AND NOT (`name` = '{$pcName}' AND {$noPcAddress} AND {$mobileRow}))"
+        return "((`name` IN ({$names}) AND NOT (`name` = '{$pcName}' AND {$noPcAddress}))"
             ." OR (`name` = '".self::MOBILE_FRIEND_LINK_COMPLETE."' AND {$noPcAddress}))"
             .' AND `id` = (SELECT MAX(`m2`.`id`) FROM '.SourceRef::table('member_config').' `m2`'
             .' WHERE `m2`.`member_id` = `member_config`.`member_id` AND `m2`.`name` = `member_config`.`name`)';
