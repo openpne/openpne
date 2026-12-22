@@ -10,6 +10,7 @@ use App\Filament\Support\ScreenLink;
 use App\Services\SnsSettingService;
 use App\Support\OperatorContent;
 use App\Support\OperatorContentConversion;
+use App\Support\OperatorCss;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
 use BackedEnum;
@@ -27,6 +28,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 
 /**
@@ -279,11 +281,26 @@ class DesignSettings extends Page
         ));
     }
 
+    private static function otherHostsNote(): ?string
+    {
+        if (OperatorContent::rawHtml()) {
+            return null;
+        }
+
+        $note = __('Images, fonts and @import load from this site only.');
+        $others = OperatorCss::otherHosts((string) app(SnsSettingService::class)->get(SnsSettingKey::CustomCss));
+
+        return $others === [] ? $note : $note.' '.__('Not loaded now: :urls', [
+            'urls' => implode(', ', array_map(static fn (string $url): string => Str::limit($url, 100), array_slice(array_unique($others), 0, 10))),
+        ]);
+    }
+
     private function field(SnsSettingKey $key): Textarea
     {
         return Textarea::make($key->value)
             ->label($key->label())
             ->rows($key === SnsSettingKey::CustomCss ? 12 : 4)
+            ->helperText($key === SnsSettingKey::CustomCss ? self::otherHostsNote(...) : null)
             // Bounded by bytes: the TEXT column holds 65535 bytes and a character max would let a
             // multi-byte value overflow it; the no-arg factory makes Filament pass the closure through
             // as a rule, not inject its arguments.

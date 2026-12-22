@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Services\SnsSettingService;
+use App\Support\OperatorCss;
 use App\Support\SnsSettingKey;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -18,7 +19,7 @@ class CustomizingCssController extends Controller
 {
     public function show(Request $request, SnsSettingService $settings): Response
     {
-        $css = (string) $settings->get(SnsSettingKey::CustomCss);
+        $css = OperatorCss::served((string) $settings->get(SnsSettingKey::CustomCss));
 
         $response = response($css, Response::HTTP_OK, [
             'Content-Type' => 'text/css; charset=UTF-8',

@@ -1,0 +1,158 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support;
+
+/**
+ * The custom CSS as the site serves it (docs/internals/security.md, "Administrator content"): outside raw-HTML mode
+ * a reference to another host is emptied, so the stylesheet has a member's browser contact no host but the site.
+ *
+ * It splits the text the way CSS Syntax Level 3 tokenizes it, so what a browser reads as a string or a URL is what is
+ * checked, escapes decoded. Every string is checked wherever it stands: `@import`, `image-set()` and a custom property
+ * handed to either take a URL as a plain string.
+ */
+final class OperatorCss
+{
+    private const ESCAPE = '\\\\(?:[0-9a-fA-F]{1,6}(?:\r\n|[ \t\r\n\f])?|[^\r\n\f0-9a-fA-F])';
+
+    /** CSS Syntax once took every non-ASCII character into a name and now only these, so served() writes the rest outside strings as `?`, which has no meaning to any. */
+    private const NAME = '(?:[-_a-zA-Z0-9\x00\x{B7}\x{C0}-\x{D6}\x{D8}-\x{F6}\x{F8}-\x{37D}\x{37F}-\x{1FFF}\x{200C}\x{200D}\x{203F}\x{2040}\x{2070}-\x{218F}\x{2C00}-\x{2FEF}\x{3001}-\x{D7FF}\x{F900}-\x{FDCF}\x{FDF0}-\x{FFFD}\x{10000}-\x{10FFFF}]|'.self::ESCAPE.')';
+
+    private const TOKEN = '~\G(?:'
+        .'/\*.*?(?:\*/|\z)'
+        .'|<!--'
+        .'|(?<string>"(?:[^"\\\\\r\n\f]|\\\\(?:\r\n|[\r\n\f]|\z)|'.self::ESCAPE.')*+"?|\'(?:[^\'\\\\\r\n\f]|\\\\(?:\r\n|[\r\n\f]|\z)|'.self::ESCAPE.')*+\'?)'
+        // `@url(` and `#url(` are a name and a parenthesis, not a URL.
+        .'|[@#]'.self::NAME.'++'
+        .'|(?<url>'.self::NAME.'++)\('
+        .'|'.self::NAME.'++'
+        .'|(?<other>[^\x00-\x7F])'
+        .'|.)~su';
+
+    /** What an emptied reference becomes: an empty one would name the stylesheet itself. */
+    private const NOWHERE = 'about:invalid';
+
+    public static function served(string $css): string
+    {
+        return OperatorContent::rawHtml() ? $css : self::withoutOtherHosts($css)[0];
+    }
+
+    /** @return list<string> the references served() empties, in order */
+    public static function otherHosts(string $css): array
+    {
+        return OperatorContent::rawHtml() ? [] : self::withoutOtherHosts($css)[1];
+    }
+
+    /** @return array{string, list<string>} */
+    private static function withoutOtherHosts(string $css): array
+    {
+        // Read as the browser will: it drops one byte order mark, and malformed bytes are read differently by each reader.
+        $css = Utf8::scrub($css);
+        $css = str_starts_with($css, "\u{FEFF}") ? substr($css, 3) : $css;
+
+        $out = '';
+        $found = [];
+        $offset = 0;
+        $length = strlen($css);
+        // The at-rule whose prelude is being read, and the last token that is not a space or a comment.
+        $rule = '';
+        $previous = '';
+
+        while ($offset < $length) {
+            if (preg_match(self::TOKEN, $css, $m, PREG_UNMATCHED_AS_NULL, $offset) !== 1) {
+                // Fail closed: what cannot be split is not served.
+                return ['', [...$found, mb_strcut($css, $offset, 100, 'UTF-8')]];
+            }
+            $token = $m[0];
+            $offset += strlen($token);
+            $value = null;
+
+            if (($m['string'] ?? null) !== null) {
+                $quote = $token[0];
+                $value = self::unescape(rtrim(substr($token, 1), $quote));
+                $emptied = $quote.self::NOWHERE.$quote;
+            } elseif (($m['other'] ?? null) !== null) {
+                $token = '?';
+            } elseif (($m['url'] ?? null) !== null && strtolower(self::unescape($m['url'])) === 'url'
+                && preg_match('~\G[ \t\r\n\f]*+(?!["\'])((?:'.self::ESCAPE.'|[^)])*+)\)?~su', $css, $url, 0, $offset) === 1) {
+                // An unquoted url( runs to the next unescaped ")", through quotes and comment marks alike.
+                $offset += strlen($url[0]);
+                $token .= $url[0];
+                $value = self::unescape($url[1]);
+                $emptied = 'url('.self::NOWHERE.')';
+            } elseif ($token[0] === '@') {
+                $rule = strtolower(self::unescape(substr($token, 1)));
+            } elseif (in_array($token, [';', '{', '}'], true)) {
+                $rule = '';
+            }
+
+            // Neither the name a @namespace gives nor the value an attribute selector compares (`[href="..."]`) is ever fetched.
+            if ($value !== null && $rule !== 'namespace' && $previous !== '=' && self::leavesTheSite($value, $rule === 'import')) {
+                $found[] = trim($value);
+                $token = $emptied;
+            }
+
+            if (trim($token) !== '' && ! str_starts_with($token, '/*')) {
+                $previous = $token;
+            }
+            $out .= $token;
+        }
+
+        return [$out, $found];
+    }
+
+    private static function unescape(string $text): string
+    {
+        return (string) preg_replace_callback(
+            '~\\\\(?:([0-9a-fA-F]{1,6})(?:\r\n|[ \t\r\n\f])?|(\r\n|[\r\n\f])|(.))~su',
+            static function (array $m): string {
+                if (($m[1] ?? '') !== '') {
+                    $code = (int) hexdec($m[1]);
+
+                    return $code === 0 || $code > 0x10FFFF || ($code >= 0xD800 && $code <= 0xDFFF) ? "\u{FFFD}" : mb_chr($code, 'UTF-8');
+                }
+
+                return $m[3] ?? '';
+            },
+            $text,
+        );
+    }
+
+    /**
+     * Read as a browser's URL parser does: outer controls and spaces and any tab or line break are dropped, and "\" is "/".
+     *
+     * @param  bool  $stylesheet  a `data:` one could hold references of its own, whatever type it names
+     */
+    private static function leavesTheSite(string $url, bool $stylesheet): bool
+    {
+        $url = str_replace(["\t", "\r", "\n"], '', $url);
+        $url = strtr((string) preg_replace('/^[\x00-\x20]+|[\x00-\x20]+$/D', '', $url), '\\', '/');
+
+        if (preg_match('#^data:#i', $url) === 1) {
+            // Without its comma it is no data: URL but text, as in `content: "Data: "`.
+            return str_contains($url, ',') && ($stylesheet || preg_match('#^data:(?:image|font|application)/#i', $url) !== 1);
+        }
+        // `content: "Note: ..."` is text: a scheme no stylesheet fetches from needs no emptying.
+        if (preg_match('#^(?:(?:https?|ftp|wss?|blob|filesystem):|(?=//))(?<rest>.*)$#isu', $url, $m) !== 1) {
+            return false;
+        }
+        // A bare "//" or "https://", as an external-link mark or selector has it, names no host to ask.
+        if (trim($m['rest'], '/') === '') {
+            return false;
+        }
+        if (preg_match('#^(?:https?:)?//(?<host>\[[0-9a-f:.]+\]|[^/?\#:@%\[\]]+)(?::\d*)?(?:[/?\#]|$)#iuD', $url, $m) !== 1) {
+            return true;
+        }
+
+        return self::hostName($m['host']) !== self::hostName((string) parse_url((string) config('app.url'), PHP_URL_HOST));
+    }
+
+    private static function hostName(string $host): string
+    {
+        $host = mb_strtolower($host, 'UTF-8');
+
+        // An address in Japanese letters and its xn-- form are one host.
+        return preg_match('/[^\x00-\x7F]/', $host) === 1 ? (idn_to_ascii($host) ?: $host) : $host;
+    }
+}

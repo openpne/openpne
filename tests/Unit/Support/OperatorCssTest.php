@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Support;
+
+use App\Support\OperatorCss;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\TestCase;
+
+class OperatorCssTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['app.url' => 'https://sns.example.test/base']);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function kept(): array
+    {
+        return [
+            'relative' => ['@charset "UTF-8"; @import "a.css"; a{background:url(../img/a.png) no-repeat}'],
+            'site path' => ['a{background:url("/files/a.png"),url( /b.png )}'],
+            'own host' => ['a{background:url(https://sns.example.test:8443/a.png)} b{background:url(//SNS.example.test/a.png)}'],
+            'data image' => ['a{background:url(data:image/svg+xml;base64,AAAA)}'],
+            'text' => ['a::after{content:"注: ※ © “see” //";quotes:"\\201C" "\\201D"} /* https://other.example */ .日本語{color:red}'],
+            'old hacks' => ["a{*zoom:1;_height:1px;filter:progid:DXImageTransform.Microsoft.gradient(startColorstr='#80000000',endColorstr='#80000000');width:expression(1)}"],
+            'unterminated' => ['a{background:url(a.png'],
+            'text that begins as a url does' => ['a::after{content:"//"} b::after{content:"https://"} i::after{content:"Data: "}'],
+            'attribute selector' => ['a[href^="https://"],a[href*= /**/ "//other.example/"]{color:red}'],
+            'namespace' => ['@namespace svg url(http://www.w3.org/2000/svg); @namespace "http://www.w3.org/1999/xhtml"; a{b:c}'],
+            'line continuation' => ["a{content:\"a\\\nb\"}"],
+        ];
+    }
+
+    #[DataProvider('kept')]
+    public function test_what_stays_on_the_site_is_served_as_written(string $css): void
+    {
+        $this->assertSame($css, OperatorCss::served($css));
+        $this->assertSame([], OperatorCss::otherHosts($css));
+    }
+
+    /** @return array<string, array{string}> */
+    public static function emptied(): array
+    {
+        return [
+            'url' => ['a{background:url(https://other.example/a)}'],
+            'quoted url' => ["a{background:URL( 'http://other.example/a' )}"],
+            'scheme-relative' => ['a{background:url(//other.example/a)}'],
+            'backslashes' => ['a{background:url("\\\\\\\\other.example/a")}'],
+            'import string' => ['@import "https://other.example/a.css";'],
+            'image-set string' => ['a{background:image-set("https://other.example/a" 1x)}'],
+            'custom property' => ['a{--x:"https://other.example/a";background:image-set(var(--x) 1x)}'],
+            'escaped name' => ['a{background:\\75 r\\6c(https://other.example/a)}'],
+            'escaped url' => ['a{background:url(\\68ttps://other.example/a)}'],
+            'line break in the url' => ['a{background:url("/\\a/other.example/a")}'],
+            'leading control' => ['a{background:url("\\1 https://other.example/a")}'],
+            'user info' => ['a{background:url(https://sns.example.test@other.example/a)}'],
+            'no slashes' => ['a{background:url(https:other.example/a)}'],
+            'nested stylesheet' => ['@import url("data:text/css,@import%20url(//other.example/a)");'],
+            'nested stylesheet of another type' => ['@\\69mport /**/ url(data:application/octet-stream,@import%20url(//other.example/a));'],
+            'after a namespace' => ['@namespace x{} a{background:url(//other.example/a)}'],
+            'after a byte order mark' => ["\u{FEFF}url(x\"){} a{background:url(//other.example/a)} \""],
+            'spaced type' => ['@import url("data: text/css,@import%20url(//other.example/a)");'],
+            'after a name that only looks like a url' => ['@url(x ")" {} a{background:url(//other.example/a)} "'],
+            'after a hash that only looks like a url' => ['#url(x ")" {} a{background:url(//other.example/a)} "'],
+            'after a comment mark in a url' => ['a{b:url(/*);background:url(//other.example/a)} /**/'],
+            'after an html comment mark' => ['a{b:<!--url(x");background:url(//other.example/a)} "'],
+            'after a broken string' => ["a{b:\"x\n;background:url(//other.example/a)} \""],
+            'after a character names no longer take' => ["a{b:\u{A1}url(x\");background:url(//other.example/a)} \""],
+            'behind a byte order mark' => ["\u{FEFF}@import '//other.example/a';"],
+            'unterminated' => ['a{background:url(//other.example/a'],
+        ];
+    }
+
+    #[DataProvider('emptied')]
+    public function test_a_reference_to_another_host_is_emptied(string $css): void
+    {
+        $served = OperatorCss::served($css);
+
+        $this->assertStringNotContainsString('other.example', $served);
+        $this->assertStringContainsString('about:invalid', $served);
+        $this->assertCount(1, OperatorCss::otherHosts($css));
+        $this->assertSame($served, OperatorCss::served($served));
+    }
+
+    #[TestWith(['https://my_sns.example.test', 'https://my_sns.example.test/a.png'])]
+    #[TestWith(['https://日本語.jp', 'https://xn--wgv71a119e.jp/a.png'])]
+    #[TestWith(['https://xn--wgv71a119e.jp', '//日本語.jp/a.png'])]
+    #[TestWith(['http://[::1]:8000', 'http://[::1]:8000/a.png'])]
+    public function test_the_site_is_known_by_every_form_of_its_address(string $site, string $url): void
+    {
+        config(['app.url' => $site]);
+
+        $this->assertSame([], OperatorCss::otherHosts("a{background:url({$url})}"));
+        $this->assertSame(['//other.example/a'], OperatorCss::otherHosts('a{background:url(//other.example/a)}'));
+    }
+
+    public function test_a_character_that_is_no_name_does_not_become_a_space(): void
+    {
+        $this->assertSame('body?a{color:red}', OperatorCss::served("body\u{3000}a{color:red}"));
+    }
+
+    public function test_only_the_reference_changes(): void
+    {
+        $this->assertSame(
+            '@import "about:invalid"; a{background:url(about:invalid) no-repeat;color:red}',
+            OperatorCss::served('@import "//other.example/a"; a{background:url(//other.example/a) no-repeat;color:red}'),
+        );
+    }
+
+    public function test_raw_html_mode_serves_the_css_as_stored(): void
+    {
+        config(['openpne.security.operator_raw_html' => true]);
+        $css = '@import "https://other.example/a.css";';
+
+        $this->assertSame($css, OperatorCss::served($css));
+        $this->assertSame([], OperatorCss::otherHosts($css));
+    }
+
+    public function test_the_largest_stylesheet_is_split(): void
+    {
+        foreach (['a{b:c}', '\\', '"', 'url(', '/*', "'\\\n", 'あ'] as $piece) {
+            $css = str_repeat($piece, intdiv(65535, strlen($piece)));
+            $this->assertNotSame('', OperatorCss::served($css), $piece);
+        }
+    }
+}

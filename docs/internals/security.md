@@ -662,9 +662,15 @@ inserts too), then turning it back on to correct it from there.
 
 The Modern home notice is Markdown in both modes and never passes through `OperatorContent`.
 
-What Markdown mode leaves open: custom CSS, which can restyle the page or load from another host; an
-image from another host, which tells that host when a page was viewed; and a link whose text
-misdescribes its target.
+Custom CSS is stored as written in both modes. In Markdown mode
+[`OperatorCss`](../../app/Support/OperatorCss.php) empties every reference to another host as the
+stylesheet is served, so it has a member's browser contact no host but the site. No outside service
+is excepted: raw mode is the one way to lift the limit. `data:` images and fonts still load, and the
+admin page lists what does not. A theme's files are the host's and are not checked.
+
+What Markdown mode leaves open: custom CSS, which can restyle any Classic page and so hide its text or
+make a button look like another; an image from another host, which tells that host when a page was
+viewed; and a link whose text misdescribes its target.
 
 ## Vulnerability reporting
 
