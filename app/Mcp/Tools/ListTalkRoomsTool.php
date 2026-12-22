@@ -22,9 +22,12 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[IsReadOnly]
 class ListTalkRoomsTool extends TalkTool
 {
+    /** No list is this long; past it the offset would overflow. */
+    private const MAX_PAGE = 1_000_000;
+
     public function handle(Request $request, JoinedTalkRooms $rooms): ResponseFactory
     {
-        $validated = $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
+        $validated = $request->validate(['page' => ['sometimes', 'integer', 'min:1', 'max:'.self::MAX_PAGE]]);
 
         // There is no URL here, so the query's own page resolver would answer page one every time.
         $page = $rooms(
@@ -49,7 +52,7 @@ class ListTalkRoomsTool extends TalkTool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'page' => $schema->integer()->min(1)->default(1)
+            'page' => $schema->integer()->min(1)->max(self::MAX_PAGE)->default(1)
                 ->description('Which page of rooms to return, '.JoinedTalkRooms::PER_PAGE.' to a page.'),
         ];
     }

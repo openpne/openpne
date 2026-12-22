@@ -60,6 +60,7 @@ use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Session\Middleware\StartSession as FrameworkStartSession;
 use Illuminate\Session\SessionManager;
 use Illuminate\Support\Facades\Auth;
@@ -83,6 +84,9 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 class AppServiceProvider extends ServiceProvider
 {
+    /** Far past any list's last page, and small enough that no page size overflows the offset. */
+    private const MAX_PAGE = 1_000_000_000;
+
     /**
      * Register any application services.
      */
@@ -244,6 +248,22 @@ class AppServiceProvider extends ServiceProvider
         Member::observe(MemberObserver::class);
 
         $this->configureRateLimiting();
+        $this->configurePagination();
+    }
+
+    /**
+     * The framework's resolver takes any page an integer can hold, and the offset computed from a large one
+     * overflows. A page out of range is read as a page that is not a number is: as the first.
+     */
+    private function configurePagination(): void
+    {
+        Paginator::currentPageResolver(function (string $pageName = 'page'): int {
+            $page = filter_var($this->app->make('request')->input($pageName), FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 1, 'max_range' => self::MAX_PAGE],
+            ]);
+
+            return $page === false ? 1 : $page;
+        });
     }
 
     /**

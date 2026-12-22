@@ -13,6 +13,7 @@ use App\Http\Middleware\NoStore;
 use App\Http\Middleware\PrefixSessionCookie;
 use App\Http\Middleware\PreventRequestForgery as AppPreventRequestForgery;
 use App\Http\Middleware\RemoveCookiesFromPublicFileResponses;
+use App\Http\Middleware\ScrubMalformedInput;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\TickHousekeeping;
@@ -73,6 +74,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
 
         $middleware->prepend(PrefixSessionCookie::class);
         $middleware->append(LoadAdminRealmInFull::class);
+        $middleware->append(ScrubMalformedInput::class);
 
         // Global: the daily tick needs the signed-in request whatever the route group.
         $middleware->append(TickHousekeeping::class);
