@@ -44,6 +44,18 @@ used under the Unicode Terms of Use
 trademark of Unicode, Inc. in the U.S. and other countries.
 
 -------------------------------------------------------------------------
+league/commonmark URL pattern
+-------------------------------------------------------------------------
+
+The URL pattern in app/Support/MarkdownUrlLinker.php is taken from
+league/commonmark 2.10.12 (src/Extension/Autolink/UrlAutolinkParser.php),
+Copyright (c) 2014-2022, Colin O'Dell, licensed under the BSD 3-Clause
+License, which adapted it from Symfony's UrlValidator, Copyright (c)
+2004-present Fabien Potencier, licensed under the MIT License. The full
+license texts are in vendor/league/commonmark/LICENSE and
+vendor/symfony/http-foundation/LICENSE.
+
+-------------------------------------------------------------------------
 Classic theme packages (public/opSkinThemePlugin/)
 -------------------------------------------------------------------------
 

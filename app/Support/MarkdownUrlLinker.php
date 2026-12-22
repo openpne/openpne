@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use League\CommonMark\Event\DocumentParsedEvent;
-use League\CommonMark\Extension\Autolink\UrlAutolinkParser;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Link;
 use League\CommonMark\Node\Block\AbstractBlock;
 use League\CommonMark\Node\Inline\DelimitedInterface;
@@ -21,10 +20,41 @@ final class MarkdownUrlLinker
     /** The ASCII characters a URL's path, query or fragment holds but `[` and `]`, where the pattern stops in a path. */
     private const URL_ASCII = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!$&\'()*+,;=:@/?#%';
 
+    /**
+     * UrlAutolinkParser::REGEX as of league/commonmark 2.10.12, itself adapted from Symfony's UrlValidator
+     * (NOTICE). Held here since a league release may split or loosen its private copy, which would move the
+     * links in bodies already saved; editor-extensions.ts mirrors it.
+     */
+    private const URL = '~
+        (
+            # Must start with a supported scheme + auth, or "www"
+            (?:
+                (?:https?|ftp)://                                                                                # protocol
+                (?:(?:(?:[\_\.\pL\pN-]++|%[0-9A-Fa-f]{2})++:)?((?:[\_\.\pL\pN-]++|%[0-9A-Fa-f]{2})++)@)? # basic auth
+            |www\.)
+            (?:
+                (?:
+                    (?:xn--[a-z0-9-]++\.)*+xn--[a-z0-9-]++            # a domain name using punycode
+                        |
+                    (?:[\pL\pN\pS\pM\-\_]++\.){1,127}[\pL\pN\pM]++    # a multi-level domain name; total length must be 253 bytes or less
+                        |
+                    [a-z0-9\-\_]++                                    # a single-level domain name
+                )\.?
+                    |                                                 # or
+                \d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}                    # an IP address
+                    |                                                 # or
+                \[
+                    (?:(?:(?:(?:(?:(?:(?:[0-9a-f]{1,4})):){6})(?:(?:(?:(?:(?:[0-9a-f]{1,4})):(?:(?:[0-9a-f]{1,4})))|(?:(?:(?:(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9]))\.){3}(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9])))))))|(?:(?:::(?:(?:(?:[0-9a-f]{1,4})):){5})(?:(?:(?:(?:(?:[0-9a-f]{1,4})):(?:(?:[0-9a-f]{1,4})))|(?:(?:(?:(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9]))\.){3}(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9])))))))|(?:(?:(?:(?:(?:[0-9a-f]{1,4})))?::(?:(?:(?:[0-9a-f]{1,4})):){4})(?:(?:(?:(?:(?:[0-9a-f]{1,4})):(?:(?:[0-9a-f]{1,4})))|(?:(?:(?:(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9]))\.){3}(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9])))))))|(?:(?:(?:(?:(?:(?:[0-9a-f]{1,4})):){0,1}(?:(?:[0-9a-f]{1,4})))?::(?:(?:(?:[0-9a-f]{1,4})):){3})(?:(?:(?:(?:(?:[0-9a-f]{1,4})):(?:(?:[0-9a-f]{1,4})))|(?:(?:(?:(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9]))\.){3}(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9])))))))|(?:(?:(?:(?:(?:(?:[0-9a-f]{1,4})):){0,2}(?:(?:[0-9a-f]{1,4})))?::(?:(?:(?:[0-9a-f]{1,4})):){2})(?:(?:(?:(?:(?:[0-9a-f]{1,4})):(?:(?:[0-9a-f]{1,4})))|(?:(?:(?:(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9]))\.){3}(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9])))))))|(?:(?:(?:(?:(?:(?:[0-9a-f]{1,4})):){0,3}(?:(?:[0-9a-f]{1,4})))?::(?:(?:[0-9a-f]{1,4})):)(?:(?:(?:(?:(?:[0-9a-f]{1,4})):(?:(?:[0-9a-f]{1,4})))|(?:(?:(?:(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9]))\.){3}(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9])))))))|(?:(?:(?:(?:(?:(?:[0-9a-f]{1,4})):){0,4}(?:(?:[0-9a-f]{1,4})))?::)(?:(?:(?:(?:(?:[0-9a-f]{1,4})):(?:(?:[0-9a-f]{1,4})))|(?:(?:(?:(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9]))\.){3}(?:(?:25[0-5]|(?:[1-9]|1[0-9]|2[0-4])?[0-9])))))))|(?:(?:(?:(?:(?:(?:[0-9a-f]{1,4})):){0,5}(?:(?:[0-9a-f]{1,4})))?::)(?:(?:[0-9a-f]{1,4})))|(?:(?:(?:(?:(?:(?:[0-9a-f]{1,4})):){0,6}(?:(?:[0-9a-f]{1,4})))?::))))
+                \]  # an IPv6 address
+            )
+            (?::[0-9]++)?                                                         # a port (optional)
+            (?:/ (?:[\pL\pN\-._\~!$&\'()*+,;=:@/]++|%[0-9A-Fa-f]{2})*+ )?+       # a path
+            (?:\? (?:[\pL\pN\-._\~!$&\'\[\]()*+,;=:@/?]++|%[0-9A-Fa-f]{2})*+ )?+ # a query (optional)
+            (?:\# (?:[\pL\pN\-._\~!$&\'()*+,;=:@/?]++|%[0-9A-Fa-f]{2})*+ )?+     # a fragment (optional)
+        )~ixuA';
+
     /** Stands in the visible text for a node a URL does not run through (code, image, HTML): parsing turns U+0000 into U+FFFD, so no text holds it, and no URL pattern does. */
     private const STOP = "\0";
-
-    private static ?string $urlRegex = null;
 
     private static ?string $asciiUrlRegex = null;
 
@@ -114,7 +144,7 @@ final class MarkdownUrlLinker
     }
 
     /**
-     * League's URL pattern over the visible text, then a URL is linked only when it lies inside one text
+     * The URL pattern over the visible text, then a URL is linked only when it lies inside one text
      * node outside a link: one that a node edge splits would otherwise link the part before the edge,
      * an address the member did not write (docs/internals/body-text.md, "Bare URLs").
      *
@@ -164,11 +194,11 @@ final class MarkdownUrlLinker
             $authorityStart = $at + strlen($prefix);
             // A URL is cut at its first non-ASCII character, so the pattern reads only up to it unless the cut falls in the authority.
             $pathCut = $stop < strlen($visible) && ord($visible[$stop]) >= 0x80 && $lastSeparator >= $authorityStart;
-            // One copy of the run serves every prefix in it, as league's anchored pattern looks at nothing before its offset.
+            // One copy of the run serves every prefix in it, as the anchored pattern looks at nothing before its offset.
             $result = $pathCut
                 ? preg_match(self::asciiUrlRegex(), $run, $match, 0, $at - $runStart)
-                : preg_match(self::urlRegex(), $visible, $match, 0, $at);
-            // As league does when PCRE gives up: later URLs in the block would hit the same limit.
+                : preg_match(self::URL, $visible, $match, 0, $at);
+            // When PCRE gives up, later URLs in the block would hit the same limit.
             if ($result === false) {
                 break;
             }
@@ -203,16 +233,15 @@ final class MarkdownUrlLinker
         return $spans;
     }
 
-    /** League's UrlAutolinkParser::REGEX, a private constant of a final class read by reflection (pinned by test). */
     public static function urlRegex(): string
     {
-        return self::$urlRegex ??= sprintf((string) (new \ReflectionClassConstant(UrlAutolinkParser::class, 'REGEX'))->getValue(), 'http|https|ftp');
+        return self::URL;
     }
 
-    /** urlRegex() without `u`, for an ASCII run alone, where it matches the same and PHP does not check the run's UTF-8 again at each offset. */
+    /** URL without `u`, for an ASCII run alone, where it matches the same and PHP does not check the run's UTF-8 again at each offset. */
     private static function asciiUrlRegex(): string
     {
-        return self::$asciiUrlRegex ??= (string) preg_replace('/u(?=[A-Za-z]*$)/', '', self::urlRegex());
+        return self::$asciiUrlRegex ??= (string) preg_replace('/u(?=[A-Za-z]*$)/', '', self::URL);
     }
 
     private static function authorityStart(string $url): int
@@ -247,7 +276,7 @@ final class MarkdownUrlLinker
             || ($authorityEnd < strlen($url) && preg_match('/:\d+$/D', substr($url, $cutAt, $authorityEnd - $cutAt)) === 1);
     }
 
-    /** UrlAutolinkParser::parse()'s trailing rules, in its order, once each (pinned by test against league). */
+    /** GFM's trailing rules in one pass: punctuation, then an entity, then unmatched closing parentheses. */
     private static function trimTrailing(string $url): string
     {
         $url = rtrim($url, '?!.,:*_~');
