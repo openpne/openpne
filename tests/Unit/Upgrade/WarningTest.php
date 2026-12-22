@@ -45,6 +45,7 @@ class WarningTest extends TestCase
             ['W-ADMIN-REQUEST-EARLIER-ADMIN', 'dropped'],
             ['W-MEMBER-EMAIL-WHITESPACE', 'review'],
             ['W-MEMBER-EMAIL-NON-ASCII', 'review'],
+            ['W-MEMBER-EMAIL-UNDELIVERABLE', 'review'],
             ['W-ADMIN-USER-NOT-COPIED', 'dropped'],
             ['W-MEMBER-NO-EMAIL', 'review'],
             ['W-ACTIVITY-TEMPLATE-KEPT-UNKNOWN', 'review'],
