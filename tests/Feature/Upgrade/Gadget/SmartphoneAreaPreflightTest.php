@@ -42,6 +42,7 @@ class SmartphoneAreaPreflightTest extends UpgradeSqlTestCase
         $this->seedGadget(3, 'contents', 'freeArea', ['<p>PC</p>']);
         $this->seedGadget(4, 'smartphoneCommunityContents', 'freeArea', ['<p>old</p>', ' ']);
         $this->seedGadget(5, 'smartphoneCommunityContents', 'freeArea', []);
+        $this->seedGadget(6, 'smartphoneLoginContents', 'freeArea', ["\r\n\t \n"]);
 
         $this->assertSame([], (new SmartphoneAreaPreflight)->inspect('', null)->warnings);
     }

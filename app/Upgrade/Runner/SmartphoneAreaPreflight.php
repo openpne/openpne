@@ -6,6 +6,7 @@ namespace App\Upgrade\Runner;
 
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\SourceRef;
+use App\Upgrade\TermValue;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -32,7 +33,7 @@ final class SmartphoneAreaPreflight
             'SELECT `g`.`id` AS `id`, `g`.`type` AS `type` FROM '.SourceRef::table('gadget').' AS `g`'
             ." WHERE `g`.`name` = 'freeArea' AND `g`.`type` IN (".implode(', ', array_fill(0, count(self::SCREENS), '?')).')'
             // The last row of a name, as HomeNoticeStamp reads the home's.
-            ." AND TRIM(COALESCE((SELECT `c`.`value` FROM {$config} AS `c` WHERE `c`.`gadget_id` = `g`.`id` AND `c`.`name` = 'value' ORDER BY `c`.`id` DESC LIMIT 1), '')) <> ''"
+            .' AND '.TermValue::carriedExpr("(SELECT `c`.`value` FROM {$config} AS `c` WHERE `c`.`gadget_id` = `g`.`id` AND `c`.`name` = 'value' ORDER BY `c`.`id` DESC LIMIT 1)")
             .' ORDER BY `g`.`id`',
             $sourcePrefix,
             $sourceDatabase,

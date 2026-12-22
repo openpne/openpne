@@ -119,6 +119,9 @@ class MemberNotificationSettingUpgradeSqlTest extends UpgradeSqlTestCase
         $blankPc = $this->activeMember()->getKey();
         // No mobile row: OpenPNE 3 mailed the phone whatever the PC switch said, so no row is written and the default stays on.
         $onlyPcSwitch = $this->activeMember()->getKey();
+        // OpenPNE 4 has no email for these until they set one; the choice they made has to be there then.
+        $noAddress = $this->activeMember()->getKey();
+        $blankMobile = $this->activeMember()->getKey();
         foreach ([
             [$this->memberId, 'mobile_address', 'm@example.com'],
             [$this->memberId, 'is_send_pc_friendLinkComplete_mail', '1'],
@@ -129,10 +132,16 @@ class MemberNotificationSettingUpgradeSqlTest extends UpgradeSqlTestCase
             [$both, 'is_send_mobile_friendLinkComplete_mail', '0'],
             [$blankPc, 'pc_address', 'old@example.com'],
             [$blankPc, 'pc_address', ''],
+            [$blankPc, 'mobile_address', 'b@example.com'],
             [$blankPc, 'is_send_mobile_friendLinkComplete_mail', '0'],
             [$onlyPcSwitch, 'mobile_address', 'n@example.com'],
             [$onlyPcSwitch, 'is_send_pc_friendLinkComplete_mail', '0'],
             [$onlyPcSwitch, 'is_send_mobile_birthday_mail', '0'],
+            [$noAddress, 'is_send_pc_friendLinkComplete_mail', '0'],
+            [$noAddress, 'is_send_mobile_friendLinkComplete_mail', '1'],
+            [$blankMobile, 'mobile_address', 'gone@example.com'],
+            [$blankMobile, 'mobile_address', ''],
+            [$blankMobile, 'is_send_pc_friendLinkComplete_mail', '0'],
         ] as $i => [$member, $name, $value]) {
             $this->seedConfig($i + 1, $member, $name, $value);
         }
@@ -145,6 +154,8 @@ class MemberNotificationSettingUpgradeSqlTest extends UpgradeSqlTestCase
             [$this->memberId, 'friend_link_complete', 'mail', 0],
             [$both, 'friend_link_complete', 'mail', 1],
             [$blankPc, 'friend_link_complete', 'mail', 0],
+            [$noAddress, 'friend_link_complete', 'mail', 0],
+            [$blankMobile, 'friend_link_complete', 'mail', 0],
         ], $rows);
     }
 
