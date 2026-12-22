@@ -1,0 +1,10 @@
+{{-- The 4xx statuses the framework has no page for (405, 413…), which would otherwise answer in Symfony's English. --}}
+@extends('errors.plain')
+
+@php($tooLarge = $exception->getStatusCode() === 413)
+
+@section('code', $exception->getStatusCode())
+@section('title', $tooLarge ? __('Too large to send') : __('This request could not be handled'))
+@section('message', $tooLarge
+    ? __('Go back to the previous page, shorten the text or reduce the attachments, then send it again.')
+    : __('Go back to the previous page and try again.'))

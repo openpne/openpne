@@ -52,10 +52,11 @@ export function OtpInput({ value, onChange, label, length = 6, autoFocus, id, ..
         write(e.clipboardData.getData('text'));
     };
 
+    const active = Math.min(value.length, length - 1);
+
     // The value is left-filled, so a click on a box past the first empty one is redirected back to it.
     const handleFocus = (index: number, input: HTMLInputElement) => {
         if (!programmaticFocus.current) {
-            const active = Math.min(value.length, length - 1);
             if (index > active) {
                 boxes.current[active]?.focus();
                 return;
@@ -77,6 +78,8 @@ export function OtpInput({ value, onChange, label, length = 6, autoFocus, id, ..
                     inputMode="numeric"
                     autoComplete={i === 0 ? 'one-time-code' : 'off'}
                     autoFocus={autoFocus && i === 0}
+                    // Out of the tab order, since focus there is sent back: Tab leaves an unfinished code.
+                    tabIndex={i > active ? -1 : undefined}
                     value={value[i] ?? ''}
                     onChange={(e) => handleChange(i, e.target.value)}
                     onKeyDown={(e) => handleKeyDown(i, e)}

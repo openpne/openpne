@@ -3,6 +3,17 @@ import { useSyncExternalStore } from 'react';
 
 export interface HttpFailure {
     status: number;
+    /** Where focus goes back to once the dialog closes. */
+    returnTo: HTMLElement | null;
+}
+
+/** What had focus when the last visit started: a submit button is disabled while it waits, which drops its focus. */
+let focusedAtStart: HTMLElement | null = null;
+
+function focused(): HTMLElement | null {
+    const active = document.activeElement;
+
+    return active instanceof HTMLElement && active !== document.body ? active : null;
 }
 
 let current: HttpFailure | null = null;
@@ -18,7 +29,8 @@ export function dismissHttpFailure(): void {
 }
 
 export function raiseHttpFailure(status: number): void {
-    current = { status };
+    // A second failure while the dialog is up finds focus inside the dialog.
+    current = { status, returnTo: current ? current.returnTo : (focused() ?? focusedAtStart) };
     emit();
 }
 
@@ -41,11 +53,24 @@ export function useHttpFailure(): HttpFailure | null {
  * error status is left to the router, which renders it.
  */
 export function installHttpExceptionHandling(): () => void {
-    return router.on('httpException', (event) => {
+    const offStart = router.on('start', () => {
+        focusedAtStart = focused();
+    });
+    // After the failure itself is raised, so only a failure outside a visit finds it empty.
+    const offFinish = router.on('finish', () => {
+        focusedAtStart = null;
+    });
+    const offException = router.on('httpException', (event) => {
         if (event.detail.response.headers['x-inertia']) {
             return;
         }
         event.preventDefault();
         raiseHttpFailure(event.detail.response.status);
     });
+
+    return () => {
+        offStart();
+        offFinish();
+        offException();
+    };
 }

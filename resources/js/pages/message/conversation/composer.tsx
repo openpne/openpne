@@ -129,9 +129,10 @@ export function ConversationComposer({ counterpartName, onSend }: { counterpartN
             setShrinking(false);
         } catch (failure) {
             const errors = failure instanceof SendFailed ? failure.errors : {};
+            const tooLarge = failure instanceof SendFailed && failure.status === 413;
             setFieldErrors(errors);
             // The attachments render their own message; anything else surfaces here.
-            setError(errors.body ?? (imageErrorIn(errors) === '' ? t('Could not send. Try again.') : null));
+            setError(errors.body ?? (imageErrorIn(errors) === '' ? t(tooLarge ? 'Too large to send. Shorten the text or reduce the attachments.' : 'Could not send. Try again.') : null));
         } finally {
             setSending(false);
         }

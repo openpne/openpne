@@ -30,6 +30,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\App;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Laravel\Passkeys\Exceptions\InvalidPasskeyException;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
@@ -151,8 +152,14 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $exceptions->map(CanonicalUnavailableException::class, fn (CanonicalUnavailableException $e) => new NotFoundHttpException('', $e));
         $exceptions->map(ImageProcessorUnavailableException::class, fn (ImageProcessorUnavailableException $e) => new HttpException(503, '', $e, ['Retry-After' => '30']));
 
-        // A render callback rather than errors/4xx.blade.php overrides, which would apply to every
-        // realm and surface.
+        // A 405 from the router or a body over PHP's limit comes before the session, so before SetLocale.
+        $exceptions->render(function (HttpExceptionInterface $e, Request $request): void {
+            if ($e->getStatusCode() < 500 && ! $request->hasSession()) {
+                App::setLocale(SetLocale::browserLocale($request));
+            }
+        });
+
+        // A render callback rather than a view per status, which would apply to every realm and surface.
         $exceptions->render(fn (HttpExceptionInterface $e, Request $request) => ClassicErrorPage::render($request, $e));
 
         // Rendered as the member's input (422) but still reported: the same class covers a corrupt

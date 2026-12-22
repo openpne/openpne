@@ -9,7 +9,7 @@ import type { AuthUser, FeatureKey } from '@/types';
 // useT reads the Inertia page for its term map, which a component test has no page to give it.
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
-const inertia = vi.hoisted(() => ({ page: {} as { component: string; url: string; props: Record<string, unknown> } }));
+const inertia = vi.hoisted(() => ({ page: {} as { component: string; url: string; props: Record<string, unknown> }, navigate: [] as (() => void)[] }));
 
 vi.mock('@inertiajs/react', () => ({
     usePage: () => inertia.page,
@@ -18,7 +18,17 @@ vi.mock('@inertiajs/react', () => ({
             {children}
         </a>
     ),
-    router: { visit: () => {}, post: () => {} },
+    router: {
+        visit: () => {},
+        post: () => {},
+        on: (_type: string, listener: () => void) => {
+            inertia.navigate.push(listener);
+
+            return () => {
+                inertia.navigate = inertia.navigate.filter((each) => each !== listener);
+            };
+        },
+    },
 }));
 
 afterEach(cleanup);
@@ -129,4 +139,15 @@ test('the menu and its close control show their words, so nothing floats over th
     expect(screen.queryByRole('tooltip')).toBeNull();
 
     vi.useRealTimers();
+});
+
+test('the browser going back closes the drawer, which the layout keeps mounted', () => {
+    arrive();
+    openDrawer();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+
+    act(() => inertia.navigate.forEach((listener) => listener()));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(inertia.navigate).toHaveLength(0);
 });

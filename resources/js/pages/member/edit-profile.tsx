@@ -98,7 +98,7 @@ export default function MemberEditProfile() {
                     <div className="divide-y divide-border">
                         <div className="pb-5">
                             <Field label={t('%nickname%')} htmlFor="member_name" required error={errors.name}>
-                                <Input id="member_name" type="text" maxLength={255} required value={data.name} onChange={(e) => setData('name', e.target.value)} />
+                                <Input id="member_name" type="text" autoComplete="nickname" maxLength={255} required value={data.name} onChange={(e) => setData('name', e.target.value)} />
                             </Field>
                         </div>
 

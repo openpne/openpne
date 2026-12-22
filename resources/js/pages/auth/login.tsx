@@ -1,6 +1,6 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import 'altcha';
+import '@/altcha';
 import { FlashMessage } from '@/components/flash-message';
 import { PasskeySignIn } from '@/components/passkey-sign-in';
 import { RichBody } from '@/components/rich-body';

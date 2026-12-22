@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { ConversationComposer } from './composer';
+import { SendFailed } from '@/lib/chat/use-chat-stream';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 
@@ -82,4 +83,18 @@ test('at the cap a drop on the bar is swallowed without a note, as the disabled 
     fireEvent.drop(form, { dataTransfer: filesDrag([picture('d.png')]) });
     expect(screen.getAllByLabelText(/Remove attachment/)).toHaveLength(3);
     expect(screen.queryByText(/You can attach up to/)).toBeNull();
+});
+
+test.each([
+    [413, 'Too large to send. Shorten the text or reduce the attachments.'],
+    [500, 'Could not send. Try again.'],
+])('a send refused with %i keeps the text and says what to do', async (status, note) => {
+    const form = mount(vi.fn(() => Promise.reject(new SendFailed({}, status))));
+    const field = screen.getByLabelText<HTMLTextAreaElement>('Message');
+
+    fireEvent.change(field, { target: { value: 'on my way' } });
+    fireEvent.submit(form);
+
+    expect((await screen.findByRole('alert')).textContent).toBe(note);
+    expect(field.value).toBe('on my way');
 });

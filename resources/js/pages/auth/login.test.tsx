@@ -6,7 +6,7 @@ import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
-vi.mock('altcha', () => ({}));
+vi.mock('@/altcha', () => ({}));
 vi.mock('@laravel/passkeys/react', () => ({
     usePasskeyVerify: () => ({ verify: vi.fn(), isLoading: false, error: null, errorInstance: null, isSupported: false }),
 }));

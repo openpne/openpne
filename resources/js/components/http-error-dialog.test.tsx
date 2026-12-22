@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { copyFor } from '@/components/http-error-dialog';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { copyFor, HttpErrorDialog } from '@/components/http-error-dialog';
+import { dismissHttpFailure, installHttpExceptionHandling, raiseHttpFailure } from '@/lib/http-exception';
+import { renderWithProviders } from '@/lib/test-render';
+
+vi.mock('laravel-react-i18n', () => ({ useLaravelReactI18n: () => ({ t: (key: string) => key }) }));
 
 describe('copyFor', () => {
     it('maps the statuses a member can meet to their own words and action', () => {
@@ -7,6 +12,7 @@ describe('copyFor', () => {
         expect(copyFor(401).action).toBe('sign-in');
         expect(copyFor(403)).toMatchObject({ title: 'You cannot do that', action: 'close' });
         expect(copyFor(404)).toMatchObject({ title: 'Not Found', action: 'close' });
+        expect(copyFor(413)).toMatchObject({ title: 'Too large to send', action: 'close' });
         expect(copyFor(429)).toMatchObject({ title: 'Too Many Requests', action: 'close' });
         expect(copyFor(503)).toMatchObject({ title: 'Under maintenance', action: 'reload' });
     });
@@ -15,5 +21,84 @@ describe('copyFor', () => {
         for (const status of [500, 502, 504, 418]) {
             expect(copyFor(status)).toMatchObject({ title: 'Something went wrong', action: 'reload' });
         }
+    });
+});
+
+describe('focus on closing', () => {
+    let off = () => {};
+
+    afterEach(() => {
+        off();
+        act(dismissHttpFailure);
+        cleanup();
+    });
+
+    const fail = () =>
+        act(() => {
+            document.dispatchEvent(new CustomEvent('inertia:httpException', { cancelable: true, detail: { response: { status: 413, data: '', headers: {} } } }));
+        });
+
+    it('goes back to the button that was pressed, which is disabled while the request waits', async () => {
+        off = installHttpExceptionHandling();
+        const page = (sending: boolean) => (
+            <>
+                <button disabled={sending}>Send</button>
+                <HttpErrorDialog />
+            </>
+        );
+        const { rerender } = renderWithProviders(page(false));
+        const send = screen.getByRole('button', { name: 'Send' });
+
+        send.focus();
+        document.dispatchEvent(new CustomEvent('inertia:start', { detail: { visit: {} } }));
+        rerender(page(true));
+        // The test DOM keeps focus on a button that becomes disabled; a browser drops it.
+        send.blur();
+        fail();
+        rerender(page(false));
+        expect(screen.getByRole('alertdialog')).toBeTruthy();
+        fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        await waitFor(() => expect(document.activeElement).toBe(send));
+    });
+
+    it('moves focus to nothing from a visit that already finished', async () => {
+        off = installHttpExceptionHandling();
+        renderWithProviders(
+            <>
+                <button>Save</button>
+                <HttpErrorDialog />
+            </>,
+        );
+        const save = screen.getByRole('button', { name: 'Save' });
+
+        save.focus();
+        document.dispatchEvent(new CustomEvent('inertia:start', { detail: { visit: {} } }));
+        document.dispatchEvent(new CustomEvent('inertia:finish', { detail: { visit: {} } }));
+        save.blur();
+        act(() => raiseHttpFailure(500));
+        fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+
+        expect(document.activeElement).not.toBe(save);
+    });
+
+    it('stays with the first opener when a second failure arrives over the open dialog', async () => {
+        off = installHttpExceptionHandling();
+        renderWithProviders(
+            <>
+                <input aria-label="Title" />
+                <HttpErrorDialog />
+            </>,
+        );
+        const title = screen.getByRole('textbox', { name: 'Title' });
+
+        title.focus();
+        fail();
+        fail();
+        fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+
+        await waitFor(() => expect(document.activeElement).toBe(title));
     });
 });

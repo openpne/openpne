@@ -42,6 +42,57 @@ class FrameworkErrorPageLanguageTest extends TestCase
             ->assertSee('<html lang="ja">', false);
     }
 
+    /** @return iterable<string, array{int, string}> */
+    public static function statusesWithoutAFrameworkPage(): iterable
+    {
+        yield '405' => [405, '処理できませんでした'];
+        yield '409' => [409, '処理できませんでした'];
+        yield '413' => [413, '大きすぎて送信できません'];
+    }
+
+    #[DataProvider('statusesWithoutAFrameworkPage')]
+    public function test_a_status_the_framework_has_no_page_for_speaks_the_site_language(int $status, string $title): void
+    {
+        config(['app.debug' => false]);
+        Route::middleware('web')->get("/__error_probe/{$status}", fn () => abort($status));
+
+        $this->get("/__error_probe/{$status}")
+            ->assertStatus($status)
+            ->assertSee('<html lang="ja">', false)
+            ->assertSee($title);
+    }
+
+    public function test_a_post_to_a_url_nothing_answers_keeps_its_allow_header(): void
+    {
+        config(['app.debug' => false]);
+
+        $this->post('/no-such-page')
+            ->assertStatus(405)
+            ->assertHeader('Allow')
+            ->assertSee('処理できませんでした');
+    }
+
+    public function test_an_error_before_the_session_follows_the_browsers_language(): void
+    {
+        config(['app.debug' => false]);
+        app()->setLocale('ja');
+
+        $this->withHeader('Accept-Language', 'en')->post('/no-such-page')
+            ->assertStatus(405)
+            ->assertSee('<html lang="en">', false)
+            ->assertSee('This request could not be handled');
+    }
+
+    public function test_a_body_over_the_php_limit_gets_the_page_ahead_of_the_session(): void
+    {
+        config(['app.debug' => false]);
+
+        $this->call('POST', '/login', server: ['HTTP_ACCEPT_LANGUAGE' => 'ja', 'CONTENT_LENGTH' => (string) (ini_parse_quantity((string) ini_get('post_max_size')) + 1)])
+            ->assertStatus(413)
+            ->assertSee('<html lang="ja">', false)
+            ->assertSee('大きすぎて送信できません');
+    }
+
     public function test_an_unmatched_url_for_a_guest_declares_the_site_language(): void
     {
         $this->get('/no-such-page')

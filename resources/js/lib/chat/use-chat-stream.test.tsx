@@ -333,7 +333,7 @@ test('a 422 surfaces the first message per field; any other refusal surfaces non
     act(() => {
         sent = result.current.send('x');
     });
-    const refused = expect(sent).rejects.toEqual(new SendFailed({}));
+    const refused = expect(sent).rejects.toEqual(new SendFailed({}, 500));
     await net.settle(1, answer(null, 500));
     await refused;
     expect(result.current.messages).toEqual([]);

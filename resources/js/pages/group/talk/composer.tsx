@@ -159,10 +159,11 @@ export function TalkComposer({
             setShrinking(false);
         } catch (failure) {
             const errors = failure instanceof SendFailed ? failure.errors : {};
+            const tooLarge = failure instanceof SendFailed && failure.status === 413;
             setFieldErrors(errors);
             // The attachments render their own message; anything else — a refused reply id included —
             // surfaces here, and the staging stays for the member to resend or take back.
-            setError(errors.body ?? errors.reply_to_message_id ?? (imageErrorIn(errors) === '' ? t('Could not send. Try again.') : null));
+            setError(errors.body ?? errors.reply_to_message_id ?? (imageErrorIn(errors) === '' ? t(tooLarge ? 'Too large to send. Shorten the text or reduce the attachments.' : 'Could not send. Try again.') : null));
         } finally {
             setSending(false);
         }

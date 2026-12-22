@@ -154,7 +154,7 @@ return [
     'timezone' => ':attributeには、有効なタイムゾーンを指定してください。',
     'ulid' => ':attributeは、有効なULIDである必要があります。',
     'unique' => '指定の:attributeは既に使用されています。',
-    'uploaded' => ':attributeのアップロードに失敗しました。',
+    'uploaded' => ':attributeのアップロードに失敗しました。ファイルが大きすぎる可能性があります。',
     'uppercase' => ':attributeは、大文字で入力してください。',
     'url' => ':attributeは、有効なURL形式で指定してください。',
     'uuid' => ':attributeは、有効なUUIDである必要があります。',

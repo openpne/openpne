@@ -35,6 +35,8 @@ class PublisherTranslationOverridesTest extends TestCase
             ['ja/validation.php', 'confirmed', ':attribute項目の入力と確認用の入力が一致しません。'],
             ['ja/validation.php', 'extensions', ':attributeには、次のいずれかの拡張子が必要です: :values'],
             ['ja/validation.php', 'list', ':attributeフィールドはリストでなければなりません。'],
+            ['ja/validation.php', 'uploaded', ':attributeのアップロードに失敗しました。ファイルが大きすぎる可能性があります。'],
+            ['en/validation.php', 'uploaded', 'The :attribute failed to upload. The file may be too large.'],
             ['ja/validation.php', 'missing', ':attributeを入力する必要はありません。'],
             ['ja/validation.php', 'missing_if', ':otherが:valueの場合、:attributeを入力する必要はありません。'],
             ['ja/validation.php', 'missing_unless', ':otherが:valueでない限り、:attributeを入力する必要はありません。'],

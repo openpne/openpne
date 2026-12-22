@@ -181,8 +181,8 @@ shipped `docker/` stack sizes them for the default only. `upload_max_filesize` m
 cap: above it PHP discards the file before validation runs, and the form reports a failed upload
 rather than the size. `post_max_size` bounds the whole request, and a compose form carries up to
 `PostImages::MAX_IMAGES` files plus its fields, so it must hold the cap times that count with room
-for the rest; over it the answer is a bare 413 from `ValidatePostSize`, the composed post lost with
-it. The proxy's body limit (nginx `client_max_body_size`, 1 MB unconfigured) sits in front of both
+for the rest; over it the answer is a 413 from `ValidatePostSize`: Modern keeps the form and says it is too large,
+Classic gets a page that sends the member back (`errors/4xx.blade.php`). The proxy's body limit (nginx `client_max_body_size`, 1 MB unconfigured) sits in front of both
 and fails the same way, out of the app's sight.
 
 ### Shrinking in the browser
