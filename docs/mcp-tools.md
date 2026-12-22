@@ -82,7 +82,7 @@ Your one-to-one direct-message conversations, the one written in most recently f
 
 ### Arguments
 
-- `page` (integer, optional, default `1`, at least 1): Which page of conversations to return, 20 to a page.
+- `page` (integer, optional, default `1`, at least 1, at most 1000000): Which page of conversations to return, 20 to a page.
 
 ### Answer
 
@@ -195,7 +195,7 @@ The group talk rooms you belong to, the one talked in most recently first, each 
 
 ### Arguments
 
-- `page` (integer, optional, default `1`, at least 1): Which page of rooms to return, 20 to a page.
+- `page` (integer, optional, default `1`, at least 1, at most 1000000): Which page of rooms to return, 20 to a page.
 
 ### Answer
 

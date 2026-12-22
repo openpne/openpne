@@ -55,6 +55,7 @@ class TalkRoomListToolTest extends TalkToolsTestCase
         OpenPneServer::tool(ListTalkRoomsTool::class, ['page' => 2])
             ->assertOk()
             ->assertStructuredContent(fn ($json) => $json->where('page', 2)->where('lastPage', 2)->count('rooms', 1)->etc());
+        OpenPneServer::tool(ListTalkRoomsTool::class, ['page' => PHP_INT_MAX])->assertHasErrors(['page']);
     }
 
     public function test_the_room_list_counts_an_answer_to_something_the_caller_said(): void

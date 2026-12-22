@@ -49,7 +49,8 @@ class FileUploader
             // A raster's type is its canonical's, the one thing inline delivery ever answers; the stored
             // bytes keep their own container, which for a HEIC upload is not this.
             'type' => $format !== null ? ImageSpec::mimeFor($format) : $type,
-            'original_filename' => $upload->getClientOriginalName(),
+            // An upload's name is not among the input ScrubMalformedInput reads.
+            'original_filename' => mb_scrub($upload->getClientOriginalName(), 'UTF-8'),
             'related_entity_type' => $relatedType,
             'related_entity_id' => $relatedId,
             // null = inherit visibility from the owner; an ownerless admin asset passes 'public' so

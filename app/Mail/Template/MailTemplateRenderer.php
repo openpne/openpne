@@ -95,8 +95,9 @@ class MailTemplateRenderer
 
     private function toSingleLine(string $text): string
     {
-        $text = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $text) ?? $text;
+        // Scrubbed first: on malformed UTF-8 a `/u` pattern matches nothing and would leave the line breaks in.
+        $text = (string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', mb_scrub($text, 'UTF-8'));
 
-        return trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
+        return trim((string) preg_replace('/\s+/u', ' ', $text));
     }
 }
