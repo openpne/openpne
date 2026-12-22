@@ -63,7 +63,7 @@ final class UrlRangeTextParser implements InlineParserInterface
         );
     }
 
-    /** League's URL pattern from $at, ended before the first `*`, `` ` ``, `~~`, `[` or `]` and without GFM's trailing punctuation. */
+    /** The URL pattern from $at, ended before the first `*`, `` ` ``, `~~`, `[` or `]` and without GFM's trailing punctuation. */
     private static function length(string $line, int $at): int
     {
         if (preg_match(self::regex(), $line, $match, 0, $at) !== 1) {
