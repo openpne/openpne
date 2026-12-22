@@ -10,7 +10,7 @@ use App\Features\Group\Actions\JoinGroup;
 use App\Features\Group\Data\GroupFormData;
 use App\Features\Group\JoinPolicy;
 use App\Features\GroupTalk\Queries\CountGroupsWithUnreadTalk;
-use App\Features\GroupTalk\Queries\UnreadTalkCounts;
+use App\Features\GroupTalk\Queries\TalkUnreadSnapshot;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Models\Group;
@@ -172,8 +172,6 @@ class TalkReadCursorSnapshotTest extends TalkTestCase
         app(JoinGroup::class)($member, $group);
 
         $this->setSnsSetting(SnsSettingKey::FeatureGroupTalkEnabled, true);
-        $this->assertSame([], array_filter(
-            array_column(app(UnreadTalkCounts::class)($member), 'count'),
-        ), 'messages written while away are read on rejoining');
+        $this->assertSame(0, app(TalkUnreadSnapshot::class)($group, $member)['count'], 'messages written while away are read on rejoining');
     }
 }

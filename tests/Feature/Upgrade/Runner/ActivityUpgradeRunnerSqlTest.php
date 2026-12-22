@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Upgrade\Runner;
 
-use App\Features\GroupTalk\Queries\UnreadTalkCounts;
+use App\Features\GroupTalk\Queries\TalkUnreadSnapshot;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\UpgradeState;
@@ -69,7 +69,7 @@ class ActivityUpgradeRunnerSqlTest extends UpgradeSqlTestCase
         $this->assertDatabaseHas('timeline_posts', ['id' => 3, 'body' => "hello \u{2600}\u{FE0F}"]);
         // The template row is the group's latest message and is dated after the run: without the
         // backfill the reader's default cursor would leave it unread.
-        $this->assertSame(0, app(UnreadTalkCounts::class)($reader)[5]['count']);
+        $this->assertSame(0, app(TalkUnreadSnapshot::class)(Group::findOrFail(5), $reader)['count']);
         $this->assertDatabaseHas('group_members', ['group_id' => 5, 'member_id' => $reader->id, 'talk_read_at' => $tomorrow, 'talk_read_message_id' => 1]);
 
         $this->assertStringContainsString("PASS talk_read_cursor: every membership is read up to its group's migrated talk", $this->verify());

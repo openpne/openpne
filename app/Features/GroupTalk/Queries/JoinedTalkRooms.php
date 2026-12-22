@@ -3,15 +3,12 @@
 namespace App\Features\GroupTalk\Queries;
 
 use App\Features\GroupTalk\TalkRoom;
-use App\Features\GroupTalk\UnreadTalkScope;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The order is decided in SQL before the page is cut: paging the groups first and then reading their
@@ -23,6 +20,8 @@ class JoinedTalkRooms
 {
     public const PER_PAGE = 20;
 
+    public function __construct(private readonly UnreadTalkCounts $counts) {}
+
     /**
      * A caller with no request behind it must name $page, since `paginate()` otherwise answers page
      * one every time.
@@ -31,37 +30,27 @@ class JoinedTalkRooms
      */
     public function __invoke(Member $viewer, int $perPage = self::PER_PAGE, ?int $page = null, bool $withUnreadMentions = false): LengthAwarePaginator
     {
-        $paginator = $this->ordered($viewer, $withUnreadMentions)->paginate($perPage, page: $page);
+        $paginator = $this->ordered($viewer)->paginate($perPage, page: $page);
 
-        return $paginator->setCollection($this->rooms($paginator->getCollection(), $withUnreadMentions));
+        return $paginator->setCollection($this->rooms($viewer, $paginator->getCollection(), $withUnreadMentions));
     }
 
     /**
-     * $withUnreadMentions buys a third correlated subselect, so it stays off for the reads that run
-     * on every page.
+     * No unread count rides along: MySQL evaluates a projection for every joined room before it cuts
+     * the page, so {@see unread()} counts the rooms that are kept.
      *
      * @return EloquentBuilder<Group>
      */
-    public function ordered(Member $viewer, bool $withUnreadMentions = false): EloquentBuilder
+    public function ordered(Member $viewer): EloquentBuilder
     {
-        $viewerId = (int) $viewer->getKey();
-
         return Group::query()
             ->join('group_members', 'group_members.group_id', '=', 'groups.id')
-            ->where('group_members.member_id', $viewerId)
-            ->select('groups.*', 'group_members.is_talk_muted')
+            ->where('group_members.member_id', $viewer->getKey())
+            ->select('groups.*', 'group_members.is_talk_muted', 'group_members.talk_read_at', 'group_members.talk_read_message_id')
             ->addSelect([
-                'latest_message_at' => $this->newest('created_at'),
-                'latest_message_id' => $this->newest('id'),
-                'unread_talk_count' => UnreadTalkScope::correlate(
-                    DB::table('group_messages')->selectRaw('count(*)'),
-                    'group_members',
-                    $viewerId,
-                ),
+                'latest_message_at' => NewestTalkMessage::of('groups.id', 'group_messages.created_at'),
+                'latest_message_id' => NewestTalkMessage::of('groups.id', 'group_messages.id'),
             ])
-            ->when($withUnreadMentions, fn (EloquentBuilder $query) => $query->addSelect([
-                'unread_mention_count' => $this->unreadMentions($viewerId),
-            ]))
             ->with('image')
             // A CASE rather than a reliance on where the engine collates NULL in a descending sort,
             // which is not a portable answer.
@@ -72,51 +61,35 @@ class JoinedTalkRooms
             ->orderByDesc('groups.id');
     }
 
-    private function newest(string $column): Builder
-    {
-        return DB::table('group_messages')
-            ->select($column)
-            ->whereColumn('group_messages.group_id', 'groups.id')
-            ->orderByDesc('group_messages.created_at')
-            ->orderByDesc('group_messages.id')
-            ->limit(1);
-    }
-
     /**
-     * A semi-join rather than a join, and one OR rather than two counts, so a message that both names
-     * the viewer and answers them is one unread message. On SQLite the mentions arm needs the composite
-     * `(member_id, group_message_id)` index, a `member_id`-only one scanning every mention of the viewer
-     * (docs/internals/ordering.md, "SQLite foreign-key indexes").
+     * Counts only the rooms whose newest message lies after the read cursor; the others hold nothing
+     * unread, and on most page views that is every room.
+     *
+     * @param  Collection<int, Group>  $groups  rows of {@see ordered()}
+     * @return array<int, array{count: int, mentions: int|null}> keyed by group id; a room with nothing unread may be absent
      */
-    private function unreadMentions(int $viewerId): Builder
+    public function unread(Member $viewer, Collection $groups, bool $withMentions = false): array
     {
-        return UnreadTalkScope::correlate(
-            DB::table('group_messages')
-                ->selectRaw('count(*)')
-                ->where(fn (Builder $addressed) => $addressed
-                    ->whereExists(fn (Builder $named) => $named
-                        ->from('group_message_mentions')
-                        ->whereColumn('group_message_mentions.group_message_id', 'group_messages.id')
-                        ->where('group_message_mentions.member_id', $viewerId))
-                    // The parent is matched on its group as well as its id: `in_reply_to_id` carries
-                    // no foreign key, so a row that is gone leaves the id behind and only a live
-                    // message of this room may answer for it.
-                    ->orWhereExists(fn (Builder $answered) => $answered
-                        ->from('group_messages as parents')
-                        ->whereColumn('parents.id', 'group_messages.in_reply_to_id')
-                        ->whereColumn('parents.group_id', 'group_messages.group_id')
-                        ->where('parents.member_id', $viewerId))),
-            'group_members',
-            $viewerId,
-        );
+        $boundaries = [];
+        foreach ($groups as $group) {
+            $at = (string) $group->talk_read_at;
+            $id = (int) $group->talk_read_message_id;
+            if ($group->latest_message_at !== null && [(string) $group->latest_message_at, (int) $group->latest_message_id] > [$at, $id]) {
+                $boundaries[(int) $group->getKey()] = ['at' => $at, 'id' => $id];
+            }
+        }
+
+        return ($this->counts)((int) $viewer->getKey(), $boundaries, $withMentions);
     }
 
     /**
      * @param  Collection<int, Group>  $groups
      * @return Collection<int, TalkRoom>
      */
-    private function rooms(Collection $groups, bool $withUnreadMentions = false): Collection
+    private function rooms(Member $viewer, Collection $groups, bool $withUnreadMentions): Collection
     {
+        $unread = $this->unread($viewer, $groups, $withUnreadMentions);
+
         // The ordering already named the exact rows, so the bodies are one lookup by primary key
         // rather than a "newest message" query per room.
         $ids = $groups->pluck('latest_message_id')->filter()->values()->all();
@@ -126,10 +99,10 @@ class JoinedTalkRooms
 
         return $groups->map(fn (Group $group): TalkRoom => new TalkRoom(
             group: $group,
-            unread: (int) $group->unread_talk_count,
+            unread: $unread[$group->getKey()]['count'] ?? 0,
             muted: (bool) $group->is_talk_muted,
             latest: $messages->get($group->latest_message_id),
-            unreadMentions: $withUnreadMentions ? (int) $group->unread_mention_count : null,
+            unreadMentions: $withUnreadMentions ? ($unread[$group->getKey()]['mentions'] ?? 0) : null,
         ));
     }
 }

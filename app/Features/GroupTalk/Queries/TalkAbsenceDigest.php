@@ -2,7 +2,6 @@
 
 namespace App\Features\GroupTalk\Queries;
 
-use App\Features\GroupTalk\GroupTalkCursor;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
 use App\Features\GroupTalk\UnreadTalkScope;
 use App\Models\Group;
@@ -43,7 +42,7 @@ class TalkAbsenceDigest
             return null;
         }
 
-        $sample = $this->sample($group, $viewer, new GroupTalkCursor($snapshot['at'], $snapshot['id']));
+        $sample = $this->sample($group, $viewer, $snapshot['at'], $snapshot['id']);
 
         return [
             'count' => $snapshot['count'],
@@ -59,7 +58,7 @@ class TalkAbsenceDigest
      *
      * @return Collection<int, GroupMessage>
      */
-    private function sample(Group $group, Member $viewer, GroupTalkCursor $boundary): Collection
+    private function sample(Group $group, Member $viewer, CarbonImmutable $at, int $id): Collection
     {
         return UnreadTalkScope::since(
             GroupMessage::query()
@@ -67,7 +66,8 @@ class TalkAbsenceDigest
                 // Pictures are deliberately not loaded here: a parent does not bound its attachment
                 // count, so they get their own capped read in `thumbnails()`.
                 ->with('author.avatar.file'),
-            $boundary,
+            $at,
+            $id,
             (int) $viewer->getKey(),
         )
             ->orderBy('created_at')

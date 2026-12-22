@@ -25,7 +25,7 @@ use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\Queries\RecentGroupEvents;
 use App\Features\GroupTalk\Queries\JoinedTalkRooms;
 use App\Features\GroupTalk\Queries\LatestGroupMessage;
-use App\Features\GroupTalk\Queries\UnreadTalkCounts;
+use App\Features\GroupTalk\Queries\TalkUnreadSnapshot;
 use App\Features\GroupTalk\Serializers\TalkRoomSerializer;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\Queries\RecentGroupTopics;
@@ -64,7 +64,7 @@ class GroupController extends Controller
 
     public function __construct(private readonly ListPendingMembers $pendingList) {}
 
-    public function show(Request $request, int $group, ShowGroup $query, RecentGroupTopics $recentTopics, RecentGroupEvents $recentEvents, LatestGroupMessage $latestMessage, UnreadTalkCounts $talkUnread, ConsumeNotificationRows $feedRows): View|InertiaResponse
+    public function show(Request $request, int $group, ShowGroup $query, RecentGroupTopics $recentTopics, RecentGroupEvents $recentEvents, LatestGroupMessage $latestMessage, TalkUnreadSnapshot $talkUnread, ConsumeNotificationRows $feedRows): View|InertiaResponse
     {
         $found = $query($group);
         abort_if($found === null, 404);
@@ -97,7 +97,7 @@ class GroupController extends Controller
         $talkPreview = $canViewTalk ? $latestMessage($found) : null;
         // A non-member reading an Everyone group has no membership row and so no cursor: zero,
         // rather than everything.
-        $talkUnreadCount = $canViewTalk ? ($talkUnread($viewer)[$found->getKey()]['count'] ?? 0) : 0;
+        $talkUnreadCount = $canViewTalk ? ($talkUnread($found, $viewer)['count'] ?? 0) : 0;
         // The group's own rows only: the room's talk row is the conversation's, and reading it is
         // what the talk read cursor does.
         $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::group((int) $found->getKey()));

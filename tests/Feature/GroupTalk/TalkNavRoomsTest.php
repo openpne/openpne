@@ -264,6 +264,10 @@ class TalkNavRoomsTest extends TalkTestCase
 
         $this->assertSame($small, $this->queryCount($many), 'the list grew a query per room');
         $this->assertSame(2, $small, 'rooms, then their images');
+
+        DB::table('group_members')->pluck('group_id')->each(fn (int $id) => GroupMessage::factory()->create(['group_id' => $id]));
+        $this->assertSame(3, $this->queryCount($one), 'the unread counts');
+        $this->assertSame(3, $this->queryCount($many), 'the unread counts cost a query per room');
     }
 
     /** A group with an image, so the eager load is one of the queries being counted. */

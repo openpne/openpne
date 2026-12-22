@@ -26,8 +26,13 @@ class UnreadMentionsPlanTest extends TalkTestCase
             ]);
         }
 
-        $query = app(JoinedTalkRooms::class)->ordered($viewer, true);
-        $plan = collect(DB::select('EXPLAIN QUERY PLAN '.$query->toSql(), $query->getBindings()))
+        DB::enableQueryLog();
+        $rooms = app(JoinedTalkRooms::class)($viewer, withUnreadMentions: true)->items();
+        $query = collect(DB::getQueryLog())->firstOrFail(fn (array $entry): bool => str_contains($entry['query'], 'group_message_mentions'));
+        DB::disableQueryLog();
+        $this->assertSame(3, $rooms[0]->unreadMentions);
+
+        $plan = collect(DB::select('EXPLAIN QUERY PLAN '.$query['query'], $query['bindings']))
             ->map(fn (object $row): string => implode(' ', array_map(strval(...), (array) $row)))
             ->implode("\n");
 

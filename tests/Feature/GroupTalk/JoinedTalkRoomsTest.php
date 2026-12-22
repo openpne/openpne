@@ -195,15 +195,12 @@ class JoinedTalkRoomsTest extends TalkTestCase
         $this->assertNull(app(JoinedTalkRooms::class)($viewer)->items()[0]->unreadMentions);
     }
 
-    /** Absent from the SQL, not merely unread: the nav runs this query on every page. */
-    public function test_the_mention_subselect_is_absent_unless_it_was_asked_for(): void
+    /** Absent from the SQL, not merely unread: the nav is read on every page. */
+    public function test_the_nav_never_counts_mentions(): void
     {
-        $viewer = Member::factory()->create();
-        $this->joined($viewer);
-
-        $rooms = app(JoinedTalkRooms::class);
-        $this->assertStringNotContainsString('group_message_mentions', $rooms->ordered($viewer)->toSql());
-        $this->assertStringContainsString('group_message_mentions', $rooms->ordered($viewer, true)->toSql());
+        $group = $this->group();
+        $viewer = $this->memberOf($group);
+        $this->names($this->said($group, $this->memberOf($group)), $viewer);
 
         $statements = [];
         DB::listen(function (QueryExecuted $query) use (&$statements): void {
@@ -318,6 +315,10 @@ class JoinedTalkRoomsTest extends TalkTestCase
 
         $this->assertSame($small, $this->queryCount($many), 'the page grew a query per room');
         $this->assertSame(5, $small, 'count, page, group images, message bodies, their authors');
+
+        DB::table('group_members')->update(['talk_read_at' => '2026-08-14 09:00:00']);
+        $this->assertSame(6, $this->queryCount($one), 'the unread counts');
+        $this->assertSame(6, $this->queryCount($many), 'the unread counts cost a query per room');
     }
 
     /** A group with an image, so the page's eager load is one of the queries being counted. */
