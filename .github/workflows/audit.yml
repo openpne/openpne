@@ -106,24 +106,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        # The fingerprint keeps a 4-hourly run from re-posting the same findings: the issue only gets a
-        # comment when they differ from the ones it reported last, whatever people wrote in between.
-        run: |
-          if [ ! -s issue-body.md ]; then
-            for issue in $(gh issue list --label dependency-audit --state open --json number --jq '.[].number'); do
-              gh issue close "$issue" --comment "Scheduled audit is clean again ([run]($RUN_URL))."
-            done
-            exit 0
-          fi
-          gh label create dependency-audit --description "Open advisories from the scheduled dependency audit" --color D93F0B --force
-          existing="$(gh issue list --label dependency-audit --state open --json number --jq '.[0].number // empty')"
-          if [ -z "$existing" ]; then
-            gh issue create --title "Dependency audit: open advisories on main" --label dependency-audit --body-file issue-body.md
-            exit 0
-          fi
-          reported="$(gh issue view "$existing" --json body,comments --jq '[.body, .comments[].body] | map(select(startswith("<!-- audit-fingerprint:"))) | last // ""' | head -n 1)"
-          if [ "$reported" = "$(head -n 1 issue-body.md)" ]; then
-            echo "Issue #$existing already reports these findings."
-          else
-            gh issue comment "$existing" --body-file issue-body.md
-          fi
+        run: .github/scripts/audit-issue.sh issue-body.md "$RUN_URL"

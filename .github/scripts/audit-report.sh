@@ -15,23 +15,25 @@ limit=${LIMIT:-60000}
 
 die() { printf '::error::%s\n' "$*" >&2; exit 1; }
 
-jq -e 'has("advisories") and has("abandoned")' "$composer" > /dev/null 2>&1 \
+jq -e 'has("advisories") and has("abandoned") and has("filter")' "$composer" > /dev/null 2>&1 \
   || die "composer audit did not return a report: $(head -c 300 "$composer")"
 jq -e 'has("vulnerabilities")' "$npm" > /dev/null 2>&1 \
   || die "npm audit did not return a report: $(head -c 300 "$npm")"
 
 # "<key><tab><line>" per finding. A title is somebody else's text: on one line and in a code span, it
 # cannot mention anyone or format the issue.
-# Composer writes an empty map as []; only a root npm advisory carries an object in `via`.
+# `filter` is Composer's lists of packages to refuse, malware first of all. Composer writes an empty map as []; only a root npm advisory carries an object in `via`.
 title='def title: "`" + (gsub("\\s+"; " ") | gsub("`"; "\u0027")) + "`"; '
 advisories=$(jq -r "$title"'.advisories | to_entries[] | .key as $pkg | .value[]
   | "composer \($pkg) \(.advisoryId)\t- `\($pkg)` (\(.severity // "" | if . == "" then "severity not given" else . end)) \(.title | title): \([.advisoryId, .cve, .link] | map(select(. != null and . != "")) | join(", "))"' "$composer" | sort -u)
+refused=$(jq -r '.filter | to_entries[] | .key as $pkg | .value[]
+  | "filter \($pkg) \(.id)\t- `\($pkg)` \(.constraint) is on the \(.listName) list: \(.id), \(.url)"' "$composer" | sort -u)
 abandoned=$(jq -r '.abandoned | to_entries[]
   | "abandoned \(.key)\t- `\(.key)`, suggested replacement: \(.value // "none")"' "$composer" | sort -u)
 packages=$(jq -r "$title"'.vulnerabilities | to_entries[] | .key as $pkg | .value.via[] | select(type == "object")
   | "npm \($pkg) \(.url)\t- `\($pkg)` (\(.severity)) \(.title | title): \(.url)"' "$npm" | sort -u)
 
-found=$(printf '%s\n%s\n%s\n' "$advisories" "$abandoned" "$packages" | grep . || true)
+found=$(printf '%s\n%s\n%s\n%s\n' "$refused" "$advisories" "$abandoned" "$packages" | grep . || true)
 [ -n "$found" ] || exit 0
 
 section() { # section <heading> <findings>
@@ -42,6 +44,7 @@ body=$(
   printf '<!-- audit-fingerprint:%s -->\n' "$(cut -f1 <<<"$found" | sha256sum | cut -c1-16)"
   printf 'The scheduled audit of every severity has findings ([run](%s)).\n\n' "$run"
   printf 'These do not block PRs — fix with a lock-only bump PR.\n'
+  section 'composer: packages on a list to refuse' "$refused"
   section 'composer: advisories' "$advisories"
   section 'composer: abandoned packages' "$abandoned"
   section 'npm: advisories' "$packages"

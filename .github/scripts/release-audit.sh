@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Refuses a release that ships a dependency with a known advisory, unless the advisory is named in
-# $ALLOWED (comma or space separated: PKSA-…, GHSA-…, and CVE-… where Composer reports one). Dev
-# dependencies are not shipped and not looked at.
+# Refuses a release that ships a dependency with a known advisory, or one on Composer's malware list,
+# unless it is named in $ALLOWED (comma or space separated: PKSA-…, GHSA-…, CVE-… where Composer
+# reports one, and PKFE-… for the list). Dev dependencies are not shipped and not looked at.
 #
 #   release-audit.sh                                audit the lock files of this checkout
 #   release-audit.sh judge <composer report> <npm report>   decide on reports saved as JSON
@@ -11,11 +11,12 @@ die() { printf '::error::%s\n' "$*" >&2; exit 1; }
 
 # "<package> <id>…" per advisory: every id it goes by, so that any one of them accepts it.
 composer_advisories() {
-  jq -e 'has("advisories")' "$1" > /dev/null 2>&1 \
+  jq -e 'has("advisories") and has("filter")' "$1" > /dev/null 2>&1 \
     || die "composer audit did not return a report (an audit that could not run accepts nothing): $(head -c 300 "$1")"
   jq -r '.advisories | to_entries[] | .key as $pkg | .value[]
     | [.advisoryId, .cve, ((.sources // [])[] | .remoteId), ((.link // "") | split("/") | last)]
     | map(select(type == "string" and test("^(PKSA|GHSA|CVE)-"))) | unique | [$pkg] + . | join(" ")' "$1"
+  jq -r '.filter | to_entries[] | .key as $pkg | .value[] | "\($pkg) \(.id)"' "$1"
 }
 
 # Only a root advisory carries an object in `via`; the rest name the package that brings it in.
