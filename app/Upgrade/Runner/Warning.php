@@ -56,6 +56,7 @@ final class Warning
         AdminRequestPreflight::W_EARLIER_ADMIN => self::DROPPED,
         LoginPreflight::W_MEMBER_EMAIL => self::REVIEW,
         LoginPreflight::W_MEMBER_EMAIL_NON_ASCII => self::REVIEW,
+        LoginPreflight::W_MEMBER_EMAIL_UNDELIVERABLE => self::REVIEW,
         LoginPreflight::W_ADMIN_USER_NOT_COPIED => self::DROPPED,
         LoginPreflight::W_MEMBER_NO_EMAIL => self::REVIEW,
         ActivityTemplateTransform::W_KEPT_UNKNOWN => self::REVIEW,

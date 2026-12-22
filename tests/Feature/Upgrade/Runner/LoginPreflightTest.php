@@ -10,6 +10,9 @@ use App\Upgrade\Runner\Warning;
 use App\Upgrade\SourceSchema;
 use App\Upgrade\Steps\MemberUpgrade;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Symfony\Component\Mime\Address;
+use Symfony\Component\Mime\Exception\RfcComplianceException;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
 
 class LoginPreflightTest extends UpgradeSqlTestCase
@@ -52,7 +55,28 @@ class LoginPreflightTest extends UpgradeSqlTestCase
         $this->assertEquals([
             new Warning(LoginPreflight::W_MEMBER_EMAIL, LoginPreflight::message(LoginPreflight::W_MEMBER_EMAIL, 2, [6, 7]), 2),
             new Warning(LoginPreflight::W_MEMBER_EMAIL_NON_ASCII, LoginPreflight::message(LoginPreflight::W_MEMBER_EMAIL_NON_ASCII, 5, [1, 2, 3, 4, 7]), 5),
+            new Warning(LoginPreflight::W_MEMBER_EMAIL_UNDELIVERABLE, LoginPreflight::message(LoginPreflight::W_MEMBER_EMAIL_UNDELIVERABLE, 1, [5]), 1),
         ], $report->warnings);
+    }
+
+    public function test_it_counts_the_member_emails_no_mail_can_be_sent_to(): void
+    {
+        $refused = ['taro..yamada@docomo.ne.jp', 'taro.@docomo.ne.jp', '.taro@docomo.ne.jp', 'taro'];
+        foreach ([...$refused, 'taro.yamada-_@docomo.ne.jp', '"taro..yamada"@docomo.ne.jp'] as $index => $address) {
+            $this->seedMember($index + 1, ['mobile_address' => $address]);
+        }
+
+        $this->assertEquals([
+            new Warning(LoginPreflight::W_MEMBER_EMAIL_UNDELIVERABLE, LoginPreflight::message(LoginPreflight::W_MEMBER_EMAIL_UNDELIVERABLE, 4, [1, 2, 3, 4]), 4),
+        ], (new LoginPreflight)->inspect([new MemberUpgrade], '', null)->warnings);
+        foreach ($refused as $address) {
+            $this->assertTrue(Validator::make(['email' => $address], ['email' => 'email'])->fails(), $address);
+            try {
+                new Address($address);
+                $this->fail("The mailer takes {$address}.");
+            } catch (RfcComplianceException) {
+            }
+        }
     }
 
     public function test_a_run_warns_and_migrates_the_value_as_it_is(): void
