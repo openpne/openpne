@@ -48,9 +48,10 @@ final class OperatorCss
     /** @return array{string, list<string>} */
     private static function withoutOtherHosts(string $css): array
     {
-        // Read as the browser will: it drops one byte order mark, and malformed bytes are read differently by each reader.
+        // Read as the browser will: it drops one byte order mark, so none may begin what is served, and malformed bytes
+        // are read differently by each reader.
         $css = Utf8::scrub($css);
-        $css = str_starts_with($css, "\u{FEFF}") ? substr($css, 3) : $css;
+        $css = (string) preg_replace('/^\x{FEFF}++/u', '', $css);
 
         $out = '';
         $found = [];
@@ -144,13 +145,13 @@ final class OperatorCss
     private static function leavesTheSite(string $url, bool $stylesheet): bool
     {
         $url = str_replace(["\t", "\r", "\n"], '', $url);
-        $url = strtr((string) preg_replace('/^[\x00-\x20]+|[\x00-\x20]+$/D', '', $url), '\\', '/');
+        $url = (string) preg_replace('/^[\x00-\x20]+|[\x00-\x20]+$/D', '', $url);
 
         if (preg_match('#^data:#i', $url) === 1) {
             // Without its comma it is no data: URL but text, as in `content: "Data: "`.
-            // Only images and fonts are let through, and a fragment names a part of a document.
-            return str_contains($url, ',') && ($stylesheet || str_contains($url, '#') || preg_match('#^data:(?:image|font|application)/#i', $url) !== 1);
+            return str_contains($url, ',') && ($stylesheet || ! self::isPlainData($url));
         }
+        $url = strtr($url, '\\', '/');
         // `content: "Note: ..."` is text: a scheme no stylesheet fetches from needs no emptying.
         if (preg_match('#^(?:(?:https?|ftp|wss?|blob|filesystem):|(?=//))(?<rest>.*)$#isu', $url, $m) !== 1) {
             return false;
@@ -166,11 +167,32 @@ final class OperatorCss
         return self::hostName($m['host']) !== self::hostName((string) parse_url((string) config('app.url'), PHP_URL_HOST));
     }
 
+    /** Whether a `data:` URL is an image or a font. With a fragment it can be a document instead, as an inline SVG filter is. */
+    private static function isPlainData(string $url): bool
+    {
+        if (preg_match('#^data:(?:image|font|application)/#i', $url) !== 1) {
+            return false;
+        }
+        if (! str_contains($url, '#') || preg_match('#^data:(?:font/|image/(?:png|gif|jpe?g|webp|avif)[;,]|application/(?:x-)?font)#i', $url) === 1) {
+            return true;
+        }
+
+        [$type, $body] = explode(',', $url, 2);
+        $body = rawurldecode($body);
+        if (stripos($type, 'base64') !== false) {
+            $body = preg_match('/;base64$/iD', $type) === 1 ? (string) base64_decode(explode('#', $body, 2)[0]) : '';
+        }
+        // The names of SVG and XLink are the only addresses it may hold, and nothing in it may be spelled another way.
+        $body = (string) preg_replace('#http://www\.w3\.org/[\w/]*#', '', $body);
+
+        return $body !== '' && preg_match('#[^\t\r\n\x20-\x7E]|[@\\\\&]|<[!?]|//|https?:#i', $body) !== 1;
+    }
+
     private static function hostName(string $host): string
     {
-        $host = mb_strtolower($host, 'UTF-8');
-
-        // An address in Japanese letters and its xn-- form are one host.
-        return preg_match('/[^\x00-\x7F]/', $host) === 1 ? (idn_to_ascii($host) ?: $host) : $host;
+        // An address in Japanese letters and its xn-- form are one host; "ß" and "ss" are two, as to a browser.
+        return preg_match('/[^\x00-\x7F]/', $host) === 1
+            ? (idn_to_ascii($host, IDNA_NONTRANSITIONAL_TO_ASCII) ?: $host)
+            : strtolower($host);
     }
 }

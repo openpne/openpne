@@ -34,6 +34,10 @@ class OperatorCssTest extends TestCase
             'namespace' => ['@namespace svg url(http://www.w3.org/2000/svg); @namespace "http://www.w3.org/1999/xhtml"; a{b:c}'],
             'full-width names' => ['body　a,.★,.×{font-family:ＭＳ　Ｐゴシック,serif}'],
             'inline image' => ['a{background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 fill=%27%23fff%27/%3E")}'],
+            'full-width name before a parenthesis' => ["a{b:x\u{3000}foo(1) あurl(1)} #\u{3000}url{b:c}"],
+            'inline filter' => ['a{filter:url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\'><filter id=\'g\'><feColorMatrix type=\'saturate\' values=\'0\'/></filter></svg>#g")}'],
+            'inline filter in base64' => ['a{filter:url(data:image/svg+xml;base64,'.base64_encode('<svg xmlns="http://www.w3.org/2000/svg"><filter id="g"/></svg>').'#g)}'],
+            'inline picture with a fragment' => ['a{background:url(data:image/png;base64,iVBORw0KGgo=#a)}'],
             'line continuation' => ["a{content:\"a\\\nb\"}"],
         ];
     }
@@ -72,6 +76,9 @@ class OperatorCssTest extends TestCase
             'at-keyword in a nested value' => ['@media all{a{--c:red;background:var(--c,@namespace x) url(//other.example/a)}}'],
             'after an equals sign' => ['a{--c:red;background:var(--c,=url(//other.example/a))}'],
             'data with a fragment' => ['a{filter:url("data:image/svg+xml,//other.example/a#f")}'],
+            'data in base64 with a fragment' => ['a{filter:url(data:image/svg+xml;base64,'.base64_encode('//other.example/a').'#f)}'],
+            'data in an unknown form with a fragment' => ['a{filter:url(data:image/svg+xml;base64;charset=utf-8,'.base64_encode('<svg/>').'#other.example)}'],
+            'data with an entity and a fragment' => ['a{filter:url("data:image/svg+xml,<svg a=\'&#47;/other.example\'/>#f")}'],
             'data with an escaped fragment' => ['a{filter:url(data:image/svg+xml,//other.example/a\\23 f)}'],
             'spaced type' => ['@import url("data: text/css,@import%20url(//other.example/a)");'],
             'after a name that only looks like a url' => ['@url(x ")" {} a{background:url(//other.example/a)} "'],
@@ -80,6 +87,10 @@ class OperatorCssTest extends TestCase
             'after an html comment mark' => ['a{b:<!--url(x");background:url(//other.example/a)} "'],
             'after a broken string' => ["a{b:\"x\n;background:url(//other.example/a)} \""],
             'after a character names no longer take' => ["a{b:\u{A1}url(x\");background:url(//other.example/a)} \""],
+            'after a former name character, escaped' => ["a{b:\u{A1}\\75 RL(x\");background:url(//other.example/a)} \""],
+            'after an at-sign and a former name character' => ["@\u{A1}url(x\"){} a{background:url(//other.example/a)} \""],
+            'after a hash and a former name character' => ["#\u{A1}url(x\"){} a{background:url(//other.example/a)} \""],
+            'after two byte order marks' => ["\u{FEFF}\u{FEFF}url(x\"){} a{background:url(//other.example/a)} \""],
             'behind a byte order mark' => ["\u{FEFF}@import '//other.example/a';"],
             'unterminated' => ['a{background:url(//other.example/a'],
         ];
@@ -106,6 +117,15 @@ class OperatorCssTest extends TestCase
 
         $this->assertSame([], OperatorCss::otherHosts("a{background:url({$url})}"));
         $this->assertSame(['//other.example/a'], OperatorCss::otherHosts('a{background:url(//other.example/a)}'));
+    }
+
+    #[TestWith(['https://fass.example.test', 'https://faß.example.test/a.png'])]
+    #[TestWith(['https://οδος.example.test', 'https://οδοσ.example.test/a.png'])]
+    public function test_a_similar_address_is_another_host(string $site, string $url): void
+    {
+        config(['app.url' => $site]);
+
+        $this->assertSame([$url], OperatorCss::otherHosts("a{background:url({$url})}"));
     }
 
     public function test_an_emptied_text_prints_nothing(): void
