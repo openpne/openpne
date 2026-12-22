@@ -46,6 +46,7 @@ return [
         'db_connect_failed' => 'データベースに接続できません: :reason',
         'db_server_old' => 'データベースのサーバーは :server です。OpenPNE が動くのは :minimum 以上です。サイトが動いているように見えても、動かない所があります。使えるデータベースは docs/installing.md にあります。',
         'db_server_driver' => 'データベースのサーバーは :server ですが、DB_CONNECTION が :current です。サイトが動いているように見えても、動かない所があります。.env の DB_CONNECTION を :driver にしてください。',
+        'db_url_driver' => 'DB_CONNECTION は :current ですが、.env の DB_URL は :live で接続する指定で、こちらが優先されます。サイトが動いているように見えても、動かない所があります。両方を、使うデータベースの driver(mysql、mariadb、sqlite のどれか)にそろえてください。',
         'db_not_installed' => 'データベースにテーブルがまだありません: :php artisan openpne:install',
         'db_migrations' => 'migration はすべて適用済みです。',
         'db_migrations_pending' => '未適用の migration が :count 件あります。docs/updating.md の手順で適用してください。',
@@ -165,6 +166,7 @@ return [
         'db_only_mysql_stopped' => '.env はまだ書いていません。サイトの MySQL か MariaDB のデータベースを用意してから、もう一度このコマンドを実行してください。共用サーバーでは、サーバーの管理画面で作ります。',
         'db_holds_site_sqlite' => ':path には、もうサイトが入っています。新しくインストールすると、そのサイトが暗号化したものが読めなくなります。そのサイトの .env を :base に戻して、もう一度このコマンドを実行してください。',
         'db_holds_site_mysql' => 'データベース :database には、もうサイトが入っています。新しくインストールすると、そのサイトが暗号化したものが読めなくなります。空のデータベースを指定するか、そのサイトの .env を戻してから、もう一度このコマンドを実行してください。',
+        'db_shared_mysql' => 'データベース :database には、テーブルがもう :count 個ありますが(:tables など)、OpenPNE のサイトは入っていません。サイトのバックアップと復元はデータベース全体に対して行うので、そのテーブルも巻き込みます。このサイト専用の空のデータベースを用意して指定してください。',
         'mysql_refused' => 'データベースのサーバーに拒否されました: :reason。サーバーの管理画面に表示されたサーバー・データベース名・ユーザー名・パスワードを確かめてください。',
         'mysql_server_old' => 'このサーバーは :server です。OpenPNE が動くのは :minimum 以上です。SQLite を選んでください。',
         'mysql_server_old_no_sqlite' => 'このサーバーは :server です。OpenPNE が動くのは :minimum 以上です。使える MySQL :mysql_minimum 以上か MariaDB :mariadb_minimum 以上のサーバーがあれば、その設定を入力してください。',
@@ -261,5 +263,6 @@ return [
 
     'install' => [
         'db_url' => 'データベースのサーバーは :server です。:path の DB_CONNECTION=:driver は合っていますが、同じファイルの DB_URL は :live で接続する指定で、DB_CONNECTION より優先されます。DB_URL を :driver:// で始めてから、もう一度このコマンドを実行してください。',
+        'db_url_other' => ':path の DB_CONNECTION は :driver ですが、同じファイルの DB_URL は :live で接続する指定で、こちらが優先されます。両方を、使うデータベースの driver(mysql、mariadb、sqlite のどれか)にそろえてから、もう一度このコマンドを実行してください。',
     ],
 ];

@@ -46,6 +46,7 @@ return [
         'db_connect_failed' => 'The database does not answer: :reason',
         'db_server_old' => 'The database server is :server, and OpenPNE runs on :minimum or later only, even where the site seems to work. docs/installing.md names the databases it runs on.',
         'db_server_driver' => 'The database server is :server, but DB_CONNECTION is :current, so parts of the site do not work even where it seems to. Set DB_CONNECTION=:driver in .env.',
+        'db_url_driver' => 'DB_CONNECTION is :current, but DB_URL in .env names the :live driver, which overrides it, so parts of the site do not work even where it seems to. Make both name the driver of your database: mysql, mariadb or sqlite.',
         'db_not_installed' => 'The database has no tables yet: :php artisan openpne:install',
         'db_migrations' => 'Every migration has run.',
         'db_migrations_pending' => 'Migrations not yet run: :count. Run them as docs/updating.md says.',
@@ -165,6 +166,7 @@ return [
         'db_only_mysql_stopped' => '.env has not been written. Make a MySQL or MariaDB database for the site, then run this command again. On a shared host, it is made in the control panel.',
         'db_holds_site_sqlite' => ':path holds a site already. Setting up a new one would leave what it encrypted unreadable. Put that site\'s .env back in :base and run this command again.',
         'db_holds_site_mysql' => 'The database :database holds a site already. Setting up a new one would leave what it encrypted unreadable: give an empty database, or put that site\'s .env back and run this command again.',
+        'db_shared_mysql' => 'The database :database already holds tables (:count, such as :tables), and no site of OpenPNE\'s. A site is backed up and restored as a whole database, which would take those tables with it. Give an empty database made for this site.',
         'mysql_refused' => 'The database server refused: :reason. Check the server, the database name, the user name and the password, as a shared host\'s control panel shows them.',
         'mysql_server_old' => 'The server is :server, and OpenPNE runs on :minimum or later only. Choose SQLite.',
         'mysql_server_old_no_sqlite' => 'The server is :server, and OpenPNE runs on :minimum or later only. Where a MySQL server :mysql_minimum or later, or a MariaDB server :mariadb_minimum or later, can be used, enter its settings.',
@@ -261,5 +263,6 @@ return [
 
     'install' => [
         'db_url' => 'The database server is :server. DB_CONNECTION=:driver in :path matches it, but DB_URL there names the :live driver, which overrides DB_CONNECTION. Begin DB_URL with :driver://, then run this command again.',
+        'db_url_other' => 'DB_CONNECTION is :driver in :path, but DB_URL there names the :live driver, which overrides it. Make both name the driver of your database (mysql, mariadb or sqlite), then run this command again.',
     ],
 ];
