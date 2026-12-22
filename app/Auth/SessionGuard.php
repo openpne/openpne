@@ -118,9 +118,15 @@ class SessionGuard extends BaseSessionGuard
         // Stamped even with no absolute lifetime here: ReauthLogin::holds() judges a grant's login by it.
         $this->session->put($this->signedInAtKey(), now()->getTimestamp());
         $this->session->put($this->loginKeyName(), bin2hex(random_bytes(16)));
-        $this->session->forget(ReauthGrants::SLOT);
+        $this->session->forget([ReauthGrants::SLOT, $this->withdrawalStartedKey()]);
 
         parent::login($user, $remember && $this->recallerEnabled);
+    }
+
+    /** Set in a session whose login ended because its member's withdrawal started. */
+    public function withdrawalStartedKey(): string
+    {
+        return $this->getName().'_withdrawal_started';
     }
 
     public function generationKey(): string
@@ -168,6 +174,9 @@ class SessionGuard extends BaseSessionGuard
         $this->session->flush();
         if (is_string($token)) {
             $this->session->put('_token', $token);
+        }
+        if ($user instanceof Member && $user->withdrawal_started_at !== null) {
+            $this->session->put($this->withdrawalStartedKey(), true);
         }
 
         $this->loggedOut = true;

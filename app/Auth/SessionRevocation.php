@@ -16,14 +16,24 @@ final class SessionRevocation
      */
     public static function revokeMember(Member $locked, ?Session $keep = null): void
     {
-        $locked->increment('session_generation');
-        $generation = (int) $locked->session_generation;
+        $generation = self::raiseGeneration($locked);
 
         self::purgeMemberSessions((int) $locked->getKey(), $keep?->getId());
 
         if ($keep !== null) {
             DB::afterCommit(fn () => $keep->put(Auth::guard('member')->generationKey(), $generation));
         }
+    }
+
+    /**
+     * The revocation alone, for a withdrawal's start: the rows are left, signed out, until the member goes, so a
+     * second press of the button still passes the CSRF check and can be told why it is signed out.
+     */
+    public static function raiseGeneration(Member $locked): int
+    {
+        $locked->increment('session_generation');
+
+        return (int) $locked->session_generation;
     }
 
     /** Rows on a session connection other than the caller's are left to expire on purpose. */

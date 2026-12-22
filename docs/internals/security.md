@@ -272,7 +272,7 @@ transaction.
   reads the session the first one left. The check by password or code does not
   (the passkey ceremony keeps its block): it moves the session to a new id, and a second check
   waiting on the first would load the deleted one. A withdrawal starts once per member, checked under the member lock before the
-  claim: a save carrying a grant after that signs out and says it is under way, and the identity
+  claim: a second press after that finds this device signed out and says it is under way, and the identity
   check refuses the member, so one that stopped part way is finished from the admin panel. Anything else asks for the
   identity check again, except a set-up confirm sent after one succeeded, which leads where that
   one did and keeps the new recovery codes to be shown there. Modern keeps the input in the page; Classic starts over without it, and

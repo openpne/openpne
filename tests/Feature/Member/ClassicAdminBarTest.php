@@ -102,6 +102,11 @@ class ClassicAdminBarTest extends TestCase
         $this->actingAs($admin, 'member')->get($page)->assertOk()
             ->assertSeeInOrder(['class="op-admin-bar__hide"', 'name="return" value="'.$page.'"', 'op-admin-bar__hide-btn'], false);
         $this->post('/member/config/admin-bar/hide', ['return' => $page])->assertRedirect($page);
+        $this->get($page)->assertOk()->assertDontSee('name="return"', false);
+        $this->get('/member/config?category=password')
+            ->assertSeeInOrder(['id="pageNav_adminBarForm"', 'name="return" value="'.url('/member/config?category=password').'"'], false);
+        $this->post('/member/config/admin-bar/show', ['return' => $page])->assertRedirect($page);
+        session()->forget('_previous');
         $this->post('/member/config/admin-bar/show', ['return' => 'https://elsewhere.example/'])->assertRedirect(route('member.config'));
     }
 

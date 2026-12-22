@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Auth\SessionGuard;
+use App\Features\Member\Actions\WithdrawalStarted;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * The bounce a guest gets from a page that needs a login: OpenPNE 3's notice plus the
@@ -22,6 +25,19 @@ final class GuestLoginRedirect
     /** The login URL, after flashing the notice that goes with the bounce. */
     public static function target(): string
     {
+        /** @var SessionGuard $guard */
+        $guard = Auth::guard('member');
+
+        // A second press of the withdrawal button: the first signed this device out when it started.
+        if (request()->routeIs('member.config.withdrawal') && session($guard->withdrawalStartedKey()) === true) {
+            // Under a new id, since the first press ends the old one when its purge is done.
+            session()->invalidate();
+            session()->regenerateToken();
+            session()->flash('status', WithdrawalStarted::notice());
+
+            return route('login');
+        }
+
         session()->flash('status', __('Please login to visit this page'));
 
         return route('login');

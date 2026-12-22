@@ -81,15 +81,24 @@ class MemberWithdrawalTest extends TestCase
         $this->mock(WithdrawMember::class, fn ($mock) => $mock->makePartial()->shouldReceive('purge')->once()->andReturnUsing($purge));
         $this->post('/member/config/withdrawal', ['reauth_grant' => $grant, 'confirm' => '1'])->assertServerError();
         $this->assertNotNull($stored);
-        $this->assertGuest('member'); // the first press leaves this device signed out even when the purge fails
 
-        foreach ([[], ['X-Inertia' => 'true']] as $headers) {
+        // Signed out from the start on, whatever becomes of the request that purges.
+        $restore = function () use ($id, &$stored): void {
             DB::table('sessions')->where('id', $id)->delete();
             DB::table('sessions')->insert((array) $stored);
             $this->app['auth']->forgetGuards();
+        };
+        $restore();
+        $this->get('/member/config')->assertRedirect(route('login'))->assertSessionHas('status', __('Please login to visit this page'));
+
+        // After that page, as another tab's request may come first, then straight from the row, and by a client-side visit.
+        foreach ([[false, []], [true, []], [true, ['X-Inertia' => 'true']]] as [$fresh, $headers]) {
+            if ($fresh) {
+                $restore();
+            }
+            $this->app['auth']->forgetGuards();
             $response = $this->post('/member/config/withdrawal', ['reauth_grant' => $grant, 'confirm' => '1'], $headers);
-            $headers === [] ? $response->assertRedirect(route('login')) : $response->assertStatus(409)->assertHeader('X-Inertia-Location', route('login'));
-            $response->assertSessionHas('status', __('The withdrawal of this account has already started. If it does not finish, ask the site administrator.'));
+            $response->assertRedirect(route('login'))->assertSessionHas('status', __('The withdrawal of this account has already started. If it does not finish, ask the site administrator.'));
 
             $this->assertGuest('member');
             $this->assertDatabaseMissing('sessions', ['id' => $id]);

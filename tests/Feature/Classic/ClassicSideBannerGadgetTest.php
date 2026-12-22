@@ -12,7 +12,9 @@ use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Services\GadgetService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class ClassicSideBannerGadgetTest extends TestCase
@@ -89,6 +91,17 @@ class ClassicSideBannerGadgetTest extends TestCase
 
             $this->post('/locale', ['locale' => 'en', 'return' => html_entity_decode($field[1])])->assertRedirect($page);
         }
+    }
+
+    public function test_the_language_box_names_its_page_as_this_site_writes_urls_and_only_on_a_get(): void
+    {
+        $page = '/reset-password/the-token?email=a%40example.com';
+        URL::forceScheme('https'); // OPENPNE_FORCE_HTTPS behind a proxy PHP does not trust
+        $this->app->instance('request', Request::create('http://localhost'.$page));
+        $this->assertStringContainsString('value="'.url($page).'"', view('components.classic.return-field')->render());
+
+        $this->app->instance('request', Request::create($page, 'POST'));
+        $this->assertStringNotContainsString('<input', view('components.classic.return-field')->render());
     }
 
     public function test_side_banner_is_public_for_a_guest(): void

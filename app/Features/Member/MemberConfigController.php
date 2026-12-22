@@ -331,7 +331,7 @@ class MemberConfigController extends Controller
             // Also the resend of the grant that started it, whose purge has not finished while this row is here.
             Auth::guard('member')->logout();
 
-            return $this->signedOutTo($request, __('The withdrawal of this account has already started. If it does not finish, ask the site administrator.'));
+            return $this->signedOutTo($request, WithdrawalStarted::notice());
         } catch (ReauthGrantRefused) {
             throw $request->reauthAgain();
         }
