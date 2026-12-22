@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Notifications\Actions;
 
+use App\Auth\MemberSessions;
 use App\Auth\Reauth\ReauthLogin;
 use App\Auth\SessionCredential;
 use App\Models\Member;
@@ -31,8 +32,8 @@ class RegisterPushDevice
     {
         DB::transaction(function () use ($member, $session, $endpoint, $publicKey, $authToken, $encoding): void {
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
-            $login = ReauthLogin::key($session);
-            if (! SessionCredential::stillHolds($session, $locked) || ($login !== null && ReauthLogin::ended($login))) {
+            $login = MemberSessions::currentKey($session);
+            if (! SessionCredential::stillHolds($session, $locked) || ReauthLogin::ended($login)) {
                 throw new AuthenticationException;
             }
 
@@ -43,15 +44,20 @@ class RegisterPushDevice
         });
     }
 
-    /** Keep the newest MAX_DEVICES rows; id breaks the tie when a batch shares a timestamp. */
+    /**
+     * Keep the newest MAX_DEVICES rows; id breaks the tie when a batch shares a timestamp. By id and only
+     * when over, since a delete by member can lock other members' rows on InnoDB.
+     */
     private function pruneToCap(Member $member): void
     {
-        $keep = $member->pushSubscriptions()
+        $over = $member->pushSubscriptions()
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->limit(self::MAX_DEVICES)
-            ->pluck('id');
+            ->pluck('id')
+            ->slice(self::MAX_DEVICES);
 
-        $member->pushSubscriptions()->whereNotIn('id', $keep)->delete();
+        if ($over->isNotEmpty()) {
+            $member->pushSubscriptions()->whereKey($over->values()->all())->delete();
+        }
     }
 }

@@ -123,7 +123,7 @@ interface PushBinding {
     endpoint: string;
     memberId: number;
     /** Absent from a marker written before sign-ins were kept. */
-    login?: string | null;
+    login?: string;
     at: number;
 }
 
@@ -145,7 +145,7 @@ export function shouldReconcile(
     marker: PushBinding | null,
     endpoint: string,
     memberId: number,
-    login: string | null,
+    login: string,
     now: number,
     ttl: number,
 ): boolean {
@@ -231,7 +231,7 @@ function isNewestKey(vapidPublicKey: string): boolean {
  * who never subscribed a no-op, and with no existing subscription this never subscribes a fresh
  * browser. A subscription made with a key the site no longer uses is replaced first.
  */
-export async function reconcileSubscription(memberId: number, login: string | null, vapidPublicKey: string): Promise<void> {
+export async function reconcileSubscription(memberId: number, login: string, vapidPublicKey: string): Promise<void> {
     // Before any return, so a key met while this device has no subscription counts as seen too.
     const newestKey = isNewestKey(vapidPublicKey);
     if (!pushSupported() || Notification.permission !== 'granted') {

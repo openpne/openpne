@@ -57,7 +57,6 @@ test('POST: the sign-in differs, or the marker predates sign-ins', () => {
     assert.equal(shouldReconcile(MARKER, MARKER.endpoint, MARKER.memberId, 'b', NOW, TTL), true);
     const old = { endpoint: MARKER.endpoint, memberId: MARKER.memberId, at: MARKER.at };
     assert.equal(shouldReconcile(old, MARKER.endpoint, MARKER.memberId, 'a', NOW, TTL), true);
-    assert.equal(shouldReconcile(old, MARKER.endpoint, MARKER.memberId, null, NOW, TTL), true);
 });
 
 test('POST: the endpoint differs (a new subscription on this device)', () => {

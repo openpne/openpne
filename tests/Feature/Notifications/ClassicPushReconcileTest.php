@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Notifications;
 
+use App\Auth\MemberSessions;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\FakesWebPushTransport;
@@ -37,7 +38,7 @@ class ClassicPushReconcileTest extends TestCase
             ->assertOk()
             ->assertSee('js/push-reconcile.js', false)
             ->assertSee('data-push-member-id="'.$member->getKey().'"', false)
-            ->assertSee('data-push-login="', false)
+            ->assertSee('data-push-login="'.MemberSessions::currentKey(session()->driver()).'"', false)
             ->assertSee('data-push-key="'.config('webpush.vapid.public_key').'"', false);
     }
 

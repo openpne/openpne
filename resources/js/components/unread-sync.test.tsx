@@ -26,7 +26,7 @@ function arrive({
     memberId = 1,
 }: {
     unread?: UnreadCounts | null;
-    push?: { vapidPublicKey: string; login: string | null } | null;
+    push?: { vapidPublicKey: string; login: string } | null;
     memberId?: number | null;
 } = {}) {
     inertia.page.props = { unread, push, auth: { user: memberId === null ? null : { id: memberId } } };

@@ -36,6 +36,7 @@ final class MemberSessions
         return array_values($sessions);
     }
 
+    /** The key of the sign-in a session holds, which also names its push subscription. */
     public static function currentKey(Session $session): string
     {
         return ReauthLogin::key($session) ?? self::idKey($session->getId());

@@ -8,8 +8,11 @@ use App\Auth\MemberSessions;
 use App\Auth\Reauth\ReauthLogin;
 use App\Auth\SessionGuard;
 use App\Auth\SessionRevocation;
+use App\Features\Member\Actions\LogOutOtherDevices;
+use App\Features\Notifications\Actions\RegisterPushDevice;
 use App\Models\Member;
 use App\Models\ReauthGrant;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -234,9 +237,69 @@ class MemberDevicesTest extends TestCase
 
         $device = $this->devices($here)[1];
         $this->assertNull($device['signedInAt']);
+        $this->assertSame([true, false], array_column($this->devices($old), 'current'));
+        $this->configureVapid();
+        $this->subscribe($old, 'old')->assertNoContent();
         $this->send($here, 'POST', "/member/config/devices/{$device['key']}/delete")->assertRedirect();
 
         $this->assertSame('guest', $this->me($old));
+        $this->assertSame([], $this->subscribed($member));
+    }
+
+    public function test_a_sign_in_from_before_logins_were_named_keeps_its_pushes_when_it_logs_out_the_others(): void
+    {
+        $this->configureVapid();
+        $member = Member::factory()->create();
+        $old = $this->signIn($member);
+        $this->rewrite($this->sessionId($old), fn (array $d): array => array_diff_key($d, [$this->guard()->loginKeyName() => 1, $this->guard()->generationKey() => 1]));
+        $other = $this->signIn($member);
+        $this->subscribe($old, 'old')->assertNoContent();
+        $this->subscribe($other, 'other')->assertNoContent();
+
+        $this->send($old, 'POST', '/member/config/devices/others/delete')->assertRedirect();
+
+        $this->assertSame(['old'], $this->subscribed($member));
+        $this->assertSame((string) $member->getKey(), $this->me($old));
+    }
+
+    public function test_one_sign_in_held_in_two_rows_is_one_device(): void
+    {
+        $member = Member::factory()->create();
+        $here = $this->signIn($member);
+        $moving = $this->signIn($member);
+        $row = (array) DB::table('sessions')->where('id', $this->sessionId($moving))->first();
+        DB::table('sessions')->insert(['id' => str_repeat('m', 40)] + $row);
+
+        $devices = $this->devices($here);
+        $this->assertCount(2, $devices);
+        $this->send($here, 'POST', "/member/config/devices/{$devices[1]['key']}/delete")->assertRedirect();
+
+        $this->assertSame([$this->sessionId($here)], DB::table('sessions')->where('user_id', $member->getKey())->pluck('id')->all());
+    }
+
+    public function test_the_other_devices_are_listed_by_last_use(): void
+    {
+        $member = Member::factory()->create();
+        foreach ([self::IPHONE => '09:00', self::WINDOWS => '10:00', 'Firefox/1 Linux' => '08:00'] as $agent => $time) {
+            $this->travelTo("2026-12-01 {$time}:00");
+            $this->signIn($member, $agent);
+        }
+        $this->travelTo('2026-12-01 11:00:00');
+        $here = $this->signIn($member);
+
+        $this->assertSame(['Chrome (Windows)', 'Chrome (Windows)', 'Safari (iPhone)', 'Firefox (Linux)'], array_column($this->devices($here), 'name'));
+    }
+
+    public function test_the_page_tells_the_browser_which_sign_in_its_pushes_belong_to(): void
+    {
+        $this->configureVapid();
+        $member = Member::factory()->create();
+        $here = $this->signIn($member);
+        $key = MemberSessions::of($member->fresh())[0]->key;
+
+        $this->send($here, 'GET', '/member/config/devices')->assertInertia(fn (AssertableInertia $page) => $page->where('push.login', $key));
+        $this->subscribe($here, 'here')->assertNoContent();
+        $this->assertSame($key, $member->pushSubscriptions()->sole()->login_key);
     }
 
     public function test_encrypted_sessions_are_listed(): void
@@ -247,6 +310,9 @@ class MemberDevicesTest extends TestCase
         $this->signIn($member);
 
         $this->assertCount(2, $this->devices($here));
+
+        DB::table('sessions')->where('id', '!=', $this->sessionId($here))->update(['payload' => base64_encode('{}')]);
+        $this->assertCount(1, $this->devices($here), 'a row the store cannot read is no sign-in');
     }
 
     public function test_a_driver_that_cannot_list_still_logs_out_the_others(): void
@@ -330,22 +396,50 @@ class MemberDevicesTest extends TestCase
         $this->assertSame(['stranger'], $this->subscribed($stranger));
     }
 
+    /** Runs `$revoke` once, after the request passed the guard and before its action reads the member under the lock. */
+    private function onceBehindTheDoor(callable $revoke): void
+    {
+        Member::retrieved(function () use ($revoke): void {
+            static $done = false;
+            if (! $done && $this->guard()->hasUser()) {
+                $done = true;
+                $revoke();
+            }
+        });
+    }
+
     public function test_a_device_logged_out_while_it_registers_is_refused(): void
     {
         $this->configureVapid();
         $member = Member::factory()->create();
         $lost = $this->signIn($member);
-        // Between the door and the action, where the other device's sign-out lands.
-        Member::retrieved(function (Member $read) use ($member): void {
-            static $done = false;
-            if (! $done && $this->guard()->hasUser()) {
-                $done = true;
-                ReauthLogin::end((int) $member->getKey(), session($this->guard()->loginKeyName()), null);
-            }
-        });
+        $this->onceBehindTheDoor(fn () => ReauthLogin::end((int) $member->getKey(), session($this->guard()->loginKeyName()), null));
 
         $this->subscribe($lost, 'lost')->assertUnauthorized();
 
         $this->assertSame([], $this->subscribed($member));
+    }
+
+    public function test_a_session_revoked_after_the_door_registers_nothing_and_logs_nobody_out(): void
+    {
+        $member = Member::factory()->create();
+        $session = app('session')->driver();
+        $session->put($this->guard()->generationKey(), 0);
+        $session->put('password_hash_member', $this->guard()->hashPasswordForCookie($member->getAuthPassword()));
+        DB::transaction(fn () => SessionRevocation::revokeMember(Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail()));
+
+        foreach ([
+            fn () => app(RegisterPushDevice::class)($member->fresh(), $session, 'https://push.example.com/lost', 'k', 'a', 'aes128gcm'),
+            fn () => app(LogOutOtherDevices::class)($member->fresh(), $session),
+        ] as $act) {
+            try {
+                $act();
+                $this->fail('A revoked session was let through.');
+            } catch (AuthenticationException) {
+            }
+        }
+
+        $this->assertSame([], $this->subscribed($member));
+        $this->assertSame(1, (int) $member->fresh()->session_generation);
     }
 }

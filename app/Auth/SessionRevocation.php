@@ -21,7 +21,7 @@ final class SessionRevocation
         $generation = (int) $locked->session_generation;
 
         self::purgeMemberSessions((int) $locked->getKey(), $keep?->getId());
-        self::dropPushDevices($locked, keepLogin: $keep === null ? null : ReauthLogin::key($keep));
+        self::dropPushDevices($locked, keepLogin: $keep === null ? null : MemberSessions::currentKey($keep));
 
         if ($keep !== null) {
             DB::afterCommit(fn () => $keep->put(Auth::guard('member')->generationKey(), $generation));
@@ -36,12 +36,12 @@ final class SessionRevocation
             return false;
         }
 
-        if ($session->login !== null) {
-            DB::transaction(function () use ($member, $session, $key): void {
+        DB::transaction(function () use ($member, $session, $key): void {
+            if ($session->login !== null) {
                 ReauthLogin::end((int) $member->getKey(), $session->login, $session->signedInAt);
-                self::deletePushDevices($member->pushSubscriptions()->where('login_key', $key)->pluck('id')->all(), $member);
-            });
-        }
+            }
+            self::deletePushDevices($member->pushSubscriptions()->where('login_key', $key)->pluck('id')->all(), $member);
+        });
 
         // After the ending commits, so an identity check that would move the session to a new id is refused by then.
         MemberSessions::forget($member, $key);

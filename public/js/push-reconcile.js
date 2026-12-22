@@ -52,7 +52,7 @@
         return; // no member id emitted (guest / unconfigured): nothing to reconcile ownership to
     }
 
-    var login = scriptTag.getAttribute('data-push-login') || null;
+    var login = scriptTag.getAttribute('data-push-login');
     var siteKey = scriptTag.getAttribute('data-push-key') || '';
 
     // Mirrors urlBase64ToUint8Array in resources/js/lib/push.ts.

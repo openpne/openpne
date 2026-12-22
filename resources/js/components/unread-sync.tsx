@@ -40,7 +40,7 @@ export function UnreadSync() {
     // Ownership reconciliation, the Modern half of a rule the Classic header runs too
     // (docs/internals/notifications.md, "Web push").
     useEffect(() => {
-        if (vapidPublicKey !== null && signedIn && memberId != null) {
+        if (vapidPublicKey !== null && signedIn && memberId != null && login !== null) {
             resumeRegistration();
             reconcileSubscription(memberId, login, vapidPublicKey).catch(() => {});
         }
