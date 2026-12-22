@@ -79,4 +79,10 @@ final class AiAccountSettings
     {
         return $this->enabled() || $member->aiAccounts()->exists();
     }
+
+    /** Whether members can meet an AI account here, so a page may explain what a rule means for one. */
+    public function presentOnSite(): bool
+    {
+        return $this->enabled() || Member::query()->whereNotNull('owner_member_id')->exists();
+    }
 }

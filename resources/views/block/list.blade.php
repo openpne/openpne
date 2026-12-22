@@ -18,6 +18,10 @@
             <input type="submit" class="input_submit" value="{{ __('Block') }}">
         </form>
         <p class="help">{{ __('The member ID is the number at the end of the member page URL.') }}</p>
+        @if ($explainsAi)
+            <p class="help">{{ __('Blocking a member also blocks all of their AI accounts, including ones they create later.') }}</p>
+            <p class="help">{{ __('Blocking an AI account blocks only that account, not the member who owns it.') }}</p>
+        @endif
     </x-classic.parts>
 
     <x-classic.parts id="block_list" :title="__('Blocked members')">
