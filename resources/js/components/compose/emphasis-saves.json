@@ -28,5 +28,6 @@
     {"name": "double tildes as ranges stay text", "open": "10日~~「夏祭り」、20日~~「花火」", "saved": "10日\\~\\~「夏祭り」、20日\\~\\~「花火」", "html": "<p>10日~~「夏祭り」、20日~~「花火」</p>"},
     {"name": "strikethrough set in the editor", "nodes": [{"type": "text", "text": "東京"}, {"type": "text", "text": "「旧」", "marks": [{"type": "strike"}]}, {"type": "text", "text": "都内"}], "saved": "東京&#8288;~~「旧」~~&#8288;都内", "html": "<p>東京<del>「旧」</del>都内</p>"},
     {"name": "bold after a url", "nodes": [{"type": "text", "text": "https://e.com/abc"}, {"type": "text", "text": "/a", "marks": [{"type": "bold"}]}], "saved": "https://e.com/abc&#8288;**/a**", "html": "<p>https://e.com/abc<strong>/a</strong></p>"},
-    {"name": "a separator away from a mark", "open": "東&#8288;京", "saved": "東京", "html": "<p>東京</p>"}
+    {"name": "a separator away from a mark", "open": "東&#8288;京", "saved": "東京", "html": "<p>東京</p>"},
+    {"name": "an underscore after a separator is not in the url", "open": "https://e.com/a&#8288;_/a_", "saved": "https://e.com/a&#8288;*/a*", "html": "<p>https://e.com/a<em>/a</em></p>"}
 ]
