@@ -20,7 +20,7 @@ class ResetMemberPassword implements ResetsUserPasswords
 
     /**
      * Validate and reset the member's forgotten password. The link is spent with the write; the
-     * broker's own delete, after this returns, finds nothing left.
+     * broker still deletes by address after this returns.
      *
      * @param  array<string, string>  $input
      *
