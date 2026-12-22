@@ -2,11 +2,13 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Utf8;
 use Illuminate\Foundation\Http\Middleware\TransformsRequest;
 
 /**
- * Replaces malformed UTF-8 in a request's input with `?`. MySQL and MariaDB refuse such bytes while SQLite stores
- * them, and text holding them cannot be encoded as JSON.
+ * Replaces malformed UTF-8 in a request's input with U+FFFD. MySQL and MariaDB refuse such bytes while SQLite
+ * stores them, and text holding them cannot be encoded as JSON. Not `?`, which an email address may hold: the result
+ * would pass for an address nobody typed.
  */
 class ScrubMalformedInput extends TransformsRequest
 {
@@ -15,6 +17,6 @@ class ScrubMalformedInput extends TransformsRequest
 
     protected function transform($key, $value)
     {
-        return is_string($value) && ! in_array($key, self::AS_SENT, true) ? mb_scrub($value, 'UTF-8') : $value;
+        return is_string($value) && ! in_array($key, self::AS_SENT, true) ? Utf8::scrub($value) : $value;
     }
 }
