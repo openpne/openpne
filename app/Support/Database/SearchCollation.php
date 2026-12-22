@@ -67,6 +67,34 @@ final class SearchCollation
     }
 
     /**
+     * A key per character, the same for two characters that a search takes for one.
+     *
+     * @param  list<string>  $characters
+     * @return array<string, string>
+     */
+    public static function characterKeys(Connection $connection, array $characters): array
+    {
+        if ($characters === []) {
+            return [];
+        }
+
+        if ($connection->getDriverName() === 'sqlite') {
+            // strtolower folds ASCII only, as SQLite's LIKE does.
+            return array_combine($characters, array_map(strtolower(...), $characters));
+        }
+
+        $collation = self::collation($connection);
+        $folded = match (true) {
+            $connection->getDriverName() === 'mariadb' && $collation !== null => self::mariaDbLowered('?', $collation),
+            $collation !== null => "LOWER(?) COLLATE {$collation}",
+            default => 'LOWER(?)',
+        };
+        $columns = array_map(fn (int $i): string => "HEX(WEIGHT_STRING({$folded})) AS k{$i}", array_keys($characters));
+
+        return array_combine($characters, array_map(strval(...), array_values((array) $connection->selectOne('SELECT '.implode(', ', $columns), $characters))));
+    }
+
+    /**
      * Private so that no caller hands a typed term to LIKE with its wildcards live.
      *
      * @template TQuery of EloquentBuilder|QueryBuilder
@@ -82,13 +110,21 @@ final class SearchCollation
 
         [$subject, $term] = match (true) {
             $base->getConnection()->getDriverName() === 'sqlite' => [$subject, '?'],
-            // MariaDB lowers by the operand's collation, and the binary one's case table predates the UCA one.
-            $base->getConnection()->getDriverName() === 'mariadb' && $collation !== null => ["LOWER({$subject} COLLATE {$collation})", "LOWER(? COLLATE {$collation})"],
+            $base->getConnection()->getDriverName() === 'mariadb' && $collation !== null => [self::mariaDbLowered($subject, $collation), self::mariaDbLowered('?', $collation)],
             $collation !== null => ["LOWER({$subject}) COLLATE {$collation}", 'LOWER(?)'],
             default => ["LOWER({$subject})", 'LOWER(?)'],
         };
 
         return $query->whereRaw("{$subject} LIKE {$term} ESCAPE ?", [$pattern, self::ESCAPE], $boolean);
+    }
+
+    /**
+     * MariaDB lowers by the operand's collation, and the binary one's case table predates the UCA one;
+     * the lowered text is then compared by code point, which is several times cheaper.
+     */
+    private static function mariaDbLowered(string $operand, string $collation): string
+    {
+        return "LOWER({$operand} COLLATE {$collation}) COLLATE utf8mb4_bin";
     }
 
     private static function collation(Connection $connection): ?string

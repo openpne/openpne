@@ -6,7 +6,9 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Diary;
 use App\Models\Member;
 use App\Models\Profile;
+use App\Support\Database\SearchCollation;
 use App\Support\SearchInput;
+use App\Support\SearchInputRejected;
 use App\Support\SnsSettingKey;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -40,7 +42,7 @@ class SearchInputLimitsTest extends TestCase
             ->assertRedirect($path)
             ->assertSessionHas('error', 'Search with up to 100 characters.');
 
-        $this->actingAs($member)->get($path.'?'.http_build_query($this->field($field, str_repeat('あ', SearchInput::MAX_LENGTH))))
+        $this->actingAs($member)->get($path.'?'.http_build_query($this->field($field, self::varied(SearchInput::MAX_LENGTH))))
             ->assertOk();
     }
 
@@ -160,6 +162,69 @@ class SearchInputLimitsTest extends TestCase
         $this->actingAs($member)->get('/diary/search?keyword='.urlencode(implode('　', range(1, SearchInput::MAX_TERMS + 1))))
             ->assertRedirect('/diary/search')
             ->assertSessionHas('error', 'Search with up to 10 keywords.');
+    }
+
+    #[DataProvider('screens')]
+    public function test_a_field_that_mostly_repeats_returns_to_the_screen_with_the_reason(string $path, string $field): void
+    {
+        $member = Member::factory()->create();
+
+        $this->actingAs($member)->get($path.'?'.http_build_query($this->field($field, str_repeat('w', 20))))
+            ->assertRedirect($path)
+            ->assertSessionHas('error', 'Search with fewer repeated characters.');
+
+        $this->actingAs($member)->get($path.'?'.http_build_query($this->field($field, str_repeat('w', 19))))
+            ->assertOk();
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function repeatingKeywords(): array
+    {
+        return [
+            'one character in both cases' => [str_repeat('wW', 25), true],
+            'a repeated word' => [str_repeat('ab', 50), true],
+            'a repetition with an ending' => [str_repeat('a', 60).self::varied(40), true],
+            'shared by the terms' => ['wwwwwwwwa wwwwwwwwb wwwwwwwwc wwwwwwwwd', true],
+            'a long sentence' => ['きのうは友だちと海へ行って、ゆっくり本を読んだり、写真をたくさん撮ったりして、とてもたのしい一日になりました。', false],
+            'the most terms, all different' => [implode(' ', array_map(fn (int $i): string => $i.'abcdefg', range(0, 9))), false],
+        ];
+    }
+
+    #[DataProvider('repeatingKeywords')]
+    public function test_repetition_is_counted_over_all_the_terms(string $keyword, bool $refused): void
+    {
+        $this->setSnsSetting(SnsSettingKey::DiaryAllowWebPublic, true);
+
+        $response = $this->get('/diary/search?keyword='.urlencode($keyword));
+
+        $refused ? $response->assertRedirect('/diary/search') : $response->assertOk();
+    }
+
+    /** What an engine's search takes for one character counts as one. */
+    public function test_repetition_is_counted_as_the_engine_compares(): void
+    {
+        $folds = [
+            'sqlite' => 'aA',
+            'mysql' => 'かカｶ',
+            'mariadb' => 'éÉ',
+        ];
+        $pair = $folds[DB::getDriverName()];
+        $mixed = '';
+        // Neither character comes at a fixed distance, so only the folded term repeats.
+        foreach (str_split('0110100110010110100101100110100110010110011010010110100110010110') as $bit) {
+            $mixed .= mb_substr($pair, (int) $bit, 1);
+        }
+
+        $keys = array_unique(SearchCollation::characterKeys(DB::connection(), mb_str_split($pair)));
+        $this->assertCount(1, $keys);
+
+        $this->expectException(SearchInputRejected::class);
+        SearchInput::ensureTerm($mixed);
+    }
+
+    private static function varied(int $length): string
+    {
+        return implode('', array_map(fn (int $i): string => mb_chr(0x4E00 + $i), range(1, $length)));
     }
 
     /** @return array<string, mixed> */

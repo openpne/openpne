@@ -74,7 +74,7 @@ class SearchMembers
         $query = Member::query()->with('avatar.file');
 
         $name = trim($name);
-        SearchInput::ensureLength($name);
+        SearchInput::ensureTerm($name);
         if ($name !== '') {
             SearchCollation::whereContains($query, 'name', $name);
         }
@@ -124,7 +124,7 @@ class SearchMembers
             case 'input':
             case 'textarea':
                 $text = is_string($value) ? trim($value) : '';
-                SearchInput::ensureLength($text);
+                SearchInput::ensureTerm($text);
 
                 return $text === '' ? null : fn ($q) => SearchCollation::whereContains($q, 'member_profiles.value', $text);
 
