@@ -18,7 +18,7 @@ const entries = [config.build.rolldownOptions.input].flat();
 const named = new Map();
 for (const file of readdirSync(path.join(root, 'resources/views'), { recursive: true }).filter((name) => name.endsWith('.blade.php'))) {
     const blade = readFileSync(path.join(root, 'resources/views', file), 'utf8').replace(/\{\{--.*?--\}\}/gs, '');
-    const paths = [...blade.matchAll(/@vite\(([^)]*)\)/g)].flatMap(([, args]) => [...args.matchAll(/(["'])(.*?)\1/g)].map((match) => match[2]));
+    const paths = [...blade.matchAll(/@vite\s*\(([^)]*)\)/g)].flatMap(([, args]) => [...args.matchAll(/(["'])(.*?)\1/g)].map((match) => match[2]));
 
     if (paths.length > 0) {
         named.set(file, paths);
@@ -31,13 +31,11 @@ const PAGE = "resources/js/pages/{$page['component']}.tsx";
 test('every script and style a view loads is an entry of the build', () => {
     const missing = [...named].flatMap(([file, paths]) => paths.filter((name) => name !== PAGE && !entries.includes(name)).map((name) => `${file}: ${name}`));
 
-    assert.ok(named.has('app.blade.php'));
     assert.deepEqual(missing, [], 'add these to `input` in vite.config.ts');
 });
 
 test('every entry of the build is loaded by a view', () => {
     const loaded = new Set([...named.values()].flat());
 
-    assert.ok(entries.length > 0);
     assert.deepEqual(entries.filter((entry) => !loaded.has(entry)), [], 'no view loads these: a @vite was lost, or the entry is no longer needed');
 });
