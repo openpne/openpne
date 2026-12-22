@@ -8,6 +8,7 @@ use App\Features\Auth\AdminEntryController;
 use App\Features\Auth\PasskeyChallengeController;
 use App\Features\Auth\PasskeyLoginController;
 use App\Features\Auth\RegistrationController;
+use App\Features\Auth\ResetPasswordController;
 use App\Features\Block\BlockController;
 use App\Features\Compose\EditorPreferenceController;
 use App\Features\Compose\PreviewController;
@@ -95,7 +96,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
-use Laravel\Fortify\Http\Controllers\NewPasswordController;
 use Laravel\Fortify\Http\Controllers\PasswordResetLinkController;
 use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -120,7 +120,9 @@ Route::post('/locale', function (Request $request) {
 
     // A full page load: the React i18n provider reads `locale` only at app boot, so an XHR-followed
     // 302 would leave it on the old locale.
-    $target = SameOriginReferer::or($request, $request->session()->previousUrl() ?? route('home'));
+    // The auth shell names its page: some of its screens send no Referer and are not the previous URL.
+    $page = $request->input('return');
+    $target = SameOriginReferer::ownUrl($page) ? $page : SameOriginReferer::or($request, $request->session()->previousUrl() ?? route('home'));
     if ($request->header('X-Inertia')) {
         return Inertia::location($target);
     }
@@ -172,9 +174,9 @@ Route::middleware([NoReferrer::class, 'throttle:password-reset'])->group(functio
         ->middleware('guest:member')->name('password.request');
     Route::post('/forgot-password', [PasswordResetLinkController::class, 'store'])
         ->middleware('guest:member')->name('password.email');
-    Route::get('/reset-password/{token}', [NewPasswordController::class, 'create'])
-        ->middleware('guest:member')->name('password.reset');
-    Route::post('/reset-password', [NewPasswordController::class, 'store'])
+    Route::get('/reset-password/{token}', [ResetPasswordController::class, 'create'])
+        ->middleware(['guest:member', NoStore::class])->name('password.reset');
+    Route::post('/reset-password', [ResetPasswordController::class, 'store'])
         ->middleware('guest:member')->name('password.update');
 
     // The challenge GET is deliberately unthrottled (vendor parity): a refresh or back-navigation
@@ -220,16 +222,16 @@ Route::get('/member/configNotification', fn () => redirect()->route('member.conf
 // Neither guest- nor auth-restricted (the link may be opened on another device), and the change
 // happens on POST so a mail scanner's prefetch cannot consume the token.
 Route::get('/member/config/email/confirm/{token}', [EmailChangeLinkController::class, 'confirmEmailForm'])
-    ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, 'throttle:30,1'])->name('member.config.email.confirm');
+    ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, NoStore::class, 'throttle:30,1'])->name('member.config.email.confirm');
 Route::post('/member/config/email/confirm/{token}', [EmailChangeLinkController::class, 'confirmEmail'])
-    ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, 'throttle:30,1'])->name('member.config.email.confirm.submit');
+    ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, NoStore::class, 'throttle:30,1'])->name('member.config.email.confirm.submit');
 
 // Same shape as confirmation, with its own token, so the old-address holder can void a change
 // without signing in.
 Route::get('/member/config/email/cancel/{token}', [EmailChangeLinkController::class, 'cancelEmailForm'])
-    ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, 'throttle:30,1'])->name('member.config.email.cancel');
+    ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, NoStore::class, 'throttle:30,1'])->name('member.config.email.cancel');
 Route::post('/member/config/email/cancel/{token}', [EmailChangeLinkController::class, 'cancelEmail'])
-    ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, 'throttle:30,1'])->name('member.config.email.cancel.submit');
+    ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, NoStore::class, 'throttle:30,1'])->name('member.config.email.cancel.submit');
 
 // OpenPNE 3 opAuthMailAddress: its id + token scheme cannot be honored by Fortify, so both entry
 // points restart at the request form.
@@ -252,7 +254,7 @@ Route::post('/register/capacity-request', [RegistrationController::class, 'capac
     ->middleware([NoReferrer::class, 'throttle:capacity-request'])->name('register.capacity-request');
 // The completion half sits outside EnsureOpenRegistration because an invited member must finish in
 // any mode their link allows; the controller re-checks the mode against the token's origin.
-Route::middleware(['guest', NoReferrer::class, NoStore::class.':recorded'])->controller(RegistrationController::class)->group(function () {
+Route::middleware(['guest', NoReferrer::class, NoStore::class])->controller(RegistrationController::class)->group(function () {
     Route::get('/register/{token}', 'form')->where('token', '[A-Za-z0-9]{40}')
         ->middleware('throttle:register-complete')->name('register.form');
     Route::post('/register/{token}', 'register')->where('token', '[A-Za-z0-9]{40}')
