@@ -1,5 +1,6 @@
 // The package's `t` rather than `useT`: this renders outside Inertia's `<App>`, where `usePage()`
 // throws, so its copy carries no term placeholder.
+import { useRef } from 'react';
 import { useLaravelReactI18n } from 'laravel-react-i18n';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -23,6 +24,8 @@ export function copyFor(status: number): Copy {
             return { title: 'You cannot do that', body: 'This action is not allowed for your account.', action: 'close' };
         case 404:
             return { title: 'Not Found', body: 'The page or item is no longer there.', action: 'close' };
+        case 413:
+            return { title: 'Too large to send', body: 'Shorten the text or reduce the attachments, then send it again.', action: 'close' };
         case 429:
             return { title: 'Too Many Requests', body: 'Wait a moment and try again.', action: 'close' };
         case 503:
@@ -40,6 +43,8 @@ export function HttpErrorDialog() {
     const failure = useHttpFailure();
     const { t } = useLaravelReactI18n();
     const copy = copyFor(failure?.status ?? 500);
+    // The failure is already cleared when the dialog hands focus back.
+    const returnTo = useRef<HTMLElement | null>(null);
 
     return (
         <Dialog
@@ -50,7 +55,20 @@ export function HttpErrorDialog() {
                 }
             }}
         >
-            <DialogContent closeLabel={t('Close')} role="alertdialog" aria-describedby="http-error-body">
+            <DialogContent
+                closeLabel={t('Close')}
+                role="alertdialog"
+                aria-describedby="http-error-body"
+                onOpenAutoFocus={() => {
+                    returnTo.current = failure?.returnTo ?? null;
+                }}
+                onCloseAutoFocus={(event) => {
+                    if (returnTo.current?.isConnected) {
+                        event.preventDefault();
+                        returnTo.current.focus({ preventScroll: true });
+                    }
+                }}
+            >
                 <DialogTitle asChild>
                     <Heading as="h2" variant="section">
                         {t(copy.title)}

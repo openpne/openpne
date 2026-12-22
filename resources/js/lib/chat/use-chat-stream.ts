@@ -48,7 +48,10 @@ export interface ChatReactions {
 
 export class SendFailed extends Error {
     /** @param errors first validation message per field (`body`, `images`, `images.N`, …); empty for any other refusal. */
-    constructor(public readonly errors: Record<string, string>) {
+    constructor(
+        public readonly errors: Record<string, string>,
+        public readonly status: number,
+    ) {
         super('send failed');
     }
 }
@@ -265,7 +268,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
             });
 
             if (!response.ok) {
-                throw new SendFailed(await errorsOf(response));
+                throw new SendFailed(await errorsOf(response), response.status);
             }
 
             const message = (await response.json()) as M;

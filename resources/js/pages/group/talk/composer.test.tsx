@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { TalkComposer } from './composer';
+import { SendFailed } from '@/lib/chat/use-chat-stream';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 import type { GridImage } from '@/components/image-grid';
@@ -157,4 +158,15 @@ test('at the cap a drop on the bar is swallowed without a note, as the disabled 
     fireEvent.drop(form, { dataTransfer: filesDrag([picture('d.png')]) });
     expect(screen.getAllByLabelText(/Remove attachment/)).toHaveLength(3);
     expect(screen.queryByText(/You can attach up to/)).toBeNull();
+});
+
+test('a message too large for the server keeps its text and says so', async () => {
+    mount({ onSend: vi.fn(() => Promise.reject(new SendFailed({}, 413))) });
+    const field = screen.getByLabelText<HTMLTextAreaElement>('Message');
+
+    fireEvent.change(field, { target: { value: 'on my way' } });
+    fireEvent.submit(field.closest('form')!);
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Too large to send. Shorten the text or reduce the attachments.');
+    expect(field.value).toBe('on my way');
 });

@@ -20,7 +20,7 @@
                 <tr>
                     <th><label for="register_name">{{ __('%nickname%') }} <x-classic.required-mark /></label></th>
                     <td>
-                        <input type="text" class="input_text" id="register_name" name="name" value="{{ old('name') }}" maxlength="255" autofocus required>
+                        <input type="text" class="input_text" id="register_name" name="name" value="{{ old('name') }}" maxlength="255" autocomplete="nickname" autofocus required>
                         @error('name')<p class="error">{{ $message }}</p>@enderror
                     </td>
                 </tr>

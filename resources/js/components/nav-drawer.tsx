@@ -1,4 +1,4 @@
-import { type CSSProperties, useState } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import { LogOut, Menu, UserRound } from 'lucide-react';
 import { useT } from '@/lib/i18n';
@@ -32,6 +32,9 @@ export function NavDrawer() {
     const t = useT();
     const { props } = usePage<PageProps>();
     const [open, setOpen] = useState(false);
+
+    // The browser's back and forward swap the page under an open drawer, which the layout keeps mounted.
+    useEffect(() => (open ? router.on('navigate', () => setOpen(false)) : undefined), [open]);
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>

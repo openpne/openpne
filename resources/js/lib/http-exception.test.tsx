@@ -28,7 +28,7 @@ describe('installHttpExceptionHandling', () => {
         });
 
         expect(event!.defaultPrevented).toBe(true);
-        expect(result.current).toEqual({ status: 503 });
+        expect(result.current).toMatchObject({ status: 503 });
     });
 
     it('leaves an Inertia page with an error status to the router', () => {
