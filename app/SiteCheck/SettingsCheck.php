@@ -72,21 +72,18 @@ final class SettingsCheck
         }
 
         try {
-            $jobs = DB::connection(config("queue.connections.{$name}.connection"))
-                ->table((string) config("queue.connections.{$name}.table", 'jobs'));
-            $now = now()->getTimestamp();
-            $stale = (clone $jobs)->whereNull('reserved_at')->where('available_at', '<=', $now - self::STALE_JOB_SECONDS)->count();
-            // A worker marks the job it is on; a mark past retry_after is taken for that of a killed one, as the queue takes it.
-            $worked = $stale > 0 && $jobs->where('reserved_at', '>', $now - (int) config("queue.connections.{$name}.retry_after", 90))->exists();
+            $stale = DB::connection(config("queue.connections.{$name}.connection"))
+                ->table((string) config("queue.connections.{$name}.table", 'jobs'))
+                ->whereNull('reserved_at')
+                ->where('available_at', '<=', now()->getTimestamp() - self::STALE_JOB_SECONDS)
+                ->count();
         } catch (Throwable) {
             return null;
         }
 
-        return match (true) {
-            $stale === 0 => Finding::ok('queue', 'queue_database'),
-            $worked => Finding::ok('queue', 'queue_behind', ['count' => $stale]),
-            default => Finding::fail('queue', 'queue_stale', ['count' => $stale]),
-        };
+        return $stale === 0
+            ? Finding::ok('queue', 'queue_database')
+            : Finding::fail('queue', 'queue_stale', ['count' => $stale]);
     }
 
     public function mail(): Finding
