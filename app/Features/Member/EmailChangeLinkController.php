@@ -108,7 +108,7 @@ class EmailChangeLinkController extends Controller
     {
         $pending = $this->pendingEmailChangeByCancelToken($token);
         if ($pending === null) {
-            return redirect()->route('login')->with('status', __('This email-change link is no longer valid.'));
+            return $this->nothingToCancel();
         }
 
         if (SurfaceResolver::resolve($request, 'member') === SurfaceResolver::MODERN) {
@@ -122,18 +122,28 @@ class EmailChangeLinkController extends Controller
 
     public function cancelEmail(string $token, CancelEmailChange $cancel): RedirectResponse
     {
-        // A gone/expired row is already not pending — the cancel goal is met either way, so this is a
-        // no-op success rather than an error.
         $pending = $this->pendingEmailChangeByCancelToken($token);
-        if ($pending !== null && $cancel($pending)) {
-            SecurityLog::event('email.change_cancelled', [
-                'guard' => 'member',
-                'member_id' => $pending->member_id,
-                'new_email' => $pending->new_email,
-            ]);
+        if ($pending === null || ! $cancel($pending)) {
+            return $this->nothingToCancel();
         }
 
+        SecurityLog::event('email.change_cancelled', [
+            'guard' => 'member',
+            'member_id' => $pending->member_id,
+            'new_email' => $pending->new_email,
+        ]);
+
         return redirect()->route('login')->with('status', __('The email-address change has been cancelled.'));
+    }
+
+    /**
+     * The row is gone whether the change was cancelled, replaced, left to expire or confirmed, so the
+     * answer claims none of them and names the way out for a member whose address did change.
+     */
+    private function nothingToCancel(): RedirectResponse
+    {
+        return redirect()->route('login')
+            ->with('status', __('This link no longer cancels anything: it was already used, was replaced, has expired, or the change is complete. If you can no longer sign in with this address, contact the site administrator.'));
     }
 
     /** Matched on the token as well: a re-request rewrites the row in place, and the change it now holds stays. */

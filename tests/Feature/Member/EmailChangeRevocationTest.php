@@ -86,7 +86,7 @@ class EmailChangeRevocationTest extends TestCase
         $this->post('/member/config/email/confirm/'.self::RAW)->assertRedirect(route('login'))
             ->assertSessionHas('status', __('This email-change link is no longer valid.'));
         $this->get('/member/config/email/cancel/'.self::CANCEL_RAW)->assertRedirect(route('login'))
-            ->assertSessionHas('status', __('This email-change link is no longer valid.'));
+            ->assertSessionHas('status', __('This link no longer cancels anything: it was already used, was replaced, has expired, or the change is complete. If you can no longer sign in with this address, contact the site administrator.'));
         $this->assertSame($old, $member->fresh()->email);
     }
 

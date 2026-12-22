@@ -40,7 +40,10 @@ class CompleteRegistration
      */
     public function __invoke(RegistrationToken $pending, array $input): Member
     {
-        $member = $this->capacity->reserveMember(fn (): Member => DB::transaction(function () use ($pending, $input): Member {
+        // Before the transaction, which holds the site's capacity row, and on SQLite the only write lock.
+        $passwordHash = $this->create->hashPassword($input);
+
+        $member = $this->capacity->reserveMember(fn (): Member => DB::transaction(function () use ($pending, $input, $passwordHash): Member {
             // Re-read under the lock admin:invite and every other link writer take, so the link and the invite are judged as they stand at the insert (docs/internals/administrators.md, "Inviting an administrator").
             $link = RegistrationToken::whereKey($pending->getKey())->where('token', $pending->token)->lockForUpdate()->first();
             if ($link === null || ! $link->isLive()) {
@@ -53,7 +56,7 @@ class CompleteRegistration
                 throw new RegistrationLinkUnusable(refused: true);
             }
 
-            $member = $this->create->create(['email' => $link->email] + $input);
+            $member = $this->create->create(['email' => $link->email] + $input, $passwordHash);
             if ($inviteLive) {
                 $member->forceFill(['admin_granted_at' => now(), 'admin_generation' => 1])->save();
                 $invite->delete();

@@ -164,13 +164,14 @@ class AdministratorRegistrationScreenTest extends TestCase
         $this->assertStringNotContainsString(self::MARK, $html);
     }
 
-    public function test_the_screen_is_not_stored_but_stays_the_previous_url(): void
+    public function test_the_screen_is_not_stored_and_a_refused_submission_returns_to_it(): void
     {
         $raw = $this->link('member@example.com', RegistrationTokenSource::AdminInvite);
 
         $this->get("/register/{$raw}")->assertOk()->assertHeader('Cache-Control', 'no-store, no-transform, private');
 
-        // A refused submission returns to the form: the session recorded it, and no Referer could lead back.
+        // Named by the controller: neither the session nor a Referer leads back.
+        $this->assertStringNotContainsString($raw, (string) session()->previousUrl());
         $this->post("/register/{$raw}", ['name' => 'Newcomer', 'password' => 'short', 'password_confirmation' => 'short'])
             ->assertRedirect("/register/{$raw}");
     }

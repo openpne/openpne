@@ -5,6 +5,7 @@ namespace App\Actions\Fortify;
 use App\Auth\PasswordScheme;
 use App\Models\Member;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Fortify\Fortify;
 
@@ -29,13 +30,7 @@ class AuthenticateMember
             return $this->rejectInConstantTime();
         }
 
-        // The scheme is checked before isHashed because a wrapped hash is itself a bcrypt string,
-        // and an unrecognised stored form (an unconverted bare MD5) authenticates nobody.
-        $verified = match (true) {
-            $member->password_scheme === PasswordScheme::Md5Bcrypt->value => $this->verifyWrapped($member, $password),
-            Hash::isHashed($member->password) => $this->verifyCurrent($member, $password),
-            default => $this->rejectInConstantTime(),
-        };
+        $verified = $this->verify($member, $password);
 
         // Checked after verification so a ban is invisible without the credentials: a wrong
         // password fails the same way whether or not the account is banned.
@@ -44,6 +39,17 @@ class AuthenticateMember
         }
 
         return $verified;
+    }
+
+    private function verify(Member $member, string $password): ?Member
+    {
+        // The scheme is checked before isHashed because a wrapped hash is itself a bcrypt string,
+        // and an unrecognised stored form (an unconverted bare MD5) authenticates nobody.
+        return match (true) {
+            $member->password_scheme === PasswordScheme::Md5Bcrypt->value => $this->verifyWrapped($member, $password),
+            Hash::isHashed($member->password) => $this->verifyCurrent($member, $password),
+            default => $this->rejectInConstantTime(),
+        };
     }
 
     private function verifyCurrent(Member $member, string $password): ?Member
@@ -83,11 +89,30 @@ class AuthenticateMember
      * Hashed explicitly rather than through the model's `hashed` cast, which would store a
      * plaintext that happens to look like a hash untouched. The save also clears password_scheme
      * (ClearsPasswordScheme), which is what retires a wrapped row.
+     *
+     * Written only over the hash that was verified; a row that has moved on since is verified again,
+     * so the sign-in answers for the password the member has now.
      */
-    private function store(Member $member, string $password): Member
+    private function store(Member $member, string $password): ?Member
     {
-        $member->forceFill(['password' => Hash::make($password)])->save();
+        // Hashed before the transaction, which takes SQLite's write lock at BEGIN.
+        $hash = Hash::make($password);
 
-        return $member;
+        [$current, $stored] = DB::transaction(function () use ($member, $hash): array {
+            $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
+            if ($locked === null || $locked->password !== $member->password) {
+                return [$locked, false];
+            }
+
+            $locked->forceFill(['password' => $hash])->save();
+
+            return [$locked, true];
+        });
+
+        if ($stored) {
+            return $current;
+        }
+
+        return $current?->password === null ? null : $this->verify($current, $password);
     }
 }
