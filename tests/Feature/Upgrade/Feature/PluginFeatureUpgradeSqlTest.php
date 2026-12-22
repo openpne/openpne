@@ -5,9 +5,14 @@ namespace Tests\Feature\Upgrade\Feature;
 use App\Services\SnsSettingService;
 use App\Support\Feature;
 use App\Upgrade\InsertSelectCompiler;
+use App\Upgrade\Runner\RunOptions;
 use App\Upgrade\Runner\TimelinePluginPreflight;
+use App\Upgrade\Runner\UpgradeRunner;
+use App\Upgrade\SourceSchema;
+use App\Upgrade\Steps\GadgetUpgrade;
 use App\Upgrade\Steps\GroupEventPluginFeatureUpgrade;
 use App\Upgrade\Steps\PluginFeatureUpgrade;
+use App\Upgrade\Steps\TimelinePostUpgrade;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
 
@@ -17,9 +22,21 @@ use Tests\Feature\Upgrade\UpgradeSqlTestCase;
  */
 class PluginFeatureUpgradeSqlTest extends UpgradeSqlTestCase
 {
+    /** Each also under the `op_` prefix. */
+    private const SOURCES = ['plugin', 'gadget', 'navigation', 'activity_data', 'activity_image', 'member', 'community'];
+
     protected function sourceTables(): array
     {
-        return ['plugin', 'gadget', 'navigation', 'activity_data'];
+        return [...self::SOURCES, ...array_map(static fn (string $table): string => "op_{$table}", self::SOURCES)];
+    }
+
+    protected function createSourceTables(): void
+    {
+        foreach (self::SOURCES as $table) {
+            $ddl = SourceSchema::default()->createStatement($table, withoutForeignKeys: true);
+            DB::statement($ddl);
+            DB::statement(str_replace("`{$table}`", "`op_{$table}`", $ddl));
+        }
     }
 
     public function test_an_absent_plugin_row_writes_nothing(): void
@@ -164,6 +181,26 @@ class PluginFeatureUpgradeSqlTest extends UpgradeSqlTestCase
 
         DB::table('plugin')->update(['is_enabled' => 0]);
         $this->assertSame([['W-TIMELINE-PLUGIN-GADGET', 1]], $this->warnings());
+    }
+
+    public function test_the_dry_run_reports_a_timeline_that_comes_up_off_from_the_prefixed_source(): void
+    {
+        $this->seedPlugin('opTimelinePlugin', isEnabled: 0);
+        $this->seedGadget('contents', 'activityBox');
+        $this->seedPost();
+        $this->seedPost();
+        DB::table('member')->insert(['id' => 1, 'name' => 'Author', 'is_active' => 1, 'created_at' => '2018-01-02 03:04:05', 'updated_at' => '2018-01-02 03:04:05']);
+        foreach (['plugin', 'activity_data', 'member'] as $table) {
+            DB::statement("INSERT INTO `op_{$table}` SELECT * FROM `{$table}`");
+        }
+        $steps = [new PluginFeatureUpgrade, new GadgetUpgrade, new TimelinePostUpgrade];
+
+        $lines = [];
+        (new UpgradeRunner(new InsertSelectCompiler, $steps))->run(new RunOptions(dryRun: true, sourcePrefix: 'op_'), function (string $line) use (&$lines): void {
+            $lines[] = $line;
+        });
+
+        $this->assertContains('WARN W-TIMELINE-OFF-WITH-POSTS: '.TimelinePluginPreflight::offMessage(2), $lines, implode("\n", $lines));
     }
 
     /** @return list<array{0: string, 1: int|null}> */
