@@ -163,8 +163,9 @@ the nav badge ([`CountGroupsWithUnreadTalk`](../../app/Features/GroupTalk/Querie
 counts **groups** with anything unread, muted ones excluded, because a message count is dominated by
 the busiest group and says nothing about where to go next.
 
-All of them read [`UnreadTalkScope`](../../app/Features/GroupTalk/UnreadTalkScope.php): newer than the
-cursor by the tuple, and `member_id IS NULL OR member_id != viewer`. The NULL arm is load-bearing:
+All of them hold to [`UnreadTalkScope`](../../app/Features/GroupTalk/UnreadTalkScope.php), the badge by
+comparing one row a group with the cursor and the others by counting: newer than the cursor by the
+tuple, and `member_id IS NULL OR member_id != viewer`. The NULL arm is load-bearing:
 `member_id != ?` is UNKNOWN for a withdrawn author's row, so without it the count would skip messages
 the page still shows. The counted set is the rendered set, per
 [History carries no per-row filter](#history-carries-no-per-row-filter).
@@ -189,6 +190,8 @@ being empty.
 
 The order is **decided in SQL before the page is cut**, with the newest `(created_at, id)` as
 correlated subselects; a window function in their place would rank every message of every joined room.
+The unread counts are read afterwards, for the rooms on the page whose newest message lies after the
+cursor ([ordering.md](ordering.md#correlated-reads)).
 
 The sidebar ([`NavTalkRooms`](../../app/Features/GroupTalk/Queries/NavTalkRooms.php)) reads the head of
 the same ordered query. It rides

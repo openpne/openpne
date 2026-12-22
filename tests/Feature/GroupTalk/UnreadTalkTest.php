@@ -3,9 +3,10 @@
 namespace Tests\Feature\GroupTalk;
 
 use App\Features\GroupTalk\Queries\CountGroupsWithUnreadTalk;
-use App\Features\GroupTalk\Queries\UnreadTalkCounts;
+use App\Features\GroupTalk\Queries\JoinedTalkRooms;
+use App\Features\GroupTalk\Queries\TalkUnreadSnapshot;
 use App\Features\Home\UnreadCounts;
-use App\Models\Group;
+use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Support\SnsSettingKey;
@@ -13,9 +14,20 @@ use Illuminate\Support\Facades\DB;
 
 class UnreadTalkTest extends TalkTestCase
 {
+    /**
+     * The room list's rows, each checked against the group page's own count.
+     *
+     * @return array<int, array{count: int, muted: bool}> keyed by group id
+     */
     private function countsFor(Member $viewer): array
     {
-        return app(UnreadTalkCounts::class)($viewer);
+        $counts = [];
+        foreach (app(JoinedTalkRooms::class)($viewer)->items() as $room) {
+            $counts[$room->group->getKey()] = ['count' => $room->unread, 'muted' => $room->muted];
+            $this->assertSame($room->unread, app(TalkUnreadSnapshot::class)($room->group, $viewer)['count']);
+        }
+
+        return $counts;
     }
 
     private function navCount(Member $viewer): int
@@ -151,24 +163,89 @@ class UnreadTalkTest extends TalkTestCase
         $this->assertSame(0, $this->navCount($viewer));
     }
 
-    public function test_the_per_group_counts_are_one_query(): void
+    /** The badge reads each group's newest message by someone else, not the group's newest. */
+    public function test_your_own_newer_message_does_not_hide_an_unread_one(): void
+    {
+        $group = $this->group();
+        $viewer = $this->memberOf($group);
+        GroupMessage::factory()->create([
+            'group_id' => $group->getKey(),
+            'member_id' => $this->memberOf($group)->getKey(),
+        ]);
+        GroupMessage::factory()->create(['group_id' => $group->getKey(), 'member_id' => $viewer->getKey()]);
+
+        $this->assertSame(1, $this->countsFor($viewer)[$group->getKey()]['count']);
+        $this->assertSame(1, $this->navCount($viewer));
+    }
+
+    public function test_a_message_is_told_apart_from_the_cursor_in_its_own_second_by_id(): void
+    {
+        $group = $this->group();
+        $viewer = $this->memberOf($group);
+        $at = now()->addMinute()->startOfSecond();
+        $messages = GroupMessage::factory()->count(2)->create([
+            'group_id' => $group->getKey(),
+            'member_id' => $this->memberOf($group)->getKey(),
+            'created_at' => $at,
+        ]);
+        $readTo = fn (GroupMessage $message) => DB::table('group_members')
+            ->where('group_id', $group->getKey())->where('member_id', $viewer->getKey())
+            ->update(['talk_read_at' => $at, 'talk_read_message_id' => $message->getKey()]);
+
+        $readTo($messages[0]);
+        $this->assertSame(1, $this->countsFor($viewer)[$group->getKey()]['count']);
+        $this->assertSame(1, $this->navCount($viewer));
+
+        $readTo($messages[1]);
+        $this->assertSame(0, $this->countsFor($viewer)[$group->getKey()]['count']);
+        $this->assertSame(0, $this->navCount($viewer));
+    }
+
+    /** Migrated times are stored unconverted, so a cursor can name a time the site's zone skips. */
+    public function test_a_cursor_inside_a_daylight_saving_gap_counts_from_the_time_it_stores(): void
+    {
+        $zone = date_default_timezone_get();
+        config(['app.timezone' => 'America/New_York']);
+        date_default_timezone_set('America/New_York');
+
+        try {
+            $group = $this->group();
+            $viewer = $this->memberOf($group);
+            foreach (['02:10:00', '02:40:00', '03:05:00'] as $time) {
+                DB::table('group_messages')->where('id', GroupMessage::factory()->create(['group_id' => $group->getKey()])->getKey())
+                    ->update(['created_at' => "2026-03-08 {$time}"]);
+            }
+            DB::table('group_members')->where('member_id', $viewer->getKey())->update(['talk_read_at' => '2026-03-08 02:20:00', 'talk_read_message_id' => 0]);
+
+            $this->assertSame(2, $this->countsFor($viewer)[$group->getKey()]['count']);
+            $this->assertSame(1, $this->navCount($viewer));
+        } finally {
+            date_default_timezone_set($zone);
+        }
+    }
+
+    public function test_each_room_is_counted_from_its_own_cursor(): void
     {
         $viewer = Member::factory()->create();
-        foreach (range(1, 5) as $i) {
-            $group = Group::factory()->create();
-            DB::table('group_members')->insert([
-                'group_id' => $group->getKey(), 'member_id' => $viewer->getKey(), 'role' => 1,
-                'created_at' => now(), 'updated_at' => now(),
+        $expected = [];
+        foreach ([3, 1, 0, 2] as $unread) {
+            $group = $this->group();
+            $messages = GroupMessage::factory()->count(3)->create(['group_id' => $group->getKey()]);
+            $read = 3 - $unread;
+            GroupMember::factory()->create([
+                'group_id' => $group->getKey(),
+                'member_id' => $viewer->getKey(),
+                'talk_read_at' => $messages[0]->created_at,
+                'talk_read_message_id' => $read === 0 ? 0 : $messages[$read - 1]->getKey(),
             ]);
-            GroupMessage::factory()->create(['group_id' => $group->getKey()]);
+            $expected[$group->getKey()] = $unread;
         }
 
-        DB::enableQueryLog();
-        $this->countsFor($viewer);
-        $queries = count(DB::getQueryLog());
-        DB::disableQueryLog();
-
-        $this->assertSame(1, $queries, "five memberships cost {$queries} queries");
+        $counts = $this->countsFor($viewer);
+        foreach ($expected as $groupId => $unread) {
+            $this->assertSame($unread, $counts[$groupId]['count']);
+        }
+        $this->assertSame(3, $this->navCount($viewer));
     }
 
     public function test_the_shared_badge_reports_zero_while_the_unit_is_off(): void

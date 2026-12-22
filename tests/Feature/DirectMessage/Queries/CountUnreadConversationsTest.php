@@ -8,6 +8,7 @@ use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /** Two questions about the same receipts, so both are asserted over the same fixtures. */
@@ -93,5 +94,23 @@ class CountUnreadConversationsTest extends TestCase
     public function test_is_zero_without_messages(): void
     {
         $this->assertSame(0, (new CountUnreadConversations)(Member::factory()->create()));
+    }
+
+    /** An EXISTS over the receipts gives the same number and reads every message on the site. */
+    public function test_sqlite_reads_the_viewer_s_receipts_and_not_the_site_s_messages(): void
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('Only SQLite plans without statistics, so only its plan is the same on an empty table.');
+        }
+        $viewer = Member::factory()->create();
+        DB::enableQueryLog();
+        (new CountUnreadConversations)($viewer);
+        $query = collect(DB::getQueryLog())->last();
+        DB::disableQueryLog();
+
+        $plan = collect(DB::select('EXPLAIN QUERY PLAN '.$query['query'], $query['bindings']))->pluck('detail')->implode("\n");
+
+        $this->assertMatchesRegularExpression('/SEARCH (TABLE \S+ AS )?delivery USING INDEX \S+ \(recipient_id=\?/', $plan);
+        $this->assertMatchesRegularExpression('/SEARCH (TABLE \S+ AS )?conversation USING INTEGER PRIMARY KEY/', $plan);
     }
 }

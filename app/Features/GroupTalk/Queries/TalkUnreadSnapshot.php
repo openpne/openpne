@@ -2,7 +2,6 @@
 
 namespace App\Features\GroupTalk\Queries;
 
-use App\Features\GroupTalk\UnreadTalkScope;
 use App\Models\Group;
 use App\Models\Member;
 use Carbon\CarbonImmutable;
@@ -15,32 +14,30 @@ use Illuminate\Support\Facades\DB;
  */
 class TalkUnreadSnapshot
 {
+    public function __construct(private readonly UnreadTalkCounts $counts) {}
+
     /** @return array{count: int, at: CarbonImmutable, id: int}|null */
     public function __invoke(Group $group, Member $viewer): ?array
     {
+        $groupId = (int) $group->getKey();
         $viewerId = (int) $viewer->getKey();
 
-        $unread = UnreadTalkScope::correlate(
-            DB::table('group_messages')->selectRaw('count(*)'),
-            'group_members',
-            $viewerId,
-        );
-
         $row = DB::table('group_members')
-            ->where('group_id', $group->getKey())
+            ->where('group_id', $groupId)
             ->where('member_id', $viewerId)
             ->select('talk_read_at', 'talk_read_message_id')
-            ->selectSub($unread, 'unread')
             ->first();
 
         if ($row === null) {
             return null;
         }
 
+        $boundary = ['at' => (string) $row->talk_read_at, 'id' => (int) $row->talk_read_message_id];
+
         return [
-            'count' => (int) $row->unread,
-            'at' => CarbonImmutable::parse($row->talk_read_at),
-            'id' => (int) $row->talk_read_message_id,
+            'count' => ($this->counts)($viewerId, [$groupId => $boundary])[$groupId]['count'],
+            'at' => CarbonImmutable::parse($boundary['at']),
+            'id' => $boundary['id'],
         ];
     }
 }

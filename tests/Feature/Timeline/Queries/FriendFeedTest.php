@@ -64,13 +64,14 @@ class FriendFeedTest extends TestCase
         $post = $this->postFor($friend, Visibility::Friends);
         $made = false;
         DB::listen(function ($query) use (&$made, $viewer, $friend) {
-            if (! $made && str_contains($query->sql, 'from '.DB::getQueryGrammar()->wrapTable('friendships')) && ! str_contains($query->sql, 'timeline_posts')) {
+            if (! $made && str_contains($query->sql, 'from '.DB::getQueryGrammar()->wrapTable('friendships'))) {
                 $made = true;
                 $this->makeFriends($viewer, $friend);
             }
         });
 
         $this->assertSame([], $this->feedIds($viewer));
+        $this->assertTrue($made);
         $this->assertSame([$post->getKey()], $this->feedIds($viewer));
     }
 
@@ -136,15 +137,81 @@ class FriendFeedTest extends TestCase
         $this->assertNotContains($older->getKey(), $posts->modelKeys());
     }
 
-    public function test_a_full_page_says_more_lies_beyond_it(): void
+    /** Few enough rows that a friend left out, or a friend's older post put first, changes the answer. */
+    public function test_take_interleaves_the_viewer_and_friends_by_time_whatever_the_limit(): void
     {
-        $member = Member::factory()->create();
-        TimelinePost::factory()->count(25)->create(['member_id' => $member->getKey(), 'visibility' => Visibility::Members]);
+        [$viewer, $busy, $quiet, $stranger] = Member::factory()->count(4)->create()->all();
+        $this->makeFriends($viewer, $busy);
+        $this->makeFriends($viewer, $quiet);
+        $this->postFor($stranger, Visibility::Members, createdAt: '2026-04-01 00:00:00');
+        // Created out of time order, as migrated rows are, with two in one second.
+        $expected = [
+            6 => $this->postFor($quiet, Visibility::Friends, createdAt: '2026-01-01 09:00:00'),
+            1 => $this->postFor($busy, Visibility::Members, createdAt: '2026-03-05 09:00:00'),
+            0 => $this->postFor($viewer, Visibility::Private, createdAt: '2026-03-06 09:00:00'),
+            4 => $this->postFor($viewer, Visibility::Members, createdAt: '2026-03-02 09:00:00'),
+            3 => $this->postFor($quiet, Visibility::Open, createdAt: '2026-03-03 09:00:00'),
+            2 => $this->postFor($busy, Visibility::Friends, createdAt: '2026-03-03 09:00:00'),
+            5 => $this->postFor($busy, Visibility::Friends, createdAt: '2026-02-01 09:00:00'),
+        ];
+        $this->postFor($quiet, Visibility::Private, createdAt: '2026-03-07 09:00:00');
+        ksort($expected);
+        $ids = array_map(fn (TimelinePost $post): int => $post->getKey(), $expected);
 
-        $result = (new FriendFeed)($member, perPage: 20);
+        foreach (range(1, 8) as $limit) {
+            $this->assertSame(array_slice($ids, 0, $limit), (new FriendFeed)->take($viewer, $limit)->modelKeys(), "limit {$limit}");
+        }
+    }
 
-        $this->assertCount(20, $result->rows);
-        $this->assertTrue($result->hasOlder);
+    /** A place taken by posts that are then dropped would leave the list short. */
+    public function test_a_friend_who_blocks_the_viewer_takes_no_place_in_the_limit(): void
+    {
+        [$viewer, $friend, $blocker] = Member::factory()->count(3)->create()->all();
+        $this->makeFriends($viewer, $friend);
+        $this->makeFriends($viewer, $blocker);
+        $this->block($blocker, $viewer);
+        $post = $this->postFor($friend, Visibility::Members, createdAt: '2026-01-01 09:00:00');
+        $this->postFor($blocker, Visibility::Members, createdAt: '2026-03-01 09:00:00');
+
+        $this->assertSame([$post->getKey()], (new FriendFeed)->take($viewer, 1)->modelKeys());
+    }
+
+    public function test_a_friendship_ended_after_the_posts_are_chosen_drops_them(): void
+    {
+        [$viewer, $friend] = Member::factory()->count(2)->create()->all();
+        $this->makeFriends($viewer, $friend);
+        $this->makeFriends($viewer, Member::factory()->create());
+        $this->postFor($friend, Visibility::Friends);
+        $own = $this->postFor($viewer, Visibility::Private);
+        $ended = false;
+        DB::listen(function ($query) use (&$ended, $friend) {
+            if (! $ended && str_contains($query->sql, 'union all')) {
+                $ended = true;
+                DB::table('friendships')->where('member_id', $friend->getKey())->orWhere('friend_id', $friend->getKey())->delete();
+            }
+        });
+
+        $this->assertSame([$own->getKey()], $this->feedIds($viewer));
+        $this->assertTrue($ended);
+    }
+
+    /** Given the order or the reply flag, SQLite reads the site's time axis for these few keys. */
+    public function test_sqlite_reads_the_chosen_posts_by_key(): void
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('Only SQLite plans without statistics, so only its plan is the same on a small table.');
+        }
+        [$viewer, $friend] = Member::factory()->count(2)->create()->all();
+        $this->makeFriends($viewer, $friend);
+        TimelinePost::factory()->count(20)->create(['member_id' => $friend->getKey()]);
+        DB::enableQueryLog();
+        $this->feedIds($viewer);
+        $query = collect(DB::getQueryLog())->firstOrFail(fn (array $entry): bool => str_contains($entry['query'], 'replies_count'));
+        DB::disableQueryLog();
+
+        $plan = collect(DB::select('EXPLAIN QUERY PLAN '.$query['query'], $query['bindings']))->pluck('detail')->implode("\n");
+
+        $this->assertMatchesRegularExpression('/SEARCH (TABLE )?timeline_posts USING INTEGER PRIMARY KEY/', $plan);
     }
 
     // Helpers -------------------------------------------------------------------
@@ -152,7 +219,7 @@ class FriendFeedTest extends TestCase
     /** @return list<int> */
     private function feedIds(Member $viewer): array
     {
-        return (new FriendFeed)($viewer)->rows->modelKeys();
+        return (new FriendFeed)->take($viewer, 20)->modelKeys();
     }
 
     private function postFor(Member $member, Visibility $visibility, ?string $createdAt = null): TimelinePost

@@ -4,6 +4,7 @@ namespace App\Features\Home\Serializers;
 
 use App\Features\Diary\Serializers\DiarySerializer;
 use App\Features\Timeline\Serializers\TimelinePostSerializer;
+use App\Files\FileOwners;
 use App\Files\PostAttachments;
 use App\Models\Diary;
 use App\Models\Group;
@@ -90,12 +91,19 @@ final class PageSections
      */
     public static function groups(Collection $groups): array
     {
-        return $groups->map(fn (Group $group): array => [
-            'id' => $group->getKey(),
-            'name' => $group->name,
-            'imageUrl' => $group->image?->thumbnailUrl(320, 320, square: true),
-            'href' => "/groups/{$group->getKey()}",
-        ])->values()->all();
+        return $groups->map(function (Group $group): array {
+            // The row in hand is the one FilePolicy would otherwise read again to sign the image's URL.
+            if ($group->image !== null) {
+                app(FileOwners::class)->note($group);
+            }
+
+            return [
+                'id' => $group->getKey(),
+                'name' => $group->name,
+                'imageUrl' => $group->image?->thumbnailUrl(320, 320, square: true),
+                'href' => "/groups/{$group->getKey()}",
+            ];
+        })->values()->all();
     }
 
     /**
@@ -108,13 +116,20 @@ final class PageSections
      */
     public static function people(Collection $people): array
     {
-        return $people->map(fn (Member $person): array => [
-            'id' => $person->getKey(),
-            'name' => $person->name,
-            'imageUrl' => $person->avatar?->file?->thumbnailUrl(320, 320, square: true),
-            'avatarColor' => $person->avatar_color?->hex(),
-            'isAi' => $person->isAiAccount(),
-            'href' => "/member/{$person->getKey()}",
-        ])->values()->all();
+        return $people->map(function (Member $person): array {
+            // As in groups(): FilePolicy would otherwise read the row again to sign the avatar's URL.
+            if ($person->avatar !== null) {
+                app(FileOwners::class)->note($person);
+            }
+
+            return [
+                'id' => $person->getKey(),
+                'name' => $person->name,
+                'imageUrl' => $person->avatar?->file?->thumbnailUrl(320, 320, square: true),
+                'avatarColor' => $person->avatar_color?->hex(),
+                'isAi' => $person->isAiAccount(),
+                'href' => "/member/{$person->getKey()}",
+            ];
+        })->values()->all();
     }
 }

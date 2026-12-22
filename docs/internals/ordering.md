@@ -140,6 +140,30 @@ read along its axis index stops at the LIMIT, and a single-table filesort evalua
 the cut as well (the friend diary feed, `loops=5` under `EXPLAIN ANALYZE` with a 40k-row sort), so
 those keep the count in the one query. The id-first read is for the joined shape, not for every sort.
 
+## Correlated reads
+
+A subselect that takes its parent's id from the outer query is planned once for every parent, without
+the parent's values, and each engine misses something it would use for a bound one. Measured on MySQL
+8.4, MariaDB 10.11 and SQLite 3.54, with 300 joined groups of 1,000 messages and 1M timeline posts:
+
+- **The newest row per parent** orders by the parent column as well (`group_id DESC, created_at DESC,
+  id DESC`), which changes no row. Without it MySQL sorts all of the parent's rows, or walks the
+  site-wide time index until it meets one of them: 60 ms against 5 ms for 300 groups, 900 ms against
+  30 ms for 3,000 friends. The reply flag, tested `IS NULL`, stays out of the order: with it both
+  MySQL and MariaDB sort.
+- **A range from a per-parent boundary** (a read cursor) is not correlated. MySQL and MariaDB read the
+  whole parent and filter; with the boundary bound as a value they read from it. `UnreadTalkCounts`
+  counts the rooms already chosen that way, one statement holding a subselect a room.
+- **"Is there anything after the boundary"** asks for the newest matching row and compares it, rather
+  than `EXISTS`, which reads a parent whole to answer no: `CountGroupsWithUnreadTalk` went from 405 ms
+  to 1 ms on SQLite, 297 ms to 1 ms on MariaDB and 35 ms to 5 ms on MySQL.
+- **A set reached from one member's rows** is joined from those rows. SQLite keeps an `EXISTS` where
+  it is written and walks the outer table, so the unread conversation count read every message on the
+  site (378 ms at 200k messages, 0.4 ms joined).
+
+A count that depends on the row still waits until the page is cut (above): the room list's unread
+counts were evaluated for every joined room, 167 ms of the sidebar on MySQL against 14 ms.
+
 ## SQLite foreign-key indexes
 
 Laravel's `constrained()` creates an index on MySQL, where InnoDB requires one for the constraint,
