@@ -520,10 +520,13 @@ email-change landings) carries `NoReferrer`: the baseline already withholds the 
 cross-origin, so what `no-referrer` closes is the same-origin channel, the landing's own subresources
 and follow-up requests, and `document.referrer`. It and `NoStore` are joined to the priority list
 ahead of `PreventRequestForgery`, so the 419, the guest redirect and the throttle's 429 at such a URL
-carry them too. The registration completion screen carries `NoStore:recorded`: its URL stays the
-session's previous URL ([sessions.md](sessions.md#the-previous-url)), so a refused submission returns
-to the form, which `no-referrer` leaves no other way back to; the token is then in the session store
-until the session ends.
+carry them too. The screens whose URL holds a mailed link's token (registration completion, password
+reset, the email-change landings) carry `NoStore`, which also keeps that URL from becoming the
+session's previous URL ([sessions.md](sessions.md#the-previous-url)). `no-referrer` leaves
+`redirect()->back()` nothing else to follow, so a refused submission names its form
+(`RegistrationController::register()`, `ResetPasswordController`), and the auth shell's language
+switch sends the page it is on. `NoStore:recorded` is for a form
+whose URL carries no secret.
 
 Deliberately not set:
 

@@ -25,7 +25,7 @@ function writeBadge(count: number): void {
 export function UnreadSync() {
     const { unread, push, auth } = usePage<PageProps>().props;
     const signedIn = unread != null;
-    const pushConfigured = push != null;
+    const vapidPublicKey = push?.vapidPublicKey ?? null;
     const memberId = auth.user?.id ?? null;
 
     // Every foreground change refreshes this prop; a background push that left a stale badge under an
@@ -39,11 +39,11 @@ export function UnreadSync() {
     // Ownership reconciliation, the Modern half of a rule the Classic header runs too
     // (docs/internals/notifications.md, "Web push").
     useEffect(() => {
-        if (pushConfigured && signedIn && memberId != null) {
+        if (vapidPublicKey !== null && signedIn && memberId != null) {
             resumeRegistration();
-            void reconcileSubscription(memberId);
+            reconcileSubscription(memberId, vapidPublicKey).catch(() => {});
         }
-    }, [pushConfigured, signedIn, memberId]);
+    }, [vapidPublicKey, signedIn, memberId]);
 
     useEffect(() => {
         if (!signedIn) {

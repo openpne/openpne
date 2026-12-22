@@ -3,6 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use App\Actions\Fortify\ResetMemberPassword;
+use App\Http\Middleware\NoStore;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use App\Notifications\Auth\ResetPasswordNotification;
@@ -188,6 +189,28 @@ class PasswordResetTest extends TestCase
         ])->assertSessionHasErrors('email');
 
         $this->assertSame($original, $member->fresh()->password);
+    }
+
+    public function test_a_refused_reset_returns_to_its_form_which_the_session_does_not_record(): void
+    {
+        $member = Member::factory()->create();
+        $token = Password::broker('members')->createToken($member);
+        $url = route('password.reset', ['token' => $token, 'email' => $member->email]);
+        $this->get('/login')->assertOk();
+
+        $this->get($url)->assertOk()->assertHeader('Cache-Control', NoStore::HEADER);
+        $this->assertSame(url('/login'), session()->previousUrl());
+
+        $this->post('/reset-password', $this->form($member, $token, 'short'))
+            ->assertRedirect($url)->assertSessionHasErrors('password');
+        $this->post('/reset-password', $this->form($member, 'not-a-real-token', 'new-secret-password'))
+            ->assertRedirect(route('password.reset', ['token' => 'not-a-real-token', 'email' => $member->email]))
+            ->assertSessionHasErrors(['email' => __(Password::INVALID_TOKEN)])
+            ->assertSessionHasInput('email', $member->email);
+        $this->assertFalse(session()->hasOldInput('token'));
+        $this->post('/reset-password', ['email' => $member->email])->assertRedirect('/forgot-password');
+        $this->postJson('/reset-password', $this->form($member, 'not-a-real-token', 'new-secret-password'))
+            ->assertUnprocessable()->assertJsonValidationErrors('email');
     }
 
     /** @return array<string, string> */

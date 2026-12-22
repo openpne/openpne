@@ -607,8 +607,8 @@ The command without `--show` does not set these names. With both lines set, do w
 
 The keys are the site's identity to the push services that browsers use. They are kept in `.env`,
 which the backups of [After the install](#after-the-install) include; do not generate them again. A
-device subscribed under the old keys receives nothing sent with new ones until its member
-unsubscribes it and subscribes it again. `OPENPNE_VAPID_SUBJECT`, the contact a push service is
+device subscribed under the old keys receives nothing sent with new ones until its member next
+opens the site on it, which subscribes it again. `OPENPNE_VAPID_SUBJECT`, the contact a push service is
 given for the site, is `APP_URL` unless you set it; a `mailto:` address does as well.
 
 A push is sent for each notification that reaches a member's notifications page, and goes out with

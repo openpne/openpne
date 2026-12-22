@@ -94,4 +94,15 @@ class SetLocaleTest extends TestCase
 
         return app()->getLocale();
     }
+
+    public function test_the_switch_returns_to_the_page_it_names_when_that_is_this_site(): void
+    {
+        $page = url('/reset-password/the-token?email=a@example.com');
+
+        $this->post('/locale', ['locale' => 'en', 'return' => $page])->assertRedirect($page);
+        $this->get('/login')->assertOk();
+        foreach (['https://elsewhere.example/', url('/').'.elsewhere.example/', '//elsewhere.example', ['x']] as $other) {
+            $this->post('/locale', ['locale' => 'en', 'return' => $other])->assertRedirect('/login');
+        }
+    }
 }

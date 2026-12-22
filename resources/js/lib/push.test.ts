@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { reconcileOutcome, shouldReconcile, urlBase64ToUint8Array } from './push.ts';
+import { madeWithOtherKey, reconcileOutcome, shouldReconcile, urlBase64ToUint8Array } from './push.ts';
 
 // A real base64url VAPID public key — an uncompressed P-256 point — carrying both `-` and `_` and
 // one `=` of padding.
@@ -22,6 +22,17 @@ test('padding is inferred, so a padding-less string decodes', () => {
     // "Ma" is 2 base64 chars (one byte) and would need "==" to be canonical base64.
     assert.deepEqual([...urlBase64ToUint8Array('Ma')], [...urlBase64ToUint8Array('Ma==')]);
     assert.equal(urlBase64ToUint8Array('Ma').length, 1);
+});
+
+test('a subscription is stale only when its reported key is another one', () => {
+    const current = urlBase64ToUint8Array(VAPID);
+    const other = current.slice();
+    other[64] = (other[64] ?? 0) ^ 1;
+    assert.equal(madeWithOtherKey(current.buffer, VAPID), false);
+    assert.equal(madeWithOtherKey(other.buffer, VAPID), true);
+    assert.equal(madeWithOtherKey(current.slice(0, 64).buffer, VAPID), true);
+    assert.equal(madeWithOtherKey(null, VAPID), false);
+    assert.equal(madeWithOtherKey(undefined, VAPID), false);
 });
 
 // shouldReconcile gates the store POST, where a per-load POST would 429 and unsubscribe the

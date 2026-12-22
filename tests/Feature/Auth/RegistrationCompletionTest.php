@@ -8,9 +8,12 @@ use App\Models\Member;
 use App\Models\Profile;
 use App\Models\RegistrationToken;
 use App\Services\TermService;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Hashing\HashManager;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
@@ -65,6 +68,43 @@ class RegistrationCompletionTest extends TestCase
                 ->component('auth/register-complete')
                 ->where('email', 'newcomer@example.com')
                 ->where('token', $token));
+    }
+
+    public function test_the_password_is_hashed_before_the_transaction_opens(): void
+    {
+        $token = $this->issueToken();
+        $outside = DB::transactionLevel();
+        $levels = [];
+        Hash::swap(new class($this->app, $levels) extends HashManager
+        {
+            /** @param  list<int>  $levels */
+            public function __construct(Application $app, private array &$levels)
+            {
+                parent::__construct($app);
+            }
+
+            public function make(#[\SensitiveParameter] $value, array $options = [])
+            {
+                $this->levels[] = DB::transactionLevel();
+
+                return parent::make($value, $options);
+            }
+        });
+
+        $this->post("/register/{$token}", $this->validForm())->assertRedirect(route('home'));
+
+        $this->assertSame([$outside], $levels);
+        $this->assertTrue(Hash::check(self::PASSWORD, Member::sole()->password));
+    }
+
+    public function test_a_refused_submission_keeps_its_answer_for_a_password_bcrypt_cannot_take(): void
+    {
+        $token = $this->issueToken();
+        $form = ['password' => "ab\0c", 'password_confirmation' => "ab\0c"] + $this->validForm();
+
+        $this->post("/register/{$token}", $form)->assertRedirect("/register/{$token}")
+            ->assertSessionHasErrors('password')->assertSessionHasInput('name', 'Newcomer');
+        $this->postJson("/register/{$token}", $form)->assertUnprocessable()->assertJsonValidationErrors('password');
     }
 
     public function test_an_unknown_token_is_sent_back_to_request_a_new_link(): void

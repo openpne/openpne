@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
+use SensitiveParameter;
 
 class CreateNewMember implements CreatesNewUsers
 {
@@ -28,11 +29,25 @@ class CreateNewMember implements CreatesNewUsers
     ) {}
 
     /**
+     * The hash of the posted password for create(), so a caller that runs it in a transaction can hash
+     * before the transaction opens. It runs ahead of the rules, so what bcrypt would throw on is left to them (null).
+     *
      * @param  array<string, mixed>  $input
+     */
+    public function hashPassword(#[SensitiveParameter] array $input): ?string
+    {
+        $password = $input['password'] ?? null;
+
+        return is_string($password) && $password !== '' && strlen($password) <= 72 && ! str_contains($password, "\0") ? Hash::make($password) : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @param  string|null  $passwordHash  hashPassword() of the same input
      *
      * @throws ValidationException
      */
-    public function create(array $input): Member
+    public function create(array $input, ?string $passwordHash = null): Member
     {
         $profiles = $this->registrationProfiles();
 
@@ -50,11 +65,11 @@ class CreateNewMember implements CreatesNewUsers
 
         $validated = Validator::make($input, $rules, [], $attributes)->validate();
 
-        return DB::transaction(function () use ($validated, $profiles): Member {
+        return DB::transaction(function () use ($validated, $profiles, $passwordHash): Member {
             $member = Member::create([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
-                'password' => Hash::make($validated['password']),
+                'password' => $passwordHash ?? Hash::make($validated['password']),
             ]);
 
             // The session key is the guest's explicit choice written by POST /locale, promoted with

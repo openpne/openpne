@@ -3,8 +3,10 @@
 namespace Tests\Feature\Member;
 
 use App\Auth\Reauth\ReauthPurpose;
+use App\Features\Member\Actions\CancelEmailChange;
 use App\Features\Member\Actions\ConfirmEmailChange;
 use App\Features\Member\Actions\RequestEmailChange;
+use App\Http\Middleware\NoStore;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use App\Models\ReauthGrant;
@@ -22,6 +24,8 @@ class MemberEmailChangeTest extends TestCase
 {
     use CapturesSecurityLog;
     use RefreshDatabase;
+
+    private const NOTHING_TO_CANCEL = 'This link no longer cancels anything: it was already used, was replaced, has expired, or the change is complete. If you can no longer sign in with this address, contact the site administrator.';
 
     public function test_a_guest_cannot_request_an_email_change(): void
     {
@@ -460,18 +464,65 @@ class MemberEmailChangeTest extends TestCase
 
         $this->post('/member/config/email/cancel/'.$raw)
             ->assertRedirect(route('login'))
-            ->assertSessionHas('status');
+            ->assertSessionHas('status', __('The email-address change has been cancelled.'));
 
         $this->assertDatabaseMissing('email_change_requests', ['member_id' => $member->id]);
     }
 
-    public function test_an_unknown_cancel_token_is_a_no_op_success(): void
+    public function test_an_unknown_cancel_token_is_told_there_is_nothing_to_cancel(): void
     {
-        // A gone/never-existed row is already not pending, so the POST is a harmless no-op success.
-        $this->post('/member/config/email/cancel/'.str_repeat('z', 40))
+        $url = '/member/config/email/cancel/'.str_repeat('z', 40);
+
+        $this->post($url)->assertRedirect(route('login'))->assertSessionHas('status', __(self::NOTHING_TO_CANCEL));
+        $this->get($url)->assertRedirect(route('login'))->assertSessionHas('status', __(self::NOTHING_TO_CANCEL));
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function confirmationsBeforeTheCancel(): array
+    {
+        return ['before the submission' => [false], 'after the submission found the change' => [true]];
+    }
+
+    #[DataProvider('confirmationsBeforeTheCancel')]
+    public function test_a_cancel_the_confirmation_overtook_does_not_claim_to_have_cancelled(bool $afterTheLookup): void
+    {
+        [$member, $raw] = $this->seedPendingWithCancelToken(str_repeat('b', 40));
+        $this->get('/member/config/email/cancel/'.$raw)->assertOk();
+        $confirm = fn () => app(ConfirmEmailChange::class)(EmailChangeRequest::firstWhere('member_id', $member->id));
+        if ($afterTheLookup) {
+            $this->app->bind(CancelEmailChange::class, fn () => new class($confirm) extends CancelEmailChange
+            {
+                public function __construct(private readonly \Closure $confirm) {}
+
+                public function __invoke(EmailChangeRequest $pending): bool
+                {
+                    ($this->confirm)();
+
+                    return parent::__invoke($pending);
+                }
+            });
+        } else {
+            $confirm();
+        }
+
+        $this->captureSecurityLog();
+        $this->post('/member/config/email/cancel/'.$raw)
             ->assertRedirect(route('login'))
-            ->assertSessionHas('status');
-        $this->get('/member/config/email/cancel/'.str_repeat('z', 40))->assertRedirect(route('login'));
+            ->assertSessionHas('status', __(self::NOTHING_TO_CANCEL));
+
+        $this->assertSame('new@example.com', $member->fresh()->email);
+        $this->assertSame([], $this->securityRecords('email.change_cancelled'));
+    }
+
+    public function test_the_landings_are_not_stored_and_the_session_does_not_record_them(): void
+    {
+        [, $raw] = $this->seedPendingWithCancelToken(str_repeat('b', 40));
+        $this->get('/login')->assertOk();
+
+        foreach (['confirm/'.str_repeat('c', 40), 'cancel/'.$raw] as $landing) {
+            $this->get('/member/config/email/'.$landing)->assertOk()->assertHeader('Cache-Control', NoStore::HEADER);
+            $this->assertSame(url('/login'), session()->previousUrl());
+        }
     }
 
     public function test_an_expired_cancel_token_is_rejected(): void
