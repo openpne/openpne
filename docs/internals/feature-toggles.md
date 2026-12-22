@@ -129,6 +129,12 @@ carried by the [`FeatureFlagUpgrade`](../../app/Upgrade/Steps/FeatureFlagUpgrade
 write only switched-off units: carrying the enabled rows as well would make the result depend on
 whether OpenPNE 3 happened to write one.
 
+`opTimelinePlugin` is written only where the site showed no activity of its own: OpenPNE 3's core had
+an activity box and pages that ran without the plugin, so a disabled plugin leaves the timeline on
+where an activity box is placed in any context or a navigation entry leads to an activity page
+([`CoreActivity`](../../app/Upgrade/Steps/CoreActivity.php)). The plugin's own boxes are then left
+behind, as OpenPNE 3 did not draw them.
+
 `uploadFile` is the reverse, being off by default:
 [`UploadFileFeatureUpgrade`](../../app/Upgrade/Steps/UploadFileFeatureUpgrade.php) writes `'1'`
 where the site's side banner held opUploadFilePlugin's `fMenu` gadget and no `plugin` row switched

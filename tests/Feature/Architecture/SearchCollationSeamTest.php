@@ -33,6 +33,9 @@ class SearchCollationSeamTest extends TestCase
             "LIKE 'ja%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
             "LIKE 'en%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
         ],
+        'app/Upgrade/Steps/CoreActivity.php' => [
+            "LIKE '%/showActivity%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
+        ],
         'app/Upgrade/Steps/MemberUpgrade.php' => [
             "LIKE 'ja%'" => 'reads an OpenPNE 3 table, which keeps its own collation',
             "LIKE 'en%'" => 'reads an OpenPNE 3 table, which keeps its own collation',

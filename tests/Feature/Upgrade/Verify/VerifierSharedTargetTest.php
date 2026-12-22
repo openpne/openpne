@@ -26,7 +26,7 @@ class VerifierSharedTargetTest extends UpgradeSqlTestCase
 {
     protected function sourceTables(): array
     {
-        return ['plugin', 'sns_config', 'gadget'];
+        return ['plugin', 'sns_config', 'gadget', 'navigation'];
     }
 
     protected function setUp(): void

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Upgrade\Navigation;
 
+use App\Services\NavigationService;
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Steps\NavigationTranslationUpgrade;
 use App\Upgrade\Steps\NavigationUpgrade;
@@ -90,6 +91,23 @@ class NavigationUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertSame('/message/receiveList', $this->upgradedUri(1));
         $this->assertSame('/message/receiveList', $this->upgradedUri(2));
         $this->assertSame('/message/sendToFriend?id=:id', $this->upgradedUri(3));
+    }
+
+    public function test_links_to_the_core_activity_pages_stay_in_the_menu(): void
+    {
+        $this->seedNav(1, 'secure_global', 'friend/showActivity');
+        $this->seedNav(2, 'default', 'member/showAllMemberActivity');
+        $this->seedNav(3, 'default', 'member/showActivity');
+        $this->seedNav(4, 'friend', 'member/showActivity');
+
+        $this->runUpgrade();
+
+        $navigation = app(NavigationService::class);
+        $navigation->clearCache();
+        $hrefs = fn (string $type, ?int $subject = null): array => array_column($navigation->visibleEntries($type, 'ja', $subject), 'href');
+        $this->assertSame([url('/friend/showActivity')], $hrefs('secure_global'));
+        $this->assertSame([url('/member/showAllMemberActivity'), url('/member/showActivity')], $hrefs('default'));
+        $this->assertSame([url('/member/showActivity?id=5')], $hrefs('friend', 5));
     }
 
     public function test_carries_the_original_in_source_uri(): void

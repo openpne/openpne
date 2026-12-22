@@ -15,8 +15,12 @@ return [
     'member/invite' => ['no_id' => 'member_invite'],
     'member/logout' => ['no_id' => 'member_logout'],
 
+    'member/showActivity' => ['no_id' => '/member/showActivity', 'with_id' => '/member/showActivity?id=:id'],
+    'member/showAllMemberActivity' => ['no_id' => '/member/showAllMemberActivity'],
+
     'friend/list' => ['no_id' => 'friend_list'],
     'friend/manage' => ['no_id' => 'friend_manage'],
+    'friend/showActivity' => ['no_id' => '/friend/showActivity'],
 
     'diary/index' => ['no_id' => 'diary_index'],
     'diary/list' => ['no_id' => 'diary_list'],
