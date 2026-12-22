@@ -111,7 +111,7 @@ class AiAccountDisplayNameTest extends TestCase
         $reader = Member::factory()->create();
         $this->deliver($aiAccount, $reader);
 
-        $feed = NotificationFeedSerializer::stream(StreamQuery::older($reader->notifications(), null, 30), null)();
+        $feed = NotificationFeedSerializer::stream(StreamQuery::older($reader->notifications(), null, 30), null, $reader)();
 
         $this->assertSame(__(':name sent you a message.', ['name' => __(':name (AI)', ['name' => 'Shirabe'])]), $feed['data'][0]['label']);
         $this->assertSame('Shirabe', $feed['data'][0]['actor']['name']);
@@ -124,7 +124,7 @@ class AiAccountDisplayNameTest extends TestCase
         $reader = Member::factory()->create();
         $this->deliver($aiAccount, $reader);
 
-        $rows = NotificationFeedSerializer::centerRows($reader->notifications()->get(), []);
+        $rows = NotificationFeedSerializer::centerRows($reader->notifications()->get(), [], $reader);
 
         $this->assertSame(__(':name (AI)', ['name' => 'Shirabe']), $rows->first()->actorName);
     }
@@ -136,7 +136,7 @@ class AiAccountDisplayNameTest extends TestCase
         $this->deliver($sender, $reader);
         $sender->delete();
 
-        $feed = NotificationFeedSerializer::stream(StreamQuery::older($reader->notifications(), null, 30), null)();
+        $feed = NotificationFeedSerializer::stream(StreamQuery::older($reader->notifications(), null, 30), null, $reader)();
 
         $this->assertSame(__(':name sent you a message.', ['name' => __('%Withdrawn_member%')]), $feed['data'][0]['label']);
         $this->assertNull($feed['data'][0]['actor']);

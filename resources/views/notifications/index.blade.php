@@ -17,6 +17,7 @@
         <style>
             .notificationFeedRow { display: inline; }
             .notificationFeedLink { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; text-decoration: underline; cursor: pointer; }
+            .notificationFeedExcerpt { white-space: pre-line; overflow-wrap: anywhere; }
         </style>
         {{-- Opening a row marks it read and leaves, so the copy the browser keeps for back is already
              wrong by the time the member presses it. See public/js/classic-refresh-on-restore.js. --}}
@@ -37,6 +38,7 @@
                                  screen reader too, and the skins already style it. --}}
                             <button type="submit" class="notificationFeedLink">@if ($item->read){{ $item->label }}@else<strong>{{ $item->label }}</strong>@endif</button>
                         </form>
+                        @if ($item->excerpt !== null)<div class="notificationFeedExcerpt">{{ $item->excerpt }}</div>@endif
                     </dd>
                 </dl>
             @endforeach

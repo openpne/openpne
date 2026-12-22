@@ -23,6 +23,8 @@ export interface FeedItem {
     reason: string | null;
     /** Already translated: the sentence is resolved server-side so both surfaces share one source. */
     label: string;
+    /** What the row is about as it reads now, a title on its own line above; null once the reader cannot open it. */
+    excerpt: string | null;
     createdAt: string;
     read: boolean;
     actor: FeedActor | null;
@@ -53,6 +55,11 @@ export function NotificationRow({ item }: { item: FeedItem }) {
                     {!item.read && <UnreadLabel />}
                     {item.label}
                 </span>
+                {item.excerpt !== null && (
+                    <span className="line-clamp-2 whitespace-pre-line break-words text-sm text-muted-foreground">
+                        {item.excerpt}
+                    </span>
+                )}
                 <Timestamp at={item.createdAt} preset="relative" className="block text-xs text-muted-foreground" />
             </span>
             {!item.read && <UnreadDot />}

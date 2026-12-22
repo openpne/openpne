@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Tests\Feature\Notifications\Classic;
 
 use App\Features\Notifications\NotificationCenterWindow;
+use App\Models\Group;
+use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Notifications\Diary\DiaryCommentedNotification;
 use App\Notifications\Friend\FriendRequestedNotification;
+use App\Notifications\GroupTopic\TopicPostedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -27,6 +30,19 @@ class NotificationCenterPanelTest extends TestCase
         $response->assertSee('class="push nclink"', false)
             ->assertSee('action="'.e(route('notifications.open', $row)).'"', false)
             ->assertSee('name="_token"', false);
+    }
+
+    public function test_a_row_names_its_group_and_quotes_nothing(): void
+    {
+        [$viewer, $actor] = Member::factory()->count(2)->create()->all();
+        $topic = GroupTopic::factory()->create(['group_id' => Group::factory()->create(['name' => 'Book club'])->getKey(), 'body' => 'Quoted words']);
+        $this->seedRow($viewer, TopicPostedNotification::class, [
+            'kind' => 'group_topic_posted', 'author_id' => $actor->getKey(), 'topic_id' => $topic->getKey(), 'group_id' => $topic->group_id,
+        ]);
+
+        $this->actingAs($viewer)->get(route('notifications.center'))->assertOk()
+            ->assertSee(__(':name posted a new %topic% in :group.', ['name' => $actor->name, 'group' => 'Book club']))
+            ->assertDontSee('Quoted words');
     }
 
     public function test_the_counts_answer_the_badges_by_id_and_uncached(): void

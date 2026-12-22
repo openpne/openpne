@@ -24,6 +24,7 @@ const item = (contentKind: FeedItem['contentKind']): FeedItem => ({
     contentKind,
     reason: null,
     label: 'Aoi commented on your diary.',
+    excerpt: null,
     createdAt: '2026-11-20T10:00:00Z',
     read: true,
     actor: null,
@@ -46,4 +47,16 @@ test('a row that points at nothing known has no mark', () => {
     renderWithProviders(<NotificationRow item={item(null)} />);
 
     expect(screen.getByRole('button').querySelector('svg.lucide')).toBeNull();
+});
+
+test('a row reads the excerpt after its sentence, inside the one button, and adds nothing without one', () => {
+    const { rerender } = renderWithProviders(
+        <NotificationRow item={{ ...item('diary'), excerpt: 'Lunch\nCurry again' }} />,
+    );
+
+    const row = screen.getByRole('button');
+    expect(row.textContent).toContain('Aoi commented on your diary.Lunch\nCurry again');
+
+    rerender(<NotificationRow item={item('diary')} />);
+    expect(screen.getByRole('button').querySelector('.line-clamp-2')).toBeNull();
 });
