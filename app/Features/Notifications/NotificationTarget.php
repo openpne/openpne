@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Notifications;
 
+use App\Features\AiAccount\OwnerDisclosure;
 use App\Notifications\Diary\DiaryCommentedNotification;
 use App\Notifications\Diary\DiaryPostedNotification;
 use App\Notifications\Diary\DiaryReactedNotification;
@@ -62,6 +63,7 @@ final class NotificationTarget
             'group_talk_new_message' => self::at(NotificationTargetType::TalkRoom, $data['group_id'] ?? null),
             'timeline_mentioned', 'timeline_posted', 'timeline_replied' => self::at(NotificationTargetType::TimelinePost, $data['post_id'] ?? null),
             ReactionReceivedNotification::KIND => self::reacted($data),
+            OwnerDisclosure::NOTIFICATION => self::aiAccounts(),
             default => null,
         };
     }
@@ -120,6 +122,12 @@ final class NotificationTarget
         return new self(NotificationTargetType::TimelinePost, $id);
     }
 
+    /** The reader's own list of AI accounts. */
+    public static function aiAccounts(): self
+    {
+        return new self(NotificationTargetType::AiAccounts, 0);
+    }
+
     /** Identity for equality matching — the pair is the whole value. */
     public function key(): string
     {
@@ -130,7 +138,7 @@ final class NotificationTarget
      * `notifications.type` is what a row is narrowed by everywhere (`data` is a TEXT column with no path
      * index), so this is what keeps a community page from sweeping the room's talk row beside it.
      *
-     * @return list<class-string>
+     * @return list<string> notification classes, or the bare type of a row no class writes
      */
     public function classes(): array
     {
@@ -146,6 +154,7 @@ final class NotificationTarget
             NotificationTargetType::TalkMessage => [GroupTalkMentionedNotification::class],
             NotificationTargetType::TalkRoom => [GroupTalkMessagePostedNotification::class],
             NotificationTargetType::TimelinePost => [TimelineMentionedNotification::class, TimelinePostedNotification::class, TimelineReactedNotification::class, TimelineRepliedNotification::class],
+            NotificationTargetType::AiAccounts => [OwnerDisclosure::NOTIFICATION],
         };
     }
 

@@ -28,6 +28,8 @@ use App\Features\Member\Actions\RemoveAvatar;
 use App\Features\Member\Actions\SetAvatar;
 use App\Features\Member\MemberConfigCategory;
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Notifications\ConsumeNotificationRows;
+use App\Features\Notifications\NotificationTarget;
 use App\Files\ImageProcessingException;
 use App\Files\ImageProcessorUnavailableException;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
@@ -68,11 +70,16 @@ class AiAccountController extends Controller
     public function __construct(private readonly AiAccountSettings $settings) {}
 
     /**
-     * Modern-only: Classic reaches the same list through the member-config category page.
+     * Classic keeps the same list on the member-config category page.
      */
-    public function index(): InertiaResponse
+    public function index(Request $request, ConsumeNotificationRows $feedRows): InertiaResponse|RedirectResponse
     {
+        if (SurfaceResolver::resolve($request, 'member') === SurfaceResolver::CLASSIC) {
+            return $this->listRedirect($request);
+        }
+
         $viewer = $this->viewer();
+        $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::aiAccounts());
 
         return Inertia::render('member/config/ai/index', AiAccountSerializer::list($viewer, $this->settings));
     }

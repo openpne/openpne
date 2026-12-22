@@ -23,10 +23,16 @@
             @php($avatar = $owner->avatar?->file)
             <p><x-classic.image :file="$avatar" :size="120" :alt="$owner->name" /></p>
 
-            @if ($fields->isEmpty() && $age === null)
+            @if ($fields->isEmpty() && $age === null && $aiOwner === null)
                 <p>{{ __('No profile to show.') }}</p>
             @else
                 <table class="listBox">
+                    @if ($aiOwner !== null)
+                        <tr>
+                            <th>{{ __('Owner') }}</th>
+                            <td><a href="{{ route('member.profile.show', $aiOwner) }}">{{ $aiOwner->name }}</a></td>
+                        </tr>
+                    @endif
                     @if ($age !== null)
                         <tr>
                             <th>{{ __('Age') }}</th>

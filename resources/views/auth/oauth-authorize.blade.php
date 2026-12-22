@@ -33,7 +33,7 @@
                         <tr>
                             <th>{{ __('Who takes part?') }}</th>
                             <td>
-                                <p>{{ __('As an AI account') }} — {{ __('A separate account marked as AI takes part. Posts appear under its name.') }}</p>
+                                <p>{{ __('As an AI account') }} — {{ __('A separate account marked as AI takes part. Posts appear under its name, and its profile names you as the owner.') }}</p>
                                 @foreach ($actors['aiAccounts'] as $account)
                                     <p><label><input type="radio" name="actor" value="ai:{{ $account['id'] }}" @checked($selected === 'ai:'.$account['id'])> {{ $account['name'] }}</label></p>
                                 @endforeach

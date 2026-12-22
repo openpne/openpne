@@ -2,6 +2,7 @@
 
 namespace App\Features\Notifications\Serializers;
 
+use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\Diary\DiaryAccess;
 use App\Features\Group\GroupMembership;
 use App\Features\GroupEvent\GroupEventAccess;
@@ -122,6 +123,8 @@ class NotificationFeedSerializer
             'group_admin_transfer_requested', 'group_join_requested' => $data['requester_id'] ?? null,
             'group_sub_admin_appointed' => $data['appointer_id'] ?? null,
             'diary_posted', 'group_talk_mention', 'group_talk_new_message', 'group_topic_posted', 'group_event_posted', 'timeline_mentioned', 'timeline_posted' => $data['author_id'] ?? null,
+            // About the reader's own accounts, so the row wears the reader's own face.
+            OwnerDisclosure::NOTIFICATION => (int) $row->notifiable_id,
             default => null,
         };
     }
@@ -154,6 +157,7 @@ class NotificationFeedSerializer
             NotificationTargetType::TalkMessage => self::groupTalkUrl($row, $target->id),
             NotificationTargetType::TalkRoom => self::groupTalkRoomUrl($row, $target->id),
             NotificationTargetType::TimelinePost => self::timelineUrl($row, $target->id),
+            NotificationTargetType::AiAccounts => '/member/config/ai',
             null => null,
         };
     }
@@ -208,7 +212,7 @@ class NotificationFeedSerializer
     private static function contentKindOf(DatabaseNotification $row): ?string
     {
         return match (NotificationTarget::of($row)?->type) {
-            NotificationTargetType::FriendRequests, NotificationTargetType::Member => 'member',
+            NotificationTargetType::FriendRequests, NotificationTargetType::Member, NotificationTargetType::AiAccounts => 'member',
             NotificationTargetType::DirectMessage => 'directMessage',
             NotificationTargetType::Diary => 'diary',
             NotificationTargetType::Topic => 'topic',
@@ -235,6 +239,11 @@ class NotificationFeedSerializer
                 $reaction['hidden'],
                 $preview->groupName,
             );
+        }
+
+        $data = $row->data;
+        if (($data['kind'] ?? null) === OwnerDisclosure::NOTIFICATION && is_string($data['shown_from'] ?? null)) {
+            return NotificationKindLabel::aiOwnerShown($data['shown_from']);
         }
 
         return NotificationKindLabel::for(

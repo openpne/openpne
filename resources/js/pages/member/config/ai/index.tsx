@@ -8,6 +8,7 @@ import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { List, ListRow, Panel, stretchedLink } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import { useDateFormat } from '@/lib/use-date-format';
 import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
 
@@ -29,11 +30,14 @@ interface AiIndexProps extends PageProps {
     /** The site-wide cap is reached, whatever this member owns. */
     siteFull: boolean;
     canCreate: boolean;
+    /** The Y-m-d from which profiles name the owner, while it is still ahead. */
+    ownerShownFrom: string | null;
 }
 
 export default function AiAccountIndex() {
     const t = useT();
-    const { accounts, used, limit, enabled, siteFull, canCreate } = usePage<AiIndexProps>().props;
+    const date = useDateFormat();
+    const { accounts, used, limit, enabled, siteFull, canCreate, ownerShownFrom } = usePage<AiIndexProps>().props;
     const form = useForm({ name: '' });
 
     const submit = (e: FormEvent) => {
@@ -51,6 +55,11 @@ export default function AiAccountIndex() {
                 title={t('Your AI accounts')}
                 right={<span className="shrink-0 text-sm text-muted-foreground">{t(':used of :limit used', { used, limit })}</span>}
             >
+                {ownerShownFrom !== null && (
+                    <p className="border-b border-border px-4 py-3 text-sm text-foreground sm:px-5">
+                        {t("From :date, your name is shown as the owner on your AI accounts' profiles.", { date: date.civilDate(ownerShownFrom) })}
+                    </p>
+                )}
                 {accounts.length === 0 ? (
                     <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">{t('You have no AI accounts.')}</p>
                 ) : (
@@ -89,7 +98,7 @@ export default function AiAccountIndex() {
                         <Field
                             label={t('Name')}
                             htmlFor="ai_name"
-                            help={t('It appears on this site as a member marked AI. It cannot sign in — you speak for it.')}
+                            help={t('It appears on this site as a member marked AI, and its profile names you as the owner. It cannot sign in — you speak for it.')}
                             error={form.errors.name}
                         >
                             <Input

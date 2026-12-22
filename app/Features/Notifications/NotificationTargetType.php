@@ -17,4 +17,5 @@ enum NotificationTargetType
     case TalkMessage;
     case TalkRoom;
     case TimelinePost;
+    case AiAccounts;
 }

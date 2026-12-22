@@ -2,6 +2,7 @@
 
 namespace App\View\Components\Gadget;
 
+use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\Profile\Queries\ShowProfile;
 use App\Features\Profile\Queries\VisibleAge;
 use App\Models\Member;
@@ -12,7 +13,7 @@ use Illuminate\View\Component;
 /** The page-level owner→viewer block is the controller's; this resolves only per-field visibility. */
 class ProfileListBox extends Component
 {
-    /** @var list<array{caption: string, value: string, linkify: bool, suffix: string|null}> */
+    /** @var list<array{caption: string, value: string, linkify: bool, suffix: string|null, href?: string}> */
     public array $rows;
 
     public string $lang;
@@ -37,10 +38,13 @@ class ProfileListBox extends Component
         $viewer = auth()->user();
 
         // OpenPNE 3 order: nickname, then Age (gated separately from the birthday field), then the
-        // visible fields; only the free-text values are auto-linked (op_auto_link_text), not the
+        // visible fields, with an AI account's owner, which OpenPNE 3 did not have, under the nickname; only the free-text values are auto-linked (op_auto_link_text), not the
         // nickname or Age.
         $isOwner = $viewer?->is($subject) ?? false;
         $rows = [['caption' => __('%Nickname%'), 'value' => $subject->name, 'linkify' => false, 'suffix' => null]];
+        if (($aiOwner = OwnerDisclosure::ownerFor($viewer, $subject)) !== null) {
+            $rows[] = ['caption' => __('Owner'), 'value' => $aiOwner->name, 'linkify' => false, 'suffix' => null, 'href' => route('member.profile.show', $aiOwner)];
+        }
         if (($age = $visibleAge($viewer, $subject)) !== null) {
             $rows[] = [
                 'caption' => __('Age'),

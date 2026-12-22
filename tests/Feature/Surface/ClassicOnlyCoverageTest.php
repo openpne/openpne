@@ -31,7 +31,7 @@ class ClassicOnlyCoverageTest extends TestCase
         'group.recent',
         'message.chat.index', 'message.chat.new', 'message.chat.withdrawn',
         'member.config.email.edit', 'member.config.password.edit', 'member.config.withdrawal.edit',
-        'member.config.mfa.edit', 'member.config.recovery-codes.edit', 'member.config.passkeys.edit', 'member.config.devices.edit', 'member.config.notifications.edit', 'member.config.ai',
+        'member.config.mfa.edit', 'member.config.recovery-codes.edit', 'member.config.passkeys.edit', 'member.config.devices.edit', 'member.config.notifications.edit',
     ];
 
     /** Same set as ModernOnlyCoverageTest: fetched by a shell's or a form's own script, not pages. */
@@ -56,7 +56,7 @@ class ClassicOnlyCoverageTest extends TestCase
         'timeline.index', 'timeline.new',
         'friend.list', 'friend.manage', 'friend.requests', 'friend.link.show',
         'block.list', 'block.add.show',
-        'member.search', 'member.config', 'member.profile.edit', 'member.avatar.edit', 'member.admin_entry',
+        'member.search', 'member.config', 'member.config.ai', 'member.profile.edit', 'member.avatar.edit', 'member.admin_entry',
         'upload_file.index',
         'group.search', 'group.list_mine', 'group.edit',
         'group.topics.recent', 'group.events.recent',
@@ -107,6 +107,7 @@ class ClassicOnlyCoverageTest extends TestCase
             'block list' => ['/block/list'],
             'member search' => ['/member/search'],
             'member config' => ['/member/config'],
+            'ai accounts (redirects to the config category)' => ['/member/config/ai'],
             'member profile edit' => ['/member/edit/profile'],
             'member avatar' => ['/member/avatar'],
             'files' => ['/files'],
@@ -158,7 +159,6 @@ class ClassicOnlyCoverageTest extends TestCase
             'devices' => ['/member/config/devices'],
             'passkeys' => ['/member/config/passkeys'],
             'notifications edit' => ['/member/config/notifications'],
-            'ai accounts' => ['/member/config/ai'],
         ];
     }
 
