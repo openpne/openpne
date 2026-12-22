@@ -4,6 +4,7 @@ namespace Tests\Feature\Console;
 
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -106,6 +107,70 @@ class InstallCommandTest extends TestCase
         $this->fakeDatabaseServer('11.4.13-MariaDB-ubu2404');
 
         $this->artisan('openpne:install')->expectsOutputToContain(sprintf($said, $this->app->environmentFilePath()))->assertFailed();
+    }
+
+    public function test_a_db_url_naming_sqlite_under_a_mysql_connection_is_refused(): void
+    {
+        config([
+            'database.connections.install_url' => [...config('database.connections.mysql'), 'url' => 'sqlite:///:memory:'],
+            'database.default' => 'install_url',
+        ]);
+
+        $this->artisan('openpne:install')->expectsOutputToContain('DB_URL there names the sqlite driver')->assertFailed();
+
+        $this->assertSame([], Schema::connection('install_url')->getTableListing());
+    }
+
+    public function test_a_missing_database_named_in_db_url_is_made(): void
+    {
+        $test = DB::connection()->getConfig();
+        if (! in_array($test['driver'], ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('Needs the MySQL or MariaDB test connection.');
+        }
+        $database = $test['database'].'_install_url';
+        config(['database.connections.install_server' => [...$test, 'name' => 'install_server', 'url' => null, 'database' => null]]);
+        $server = DB::connection('install_server');
+        $server->statement("DROP DATABASE IF EXISTS `{$database}`");
+        $login = rawurlencode((string) $test['username']).':'.rawurlencode((string) $test['password']);
+        config([
+            'database.connections.install_url' => [...config('database.connections.'.$test['driver']), 'url' => "{$test['driver']}://{$login}@{$test['host']}:{$test['port']}/{$database}"],
+            'database.default' => 'install_url',
+        ]);
+
+        try {
+            $this->artisan('openpne:install')->assertSuccessful();
+
+            foreach (['navigations', 'gadgets', 'profiles'] as $table) {
+                $this->assertTrue($server->table("{$database}.{$table}")->exists(), $table);
+            }
+        } finally {
+            $server->statement("DROP DATABASE IF EXISTS `{$database}`");
+            DB::purge('install_url');
+            DB::purge('install_server');
+        }
+    }
+
+    public function test_a_sqlite_file_named_in_db_url_is_seeded_whole_with_the_cache_in_it(): void
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'openpne-install-');
+        config([
+            'database.connections.install_url' => [...config('database.connections.sqlite'), 'url' => 'sqlite:///'.$path],
+            'database.default' => 'install_url',
+            'cache.default' => 'database',
+        ]);
+        Cache::purge('database');
+
+        try {
+            $this->artisan('openpne:install')->assertSuccessful();
+
+            foreach (['navigations', 'gadgets', 'profiles'] as $table) {
+                $this->assertTrue(DB::connection('install_url')->table($table)->exists(), $table);
+            }
+        } finally {
+            Cache::purge('database');
+            DB::purge('install_url');
+            @unlink($path);
+        }
     }
 
     public function test_a_refusal_is_in_the_shells_language_else_the_sites(): void

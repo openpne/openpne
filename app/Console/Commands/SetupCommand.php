@@ -66,6 +66,9 @@ class SetupCommand extends Command
     /** The `sns_settings` key the migration dropping `admin_users` writes where it deleted administrators. */
     public const ADMIN_USERS_DROPPED_KEY = 'admin_users_rows_dropped_at';
 
+    /** Another Laravel application's log names other tables in its first. */
+    private const FIRST_MIGRATION = '0001_01_01_000000_create_members_table';
+
     private const TRIAL_PREFIX = 'openpne-setup-';
 
     private const TRIAL_SECONDS = 300;
@@ -213,6 +216,22 @@ class SetupCommand extends Command
         }
         if ($server !== null && $server->driver() !== $driver) {
             $this->say('db_driver', ['server' => $server->name(), 'driver' => $server->driver(), 'path' => $this->layout->envFile], 'error');
+
+            return self::FAILURE;
+        }
+        // openpne:install refuses these too, but only after the backup settings are written.
+        $live = DB::connection($connection)->getDriverName();
+        if ($live !== $driver) {
+            $this->line(OutputFormatter::escape(CheckCommand::translate(
+                $server !== null ? 'install.db_url' : 'install.db_url_other',
+                ['server' => (string) $server?->name(), 'live' => $live, 'driver' => $driver, 'path' => $this->layout->envFile],
+                $this->locale,
+            )), 'error');
+
+            return self::FAILURE;
+        }
+        if ($server !== null && ($tables = self::tablesOfOthers(DB::connection($connection))) !== []) {
+            $this->sayShared((string) DB::connection($connection)->getDatabaseName(), $tables);
 
             return self::FAILURE;
         }
@@ -412,10 +431,12 @@ class SetupCommand extends Command
                 if ($sqlite) {
                     return null;
                 }
-            } elseif (! $this->holdsSite($server->driver(), self::mysqlConnection($settings))) {
-                return ['DB_CONNECTION' => $server->driver(), ...$settings];
-            } else {
+            } elseif ($this->holdsSite($server->driver(), self::mysqlConnection($settings))) {
                 $this->say('db_holds_site_mysql', ['database' => $settings['DB_DATABASE']], 'error');
+            } elseif (($tables = $this->onConnection($server->driver(), self::mysqlConnection($settings), self::tablesOfOthers(...))) !== []) {
+                $this->sayShared($settings['DB_DATABASE'], $tables);
+            } else {
+                return ['DB_CONNECTION' => $server->driver(), ...$settings];
             }
             if (! confirm($this->text('mysql_again'), true)) {
                 throw new StopSetup;
@@ -504,6 +525,29 @@ class SetupCommand extends Command
                 return false;
             }
         });
+    }
+
+    /**
+     * Every table of a database in which no install of OpenPNE got as far as its first migration; none
+     * for one where it did, as a stopped install goes on in the same database.
+     *
+     * @return list<string>
+     */
+    private static function tablesOfOthers(Connection $db): array
+    {
+        $schema = $db->getSchemaBuilder();
+        if ($schema->hasTable('migrations') && $schema->hasColumn('migrations', 'migration')
+            && $db->table('migrations')->where('migration', self::FIRST_MIGRATION)->exists()) {
+            return [];
+        }
+
+        return array_values($schema->getTableListing($schema->getCurrentSchemaListing(), schemaQualified: false));
+    }
+
+    /** @param list<string> $tables */
+    private function sayShared(string $database, array $tables): void
+    {
+        $this->say('db_shared_mysql', ['database' => $database, 'count' => count($tables), 'tables' => implode(', ', array_slice($tables, 0, 3))], 'error');
     }
 
     /** The mark stands for the administrators the drop of `admin_users` deleted, so a site that held them and no member stays one. */
