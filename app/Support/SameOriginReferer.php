@@ -10,11 +10,17 @@ final class SameOriginReferer
     public static function or(Request $request, string $fallback): string
     {
         $referer = $request->headers->get('referer');
-        $root = rtrim(url('/'), '/');
-        if (! is_string($referer) || ! str_starts_with($referer, $root)) {
-            return $fallback;
-        }
 
-        return in_array(substr($referer, strlen($root), 1), ['', '/', '?', '#'], true) ? $referer : $fallback;
+        return self::ownUrl($referer) ? $referer : $fallback;
+    }
+
+    /** @phpstan-assert-if-true string $url */
+    public static function ownUrl(mixed $url): bool
+    {
+        $root = rtrim(url('/'), '/');
+
+        return is_string($url)
+            && str_starts_with($url, $root)
+            && in_array(substr($url, strlen($root), 1), ['', '/', '?', '#'], true);
     }
 }

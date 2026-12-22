@@ -97,6 +97,16 @@ class RegistrationCompletionTest extends TestCase
         $this->assertTrue(Hash::check(self::PASSWORD, Member::sole()->password));
     }
 
+    public function test_a_refused_submission_keeps_its_answer_for_a_password_bcrypt_cannot_take(): void
+    {
+        $token = $this->issueToken();
+        $form = ['password' => "ab\0c", 'password_confirmation' => "ab\0c"] + $this->validForm();
+
+        $this->post("/register/{$token}", $form)->assertRedirect("/register/{$token}")
+            ->assertSessionHasErrors('password')->assertSessionHasInput('name', 'Newcomer');
+        $this->postJson("/register/{$token}", $form)->assertUnprocessable()->assertJsonValidationErrors('password');
+    }
+
     public function test_an_unknown_token_is_sent_back_to_request_a_new_link(): void
     {
         $this->get('/register/'.Str::random(40))

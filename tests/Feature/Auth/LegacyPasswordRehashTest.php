@@ -121,6 +121,18 @@ class LegacyPasswordRehashTest extends TestCase
         $this->assertSame($rehashed, $this->storedPassword($member));
     }
 
+    public function test_an_address_changed_while_the_row_was_rehashed_no_longer_signs_in(): void
+    {
+        $member = $this->memberDueARehash(false);
+        $stored = $this->storedPassword($member);
+        $this->afterTheRowIsRead($member, ['email' => 'moved@example.com']);
+
+        $this->post('/login', ['email' => $member->email, 'password' => 'secret']);
+
+        $this->assertGuest();
+        $this->assertSame($stored, $this->storedPassword($member));
+    }
+
     public function test_a_login_rejected_while_the_row_was_rehashed_is_refused(): void
     {
         $member = $this->memberDueARehash(false);

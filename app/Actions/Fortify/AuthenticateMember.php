@@ -100,7 +100,7 @@ class AuthenticateMember
 
         [$current, $stored] = DB::transaction(function () use ($member, $hash): array {
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
-            if ($locked === null || $locked->password !== $member->password) {
+            if ($locked === null || $locked->password !== $member->password || $locked->email !== $member->email) {
                 return [$locked, false];
             }
 
@@ -113,6 +113,7 @@ class AuthenticateMember
             return $current;
         }
 
-        return $current?->password === null ? null : $this->verify($current, $password);
+        // An address that moved on is not the one this sign-in named.
+        return $current?->password === null || $current->email !== $member->email ? null : $this->verify($current, $password);
     }
 }

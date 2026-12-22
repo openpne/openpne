@@ -30,7 +30,7 @@ class CreateNewMember implements CreatesNewUsers
 
     /**
      * The hash of the posted password for create(), so a caller that runs it in a transaction can hash
-     * before the transaction opens; null for a value the rules refuse anyway.
+     * before the transaction opens. It runs ahead of the rules, so what bcrypt would throw on is left to them (null).
      *
      * @param  array<string, mixed>  $input
      */
@@ -38,7 +38,7 @@ class CreateNewMember implements CreatesNewUsers
     {
         $password = $input['password'] ?? null;
 
-        return is_string($password) && $password !== '' && strlen($password) <= 72 ? Hash::make($password) : null;
+        return is_string($password) && $password !== '' && strlen($password) <= 72 && ! str_contains($password, "\0") ? Hash::make($password) : null;
     }
 
     /**
