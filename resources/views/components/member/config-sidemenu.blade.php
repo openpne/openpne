@@ -25,7 +25,7 @@
         @endforeach
         @php($adminPanel = \Filament\Facades\Filament::getPanel('admin'))
         @php($canAccessPanel = auth()->user()->canAccessPanel($adminPanel))
-        {{-- GET only: showing the bar returns to the referring page, which for a page drawn in reply to a POST is another page. --}}
+        {{-- GET only: showing the bar returns to the page the form is on, which for a page drawn in reply to a POST is another page. --}}
         @php($barHidden = $canAccessPanel && request()->isMethod('GET') && auth()->user()->classicAdminBar() === \App\Support\ClassicAdminBar::Hidden)
         @if ($canAccessPanel)
             <li id="pageNav_admin"><a href="{{ $adminPanel->getUrl() }}">{{ __('Admin panel') }}</a></li>
@@ -36,7 +36,7 @@
     </ul>
     @if ($barHidden)
         {{-- Outside the list, which may hold only items; the row's button submits it through form=. --}}
-        <form id="pageNav_adminBarForm" method="post" action="{{ route('member.config.admin_bar.show') }}" hidden>@csrf</form>
+        <form id="pageNav_adminBarForm" method="post" action="{{ route('member.config.admin_bar.show') }}" hidden>@csrf<x-classic.return-field /></form>
         <style>#pageNav_adminBar button{all:unset;cursor:pointer;text-decoration:underline}#pageNav_adminBar button:focus-visible{outline:auto}</style>
         <script src="{{ versioned_asset('js/classic-admin-bar.js') }}" defer></script>
     @endif

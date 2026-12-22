@@ -4,6 +4,7 @@
 @props(['config' => [], 'subject' => null, 'partId' => null])
 <form method="POST" action="{{ route('locale.switch') }}" data-language-switch>
     @csrf
+    <x-classic.return-field />
     <label for="language_culture">{{ __('Language') }}</label>:
     <select name="locale" id="language_culture">
         <option value="ja" @selected(app()->getLocale() === 'ja')>日本語</option>

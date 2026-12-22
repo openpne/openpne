@@ -111,8 +111,10 @@ Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
   the transaction commits, so a rollback leaves it unchanged. Deleting the member's `database` rows
   is housekeeping, done inside that transaction; a `session.connection` other than the caller's keeps
   its rows until they expire, since a delete there after the commit would also take a sign-in made
-  since. A withdrawal revokes at its start and, once the member's row is gone, deletes the rows on
-  either connection, as no sign-in can follow. A pending email change's link, confirmed without a session, holds only while the generation
+  since. A withdrawal raises the value at its start and leaves the rows, signed out, so that a second
+  press of the button keeps its CSRF token and is told that the withdrawal has started
+  (`GuestLoginRedirect`). Once the member's row is gone it deletes the rows that still name the member, on
+  either connection, as no sign-in can follow; one a device used since the start names no one and expires as a guest's. A pending email change's link, confirmed without a session, holds only while the generation
   it was requested at is the member's (`EmailChangeRequest::isLiveFor()`), so the revocation writes
   nothing for it: on InnoDB a delete there would lock gaps in the pending rows' unique index against
   other members' requests.

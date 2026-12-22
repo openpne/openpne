@@ -17,8 +17,7 @@ final class SessionRevocation
      */
     public static function revokeMember(Member $locked, ?Session $keep = null): void
     {
-        $locked->increment('session_generation');
-        $generation = (int) $locked->session_generation;
+        $generation = self::raiseGeneration($locked);
 
         self::purgeMemberSessions((int) $locked->getKey(), $keep?->getId());
         self::dropPushDevices($locked, keepLogin: $keep === null ? null : MemberSessions::currentKey($keep));
@@ -26,6 +25,23 @@ final class SessionRevocation
         if ($keep !== null) {
             DB::afterCommit(fn () => $keep->put(Auth::guard('member')->generationKey(), $generation));
         }
+    }
+
+    /**
+     * For a withdrawal's start: every device signs out as in revokeMember(), but the stored sessions stay until
+     * the member is gone, so a second press of the button still passes the CSRF check and can be told why it is signed out.
+     */
+    public static function revokeWithdrawing(Member $locked): void
+    {
+        self::raiseGeneration($locked);
+        self::dropPushDevices($locked, keepLogin: null);
+    }
+
+    private static function raiseGeneration(Member $locked): int
+    {
+        $locked->increment('session_generation');
+
+        return (int) $locked->session_generation;
     }
 
     /** Ends one sign-in and leaves the member's others signed in; false when it is no longer there. */

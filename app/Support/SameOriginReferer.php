@@ -14,6 +14,17 @@ final class SameOriginReferer
         return self::ownUrl($referer) ? $referer : $fallback;
     }
 
+    /**
+     * For a form that can stand on any page: `return` names the page it is on, since one opened by a mailed
+     * link sends no Referer and is not the session's previous URL.
+     */
+    public static function namedOr(Request $request, string $fallback): string
+    {
+        $page = $request->input('return');
+
+        return self::ownUrl($page) ? $page : self::or($request, $request->session()->previousUrl() ?? $fallback);
+    }
+
     /** @phpstan-assert-if-true string $url */
     public static function ownUrl(mixed $url): bool
     {
