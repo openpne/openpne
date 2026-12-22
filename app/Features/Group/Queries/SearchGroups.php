@@ -21,7 +21,7 @@ class SearchGroups
     public function __invoke(string $keyword = '', ?int $categoryId = null, int $perPage = self::PER_PAGE): LengthAwarePaginator
     {
         $keyword = trim($keyword);
-        SearchInput::ensureLength($keyword);
+        SearchInput::ensureTerm($keyword);
 
         return Group::query()
             ->when($keyword !== '', fn ($q) => SearchCollation::whereContains($q, 'name', $keyword))

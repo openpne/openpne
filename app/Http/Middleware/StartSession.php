@@ -2,11 +2,13 @@
 
 namespace App\Http\Middleware;
 
+use App\Session\GuestFlashLimit;
 use App\Session\MemberSessionLifetime;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Session\Middleware\StartSession as FrameworkStartSession;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -80,6 +82,15 @@ class StartSession extends FrameworkStartSession
         $minutes = $this->request === null ? null : MemberSessionLifetime::cookieMinutes($this->request);
 
         return $minutes === null ? parent::getCookieExpirationDate() : Date::instance(now()->addMinutes($minutes));
+    }
+
+    protected function saveSession($request)
+    {
+        if (! Auth::guard('member')->check()) {
+            GuestFlashLimit::apply($request->session());
+        }
+
+        parent::saveSession($request);
     }
 
     public static function isPageNavigation(Request $request): bool

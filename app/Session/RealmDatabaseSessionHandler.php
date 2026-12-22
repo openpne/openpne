@@ -2,10 +2,13 @@
 
 namespace App\Session;
 
+use Closure;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Session\DatabaseSessionHandler;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * A row that names a user idles for $memberMinutes, any other row for the framework's minutes
@@ -13,6 +16,11 @@ use Illuminate\Support\Carbon;
  */
 class RealmDatabaseSessionHandler extends DatabaseSessionHandler
 {
+    /** Expired rows one gc removes of each kind; what is left waits for the next. */
+    public const GC_ROWS = 5000;
+
+    private const GC_STATEMENT_ROWS = 500;
+
     public function __construct(
         ConnectionInterface $connection,
         string $table,
@@ -41,7 +49,22 @@ class RealmDatabaseSessionHandler extends DatabaseSessionHandler
 
         $now = $this->currentTime();
 
-        return $this->getQuery()->whereNull('user_id')->where('last_activity', '<=', $now - $lifetime)->delete()
-            + $this->getQuery()->whereNotNull('user_id')->where('last_activity', '<=', $now - $this->memberMinutes * 60)->delete();
+        return $this->prune(fn (Builder $query) => $query->whereNull('user_id')->where('last_activity', '<=', $now - $lifetime))
+            + $this->prune(fn (Builder $query) => $query->whereNotNull('user_id')->where('last_activity', '<=', $now - $this->memberMinutes * 60));
+    }
+
+    /**
+     * Finds the rows with a plain read and deletes them by id, a few at a time, so that on SQLite, where
+     * one write shuts out every other, the rest of the site waits for a few rows at most.
+     *
+     * @param  Closure(Builder): mixed  $expired
+     */
+    private function prune(Closure $expired): int
+    {
+        $ids = $this->getQuery()->tap($expired)->orderBy('last_activity')->limit(self::GC_ROWS)->pluck('id');
+
+        // The condition again, so that a session used since the read is kept.
+        return $ids->chunk(self::GC_STATEMENT_ROWS)
+            ->sum(fn (Collection $chunk): int => $this->getQuery()->whereIn('id', $chunk->values())->tap($expired)->delete());
     }
 }

@@ -67,6 +67,7 @@ class SearchDiaries
 
         $terms = preg_split('/\s+/u', $normalized, -1, PREG_SPLIT_NO_EMPTY) ?: [];
         SearchInput::ensureTermCount($terms);
+        SearchInput::ensureVaried($terms);
 
         return $terms;
     }
