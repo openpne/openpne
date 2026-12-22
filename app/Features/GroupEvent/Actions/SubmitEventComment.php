@@ -13,7 +13,7 @@ use Illuminate\Http\UploadedFile;
 /**
  * One outermost PostImages::compensating() callback wraps the toggle and the comment, so a roster
  * guard, a failed image write or a commit failure rolls back both and purges the bytes already
- * written. A separate outer transaction would not: compensating() undoes only its own byte writes.
+ * written.
  */
 class SubmitEventComment
 {

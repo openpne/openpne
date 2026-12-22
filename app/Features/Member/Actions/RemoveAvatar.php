@@ -17,12 +17,12 @@ class RemoveAvatar
             $member->newQuery()->whereKey($member->getKey())->lockForUpdate()->first();
 
             $replaced = $member->avatar()->with('file')->first();
-            $member->avatar()->delete();
+            $replaced?->delete();
 
             return $replaced;
         });
 
-        // Bytes are irreversible on a backend outside the database; purge only now the delete is committed.
-        $replaced?->file?->delete();
+        // Bytes are irreversible on a backend outside the database; purge them only once the outermost transaction commits.
+        DB::afterCommit(fn () => $replaced?->file?->delete());
     }
 }

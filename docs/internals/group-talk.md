@@ -288,9 +288,8 @@ Talk takes the shared `images[]` shape and cap
 ([`PostImageRules`](../../app/Http/Requests/Concerns/PostImageRules.php), [attachments](attachments.md));
 the schema's slots go further because the upgrade may carry content with more.
 
-[`PostImages::attach()`](../../app/Files/PostImages.php) **owns the outermost transaction**: its
-compensation deletes stored bytes only when its own transaction throws, so an outer rollback would
-leave them on disk. So `CreateGroupMessage` puts the insert, mention resolution, the cursor advance and
+[`PostImages::attach()`](../../app/Files/PostImages.php) owns the transaction, whose rollback deletes
+the bytes it stored. So `CreateGroupMessage` puts the insert, mention resolution, the cursor advance and
 the posted event inside `attach`'s persist callback, not around it.
 
 A refused file is a 422 that takes the whole message down, and the composer keeps the whole draft (body,

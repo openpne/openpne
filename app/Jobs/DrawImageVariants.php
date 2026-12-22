@@ -38,7 +38,7 @@ class DrawImageVariants implements ShouldQueue
 
     /**
      * Queued once the post's transaction has committed, and a push the queue refuses is reported, never
-     * thrown: the caller's compensation would take it for a rollback and delete a committed post's bytes.
+     * thrown: the post is saved, and its rungs are drawn by their first view.
      */
     public static function for(File $file): void
     {
