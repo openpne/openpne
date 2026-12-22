@@ -12,6 +12,7 @@ use App\Features\Member\Actions\WithdrawMember;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Laravel\Passport\Client;
 use Laravel\Passport\Passport;
@@ -78,6 +79,7 @@ class OAuthTokenSweepTest extends TestCase
         $owner->createToken('mcp', ['mcp:read']);
 
         app(ResetMemberPassword::class)->reset($owner, [
+            'token' => Password::broker('members')->createToken($owner),
             'password' => 'a-fresh-strong-password',
             'password_confirmation' => 'a-fresh-strong-password',
         ]);

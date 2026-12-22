@@ -5,6 +5,7 @@ namespace App\Notifications\Member;
 use App\Mail\Template\MailTemplate;
 use App\Notifications\Concerns\RendersMailTemplate;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -13,7 +14,7 @@ use Illuminate\Notifications\Notification;
  * Sent on-demand to the proposed new address, so the notifiable is an AnonymousNotifiable rather than the
  * Member, whose address is still the old one.
  */
-class EmailChangeConfirmationNotification extends Notification implements ShouldQueue
+class EmailChangeConfirmationNotification extends Notification implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
     use RendersMailTemplate;

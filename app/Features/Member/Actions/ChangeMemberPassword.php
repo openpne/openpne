@@ -2,6 +2,8 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Auth\PasswordResetLink;
+use App\Auth\PasswordResetLinkUnusable;
 use App\Auth\Reauth\ReauthGrantRefused;
 use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthPurpose;
@@ -16,28 +18,35 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * The caller mails and logs once this returns. A member changing it while signed in passes `$keep`,
- * the one session not revoked, and the grant this claims; without `$keep` the caller has verified
- * the right itself, as a reset link does.
+ * The caller mails and logs once this returns. A member changing it while signed in passes the
+ * session, the one not revoked, and the grant this claims; a reset passes the link this spends, and
+ * every session is revoked.
  */
 class ChangeMemberPassword
 {
     use SyncsCallerInstance;
 
-    /** @throws ReauthGrantRefused */
-    public function __invoke(Member $member, string $password, ?Session $keep, mixed $grant = null): void
+    /**
+     * @throws ReauthGrantRefused
+     * @throws PasswordResetLinkUnusable
+     */
+    public function __invoke(Member $member, string $password, Session|PasswordResetLink $authority, mixed $grant = null): void
     {
         // Hashed before the transaction, which takes SQLite's write lock at BEGIN.
         $hash = Hash::make($password);
 
-        $fresh = DB::transaction(function () use ($member, $hash, $keep, $grant): Member {
+        $keep = $authority instanceof Session ? $authority : null;
+
+        $fresh = DB::transaction(function () use ($member, $hash, $authority, $keep, $grant): Member {
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
-            if ($keep !== null) {
-                if (! SessionCredential::stillHolds($keep, $locked)) {
+            if ($authority instanceof PasswordResetLink) {
+                $authority->spend($locked);
+            } else {
+                if (! SessionCredential::stillHolds($authority, $locked)) {
                     throw new AuthenticationException;
                 }
                 // Claimed on the old hash, which the grant's factors were taken from.
-                ReauthGrants::claim($keep, $locked, ReauthPurpose::PasswordChange, null, $grant);
+                ReauthGrants::claim($authority, $locked, ReauthPurpose::PasswordChange, null, $grant);
             }
             $locked->forceFill(['password' => $hash])->save();
 
