@@ -27,7 +27,7 @@ final class SessionRevocation
     }
 
     /** Rows on a session connection other than the caller's are left to expire on purpose. */
-    public static function purgeMemberSessions(int $memberId, ?string $exceptSessionId = null): void
+    private static function purgeMemberSessions(int $memberId, ?string $exceptSessionId = null): void
     {
         if (config('session.driver') !== 'database' || DB::connection(config('session.connection')) !== DB::connection()) {
             return;
@@ -37,5 +37,13 @@ final class SessionRevocation
             ->where('user_id', $memberId)
             ->when($exceptSessionId !== null, fn ($query) => $query->where('id', '!=', $exceptSessionId))
             ->delete();
+    }
+
+    /** Once the member's row is gone, on whichever connection holds the sessions: no sign-in can follow for this to take. */
+    public static function purgeDeletedMemberSessions(int $memberId): void
+    {
+        if (config('session.driver') === 'database') {
+            DB::connection(config('session.connection'))->table((string) config('session.table'))->where('user_id', $memberId)->delete();
+        }
     }
 }

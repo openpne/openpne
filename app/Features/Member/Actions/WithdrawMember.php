@@ -5,6 +5,9 @@ namespace App\Features\Member\Actions;
 use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\SessionCredential;
+use App\Auth\SessionRevocation;
+use App\Features\AiAccount\AiAccountTokens;
+use App\Features\AiAccount\MemberTokens;
 use App\Features\Diary\Actions\DeleteDiary;
 use App\Features\Diary\DiaryThreadLock;
 use App\Features\Group\Actions\DeleteGroup;
@@ -14,6 +17,7 @@ use App\Features\Timeline\Actions\DeleteTimelinePost;
 use App\Features\Timeline\TimelineThreadLock;
 use App\Models\Diary;
 use App\Models\DiaryComment;
+use App\Models\File;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\Member;
@@ -48,7 +52,8 @@ class WithdrawMember
 
     /**
      * Committed before the first purge, so an administrator loses no content, and kept if the
-     * withdrawal stops part-way, so GrantAdministrator refuses the half-purged member. A member
+     * withdrawal stops part-way, so GrantAdministrator refuses the half-purged member. The same commit
+     * signs every device out and ends every token, the member's and their AI accounts'. A member
      * withdrawing themselves passes their session and grant, claimed in the same commit and only for
      * a withdrawal not yet started, and every refusal leaves the grant unused.
      *
@@ -86,6 +91,10 @@ class WithdrawMember
             if ($locked->withdrawal_started_at === null) {
                 $locked->forceFill(['withdrawal_started_at' => now()])->save();
             }
+
+            SessionRevocation::revokeMember($locked);
+            MemberTokens::deleteAll($locked);
+            AiAccountTokens::revokeOwnedBy($locked);
         }, attempts: 3);
     }
 
@@ -129,6 +138,9 @@ class WithdrawMember
         if (! $deleted) {
             return;
         }
+
+        // `sessions.user_id` carries no foreign key; a sign-in since the start left a row.
+        rescue(fn () => SessionRevocation::purgeDeletedMemberSessions($memberId));
 
         // Before the dispatch: enqueueing listeners is fallible and must not suppress the audit record.
         SecurityLog::event('member.withdrawn', [
@@ -174,11 +186,12 @@ class WithdrawMember
     {
         $id = $member->getKey();
 
-        // Nothing pre-purges the member's other sessions, so a device could keep re-joining; the cap
+        // A request already past the door when the start signed it out, or a sign-in since, can re-join; the cap
         // bounds that spin and throws with the content purged and the row kept.
         for ($attempt = 0; $attempt < 10; $attempt++) {
             // Retried on deadlock: the member's own diary comment or reply from another device holds that content row and waits on this member row.
-            $deleted = DB::transaction(function () use ($id): ?bool {
+            $swept = [];
+            $deleted = DB::transaction(function () use ($id, &$swept): ?bool {
                 // While this row is X-locked a concurrent `group_members` insert blocks on InnoDB's
                 // FK parent-row lock until we commit, after which it fails the FK.
                 $locked = Member::whereKey($id)->lockForUpdate()->first();
@@ -201,8 +214,7 @@ class WithdrawMember
                     return null;
                 }
 
-                $this->sweepTimelineReactions($id);
-                $this->sweepDiaryReactions($id);
+                $swept = $this->sweepTimeline($id) + $this->sweepDiaries($id);
 
                 $locked->delete(); // MemberObserver purges the member's files after this commit
 
@@ -210,6 +222,8 @@ class WithdrawMember
             }, attempts: 3);
 
             if ($deleted !== null) {
+                rescue(fn () => $this->deleteFilesOf($swept));
+
                 return $deleted;
             }
 
@@ -222,12 +236,15 @@ class WithdrawMember
 
     /**
      * Re-enumerated under the member row's lock, not from the earlier drain: a post committed from
-     * another device in between goes with the member row's cascade, which reaches no reaction. The
-     * thread is re-read under its lock with a locking read: a consistent read would show the
+     * another device in between goes with the member row's cascade, which reaches neither a reaction
+     * nor a File. The thread is re-read under its lock with a locking read: a consistent read would show the
      * transaction's snapshot, taken before the thread was held (docs/internals/timeline.md, "Reactions").
+     *
+     * @return array<string, list<int>> morph class => ids of the posts whose Files the caller deletes after the commit
      */
-    private function sweepTimelineReactions(int $memberId): void
+    private function sweepTimeline(int $memberId): array
     {
+        $roots = [];
         $rows = TimelinePost::query()
             ->where('member_id', $memberId)
             ->orderByRaw('coalesce(in_reply_to_id, id)')
@@ -249,15 +266,26 @@ class WithdrawMember
                 ->where('reactable_type', $row->getMorphClass())
                 ->whereIntegerInRaw('reactable_id', $ids)
                 ->delete();
+
+            // An image lives only on a top-level post.
+            if ($row->in_reply_to_id === null) {
+                $roots[] = (int) $row->getKey();
+            }
         }
+
+        return [(new TimelinePost)->getMorphClass() => $roots];
     }
 
     /**
      * The diaries too: a comment the member left on another's diary stays with a null author, so its
      * reactions stay with it.
+     *
+     * @return array<string, list<int>> as sweepTimeline()
      */
-    private function sweepDiaryReactions(int $memberId): void
+    private function sweepDiaries(int $memberId): array
     {
+        $diaryIds = [];
+        $allCommentIds = [];
         $diaries = Diary::query()->where('member_id', $memberId)->orderBy('id')->get(['id']);
 
         foreach ($diaries as $diary) {
@@ -265,14 +293,40 @@ class WithdrawMember
                 continue;
             }
 
+            $commentIds = $diary->comments()->sharedLock()->pluck('id')->all(); // locking: the snapshot predates the hold
+
             Reaction::query()
                 ->where('reactable_type', $diary->getMorphClass())
                 ->where('reactable_id', $diary->getKey())
                 ->delete();
             Reaction::query()
                 ->where('reactable_type', (new DiaryComment)->getMorphClass())
-                ->whereIntegerInRaw('reactable_id', $diary->comments()->sharedLock()->pluck('id')->all()) // locking: the snapshot predates the hold
+                ->whereIntegerInRaw('reactable_id', $commentIds)
                 ->delete();
+
+            $diaryIds[] = (int) $diary->getKey();
+            array_push($allCommentIds, ...$commentIds);
+        }
+
+        return [(new Diary)->getMorphClass() => $diaryIds, (new DiaryComment)->getMorphClass() => $allCommentIds];
+    }
+
+    /**
+     * After the commit, since the bytes are irreversible, and by owner, since the image rows are gone: reading
+     * those inside the transaction would need locks that hold up other members' posts.
+     *
+     * @param  array<string, list<int>>  $owners
+     */
+    private function deleteFilesOf(array $owners): void
+    {
+        foreach ($owners as $type => $ids) {
+            foreach (array_chunk($ids, 500) as $chunk) {
+                File::query()
+                    ->where('related_entity_type', $type)
+                    ->whereIntegerInRaw('related_entity_id', $chunk)
+                    ->lazyById(100)
+                    ->each(fn (File $file) => rescue(fn () => $file->delete()));
+            }
         }
     }
 

@@ -650,4 +650,72 @@ class WithdrawMemberTest extends TestCase
         $this->assertModelMissing($group);
         $this->assertModelMissing($member);
     }
+
+    public function test_the_start_ends_every_session_and_token(): void
+    {
+        $member = Member::factory()->create();
+        $account = Member::factory()->aiAccount($member)->create();
+        $bystander = Member::factory()->create();
+        foreach ([$member, $account, $bystander] as $holder) {
+            $holder->createToken('mcp', ['mcp:read']);
+        }
+
+        app(WithdrawMember::class)->start($member);
+
+        $this->assertSame(1, (int) $member->fresh()->session_generation);
+        $this->assertSame(0, $member->tokens()->count() + $account->tokens()->count());
+        $this->assertSame(0, (int) $bystander->fresh()->session_generation);
+        $this->assertSame(1, $bystander->tokens()->count());
+    }
+
+    public function test_purges_the_image_bytes_of_content_posted_after_the_drain(): void
+    {
+        $member = Member::factory()->create();
+        $drained = Diary::factory()->create(['member_id' => $member->getKey()]);
+        $files = [];
+        Diary::deleted(function (Diary $diary) use (&$files, $drained, $member): void {
+            if ($files === [] && $diary->is($drained)) {
+                $late = Diary::factory()->create(['member_id' => $member->getKey()]);
+                $comment = DiaryComment::factory()->create(['diary_id' => $late->getKey()]);
+                $files[] = $this->imageOf($late);
+                $files[] = $this->imageOf($comment);
+            }
+        });
+        TimelinePost::factory()->create(['member_id' => $member->getKey()]);
+        TimelinePost::deleted(function () use (&$files, $member): void {
+            if (count($files) === 2) {
+                $late = TimelinePost::factory()->create(['member_id' => $member->getKey()]);
+                $files[] = $this->imageOf($late);
+            }
+        });
+        $kept = $this->imageOf(DiaryComment::factory()->create(['member_id' => $member->getKey()]));
+
+        $this->withdraw($member);
+
+        $this->assertCount(3, $files);
+        $this->assertSame([$kept], File::query()->pluck('id')->all());
+    }
+
+    public function test_a_session_store_that_fails_does_not_hold_back_the_report(): void
+    {
+        Event::fake([MemberWithdrawn::class]);
+        Exceptions::fake();
+        $member = Member::factory()->create();
+        // On a connection of its own, which the start leaves alone: only the later delete fails.
+        config(['session.driver' => 'database', 'session.table' => 'no_such_table', 'database.connections.sessions_elsewhere' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => ''], 'session.connection' => 'sessions_elsewhere']);
+
+        $this->captureSecurityLog();
+        $this->withdraw($member);
+
+        $this->assertModelMissing($member);
+        Exceptions::assertReported(QueryException::class);
+        $this->assertOneSecurityEvent('member.withdrawn');
+        Event::assertDispatched(MemberWithdrawn::class);
+    }
+
+    /** A File as an upload leaves it, owned by the post. */
+    private function imageOf(Diary|DiaryComment|TimelinePost $post): int
+    {
+        return (int) File::factory()->create(['related_entity_type' => $post->getMorphClass(), 'related_entity_id' => $post->getKey()])->getKey();
+    }
 }

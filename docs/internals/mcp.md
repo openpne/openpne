@@ -467,9 +467,11 @@ account itself has no credential of its own. Revoking is deliberately never gate
 still be able to take an outstanding token away.
 
 **The owner's row is the lock, and it is taken before the account's.** A creation locks the owner and
-counts the accounts under it, a mint locks the owner and then the account, and the sweep a ban or a
-password change runs ([`AiAccountTokens`](../../app/Features/AiAccount/AiAccountTokens.php)) locks the
+counts the accounts under it, a mint locks the owner and then the account, and the sweep a ban, a
+password change or the start of a withdrawal runs ([`AiAccountTokens`](../../app/Features/AiAccount/AiAccountTokens.php)) locks the
 owner and then every account it owns; `WithdrawMember` takes the same order when it drains an owner.
+Accepted: an account writing to its owner at that moment takes the two rows the other way round through
+its foreign keys, and the write or the sweep can fail on the deadlock.
 Everything judged is re-read from those locked rows, so a creation cannot slip past a freeze that
 committed while the form was open, two creations cannot both see room under the cap, and a mint
 cannot hand back reach a freeze has just taken away. Two carve-outs are deliberate: revoking every

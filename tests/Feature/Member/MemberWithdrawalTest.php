@@ -9,9 +9,11 @@ use App\Filament\Resources\Members\MemberResource;
 use App\Models\Member;
 use App\Models\ReauthGrant;
 use App\Support\Surface;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\Concerns\GrantsAdministratorMidway;
@@ -219,6 +221,39 @@ class MemberWithdrawalTest extends TestCase
         ])->assertRedirect(route('login'));
 
         $this->assertDatabaseMissing('sessions', ['id' => 'other-device-session']);
+    }
+
+    public function test_another_device_is_signed_out_while_the_purge_has_not_finished(): void
+    {
+        Member::factory()->create(['id' => 1]);
+        $member = Member::factory()->create();
+        $this->logInMember($member);
+        $otherDevice = session()->all();
+        $this->mock(WithdrawMember::class, fn ($mock) => $mock->makePartial()->shouldReceive('purge')->andThrow(new \RuntimeException('Purging failed.')));
+
+        $this->post('/member/config/withdrawal', ['reauth_grant' => $this->grantFor($member, ReauthPurpose::Withdrawal), 'confirm' => '1'])
+            ->assertServerError();
+        $this->assertNotNull($member->fresh()->withdrawal_started_at);
+
+        $this->app['auth']->forgetGuards();
+        $this->withSession($otherDevice)->get('/member/config')->assertRedirect('/login');
+    }
+
+    public function test_the_rows_on_a_separate_session_connection_go_with_the_member(): void
+    {
+        config(['database.connections.sessions_elsewhere' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
+        Schema::connection('sessions_elsewhere')->create('sessions', function (Blueprint $table): void {
+            $table->string('id')->primary();
+            $table->unsignedBigInteger('user_id')->nullable();
+        });
+        config(['session.driver' => 'database', 'session.connection' => 'sessions_elsewhere']);
+        Member::factory()->create(['id' => 1]);
+        $member = Member::factory()->create();
+        DB::connection('sessions_elsewhere')->table('sessions')->insert([['id' => 'theirs', 'user_id' => $member->id], ['id' => 'other', 'user_id' => 1]]);
+
+        app(WithdrawMember::class)($member);
+
+        $this->assertSame(['other'], DB::connection('sessions_elsewhere')->table('sessions')->pluck('id')->all());
     }
 
     public function test_the_classic_page_offers_what_the_member_can_do(): void

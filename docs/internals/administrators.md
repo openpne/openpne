@@ -104,7 +104,8 @@ the withdrawal form answers 403, and `WithdrawMember` and `RejectMemberLogin` th
 `AdministratorRoleHeld` for a grant that lands after the caller looked.
 
 A withdrawal first commits `members.withdrawal_started_at` under the member row's lock, before
-anything is purged, and refuses an administrator there. The mark stays if the withdrawal stops part
+anything is purged, and refuses an administrator there. The same commit ends the member's sessions and
+every token of theirs and of their AI accounts. The mark stays if the withdrawal stops part
 way, so a half-purged member is never granted the role; it goes with the row.
 
 ## The last administrator
@@ -118,7 +119,8 @@ longer an administrator by the time it takes its locks (the `actor` argument of 
 Every grant and revoke, and an administrator's removal of a member's second factors, locks all
 administrator rows (`AdministratorLock`), then the target member's row, in one transaction, so a revoke
 committed first refuses the revoked administrator's next one. A registration's grant takes neither: it writes the row it has just inserted,
-and an administrator added can break no rule a revoke checks. A withdrawal's mark and a login rejection lock only the member's row. So a
+and an administrator added can break no rule a revoke checks. A withdrawal's mark and a login rejection lock the member's row and
+then those of their AI accounts ([mcp.md](mcp.md)). So a
 grant and a ban, or a grant and a withdrawal, of one member serialize on that row, and each re-reads
 it under the lock: a ban committed first refuses the grant, a grant committed first refuses the ban.
 On MySQL under REPEATABLE READ, the administrator rows are read through the index on
