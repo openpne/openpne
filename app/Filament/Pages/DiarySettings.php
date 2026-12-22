@@ -97,10 +97,7 @@ class DiarySettings extends Page
 
         DB::transaction(function () use ($data): void {
             foreach (SnsSettingKey::inGroup(SettingGroup::Diary) as $key) {
-                DB::table('sns_settings')->updateOrInsert(
-                    ['key' => $key->value],
-                    ['value' => $key->encode($key->coerce($data[$key->value] ?? $key->default()))],
-                );
+                DB::table('sns_settings')->upsert([['key' => $key->value, 'value' => $key->encode($key->coerce($data[$key->value] ?? $key->default()))]], ['key'], ['value']);
             }
         });
 

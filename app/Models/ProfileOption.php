@@ -43,9 +43,6 @@ class ProfileOption extends Model
 
     public function setLabel(string $lang, string $value): void
     {
-        DB::table('profile_option_translations')->updateOrInsert(
-            ['id' => $this->getKey(), 'lang' => $lang],
-            ['value' => $value],
-        );
+        DB::table('profile_option_translations')->upsert([['id' => $this->getKey(), 'lang' => $lang, 'value' => $value]], ['id', 'lang'], ['value']);
     }
 }

@@ -70,10 +70,7 @@ class Navigation extends Model
 
     public function setTranslation(string $lang, string $caption): void
     {
-        DB::table('navigation_translations')->updateOrInsert(
-            ['id' => $this->getKey(), 'lang' => $lang],
-            ['caption' => $caption],
-        );
+        DB::table('navigation_translations')->upsert([['id' => $this->getKey(), 'lang' => $lang, 'caption' => $caption]], ['id', 'lang'], ['caption']);
     }
 
     public static function translationLang(string $locale): string
