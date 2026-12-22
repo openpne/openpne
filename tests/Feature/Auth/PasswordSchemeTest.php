@@ -10,6 +10,7 @@ use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Tests\TestCase;
 
 /**
@@ -62,6 +63,7 @@ class PasswordSchemeTest extends TestCase
         ]);
 
         app(ResetMemberPassword::class)->reset($member->fresh(), [
+            'token' => Password::broker('members')->createToken($member),
             'password' => 'brand-new-pass-1',
             'password_confirmation' => 'brand-new-pass-1',
         ]);

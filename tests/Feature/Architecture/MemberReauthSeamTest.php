@@ -30,6 +30,8 @@ class MemberReauthSeamTest extends TestCase
 
     private const HASH_CHECK = [
         'app/Actions/Fortify/AuthenticateMember.php',
+        // The token of a mailed link, not a password.
+        'app/Auth/PasswordResetLink.php',
         'app/Auth/PasswordScheme.php',
         'app/Auth/Reauth/VerifiesReauthProof.php',
     ];

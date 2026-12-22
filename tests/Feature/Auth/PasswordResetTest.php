@@ -6,13 +6,18 @@ use App\Actions\Fortify\ResetMemberPassword;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use App\Notifications\Auth\ResetPasswordNotification;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Inertia\Testing\AssertableInertia;
+use RuntimeException;
 use Tests\TestCase;
 
 class PasswordResetTest extends TestCase
@@ -162,6 +167,7 @@ class PasswordResetTest extends TestCase
         ]);
 
         app(ResetMemberPassword::class)->reset($member, [
+            'token' => Password::broker('members')->createToken($member),
             'password' => 'new-secret-password',
             'password_confirmation' => 'new-secret-password',
         ]);
@@ -184,6 +190,116 @@ class PasswordResetTest extends TestCase
         $this->assertSame($original, $member->fresh()->password);
     }
 
+    /** @return array<string, string> */
+    private function form(Member $member, string $token, string $password): array
+    {
+        return ['token' => $token, 'email' => $member->email, 'password' => $password, 'password_confirmation' => $password];
+    }
+
+    /** Runs $write once, just before the reset takes the member's row. */
+    private function beforeTheWrite(callable $write): void
+    {
+        $done = false;
+        DB::connection()->beforeStartingTransaction(function () use (&$done, $write): void {
+            if (! $done) {
+                $done = true;
+                $write();
+            }
+        });
+    }
+
+    public function test_a_reset_completes_when_its_alert_cannot_be_queued(): void
+    {
+        config(['queue.default' => 'database', 'queue.connections.database.table' => 'no_such_table']);
+        Exceptions::fake();
+        $member = Member::factory()->create();
+        $token = Password::broker('members')->createToken($member);
+
+        $this->post('/reset-password', $this->form($member, $token, 'new-secret-password'))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        Exceptions::assertReported(QueryException::class);
+        $this->assertTrue(Hash::check('new-secret-password', $member->fresh()->password));
+        $this->assertDatabaseCount('password_reset_tokens', 0);
+    }
+
+    public function test_a_link_is_spent_with_the_password_it_sets(): void
+    {
+        Notification::fake();
+        $member = Member::factory()->create();
+        $token = Password::broker('members')->createToken($member);
+        Event::listen(PasswordReset::class, fn () => throw new RuntimeException('A later step failed.'));
+
+        $this->post('/reset-password', $this->form($member, $token, 'new-secret-password'))->assertStatus(500);
+
+        $this->assertTrue(Hash::check('new-secret-password', $member->fresh()->password));
+        $this->assertDatabaseCount('password_reset_tokens', 0);
+    }
+
+    public function test_a_failed_password_write_keeps_the_link(): void
+    {
+        Notification::fake();
+        $member = Member::factory()->create();
+        $token = Password::broker('members')->createToken($member);
+        $failing = true;
+        Member::updating(function () use (&$failing): void {
+            if ($failing) {
+                throw new RuntimeException('The write failed.');
+            }
+        });
+
+        $this->post('/reset-password', $this->form($member, $token, 'new-secret-password'))->assertStatus(500);
+        $this->assertTrue(Hash::check('password', $member->fresh()->password));
+
+        $failing = false;
+        $this->post('/reset-password', $this->form($member, $token, 'new-secret-password'))->assertSessionHasNoErrors();
+        $this->assertTrue(Hash::check('new-secret-password', $member->fresh()->password));
+    }
+
+    public function test_a_link_spent_before_the_write_changes_nothing(): void
+    {
+        Notification::fake();
+        $member = Member::factory()->create();
+        $token = Password::broker('members')->createToken($member);
+        $this->beforeTheWrite(fn () => Password::broker('members')->deleteToken($member));
+
+        $this->post('/reset-password', $this->form($member, $token, 'new-secret-password'))
+            ->assertSessionHasErrors(['email' => __(Password::INVALID_TOKEN)]);
+
+        $this->assertTrue(Hash::check('password', $member->fresh()->password));
+        Notification::assertNothingSent();
+    }
+
+    public function test_a_link_replaced_before_the_write_changes_nothing_and_leaves_the_newer_one(): void
+    {
+        Notification::fake();
+        $member = Member::factory()->create();
+        $token = Password::broker('members')->createToken($member);
+        $newer = null;
+        $this->beforeTheWrite(function () use ($member, &$newer): void {
+            $newer = Password::broker('members')->createToken($member);
+        });
+
+        $this->post('/reset-password', $this->form($member, $token, 'new-secret-password'))->assertSessionHasErrors('email');
+
+        $this->assertTrue(Hash::check('password', $member->fresh()->password));
+        $this->assertTrue(Password::broker('members')->tokenExists($member, $newer));
+    }
+
+    public function test_an_address_changed_before_the_write_changes_nothing(): void
+    {
+        Notification::fake();
+        $member = Member::factory()->create();
+        $token = Password::broker('members')->createToken($member);
+        $form = $this->form($member, $token, 'new-secret-password');
+        $this->beforeTheWrite(fn () => DB::table('members')->where('id', $member->id)->update(['email' => 'moved@example.com']));
+
+        $this->post('/reset-password', $form)->assertSessionHasErrors('email');
+
+        $this->assertTrue(Hash::check('password', $member->fresh()->password));
+    }
+
     public function test_reset_ends_a_pending_email_change(): void
     {
         // A reset answers a possible compromise, so it must also end any pending email change (an
@@ -195,6 +311,7 @@ class PasswordResetTest extends TestCase
         ]);
 
         app(ResetMemberPassword::class)->reset($member, [
+            'token' => Password::broker('members')->createToken($member),
             'password' => 'new-secret-password',
             'password_confirmation' => 'new-secret-password',
         ]);

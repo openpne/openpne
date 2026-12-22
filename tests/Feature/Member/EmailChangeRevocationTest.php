@@ -17,6 +17,7 @@ use App\Notifications\Member\EmailChangeConfirmationNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Passkeys\Passkey;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -264,6 +265,7 @@ class EmailChangeRevocationTest extends TestCase
                 'password_confirmation' => 'a-fresh-strong-password',
             ])->assertRedirect(route('member.config', ['category' => 'password'])),
             'password-reset' => app(ResetMemberPassword::class)->reset($member, [
+                'token' => Password::broker('members')->createToken($member),
                 'password' => 'a-fresh-strong-password',
                 'password_confirmation' => 'a-fresh-strong-password',
             ]),

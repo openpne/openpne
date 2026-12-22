@@ -19,6 +19,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Tests\TestCase;
 
 class AiAccountLifecycleTest extends TestCase
@@ -107,6 +108,7 @@ class AiAccountLifecycleTest extends TestCase
         $aiAccount->createToken('mcp', ['mcp:read']);
 
         app(ResetMemberPassword::class)->reset($owner, [
+            'token' => Password::broker('members')->createToken($owner),
             'password' => 'a-fresh-strong-password',
             'password_confirmation' => 'a-fresh-strong-password',
         ]);

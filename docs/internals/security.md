@@ -366,9 +366,8 @@ ends the member's other sessions.
 A person joins by opening a registration link (`/register/{token}`); an AI account and a member an
 upgrade imports are created without one. `IssueRegistrationToken` writes every link
 (`RegistrationTokenWritersTest`), and `registration_tokens` holds only a hash. A mailed link's raw
-token is also in the queued notification until the mail is sent (under the `database` queue, in
-`jobs`, then `failed_jobs` if delivery fails) and in whatever the mailer keeps (the application log
-under `MAIL_MAILER=log`). Which source a `registration_mode` admits is `RegistrationMode::allows()`.
+token also passes through [the queue](#mailed-links-in-the-queue). Which source a
+`registration_mode` admits is `RegistrationMode::allows()`.
 
 - **The mode is asked again** when the link is opened and when it is completed, so a link outlives
   neither a tightened mode nor its lifetime. Completion reads the mode under a shared lock in the
@@ -391,6 +390,22 @@ under `MAIL_MAILER=log`). Which source a `registration_mode` admits is `Registra
   the account over unless a second factor guards it. Changing the address (`RequestEmailChange`)
   repairs it unless someone reading the wrong mailbox cancels first: the change waits for the new
   address to confirm, and until then a link mailed to the current one cancels it.
+
+## Password reset links
+
+`password_reset_tokens` holds one link per address, as a hash. `ChangeMemberPassword` takes either the
+signed-in session or a `PasswordResetLink`, which it spends in the transaction that writes the
+password: the member's row is locked first, then the link is deleted by its address and hash, so a
+link used, replaced or withdrawn since it was read changes nothing, and a failed write keeps it. What
+follows the commit (the alert mail, the security log) can fail without giving the link back.
+
+## Mailed links in the queue
+
+A notification that carries a link's raw token (registration, password reset, and an email change's
+confirm and cancel links) implements `ShouldBeEncrypted`, so `jobs` and `failed_jobs` hold it encrypted
+under `APP_KEY` (`QueuedLinkNotificationTest`). A job still waiting when `APP_KEY` is replaced, with the
+old one not in `APP_PREVIOUS_KEYS`, fails, and the link has to be requested again. The mailer keeps
+what it is given: under `MAIL_MAILER=log` the link is in the application log.
 
 ## Password policy
 
