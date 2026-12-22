@@ -92,6 +92,10 @@ class BlockRoutesTest extends TestCase
         $this->get('/block/list')->assertOk()->assertDontSee($covers);
         $this->get("/block/add?id={$person->getKey()}")->assertOk()->assertDontSee($covers);
 
+        $this->setSnsSetting(SnsSettingKey::AiAccountsEnabled, true);
+        $this->get('/block/list')->assertSee($covers);
+        $this->setSnsSetting(SnsSettingKey::AiAccountsEnabled, false);
+
         // One that exists outlives the offer being switched off.
         $aiAccount = Member::factory()->aiAccount($person)->create();
         $this->get('/block/list')->assertSee($covers)->assertSee($stops);
