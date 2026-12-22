@@ -61,11 +61,14 @@ class PostImages
         };
 
         $undo = function () use (&$stored): void {
-            foreach ($stored as $file) {
-                rescue(function () use ($file): void {
-                    $this->storage->delete($file);
-                    $this->cache->purge($file);
-                });
+            // Taken before the first query: on a lost connection that query reconnects, and reconnecting
+            // rolls back again, which calls this again.
+            $files = $stored;
+            $stored = [];
+
+            foreach ($files as $file) {
+                rescue(fn () => $this->storage->delete($file));
+                $this->cache->purge($file);
             }
         };
 
