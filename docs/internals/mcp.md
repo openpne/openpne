@@ -97,8 +97,8 @@ Registration and the token endpoint each have a per-IP budget of their own under
 `openpne.throttle`, so neither spends the `/mcp` bucket of the same address. Opening the screen has
 a limiter of its own, `oauth-authorize` — per member, and per address before a guest is sent to log
 in — since each opens a consent request; approving or declining stays on `ai-manage`, so a few
-connections in a row do not use up the answer. A signed-in member's browser is answered only when it
-opens the URL as a page, not when a page loads it as an image or another part of itself.
+connections in a row do not use up the answer. The URL is answered only when it is opened as a
+page: loaded by one as an image, a style or a font it is refused, to a guest as well.
 
 **The person chooses who the connection speaks for, and proves it is them.** The consent screen
 offers the AI accounts they own — or creating one there, under the site's usual offer and cap —

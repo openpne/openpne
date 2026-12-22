@@ -111,8 +111,9 @@ class ConsentRequestTest extends OAuthTestCase
     #[TestWith([['Accept' => '*/*']])]
     public function test_a_part_of_a_page_opens_no_request(array $headers): void
     {
-        $this->actingAs(Member::factory()->create(), 'member');
+        $this->withHeaders($headers)->get($this->url)->assertForbidden()->assertSessionMissing('url.intended');
 
+        $this->actingAs(Member::factory()->create(), 'member');
         foreach ([$this->url, str_replace('mcp%3Ause', 'unknown', $this->url)] as $url) {
             $this->withHeaders($headers)->get($url)->assertForbidden();
         }
@@ -122,6 +123,7 @@ class ConsentRequestTest extends OAuthTestCase
     /** @param array<string, string> $headers */
     #[TestWith([['Sec-Fetch-Dest' => 'document', 'Accept' => '*/*']])]
     #[TestWith([['Sec-Fetch-Dest' => 'empty', 'X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest']])]
+    #[TestWith([['Accept' => 'text/html, application/xhtml+xml', 'X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest']])]
     #[TestWith([['Accept' => 'text/html, application/xhtml+xml, image/jxr, */*']])]
     #[TestWith([['Accept' => '']])]
     public function test_a_page_a_person_opens_is_answered_with_or_without_fetch_metadata(array $headers): void

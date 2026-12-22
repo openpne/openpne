@@ -29,13 +29,13 @@ class AuthorizeController extends AuthorizationController
         ResponseInterface $psrResponse,
         AuthorizationViewResponse $viewResponse
     ): Response|AuthorizationViewResponse {
+        // Before the login redirect too, which would keep this URL as where to go afterwards.
+        abort_unless(self::isOpenedAsPage($request), 403);
+
         // As the `auth` middleware would, before Passport reads the request: a guest meets no OAuth error and no redirect to a client.
         if (! Auth::guard()->check()) {
             throw new AuthenticationException('Unauthenticated.', [], GuestLoginRedirect::target());
         }
-
-        // Before Passport reads the request, so that nothing a page loads by itself opens or replaces one.
-        abort_unless(self::isOpenedAsPage($request), 403);
 
         // With that screen never skipped, `prompt` could only end the session from a link (`login`, which
         // Passport also reads in `0login`) or tell the client whether the visitor is signed in (`none`).
@@ -46,11 +46,13 @@ class AuthorizeController extends AuthorizationController
 
     private static function isOpenedAsPage(Request $request): bool
     {
-        // Over plain HTTP, and in older browsers, only Accept tells: every browser names text/html when it opens a page.
+        if ($request->headers->has('Sec-Fetch-Dest')) {
+            return StartSession::isPageNavigation($request);
+        }
+        // Over plain HTTP, and in older browsers, only Accept tells: opening a page names text/html, as an Inertia visit does.
         $accept = (string) $request->headers->get('Accept');
 
-        return StartSession::isPageNavigation($request)
-            && ($request->headers->has('Sec-Fetch-Dest') || $accept === '' || str_contains(strtolower($accept), 'text/html'));
+        return $accept === '' || str_contains(strtolower($accept), 'text/html');
     }
 
     protected function hasGrantedScopes(Authenticatable $user, Client $client, array $scopes): bool
