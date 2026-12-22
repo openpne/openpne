@@ -26,6 +26,7 @@ export function UnreadSync() {
     const { unread, push, auth } = usePage<PageProps>().props;
     const signedIn = unread != null;
     const vapidPublicKey = push?.vapidPublicKey ?? null;
+    const login = push?.login ?? null;
     const memberId = auth.user?.id ?? null;
 
     // Every foreground change refreshes this prop; a background push that left a stale badge under an
@@ -39,11 +40,11 @@ export function UnreadSync() {
     // Ownership reconciliation, the Modern half of a rule the Classic header runs too
     // (docs/internals/notifications.md, "Web push").
     useEffect(() => {
-        if (vapidPublicKey !== null && signedIn && memberId != null) {
+        if (vapidPublicKey !== null && signedIn && memberId != null && login !== null) {
             resumeRegistration();
-            reconcileSubscription(memberId, vapidPublicKey).catch(() => {});
+            reconcileSubscription(memberId, login, vapidPublicKey).catch(() => {});
         }
-    }, [vapidPublicKey, signedIn, memberId]);
+    }, [vapidPublicKey, signedIn, memberId, login]);
 
     useEffect(() => {
         if (!signedIn) {

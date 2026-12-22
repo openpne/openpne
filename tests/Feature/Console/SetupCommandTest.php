@@ -294,6 +294,71 @@ class SetupCommandTest extends TestCase
         $this->assertFileDoesNotExist($this->layout->envFile);
     }
 
+    public function test_a_mysql_database_holding_another_applications_tables_is_refused_as_an_answer(): void
+    {
+        $this->withAnotherApplicationsDatabase(function (string $database, array $settings): void {
+            $this->tools('mysqldump');
+
+            $this->answerSite($this->runSetup())
+                ->expectsConfirmation('Go on with MySQL or MariaDB?', 'yes')
+                ->expectsQuestion('Database server', (string) $settings['host'])
+                ->expectsQuestion('Port', (string) $settings['port'])
+                ->expectsQuestion('Database name', $database)
+                ->expectsQuestion('User name', (string) $settings['username'])
+                ->expectsQuestion('Password', (string) $settings['password'])
+                ->expectsOutputToContain("The database {$database} already holds tables (2, such as migrations, wp_posts)")
+                ->expectsConfirmation('Enter them again?', 'no')
+                ->assertFailed()
+                ->run();
+
+            $this->assertFileDoesNotExist($this->layout->envFile);
+        });
+    }
+
+    public function test_a_mysql_database_holding_another_applications_tables_is_refused_in_an_env(): void
+    {
+        $this->withAnotherApplicationsDatabase(function (string $database, array $settings): void {
+            $this->withEnv();
+            config([
+                'database.connections.setup_shared' => [...$settings, 'url' => null, 'database' => $database],
+                'database.default' => 'setup_shared',
+            ]);
+
+            $this->runSetup()
+                ->expectsOutputToContain("The database {$database} already holds tables (2, such as migrations, wp_posts)")
+                ->doesntExpectOutputToContain('Creating the tables')
+                ->assertFailed()
+                ->run();
+
+            $this->assertFileDoesNotExist($this->layout->mysqlOptionFile());
+        });
+    }
+
+    /** @param Closure(string, array<string, mixed>): void $use */
+    private function withAnotherApplicationsDatabase(Closure $use): void
+    {
+        $settings = (array) config('database.connections.'.$this->connection);
+        if (! in_array($settings['driver'] ?? null, ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('Needs the MySQL or MariaDB test connection.');
+        }
+        $database = $settings['database'].'_shared';
+        $server = new \PDO("mysql:host={$settings['host']};port={$settings['port']}", (string) $settings['username'], (string) $settings['password']);
+        $server->exec("DROP DATABASE IF EXISTS `{$database}`");
+        $server->exec("CREATE DATABASE `{$database}`");
+        $server->exec("CREATE TABLE `{$database}`.wp_posts (id INT PRIMARY KEY)");
+        // Another Laravel application keeps a migration log of the same name.
+        $server->exec("CREATE TABLE `{$database}`.migrations (id INT PRIMARY KEY, migration VARCHAR(255))");
+        $server->exec("INSERT INTO `{$database}`.migrations VALUES (1, '0001_01_01_000000_create_users_table')");
+
+        try {
+            $use($database, $settings);
+        } finally {
+            config(['database.default' => $this->connection]);
+            DB::purge('setup_shared');
+            $server->exec("DROP DATABASE IF EXISTS `{$database}`");
+        }
+    }
+
     /** @return array<string, array{string, string}> */
     public static function oldServers(): array
     {
@@ -851,9 +916,16 @@ class SetupCommandTest extends TestCase
         $this->artisan('openpne:install')->assertSuccessful();
         Schema::drop('migrations');
 
+        // On MySQL or MariaDB it is no database for a site at all.
         $this->runSetup()
-            ->expectsOutputToContain('Creating the tables and the initial data')
-            ->doesntExpectOutputToContain('The initial data is in place already');
+            ->expectsOutputToContain($this->sqlite() ? 'Creating the tables and the initial data' : 'already holds tables (')
+            ->doesntExpectOutputToContain('The initial data is in place already')
+            ->run();
+
+        // The drop outlives the test's transaction there, and migrate:fresh wipes nothing without the log.
+        if (! $this->sqlite()) {
+            Schema::dropAllTables();
+        }
     }
 
     public function test_a_link_refused_three_times_stops_with_the_command_that_prints_one(): void
@@ -1065,6 +1137,26 @@ class SetupCommandTest extends TestCase
 
         $this->runSetup()
             ->expectsOutputToContain('The database server is MariaDB 11.8.9. Set DB_CONNECTION=mariadb in '.$this->layout->envFile)
+            ->doesntExpectOutputToContain('Creating the tables')
+            ->assertFailed();
+
+        $this->assertFileDoesNotExist($this->layout->mysqlOptionFile());
+    }
+
+    public function test_a_db_url_that_sets_another_driver_stops_before_the_backup_settings_are_written(): void
+    {
+        $this->withEnv();
+        config([
+            'database.connections.setup_mysql' => [
+                'driver' => 'mariadb', 'url' => 'mysql://site@127.0.0.1:1/site_db', 'host' => '', 'port' => 1, 'database' => '',
+                'username' => '', 'password' => '', 'unix_socket' => '', 'charset' => 'utf8mb4', 'prefix' => '',
+            ],
+            'database.default' => 'setup_mysql',
+        ]);
+        $this->fakeDatabaseServer('11.8.9-MariaDB-ubu2404');
+
+        $this->runSetup()
+            ->expectsOutputToContain('Begin DB_URL with mariadb://')
             ->doesntExpectOutputToContain('Creating the tables')
             ->assertFailed();
 

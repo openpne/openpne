@@ -8,6 +8,8 @@ use App\Jobs\BroadcastDiaryPosted;
 use App\Models\Diary;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageFile;
+use App\Models\Group;
+use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
 use App\Notifications\Push\WebPushNudge;
@@ -17,6 +19,7 @@ use App\Support\PushDelivery;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Exceptions;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Concerns\FakesWebPushTransport;
 use Tests\TestCase;
@@ -196,6 +199,36 @@ class WebPushNudgeTest extends TestCase
 
         $size = strlen((string) $this->webPushTransport->sent[0]['payload']);
         $this->assertLessThan(2820, $size, "payload is {$size} bytes");
+    }
+
+    /** @return array<string, array{string, string}> a member's name and a group's, each a character repeated */
+    public static function wideNames(): array
+    {
+        return [
+            'Japanese, at the width of the columns' => [str_repeat('亜', 255), str_repeat('亜', 64)],
+            'letters JSON escapes to twelve bytes' => [str_repeat('𝒜', 64), str_repeat('𝒜', 64)],
+        ];
+    }
+
+    #[DataProvider('wideNames')]
+    public function test_the_body_gives_way_to_a_title_that_names_a_group(string $name, string $groupName): void
+    {
+        $author = Member::factory()->create(['name' => $name]);
+        $recipient = $this->subscribed();
+        $topic = GroupTopic::factory()->create([
+            'group_id' => Group::factory()->create(['name' => $groupName])->getKey(),
+            'name' => str_repeat('𝒜', 100),
+            'body' => str_repeat('𝒜', 200),
+        ]);
+
+        $recipient->notify((new WebPushNudge(['kind' => 'group_topic_posted', 'topic_id' => $topic->getKey(), 'group_id' => $topic->group_id], (int) $author->getKey()))->locale('ja'));
+
+        $payload = (string) $this->webPushTransport->sent[0]['payload'];
+        $push = json_decode($payload, true);
+        $this->assertLessThanOrEqual(2820, strlen($payload));
+        $this->assertStringContainsString("{$name}さんが「{$groupName}」に新しい", $push['title']);
+        $this->assertStringStartsWith('𝒜𝒜𝒜', $push['body']);
+        $this->assertTrue(mb_check_encoding($push['body'], 'UTF-8'));
     }
 
     public function test_a_kind_with_nothing_to_quote_carries_the_sentence_alone(): void

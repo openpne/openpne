@@ -87,6 +87,11 @@ class CopyDatabaseCommand extends Command
 
                 return self::FAILURE;
             }
+            if ($server?->supported() === false) {
+                $this->error("[{$name}] is {$server->name()}, and OpenPNE runs on {$server->minimum()} or later only.");
+
+                return self::FAILURE;
+            }
         }
 
         if (! $this->confirmToProceed()) {

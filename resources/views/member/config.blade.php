@@ -543,6 +543,47 @@
             @endif
             @break
 
+        @case(MemberConfigCategory::Devices)
+            <x-classic.parts id="member_config_devices" name="form" :title="__('Logged-in devices')">
+                <p>{{ $devices === null ? __('This site cannot show which devices are logged in, but you can log out all of them except this one.') : __('The browsers and apps logged in to your account.') }}</p>
+                <p>{{ __('If you see one you do not recognize, log it out and change your password.') }}</p>
+                @if ($devices !== null)
+                    <table>
+                        @foreach ($devices as $device)
+                            @php($deviceName = $device['name'] ?? __('Unknown device'))
+                            <tr>
+                                <th>{{ $deviceName }}</th>
+                                <td>
+                                    {{ $device['current'] ? __('This device') : __('Last used :date', ['date' => LocalizedDate::dateTime(Carbon::parse($device['lastActiveAt']))]) }}
+                                    @if ($device['signedInAt'])<br>{{ __('Logged in :date', ['date' => LocalizedDate::dateTime(Carbon::parse($device['signedInAt']))]) }}@endif
+                                    @if ($device['ip'])<br>{{ __('IP address :ip', ['ip' => $device['ip']]) }}@endif
+                                    @unless ($device['current'])
+                                        <form method="POST" action="{{ route('member.config.devices.destroy', ['device' => $device['key']]) }}">
+                                            @csrf
+                                            <input type="submit" class="input_submit" value="{{ __('Log out') }}" aria-label="{{ __('Log out :device', ['device' => $deviceName]) }}">
+                                        </form>
+                                    @endunless
+                                </td>
+                            </tr>
+                        @endforeach
+                    </table>
+                @endif
+            </x-classic.parts>
+            @if ($devices === null || in_array(false, array_column($devices, 'current'), true))
+                <x-classic.parts id="member_config_devices_others" name="form" :title="__('Log out all other devices')">
+                    <form method="POST" action="{{ route('member.config.devices.destroy_others') }}">
+                        @csrf
+                        <p>{{ __('Only this device stays logged in.') }}</p>
+                        <div class="operation">
+                            <ul class="moreInfo button">
+                                <li><input type="submit" class="input_submit" value="{{ __('Log out') }}"></li>
+                            </ul>
+                        </div>
+                    </form>
+                </x-classic.parts>
+            @endif
+            @break
+
         @case(MemberConfigCategory::Email)
             <x-classic.parts id="member_config_email" name="form" :title="__('Email address')">
                 @if ($emailGrant !== null)

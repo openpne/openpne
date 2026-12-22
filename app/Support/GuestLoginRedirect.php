@@ -30,9 +30,9 @@ final class GuestLoginRedirect
 
         // A second press of the withdrawal button: the first signed this device out when it started.
         if (request()->routeIs('member.config.withdrawal') && session($guard->withdrawalStartedKey()) === true) {
-            // Under a new id, since the first press ends the old one when its purge is done.
-            session()->invalidate();
-            session()->regenerateToken();
+            // Under a new id, since the first press ends the old one when its purge is done; the token and the old
+            // session stay, so a third press is answered the same.
+            session()->migrate();
             session()->flash('status', WithdrawalStarted::notice());
 
             return route('login');

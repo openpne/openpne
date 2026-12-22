@@ -289,6 +289,9 @@ goes on from the first step not yet done. A database **holds a site** when `memb
 `admin_users_rows_dropped_at`, which the migration dropping `admin_users` writes where it deleted
 administrators. The link is asked for only where neither table has a row.
 
+Setup refuses a MySQL or MariaDB database with tables in it, unless its `migrations` holds OpenPNE's
+first one, as a stopped install leaves: a backup and its restore take the whole database.
+
 1. **A new `.env` is written only where none exists**, and not for a database that holds a site. An
    `APP_URL` other than `https://` and a host with nothing after it is refused, as the Modern pages
    link from the root of the host. The later writes are `APP_KEY` and `TRUSTED_PROXIES`, each only

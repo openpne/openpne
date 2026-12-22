@@ -60,6 +60,52 @@ class NotificationKindLabelTest extends TestCase
         ];
     }
 
+    #[DataProvider('groupKinds')]
+    public function test_a_row_about_a_group_names_it(string $kind, ?string $reason, string $expected): void
+    {
+        $this->assertSame($expected, NotificationKindLabel::for($kind, $reason, 'Alice', 'Book club'));
+    }
+
+    /** @return array<string, array{string, ?string, string}> */
+    public static function groupKinds(): array
+    {
+        return [
+            'topic comment on mine' => ['group_topic_commented', 'reply', 'Alice commented on your topic in Book club.'],
+            'topic comment on one I commented on' => ['group_topic_commented', 'related', 'Alice commented on a topic you commented on in Book club.'],
+            'topic comment in my group' => ['group_topic_commented', 'group', 'Alice commented on a topic in Book club.'],
+            'event comment on mine' => ['group_event_commented', 'reply', 'Alice commented on your event in Book club.'],
+            'event comment on one I commented on' => ['group_event_commented', 'related', 'Alice commented on an event you commented on in Book club.'],
+            'event comment in my group' => ['group_event_commented', 'group', 'Alice commented on an event in Book club.'],
+            'community joined' => ['group_joined', null, 'Alice joined Book club.'],
+            'join requested' => ['group_join_requested', null, 'Alice asked to join Book club.'],
+            'admin transfer requested' => ['group_admin_transfer_requested', null, 'Alice asked you to take over the administration of Book club.'],
+            'sub-admin appointed' => ['group_sub_admin_appointed', null, 'Alice appointed you as a sub-administrator of Book club.'],
+            'new topic' => ['group_topic_posted', null, 'Alice posted a new topic in Book club.'],
+            'new event' => ['group_event_posted', null, 'Alice posted a new event in Book club.'],
+            'talk mention' => ['group_talk_mention', null, 'Alice mentioned you in the talk of Book club.'],
+            'new talk message' => ['group_talk_new_message', null, 'Alice posted in the talk of Book club.'],
+        ];
+    }
+
+    public function test_a_reaction_names_the_group_of_what_it_was_left_on(): void
+    {
+        foreach ([
+            'groupTopic' => 'Alice reacted to your topic in Book club.',
+            'groupTopicComment' => 'Alice reacted to your comment on a topic in Book club.',
+            'groupEvent' => 'Alice reacted to your event in Book club.',
+            'groupEventComment' => 'Alice reacted to your comment on an event in Book club.',
+            'groupMessage' => 'Alice reacted to your message in the talk of Book club.',
+        ] as $type => $expected) {
+            $this->assertSame($expected, NotificationKindLabel::reaction($type, 'Alice', 0, false, 'Book club'));
+        }
+    }
+
+    /** Names are members' text: one that looks like a :placeholder is printed, not filled in. */
+    public function test_a_name_holding_a_placeholder_is_printed_as_typed(): void
+    {
+        $this->assertSame(':group joined :name.', NotificationKindLabel::for('group_joined', null, ':group', ':name'));
+    }
+
     /** A comment row written before its reason existed (or with an unrecognised one) reads as the direct case. */
     public function test_a_comment_without_a_reason_falls_back_to_the_direct_wording(): void
     {
@@ -85,5 +131,8 @@ class NotificationKindLabelTest extends TestCase
         $this->app->setLocale('ja');
 
         $this->assertSame('Aliceさんからフレンド申請が届いています。', NotificationKindLabel::for('friend_requested', null, 'Alice'));
+        foreach (self::groupKinds() as $case => [$kind, $reason]) {
+            $this->assertStringContainsString('「読書会」', NotificationKindLabel::for($kind, $reason, 'Alice', '読書会'), $case);
+        }
     }
 }

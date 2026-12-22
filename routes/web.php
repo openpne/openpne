@@ -39,6 +39,7 @@ use App\Features\Member\InviteController;
 use App\Features\Member\MemberAvatarController;
 use App\Features\Member\MemberConfigController;
 use App\Features\Member\MemberCoverController;
+use App\Features\Member\MemberDeviceController;
 use App\Features\Member\MemberMfaController;
 use App\Features\Member\MemberPasskeyController;
 use App\Features\Member\MemberRecoveryCodesController;
@@ -736,6 +737,12 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         // In the two-factor POSTs' budget, which it shares with them.
         Route::post('/member/config/mfa/recovery-codes', 'regenerate')->middleware('throttle:mfa-manage')->name('member.config.mfa.recovery');
         Route::get('/member/config/recovery-codes', 'edit')->name('member.config.recovery-codes.edit');
+    });
+
+    Route::controller(MemberDeviceController::class)->group(function () {
+        Route::get('/member/config/devices', 'edit')->name('member.config.devices.edit');
+        Route::post('/member/config/devices/others/delete', 'destroyOthers')->name('member.config.devices.destroy_others');
+        Route::post('/member/config/devices/{device}/delete', 'destroy')->where('device', '[0-9a-f]{64}')->name('member.config.devices.destroy');
     });
 
     Route::controller(MemberPasskeyController::class)->group(function () {

@@ -213,6 +213,20 @@ class CopyDatabaseTest extends TestCase
         $this->assertFalse(DB::connection('copy_target')->getSchemaBuilder()->hasTable('migrations'));
     }
 
+    public function test_it_refuses_a_mysql_server_below_the_floor_on_either_side_before_writing(): void
+    {
+        $this->temporaryConnection('copy_target');
+
+        foreach (['copy_target', (string) config('database.default')] as $side) {
+            $this->fakeDatabaseServer('8.0.16', $side);
+
+            $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])
+                ->expectsOutputToContain("[{$side}] is MySQL 8.0.16, and OpenPNE runs on MySQL 8.0.17 or later only.")
+                ->assertFailed();
+            $this->assertFalse(DB::connection('copy_target')->getSchemaBuilder()->hasTable('migrations'));
+        }
+    }
+
     public function test_a_mariadb_site_is_refused_as_the_source(): void
     {
         if (DB::connection()->getDriverName() !== 'mariadb') {

@@ -13,6 +13,25 @@ use NotificationChannels\WebPush\WebPushMessage;
  */
 final class WebPushPayload extends WebPushMessage
 {
+    /**
+     * What the push library pads a payload up to. One past it goes out unpadded, with a header an
+     * `aesgcm` subscription cannot read, and one past 4078 is refused for every device at once.
+     */
+    private const MAX_BYTES = 2820;
+
+    /** Set after every other field: the body is cut to the room they leave, since the title names who and where. */
+    public function bodyWithinLimit(string $body): static
+    {
+        $this->body($body);
+        while ($body !== '' && ($over = strlen((string) json_encode($this->toArray())) - self::MAX_BYTES) > 0) {
+            // JSON escapes a character to twelve bytes at most, so this never cuts past what is needed.
+            $body = mb_substr($body, 0, -(int) ceil($over / 12));
+            $this->body($body);
+        }
+
+        return $this;
+    }
+
     /** @return array<string, mixed> */
     public function toArray(): array
     {

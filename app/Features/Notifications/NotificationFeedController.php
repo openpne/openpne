@@ -45,13 +45,13 @@ class NotificationFeedController extends Controller
         return $this->respondWith($request, 'notifications', [
             // Counted over the whole feed, not the header center's window: this page pages past it.
             SurfaceResolver::CLASSIC => fn (): View => view('notifications.index', [
-                'feed' => NotificationFeedSerializer::classicRows($page),
+                'feed' => NotificationFeedSerializer::classicRows($page, $viewer),
                 'unreadCount' => $unread($viewer),
                 'olderUrl' => $older === null ? null : route('notifications.index', ['before' => (string) $older]),
                 'newerUrl' => $before === null ? null : route('notifications.index'),
             ]),
             SurfaceResolver::MODERN => fn (): Response => Inertia::render('notifications/index', [
-                'feed' => NotificationFeedSerializer::stream($page, $before),
+                'feed' => NotificationFeedSerializer::stream($page, $before, $viewer),
                 'streamGeneration' => StreamProps::generation(),
                 'headUrl' => $before === null ? null : route('notifications.index'),
             ]),

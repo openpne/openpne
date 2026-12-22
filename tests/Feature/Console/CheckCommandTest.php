@@ -577,6 +577,29 @@ class CheckCommandTest extends TestCase
             ->assertFailed();
     }
 
+    public function test_a_db_url_that_sets_another_driver_than_db_connection_fails(): void
+    {
+        $this->installEnv();
+        $this->useUnreachableMysql('sentinel-Pa55word');
+        config(['database.connections.check_mysql.driver' => 'mariadb', 'database.connections.check_mysql.url' => 'mysql://site:sentinel-Pa55word@127.0.0.1:1/site_db']);
+        $this->fakeDatabaseServer('10.11.19-MariaDB-ubu2204');
+
+        $output = $this->runCheck(['--only' => 'installed']);
+
+        $this->assertStringContainsString('[FAIL] DB_CONNECTION is mariadb, but DB_URL in .env names the mysql driver', $output);
+        $this->assertStringContainsString('Make both name the driver of your database', $output);
+        $this->assertStringNotContainsString('sentinel-Pa55word', $output);
+    }
+
+    public function test_a_db_url_naming_sqlite_under_a_mysql_connection_fails(): void
+    {
+        $this->installEnv();
+        $this->useUnreachableMysql('');
+        config(['database.connections.check_mysql.url' => 'sqlite:///:memory:']);
+
+        $this->assertStringContainsString('[FAIL] DB_CONNECTION is mysql, but DB_URL in .env names the sqlite driver', $this->runCheck(['--only' => 'installed']));
+    }
+
     public function test_a_mariadb_server_refusing_the_connection_is_named_beside_the_refusal(): void
     {
         $this->installEnv();

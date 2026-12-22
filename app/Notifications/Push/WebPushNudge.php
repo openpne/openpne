@@ -62,8 +62,10 @@ final class WebPushNudge extends Notification implements ShouldQueue
         $kind = is_string($this->data['kind'] ?? null) ? $this->data['kind'] : null;
         $reason = is_string($this->data['reason'] ?? null) ? $this->data['reason'] : null;
 
+        $preview = NotificationPreview::for($this->data, $notifiable);
+
         $message = (new WebPushPayload)
-            ->title(NotificationKindLabel::for($kind, $reason, $this->actorName()))
+            ->title(NotificationKindLabel::for($kind, $reason, $this->actorName(), $preview->groupName))
             ->icon(app_icon_url(192))
             ->tag(self::TAG)
             ->data([
@@ -71,9 +73,9 @@ final class WebPushNudge extends Notification implements ShouldQueue
                 'unreadCount' => (new CountUnreadNotifications)($notifiable),
             ]);
 
-        $preview = NotificationPreview::for($kind, $this->data, $notifiable);
+        $excerpt = $preview->excerpt();
 
-        return $preview === null ? $message : $message->body($preview);
+        return $excerpt === null ? $message : $message->bodyWithinLimit($excerpt);
     }
 
     private function actorName(): ?string

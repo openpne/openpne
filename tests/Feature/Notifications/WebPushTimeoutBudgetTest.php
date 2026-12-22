@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Notifications;
 
-use App\Features\Notifications\PushSubscriptionController;
+use App\Features\Notifications\Actions\RegisterPushDevice;
 use App\Notifications\Push\WebPushNudge;
 use App\Outbound\PushClientFactory;
 use GuzzleHttp\Client;
@@ -25,7 +25,7 @@ class WebPushTimeoutBudgetTest extends TestCase
         // Fail here rather than read a missing key as nought, which would satisfy every bound below.
         $this->assertIsInt($timeout);
 
-        $worst = PushSubscriptionController::MAX_DEVICES * $timeout;
+        $worst = RegisterPushDevice::MAX_DEVICES * $timeout;
 
         $this->assertLessThanOrEqual((new WebPushNudge([], null))->timeout, $worst);
     }
@@ -39,7 +39,7 @@ class WebPushTimeoutBudgetTest extends TestCase
         $client = (new PushClientFactory)->make([]);
         $config = (new ReflectionProperty(Client::class, 'config'))->getValue($client);
 
-        $worst = PushSubscriptionController::MAX_DEVICES * $config['timeout'];
+        $worst = RegisterPushDevice::MAX_DEVICES * $config['timeout'];
 
         $this->assertLessThanOrEqual((new WebPushNudge([], null))->timeout, $worst);
     }

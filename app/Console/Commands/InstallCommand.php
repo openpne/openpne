@@ -6,6 +6,7 @@ use App\Database\DatabaseServer;
 use App\Database\DatabaseServerProbe;
 use Database\Seeders\InstallSeeder;
 use Illuminate\Console\Command;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Throwable;
@@ -34,6 +35,11 @@ class InstallCommand extends Command
             return $this->refuse('install.db_url', ['server' => $server->name(), 'live' => $connection->getDriverName(), 'driver' => $server->driver(), 'path' => $this->laravel->environmentFilePath()]);
         }
 
+        if ($connection->getDriverName() !== config('database.connections.'.$connection->getName().'.driver')) {
+            return $this->refuse('install.db_url_other', ['live' => $connection->getDriverName(), 'driver' => (string) config('database.connections.'.$connection->getName().'.driver'), 'path' => $this->laravel->environmentFilePath()]);
+        }
+        $this->spreadUrl($connection);
+
         // Both return FAILURE rather than throwing when refused, so each exit code is checked.
         if ($this->call('migrate', ['--force' => true]) !== self::SUCCESS) {
             return self::FAILURE;
@@ -45,6 +51,18 @@ class InstallCommand extends Command
         $this->info('OpenPNE is installed. Next: php artisan openpne:admin:invite <email> prints the registration link for the first administrator.');
 
         return self::SUCCESS;
+    }
+
+    /** migrate makes a missing database by clearing the connection's `database`, which a database named in `url` would win over. */
+    private function spreadUrl(Connection $connection): void
+    {
+        $key = 'database.connections.'.$connection->getName();
+        if (! filled(config($key.'.url'))) {
+            return;
+        }
+
+        // Not purged: the cache store holds this connection, and would reopen it inside the seeder's transaction.
+        config([$key => [...$connection->getConfig(), 'url' => null]]);
     }
 
     /**

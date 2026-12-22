@@ -6,12 +6,15 @@ namespace Tests\Feature\Notifications\Classic;
 
 use App\Features\Member\MemberConfigCategory;
 use App\Features\Notifications\NotificationCenterWindow;
+use App\Models\Diary;
 use App\Models\Member;
 use App\Notifications\Diary\DiaryCommentedNotification;
+use App\Notifications\Diary\DiaryPostedNotification;
 use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
 use App\Notifications\Friend\FriendRequestAcceptedNotification;
 use App\Notifications\Friend\FriendRequestedNotification;
 use App\Support\Stream\StreamCursor;
+use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
@@ -51,6 +54,22 @@ class NotificationFeedListTest extends TestCase
         $this->assertStringContainsString('<strong>'.$unread.'</strong>', $body);
         $this->assertStringNotContainsString('<strong>'.$read.'</strong>', $body);
         $this->assertStringContainsString($read, $body);
+    }
+
+    public function test_a_row_quotes_what_it_is_about_as_text_and_not_once_it_is_hidden(): void
+    {
+        [$viewer, $actor] = Member::factory()->count(2)->create()->all();
+        $diary = Diary::factory()->create(['member_id' => $actor->getKey(), 'title' => '<b>Lunch</b>', 'body' => 'Curry']);
+        $this->seedRow($viewer, 'diary_posted', ['author_id' => $actor->getKey(), 'diary_id' => $diary->getKey()]);
+
+        $this->actingAs($viewer)->get('/notifications')->assertOk()
+            ->assertSee('<div class="notificationFeedExcerpt">'.e('<b>Lunch</b>')."\nCurry</div>", false);
+
+        $diary->update(['visibility' => Visibility::Private]);
+
+        $this->actingAs($viewer)->get('/notifications')->assertOk()
+            ->assertDontSee('class="notificationFeedExcerpt"', false)
+            ->assertDontSee('Curry');
     }
 
     public function test_only_the_feed_refreshes_itself_after_a_back_forward_restore(): void
@@ -223,6 +242,7 @@ class NotificationFeedListTest extends TestCase
         $row = $member->notifications()->create([
             'id' => (string) Str::uuid(),
             'type' => match ($kind) {
+                'diary_posted' => DiaryPostedNotification::class,
                 'direct_message_received' => DirectMessageReceivedNotification::class,
                 'friend_requested' => FriendRequestedNotification::class,
                 'friend_request_accepted' => FriendRequestAcceptedNotification::class,

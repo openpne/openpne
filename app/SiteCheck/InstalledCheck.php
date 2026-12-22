@@ -107,14 +107,15 @@ final class InstalledCheck
             ];
         }
 
-        $server = null;
+        $server = $live = null;
         try {
+            $live = DB::connection($name)->getDriverName();
             $server = $this->servers->behind($name);
             DB::connection()->getPdo();
         } catch (Throwable $e) {
-            return [Finding::fail('db.connect', 'db_connect_failed', ['reason' => self::reason($e)]), ...self::server($server, $driver), ...$findings];
+            return [Finding::fail('db.connect', 'db_connect_failed', ['reason' => self::reason($e)]), ...self::server($server, $driver, $live), ...$findings];
         }
-        $findings = [Finding::ok('db.connect', 'db_connect', ['connection' => $name]), ...self::server($server, $driver), ...$findings];
+        $findings = [Finding::ok('db.connect', 'db_connect', ['connection' => $name]), ...self::server($server, $driver, $live), ...$findings];
 
         try {
             if (! $this->migrator->repositoryExists()) {
@@ -177,13 +178,16 @@ final class InstalledCheck
         return $findings;
     }
 
-    /** @return list<Finding> */
-    private static function server(?DatabaseServer $server, string $driver): array
+    /**
+     * @param  string|null  $live  the driver the connection runs on, which a DB_URL scheme sets over DB_CONNECTION's
+     * @return list<Finding>
+     */
+    private static function server(?DatabaseServer $server, string $driver, ?string $live): array
     {
         return match (true) {
-            $server === null => [],
-            ! $server->supported() => [Finding::fail('db.server', 'db_server_old', ['server' => $server->name(), 'minimum' => $server->minimum()])],
-            $server->driver() !== $driver => [Finding::fail('db.server', 'db_server_driver', ['server' => $server->name(), 'driver' => $server->driver(), 'current' => $driver])],
+            $server?->supported() === false => [Finding::fail('db.server', 'db_server_old', ['server' => $server->name(), 'minimum' => $server->minimum()])],
+            $server !== null && $server->driver() !== $driver => [Finding::fail('db.server', 'db_server_driver', ['server' => $server->name(), 'driver' => $server->driver(), 'current' => $driver])],
+            $live !== null && $live !== $driver => [Finding::fail('db.url', 'db_url_driver', ['live' => $live, 'current' => $driver])],
             default => [],
         };
     }
