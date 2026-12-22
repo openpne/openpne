@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Design;
 
+use App\Filament\Pages\DesignSettings;
 use App\Support\SnsSettingKey;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
@@ -27,6 +30,20 @@ class CustomizingCssEndpointTest extends TestCase
         $this->assertStringContainsString('text/css', (string) $response->headers->get('Content-Type'));
         $this->assertNotNull($response->headers->get('ETag'));
         $this->assertStringContainsString('max-age', (string) $response->headers->get('Cache-Control'));
+    }
+
+    public function test_a_reference_to_another_host_is_emptied_and_the_admin_page_names_it(): void
+    {
+        $css = 'a{background:url(https://other.example/a.png)}';
+        $this->setSnsSetting(SnsSettingKey::CustomCss, $css);
+
+        $this->assertSame('a{background:url(about:invalid)}', $this->get('/cache/css/customizing.css')->getContent());
+
+        Filament::setCurrentPanel('admin');
+        $this->actingAsAdmin();
+        Livewire::test(DesignSettings::class)
+            ->assertSee(__('Not loaded now: :urls', ['urls' => 'https://other.example/a.png']))
+            ->assertSchemaStateSet(['customizing_css' => $css]);
     }
 
     public function test_is_reachable_by_a_guest(): void
