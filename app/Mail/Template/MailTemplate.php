@@ -38,6 +38,7 @@ enum MailTemplate: string
     case PasskeyRegistered = 'passkey-registered';
     case PasskeyRemoved = 'passkey-removed';
     case MfaCodesPaused = 'mfa-codes-paused';
+    case MfaLoginCodesPaused = 'mfa-login-codes-paused';
     case MemberCapacityRequest = 'member-capacity-request';
 
     case Signature = 'signature';
@@ -293,6 +294,12 @@ enum MailTemplate: string
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Authenticator app codes paused',
+                variables: [],
+            ),
+            self::MfaLoginCodesPaused => new MailTemplateDefinition(
+                op3SourceName: null,
+                isConfigurable: false,
+                caption: 'Authenticator app codes paused at sign-in',
                 variables: [],
             ),
             self::MemberCapacityRequest => new MailTemplateDefinition(

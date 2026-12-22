@@ -33,6 +33,7 @@ use App\Notifications\Member\EmailChangeNoticeNotification;
 use App\Notifications\Member\MfaCodesPausedNotification;
 use App\Notifications\Member\MfaDisabledNotification;
 use App\Notifications\Member\MfaEnabledNotification;
+use App\Notifications\Member\MfaLoginCodesPausedNotification;
 use App\Notifications\Member\PasskeyRegisteredNotification;
 use App\Notifications\Member\PasskeyRemovedNotification;
 use App\Notifications\Member\PasswordChangedNotification;
@@ -117,6 +118,7 @@ class MailTemplateDriftGuardTest extends TestCase
             [new PasskeyRegisteredNotification('en'), $recipient],
             [new PasskeyRemovedNotification('en'), $recipient],
             [new MfaCodesPausedNotification('en'), $recipient],
+            [new MfaLoginCodesPausedNotification('en'), $recipient],
             [new GroupTalkMentionedNotification($sender, $talkMessage), $recipient],
             [new GroupTalkMessagePostedNotification($sender, $talkMessage, ['mail']), $recipient],
             [new TimelineMentionedNotification($sender, $post), $recipient],
