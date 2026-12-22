@@ -642,6 +642,9 @@ php artisan openpne:admin:invite you@example.com
 
 Open the link and choose a name and a password: you are the site's first member and its
 administrator, and the registration lands on the admin panel at `https://sns.example.com/admin`.
+Its dashboard lists what is still to be done, such as the site's name, the administrator's address
+and mail, until each is; `php artisan openpne:check` says the same on the command line and checks
+the server as well.
 From then on members invite others from the site, administrators invite from the admin panel, and
 who may register is a setting there. All of those send mail. Another administrator is a member given
 the role, in the admin panel's member list or with `php artisan openpne:admin:grant <email>`.

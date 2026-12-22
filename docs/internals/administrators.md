@@ -33,7 +33,8 @@ redirects to `/admin`.
   as OpenPNE 3 kept the admin culture apart from the member's in either direction
   ([i18n.md](i18n.md)): it never writes `members.locale`, and the member pages' toggle never
   writes it. The panel and its Livewire requests follow it.
-- **The dashboard** reminds an administrator holding no second factor to add one in the member
+- **The dashboard** opens with what the site still needs, while anything is left
+  ([runtime.md](runtime.md#site-check)), and reminds an administrator holding no second factor to add one in the member
   settings, and one holding a factor but no usable recovery code to make some. No panel widget polls, so a dashboard left open does not
   keep [the panel's entry](#the-panels-entry) open.
 - **Registering through an administrator invite** lands on the panel, whatever URL the visitor
