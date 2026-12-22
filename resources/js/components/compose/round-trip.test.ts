@@ -301,3 +301,41 @@ for (const row of bareUrlSaves) {
         assert.equal(serializeMarkdown(editor).trim(), row.saved);
     });
 }
+
+// The server's side of each row is checked by tests/Unit/Support/EditorEmphasisSavesTest.php.
+const emphasisSaves = JSON.parse(readFileSync(new URL('./emphasis-saves.json', import.meta.url), 'utf8')) as {
+    name: string;
+    nodes?: JSONContent[];
+    open?: string;
+    saved: string;
+}[];
+
+for (const row of emphasisSaves) {
+    test(`emphasis save: ${row.name}`, () => {
+        if (row.open !== undefined) {
+            parseMarkdown(editor, row.open);
+        } else {
+            editor.commands.setContent({ type: 'doc', content: [{ type: 'paragraph', content: row.nodes }] });
+        }
+        const opened = editor.getJSON();
+        assert.equal(serializeMarkdown(editor).trim(), row.saved);
+        assert.equal(roundTrip(row.saved), row.saved);
+        assert.deepEqual(editor.getJSON(), opened);
+    });
+}
+
+test('bold with brackets survives in a table cell, its padding measured without the internal marks', () => {
+    assert.equal(roundTrip('| あ**「x」**い |\n| --- |\n| b |'), '| あ**「x」**い |\n| --------- |\n| b         |');
+});
+
+test('a link destination with a space or an unpaired parenthesis is saved so that it reads back', () => {
+    assert.equal(roundTrip('[a](<https://e.com/a b)>)'), '[a](https://e.com/a%20b\\))');
+    assert.equal(roundTrip('[a](https://e.com/a\\)b)'), '[a](https://e.com/a\\)b)');
+    assert.equal(roundTrip('[a](https://e.com/a_(b))'), '[a](https://e.com/a_(b))');
+});
+
+test('a body of many marks opens in reasonable time', () => {
+    const started = performance.now();
+    parseMarkdown(editor, 'a**b*c~~'.repeat(4000) + 'あ**「い」**'.repeat(2000));
+    assert.ok(performance.now() - started < 10_000);
+});

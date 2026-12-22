@@ -4,7 +4,7 @@
  * independent safety belts"). Kept free of `@/` alias imports so the headless tests can load it
  * directly.
  */
-import { Extension, Node } from '@tiptap/core';
+import { Extension, Mark, Node } from '@tiptap/core';
 import type { Editor, EditorOptions, Extensions, MarkdownRendererHelpers, MarkdownToken } from '@tiptap/core';
 import { Markdown } from '@tiptap/markdown';
 import type { MarkdownExtensionOptions } from '@tiptap/markdown';
@@ -15,10 +15,14 @@ import type { Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import { Marked, Tokenizer } from 'marked';
-import type { Tokens } from 'marked';
+import type { Lexer, Tokens } from 'marked';
+import { emphasisPairs, pendingMark, pendingTags, settleMarks } from './emphasis-delimiters.ts';
+import type { EmphasisPair } from './emphasis-delimiters.ts';
 
 /** marked's built-in list tokenizer, wrapped below to neutralise GFM task-item detection. */
 const originalListTokenizer = Tokenizer.prototype.list;
+
+const originalInlineTextTokenizer = Tokenizer.prototype.inlineText;
 
 /**
  * Textarea chrome (mirrors components/ui/textarea.tsx) applied to the ProseMirror editable —
@@ -94,12 +98,61 @@ function urlRangeLength(src: string): number {
 }
 
 /**
+ * `&nbsp;`, `&copy;` and the like as numeric references, the only others the editor decodes: it would
+ * show the rest as typed and save `&amp;nbsp;`, where the server shows the character. One that stands
+ * for an ASCII character is left, as `&num;` would be saved as a `#` that starts a heading.
+ */
+function numericReferences(text: string): string {
+    return text.replace(/&[A-Za-z][A-Za-z0-9]{1,31};/g, (reference) => {
+        const decoder = document.createElement('textarea');
+        decoder.innerHTML = reference;
+        const decoded = decoder.value;
+
+        // HTML reads `&copyright;` as `©right;`; Markdown knows only whole names, and none stands for text ending in `;`.
+        return /^[\0-\x7F]/.test(decoded) || decoded.endsWith(';')
+            ? reference
+            : Array.from(decoded, (character) => `&#${character.codePointAt(0)};`).join('');
+    });
+}
+
+const MAX_KEPT_TEXTS = 500;
+
+/** Finds the emphasis at the start of `src` with the server's rule, from the text with links, code and escapes masked. */
+function emphasisFinder() {
+    // marked asks at every mark of a text, and again after reading what is inside one, so each text's pairs are kept.
+    const pairsByText = new Map<string, { text: string; pairs: Map<number, EmphasisPair> }>();
+
+    return (lexer: Lexer, src: string, masked: string) => {
+        const at = masked.length - src.length;
+        let read = pairsByText.get(masked);
+        // Two texts that differ only in what is masked share a key.
+        if (!read?.text.endsWith(src)) {
+            if (pairsByText.size >= MAX_KEPT_TEXTS) {
+                pairsByText.clear();
+            }
+            const text = masked.slice(0, at) + src;
+            read = { text, pairs: emphasisPairs(masked, text) };
+            pairsByText.set(masked, read);
+        }
+        const pair = read.pairs.get(at);
+        if (!pair) {
+            return undefined;
+        }
+        const raw = src.slice(0, pair.close + pair.width - at);
+        const text = raw.slice(pair.width, -pair.width);
+
+        return { width: pair.width, raw, text, tokens: lexer.inlineTokens(text) };
+    };
+}
+
+/**
  * Never emits raw-HTML tokens: wherever `window.DOMParser` exists @tiptap/markdown would feed them
  * through each extension's parseHTML and turn `<strong>x</strong>` into bold, where the server
  * escapes it to literal text.
  */
 function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
     const parser = new Marked();
+    const findEmphasis = emphasisFinder();
     parser.use({
         hooks: {
             // emphasis scans ahead in the unparsed text, where a range's `_` and `~` would still pair.
@@ -130,6 +183,27 @@ function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
             },
         ],
         tokenizer: {
+            emStrong(src, masked) {
+                const found = src.startsWith('~') ? undefined : findEmphasis(this.lexer, src, masked);
+                if (!found) {
+                    return undefined;
+                }
+                const { width, ...token } = found;
+
+                return width === 2 ? { type: 'strong', ...token } : { type: 'em', ...token };
+            },
+            del(src, masked) {
+                const found = src.startsWith('~') ? findEmphasis(this.lexer, src, masked) : undefined;
+
+                return found && { type: 'del', raw: found.raw, text: found.text, tokens: found.tokens };
+            },
+            inlineText(src) {
+                const token = originalInlineTextTokenizer.call(this, src);
+                if (token) {
+                    token.text = numericReferences(token.text);
+                }
+                return token;
+            },
             html() {
                 return undefined;
             },
@@ -214,6 +288,22 @@ function serializeImageDestination(src: string): string {
         .replace(/ /g, '%20');
 }
 
+/** Leaves a destination Markdown already reads whole as it is, balanced parentheses included. */
+function serializeLinkDestination(href: string): string {
+    let depth = 0;
+    let balanced = true;
+    for (const character of href) {
+        depth += character === '(' ? 1 : character === ')' ? -1 : 0;
+        balanced &&= depth >= 0;
+    }
+
+    return href
+        .replace(balanced && depth === 0 ? /\\(?=[!-/:-@[-`{-~])/g : /[\\()]/g, '\\$&')
+        .replace(/</g, '%3C')
+        .replace(/>/g, '%3E')
+        .replace(/\s/g, encodeURIComponent);
+}
+
 function serializeImageTitle(title: string): string {
     return ` "${title.replace(/[\\"]/g, '\\$&').replace(/</g, '&lt;').replace(/>/g, '&gt;')}"`;
 }
@@ -276,7 +366,7 @@ const ComposeTable = Table.extend({
     renderMarkdown(node, helpers) {
         const escapingHelpers: MarkdownRendererHelpers = {
             ...helpers,
-            renderChildren: (nodes, ctx) => escapeTableCellText(helpers.renderChildren(nodes, ctx)),
+            renderChildren: (nodes, ctx) => escapeTableCellText(settleMarks(helpers.renderChildren(nodes, ctx))),
         };
         return renderTableToMarkdown(node, escapingHelpers);
     },
@@ -346,13 +436,44 @@ const HeldSelection = Extension.create({
 });
 
 /**
+ * `again` reopens a mark that overlaps another where the first closed (bold `ab`, italic `bc`): the
+ * vendor writes `<em>` there, which the server shows as text, and a second `*` would join the run beside it.
+ */
+const PENDING_MARKS: Record<string, { mark: string; again?: string }> = {
+    bold: { mark: '**', again: '__' },
+    italic: { mark: '*', again: '_' },
+    strike: { mark: '~~' },
+};
+
+/** StarterKit with its emphasis marks written so that serializeMarkdown() can settle them. */
+const ComposeStarterKit = StarterKit.extend({
+    addExtensions() {
+        return (this.parent?.() ?? []).map((extension) => {
+            // The lowest-priority mark is written innermost: inside a code span another mark's characters are text.
+            if (extension.name === 'code') {
+                return extension.extend({ priority: 1 });
+            }
+            const pending = PENDING_MARKS[extension.name];
+            if (!pending || !(extension instanceof Mark)) {
+                return extension;
+            }
+
+            return extension.extend({
+                markdownOptions: pending.again ? { htmlReopen: pendingTags(pending.again) } : {},
+                renderMarkdown: (node, helpers) => pendingMark(pending.mark, helpers.renderChildren(node)),
+            });
+        });
+    },
+});
+
+/**
  * StarterKit already bundles Link and Underline: underline is dropped, having no Markdown form and
  * no allowlisted element, and links are restricted to http/https. HeldSelection is view-only, a
  * decoration rather than a schema entry.
  */
 export function composeExtensions(): Extensions {
     return [
-        StarterKit.configure({
+        ComposeStarterKit.configure({
             underline: false,
             link: false,
             // A trailing filler paragraph serialises as a stray blank line, breaking the round-trip;
@@ -364,6 +485,11 @@ export function composeExtensions(): Extensions {
             // Link ties inclusive to autolink, so a label typed after setLink on an empty selection needs it pinned.
             inclusive: () => true,
             addPasteRules: () => [],
+            renderMarkdown: (node, helpers) => {
+                const title = node.attrs?.title ? serializeImageTitle(node.attrs.title as string) : '';
+
+                return `[${helpers.renderChildren(node)}](${serializeLinkDestination((node.attrs?.href as string) ?? '')}${title})`;
+            },
         }).configure({
             openOnClick: false,
             autolink: false,
@@ -406,7 +532,7 @@ export function parseMarkdown(editor: Editor, md: string): void {
 
 /** Serialize the editor document back to Markdown (isolates the early-release API). */
 export function serializeMarkdown(editor: Editor): string {
-    return editor.getMarkdown();
+    return settleMarks(editor.getMarkdown());
 }
 
 /**
