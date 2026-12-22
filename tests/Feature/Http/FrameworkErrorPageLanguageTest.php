@@ -72,12 +72,22 @@ class FrameworkErrorPageLanguageTest extends TestCase
             ->assertSee('処理できませんでした');
     }
 
-    public function test_a_body_over_the_php_limit_gets_the_page_ahead_of_the_session(): void
+    public function test_an_error_before_the_session_follows_the_browsers_language(): void
     {
-        config(['app.debug' => false, 'app.locale' => 'ja']);
+        config(['app.debug' => false]);
         app()->setLocale('ja');
 
-        $this->call('POST', '/login', server: ['CONTENT_LENGTH' => (string) (ini_parse_quantity((string) ini_get('post_max_size')) + 1)])
+        $this->withHeader('Accept-Language', 'en')->post('/no-such-page')
+            ->assertStatus(405)
+            ->assertSee('<html lang="en">', false)
+            ->assertSee('This request could not be handled');
+    }
+
+    public function test_a_body_over_the_php_limit_gets_the_page_ahead_of_the_session(): void
+    {
+        config(['app.debug' => false]);
+
+        $this->call('POST', '/login', server: ['HTTP_ACCEPT_LANGUAGE' => 'ja', 'CONTENT_LENGTH' => (string) (ini_parse_quantity((string) ini_get('post_max_size')) + 1)])
             ->assertStatus(413)
             ->assertSee('<html lang="ja">', false)
             ->assertSee('大きすぎて送信できません');

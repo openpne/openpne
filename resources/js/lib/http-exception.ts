@@ -56,6 +56,10 @@ export function installHttpExceptionHandling(): () => void {
     const offStart = router.on('start', () => {
         focusedAtStart = focused();
     });
+    // After the failure itself is raised, so only a failure outside a visit finds it empty.
+    const offFinish = router.on('finish', () => {
+        focusedAtStart = null;
+    });
     const offException = router.on('httpException', (event) => {
         if (event.detail.response.headers['x-inertia']) {
             return;
@@ -66,6 +70,7 @@ export function installHttpExceptionHandling(): () => void {
 
     return () => {
         offStart();
+        offFinish();
         offException();
     };
 }

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { copyFor, HttpErrorDialog } from '@/components/http-error-dialog';
-import { dismissHttpFailure, installHttpExceptionHandling } from '@/lib/http-exception';
+import { dismissHttpFailure, installHttpExceptionHandling, raiseHttpFailure } from '@/lib/http-exception';
 import { renderWithProviders } from '@/lib/test-render';
 
 vi.mock('laravel-react-i18n', () => ({ useLaravelReactI18n: () => ({ t: (key: string) => key }) }));
@@ -61,6 +61,27 @@ describe('focus on closing', () => {
 
         expect(screen.queryByRole('alertdialog')).toBeNull();
         await waitFor(() => expect(document.activeElement).toBe(send));
+    });
+
+    it('moves focus to nothing from a visit that already finished', async () => {
+        off = installHttpExceptionHandling();
+        renderWithProviders(
+            <>
+                <button>Save</button>
+                <HttpErrorDialog />
+            </>,
+        );
+        const save = screen.getByRole('button', { name: 'Save' });
+
+        save.focus();
+        document.dispatchEvent(new CustomEvent('inertia:start', { detail: { visit: {} } }));
+        document.dispatchEvent(new CustomEvent('inertia:finish', { detail: { visit: {} } }));
+        save.blur();
+        act(() => raiseHttpFailure(500));
+        fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+
+        expect(document.activeElement).not.toBe(save);
     });
 
     it('stays with the first opener when a second failure arrives over the open dialog', async () => {

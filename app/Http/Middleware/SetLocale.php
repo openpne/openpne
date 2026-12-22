@@ -46,6 +46,12 @@ class SetLocale
             return $session;
         }
 
+        return self::browserLocale($request);
+    }
+
+    /** The guest answer without a session, for an error raised before one starts. */
+    public static function browserLocale(Request $request): string
+    {
         // Explicit membership check and fallback because getPreferredLanguage() answers 'en' from
         // Request::create()'s default Accept-Language or an unparseable header, while ja is the app default.
         $preferred = $request->getPreferredLanguage(self::SUPPORTED_LOCALES);
