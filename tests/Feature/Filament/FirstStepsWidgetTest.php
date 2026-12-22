@@ -54,7 +54,7 @@ class FirstStepsWidgetTest extends TestCase
 
         $this->assertTrue(FirstStepsWidget::canView());
         Livewire::test(FirstStepsWidget::class)
-            ->assertSeeInOrder(['Mail is', 'The site still has its initial name, OpenPNE', 'Mail would be sent from an example address'])
+            ->assertSeeInOrder(['Mail is', 'The site still has its initial name, OpenPNE', 'Mail has no sender address of the site'])
             ->assertSee('href="'.SnsBaseSettings::getUrl().'"', false)
             ->assertDontSee(self::ALONE);
 
@@ -98,10 +98,10 @@ class FirstStepsWidgetTest extends TestCase
 
     public function test_production_settings_are_listed_except_on_a_developer_s_own_machine(): void
     {
-        config(['app.env' => 'local', 'app.debug' => true]);
+        config(['app.env' => 'local', 'app.debug' => true, 'app.url' => 'http://localhost', 'openpne.security.force_https' => false]);
 
-        $this->get('http://sns.site.test/admin')->assertOk()->assertSee('APP_ENV is local')->assertSee('APP_DEBUG is on');
-        $this->get('http://localhost/admin')->assertOk()->assertDontSee('APP_ENV is local')->assertDontSee('APP_DEBUG is on');
+        $this->get('http://sns.site.test/admin')->assertOk()->assertSee('APP_ENV is local')->assertSee('APP_DEBUG is on')->assertSee('APP_URL is http://localhost');
+        $this->get('http://localhost/admin')->assertOk()->assertDontSee('APP_ENV is local')->assertDontSee('APP_DEBUG is on')->assertDontSee('APP_URL is');
     }
 
     public function test_an_app_url_that_does_not_work_is_listed_and_a_deliberate_http_one_is_not(): void
@@ -111,6 +111,9 @@ class FirstStepsWidgetTest extends TestCase
 
         config(['openpne.security.force_https' => false]);
         $this->assertFalse(FirstStepsWidget::canView());
+
+        config(['app.url' => 'http://localhost']);
+        Livewire::test(FirstStepsWidget::class)->assertSee('APP_URL is http://localhost');
 
         config(['app.url' => 'http://sns.site.test/sub']);
         Livewire::test(FirstStepsWidget::class)->assertSee('APP_URL is http://sns.site.test/sub');

@@ -500,7 +500,7 @@ class CheckCommandTest extends TestCase
 
         $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en'])
             ->expectsOutputToContain('[WARN] The site still has its initial name, OpenPNE')
-            ->expectsOutputToContain('[WARN] Mail would be sent from an example address')
+            ->expectsOutputToContain("[WARN] Mail has no sender address of the site's own")
             ->expectsOutputToContain('[WARN] Nobody can open the admin panel')
             ->assertSuccessful();
 
@@ -510,7 +510,7 @@ class CheckCommandTest extends TestCase
         Member::factory()->administrator()->create();
         $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en'])
             ->expectsOutputToContain('[ OK ] The site has a name of its own.')
-            ->expectsOutputToContain("[WARN] The administrator's email address is still an example")
+            ->expectsOutputToContain("[WARN] The administrator's email address is not set or is still an example")
             ->expectsOutputToContain('[ OK ] The site has an administrator.')
             ->assertSuccessful();
 

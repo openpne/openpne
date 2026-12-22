@@ -40,8 +40,7 @@ class FirstStepsWidget extends Widget
         $check = app(SettingsCheck::class);
         $findings = array_filter(
             [
-                ...self::onAnOwnMachine() ? [] : [$check->environment(), $check->debug()],
-                ...self::plainHttpOnPurpose() ? [] : [$check->appUrl()],
+                ...self::onAnOwnMachine() ? [] : [$check->environment(), $check->debug(), ...self::plainHttpOnPurpose() ? [] : [$check->appUrl()]],
                 $check->mail(),
                 $check->queue(),
                 $check->siteName(),
@@ -57,7 +56,7 @@ class FirstStepsWidget extends Widget
 
         if (self::alone()) {
             $steps[] = [
-                'text' => __('You are the only member so far: invite the first ones, or choose who may register.'),
+                'text' => __('You are the only member so far: invite the first ones.'),
                 'screen' => InviteMembers::canAccess() ? InviteMembers::class : RegistrationSettings::class,
             ];
         }
@@ -76,14 +75,22 @@ class FirstStepsWidget extends Widget
     /** A developer's copy, where the settings of a production site would be wrong advice. */
     private static function onAnOwnMachine(): bool
     {
-        return config('app.env') === 'local' && in_array(request()->getHost(), ['localhost', '127.0.0.1', '[::1]'], true);
+        return config('app.env') === 'local' && self::loopback(request()->getHost());
     }
 
+    /** Outside production the setting is off by default, so off is a choice in production alone. */
     private static function plainHttpOnPurpose(): bool
     {
         $url = rtrim((string) config('app.url'), '/');
 
-        return ! config('openpne.security.force_https')
+        return config('app.env') === 'production'
+            && ! config('openpne.security.force_https')
+            && ! self::loopback((string) parse_url($url, PHP_URL_HOST))
             && InstalledCheck::usableAppUrl((string) preg_replace('/\Ahttp:/i', 'https:', $url));
+    }
+
+    private static function loopback(string $host): bool
+    {
+        return in_array($host, ['localhost', '127.0.0.1', '[::1]'], true);
     }
 }

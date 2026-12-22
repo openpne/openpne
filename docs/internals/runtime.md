@@ -272,7 +272,7 @@ The admin dashboard lists what is not yet done of the settings an operator can p
 [`SettingsCheck`](../../app/SiteCheck/SettingsCheck.php) judges both. The dashboard leaves out what
 needs a program, a file or the web, and adds the invitation of the first members. It keeps quiet about
 the production settings on a `local` copy opened at `localhost`, and about `http://` in `APP_URL`
-where `OPENPNE_FORCE_HTTPS` is off.
+on a production site whose `OPENPNE_FORCE_HTTPS` is off.
 
 Where `openpne-data/` exists beside the release
 ([`SiteLayout`](../../app/SiteCheck/SiteLayout.php)), the check takes it for a directory that must

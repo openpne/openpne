@@ -2031,7 +2031,7 @@
     "You are removing the passkey \":name\". You will sign in with your password from now on.": "パスキー「:name」を削除します。以後はパスワードでログインします。",
     "You are signed in as :email.": ":email でサインイン中です。",
     "You are taking over this %community%'s administrator to this member now.": "この%community%の管理者交代をこのメンバーに依頼中です。",
-    "You are the only member so far: invite the first ones, or choose who may register.": "メンバーはまだあなただけです。最初のメンバーを招待するか、誰が登録できるかを決めてください。",
+    "You are the only member so far: invite the first ones.": "メンバーはまだあなただけです。最初のメンバーを招待してください。",
     "You are waiting for the participation approval by %community% administrator.": "%community%の管理者による参加承認を待っています。",
     "You can ask this member to take over up to :max times in 24 hours. You can ask again after :time.": "同じ相手への管理者交代の依頼は24時間に:max回までです。:time以降にもう一度依頼できます。",
     "You can attach up to :max files.": "ファイルは最大:max件まで添付できます。",
