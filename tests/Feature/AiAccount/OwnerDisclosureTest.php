@@ -168,7 +168,7 @@ class OwnerDisclosureTest extends TestCase
     {
         config(['openpne.surface_mode' => 'classic_default']);
 
-        $this->followingRedirects()->actingAs($this->owner)->withSession(['status' => 'Kept message', '_flash' => ['old' => [], 'new' => ['status']]])
+        $this->followingRedirects()->actingAs($this->owner)->withSession(['status' => 'Kept message', '_flash' => ['old' => ['status'], 'new' => []]])
             ->get('/member/config/ai')->assertOk()->assertSee('Kept message');
 
         $this->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) Inertia::getVersion()])
