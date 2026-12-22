@@ -298,14 +298,16 @@ class MailTemplateSettings extends Page implements HasTable
             return;
         }
 
-        DB::table('mail_templates')->updateOrInsert(['key' => $template->value], ['is_enabled' => $enabled]);
-        $id = DB::table('mail_templates')->where('key', $template->value)->value('id');
+        DB::table('mail_templates')->upsert([['key' => $template->value, 'is_enabled' => $enabled]], ['key'], ['is_enabled']);
+        // Locking, as a row another save has inserted since the read above is not in this transaction's snapshot (MySQL).
+        $id = DB::table('mail_templates')->where('key', $template->value)->lockForUpdate()->value('id');
 
         foreach (SetLocale::SUPPORTED_LOCALES as $locale) {
             if (isset($overrides[$locale])) {
-                DB::table('mail_template_translations')->updateOrInsert(
-                    ['mail_template_id' => $id, 'locale' => $locale],
-                    $overrides[$locale],
+                DB::table('mail_template_translations')->upsert(
+                    [['mail_template_id' => $id, 'locale' => $locale, ...$overrides[$locale]]],
+                    ['mail_template_id', 'locale'],
+                    ['subject', 'body'],
                 );
             } else {
                 DB::table('mail_template_translations')

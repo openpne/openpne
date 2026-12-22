@@ -103,10 +103,7 @@ class RegistrationSettings extends Page
         // A registration share-locks the mode row while holding the capacity gap, which the first save's inserts can deadlock with.
         DB::transaction(function () use ($data): void {
             foreach (SnsSettingKey::inGroup(SettingGroup::Auth) as $key) {
-                DB::table('sns_settings')->updateOrInsert(
-                    ['key' => $key->value],
-                    ['value' => $key->encode($key->coerce($data[$key->value] ?? $key->default()))],
-                );
+                DB::table('sns_settings')->upsert([['key' => $key->value, 'value' => $key->encode($key->coerce($data[$key->value] ?? $key->default()))]], ['key'], ['value']);
             }
         }, attempts: 3);
 

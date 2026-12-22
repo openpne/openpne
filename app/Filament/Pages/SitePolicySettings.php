@@ -106,10 +106,7 @@ class SitePolicySettings extends Page
 
         DB::transaction(function () use ($data): void {
             foreach (SnsSettingKey::inGroup(SettingGroup::SitePolicy) as $key) {
-                DB::table('sns_settings')->updateOrInsert(
-                    ['key' => $key->value],
-                    ['value' => $key->encode($key->coerce($data[$key->value] ?? ''))],
-                );
+                DB::table('sns_settings')->upsert([['key' => $key->value, 'value' => $key->encode($key->coerce($data[$key->value] ?? ''))]], ['key'], ['value']);
             }
         });
 

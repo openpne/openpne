@@ -50,7 +50,7 @@ class CapacityCommand extends Command
             return self::FAILURE;
         }
 
-        DB::table('sns_settings')->updateOrInsert(['key' => $key->value], ['value' => $key->encode($capacity)]);
+        DB::table('sns_settings')->upsert([['key' => $key->value, 'value' => $key->encode($capacity)]], ['key'], ['value']);
         $settings->clearCache();
 
         $this->info(ucfirst($which).' capacity set to '.($capacity ?? 'unlimited').'.');

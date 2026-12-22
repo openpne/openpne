@@ -121,9 +121,10 @@ class Profile extends Model
 
     public function setTranslation(string $lang, string $caption, ?string $info = null): void
     {
-        DB::table('profile_translations')->updateOrInsert(
-            ['id' => $this->getKey(), 'lang' => $lang],
-            ['caption' => $caption, 'info' => ($info === null || $info === '') ? null : $info],
+        DB::table('profile_translations')->upsert(
+            [['id' => $this->getKey(), 'lang' => $lang, 'caption' => $caption, 'info' => ($info === null || $info === '') ? null : $info]],
+            ['id', 'lang'],
+            ['caption', 'info'],
         );
     }
 

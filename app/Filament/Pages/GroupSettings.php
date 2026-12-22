@@ -118,10 +118,7 @@ class GroupSettings extends Page
                     continue;
                 }
 
-                DB::table('sns_settings')->updateOrInsert(
-                    ['key' => $key->value],
-                    ['value' => $key->encode($key->coerce($data[$key->value] ?? $key->default()))],
-                );
+                DB::table('sns_settings')->upsert([['key' => $key->value, 'value' => $key->encode($key->coerce($data[$key->value] ?? $key->default()))]], ['key'], ['value']);
             }
         });
 

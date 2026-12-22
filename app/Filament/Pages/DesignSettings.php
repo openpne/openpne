@@ -156,10 +156,7 @@ class DesignSettings extends Page
                     continue;
                 }
 
-                DB::table('sns_settings')->updateOrInsert(
-                    ['key' => $key->value],
-                    ['value' => $key->encode($value)],
-                );
+                DB::table('sns_settings')->upsert([['key' => $key->value, 'value' => $key->encode($value)]], ['key'], ['value']);
             }
         });
 

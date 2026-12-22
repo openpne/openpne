@@ -159,7 +159,7 @@ final class OperatorContentConversion
     private function writeSetting(SnsSettingKey $markdown, string $value, bool $force): bool
     {
         if ($force) {
-            DB::table('sns_settings')->updateOrInsert(['key' => $markdown->value], ['value' => $value]);
+            DB::table('sns_settings')->upsert([['key' => $markdown->value, 'value' => $value]], ['key'], ['value']);
 
             return true;
         }
