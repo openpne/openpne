@@ -3,6 +3,7 @@
 namespace App\Files;
 
 use App\Models\File;
+use App\Support\Utf8;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -50,7 +51,7 @@ class FileUploader
             // bytes keep their own container, which for a HEIC upload is not this.
             'type' => $format !== null ? ImageSpec::mimeFor($format) : $type,
             // An upload's name is not among the input ScrubMalformedInput reads.
-            'original_filename' => mb_scrub($upload->getClientOriginalName(), 'UTF-8'),
+            'original_filename' => Utf8::scrub($upload->getClientOriginalName()),
             'related_entity_type' => $relatedType,
             'related_entity_id' => $relatedId,
             // null = inherit visibility from the owner; an ownerless admin asset passes 'public' so
