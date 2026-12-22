@@ -17,11 +17,11 @@ use League\CommonMark\Util\RegexHelper;
  */
 final class CjkEmphasisParser implements InlineParserInterface
 {
-    private const CJK = '/^[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}\p{Bopomofo}\x{3000}-\x{33FF}\x{FF00}-\x{FFEF}]/u';
+    private const CJK = '/^[\x{1100}-\x{11FF}\x{2E80}-\x{9FFF}\x{A960}-\x{A97F}\x{AC00}-\x{D7FF}\x{F900}-\x{FAFF}\x{FE30}-\x{FE4F}\x{FF00}-\x{FFEF}\x{1B000}-\x{1B16F}\x{20000}-\x{3FFFF}]/u';
 
     private const NEVER_STARTS_BOLD = '/^[\p{Pe}、。，．､｡：；,.:;]/u';
 
-    private const NEVER_ENDS_BOLD = '/^\p{Ps}/u';
+    private const NEVER_ENDS_BOLD = '/^[\p{Ps}\p{Pi}]/u';
 
     public function getMatchDefinition(): InlineParserMatch
     {

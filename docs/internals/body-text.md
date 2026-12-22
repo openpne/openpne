@@ -150,7 +150,10 @@ either side. It departs from CommonMark no further than that:
 - Only `**` and `~~`. A single `*` or `~` is common as a sign in prose (`価格*（税込）`, `3日~（金）`), and
   pairing two of them would remove both from the page.
 - A run does not open before a closing bracket, comma or full stop, nor close after an opening
-  bracket, so `価格**、送料**、` stays text.
+  bracket or quotation mark, so `価格**、送料**、` stays text.
+- A `**` written as a sign right before an opening bracket (`価格**（税込）は**重要**です`) does open, and
+  pairs with the next mark: nothing beside it tells it from `これは**「重要」と言う**ことです`. One
+  escaped, as the editor saves it, does not.
 - With Latin text on both sides (`a**(b)**c`) CommonMark's rule stands.
 
 The editor finds emphasis with its own copy of the whole rule,

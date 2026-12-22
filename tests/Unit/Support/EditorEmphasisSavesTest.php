@@ -2,6 +2,7 @@
 
 namespace Tests\Unit\Support;
 
+use App\Support\CjkEmphasisParser;
 use App\Support\MarkdownText;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -20,6 +21,34 @@ class EditorEmphasisSavesTest extends TestCase
         if ($open !== null) {
             $this->assertSame($html, trim(MarkdownText::render($open)->toHtml()));
         }
+    }
+
+    public function test_bold_quoted_inside_bold_stays_inside(): void
+    {
+        $this->assertSame(
+            '<p><strong>彼は“<strong>重要</strong>”と言った</strong></p>',
+            trim(MarkdownText::render('**彼は“**重要**”と言った**')->toHtml()),
+        );
+    }
+
+    #[DataProvider('characterClasses')]
+    public function test_the_editor_and_the_server_test_the_same_characters(string $name): void
+    {
+        $editor = (string) file_get_contents(resource_path('js/components/compose/emphasis-delimiters.ts'));
+        $this->assertSame(1, preg_match("~^const {$name} = /\\^(\\[.+\\])\\\$/u;$~m", $editor, $match));
+
+        $this->assertSame(
+            '/^'.str_replace('\u{', '\x{', $match[1]).'/u',
+            (new \ReflectionClassConstant(CjkEmphasisParser::class, $name))->getValue(),
+        );
+    }
+
+    /**
+     * @return list<array{string}>
+     */
+    public static function characterClasses(): array
+    {
+        return [['CJK'], ['NEVER_STARTS_BOLD'], ['NEVER_ENDS_BOLD']];
     }
 
     /**

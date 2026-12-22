@@ -25,13 +25,14 @@ export interface EmphasisPair {
     close: number;
 }
 
-const WHITESPACE = /^[\p{Z}\s]$/u;
+/** As PCRE's `\s` and `\pZ`, which JavaScript's `\s` differs from at a few characters. */
+const WHITESPACE = /^[\p{Z}\t-\r\u0085\u180E]$/u;
 const PUNCTUATION = /^[\p{P}\p{S}]$/u;
 
-/** These three must match App\Support\CjkEmphasisParser. */
-const CJK = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\u3000-\u33FF\uFF00-\uFFEF]$/u;
+/** These three match App\Support\CjkEmphasisParser (pinned by test), so CJK is code points: the two engines read \p{Han} differently. */
+const CJK = /^[\u{1100}-\u{11FF}\u{2E80}-\u{9FFF}\u{A960}-\u{A97F}\u{AC00}-\u{D7FF}\u{F900}-\u{FAFF}\u{FE30}-\u{FE4F}\u{FF00}-\u{FFEF}\u{1B000}-\u{1B16F}\u{20000}-\u{3FFFF}]$/u;
 const NEVER_STARTS_BOLD = /^[\p{Pe}、。，．､｡：；,.:;]$/u;
-const NEVER_ENDS_BOLD = /^\p{Ps}$/u;
+const NEVER_ENDS_BOLD = /^[\p{Ps}\p{Pi}]$/u;
 
 function characterBefore(text: string, at: number): string {
     return Array.from(text.slice(Math.max(0, at - 2), at)).at(-1) ?? '\n';
@@ -83,15 +84,16 @@ function pairWidth(opener: Run, closer: Run): number {
 
 /**
  * Every emphasis pair in `text`, by where its opening mark starts (CommonMark, "An algorithm for
- * parsing nested emphasis and links"). `text` has whatever is not emphasis syntax masked already.
+ * parsing nested emphasis and links"). `masked` has whatever is not emphasis syntax replaced, at the
+ * same length; what stands beside a mark is read from `text`, where an escaped bracket is still one.
  */
-export function emphasisPairs(text: string): Map<number, EmphasisPair> {
+export function emphasisPairs(masked: string, text: string): Map<number, EmphasisPair> {
     const pairs = new Map<number, EmphasisPair>();
     const openers: Run[] = [];
     // How deep a failed search looked, so a run of closers that never pair is not searched again and again.
     const searchedBelow = new Map<string, number>();
 
-    for (const match of text.matchAll(/\*+|_+|~+/g)) {
+    for (const match of masked.matchAll(/\*+|_+|~+/g)) {
         const char = match[0][0] as DelimiterChar;
         const length = match[0].length;
         const run: Run = {

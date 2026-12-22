@@ -97,23 +97,19 @@ function urlRangeLength(src: string): number {
     return url.replace(/[?!.,:*_~]+$/, '').length;
 }
 
-/** The named character references the serializer's own decoder knows. */
-const DECODED_BY_EDITOR = /^&(?:lt|gt|quot|amp);$/;
-
 /**
  * `&nbsp;`, `&copy;` and the like as numeric references, the only others the editor decodes: it would
- * show the rest as typed and save `&amp;nbsp;`, where the server shows the character.
+ * show the rest as typed and save `&amp;nbsp;`, where the server shows the character. One that stands
+ * for an ASCII character is left, as `&num;` would be saved as a `#` that starts a heading.
  */
 function numericReferences(text: string): string {
     return text.replace(/&[A-Za-z][A-Za-z0-9]{1,31};/g, (reference) => {
-        if (DECODED_BY_EDITOR.test(reference)) {
-            return reference;
-        }
         const decoder = document.createElement('textarea');
         decoder.innerHTML = reference;
         const decoded = decoder.value;
 
-        return decoded === reference || /^[\t\n]$/.test(decoded)
+        // HTML reads `&copyright;` as `©right;`; Markdown knows only whole names, and none stands for text ending in `;`.
+        return /^[\0-\x7F]/.test(decoded) || decoded.endsWith(';')
             ? reference
             : Array.from(decoded, (character) => `&#${character.codePointAt(0)};`).join('');
     });
@@ -124,19 +120,21 @@ const MAX_KEPT_TEXTS = 500;
 /** Finds the emphasis at the start of `src` with the server's rule, from the text with links, code and escapes masked. */
 function emphasisFinder() {
     // marked asks at every mark of a text, and again after reading what is inside one, so each text's pairs are kept.
-    const pairsByText = new Map<string, Map<number, EmphasisPair>>();
+    const pairsByText = new Map<string, { text: string; pairs: Map<number, EmphasisPair> }>();
 
     return (lexer: Lexer, src: string, masked: string) => {
-        let pairs = pairsByText.get(masked);
-        if (!pairs) {
+        const at = masked.length - src.length;
+        let read = pairsByText.get(masked);
+        // Two texts that differ only in what is masked share a key.
+        if (!read?.text.endsWith(src)) {
             if (pairsByText.size >= MAX_KEPT_TEXTS) {
                 pairsByText.clear();
             }
-            pairs = emphasisPairs(masked);
-            pairsByText.set(masked, pairs);
+            const text = masked.slice(0, at) + src;
+            read = { text, pairs: emphasisPairs(masked, text) };
+            pairsByText.set(masked, read);
         }
-        const at = masked.length - src.length;
-        const pair = pairs.get(at);
+        const pair = read.pairs.get(at);
         if (!pair) {
             return undefined;
         }
