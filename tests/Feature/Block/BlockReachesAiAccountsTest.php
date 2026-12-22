@@ -149,18 +149,24 @@ class BlockReachesAiAccountsTest extends TestCase
         $this->assertSame([true, true, true], $sees());
     }
 
-    public function test_blocking_an_owner_clears_the_requests_exchanged_with_their_ai_accounts(): void
+    public function test_blocking_an_owner_severs_the_friend_graph_with_their_ai_accounts(): void
     {
         $stranger = $this->everyone["stranger's AI"];
         foreach ([$this->blockedAi, $stranger] as $target) {
             DB::table('friend_requests')->insert([
                 'requester_id' => $this->blocker->getKey(), 'target_id' => $target->getKey(), 'created_at' => now(),
             ]);
+            DB::table('friendships')->insert([
+                ['member_id' => $this->blocker->getKey(), 'friend_id' => $target->getKey(), 'created_at' => now()],
+                ['member_id' => $target->getKey(), 'friend_id' => $this->blocker->getKey(), 'created_at' => now()],
+            ]);
         }
 
         (new BlockMember)($this->blocker, $this->blocked);
 
         $this->assertSame([$stranger->getKey()], DB::table('friend_requests')->pluck('target_id')->all());
+        $this->assertSame(0, DB::table('friendships')->where('member_id', $this->blockedAi->getKey())->orWhere('friend_id', $this->blockedAi->getKey())->count());
+        $this->assertSame(2, DB::table('friendships')->count());
     }
 
     public function test_the_block_list_pages_work_on_the_members_own_rows(): void
