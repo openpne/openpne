@@ -74,6 +74,53 @@ class VariantUrlSigningQueryBudgetTest extends TestCase
         $this->assertLessThanOrEqual(3, $long);
     }
 
+    /** The sidebar's rooms are signed on every page. */
+    public function test_signing_the_sidebar_rooms_costs_a_fixed_number_of_queries_however_many_there_are(): void
+    {
+        $viewer = Member::factory()->create();
+        $this->joinPicturedGroups($viewer, 2);
+        $few = $this->signingCost($viewer, '/dashboard');
+
+        $this->joinPicturedGroups($viewer, 6);
+        $many = $this->signingCost($viewer, '/dashboard');
+
+        $this->assertSame($few, $many);
+    }
+
+    public function test_signing_the_faces_of_a_group_page_costs_a_fixed_number_of_queries_however_many_there_are(): void
+    {
+        $costs = [];
+        foreach ([3, 9] as $count) {
+            $members = $this->members($count);
+            $group = Group::factory()->create();
+            foreach ($members as $member) {
+                GroupMember::factory()->create(['group_id' => $group->getKey(), 'member_id' => $member->getKey()]);
+            }
+            $costs[] = $this->signingCost($members[0], "/groups/{$group->getKey()}");
+        }
+
+        $this->assertSame($costs[0], $costs[1]);
+    }
+
+    public function test_signing_the_friends_and_groups_of_a_profile_costs_a_fixed_number_of_queries_however_many_there_are(): void
+    {
+        $costs = [];
+        foreach ([2, 6] as $count) {
+            $viewer = Member::factory()->create();
+            $owner = Member::factory()->create();
+            foreach ($this->members($count) as $friend) {
+                DB::table('friendships')->insert([
+                    ['member_id' => $owner->getKey(), 'friend_id' => $friend->getKey(), 'created_at' => now()],
+                    ['member_id' => $friend->getKey(), 'friend_id' => $owner->getKey(), 'created_at' => now()],
+                ]);
+            }
+            $this->joinPicturedGroups($owner, $count);
+            $costs[] = $this->signingCost($viewer, "/member/{$owner->getKey()}");
+        }
+
+        $this->assertSame($costs[0], $costs[1]);
+    }
+
     /** A page's older half arrives without the messages it answers, so the answered one is known only as a parent. */
     public function test_a_reply_parent_outside_the_page_is_signed_without_being_read_again(): void
     {
@@ -127,6 +174,16 @@ class VariantUrlSigningQueryBudgetTest extends TestCase
         }
 
         return [$members[0], $group];
+    }
+
+    private function joinPicturedGroups(Member $member, int $count): void
+    {
+        foreach (range(1, $count) as $ignored) {
+            $group = Group::factory()->create();
+            $image = app(FileUploader::class)->store(UploadedFile::fake()->image('g.png', 240, 120), 'group', (int) $group->getKey());
+            $group->update(['file_id' => $image->getKey()]);
+            GroupMember::factory()->create(['group_id' => $group->getKey(), 'member_id' => $member->getKey()]);
+        }
     }
 
     /** @return list<Member> each with an avatar */

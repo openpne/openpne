@@ -189,6 +189,8 @@ being empty.
 
 The order is **decided in SQL before the page is cut**, with the newest `(created_at, id)` as
 correlated subselects; a window function in their place would rank every message of every joined room.
+The unread counts are read afterwards, for the rooms on the page whose newest message lies after the
+cursor ([ordering.md](ordering.md#correlated-reads)).
 
 The sidebar ([`NavTalkRooms`](../../app/Features/GroupTalk/Queries/NavTalkRooms.php)) reads the head of
 the same ordered query. It rides

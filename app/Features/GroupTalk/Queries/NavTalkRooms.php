@@ -2,6 +2,7 @@
 
 namespace App\Features\GroupTalk\Queries;
 
+use App\Files\FileOwners;
 use App\Models\Group;
 use App\Models\Member;
 
@@ -21,16 +22,25 @@ class NavTalkRooms
     public function __invoke(Member $viewer, int $limit = self::LIMIT): array
     {
         $rows = $this->rooms->ordered($viewer)->limit($limit + 1)->get();
+        $shown = $rows->take($limit);
+        $unread = $this->rooms->unread($viewer, $shown);
 
         return [
-            'rooms' => $rows->take($limit)->map(fn (Group $group): array => [
-                'id' => $group->getKey(),
-                'name' => $group->name,
-                // A sidebar row paints its image at 24px, so 48 is the whitelisted size that covers it at 2x.
-                'imageUrl' => $group->image?->thumbnailUrl(48, 48, square: true),
-                'unread' => (int) $group->unread_talk_count,
-                'muted' => (bool) $group->is_talk_muted,
-            ])->values()->all(),
+            'rooms' => $shown->map(function (Group $group) use ($unread): array {
+                // The row in hand is the one FilePolicy would otherwise read again to sign the image's URL.
+                if ($group->image !== null) {
+                    app(FileOwners::class)->note($group);
+                }
+
+                return [
+                    'id' => $group->getKey(),
+                    'name' => $group->name,
+                    // A sidebar row paints its image at 24px, so 48 is the whitelisted size that covers it at 2x.
+                    'imageUrl' => $group->image?->thumbnailUrl(48, 48, square: true),
+                    'unread' => $unread[$group->getKey()] ?? 0,
+                    'muted' => (bool) $group->is_talk_muted,
+                ];
+            })->values()->all(),
             'hasMore' => $rows->count() > $limit,
         ];
     }

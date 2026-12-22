@@ -259,6 +259,20 @@ by ordinary navigation. Three things it deliberately does not do:
   A long thread therefore answers with a long fragment, with no cap — an L3 difference, and the same
   unbounded response the thread page has always served.
 
+## The friend feed is read by author
+
+The Classic home's friend gadgets show the newest few posts of the viewer and their friends
+([`FriendFeed`](../../app/Features/Timeline/Queries/FriendFeed.php)). Read along the site's time axis,
+a member whose friends are quiet, or posted only long ago, walks every post on the site: 0.6 to 1.5 s
+at 1M posts, on every home view. So `take()` names the posts first. The friends whose newest post is
+among the N newest are the only ones who can hold one of the N (one index read a friend), and each of
+those gives its own N newest. The cost follows the number of friends and not the size of the site:
+under 6 ms for 50 friends, 10 to 35 ms for 3,000 depending on the engine.
+
+The statement that returns the bodies asks the whole audience again, friendship and block included, so
+what changed since the ids were read drops out rather than showing. The poll below still reads the time
+axis, over a window of minutes.
+
 ## New posts while the page is open
 
 The head of each timeline feed page (all, profile, tag) and of the Classic timeline gadgets

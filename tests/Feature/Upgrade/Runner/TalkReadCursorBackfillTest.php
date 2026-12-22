@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Upgrade\Runner;
 
-use App\Features\GroupTalk\Queries\UnreadTalkCounts;
+use App\Features\GroupTalk\Queries\TalkUnreadSnapshot;
 use App\Features\GroupTalk\TalkReadCursor;
 use App\Models\Group;
 use App\Models\GroupMember;
@@ -35,11 +35,11 @@ class TalkReadCursorBackfillTest extends TestCase
         $this->walkedMembership($group, $author);
         $message = GroupMessage::factory()->create(['group_id' => $group->id, 'member_id' => $author->id, 'created_at' => now()->addDay(), 'updated_at' => now()->addDay()]);
 
-        $this->assertSame(1, app(UnreadTalkCounts::class)($viewer)[$group->id]['count']);
+        $this->assertSame(1, app(TalkUnreadSnapshot::class)($group, $viewer)['count']);
 
         $this->assertTrue($this->runPass());
 
-        $this->assertSame(0, app(UnreadTalkCounts::class)($viewer)[$group->id]['count']);
+        $this->assertSame(0, app(TalkUnreadSnapshot::class)($group, $viewer)['count']);
         $this->assertDatabaseHas('group_members', ['group_id' => $group->id, 'member_id' => $viewer->id, 'talk_read_message_id' => $message->id]);
         $this->assertSame(2, (int) UpgradeState::where('step_key', 'talk_read_cursor_backfill')->value('rows_affected'));
         $this->assertStringContainsString('DONE talk_read_cursor_backfill: 2 memberships changed (', implode("\n", $this->out));
