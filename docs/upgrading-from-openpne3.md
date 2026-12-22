@@ -208,6 +208,8 @@ data the upgrade does not recognise, not carried.
 | `W-ACTIVITY-TEMPLATE-KEPT-UNKNOWN` / `W-ACTIVITY-TEMPLATE-KEPT-BAD-PARAMS` / `W-ACTIVITY-TEMPLATE-KEPT-NO-LINK` / `W-ACTIVITY-TEMPLATE-KEPT-UNFIT` | After the copy, template rows whose line could not be rendered keep their stored text, counted by reason: a template OpenPNE 4 does not know, parameters that are not what OpenPNE 3 wrote, a link that names no OpenPNE 4 page, or a link alone longer than the body allows. |
 | `W-ADMIN-REQUEST-EARLIER-ADMIN` | Communities whose pending admin hand-over row is older than every `admin` row, which suggests an admin who has since left made it (the line gives some community ids). OpenPNE 3 does not record who made a request, so this goes by row order, which does not hold for a request pending since before OpenPNE 3.3.1. It is not carried, so accepting it cannot demote the admin who took over; the current admin can make the request again. See [Admin hand-over](#what-the-upgrade-changed). |
 | `W-UPLOAD-OWNERLESS` | Upload-plugin files whose member or community the upgrade does not carry. They arrive with no owner, so their `/f/show` links answer 404; delete them in the source, or afterwards with `php artisan openpne:prune-ownerless-files` (`--dry-run` first) or in the admin file list. |
+| `W-TIMELINE-OFF-WITH-POSTS` | `opTimelinePlugin` is disabled and the site placed neither an activity box nor a link to an activity page, so the timeline comes up switched off, with this many posts behind it. Nothing is lost: if members still read or wrote activities, switch it on under *Settings → Feature settings*. |
+| `W-TIMELINE-PLUGIN-GADGET` | Timeline gadgets of a disabled `opTimelinePlugin`, on a site whose timeline stays on for OpenPNE 3's own activity. OpenPNE 3 did not show them, so they are not copied; place one again on the gadget settings page if you want it. |
 | `W-MEMBER-EMAIL-WHITESPACE` | Members whose email has whitespace at either end. OpenPNE 4 trims what is typed, so they cannot sign in nor reset the password. The value migrates as it is: trim it in the source, or afterwards in `members.email`. |
 | `W-ADMIN-USER-NOT-COPIED` | OpenPNE 3's administrator accounts (`admin_user`). None is copied: an administrator in OpenPNE 4 is a member holding the role, which [stage 4](#4-run-the-upgrade) gives after the run. |
 | `W-MEMBER-EMAIL-NON-ASCII` | Members whose email has a character outside printable ASCII: a non-ASCII letter, a control character or a space inside it. A browser's email field refuses a non-ASCII local part and may send a non-ASCII domain as punycode, so such a member may not sign in or reset the password from a browser; OpenPNE 4 takes only ASCII addresses when one is entered, and on MySQL the stored address may hold an ASCII one it compares equal to ([identifiers](internals/text-comparison.md#identifiers)). The value migrates as it is: replace it in `members.email` with an ASCII address the member reads. |
@@ -531,6 +533,10 @@ change from a problem when you go through it.
   (see `W-SETTING-IGNORED-BY-PLUGIN` and `W-SETTING-PLUGIN-UNRECORDED`). A site whose upgrade
   completed under an earlier release copied the switch as it was: if members could post on OpenPNE 3
   and cannot here, switch posting on under *Settings → Timeline settings*.
+  With `opTimelinePlugin` disabled, the timeline still comes up on where the site showed OpenPNE 3's
+  own activity (an activity box in any layout, or a menu link to an activity page), and off where it
+  showed neither. A site whose upgrade completed under an earlier release has it off either way:
+  switch it on under *Settings → Feature settings*.
   An HTML entity such as `&amp;` in a timeline post or talk message is carried as stored and shown
   as written, not decoded. A URL in a timeline post or talk message shows as a link, as in every
   body. OpenPNE 3's timeline plugin showed a URL containing `.jpg`, `.jpeg`, `.png` or `.gif` as

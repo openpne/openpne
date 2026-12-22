@@ -54,6 +54,8 @@ final class Warning
         NicePreflight::W_UNKNOWN_TABLE => self::UNKNOWN,
         UploadFileOwnerPreflight::W_OWNERLESS => self::REVIEW,
         AdminRequestPreflight::W_EARLIER_ADMIN => self::DROPPED,
+        TimelinePluginPreflight::W_OFF_WITH_POSTS => self::REVIEW,
+        TimelinePluginPreflight::W_PLUGIN_GADGET => self::DROPPED,
         LoginPreflight::W_MEMBER_EMAIL => self::REVIEW,
         LoginPreflight::W_MEMBER_EMAIL_NON_ASCII => self::REVIEW,
         LoginPreflight::W_ADMIN_USER_NOT_COPIED => self::DROPPED,

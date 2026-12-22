@@ -43,12 +43,26 @@ class GadgetUpgrade extends UpgradeStep
 
     public function filter(): ?string
     {
-        return sprintf('`type` IN (%s)', $this->typeList());
+        return self::keptClause();
     }
 
     public function filterColumns(): array
     {
-        return ['type'];
+        return ['type', 'name'];
+    }
+
+    /** SQL boolean over a `gadget` row this step copies; GadgetConfigUpgrade follows it. */
+    public static function keptClause(): string
+    {
+        return self::portedTypeClause().' AND NOT '.CoreActivity::hiddenPluginGadgetClause();
+    }
+
+    public static function portedTypeClause(): string
+    {
+        return sprintf('`type` IN (%s)', implode(', ', array_map(
+            static fn (string $type): string => "'{$type}'",
+            array_keys(GadgetLayout::op3TypeMap()),
+        )));
     }
 
     public function gaps(): array
@@ -56,14 +70,6 @@ class GadgetUpgrade extends UpgradeStep
         return [
             'type (mobile* / smartphone* / dailyNews* rows)' => 'Out of scope: only the PC contexts ('.implode(', ', GadgetLayout::contexts()).') are ported. The filter drops the mobile, smartphone, and daily-news gadget types; HomeNoticeStamp reads the smartphone home\'s free areas and information boxes from the source for the Modern home notice.',
         ];
-    }
-
-    private function typeList(): string
-    {
-        return implode(', ', array_map(
-            static fn (string $type): string => "'{$type}'",
-            array_keys(GadgetLayout::op3TypeMap()),
-        ));
     }
 
     /** The renamed builtin kinds, exact-match; every other name passes through untouched. */

@@ -5,6 +5,7 @@ namespace Tests\Feature\Upgrade\Feature;
 use App\Services\SnsSettingService;
 use App\Support\Feature;
 use App\Upgrade\InsertSelectCompiler;
+use App\Upgrade\Runner\TimelinePluginPreflight;
 use App\Upgrade\Steps\GroupEventPluginFeatureUpgrade;
 use App\Upgrade\Steps\PluginFeatureUpgrade;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,7 @@ class PluginFeatureUpgradeSqlTest extends UpgradeSqlTestCase
 {
     protected function sourceTables(): array
     {
-        return ['plugin'];
+        return ['plugin', 'gadget', 'navigation', 'activity_data'];
     }
 
     public function test_an_absent_plugin_row_writes_nothing(): void
@@ -110,6 +111,80 @@ class PluginFeatureUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertFalse(Feature::GroupEvent->enabled());
         $this->assertTrue(Feature::Group->enabled());
         $this->assertTrue(Feature::Diary->enabled());
+    }
+
+    public function test_a_disabled_timeline_plugin_switches_the_timeline_off_where_no_activity_was_placed(): void
+    {
+        $this->seedPlugin('opTimelinePlugin', isEnabled: 0);
+        $this->seedGadget('contents', 'timelineAll');
+        $this->seedNavigation('@member_search');
+        $this->seedPost();
+
+        $this->runUpgrade();
+        app(SnsSettingService::class)->clearCache();
+
+        $this->assertFalse(Feature::Timeline->enabled());
+        $this->assertSame([['W-TIMELINE-OFF-WITH-POSTS', 1]], $this->warnings());
+    }
+
+    public function test_a_disabled_timeline_plugin_leaves_the_timeline_on_where_core_activity_was_placed(): void
+    {
+        foreach ([
+            'home box' => fn () => $this->seedGadget('contents', 'activityBox'),
+            'everyone box' => fn () => $this->seedGadget('top', 'allMemberActivityBox'),
+            'profile box' => fn () => $this->seedGadget('profileContents', 'activityBox'),
+            'feature-phone box' => fn () => $this->seedGadget('mobileTop', 'activityBox'),
+            'friend link' => fn () => $this->seedNavigation('friend/showActivity'),
+            'everyone link' => fn () => $this->seedNavigation('/member/showAllMemberActivity'),
+        ] as $case => $place) {
+            foreach (['plugin', 'gadget', 'navigation'] as $table) {
+                DB::table($table)->delete();
+            }
+            DB::table('sns_settings')->where('key', 'feature_timeline_enabled')->delete();
+            $this->seedPlugin('opTimelinePlugin', isEnabled: 0);
+            $this->seedPlugin('opDiaryPlugin', isEnabled: 0);
+            $place();
+
+            $this->runUpgrade();
+
+            $this->assertDatabaseMissing('sns_settings', ['key' => 'feature_timeline_enabled']);
+            $this->assertDatabaseHas('sns_settings', ['key' => 'feature_diary_enabled', 'value' => '0']);
+            $this->assertSame([], $this->warnings(), $case);
+            DB::table('sns_settings')->where('key', 'feature_diary_enabled')->delete();
+        }
+    }
+
+    public function test_the_plugins_leftover_boxes_are_reported_where_the_timeline_stays_on(): void
+    {
+        $this->seedGadget('contents', 'activityBox');
+        $this->seedGadget('contents', 'timelineAll');
+        $this->seedGadget('smartphoneContents', 'timelineAll'); // GadgetUpgrade copies no smartphone gadget anyway
+        $this->seedPlugin('opTimelinePlugin', isEnabled: 1);
+        $this->assertSame([], $this->warnings());
+
+        DB::table('plugin')->update(['is_enabled' => 0]);
+        $this->assertSame([['W-TIMELINE-PLUGIN-GADGET', 1]], $this->warnings());
+    }
+
+    /** @return list<array{0: string, 1: int|null}> */
+    private function warnings(): array
+    {
+        return array_map(fn ($w): array => [$w->code, $w->count], (new TimelinePluginPreflight)->inspect('', null)->warnings);
+    }
+
+    private function seedGadget(string $type, string $name): void
+    {
+        DB::table('gadget')->insert(['type' => $type, 'name' => $name, 'sort_order' => 10, 'created_at' => '2018-01-02 03:04:05', 'updated_at' => '2018-01-02 03:04:05']);
+    }
+
+    private function seedNavigation(string $uri): void
+    {
+        DB::table('navigation')->insert(['type' => 'secure_global', 'uri' => $uri, 'sort_order' => 10, 'created_at' => '2018-01-02 03:04:05', 'updated_at' => '2018-01-02 03:04:05']);
+    }
+
+    private function seedPost(): void
+    {
+        DB::table('activity_data')->insert(['member_id' => 1, 'body' => 'hello', 'public_flag' => 1, 'created_at' => '2018-01-02 03:04:05', 'updated_at' => '2018-01-02 03:04:05']);
     }
 
     private function runUpgrade(): void

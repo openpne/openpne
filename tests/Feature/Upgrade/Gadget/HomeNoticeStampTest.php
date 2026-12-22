@@ -23,14 +23,17 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
 {
     private const TARGETS = ['gadgets', 'gadget_configs'];
 
+    /** What the gadget steps read, each also under the `op_` prefix. */
+    private const SOURCES = ['gadget', 'gadget_config', 'navigation', 'plugin'];
+
     protected function sourceTables(): array
     {
-        return ['gadget', 'gadget_config', 'op_gadget', 'op_gadget_config'];
+        return [...self::SOURCES, ...array_map(static fn (string $table): string => "op_{$table}", self::SOURCES)];
     }
 
     protected function createSourceTables(): void
     {
-        foreach (['gadget', 'gadget_config'] as $table) {
+        foreach (self::SOURCES as $table) {
             $ddl = SourceSchema::default()->createStatement($table, withoutForeignKeys: true);
             DB::statement($ddl);
             DB::statement(str_replace("`{$table}`", "`op_{$table}`", $ddl));
@@ -515,12 +518,12 @@ class HomeNoticeStampTest extends UpgradeSqlTestCase
         }
     }
 
-    /** @return string a fresh database holding empty `op_gadget` and `op_gadget_config`, for the test to drop */
+    /** @return string a fresh database holding the SOURCES empty under the `op_` prefix, for the test to drop */
     private function makeSourceDatabase(): string
     {
         $db = 'op3_home_notice_src_'.bin2hex(random_bytes(6));
         DB::statement('CREATE DATABASE `'.$db.'`');
-        foreach (['gadget', 'gadget_config'] as $table) {
+        foreach (self::SOURCES as $table) {
             DB::statement(str_replace("`{$table}`", "`{$db}`.`op_{$table}`", SourceSchema::default()->createStatement($table, withoutForeignKeys: true)));
         }
 

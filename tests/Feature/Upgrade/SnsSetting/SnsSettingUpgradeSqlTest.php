@@ -20,7 +20,7 @@ class SnsSettingUpgradeSqlTest extends UpgradeSqlTestCase
 {
     protected function sourceTables(): array
     {
-        return ['sns_config', 'plugin'];
+        return ['sns_config', 'plugin', 'gadget', 'navigation'];
     }
 
     public function test_migrates_display_settings_verbatim(): void

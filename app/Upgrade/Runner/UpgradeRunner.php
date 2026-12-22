@@ -20,10 +20,13 @@ use App\Upgrade\SourceSchema;
 use App\Upgrade\StepRegistry;
 use App\Upgrade\Steps\DirectMessageMailSettingUpgrade;
 use App\Upgrade\Steps\FileUpgrade;
+use App\Upgrade\Steps\GadgetUpgrade;
 use App\Upgrade\Steps\GroupUpgrade;
 use App\Upgrade\Steps\MemberNotificationSettingUpgrade;
+use App\Upgrade\Steps\PluginFeatureUpgrade;
 use App\Upgrade\Steps\SnsSettingUpgrade;
 use App\Upgrade\Steps\TermOverrideUpgrade;
+use App\Upgrade\Steps\TimelinePostUpgrade;
 use App\Upgrade\Steps\UploadFileFeatureUpgrade;
 use App\Upgrade\Steps\WithdrawnMemberTermUpgrade;
 use App\Upgrade\UpgradeStep;
@@ -192,6 +195,9 @@ final class UpgradeRunner
         $adminRequestReport = ! $source->hasErrors() && $this->hasStep(GroupUpgrade::class)
             ? (new AdminRequestPreflight)->inspect($options->sourcePrefix, $options->sourceDatabase)
             : new PreflightReport([], []);
+        $timelineReport = ! $source->hasErrors() && $this->hasStep(PluginFeatureUpgrade::class) && $this->hasStep(GadgetUpgrade::class) && $this->hasStep(TimelinePostUpgrade::class)
+            ? (new TimelinePluginPreflight)->inspect($options->sourcePrefix, $options->sourceDatabase)
+            : new PreflightReport([], []);
         $loginReport = ! $source->hasErrors()
             ? (new LoginPreflight)->inspect($this->steps(), $options->sourcePrefix, $options->sourceDatabase)
             : new PreflightReport([], []);
@@ -206,7 +212,7 @@ final class UpgradeRunner
 
         // Before the abort, not after: these are already known, and an operator preparing a cutover
         // should see everything the source needs fixed in one run rather than one abort at a time.
-        foreach (array_merge($mailReport->warnings, $activityReport->warnings, $niceReport->warnings, $uploadReport->warnings, $adminRequestReport->warnings, $loginReport->warnings) as $warning) {
+        foreach (array_merge($mailReport->warnings, $activityReport->warnings, $niceReport->warnings, $uploadReport->warnings, $adminRequestReport->warnings, $timelineReport->warnings, $loginReport->warnings) as $warning) {
             $report->warning($warning);
         }
 

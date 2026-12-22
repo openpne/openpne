@@ -34,7 +34,7 @@ class SourcePreflightTest extends TestCase
     use DatabaseMigrations;
 
     private const SOURCE_TABLES = ['diary', 'diary_image', 'community_member', 'community_member_position', 'member_relationship',
-        'member_config', 'community', 'community_config', 'community_category', 'member', 'sns_config', 'plugin', 'notification_mail'];
+        'member_config', 'community', 'community_config', 'community_category', 'member', 'sns_config', 'plugin', 'gadget', 'navigation', 'notification_mail'];
 
     protected function setUp(): void
     {
@@ -131,6 +131,8 @@ class SourcePreflightTest extends TestCase
     public function test_a_run_writing_sns_settings_without_reading_sns_config_leaves_the_theme_pass_out(): void
     {
         $this->createSource('plugin');
+        $this->createSource('gadget');
+        $this->createSource('navigation');
 
         [$ok, $output] = $this->runSteps([new PluginFeatureUpgrade], new RunOptions(dryRun: true));
         $this->assertTrue($ok, $output);

@@ -10,7 +10,8 @@ use App\Upgrade\Column;
  * OpenPNE 3 `plugin` (is_enabled) → the OpenPNE 4 feature flags in `sns_settings`; OpenPNE 3 wrote a
  * `plugin` row lazily, so only `is_enabled = 0` rows are copied (FeatureFlagUpgrade). The plugin
  * directory names live in pluginFeatures(), and GroupEventPluginFeatureUpgrade reads the same
- * opCommunityTopicPlugin row since OpenPNE 3 shipped topics and events in one plugin.
+ * opCommunityTopicPlugin row since OpenPNE 3 shipped topics and events in one plugin. A disabled
+ * opTimelinePlugin left core's own activity running, so its row is not copied where the site placed that.
  */
 class PluginFeatureUpgrade extends FeatureFlagUpgrade
 {
@@ -28,7 +29,8 @@ class PluginFeatureUpgrade extends FeatureFlagUpgrade
             array_keys(self::pluginFeatures()),
         ));
 
-        return "`name` IN ({$names}) AND `is_enabled` = 0";
+        return "`name` IN ({$names}) AND `is_enabled` = 0"
+            ." AND NOT (`name` = '".self::TIMELINE_PLUGIN."' AND ".CoreActivity::placedClause().')';
     }
 
     public function filterColumns(): array

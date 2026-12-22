@@ -2,7 +2,6 @@
 
 namespace App\Upgrade\Steps;
 
-use App\Gadgets\GadgetLayout;
 use App\Support\OperatorContentConversion;
 use App\Upgrade\Column;
 use App\Upgrade\SourceRef;
@@ -31,7 +30,7 @@ class GadgetConfigUpgrade extends UpgradeStep
     public function filter(): ?string
     {
         // The name is this version's own, written after the walk, so a source row that happens to carry it is not copied.
-        return sprintf("`gadget_id` IN (SELECT `id` FROM %s WHERE `type` IN (%s)) AND `name` <> '%s'", SourceRef::table('gadget'), $this->typeList(), OperatorContentConversion::GADGET_MARKDOWN);
+        return sprintf("`gadget_id` IN (SELECT `id` FROM %s WHERE %s) AND `name` <> '%s'", SourceRef::table('gadget'), GadgetUpgrade::keptClause(), OperatorContentConversion::GADGET_MARKDOWN);
     }
 
     public function targetFilter(): ?string
@@ -50,13 +49,5 @@ class GadgetConfigUpgrade extends UpgradeStep
             'created_at' => 'OpenPNE 3 gadget_config row timestamp; the OpenPNE 4 config KV does not track per-row timestamps.',
             'updated_at' => 'OpenPNE 3 gadget_config row timestamp; the OpenPNE 4 config KV does not track per-row timestamps.',
         ];
-    }
-
-    private function typeList(): string
-    {
-        return implode(', ', array_map(
-            static fn (string $type): string => "'{$type}'",
-            array_keys(GadgetLayout::op3TypeMap()),
-        ));
     }
 }

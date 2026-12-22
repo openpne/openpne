@@ -43,6 +43,8 @@ class WarningTest extends TestCase
             ['W-LIKE-UNKNOWN-TABLE', 'unknown'],
             ['W-UPLOAD-OWNERLESS', 'review'],
             ['W-ADMIN-REQUEST-EARLIER-ADMIN', 'dropped'],
+            ['W-TIMELINE-OFF-WITH-POSTS', 'review'],
+            ['W-TIMELINE-PLUGIN-GADGET', 'dropped'],
             ['W-MEMBER-EMAIL-WHITESPACE', 'review'],
             ['W-MEMBER-EMAIL-NON-ASCII', 'review'],
             ['W-ADMIN-USER-NOT-COPIED', 'dropped'],

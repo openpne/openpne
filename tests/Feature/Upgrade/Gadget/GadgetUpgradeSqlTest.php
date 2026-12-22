@@ -19,7 +19,7 @@ class GadgetUpgradeSqlTest extends UpgradeSqlTestCase
 {
     protected function sourceTables(): array
     {
-        return ['gadget', 'gadget_config'];
+        return ['gadget', 'gadget_config', 'navigation', 'plugin'];
     }
 
     public function test_splits_the_type_into_context_and_zone_keeping_the_original(): void
@@ -124,6 +124,34 @@ class GadgetUpgradeSqlTest extends UpgradeSqlTestCase
         $this->assertSame('recentGroupTopicCommentSns', $names[5]);
         $this->assertSame('recentGroupEventComment', $names[6]);
         $this->assertSame('recentGroupEventCommentSns', $names[7]);
+    }
+
+    public function test_a_disabled_timeline_plugins_boxes_stay_behind_only_where_the_timeline_stays_on(): void
+    {
+        foreach ([
+            'plugin off, activity box placed' => [0, true, false],
+            'plugin off, no activity box' => [0, false, true],
+            'plugin on, activity box placed' => [1, true, true],
+        ] as $case => [$isEnabled, $box, $copied]) {
+            foreach (['gadget', 'gadget_config', 'plugin'] as $table) {
+                DB::table($table)->delete();
+            }
+            DB::table('gadget_configs')->delete();
+            DB::table('gadgets')->delete();
+            DB::table('plugin')->insert(['name' => 'opTimelinePlugin', 'is_enabled' => $isEnabled, 'created_at' => '2018-01-02 03:04:05', 'updated_at' => '2018-01-02 03:04:05']);
+            $this->seedGadget(1, 'contents', 'timelineAll');
+            $this->seedGadget(2, 'contents', 'freeArea');
+            $this->seedGadget(3, 'profileContents', 'timelineProfile');
+            $this->seedConfig(10, 1, 'limit', '5');
+            if ($box) {
+                $this->seedGadget(4, 'contents', 'activityBox');
+            }
+
+            $this->runUpgrade();
+
+            $this->assertSame(array_values(array_filter([$copied ? 1 : null, 2, $copied ? 3 : null, $box ? 4 : null])), DB::table('gadgets')->orderBy('id')->pluck('id')->all(), $case);
+            $this->assertSame($copied, DB::table('gadget_configs')->where('gadget_id', 1)->exists(), $case);
+        }
     }
 
     private function runUpgrade(): void
