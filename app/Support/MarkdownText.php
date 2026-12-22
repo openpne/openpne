@@ -190,6 +190,7 @@ final class MarkdownText
         $environment->addExtension(new CommonMarkCoreExtension);
         $environment->addEventListener(DocumentParsedEvent::class, new MarkdownUrlLinker);
         $environment->addInlineParser(new UrlRangeTextParser, 100);
+        $environment->addInlineParser(new CjkEmphasisParser, 50);
         $environment->addExtension(new StrikethroughExtension);
         $environment->addExtension(new TableExtension);
 

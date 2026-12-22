@@ -139,6 +139,30 @@ link something the member did not write: inside the userinfo, after anything but
 and before a port with a path, query or fragment after it. A refused URL leaves its authority as
 text.
 
+### Emphasis beside Japanese
+
+CommonMark tells an opening mark from a closing one by the spaces around a word, which Japanese does
+not write: by its rule `これは**「重要」**です` is text, since each `**` has punctuation on one side and
+a letter on the other. [`CjkEmphasisParser`](../../app/Support/CjkEmphasisParser.php) lets such a run
+open before punctuation, or close after it, when a Japanese, Chinese or Korean character stands on
+either side. It departs from CommonMark no further than that:
+
+- Only `**` and `~~`. A single `*` or `~` is common as a sign in prose (`価格*（税込）`, `3日~（金）`), and
+  pairing two of them would remove both from the page.
+- A run does not open before a closing bracket, comma or full stop, nor close after an opening
+  bracket, so `価格**、送料**、` stays text.
+- With Latin text on both sides (`a**(b)**c`) CommonMark's rule stands.
+
+The editor finds emphasis with its own copy of the whole rule,
+[`emphasis-delimiters.ts`](../../resources/js/components/compose/emphasis-delimiters.ts), in place of
+marked's, so that it opens what the server shows. When it saves a mark that would still read as text,
+it writes the character outside the mark as a character reference (bold `/a` after `abc` is
+`ab&#99;**/a**`), whose `&` or `;` counts as punctuation. The shared table `emphasis-saves.json` pins
+both sides.
+
+A body the editor saved while it read such bold as text holds `\*\*「重要」\*\*`, which nothing
+tells from asterisks a member meant, so it stays text until its author sets the bold again.
+
 ### Authoring: the input method
 
 Modern presents one member-facing choice — the **input method**, behind the `…` on the body label
