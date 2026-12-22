@@ -191,8 +191,9 @@ final class UpgradeVerifier
         }
         $stamped = $stampedN > 0 ? " stamped={$stampedN}" : '';
         // The source is counted with this build's filter, so a step changed since may select other rows than the run did.
+        // A target that lost or gained rows is a real failure whatever the version, so it gets no such excuse.
         $definition = $state->metadata['definition'] ?? null;
-        $changed = $definition !== null && $definition !== $step->definition()
+        $changed = $diagnosis === ['source drift'] && $definition !== null && $definition !== $step->definition()
             ? ' — this version changed the step since it ran, which alone can make the counts differ; verify with the version that ran the upgrade'
             : '';
         $this->record($report, $out, $key, false, implode(' + ', $diagnosis).": source={$sourceN} rows_affected={$affectedN}{$stamped} target={$targetN}{$changed}");

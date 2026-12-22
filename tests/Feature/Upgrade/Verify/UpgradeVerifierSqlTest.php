@@ -77,6 +77,15 @@ class UpgradeVerifierSqlTest extends UpgradeSqlTestCase
 
         $this->assertTrue($report->failed());
         $this->assertMatchesRegularExpression('/^FAIL FriendshipUpgrade: source drift: .* — this version changed the step since it ran/m', $out);
+
+        // Rows gone from the target are not the version's doing.
+        DB::table('friendships')->limit(1)->delete();
+
+        [$report, $out] = $this->verify();
+
+        $this->assertTrue($report->failed());
+        $this->assertStringContainsString('FAIL FriendshipUpgrade: source drift + target mismatch', $out);
+        $this->assertStringNotContainsString('changed the step', $out);
     }
 
     public function test_a_step_without_a_completed_state_row_fails(): void
