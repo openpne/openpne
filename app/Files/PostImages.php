@@ -13,9 +13,9 @@ use Throwable;
 
 /**
  * A byte write outside the database and the cache disk are not part of the surrounding transaction, so
- * compensating() tracks every File it stores and deletes their bytes and canonical best-effort when
- * that transaction fails. FileUploader only undoes a failure inside its own call, never a later one
- * in the outer transaction.
+ * compensating() tracks every File it stores and deletes their bytes and canonical best-effort when that
+ * transaction, or one it is nested in, rolls back. FileUploader only undoes a failure inside its own call,
+ * never a later one in the outer transaction.
  */
 class PostImages
 {
@@ -60,16 +60,22 @@ class PostImages
             return $file;
         };
 
-        try {
-            return DB::transaction(fn () => $work($store));
-        } catch (Throwable $e) {
+        $undo = function () use (&$stored): void {
             foreach ($stored as $file) {
-                $this->storage->delete($file);
-                $this->cache->purge($file);
+                rescue(function () use ($file): void {
+                    $this->storage->delete($file);
+                    $this->cache->purge($file);
+                });
             }
+        };
 
-            throw $e;
-        }
+        // Undone by the rollback itself, not by catching: an after-commit callback that throws comes out of
+        // transaction() too, once the post and its pictures are committed.
+        return DB::transaction(function () use ($work, $store, $undo): mixed {
+            DB::afterRollBack($undo);
+
+            return $work($store);
+        });
     }
 
     /**

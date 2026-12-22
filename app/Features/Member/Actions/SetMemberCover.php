@@ -8,10 +8,7 @@ use App\Models\MemberCover;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
-/**
- * The member row lock serializes concurrent replaces on the unique `member_covers.member_id`. Like every
- * PostImages::compensating() caller, the new bytes are undone only when this call's own transaction fails.
- */
+/** The member row lock serializes concurrent replaces on the unique `member_covers.member_id`. */
 class SetMemberCover
 {
     public function __construct(private readonly PostImages $images) {}
