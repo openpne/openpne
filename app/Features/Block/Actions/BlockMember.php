@@ -22,7 +22,12 @@ class BlockMember
             // Send/Accept take the same lock and re-check block state after acquiring
             // it, so the cleanup below cannot interleave with them. (Does not lock
             // member_blocks itself; the PK + insertOrIgnore handles duplicate blocks.)
-            FriendRequestLock::acquire($blocker, $target);
+            // The block reaches the target's AI accounts too (BlockLookup), so their pairs are severed
+            // with it, and every pair is locked ahead of the first write.
+            $reached = [$target, ...$target->aiAccounts()->orderBy('id')->get()];
+            foreach ($reached as $member) {
+                FriendRequestLock::acquire($blocker, $member);
+            }
 
             $inserted = DB::table('member_blocks')->insertOrIgnore([
                 'blocker_id' => $blocker->getKey(),
@@ -34,12 +39,8 @@ class BlockMember
                 throw new BlockActionException(BlockActionFailure::AlreadyBlocked);
             }
 
-            $this->severFriendGraph($blocker, $target);
-
-            // The block reaches the target's AI accounts too (BlockLookup), so they are severed as well.
-            foreach ($target->aiAccounts()->orderBy('id')->get() as $aiAccount) {
-                FriendRequestLock::acquire($blocker, $aiAccount);
-                $this->severFriendGraph($blocker, $aiAccount);
+            foreach ($reached as $member) {
+                $this->severFriendGraph($blocker, $member);
             }
         });
 

@@ -100,6 +100,19 @@ class BlockReachesAiAccountsTest extends TestCase
         $this->assertFalse(BlockLookup::hasAnyBlockBetween($this->blocker, $sibling));
     }
 
+    public function test_each_of_two_rows_holds_until_it_is_lifted_itself(): void
+    {
+        (new BlockMember)($this->blocker, $this->blocked);
+        (new BlockMember)($this->blocker, $this->blockedAi);
+
+        (new UnblockMember)($this->blocker, $this->blocked);
+        $this->assertFalse(BlockLookup::ownerBlocksViewer($this->blocker, $this->blocked));
+        $this->assertTrue(BlockLookup::ownerBlocksViewer($this->blocker, $this->blockedAi));
+
+        (new UnblockMember)($this->blocker, $this->blockedAi);
+        $this->assertFalse(BlockLookup::ownerBlocksViewer($this->blocker, $this->blockedAi));
+    }
+
     public function test_a_model_read_without_its_owner_column_is_still_covered(): void
     {
         (new BlockMember)($this->blocker, $this->blocked);

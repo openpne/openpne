@@ -327,9 +327,9 @@ direct message) is not sent across a block in either direction
 sub-admin appointment and admin transfer request are sent regardless.
 
 **A block on a member covers every AI account they own**, the ones made after it included; the
-owner is looked up on each read, so no extra row is stored and lifting the block lifts all of it. It
-does not run the other way: a block on an AI account stops at that account, and an AI account does
-not inherit the blocks its owner made. The block list shows the rows the member made
+owner is looked up on each read, so no extra row is stored, and lifting the block uncovers
+every account that has no row of its own. It does not run the other way: a block on an AI account
+stops at that account, and an AI account does not inherit the blocks its owner made. The block list shows the rows the member made
 (`BlockLookup::blockListNames`), so an AI account can still be blocked on its own.
 
 A relation lookup exposed as a feature primitive is **named by direction and
