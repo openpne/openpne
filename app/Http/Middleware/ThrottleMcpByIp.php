@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Support\AtomicCounter;
 use Closure;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -29,9 +29,9 @@ class ThrottleMcpByIp
 
         $key = "{$bucket}-ip|".$request->ip();
 
-        if (RateLimiter::tooManyAttempts($key, $perMinute)) {
-            $retryAfter = RateLimiter::availableIn($key);
+        $retryAfter = AtomicCounter::spend($key, $perMinute, self::DECAY_SECONDS);
 
+        if ($retryAfter > 0) {
             // The framework's own 429, so the security log's throttle observability and the
             // Retry-After contract are the ones every other limited route already answers with.
             throw new ThrottleRequestsException('Too Many Attempts.', null, [
@@ -41,8 +41,6 @@ class ThrottleMcpByIp
                 'X-RateLimit-Reset' => now()->addSeconds($retryAfter)->getTimestamp(),
             ]);
         }
-
-        RateLimiter::hit($key, self::DECAY_SECONDS);
 
         return $next($request);
     }

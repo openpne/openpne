@@ -50,6 +50,29 @@ class PublicResponseCookiesTest extends TestCase
         $this->assertPublicAndCookieFree($this->get('/favicon.ico')->assertNotFound());
     }
 
+    public function test_the_customizing_css_is_served_without_session_cookies(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::CustomCss, 'body { color: red; }');
+
+        $response = $this->actingAs(Member::factory()->create())->get(route('design.customizing_css'))->assertOk();
+        $this->assertPublicAndCookieFree($response);
+
+        $this->assertPublicAndCookieFree($this->get(route('design.customizing_css'), ['If-None-Match' => $response->headers->get('ETag')])
+            ->assertStatus(304));
+    }
+
+    public function test_the_app_icon_is_served_without_session_cookies(): void
+    {
+        $favicon = $this->publicAsset();
+        $this->setSnsSetting(SnsSettingKey::BrandFaviconFile, $favicon->name);
+
+        $response = $this->actingAs(Member::factory()->create())
+            ->get(route('app_icon', ['token' => $favicon->name, 'size' => 192]))
+            ->assertOk();
+
+        $this->assertPublicAndCookieFree($response);
+    }
+
     public function test_a_banner_image_is_served_without_session_cookies(): void
     {
         $file = $this->bannerImage();

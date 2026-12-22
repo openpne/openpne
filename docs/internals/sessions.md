@@ -81,6 +81,19 @@ are is in [security.md](security.md#session-lifetime).
   is answered as a guest's. A session that predates the stamp starts its clock at its next request.
   This check runs on every driver.
 
+- **Expired rows go a few thousand at a time.** The framework collects garbage before a page is
+  answered, on 2 requests in 100, so the handler's `gc()` bounds what one run deletes, oldest first,
+  and a larger backlog takes several runs.
+
+## What a guest's form leaves
+
+A form that fails validation flashes its input into the session, and a visitor without a session gets
+a row per request. [`GuestFlashLimit`](../../app/Session/GuestFlashLimit.php), run as a guest's
+session is saved, keeps 64 KB of old input as the session's JSON writes it (about 10,000 Japanese
+characters), leaving out a value that does not fit, and drops an error bag whose name is over 100
+bytes. A signed-in member's input is kept whole, since a long diary
+entry has to come back.
+
 ## Revocation
 
 Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and

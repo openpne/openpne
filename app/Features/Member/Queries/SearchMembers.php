@@ -76,6 +76,7 @@ class SearchMembers
 
         $name = trim($name);
         SearchInput::ensureLength($name);
+        SearchInput::ensureVaried([$name, ...$this->profileTerms($profileFilters)]);
         if ($name !== '') {
             SearchCollation::whereContains($query, 'name', $name);
         }
@@ -97,6 +98,25 @@ class SearchMembers
         BlockLookup::excludeOwnersBlockingViewer($query, $viewer, 'members.id');
 
         return $query->orderByDesc('created_at')->orderByDesc('id')->paginate($perPage)->withQueryString();
+    }
+
+    /**
+     * @param  array<int|string, mixed>  $profileFilters
+     * @return list<string>
+     */
+    private function profileTerms(array $profileFilters): array
+    {
+        $terms = [];
+        foreach ($this->searchableProfiles() as $profile) {
+            $value = $profileFilters[$profile->getKey()] ?? null;
+            if (is_string($value) && in_array($profile->form_type, ['input', 'textarea'], true)) {
+                $text = trim($value);
+                SearchInput::ensureLength($text);
+                $terms[] = $text;
+            }
+        }
+
+        return $terms;
     }
 
     private function applyFilter(Builder $query, Member $viewer, Profile $profile, mixed $value, mixed $range): void

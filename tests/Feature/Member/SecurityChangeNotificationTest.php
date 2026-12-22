@@ -14,6 +14,7 @@ use App\Notifications\Member\PasskeyRemovedNotification;
 use App\Notifications\Member\PasswordChangedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Passkeys\Passkey;
 use PragmaRX\Google2FA\Google2FA;
@@ -72,6 +73,7 @@ class SecurityChangeNotificationTest extends TestCase
         $member = Member::factory()->create();
 
         app(ResetMemberPassword::class)->reset($member, [
+            'token' => Password::broker('members')->createToken($member),
             'password' => 'a-fresh-strong-password',
             'password_confirmation' => 'a-fresh-strong-password',
         ]);

@@ -2,9 +2,12 @@
 
 namespace App\Actions\Fortify;
 
+use App\Auth\PasswordResetLink;
+use App\Auth\PasswordResetLinkUnusable;
 use App\Features\Member\Actions\ChangeMemberPassword;
 use App\Models\Member;
 use App\Notifications\Member\PasswordChangedNotification;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\ResetsUserPasswords;
@@ -16,7 +19,8 @@ class ResetMemberPassword implements ResetsUserPasswords
     public function __construct(private readonly ChangeMemberPassword $change) {}
 
     /**
-     * Validate and reset the member's forgotten password.
+     * Validate and reset the member's forgotten password. The link is spent with the write; the
+     * broker still deletes by address after this returns.
      *
      * @param  array<string, string>  $input
      *
@@ -30,10 +34,16 @@ class ResetMemberPassword implements ResetsUserPasswords
             'password' => $this->passwordRules(),
         ])->validate();
 
-        // A reset answers a possible compromise, so every session is revoked with none kept.
-        ($this->change)($member, $input['password'], keep: null);
+        try {
+            // A reset answers a possible compromise, so every session is revoked with none kept.
+            ($this->change)($member, $input['password'], PasswordResetLink::read($member, (string) ($input['token'] ?? '')));
+        } catch (PasswordResetLinkUnusable) {
+            throw ValidationException::withMessages(['email' => __(Password::INVALID_TOKEN)]);
+        }
 
-        // Security alert to the member's own address (takeover detection), the same as an in-session change.
-        $member->notify(new PasswordChangedNotification($member->locale ?? app()->getLocale()));
+        // Security alert to the member's own address (takeover detection), the same as an in-session
+        // change. The password is changed and the link spent by now, so a failed enqueue is reported
+        // rather than shown as a failed reset.
+        rescue(fn () => $member->notify(new PasswordChangedNotification($member->locale ?? app()->getLocale())));
     }
 }

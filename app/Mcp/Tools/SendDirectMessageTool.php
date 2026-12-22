@@ -13,10 +13,10 @@ use App\Http\Requests\Concerns\MentionRules;
 use App\Http\Requests\DirectMessage\StoreChatMessageRequest;
 use App\Mcp\Attributes\Writes;
 use App\Models\Member;
+use App\Support\AtomicCounter;
 use App\Support\SecurityLog;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -99,19 +99,17 @@ class SendDirectMessageTool extends DirectMessageTool
             return null;
         }
 
-        $key = 'mcp-direct-message|'.$sender->getKey();
+        $retryAfter = AtomicCounter::spend('mcp-direct-message|'.$sender->getKey(), $perMinute, self::DECAY_SECONDS);
 
-        if (RateLimiter::tooManyAttempts($key, $perMinute)) {
+        if ($retryAfter > 0) {
             SecurityLog::event('throttle.hit', [
                 'route' => request()->route()?->getName(),
                 'member_id' => $sender->getKey(),
                 'tool' => $this->name(),
             ]);
 
-            return Response::error('Too many direct messages. Try again in '.RateLimiter::availableIn($key).' seconds.');
+            return Response::error('Too many direct messages. Try again in '.$retryAfter.' seconds.');
         }
-
-        RateLimiter::hit($key, self::DECAY_SECONDS);
 
         return null;
     }

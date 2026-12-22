@@ -106,6 +106,21 @@ class MemberSessionLifetimeTest extends TestCase
         $this->assertSame(['guest-live', 'member-live'], DB::table('sessions')->orderBy('id')->pluck('id')->all());
     }
 
+    public function test_one_gc_removes_a_bounded_number_of_rows_oldest_first(): void
+    {
+        $now = now()->getTimestamp();
+        $rows = array_map(fn (int $i): array => [
+            'id' => "guest-{$i}", 'user_id' => null, 'payload' => '', 'last_activity' => $now - self::GUEST_MINUTES * 60 - $i,
+        ], range(1, RealmDatabaseSessionHandler::GC_ROWS + 3));
+        foreach (array_chunk($rows, 200) as $chunk) {
+            DB::table('sessions')->insert($chunk);
+        }
+
+        $this->assertSame(RealmDatabaseSessionHandler::GC_ROWS, $this->handler('sessions')->gc(self::GUEST_MINUTES * 60));
+        $this->assertEqualsCanonicalizing(['guest-1', 'guest-2', 'guest-3'], DB::table('sessions')->pluck('id')->all());
+        $this->assertSame(3, $this->handler('sessions')->gc(self::GUEST_MINUTES * 60));
+    }
+
     public function test_the_session_store_is_built_on_the_realm_handler(): void
     {
         $this->get('/login');

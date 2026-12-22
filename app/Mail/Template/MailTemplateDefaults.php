@@ -119,6 +119,10 @@ final class MailTemplateDefaults
             'en' => 'Authenticator app codes are paused for your account',
             'ja' => '認証アプリのコードでの確認を一時停止しました',
         ],
+        'mfa-login-codes-paused' => [
+            'en' => 'Authenticator app codes are paused for signing in',
+            'ja' => 'ログインでの認証アプリのコードを一時停止しました',
+        ],
         'signature' => [
             'en' => null,
             'ja' => null,

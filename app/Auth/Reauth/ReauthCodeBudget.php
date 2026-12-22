@@ -4,6 +4,7 @@ namespace App\Auth\Reauth;
 
 use App\Models\Member;
 use App\Notifications\Member\MfaCodesPausedNotification;
+use App\Support\AtomicCounter;
 use App\Support\SecurityLog;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\Cache;
@@ -16,7 +17,7 @@ class ReauthCodeBudget
 
     public const MAX_CONSECUTIVE = 100;
 
-    private const PAUSE_SECONDS = 24 * 60 * 60;
+    public const PAUSE_SECONDS = 24 * 60 * 60;
 
     /**
      * Call before the code is compared and outside any transaction: the database cache store shares
@@ -25,13 +26,13 @@ class ReauthCodeBudget
     public function reserve(Member $member, Session $session): void
     {
         // Checked first, so a burst this refuses never brings the pause closer.
-        if (self::count('reauth-code|'.$member->getKey().'|'.hash('sha256', $session->getId()), 60) > self::PER_MINUTE) {
+        if (AtomicCounter::hit('reauth-code|'.$member->getKey().'|'.hash('sha256', $session->getId()), 60) > self::PER_MINUTE) {
             throw ValidationException::withMessages([
                 'code' => __('Too many authenticator app codes were tried. Please wait a minute and try again.'),
             ]);
         }
 
-        $failures = self::count(self::pauseKey($member), self::PAUSE_SECONDS);
+        $failures = AtomicCounter::hit(self::pauseKey($member), self::PAUSE_SECONDS);
 
         if ($failures <= self::MAX_CONSECUTIVE) {
             return;
@@ -60,24 +61,6 @@ class ReauthCodeBudget
     public function clear(Member $member): void
     {
         Cache::forget(self::pauseKey($member));
-    }
-
-    /**
-     * Not `RateLimiter::hit`, whose first-hit correction can write a counter back to 1 over hits
-     * made in parallel. The window runs from the first hit, and a count that cannot be taken refuses.
-     */
-    private static function count(string $key, int $seconds): int
-    {
-        Cache::add($key, 0, $seconds);
-        $count = Cache::increment($key);
-
-        // The entry expired between the two calls.
-        if (! is_int($count)) {
-            Cache::add($key, 0, $seconds);
-            $count = Cache::increment($key);
-        }
-
-        return is_int($count) ? $count : PHP_INT_MAX;
     }
 
     private static function pauseKey(Member $member): string

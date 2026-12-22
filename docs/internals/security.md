@@ -31,7 +31,9 @@ set-up was never confirmed is inert at login, so a member cannot lock themselves
 set-up and walking away. The verification window is one step either side, and Fortify caches an accepted code, so it
 cannot be replayed inside it. The challenge POST is throttled per challenged member (`two-factor`), not per IP: the
 adversary at this step already holds the password, so the guess budget must not scale with attacker
-IPs. The GET is unthrottled so a refresh cannot burn the budget.
+IPs. A recovery code sent alone counts per session instead: it is too long to guess, and other
+people's attempts must not keep a member from using theirs. The GET is unthrottled so a refresh
+cannot burn the budget. [The sign-in code budget](#the-sign-in-code-budget) bounds the codes in all.
 
 - **No "remember me."** The `member` guard issues and reads no recaller cookie; a member stays
   signed in through the session ([Session lifetime](#session-lifetime)), which exists only after
@@ -328,7 +330,7 @@ codes one member's step-ups compare in all, whichever operation asks.
 - **A hundred wrong codes with no right one between them pause the codes** until a day after the
   first of them: a step-up then refuses every TOTP code unseen and mails the member once. The figure borrows the upper bound NIST
   SP 800-63B-4 (Sec. 3.2.2) sets for consecutive failures, but this is not that control: the pause
-  lifts by itself, and the sign-in challenge, which checks the same secret, is outside it. With a
+  lifts by itself, and the sign-in challenge, which checks the same secret, counts apart. With a
   window of one step either side (three valid codes), a hundred guesses succeed about three times in
   ten thousand (RFC 4226, Sec. 6).
 - **Only a code about to be compared counts.** A wrong password is refused by the rules first, so a
@@ -337,7 +339,7 @@ codes one member's step-ups compare in all, whichever operation asks.
 - **The count is taken before the comparison and outside the transaction** the verdict runs in: the
   database cache store shares the default connection, so a count taken inside would roll back with
   every wrong code. A right code resets it once the verifying transaction has committed.
-- **The counts are the cache's own atomic increment**, not the framework's rate limiter, whose
+- **The counts are the cache's own atomic increment** (`AtomicCounter`), not the framework's rate limiter, whose
   first-hit correction can write a counter back to 1 over hits made in parallel (measured on MySQL)
   and would undo the pause.
 - Parallel requests holding one passkey proof for new recovery codes each count before the proof
@@ -346,6 +348,29 @@ codes one member's step-ups compare in all, whichever operation asks.
 
 Accepted cost: whoever holds a session and the password can keep the codes paused, and a member with
 neither a passkey nor a recovery code then waits it out.
+
+### The sign-in code budget
+
+`LoginCodeBudget` bounds the TOTP codes the sign-in challenge compares for one member, with the same
+figures and the same counter as the step-ups' [code budget](#the-code-budget): after a hundred wrong
+codes with no right one between them, the challenge refuses every TOTP code unseen until a day after
+the first of them, mails the member once and logs `mfa.login_codes_paused`. Codes refused after that are not logged one
+by one.
+
+- **A pause never leaves a member without a way in for good.** A recovery code and a passkey sign in
+  during it, sessions already signed in go on, and it lifts by itself. An administrator who removes
+  the member's second factors, or `openpne:member:disable-mfa`, ends it at once; the count is named
+  by the secret, so setting the app up again starts a new one.
+- **It counts apart from the step-ups**, so attempts at the sign-in page do not keep a signed-in
+  member from changing the password. A right code at a step-up clears both counts.
+- **A password reset does not lift it**, since the second factor also guards against whoever reads
+  the member's mail. It does stop anyone who knew only the old password from adding to the count.
+- **The code is compared on the locked member row**, after the challenge is checked there again, so a
+  factor removed or a login revoked meanwhile completes nothing, and one code is accepted once.
+
+Accepted cost: whoever knows the password can keep the codes paused until it is changed, and a member
+with no recovery code, passkey or signed-in session then waits up to a day after changing it, or asks
+an administrator.
 
 ## AI account access tokens
 
@@ -366,9 +391,8 @@ ends the member's other sessions.
 A person joins by opening a registration link (`/register/{token}`); an AI account and a member an
 upgrade imports are created without one. `IssueRegistrationToken` writes every link
 (`RegistrationTokenWritersTest`), and `registration_tokens` holds only a hash. A mailed link's raw
-token is also in the queued notification until the mail is sent (under the `database` queue, in
-`jobs`, then `failed_jobs` if delivery fails) and in whatever the mailer keeps (the application log
-under `MAIL_MAILER=log`). Which source a `registration_mode` admits is `RegistrationMode::allows()`.
+token also passes through [the queue](#mailed-links-in-the-queue). Which source a
+`registration_mode` admits is `RegistrationMode::allows()`.
 
 - **The mode is asked again** when the link is opened and when it is completed, so a link outlives
   neither a tightened mode nor its lifetime. Completion reads the mode under a shared lock in the
@@ -391,6 +415,22 @@ under `MAIL_MAILER=log`). Which source a `registration_mode` admits is `Registra
   the account over unless a second factor guards it. Changing the address (`RequestEmailChange`)
   repairs it unless someone reading the wrong mailbox cancels first: the change waits for the new
   address to confirm, and until then a link mailed to the current one cancels it.
+
+## Password reset links
+
+`password_reset_tokens` holds one link per address, as a hash. `ChangeMemberPassword` takes either the
+signed-in session or a `PasswordResetLink`, which it spends in the transaction that writes the
+password: the member's row is locked first, then the link is deleted by its address and hash, so a
+link used, replaced or withdrawn since it was read changes nothing, and a failed write keeps it. What
+follows the commit (the alert mail, the security log) can fail without giving the link back.
+
+## Mailed links in the queue
+
+A notification that carries a link's raw token (registration, password reset, and an email change's
+confirm and cancel links) implements `ShouldBeEncrypted`, so `jobs` and `failed_jobs` hold it encrypted
+under `APP_KEY` (`QueuedLinkNotificationTest`). A job still waiting when `APP_KEY` is replaced, with the
+old one not in `APP_PREVIOUS_KEYS`, fails, and the link has to be requested again. The mailer keeps
+what it is given: under `MAIL_MAILER=log` the link is in the application log.
 
 ## Password policy
 

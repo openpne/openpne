@@ -6,6 +6,7 @@ use App\Mail\Template\MailTemplate;
 use App\Notifications\Concerns\RendersMailTemplate;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 
@@ -15,7 +16,7 @@ use Illuminate\Notifications\Messages\MailMessage;
  * that signal relies on a non-sync queue in production; a residual token/job DB write on the known path
  * remains.
  */
-class ResetPasswordNotification extends ResetPassword implements ShouldQueue
+class ResetPasswordNotification extends ResetPassword implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
     use RendersMailTemplate;

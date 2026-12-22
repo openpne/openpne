@@ -20,6 +20,7 @@ use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\Store;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
@@ -129,7 +130,7 @@ class SessionGenerationLoginTest extends TestCase
         $member = $this->withTotp(Member::factory()->create());
         $this->startTotpChallenge($member);
 
-        app(ResetMemberPassword::class)->reset($member->fresh(), ['password' => 'a-brand-new-passphrase', 'password_confirmation' => 'a-brand-new-passphrase']);
+        app(ResetMemberPassword::class)->reset($member->fresh(), ['token' => Password::broker('members')->createToken($member), 'password' => 'a-brand-new-passphrase', 'password_confirmation' => 'a-brand-new-passphrase']);
 
         $this->post('/two-factor-challenge', ['code' => $this->otp($member)])->assertRedirect('/login');
         $this->assertSame('guest', $this->me());

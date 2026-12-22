@@ -130,9 +130,14 @@ class FortifyServiceProvider extends ServiceProvider
 
         // Keyed by the challenged member alone, since the adversary already holds the password and an
         // IP component would hand a distributed attacker 5/min per IP; a stray with no login.id shares
-        // one bucket and fails at challengedUser() anyway.
+        // one bucket and fails at challengedUser() anyway. A recovery code sent alone, too long to guess,
+        // counts per session, so nobody else's attempts keep a member from using theirs.
         RateLimiter::for('two-factor', function (Request $request) {
-            return Limit::perMinute(5)->by('two-factor|'.$request->session()->get('login.id'));
+            $key = 'two-factor|'.$request->session()->get('login.id');
+
+            return Limit::perMinute(5)->by($request->filled('recovery_code') && ! $request->filled('code')
+                ? $key.'|recovery|'.hash('sha256', $request->session()->getId())
+                : $key);
         });
 
         // Keyed like the two-factor limiter, for the same reason.

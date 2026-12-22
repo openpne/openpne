@@ -427,7 +427,8 @@ Two layers, because they answer different questions:
 - **Per token, after it** (`throttle:mcp`), keyed by the token rather than the member, so one runaway
   client cannot spend another's budget.
 
-Both are configured under `openpne.throttle` and the resolved order is pinned by a test.
+Both are configured under `openpne.throttle` and the resolved order is pinned by a test. The per-IP
+layer and the direct-message figure below decide on an atomic count (`AtomicCounter`).
 
 `send-direct-message` has a third, **per member**: the web send's own figure
 (`openpne.throttle.direct_message`) in a bucket of its own, because it is the one write here that
