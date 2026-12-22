@@ -340,7 +340,8 @@ The row names the sign-in it was registered from (`login_key`), and goes when th
 from the device list or by a revocation ([sessions.md](sessions.md#revocation)); a logout on the
 device itself leaves it. The marker names the sign-in too, so a browser that signs in again
 registers again under the new one. A row no sign-in is known for, from before the column, goes with
-the next revocation that keeps a device, and the kept browser registers again on its next page.
+the next revocation, or when a sign-in that has no row of its own is ended from the list, since it may
+be that device's; a browser still signed in registers again on its next page, and gets no push until then.
 [`RegisterPushDevice`](../../app/Features/Notifications/Actions/RegisterPushDevice.php) asks under the
 member lock whether the sign-in still stands, so a request that crosses the sign-out adds nothing.
 

@@ -148,10 +148,12 @@ of them, or all but the one in use. Neither asks for an identity check: ending a
   nothing moves: the identity check has it sign in again first.
 - **Ending one** (`SessionRevocation::revokeLogin()`) ends the login as its own logout would
   ([security.md](security.md), "Grants"), deletes its push subscriptions, then deletes its rows; the
-  generation stays, so no other device is touched. A request the device still has running updates its
+  generation stays, so no other device is signed out. A request the device still has running updates its
   row and never inserts it, so it brings nothing back. The next request opens an empty session, so a
   form left open there is answered with a 419.
-- **Ending the others** raises the generation, keeping the current session.
+- **Ending the others** raises the generation, keeping the current session. Both routes hold the
+  session's lock (`->block()`), so a second press reads the value the first one left instead of being
+  refused as revoked or saving the old one back.
 - **On a driver other than `database`** sessions cannot be found by member: the page says so and
   offers only the second.
 - **Accepted:** a device passing an identity check as its login is ended may be moving to a new
