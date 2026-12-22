@@ -52,13 +52,9 @@ class DesignSettings extends Page
      */
     public ?array $data = [];
 
-    /** @var list<string> the Markdown keys that had a stored row when the form was filled */
+    /** @var list<string>|null the Markdown keys that had a stored row when the form was filled; null on a page opened before the site was updated to record it */
     #[Locked]
-    public array $storedMarkdown = [];
-
-    /** @var list<string> the keys the form was filled with, which are the other mode's once the host switches it */
-    #[Locked]
-    public array $filledKeys = [];
+    public ?array $storedMarkdown = null;
 
     public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
     {
@@ -100,17 +96,21 @@ class DesignSettings extends Page
     private function fillForm(): void
     {
         // Before the values: a row stored in between is then shown but counted as unstored, which only keeps it.
-        $this->storedMarkdown = DB::table('sns_settings')
+        $this->storedMarkdown = $this->storedMarkdownKeys();
+
+        $this->form->fill($this->currentValues());
+    }
+
+    /** @return list<string> */
+    private function storedMarkdownKeys(): array
+    {
+        return DB::table('sns_settings')
             ->whereIn('key', array_map(
                 static fn (SnsSettingKey $key): string => $key->value,
                 array_filter($this->keys(), static fn (SnsSettingKey $key): bool => $key->isOperatorMarkdown()),
             ))
             ->pluck('key')
             ->all();
-
-        $this->filledKeys = array_map(static fn (SnsSettingKey $key): string => $key->value, $this->keys());
-
-        $this->form->fill($this->currentValues());
     }
 
     public function form(Schema $schema): Schema
@@ -142,19 +142,23 @@ class DesignSettings extends Page
 
     public function save(): void
     {
+        // The page's own state, which holds only what it showed: the host may have switched the raw-HTML mode since.
+        $shown = $this->data ?? [];
         $data = $this->form->getState();
 
-        DB::transaction(function () use ($data): void {
+        DB::transaction(function () use ($data, $shown): void {
+            $storedMarkdown = $this->storedMarkdown ?? $this->storedMarkdownKeys();
+
             foreach ($this->keys() as $key) {
                 // Not shown to the administrator, so its emptiness is not theirs.
-                if (! in_array($key->value, $this->filledKeys, true)) {
+                if (! array_key_exists($key->value, $shown)) {
                     continue;
                 }
 
                 $value = $key->coerce($data[$key->value] ?? '');
 
                 // The form shows the default for an absent row, so a value left at it counts as blank.
-                if ($key->isOperatorMarkdown() && ! OperatorContentConversion::savesMarkdown(in_array($key->value, $this->storedMarkdown, true), (string) $value, (string) $key->default())) {
+                if ($key->isOperatorMarkdown() && ! OperatorContentConversion::savesMarkdown(in_array($key->value, $storedMarkdown, true), (string) $value, (string) $key->default())) {
                     continue;
                 }
 
