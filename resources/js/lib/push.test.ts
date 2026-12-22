@@ -39,26 +39,33 @@ test('a subscription is stale only when its reported key is another one', () => 
 // member's own device.
 const TTL = 12 * 60 * 60 * 1000;
 const NOW = 1_700_000_000_000;
-const MARKER = { endpoint: 'https://push.example/abc', memberId: 7, at: NOW };
+const MARKER = { endpoint: 'https://push.example/abc', memberId: 7, login: 'a', at: NOW };
 
 test('skip: a confirmed same-member binding within the TTL does not POST', () => {
-    assert.equal(shouldReconcile(MARKER, MARKER.endpoint, MARKER.memberId, NOW + 1_000, TTL), false);
+    assert.equal(shouldReconcile(MARKER, MARKER.endpoint, MARKER.memberId, 'a', NOW + 1_000, TTL), false);
 });
 
 test('POST: no marker (first reconcile on this device)', () => {
-    assert.equal(shouldReconcile(null, MARKER.endpoint, MARKER.memberId, NOW, TTL), true);
+    assert.equal(shouldReconcile(null, MARKER.endpoint, MARKER.memberId, 'a', NOW, TTL), true);
 });
 
 test('POST: the member differs (account switch reclaims the row)', () => {
-    assert.equal(shouldReconcile(MARKER, MARKER.endpoint, 8, NOW, TTL), true);
+    assert.equal(shouldReconcile(MARKER, MARKER.endpoint, 8, 'a', NOW, TTL), true);
+});
+
+test('POST: the sign-in differs, or the marker predates sign-ins', () => {
+    assert.equal(shouldReconcile(MARKER, MARKER.endpoint, MARKER.memberId, 'b', NOW, TTL), true);
+    const old = { endpoint: MARKER.endpoint, memberId: MARKER.memberId, at: MARKER.at };
+    assert.equal(shouldReconcile(old, MARKER.endpoint, MARKER.memberId, 'a', NOW, TTL), true);
+    assert.equal(shouldReconcile(old, MARKER.endpoint, MARKER.memberId, null, NOW, TTL), true);
 });
 
 test('POST: the endpoint differs (a new subscription on this device)', () => {
-    assert.equal(shouldReconcile(MARKER, 'https://push.example/xyz', MARKER.memberId, NOW, TTL), true);
+    assert.equal(shouldReconcile(MARKER, 'https://push.example/xyz', MARKER.memberId, 'a', NOW, TTL), true);
 });
 
 test('POST: the marker is older than the TTL (a cap-pruned row self-heals)', () => {
-    assert.equal(shouldReconcile(MARKER, MARKER.endpoint, MARKER.memberId, NOW + TTL + 1, TTL), true);
+    assert.equal(shouldReconcile(MARKER, MARKER.endpoint, MARKER.memberId, 'a', NOW + TTL + 1, TTL), true);
 });
 
 // A 2xx always confirms, whatever the marker knows.

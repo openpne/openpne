@@ -6,7 +6,7 @@ import { renderWithProviders } from '@/lib/test-render';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
-const inertia = vi.hoisted(() => ({ page: { props: { push: null as { vapidPublicKey: string } | null } } }));
+const inertia = vi.hoisted(() => ({ page: { props: { push: null as { vapidPublicKey: string; login: string | null } | null } } }));
 vi.mock('@inertiajs/react', () => ({ usePage: () => inertia.page }));
 
 const pushLib = vi.hoisted(() => ({
@@ -25,7 +25,7 @@ const STORAGE_KEY = 'openpne-push-prompt';
 const enable = () => screen.queryByRole('button', { name: 'Enable' });
 
 const configured = () => {
-    inertia.page.props.push = { vapidPublicKey: 'vapid-key' };
+    inertia.page.props.push = { vapidPublicKey: 'vapid-key', login: null };
 };
 
 afterEach(() => {

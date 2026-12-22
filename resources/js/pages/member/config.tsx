@@ -503,6 +503,17 @@ export default function MemberConfig() {
                         />
                     </GroupItem>
                 )}
+                <GroupItem>
+                    <DetailRow
+                        title={t('Logged-in devices')}
+                        value={t('See where you are logged in, and log out the ones you no longer use.')}
+                        action={
+                            <ActionLink href="/member/config/devices" variant="outline" size="sm">
+                                {t('Manage')}
+                            </ActionLink>
+                        }
+                    />
+                </GroupItem>
             </SettingsGroup>
 
             {/* Classic reaches these from its footer; Modern has no site-wide footer, so this is a

@@ -7,8 +7,8 @@
 @if (request()->user('member') instanceof \App\Models\Member && \App\Notifications\Push\WebPushConfig::configured())
     @once
         {{-- data-push-member-id feeds the reconcile its owner: the script rebinds only on an ownership
-             transition (a different member/endpoint), so it needs to know who is signed in now.
+             transition (a different member, sign-in or endpoint), so it needs to know who is signed in now.
              data-push-key is the site's current public key, which an existing subscription must match. --}}
-        <script src="{{ versioned_asset('js/push-reconcile.js') }}" data-push-member-id="{{ (int) request()->user('member')->getKey() }}" data-push-key="{{ config('webpush.vapid.public_key') }}" defer></script>
+        <script src="{{ versioned_asset('js/push-reconcile.js') }}" data-push-member-id="{{ (int) request()->user('member')->getKey() }}" data-push-login="{{ \App\Auth\Reauth\ReauthLogin::key(request()->session()) }}" data-push-key="{{ config('webpush.vapid.public_key') }}" defer></script>
     @endonce
 @endif

@@ -303,7 +303,7 @@ Three switches, at three scopes:
 - **The member**: `PreferenceKey::PushDelivery`, one global pause switch.
 - **The device**: a row in `push_subscriptions`, written by `POST /push/subscriptions`. The endpoint
   is the subscription's identity and is unique globally, so re-registering it under another member
-  moves the row. The store is capped per member (`PushSubscriptionController::MAX_DEVICES`), oldest
+  moves the row. The store is capped per member (`RegisterPushDevice::MAX_DEVICES`), oldest
   pruned. An endpoint the push service reports as 404/410 is deleted by the package's report
   handler, so expiry needs no wiring. Any other failed send is not retried;
   [`LogWebPushFailure`](../../app/Listeners/Notifications/LogWebPushFailure.php) logs it with the
@@ -316,11 +316,19 @@ The subscribe UI is Modern-only (so under `surface_mode=classic_only` no one sub
 subscription to reclaim the row for whoever is signed in now (this also heals a cap-pruned row), so
 a shared browser cannot keep delivering the previous member's pushes whichever surface the next
 member signs in on, once a re-POST succeeds. They re-POST only on an ownership transition: a
-per-browser marker skips a binding already confirmed for the same member, since a POST on every load
+per-browser marker skips a binding already confirmed for the same member and sign-in, since a POST on every load
 would trip the store route's `throttle:30,1`. A re-POST that fails sheds a subscription the marker
 shows is another member's on any non-2xx or a dropped request; our own or an ownership-unknown one is shed only on a
 definitive refusal, so a 408/425/429/5xx or a dropped request keeps it until the next navigation
 retries (not a timer), which extends the window the payload paragraph accepts.
+
+The row names the sign-in it was registered from (`login_key`), and goes when that sign-in is ended
+from the device list or by a revocation ([sessions.md](sessions.md#revocation)); a logout on the
+device itself leaves it. The marker names the sign-in too, so a browser that signs in again
+registers again under the new one. A row no sign-in is known for, from before the column, goes with
+the next revocation that keeps a device, and the kept browser registers again on its next page.
+[`RegisterPushDevice`](../../app/Features/Notifications/Actions/RegisterPushDevice.php) asks under the
+member lock whether the sign-in still stands, so a request that crosses the sign-out adds nothing.
 
 The same reconcile replaces a subscription made with a public key other than the site's current one,
 which a push service no longer accepts sends for: it unsubscribes, subscribes under the current key

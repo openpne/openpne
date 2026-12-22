@@ -37,6 +37,7 @@ class ClassicPushReconcileTest extends TestCase
             ->assertOk()
             ->assertSee('js/push-reconcile.js', false)
             ->assertSee('data-push-member-id="'.$member->getKey().'"', false)
+            ->assertSee('data-push-login="', false)
             ->assertSee('data-push-key="'.config('webpush.vapid.public_key').'"', false);
     }
 

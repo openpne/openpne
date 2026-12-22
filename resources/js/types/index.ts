@@ -100,7 +100,7 @@ export interface PageProps {
     /** Null for a guest and while `groupTalk` is off. */
     talkNavRooms: TalkNavRooms | null;
     /** Null when push is unavailable here: a guest, or a site with no VAPID keypair. */
-    push: { vapidPublicKey: string } | null;
+    push: { vapidPublicKey: string; login: string | null } | null;
     flash: {
         status: string | null;
         error: string | null;

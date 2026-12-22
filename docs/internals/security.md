@@ -609,6 +609,8 @@ session instead:
 - a password change, confirming or removing a TOTP factor, removing a passkey or adding a first one
   without a TOTP factor end the member's other sessions, and a ban ends all of them
   ([sessions.md](sessions.md#revocation));
+- a member sees their signed-in devices and ends any of them
+  ([sessions.md](sessions.md#the-device-list));
 - the long lifetime exists only on the `database` session driver, the one whose rows keep their own
   idle lifetime.
 
