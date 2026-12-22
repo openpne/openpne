@@ -1,0 +1,20 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use Illuminate\Foundation\Http\Middleware\TransformsRequest;
+
+/**
+ * Replaces malformed UTF-8 in a request's input with `?`. MySQL and MariaDB refuse such bytes while SQLite stores
+ * them, and text holding them cannot be encoded as JSON.
+ */
+class ScrubMalformedInput extends TransformsRequest
+{
+    /** Hashed as sent and never shown again, so nothing is gained by changing one. */
+    private const AS_SENT = ['current_password', 'password', 'password_confirmation'];
+
+    protected function transform($key, $value)
+    {
+        return is_string($value) && ! in_array($key, self::AS_SENT, true) ? mb_scrub($value, 'UTF-8') : $value;
+    }
+}

@@ -225,6 +225,7 @@ class DirectMessageToolsTest extends McpTestCase
                 ->where('conversations.0.name', null)
                 ->where('conversations.0.unread', 1)
                 ->etc());
+        OpenPneServer::tool(ListConversationsTool::class, ['page' => PHP_INT_MAX])->assertHasErrors(['page']);
     }
 
     public function test_a_page_reports_the_files_a_message_carries(): void
