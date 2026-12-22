@@ -2,6 +2,7 @@
 
 namespace App\Auth\Reauth;
 
+use App\Auth\LoginCodeBudget;
 use App\Models\Member;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
@@ -79,6 +80,10 @@ trait VerifiesReauthProof
         }
 
         // After the commit, so an Action that verifies inside its own transaction keeps the count when it rolls back.
-        DB::afterCommit(fn () => app(ReauthCodeBudget::class)->clear($locked));
+        // The sign-in count goes with it: the member has just shown the app is theirs.
+        DB::afterCommit(function () use ($locked): void {
+            app(ReauthCodeBudget::class)->clear($locked);
+            app(LoginCodeBudget::class)->clear($locked);
+        });
     }
 }
