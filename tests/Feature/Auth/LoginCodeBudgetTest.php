@@ -97,7 +97,6 @@ class LoginCodeBudgetTest extends TestCase
         $this->assertAuthenticatedAs($this->member);
     }
 
-    /** The database store shares the default connection, so a count taken inside the verifying transaction would be at its mercy. */
     public function test_a_wrong_code_is_counted_on_the_database_cache_store_and_a_right_one_clears_it(): void
     {
         config(['cache.default' => 'database']);
@@ -110,6 +109,20 @@ class LoginCodeBudgetTest extends TestCase
         $this->post('/two-factor-challenge', ['code' => $this->otp()]);
         $this->assertAuthenticatedAs($this->member);
         $this->assertSame(0, $this->failures());
+    }
+
+    /** The database store shares the default connection: counted inside a transaction, the refusal would roll its own count back and be announced again. */
+    public function test_the_pause_is_announced_once_on_the_database_cache_store(): void
+    {
+        config(['cache.default' => 'database']);
+        $this->countFailures(ReauthCodeBudget::MAX_CONSECUTIVE);
+        $this->startChallenge();
+
+        $this->post('/two-factor-challenge', ['code' => '000000']);
+        $this->post('/two-factor-challenge', ['code' => '000000']);
+
+        $this->assertSame(ReauthCodeBudget::MAX_CONSECUTIVE + 2, $this->failures());
+        Notification::assertSentToTimes($this->member, MfaLoginCodesPausedNotification::class, 1);
     }
 
     public function test_a_code_sent_beside_a_wrong_recovery_code_is_counted(): void

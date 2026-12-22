@@ -17,13 +17,19 @@ final class AtomicCounter
     /** The window runs from the first hit, and a count that cannot be taken reads as the largest. */
     public static function hit(string $key, int $seconds): int
     {
-        Cache::add($key, 0, $seconds);
+        $added = Cache::add($key, 0, $seconds);
         $count = Cache::increment($key);
 
         // The entry expired between the two calls.
         if (! is_int($count)) {
             Cache::add($key, 0, $seconds);
             $count = Cache::increment($key);
+        }
+
+        // Redis and `file` start an entry that expired between the two calls again without an expiry.
+        // `touch` gives it one and leaves the count, which parallel hits may have raised, alone.
+        if (! $added && $count === 1) {
+            Cache::touch($key, $seconds);
         }
 
         return is_int($count) ? $count : PHP_INT_MAX;
