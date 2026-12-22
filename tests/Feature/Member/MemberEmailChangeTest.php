@@ -524,4 +524,25 @@ class MemberEmailChangeTest extends TestCase
 
         $this->assertDatabaseHas('email_change_requests', ['member_id' => $member->id]);
     }
+
+    public function test_a_change_requested_again_while_pruning_is_kept(): void
+    {
+        $member = Member::factory()->create();
+        EmailChangeRequest::create([
+            'member_id' => $member->getKey(), 'member_session_generation' => 0, 'new_email' => 'old@example.com',
+            'token' => 'h1', 'cancel_token' => 'c1', 'created_at' => now()->subYear(),
+        ]);
+        $renewed = false;
+        DB::beforeExecuting(function (string $sql) use (&$renewed): void {
+            if (! $renewed && str_starts_with($sql, 'delete')) {
+                $renewed = true;
+                EmailChangeRequest::query()->update(['token' => 'h2', 'created_at' => now()]);
+            }
+        });
+
+        $this->artisan('model:prune', ['--model' => [EmailChangeRequest::class]]);
+
+        $this->assertTrue($renewed);
+        $this->assertDatabaseHas('email_change_requests', ['token' => 'h2']);
+    }
 }

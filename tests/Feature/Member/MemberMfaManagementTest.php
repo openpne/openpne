@@ -210,7 +210,7 @@ class MemberMfaManagementTest extends TestCase
         $this->assertDatabaseHas('sessions', ['id' => 'other-device-session']);
     }
 
-    public function test_confirm_is_rejected_without_a_pending_setup(): void
+    public function test_confirm_changes_nothing_without_a_pending_setup(): void
     {
         // Grants as a set-up that was cancelled, or confirmed in another tab, left them.
         $disabled = Member::factory()->create();
@@ -219,9 +219,11 @@ class MemberMfaManagementTest extends TestCase
             ->assertForbidden();
 
         $enabled = $this->memberWithTwoFactor();
+        $codes = $enabled->recoveryCodes();
         $this->logInMember($enabled)
             ->post('/member/config/mfa/confirm', ['reauth_grant' => $this->setupGrant($enabled), 'code' => $this->currentOtp($enabled)])
-            ->assertForbidden();
+            ->assertRedirect('/member/config?category=mfa');
+        $this->assertSame($codes, $enabled->fresh()->recoveryCodes());
     }
 
     public function test_disable_clears_the_factor_and_revokes_other_sessions(): void

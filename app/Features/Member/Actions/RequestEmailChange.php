@@ -65,7 +65,7 @@ class RequestEmailChange
             );
 
             return (string) $locked->email;
-        });
+        }, attempts: 3); // two members' requests can deadlock on the gaps of the unique indexes (MySQL)
 
         // Logged before the fallible sends, and with the new address, which is the change's subject.
         SecurityLog::event('email.change_requested', [

@@ -8,6 +8,7 @@ use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\SessionCredential;
 use App\Auth\SessionRevocation;
+use App\Features\Member\MfaAlreadyConfirmed;
 use App\Features\Member\MfaSetupCodeRejected;
 use App\Models\Member;
 use Illuminate\Auth\AuthenticationException;
@@ -27,6 +28,7 @@ class ConfirmMemberMfa
      * Returns the fingerprint of the recovery codes minted when this is the member's first second factor.
      *
      * @throws ReauthGrantRefused
+     * @throws MfaAlreadyConfirmed
      * @throws MfaSetupCodeRejected
      */
     public function __invoke(Member $viewer, string $code, Session $keep, ?string $grantId): ?string
@@ -36,7 +38,9 @@ class ConfirmMemberMfa
             if (! SessionCredential::stillHolds($keep, $fresh)) {
                 throw new AuthenticationException;
             }
-            abort_if($fresh->hasEnabledTwoFactorAuthentication(), 403);
+            if ($fresh->hasEnabledTwoFactorAuthentication()) {
+                throw new MfaAlreadyConfirmed;
+            }
             abort_if(blank($fresh->two_factor_secret), 403);
 
             // Bound to the secret the check made, so a set-up started again since then cannot be confirmed with this grant.

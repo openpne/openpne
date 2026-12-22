@@ -7,6 +7,7 @@ use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Notifications\Auth\RegistrationLinkNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
@@ -196,5 +197,22 @@ class RegistrationRequestTest extends TestCase
 
         $this->assertDatabaseMissing('registration_tokens', ['email' => 'old@example.com']);
         $this->assertDatabaseHas('registration_tokens', ['email' => 'fresh@example.com']);
+    }
+
+    public function test_a_registration_requested_again_while_pruning_is_kept(): void
+    {
+        RegistrationToken::create(['email' => 'old@example.com', 'token' => 'h1', 'created_at' => now()->subMinutes(2000)]);
+        $renewed = false;
+        DB::beforeExecuting(function (string $sql) use (&$renewed): void {
+            if (! $renewed && str_starts_with($sql, 'delete')) {
+                $renewed = true;
+                RegistrationToken::query()->update(['token' => 'h2', 'created_at' => now()]);
+            }
+        });
+
+        $this->artisan('model:prune', ['--model' => [RegistrationToken::class]]);
+
+        $this->assertTrue($renewed);
+        $this->assertDatabaseHas('registration_tokens', ['token' => 'h2']);
     }
 }

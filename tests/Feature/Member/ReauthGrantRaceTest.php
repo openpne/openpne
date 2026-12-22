@@ -123,6 +123,22 @@ class ReauthGrantRaceTest extends TestCase
         $this->assertSame(['first@example.com'], EmailChangeRequest::pluck('new_email')->all());
     }
 
+    public function test_a_save_a_deadlock_rolled_back_is_run_again(): void
+    {
+        $attempts = 0;
+        DB::beforeExecuting(function (string $sql, array $bindings) use (&$attempts): void {
+            if (str_starts_with($sql, 'insert into `email_change_requests`') && ++$attempts === 1) {
+                throw new QueryException(DB::getDefaultConnection(), $sql, $bindings, new RuntimeException('Deadlock found when trying to get lock; try restarting transaction'));
+            }
+        });
+
+        $this->save('new@example.com');
+
+        $this->assertSame(2, $attempts);
+        $this->assertSame(['new@example.com'], EmailChangeRequest::pluck('new_email')->all());
+        $this->assertSame('used', $this->raceSave());
+    }
+
     public function test_another_members_identity_check_is_not_held_up_by_a_grant_being_issued(): void
     {
         [$first, $second] = Member::factory()->count(2)->create()->all();
