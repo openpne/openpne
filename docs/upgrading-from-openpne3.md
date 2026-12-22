@@ -501,6 +501,11 @@ change from a problem when you go through it.
   requests, no friend list, and the friends-only audience is gone from every picker (existing
   friendships still decide who may read what was already published). Switch it on under *Settings →
   Feature settings* if you want it back.
+- **Custom CSS** — carried over as written, but an `@import`, image or font from another host is not
+  loaded, a web font service's included; *Custom CSS & HTML* lists what is left out. Copy such files
+  to this site and point the CSS at them. A site that keeps its administrators' HTML as it was with
+  `OPENPNE_OPERATOR_RAW_HTML=true` (next item) has no such limit; do not set it for the CSS alone, as
+  it also lets administrators run script on members' pages.
 - **Inserted HTML, footer, banner HTML and gadget bodies** — OpenPNE 4 shows these as Markdown, and the
   upgrade writes a Markdown version of each. Text, links, images, lists, headings and tables carry over;
   scripts, frames, forms, `<style>`, colours and `id` / `class` attributes do not, and `pc_html_head` is
