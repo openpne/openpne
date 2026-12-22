@@ -55,7 +55,7 @@ function flanking(char: DelimiterChar, length: number, before: string, after: st
     if (char === '_') {
         return { canOpen: left && (!right || beforePunctuation), canClose: right && (!left || afterPunctuation) };
     }
-    const relaxed = length >= 2 && (CJK.test(before) || CJK.test(after));
+    const relaxed = char === '*' && length >= 2 && (CJK.test(before) || CJK.test(after));
 
     return {
         canOpen: left || (relaxed && afterPunctuation && !NEVER_STARTS_BOLD.test(after)),
@@ -146,14 +146,13 @@ export function pendingTags(mark: string): { open: string; close: string } {
     return { open: OPENS + mark, close: CLOSES + mark };
 }
 
-function characterReference(character: string): string {
-    return `&#${character.codePointAt(0)};`;
-}
+/** A word joiner as a character reference; the server's MarkSeparatorParser and the editor drop it when they read a body. */
+export const MARK_SEPARATOR = '&#8288;';
 
 /**
  * Makes each pending mark one the server reads as emphasis. Where the text around a mark prevents it
- * (bold `/a` right after `abc`), the neighbour outside the mark is written as a character reference: it shows as the
- * same character, and its `&` or `;` is punctuation, beside which the mark counts.
+ * (bold `/a` right after `abc`), a separator goes outside the mark: its `&` or `;` is punctuation,
+ * beside which the mark counts, and the words around it stay as written, so a search finds them.
  */
 export function settleMarks(markdown: string): string {
     if (!markdown.includes(OPENS)) {
@@ -181,34 +180,18 @@ export function settleMarks(markdown: string): string {
         }
     }
 
-    const references = new Map<number, string>();
-    const isWord = (character: string) => !WHITESPACE.test(character) && !PUNCTUATION.test(character);
-    // A reference is punctuation to the marks on both its sides, so one can call for another.
-    for (let count = -1; count !== references.size; ) {
-        count = references.size;
-        for (const { start, end, opens, closes } of runs) {
-            const before = characterBefore(text, start);
-            const after = characterAfter(text, end);
-            const { canOpen, canClose } = flanking(
-                text[start] as DelimiterChar,
-                end - start,
-                references.has(start - before.length) ? ';' : before,
-                references.has(end) ? '&' : after,
-            );
-            if (opens && !canOpen && isWord(before)) {
-                references.set(start - before.length, before);
-            }
-            if (closes && !canClose && isWord(after)) {
-                references.set(end, after);
-            }
-        }
-    }
-
     let settled = '';
     let from = 0;
-    for (const [at, character] of [...references].sort(([a], [b]) => a - b)) {
-        settled += text.slice(from, at) + characterReference(character);
-        from = at + character.length;
+    const isWord = (character: string) => !WHITESPACE.test(character) && !PUNCTUATION.test(character);
+    for (const { start, end, opens, closes } of runs) {
+        const before = characterBefore(text, start);
+        const after = characterAfter(text, end);
+        const { canOpen, canClose } = flanking(text[start] as DelimiterChar, end - start, before, after);
+        const separateBefore = opens && !canOpen && isWord(before);
+        const separateAfter = closes && !canClose && isWord(after);
+        settled += text.slice(from, start) + (separateBefore ? MARK_SEPARATOR : '');
+        settled += text.slice(start, end) + (separateAfter ? MARK_SEPARATOR : '');
+        from = end;
     }
 
     return settled + text.slice(from);

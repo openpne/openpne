@@ -191,6 +191,8 @@ final class MarkdownText
         $environment->addEventListener(DocumentParsedEvent::class, new MarkdownUrlLinker);
         $environment->addInlineParser(new UrlRangeTextParser, 100);
         $environment->addInlineParser(new CjkEmphasisParser, 50);
+        // Before league's EntityParser (70), which would keep the character.
+        $environment->addInlineParser(new MarkSeparatorParser, 90);
         $environment->addExtension(new StrikethroughExtension);
         $environment->addExtension(new TableExtension);
 

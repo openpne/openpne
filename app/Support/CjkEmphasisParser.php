@@ -12,7 +12,7 @@ use League\CommonMark\Parser\InlineParserContext;
 use League\CommonMark\Util\RegexHelper;
 
 /**
- * Lets `**` and `~~` count beside Japanese where CommonMark, which expects a space around a word, reads them as text: `これは**「重要」**です` (docs/internals/body-text.md, "Emphasis beside Japanese").
+ * Lets `**` count beside Japanese where CommonMark, which expects a space around a word, reads them as text: `これは**「重要」**です` (docs/internals/body-text.md, "Emphasis beside Japanese").
  * The editor reads the same marks, in resources/js/components/compose/emphasis-delimiters.ts.
  */
 final class CjkEmphasisParser implements InlineParserInterface
@@ -25,16 +25,15 @@ final class CjkEmphasisParser implements InlineParserInterface
 
     public function getMatchDefinition(): InlineParserMatch
     {
-        return InlineParserMatch::oneOf('*', '~');
+        return InlineParserMatch::string('*');
     }
 
     /** Leaves every run that CommonMark's own rule settles the same way to league. */
     public function parse(InlineParserContext $inlineContext): bool
     {
         $cursor = $inlineContext->getCursor();
-        $character = $inlineContext->getFullMatch();
         $length = 1;
-        while ($cursor->peek($length) === $character) {
+        while ($cursor->peek($length) === '*') {
             $length++;
         }
         if ($length < 2) {
@@ -62,10 +61,10 @@ final class CjkEmphasisParser implements InlineParserInterface
         }
 
         $cursor->advanceBy($length);
-        $node = new Text(str_repeat($character, $length), ['delim' => true]);
+        $node = new Text(str_repeat('*', $length), ['delim' => true]);
         $inlineContext->getContainer()->appendChild($node);
         $inlineContext->getDelimiterStack()->push(
-            new Delimiter($character, $length, $node, $canOpen || $opensHere, $canClose || $closesHere, $cursor->getPosition()),
+            new Delimiter('*', $length, $node, $canOpen || $opensHere, $canClose || $closesHere, $cursor->getPosition()),
         );
 
         return true;

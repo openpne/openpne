@@ -63,7 +63,7 @@ final class UrlRangeTextParser implements InlineParserInterface
         );
     }
 
-    /** The URL pattern from $at, ended before the first `*`, `` ` ``, `~~`, `[` or `]` and without GFM's trailing punctuation. */
+    /** The URL pattern from $at, ended before the first `*`, `` ` ``, `~~`, `[`, `]` or mark separator and without GFM's trailing punctuation. */
     private static function length(string $line, int $at): int
     {
         if (preg_match(self::regex(), $line, $match, 0, $at) !== 1) {
@@ -72,8 +72,8 @@ final class UrlRangeTextParser implements InlineParserInterface
 
         $url = $match[0];
         $url = substr($url, 0, strcspn($url, '*[]`'));
-        $twoTildes = strpos($url, '~~');
+        $url = preg_split('/~~|'.MarkSeparatorParser::SEPARATOR.'/', $url, 2)[0];
 
-        return strlen(rtrim($twoTildes === false ? $url : substr($url, 0, $twoTildes), '?!.,:*_~'));
+        return strlen(rtrim($url, '?!.,:*_~'));
     }
 }
