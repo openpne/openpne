@@ -200,6 +200,16 @@ class SearchInputLimitsTest extends TestCase
         $refused ? $response->assertRedirect('/diary/search') : $response->assertOk();
     }
 
+    public function test_a_member_search_counts_the_name_and_the_profile_texts_together(): void
+    {
+        [$first, $second] = Profile::factory()->count(2)->create(['form_type' => 'input'])->modelKeys();
+
+        $this->actingAs(Member::factory()->create())
+            ->get('/member/search?'.http_build_query(['name' => str_repeat('w', 12), 'profile' => [$first => str_repeat('w', 12), $second => str_repeat('w', 12)]]))
+            ->assertRedirect('/member/search')
+            ->assertSessionHas('error', 'Search with fewer repeated characters.');
+    }
+
     /** What an engine's search takes for one character counts as one. */
     public function test_repetition_is_counted_as_the_engine_compares(): void
     {

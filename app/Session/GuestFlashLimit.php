@@ -9,7 +9,7 @@ use Illuminate\Support\ViewErrorBag;
 final class GuestFlashLimit
 {
     /** Of the old input as a whole, as the session's JSON writes it. */
-    public const MAX_BYTES = 32768;
+    public const MAX_BYTES = 65536;
 
     private const MAX_BAG_NAME_BYTES = 100;
 
@@ -17,7 +17,8 @@ final class GuestFlashLimit
     {
         $input = $session->get('_old_input');
         if (is_array($input) && self::bytes($input) > self::MAX_BYTES) {
-            $session->put('_old_input', self::fitting($input));
+            $left = self::MAX_BYTES;
+            $session->put('_old_input', self::fitting($input, $left));
         }
 
         $errors = $session->get('errors');
@@ -34,24 +35,25 @@ final class GuestFlashLimit
     }
 
     /**
-     * Whole fields only, in the form's order: a cut value would come back as if the visitor had typed it.
+     * Whole values only, in the form's order: a cut one would come back as if the visitor had typed it.
+     * A nested field is weighed value by value, so that one long answer does not take the others with it.
      *
      * @param  array<array-key, mixed>  $input
      * @return array<array-key, mixed>
      */
-    private static function fitting(array $input): array
+    private static function fitting(array $input, int &$left): array
     {
-        $left = self::MAX_BYTES;
-
-        return array_filter($input, function (mixed $value, int|string $name) use (&$left): bool {
-            $bytes = self::bytes([$name => $value]);
+        $kept = [];
+        foreach ($input as $name => $value) {
+            $bytes = self::bytes([$name => is_array($value) ? [] : $value]);
             if ($bytes > $left) {
-                return false;
+                continue;
             }
             $left -= $bytes;
+            $kept[$name] = is_array($value) ? self::fitting($value, $left) : $value;
+        }
 
-            return true;
-        }, ARRAY_FILTER_USE_BOTH);
+        return $kept;
     }
 
     /** @param  array<array-key, mixed>  $input */

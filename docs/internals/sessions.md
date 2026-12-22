@@ -89,8 +89,9 @@ are is in [security.md](security.md#session-lifetime).
 
 A form that fails validation flashes its input into the session, and a visitor without a session gets
 a row per request. [`GuestFlashLimit`](../../app/Session/GuestFlashLimit.php), run as a guest's
-session is saved, keeps 32 KB of old input, leaving out a field that does not fit, and drops an error
-bag with a name no form of the app uses. A signed-in member's input is kept whole, since a long diary
+session is saved, keeps 64 KB of old input as the session's JSON writes it (about 10,000 Japanese
+characters), leaving out a value that does not fit, and drops an error bag whose name is over 100
+bytes. A signed-in member's input is kept whole, since a long diary
 entry has to come back.
 
 ## Revocation

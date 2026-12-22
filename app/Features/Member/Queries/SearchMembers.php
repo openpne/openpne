@@ -74,7 +74,8 @@ class SearchMembers
         $query = Member::query()->with('avatar.file');
 
         $name = trim($name);
-        SearchInput::ensureTerm($name);
+        SearchInput::ensureLength($name);
+        SearchInput::ensureVaried([$name, ...$this->profileTerms($profileFilters)]);
         if ($name !== '') {
             SearchCollation::whereContains($query, 'name', $name);
         }
@@ -101,6 +102,25 @@ class SearchMembers
         return $query->orderByDesc('created_at')->orderByDesc('id')->paginate($perPage)->withQueryString();
     }
 
+    /**
+     * @param  array<int|string, mixed>  $profileFilters
+     * @return list<string>
+     */
+    private function profileTerms(array $profileFilters): array
+    {
+        $terms = [];
+        foreach ($this->searchableProfiles() as $profile) {
+            $value = $profileFilters[$profile->getKey()] ?? null;
+            if (is_string($value) && in_array($profile->form_type, ['input', 'textarea'], true)) {
+                $text = trim($value);
+                SearchInput::ensureLength($text);
+                $terms[] = $text;
+            }
+        }
+
+        return $terms;
+    }
+
     private function applyFilter(Builder $query, Member $viewer, Profile $profile, mixed $value, mixed $range): void
     {
         $match = $this->matchFor($profile, $value, $range);
@@ -124,7 +144,7 @@ class SearchMembers
             case 'input':
             case 'textarea':
                 $text = is_string($value) ? trim($value) : '';
-                SearchInput::ensureTerm($text);
+                SearchInput::ensureLength($text);
 
                 return $text === '' ? null : fn ($q) => SearchCollation::whereContains($q, 'member_profiles.value', $text);
 

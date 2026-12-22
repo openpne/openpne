@@ -34,6 +34,22 @@ class GuestFlashLimitTest extends TestCase
         $this->assertStoredBelow(10_000);
     }
 
+    public function test_a_long_answer_does_not_take_the_other_answers_with_it(): void
+    {
+        $this->post('/__form', ['email' => 'x', 'profile' => [3 => '読書', 5 => str_repeat('あ', 21_000), 8 => '東京']])
+            ->assertSessionHasErrors('email');
+
+        $this->assertSame([3 => '読書', 8 => '東京'], session()->getOldInput('profile'));
+    }
+
+    public function test_many_nested_fields_are_bounded_too(): void
+    {
+        $this->post('/__form', ['email' => 'x', 'f' => array_fill(0, 200, array_fill(0, 200, 'abc'))])
+            ->assertSessionHasErrors('email');
+
+        $this->assertStoredBelow(2 * GuestFlashLimit::MAX_BYTES);
+    }
+
     public function test_many_small_fields_are_bounded_together(): void
     {
         $this->post('/__form', ['email' => 'x', 'f' => 'y'] + array_fill_keys(array_map(fn (int $i): string => "f{$i}", range(1, 900)), str_repeat('b', 1000)))
