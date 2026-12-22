@@ -7,6 +7,7 @@ namespace Tests\Feature\Reactions;
 use App\Features\Diary\DiaryReactionSurface;
 use App\Features\Group\BoardReactionSurface;
 use App\Features\GroupTalk\TalkReactionSurface;
+use App\Features\Notifications\ReactionRowActors;
 use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Events\ReactionAdded;
@@ -408,6 +409,31 @@ class ReactionNotificationTest extends TestCase
         self::block($reactor, $author);
 
         $this->assertFeedRow($author, fn () => __('Someone reacted to :object.', ['object' => __('your %diary%')]), null);
+    }
+
+    public function test_an_ai_account_of_a_blocked_member_is_neither_named_nor_counted(): void
+    {
+        $author = Member::factory()->create();
+        $diary = $this->diary($author);
+        $blocked = Member::factory()->create();
+        $this->react(Member::factory()->create(['name' => 'Other']), $diary);
+        $this->react(Member::factory()->aiAccount($blocked)->create(), $diary);
+        self::block($author, $blocked);
+
+        $this->assertFeedRow($author, fn () => __(':name reacted to :object.', ['name' => 'Other', 'object' => __('your %diary%')]), 'Other');
+    }
+
+    public function test_an_ai_account_does_not_see_a_reactor_who_blocks_its_owner(): void
+    {
+        $owner = Member::factory()->create();
+        $aiAccount = Member::factory()->aiAccount($owner)->create();
+        $diary = $this->diary($aiAccount);
+        $reactor = Member::factory()->create();
+        $this->react($reactor, $diary);
+        self::block($reactor, $owner);
+
+        $row = $this->onlyRow($aiAccount);
+        $this->assertTrue(ReactionRowActors::resolve(collect([$row]))[$row->getKey()]['hidden']);
     }
 
     public function test_an_author_who_lost_access_sees_only_the_stored_reactor(): void

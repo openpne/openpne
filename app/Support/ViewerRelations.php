@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Features\Block\BlockLookup;
 use App\Features\Group\GroupRole;
 use App\Models\Group;
 use App\Models\Member;
@@ -99,7 +100,7 @@ final class ViewerRelations
         }
 
         $blocking = DB::table('member_blocks')
-            ->where('blocked_id', $viewer->getKey())
+            ->whereIn('blocked_id', BlockLookup::idsBlockedAs($viewer))
             ->whereIntegerInRaw('blocker_id', $ids)
             ->pluck('blocker_id');
 
@@ -113,7 +114,7 @@ final class ViewerRelations
     public function warmEveryBlockOf(Member $viewer): void
     {
         $this->blockers[$viewer->getKey()] ??= $this->set(
-            DB::table('member_blocks')->where('blocked_id', $viewer->getKey())->pluck('blocker_id'),
+            DB::table('member_blocks')->whereIn('blocked_id', BlockLookup::idsBlockedAs($viewer))->pluck('blocker_id'),
         );
     }
 

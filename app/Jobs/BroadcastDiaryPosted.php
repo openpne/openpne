@@ -53,7 +53,7 @@ class BroadcastDiaryPosted implements ShouldQueue
         $author = $diary->member;
         $friendIds = NotificationKind::DiaryNewPostOnlyFriends->isAvailable() ? $recipients->friendIds($author)->flip() : collect();
 
-        $audience->select('id', 'email', 'locale')
+        $audience->select('id', 'email', 'locale', 'owner_member_id')
             ->chunkById(self::CHUNK, function (EloquentCollection $members) use ($diary, $author, $friendIds): void {
                 $optedOut = $this->optedOut($members->pluck('id'));
 

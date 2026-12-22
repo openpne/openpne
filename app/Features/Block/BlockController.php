@@ -42,7 +42,7 @@ class BlockController extends Controller
         $viewer = $this->viewer();
         $target = Member::findOrFail((int) $request->query('id'));
 
-        if ($viewer->is($target) || BlockLookup::ownerBlocksViewer($viewer, $target)) {
+        if ($viewer->is($target) || BlockLookup::blockListNames($viewer, $target)) {
             abort(404);
         }
 
@@ -69,7 +69,7 @@ class BlockController extends Controller
 
     public function showRemove(Request $request, Member $member): View|InertiaResponse
     {
-        if (! BlockLookup::ownerBlocksViewer($this->viewer(), $member)) {
+        if (! BlockLookup::blockListNames($this->viewer(), $member)) {
             abort(404);
         }
 

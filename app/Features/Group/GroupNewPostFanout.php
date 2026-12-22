@@ -23,7 +23,7 @@ class GroupNewPostFanout
     public function run(Builder $audience, NotificationKind $kind, bool $mailTemplateEnabled, callable $makeNotification): void
     {
         $audience
-            ->select('id', 'email', 'locale')
+            ->select('id', 'email', 'locale', 'owner_member_id')
             ->chunkById(self::CHUNK, function (EloquentCollection $members) use ($kind, $mailTemplateEnabled, $makeNotification): void {
                 $optedOut = $this->optedOut($kind, $members->pluck('id'));
 

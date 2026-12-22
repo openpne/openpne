@@ -35,6 +35,12 @@ class BlockMember
             }
 
             $this->severFriendGraph($blocker, $target);
+
+            // The block reaches the target's AI accounts too (BlockLookup), so they are severed as well.
+            foreach ($target->aiAccounts()->orderBy('id')->get() as $aiAccount) {
+                FriendRequestLock::acquire($blocker, $aiAccount);
+                $this->severFriendGraph($blocker, $aiAccount);
+            }
         });
 
         ViewerRelations::flush();

@@ -20,6 +20,8 @@ class MemberFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
+            // Present though null, as on a member read from the table: BlockLookup asks for a missing one.
+            'owner_member_id' => null,
         ];
     }
 
