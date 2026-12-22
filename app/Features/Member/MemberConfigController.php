@@ -6,7 +6,6 @@ use App\Auth\Reauth\ReauthGrantRefused;
 use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthMethods;
 use App\Auth\Reauth\ReauthPurpose;
-use App\Auth\SessionRevocation;
 use App\Features\AiAccount\AiAccountSettings;
 use App\Features\AiAccount\Serializers\AiAccountSerializer;
 use App\Features\Diary\DiaryVisibility;
@@ -340,8 +339,6 @@ class MemberConfigController extends Controller
         // After the claim, so the logout's revocation of unused grants cannot refuse it.
         Auth::guard('member')->logout();
         $withdraw->purge($member);
-        // `sessions.user_id` carries no FK to members, so the delete leaves its session rows behind.
-        SessionRevocation::purgeMemberSessions((int) $member->getKey());
 
         return $this->signedOutTo($request, __('Your account has been deleted.'));
     }

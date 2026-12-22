@@ -8,6 +8,7 @@ use App\Auth\Reauth\ReauthProof;
 use App\Auth\Reauth\ReauthTargetGone;
 use App\Auth\Reauth\VerifiesReauthProof;
 use App\Auth\SessionCredential;
+use App\Features\AiAccount\MemberTokens;
 use App\Features\Member\Actions\AdministratorRoleHeld;
 use App\Features\Member\Actions\SyncsCallerInstance;
 use App\Features\Member\Actions\WithdrawMember;
@@ -53,6 +54,7 @@ class DeleteAiAccount
             $this->verifyReauthProof($lockedOwner, $proof, $keep);
 
             $locked->forceFill(['withdrawal_started_at' => now()])->save();
+            MemberTokens::deleteAll($locked);
 
             return [$lockedOwner, $locked];
         });
