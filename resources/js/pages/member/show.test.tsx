@@ -84,5 +84,7 @@ test('a member is offered the friend request and the message', () => {
 test('an AI account names its owner and links to them', () => {
     open(viewer, { isAi: true, aiOwner: { id: 4, name: 'Olive' } });
 
-    expect(screen.getByRole('link', { name: 'Olive' }).getAttribute('href')).toBe('/member/4');
+    const link = screen.getByRole('link', { name: 'Olive' });
+    expect(link.getAttribute('href')).toBe('/member/4');
+    expect(link.parentElement?.textContent).toBe('Owner: Olive');
 });

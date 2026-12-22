@@ -98,7 +98,7 @@ export default function AiAccountIndex() {
                         <Field
                             label={t('Name')}
                             htmlFor="ai_name"
-                            help={t('It appears on this site as a member marked AI, and its profile names you as the owner. It cannot sign in — you speak for it.')}
+                            help={t('It appears on this site as a member marked AI, and its profile will name you as the owner. It cannot sign in — you speak for it.')}
                             error={form.errors.name}
                         >
                             <Input

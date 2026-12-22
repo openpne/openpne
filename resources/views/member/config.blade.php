@@ -252,7 +252,7 @@
                                 </td>
                             </tr>
                         </table>
-                        <p>{{ __('It appears on this site as a member marked AI, and its profile names you as the owner. It cannot sign in — you speak for it.') }}</p>
+                        <p>{{ __('It appears on this site as a member marked AI, and its profile will name you as the owner. It cannot sign in — you speak for it.') }}</p>
                         <div class="operation">
                             <ul class="moreInfo button">
                                 <li><input type="submit" class="input_submit" value="{{ __('Create') }}"></li>

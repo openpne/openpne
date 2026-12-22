@@ -21,14 +21,14 @@ return new class extends Migration
     public function up(): void
     {
         DB::transaction(function (): void {
-            $owners = DB::table('members')->whereNotNull('owner_member_id')->distinct()->orderBy('owner_member_id')->pluck('owner_member_id');
+            $owners = DB::table('members')->whereNotNull('owner_member_id')->distinct()->pluck('owner_member_id');
 
             if ($owners->isEmpty() || DB::table('sns_settings')->where('key', self::KEY)->exists()) {
                 return;
             }
 
             $now = now();
-            $from = now()->addDays(self::FULL_DAYS_AHEAD + 1)->startOfDay()->utc()->toIso8601ZuluString();
+            $from = now()->addDays(self::FULL_DAYS_AHEAD + 1)->startOfDay()->toIso8601ZuluString();
             DB::table('sns_settings')->insert(['key' => self::KEY, 'value' => $from]);
 
             // Eight columns a row; SQLite before 3.32 binds at most 999 values in one statement.

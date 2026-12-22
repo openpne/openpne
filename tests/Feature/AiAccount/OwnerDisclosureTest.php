@@ -15,8 +15,10 @@ use App\Models\Member;
 use App\Services\GadgetService;
 use App\Support\SnsSettingKey;
 use App\Support\Visibility;
+use Database\Seeders\GadgetSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -65,9 +67,13 @@ class OwnerDisclosureTest extends TestCase
     public function test_classic_names_the_owner_in_the_profile_box_and_on_the_page_without_gadgets(): void
     {
         config(['openpne.surface_mode' => 'classic_default']);
+        $this->seed(GadgetSeeder::class);
+        app(GadgetService::class)->clearCache();
         $link = '<a href="'.route('member.profile.show', $this->owner).'">Olive &lt;Owner&gt;</a>';
 
-        $this->actingAs($this->viewer)->get("/member/{$this->aiAccount->getKey()}")->assertOk()->assertSee($link, false);
+        $this->actingAs($this->viewer)->get("/member/{$this->aiAccount->getKey()}")->assertOk()
+            ->assertDontSee('id="member_profile"', false)
+            ->assertSeeInOrder(['Nickname', 'Helper', '<th>Owner</th>', $link], false);
         $this->actingAs($this->viewer)->get("/member/{$this->owner->getKey()}")->assertOk()->assertDontSee('<th>Owner</th>', false);
 
         Gadget::query()->delete();
@@ -115,7 +121,10 @@ class OwnerDisclosureTest extends TestCase
 
         $this->assertModernOwner(null, null);
         config(['openpne.surface_mode' => 'classic_default']);
-        $this->get("/member/{$this->aiAccount->getKey()}")->assertOk()->assertDontSee('Olive');
+        $this->get("/member/{$this->aiAccount->getKey()}")->assertOk()->assertSee('id="member_profile"', false)->assertDontSee('Olive');
+        $this->seed(GadgetSeeder::class);
+        app(GadgetService::class)->clearCache();
+        $this->get("/member/{$this->aiAccount->getKey()}")->assertOk()->assertDontSee('id="member_profile"', false)->assertDontSee('Olive');
         config(['openpne.surface_mode' => 'modern_default']);
 
         $this->owner->forceFill(['profile_visibility' => Visibility::Open])->save();
@@ -150,5 +159,19 @@ class OwnerDisclosureTest extends TestCase
             ->assertOk()
             ->assertSee('id="member_config_ai"', false)
             ->assertSee('From January 8, 2027, your name is shown');
+
+        $this->travelTo('2027-01-08 00:00:00');
+        $this->get('/member/config?category=ai')->assertOk()->assertDontSee('your name is shown');
+    }
+
+    public function test_the_list_address_keeps_a_flash_for_classic_and_answers_an_inertia_visit_itself(): void
+    {
+        config(['openpne.surface_mode' => 'classic_default']);
+
+        $this->followingRedirects()->actingAs($this->owner)->withSession(['status' => 'Kept message', '_flash' => ['old' => [], 'new' => ['status']]])
+            ->get('/member/config/ai')->assertOk()->assertSee('Kept message');
+
+        $this->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) Inertia::getVersion()])
+            ->get('/member/config/ai')->assertOk()->assertJsonPath('component', 'member/config/ai/index');
     }
 }

@@ -75,6 +75,8 @@ class AiAccountController extends Controller
     public function index(Request $request, ConsumeNotificationRows $feedRows): InertiaResponse|RedirectResponse
     {
         if (SurfaceResolver::resolve($request, 'member') === SurfaceResolver::CLASSIC) {
+            $request->session()->reflash();
+
             return $this->listRedirect($request);
         }
 

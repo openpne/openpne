@@ -55,6 +55,35 @@ class AnnounceThatAiAccountOwnersAreShownTest extends TestCase
         $this->assertSame(0, DB::table('notifications')->count());
     }
 
+    public function test_every_owner_is_told_on_a_site_with_more_than_one_insert_holds(): void
+    {
+        foreach (Member::factory()->count(101)->create() as $owner) {
+            Member::factory()->aiAccount($owner)->create();
+        }
+
+        $this->migration()->up();
+
+        $this->assertSame(101, DB::table('notifications')->distinct()->count('notifiable_id'));
+    }
+
+    public function test_the_day_is_the_sites_own(): void
+    {
+        $zone = date_default_timezone_get();
+        date_default_timezone_set('Asia/Tokyo');
+        try {
+            $this->travelTo('2026-12-24 15:30:00');
+            $owner = Member::factory()->create();
+            Member::factory()->aiAccount($owner)->create();
+
+            $this->migration()->up();
+
+            $this->assertSame('2027-01-07T15:00:00Z', DB::table('sns_settings')->where('key', OwnerDisclosure::SHOWN_FROM_KEY)->value('value'));
+            $this->assertSame('2027-01-08 00:00:00', OwnerDisclosure::pendingFrom()?->toDateTimeString());
+        } finally {
+            date_default_timezone_set($zone);
+        }
+    }
+
     /** @return array<string, array{string, string}> */
     public static function surfaces(): array
     {
@@ -82,6 +111,9 @@ class AnnounceThatAiAccountOwnersAreShownTest extends TestCase
                 ->where('feed.data.0.label', $sentence)
                 ->where('feed.data.0.contentKind', 'member')
                 ->where('feed.data.0.actor.id', $owner->getKey()));
+        $this->assertNull($row->refresh()->read_at);
+
+        $this->get('/member/config?category=email')->assertOk();
         $this->assertNull($row->refresh()->read_at);
 
         $this->get($list)->assertOk();
