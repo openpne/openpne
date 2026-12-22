@@ -108,7 +108,7 @@ since linking the part before the edge would point at an address the member did 
 While league parses, [`UrlRangeTextParser`](../../app/Support/UrlRangeTextParser.php) reads `_`
 and `~` inside a URL's range as text, so a hand-written `https://x.com/_name_` cannot pair with a mark
 before or after it. A range starts at `http://`, `https://` or `ftp://` in any case, and
-is league's URL pattern ended before the first `*`, `` ` ``, `~~`, `[` or `]`, so the editor's own
+is the server's URL pattern ended before the first `*`, `` ` ``, `~~`, `[` or `]`, so the editor's own
 emphasis beside a URL, a code span and a link in a query still parse. `*` is not part of the range: a
 URL's lone `*` may pair with a later one, and a URL holding a `*` pair (`https://e.com/a*b*c`) shows
 as text; `<https://…>` or escaping links it.
@@ -121,14 +121,15 @@ shapes.
 
 Only a URL with a scheme links, in a Markdown, plain or OpenPNE 3 body: a bare `www.` host and a mail
 address stay text, as nobody chose to link them and the rules for where they start kept linking text
-that was not one. The URL pattern is league's `UrlAutolinkParser`, applied to that
-text. Where a URL may start is `BodyText`'s rule for a plain body: not straight after an ASCII
+that was not one. The URL pattern and the trailing rules are the ones league's `UrlAutolinkParser` had
+in 2.10.12, held in `MarkdownUrlLinker` so that a league release does not move the links in saved
+bodies. Where a URL may start is `BodyText`'s rule for a plain body: not straight after an ASCII
 letter, digit or `_` in the same text node, so a URL right after Japanese (`こちらhttps://…`) or after
 markup, which ends a text node (`` `x`https://… ``, `[a](b)https://…`, `**a**https://…`,
 `_https://…_`), links. Japanese prose runs straight
-on from a URL with no space, and league's pattern takes any letter into the path, so
+on from a URL with no space, and the pattern takes any letter into the path, so
 `https://youtu.be/abcです` would link a page that does not exist: a URL ends before its first non-ASCII
-character, as `BodyText` does, then league's trailing rules apply once more. When the run of URL
+character, as `BodyText` does, then the trailing rules apply once more. When the run of URL
 characters ends at that character after a `/`, `?` or `#`, the pattern reads only up to it and the text
 after the cut is read for URLs again; otherwise the URL is read whole, and a URL whose prefix lies
 inside what it read is not linked (`https://日本.jp/aとhttps://b.com` links nothing).

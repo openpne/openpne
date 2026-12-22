@@ -39,7 +39,7 @@ function isHttpUrl(url: string): boolean {
     return /^https?:\/\//i.test(url);
 }
 
-/** League's UrlAutolinkParser::REGEX without backtracking into its possessive groups, its IPv6 host shortened and its path, query and fragment stopped where a range ends, as the server's UrlRangeTextParser::regex(). */
+/** The server's MarkdownUrlLinker::URL without backtracking into its possessive groups, its IPv6 host shortened and its path, query and fragment stopped where a range ends, as the server's UrlRangeTextParser::regex(). */
 const URL_PATTERN = new RegExp(
     '^(?:(?:https?|ftp)://(?:(?:(?:[_.\\p{L}\\p{N}-]|%[0-9A-Fa-f]{2})+:)?(?:[_.\\p{L}\\p{N}-]|%[0-9A-Fa-f]{2})+@)?|www\\.)' +
         '(?:(?:(?=((?:xn--[a-z0-9-]+\\.)*))\\1xn--[a-z0-9-]+|(?:[\\p{L}\\p{N}\\p{S}\\p{M}_-]+\\.){1,127}[\\p{L}\\p{N}\\p{M}]+|[a-z0-9_-]+)\\.?' +
@@ -51,7 +51,7 @@ const URL_PATTERN = new RegExp(
     'iu',
 );
 
-/** The prefixes a URL range starts at, in any case as league's. */
+/** The prefixes a URL range starts at, in any case. */
 const URL_START = /^(?:https?|ftp):\/\//i;
 
 /** Whether a URL range may start at `src` after the character `before` (none at the start of text), as on the server. */

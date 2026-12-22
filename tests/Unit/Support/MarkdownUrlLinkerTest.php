@@ -5,13 +5,6 @@ namespace Tests\Unit\Support;
 use App\Support\MarkdownText;
 use App\Support\MarkdownUrlLinker;
 use App\Support\UrlRangeTextParser;
-use League\CommonMark\Environment\Environment;
-use League\CommonMark\Event\DocumentParsedEvent;
-use League\CommonMark\Extension\Autolink\AutolinkExtension;
-use League\CommonMark\Extension\Autolink\UrlAutolinkParser;
-use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
-use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
-use League\CommonMark\MarkdownConverter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -186,12 +179,6 @@ class MarkdownUrlLinkerTest extends TestCase
         $this->assertSame('see Http://e.com/_x_ and HTTPS://e.com/_y_ z', trim(strip_tags(preg_replace('~<span class="sr-only"[^>]*></span>~', '', MarkdownText::render($body)->toHtml()))));
     }
 
-    /** The linker reads this private constant of league's final class by reflection. */
-    public function test_reads_the_rules_league_keeps_private(): void
-    {
-        $this->assertStringContainsString('(?:%s)://', (string) (new \ReflectionClassConstant(UrlAutolinkParser::class, 'REGEX'))->getValue());
-    }
-
     public function test_a_range_reads_a_url_only_up_to_where_the_range_ends(): void
     {
         $regex = (new \ReflectionMethod(UrlRangeTextParser::class, 'regex'))->invoke(null);
@@ -213,7 +200,7 @@ class MarkdownUrlLinkerTest extends TestCase
         $this->assertSame(preg_replace('/~ixuA$/', '~ixA', MarkdownUrlLinker::urlRegex()), $ascii);
     }
 
-    public function test_reads_again_after_the_ascii_characters_league_takes_into_a_path_query_or_fragment(): void
+    public function test_reads_again_after_the_ascii_characters_the_pattern_takes_into_a_path_query_or_fragment(): void
     {
         $set = (string) (new \ReflectionClassConstant(MarkdownUrlLinker::class, 'URL_ASCII'))->getValue();
         foreach (range(0x21, 0x7E) as $code) {
@@ -242,40 +229,39 @@ class MarkdownUrlLinkerTest extends TestCase
         $this->assertSame(['https://e.com/?a[0]=1'], MarkdownText::urls('https://e.com/?a[0]=1'));
     }
 
-    /**
-     * The copied trailing rules and the Link shape the wrapper reads: league's own result for an ASCII
-     * URL before a space must equal the wrapper's for the same URL before Japanese.
-     */
-    #[DataProvider('asciiUrls')]
-    public function test_ends_a_cut_url_as_league_ends_one_before_a_space(string $url): void
+    #[DataProvider('trailingCharacters')]
+    public function test_leaves_trailing_punctuation_out_of_a_url(string $url, string $linked): void
     {
-        $league = new Environment([]);
-        $league->addExtension(new CommonMarkCoreExtension);
-        $league->addExtension(new StrikethroughExtension);
-        $league->addExtension(new AutolinkExtension);
-
-        $wrapped = new Environment([]);
-        $wrapped->addExtension(new CommonMarkCoreExtension);
-        $wrapped->addExtension(new StrikethroughExtension);
-        $wrapped->addEventListener(DocumentParsedEvent::class, new MarkdownUrlLinker);
-
-        $expected = trim((new MarkdownConverter($league))->convert($url.' ')->getContent());
-        $actual = trim((new MarkdownConverter($wrapped))->convert($url.'です')->getContent());
-
-        $this->assertStringContainsString('<a ', $expected);
-        $this->assertSame($expected, str_replace('です', '', $actual));
+        foreach ([$url, $url.' x', $url.'です'] as $body) {
+            $this->assertSame([$linked], MarkdownText::urls($body), $body);
+        }
     }
 
     /**
-     * @return array<string, array{string}>
+     * @return array<string, array{string, string}>
      */
-    public static function asciiUrls(): array
+    public static function trailingCharacters(): array
     {
-        $urls = ['https://e.com/a', 'https://e.com', 'https://e.com/a.', 'https://e.com/a?!.,:*_~', 'https://e.com/a)',
-            'https://e.com/(a)', 'https://e.com/a))', 'https://e.com/(a))',
-            'https://e.com/a);', 'https://e.com/a&b;)', 'https://e.com/a*', 'https://e.com/a_', 'https://e.com/a~',
-            'https://e.com/?q=1', 'https://e.com/#f', 'https://u:p@e.com/a', 'https://e.com:8080/a.'];
+        $linked = [
+            'https://e.com/a' => 'https://e.com/a',
+            'https://e.com' => 'https://e.com',
+            'https://e.com/a.' => 'https://e.com/a',
+            'https://e.com/a?!.,:' => 'https://e.com/a',
+            'https://e.com/a)' => 'https://e.com/a',
+            'https://e.com/(a)' => 'https://e.com/(a)',
+            'https://e.com/a))' => 'https://e.com/a',
+            'https://e.com/(a))' => 'https://e.com/(a)',
+            'https://e.com/a);' => 'https://e.com/a);',
+            'https://e.com/a&b;)' => 'https://e.com/a&b;',
+            'https://e.com/a*' => 'https://e.com/a',
+            'https://e.com/a_' => 'https://e.com/a',
+            'https://e.com/a~' => 'https://e.com/a',
+            'https://e.com/?q=1' => 'https://e.com/?q=1',
+            'https://e.com/#f' => 'https://e.com/#f',
+            'https://u:p@e.com/a' => 'https://u:p@e.com/a',
+            'https://e.com:8080/a.' => 'https://e.com:8080/a',
+        ];
 
-        return array_combine($urls, array_map(fn (string $url) => [$url], $urls));
+        return array_combine(array_keys($linked), array_map(fn (string $url, string $to) => [$url, $to], array_keys($linked), $linked));
     }
 }
