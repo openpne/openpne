@@ -36,6 +36,7 @@ class BlockRoutesTest extends TestCase
             ->component('block/list')
             ->where('blocks.meta.total', 1)
             ->where('blocks.data.0.name', 'Mallory')
+            ->where('explainsAi', false)
         );
     }
 
@@ -66,7 +67,19 @@ class BlockRoutesTest extends TestCase
             ->component('block/add')
             ->where('target.id', $target->getKey())
             ->where('target.name', 'Trent')
+            ->where('explainsAi', false)
         );
+    }
+
+    public function test_modern_pages_explain_ai_accounts_where_one_exists(): void
+    {
+        $member = Member::factory()->create();
+        $aiAccount = Member::factory()->aiAccount()->create();
+
+        $this->actingAs($member)->get('/block/list')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('explainsAi', true));
+        $this->actingAs($member)->get('/block/add?id='.$aiAccount->getKey())
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('explainsAi', true)->where('target.isAi', true));
     }
 
     public function test_modern_add_show_returns_404_for_self(): void

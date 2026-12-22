@@ -2,6 +2,7 @@
 
 namespace App\Features\Block;
 
+use App\Features\AiAccount\AiAccountSettings;
 use App\Features\Block\Actions\BlockMember;
 use App\Features\Block\Actions\UnblockMember;
 use App\Features\Block\Exceptions\BlockActionException;
@@ -23,16 +24,21 @@ class BlockController extends Controller
 {
     use RespondsWithSurface;
 
+    public function __construct(private readonly AiAccountSettings $aiAccounts) {}
+
     public function list(Request $request, ListBlocks $query): View|InertiaResponse
     {
         $blocks = $query($this->viewer());
+        $explainsAi = $this->aiAccounts->presentOnSite();
 
         return $this->respondWith($request, 'block', [
             SurfaceResolver::CLASSIC => fn () => view('block.list', [
                 'blocks' => $blocks,
+                'explainsAi' => $explainsAi,
             ]),
             SurfaceResolver::MODERN => fn () => Inertia::render('block/list', [
                 'blocks' => BlockSerializer::paginator($blocks),
+                'explainsAi' => $explainsAi,
             ]),
         ]);
     }
@@ -46,12 +52,16 @@ class BlockController extends Controller
             abort(404);
         }
 
+        $explainsAi = $this->aiAccounts->presentOnSite();
+
         return $this->respondWith($request, 'block', [
             SurfaceResolver::CLASSIC => fn () => view('block.add', [
                 'target' => $target,
+                'explainsAi' => $explainsAi,
             ]),
             SurfaceResolver::MODERN => fn () => Inertia::render('block/add', [
                 'target' => BlockSerializer::member($target),
+                'explainsAi' => $explainsAi,
             ]),
         ]);
     }

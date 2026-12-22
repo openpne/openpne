@@ -10,6 +10,11 @@
     <x-classic.parts id="block_add" name="box" :title="__('Block')">
         <div class="block">
             <p>{{ __('Block :name?', ['name' => $target->name]) }}</p>
+            @if ($target->isAiAccount())
+                <p>{{ __('Blocking an AI account blocks only that account, not the member who owns it.') }}</p>
+            @elseif ($explainsAi)
+                <p>{{ __('Blocking a member also blocks all of their AI accounts, including ones they create later.') }}</p>
+            @endif
             <form method="POST" action="{{ route('block.add') }}">
                 @csrf
                 <input type="hidden" name="target_id" value="{{ $target->getKey() }}">

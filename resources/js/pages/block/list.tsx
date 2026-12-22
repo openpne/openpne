@@ -13,11 +13,12 @@ import type { PaginatedBlocks } from "./types";
 
 interface ListProps extends PageProps {
     blocks: PaginatedBlocks;
+    explainsAi: boolean;
 }
 
 export default function BlockList() {
     const t = useT();
-    const { blocks } = usePage<ListProps>().props;
+    const { blocks, explainsAi } = usePage<ListProps>().props;
     const [memberId, setMemberId] = useState("");
     const [adding, setAdding] = useState(false);
 
@@ -61,6 +62,12 @@ export default function BlockList() {
                             "The member ID is the number at the end of the member page URL.",
                         )}
                     </p>
+                    {explainsAi && (
+                        <div className="space-y-1 text-sm text-muted-foreground">
+                            <p>{t("Blocking a member also blocks all of their AI accounts, including ones they create later.")}</p>
+                            <p>{t("Blocking an AI account blocks only that account, not the member who owns it.")}</p>
+                        </div>
+                    )}
                 </Panel>
             </div>
 

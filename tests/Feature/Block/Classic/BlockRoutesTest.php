@@ -3,6 +3,7 @@
 namespace Tests\Feature\Block\Classic;
 
 use App\Models\Member;
+use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -76,6 +77,26 @@ class BlockRoutesTest extends TestCase
         ]);
 
         $this->actingAs($member)->get('/block/add?id='.$target->getKey())->assertNotFound();
+    }
+
+    public function test_the_pages_say_what_a_block_means_for_ai_accounts(): void
+    {
+        $viewer = Member::factory()->create();
+        $person = Member::factory()->create();
+        $covers = 'Blocking a member also blocks all of their AI accounts';
+        $stops = 'Blocking an AI account blocks only that account';
+        $this->actingAs($viewer);
+
+        // Nothing to explain where members can meet no AI account.
+        $this->setSnsSetting(SnsSettingKey::AiAccountsEnabled, false);
+        $this->get('/block/list')->assertOk()->assertDontSee($covers);
+        $this->get("/block/add?id={$person->getKey()}")->assertOk()->assertDontSee($covers);
+
+        // One that exists outlives the offer being switched off.
+        $aiAccount = Member::factory()->aiAccount($person)->create();
+        $this->get('/block/list')->assertSee($covers)->assertSee($stops);
+        $this->get("/block/add?id={$person->getKey()}")->assertSee($covers)->assertDontSee($stops);
+        $this->get("/block/add?id={$aiAccount->getKey()}")->assertSee($stops)->assertDontSee($covers);
     }
 
     public function test_submit_add_self_flashes_error(): void
