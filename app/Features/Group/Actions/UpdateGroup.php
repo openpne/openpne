@@ -12,6 +12,7 @@ use App\Models\Group;
 use App\Models\GroupCategory;
 use App\Models\Member;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 
 class UpdateGroup
 {
@@ -19,7 +20,7 @@ class UpdateGroup
 
     /**
      * A new image's bytes are rollback-safe; the replaced or removed File's bytes (irreversible on a backend
-     * outside the database) are purged only after commit.
+     * outside the database) are purged only once the outermost transaction commits.
      */
     public function __invoke(Member $actor, Group $group, GroupFormData $data, ?UploadedFile $image = null, bool $removeImage = false): void
     {
@@ -74,6 +75,6 @@ class UpdateGroup
             return null;
         });
 
-        $replaced?->delete();
+        DB::afterCommit(fn () => $replaced?->delete());
     }
 }

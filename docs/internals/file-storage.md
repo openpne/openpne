@@ -45,7 +45,7 @@ commit fails after a successful write outside the database and that
 delete does not run, the bytes are unreachable with no metadata row pointing at them and only waste
 space. A write that spans several files inside a wider transaction needs
 [`PostImages`](../../app/Files/PostImages.php), whose `compensating()` owns that transaction and
-cleans up every file it stored when it fails ([group-talk.md](group-talk.md)).
+cleans up every file it stored when it rolls back, alone or with one around it ([group-talk.md](group-talk.md)).
 
 ## Deleting a file
 

@@ -6,6 +6,7 @@ use App\Files\PostImages;
 use App\Models\Member;
 use App\Models\MemberImage;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The row lock serializes concurrent replaces, so a double submit cannot collide on the unique
@@ -18,12 +19,12 @@ class SetAvatar
 
     public function __invoke(Member $member, UploadedFile $upload): MemberImage
     {
-        // compensating() owns the transaction, so a failure after the store deletes the new bytes and canonical.
         [$image, $replaced] = $this->images->compensating(function (callable $store) use ($member, $upload): array {
-            $member->newQuery()->whereKey($member->getKey())->lockForUpdate()->first();
+            Member::whereKey($member->getKey())->lockForUpdate()->firstOrFail();
 
             $replaced = $member->avatar()->with('file')->first();
-            $member->avatar()->delete();
+            // By primary key: a delete that finds no row would gap-lock the unique index and deadlock two members' first uploads (MySQL).
+            $replaced?->delete();
 
             $file = $store($upload, 'member', (int) $member->getKey());
             $image = $member->avatar()->create(['file_id' => $file->getKey()]);
@@ -31,8 +32,8 @@ class SetAvatar
             return [$image, $replaced];
         });
 
-        // Bytes are irreversible on a backend outside the database; purge only now the new avatar is committed.
-        $replaced?->file?->delete();
+        // Bytes are irreversible on a backend outside the database; purge them only once the outermost transaction commits.
+        DB::afterCommit(fn () => $replaced?->file?->delete());
 
         return $image;
     }
