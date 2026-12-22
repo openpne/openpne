@@ -49,12 +49,27 @@ document covers the delivery model around it.
    reports the unread-row count (via `UnreadCounts`, alongside the layer-1 numbers) in the nav badge
    and the phone bottom bar's notifications tab, both from the shared `unread` prop.
 
-   Classic lists each row as a POST to the open route, which keeps target resolution — and its
-   access checks — on that request rather than on every listed row. Classic also reaches these rows
+   Classic lists each row as a POST to the open route, which keeps target resolution on that request
+   rather than on every listed row. Classic also reaches these rows
    from the header notification center, whose panel lists one capped window
    ([`NotificationCenterWindow`](../../app/Features/Notifications/NotificationCenterWindow.php))
    while its badges count every unread row, as the Modern bell does. See
    [classic-compatibility.md](classic-compatibility.md).
+
+### What a row quotes
+
+A row's sentence names the group it is about, and the feed shows an excerpt of the content under it.
+[`NotificationPreview`](../../app/Features/Notifications/NotificationPreview.php) reads both from the
+row's ids when the feed renders or the push is sent, never from the stored `data`, so an edit shows as
+it reads now. The excerpt passes the access check opening the row applies: once the content is deleted
+or the recipient may no longer read it, the row keeps its sentence and quotes nothing. The group's name
+needs no such check, because any member may open any group's page; the sentence falls back to one
+without a name when the group is gone, or when the row reaches it only through content that is.
+
+A page's rows are read together, and what they quote must cost the same number of queries however many
+there are. In a push the body is cut to the room the title leaves under the push library's size limit. The
+Classic header's panel takes the sentence alone, keeping the shape OpenPNE 3's had; the Classic feed,
+which has no OpenPNE 3 screen behind it, shows the excerpt as Modern does.
 
 ### Liveness
 
@@ -276,8 +291,7 @@ keeps a member-wide fan-out at one query per recipient.
 The payload ([`WebPushNudge`](../../app/Notifications/Push/WebPushNudge.php)) carries as its title
 the same sentence the feed row renders (`NotificationKindLabel`), as its body a preview of what the
 row is about ([`NotificationPreview`](../../app/Features/Notifications/NotificationPreview.php),
-resolved from the row's ids at send time under the access checks the feed applies when a row is
-opened, so content gone or hidden from the recipient by then leaves the sentence alone), a fixed tag so a new nudge collapses the previous one on the device, and the unread count
+the excerpt the feed shows, [What a row quotes](#what-a-row-quotes)), a fixed tag so a new nudge collapses the previous one on the device, and the unread count
 read at send time for the app badge. The site's name is not in the title: the device prints its own
 attribution line — the manifest name on an installed web app, the origin in a plain browser. It is
 built from scalars, not models: an actor who withdraws between the row and the send degrades to the
