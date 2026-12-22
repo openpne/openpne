@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use PDO;
 use Pdo\Mysql;
+use PDOException;
 
 /**
  * See docs/changing-database-engine.md, "Copying the database".
@@ -87,7 +88,8 @@ class CopyDatabaseCommand extends Command
 
                 return self::FAILURE;
             }
-            if ($server?->supported() === false) {
+            // A site may move off a server below the floor, as long as its own settings still open it.
+            if ($server?->supported() === false && ($name === $to || ! $this->opens($name))) {
                 $this->error("[{$name}] is {$server->name()}, and OpenPNE runs on {$server->minimum()} or later only.");
 
                 return self::FAILURE;
@@ -123,6 +125,17 @@ class CopyDatabaseCommand extends Command
         $this->copy($from, $to, $plans, $marks);
 
         return $this->verify($from, $to, array_keys($plans)) ? self::SUCCESS : self::FAILURE;
+    }
+
+    private function opens(string $connection): bool
+    {
+        try {
+            DB::connection($connection)->getPdo();
+        } catch (PDOException) {
+            return false;
+        }
+
+        return true;
     }
 
     private function overrideDatabase(string $connection, mixed $database): void
