@@ -116,9 +116,12 @@ Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
   it was requested at is the member's (`EmailChangeRequest::isLiveFor()`), so the revocation writes
   nothing for it: on InnoDB a delete there would lock gaps in the pending rows' unique index against
   other members' requests.
-- **Rechecked under the lock.** An action that mints a credential or keeps the current device runs
-  `SessionCredential::stillHolds()` on the member row it locked, before it changes anything, so such
-  an action from a request that passed the door before a revocation committed is refused.
+- **It ends the pushes too.** A push subscription carries the key of the sign-in it was registered
+  from (`push_subscriptions.login_key`, the key the device list uses), and a revocation deletes the member's subscriptions but the
+  kept login's ([notifications.md](notifications.md), "Web push").
+- **Rechecked under the lock.** An action that mints a credential, registers a device for push or keeps the
+  current device runs `SessionCredential::stillHolds()` on the member row it locked, before it changes
+  anything, so such an action from a request that passed the door before a revocation committed is refused.
 - **A half-finished sign-in carries it too.** The value read when the password was checked rides
   beside Fortify's `login.id` (`App\Auth\TwoFactorLoginRequest`) and in the passkey challenge's slot
   (`PasskeyChallenge`), and the challenge ends once it differs, so finishing the second step does not
@@ -128,6 +131,32 @@ Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
   ([images.md](images.md#the-fast-path)).
 - **Accepted:** a request from the kept device already in flight when the value is raised writes its
   session back with the old value as it ends, and that device signs out too.
+
+## The device list
+
+`/member/config/devices` (Classic: `?category=devices`) shows a member their own sign-ins and ends one
+of them, or all but the one in use. Neither asks for an identity check: ending a sign-in opens nothing.
+
+- **What is listed** is every `sessions` row naming the member that the guard would still accept
+  ([`MemberSessions`](../../app/Auth/MemberSessions.php)): same login, same generation, inside both
+  lifetimes. The payload is decoded for this, so nothing is stored for the list. The name comes from
+  the row's user agent ([`UserAgentLabel`](../../app/Support/UserAgentLabel.php)), which a client may
+  set to anything.
+- **A device is named by a digest of its login identifier**, never by the session id, which is the
+  cookie's secret. The digest outlives an id regeneration, so a list left open still names the same
+  device. A session signed in before logins carried an identifier is named by a digest of its id, which
+  nothing moves: the identity check has it sign in again first.
+- **Ending one** (`SessionRevocation::revokeLogin()`) ends the login as its own logout would
+  ([security.md](security.md), "Grants"), deletes its push subscriptions, then deletes its rows; the
+  generation stays, so no other device is touched. A request the device still has running updates its
+  row and never inserts it, so it brings nothing back. The next request opens an empty session, so a
+  form left open there is answered with a 419.
+- **Ending the others** raises the generation, keeping the current session.
+- **On a driver other than `database`** sessions cannot be found by member: the page says so and
+  offers only the second.
+- **Accepted:** a device passing an identity check as its login is ended may be moving to a new
+  session id, whose row is then inserted after the delete. That session shows in the list again, and
+  passes no identity check, since its login has ended.
 
 ## The previous URL
 

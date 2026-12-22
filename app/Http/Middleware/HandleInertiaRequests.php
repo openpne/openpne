@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Auth\MemberSessions;
 use App\Features\GroupTalk\Queries\NavTalkRooms;
 use App\Features\Home\UnreadCounts;
 use App\Files\ImageUploadPolicy;
@@ -93,7 +94,7 @@ class HandleInertiaRequests extends Middleware
             // Null for a guest or a site without a VAPID keypair; the UI hides push on null, so nothing
             // else re-derives availability.
             'push' => $user !== null && WebPushConfig::configured()
-                ? ['vapidPublicKey' => (string) config('webpush.vapid.public_key')]
+                ? ['vapidPublicKey' => (string) config('webpush.vapid.public_key'), 'login' => MemberSessions::currentKey($request->session())]
                 : null,
             // Modern brand mark: color + optional logo URL; a null url renders a color initial badge.
             'snsLogo' => [

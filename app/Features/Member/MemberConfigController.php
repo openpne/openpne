@@ -16,6 +16,7 @@ use App\Features\Member\Actions\RequestEmailChange;
 use App\Features\Member\Actions\WithdrawalStarted;
 use App\Features\Member\Actions\WithdrawMember;
 use App\Features\Member\Serializers\MemberConfigSerializer;
+use App\Features\Member\Serializers\MemberDeviceSerializer;
 use App\Features\Member\Serializers\MemberMfaSerializer;
 use App\Features\Member\Serializers\MemberPasskeySerializer;
 use App\Features\Member\Serializers\MemberRecoveryCodesSerializer;
@@ -162,6 +163,9 @@ class MemberConfigController extends Controller
                     'recoveryCodes' => $category === MemberConfigCategory::RecoveryCodes
                         ? MemberRecoveryCodesSerializer::state($viewer, $request->session())
                             + ['codes' => RecoveryCodesPage::revealedCodes($viewer, $request->session())]
+                        : null,
+                    'devices' => $category === MemberConfigCategory::Devices
+                        ? MemberDeviceSerializer::state($viewer, $request->session())['devices']
                         : null,
                     'notificationGroups' => $category === MemberConfigCategory::Notification
                         ? NotificationSettingsSerializer::form($viewer)['groups']

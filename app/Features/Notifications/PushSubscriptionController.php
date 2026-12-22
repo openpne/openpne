@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Notifications;
 
+use App\Features\Notifications\Actions\RegisterPushDevice;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Notifications\StorePushSubscriptionRequest;
-use App\Models\Member;
 use App\Notifications\Push\WebPushConfig;
 use App\Rules\PushEndpoint;
 use Illuminate\Http\Request;
@@ -16,27 +16,18 @@ use Minishlink\WebPush\ContentEncoding;
 /** The client is a fire-and-forget fetch, not an Inertia visit, so both return 204 with no body. */
 class PushSubscriptionController extends Controller
 {
-    /**
-     * A browser hands out a fresh endpoint whenever its subscription is recreated and the store is
-     * writable by anyone signed in, so an unbounded one would grow with every reinstall. Public
-     * because a push job's budget is the per-request timeout times this cap
-     * (docs/internals/outbound-http.md, "The push endpoint seam").
-     */
-    public const MAX_DEVICES = 10;
-
-    public function store(StorePushSubscriptionRequest $request): Response
+    public function store(StorePushSubscriptionRequest $request, RegisterPushDevice $register): Response
     {
         abort_unless(WebPushConfig::configured(), 404);
 
-        $viewer = $this->viewer();
-        $viewer->updatePushSubscription(
+        $register(
+            $this->viewer(),
+            $request->session(),
             (string) $request->validated('endpoint'),
             (string) $request->validated('keys.p256dh'),
             (string) $request->validated('keys.auth'),
             $request->validated('contentEncoding') ?? ContentEncoding::aes128gcm->value,
         );
-
-        $this->pruneToCap($viewer);
 
         return response()->noContent();
     }
@@ -54,17 +45,5 @@ class PushSubscriptionController extends Controller
         $this->viewer()->deletePushSubscription((string) $request->input('endpoint'));
 
         return response()->noContent();
-    }
-
-    /** Keep the newest MAX_DEVICES rows; id breaks the tie when a batch shares a timestamp. */
-    private function pruneToCap(Member $viewer): void
-    {
-        $keep = $viewer->pushSubscriptions()
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->limit(self::MAX_DEVICES)
-            ->pluck('id');
-
-        $viewer->pushSubscriptions()->whereNotIn('id', $keep)->delete();
     }
 }
