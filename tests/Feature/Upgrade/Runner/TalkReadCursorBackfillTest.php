@@ -77,7 +77,7 @@ class TalkReadCursorBackfillTest extends TestCase
 
         $this->assertDatabaseHas('group_members', ['group_id' => $group->id, 'talk_read_at' => now()->format('Y-m-d H:i:s'), 'talk_read_message_id' => 0]);
         GroupMessage::factory()->create(['group_id' => $group->id, 'member_id' => $author->id, 'created_at' => now()->addHour(), 'updated_at' => now()->addHour()]);
-        $this->assertSame(1, app(UnreadTalkCounts::class)($viewer)[$group->id]['count']);
+        $this->assertSame(1, app(TalkUnreadSnapshot::class)($group, $viewer)['count']);
     }
 
     public function test_skips_unless_the_run_owns_both_tables_and_after_a_completed_checkpoint(): void
