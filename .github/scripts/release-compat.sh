@@ -13,15 +13,14 @@
 # temporary file when DB_CONNECTION is unset or sqlite.
 set -euo pipefail
 
-allowlist="$(cd "$(dirname "$0")" && pwd)/../release-compat-allow"
+here=$(cd "$(dirname "$0")" && pwd)
+allowlist="$here/../release-compat-allow"
+# shellcheck source=.github/scripts/release-versions.sh
+. "$here/release-versions.sh"
 cd "$(git rev-parse --show-toplevel)"
 
 die() { printf '::error::%s\n' "$*" >&2; exit 1; }
 commit() { git rev-parse --verify --quiet "$1^{commit}" || die "$1 is not a commit in this repository"; }
-
-# Bare versions on stdin, highest first. `~` sorts below the end of a string under `sort -V`, which
-# is what puts 4.0.0-alpha.2 below 4.0.0.
-by_version() { sed 's/-/~/' | sort -V -r | sed 's/~/-/'; }
 
 # Names that are a release tag (v4.0.0-alpha.1, v4.0.0) or a release branch; a branch that only
 # starts like one (release/4.0.0-alpha.2-copy-fix) is somebody's work, not a release.
@@ -62,7 +61,7 @@ baseline() {
   in_sync "release branches" --heads 'refs/heads/release/*' 'refs/heads/' "$branch_re" "$branches"
   ahead=$(printf '%s\n' "$branches" | sed -n 's|^release/||p' | by_version | head -n 1)
 
-  if [ -n "$ahead" ] && [ "$(printf '%s\n%s\n' "$ahead" "${tag#v}" | by_version | head -n 1)" = "$ahead" ] && [ "v$ahead" != "$tag" ]; then
+  if [ -n "$ahead" ] && newer "$ahead" "${tag#v}"; then
     printf 'origin/release/%s\n' "$ahead"
   elif [ -n "$tag" ]; then
     printf '%s\n' "$tag"

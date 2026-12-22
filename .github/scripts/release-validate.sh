@@ -16,11 +16,12 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=.github/scripts/release-versions.sh
+. "$here/release-versions.sh"
 cd "$(git rev-parse --show-toplevel)"
 
 die() { printf '::error::%s\n' "$*" >&2; exit 1; }
 note() { printf '%s\n' "$*" >&2; }
-newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sed 's/-/~/' | sort -V | tail -n 1 | sed 's/~/-/')" = "$1" ]; }
 
 original_of() {
   local ids
