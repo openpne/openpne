@@ -52,11 +52,13 @@ class UpgradeVerifierSqlTest extends UpgradeSqlTestCase
     public function test_a_deleted_target_row_fails(): void
     {
         DB::table('friendships')->limit(1)->delete(); // a target row vanished after the run
+        UpgradeState::query()->where('step_key', 'FriendshipUpgrade')->first()->update(['metadata' => ['definition' => 'an older build']]);
 
         [$report, $out] = $this->verify();
 
         $this->assertTrue($report->failed());
-        $this->assertStringContainsString('FAIL FriendshipUpgrade', $out);
+        $this->assertStringContainsString('FAIL FriendshipUpgrade: target mismatch', $out);
+        $this->assertStringNotContainsString('changed the step', $out);
     }
 
     public function test_source_drift_fails(): void
@@ -78,7 +80,7 @@ class UpgradeVerifierSqlTest extends UpgradeSqlTestCase
         $this->assertTrue($report->failed());
         $this->assertMatchesRegularExpression('/^FAIL FriendshipUpgrade: source drift: .* — this version changed the step since it ran/m', $out);
 
-        // Rows gone from the target are not the version's doing.
+        // Rows gone from the target may be lost, so the line offers no excuse.
         DB::table('friendships')->limit(1)->delete();
 
         [$report, $out] = $this->verify();
