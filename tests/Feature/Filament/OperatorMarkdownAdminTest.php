@@ -16,7 +16,9 @@ use App\Support\SnsSettingKey;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Livewire\Mechanisms\HandleComponents\Checksum;
 use Tests\TestCase;
 
 class OperatorMarkdownAdminTest extends TestCase
@@ -175,6 +177,50 @@ class OperatorMarkdownAdminTest extends TestCase
 
         $this->assertDatabaseHas('sns_settings', ['key' => 'footer_after_markdown', 'value' => '**footer**']);
         $this->assertDatabaseMissing('sns_settings', ['key' => 'footer_before_markdown']);
+    }
+
+    public function test_a_page_opened_before_an_update_still_saves(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::InsertTopMarkdown, 'old');
+        Banner::create(['name' => 'top_after', 'is_use_html' => true, 'markdown' => 'old']);
+        $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'freeArea', 'sort_order' => 0]);
+        GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => 'value_markdown', 'value' => 'old']);
+
+        $this->asOpenedBeforeTheUpdate(Livewire::test(DesignSettings::class), ['storedMarkdown', 'filledKeys'])
+            ->fillForm(['customizing_css' => 'a{}', 'insert_top_markdown' => '', 'insert_bottom_markdown' => 'new'])
+            ->call('save')->assertHasNoErrors();
+        $this->asOpenedBeforeTheUpdate(Livewire::test(BannerSettings::class), ['storedMarkdown'])
+            ->fillForm(['top_after_markdown' => ''])
+            ->call('save')->assertHasNoErrors();
+        $this->asOpenedBeforeTheUpdate(Livewire::test(EditGadget::class, ['record' => $gadget->getKey()]), ['markdownStored'])
+            ->fillForm(['config_value_markdown' => ''])
+            ->call('save')->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('sns_settings', ['key' => 'customizing_css', 'value' => 'a{}']);
+        $this->assertDatabaseHas('sns_settings', ['key' => 'insert_top_markdown', 'value' => '']);
+        $this->assertDatabaseHas('sns_settings', ['key' => 'insert_bottom_markdown', 'value' => 'new']);
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'footer_after_markdown']);
+        $this->assertSame('', Banner::where('name', 'top_after')->value('markdown'));
+        $this->assertSame('', (string) GadgetConfig::where(['gadget_id' => $gadget->id, 'name' => 'value_markdown'])->value('value'));
+    }
+
+    /**
+     * The page as an older release sent it, whose state lacks the properties added since.
+     *
+     * @param  list<string>  $added
+     */
+    private function asOpenedBeforeTheUpdate(Testable $page, array $added): Testable
+    {
+        $snapshot = $page->snapshot;
+        foreach ($added as $property) {
+            $this->assertArrayHasKey($property, $snapshot['data']);
+            unset($snapshot['data'][$property]);
+        }
+        unset($snapshot['checksum']);
+        $snapshot['checksum'] = Checksum::generate($snapshot);
+        $page->snapshot = $snapshot;
+
+        return $page;
     }
 
     public function test_a_stored_footer_set_back_to_the_default_is_saved(): void
