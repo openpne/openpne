@@ -8,6 +8,7 @@ use App\Features\Home\UnreadCounts;
 use App\Features\Member\Actions\EnableMemberMfa;
 use App\Features\Member\MemberConfigCategory;
 use App\Models\Member;
+use App\Notifications\Member\MfaEnabledNotification;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -192,6 +193,26 @@ class MemberRecoveryCodesTest extends TestCase
             $this->assertContains('resources/js/shown-once-classic.ts', $vite->entries);
         }
         $this->assertShowsNoCodes($this->get($this->recoveryPage($surface)), $codes);
+    }
+
+    #[DataProvider('surfaces')]
+    public function test_a_confirm_sent_twice_still_leads_to_the_new_codes(string $surface): void
+    {
+        $this->useSurface($surface);
+        $member = Member::factory()->create();
+        $this->startTotp($member);
+        $form = ['code' => $this->otp($member), 'reauth_grant' => $this->setupGrant];
+        $this->post('/member/config/mfa/confirm', $form)->assertRedirect($this->recoveryPage($surface));
+        $codes = $member->fresh()->recoveryCodes();
+
+        $this->post('/member/config/mfa/confirm', $form)->assertRedirect($this->recoveryPage($surface))->assertSessionHas('status');
+
+        $this->assertSame($codes, $member->fresh()->recoveryCodes());
+        $this->assertShowsCodes($surface, $this->get($this->recoveryPage($surface)), $codes);
+        // Once the codes were shown, the same form leads to the set-up page.
+        $this->post('/member/config/mfa/confirm', $form)->assertRedirect($this->mfaPage($surface));
+        $this->assertShowsNoCodes($this->get($this->recoveryPage($surface)), $codes);
+        Notification::assertSentToTimes($member, MfaEnabledNotification::class, 1);
     }
 
     #[DataProvider('surfaces')]

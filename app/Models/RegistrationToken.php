@@ -4,8 +4,8 @@ namespace App\Models;
 
 use App\Features\Auth\RegistrationTokenSource;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
@@ -21,7 +21,7 @@ use Illuminate\Support\Carbon;
  */
 class RegistrationToken extends Model
 {
-    use Prunable;
+    use MassPrunable;
 
     public $timestamps = false;
 

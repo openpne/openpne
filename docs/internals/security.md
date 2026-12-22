@@ -274,8 +274,8 @@ transaction.
   waiting on the first would load the deleted one. A withdrawal starts once per member, checked under the member lock before the
   claim: a save carrying a grant after that signs out and says it is under way, and the identity
   check refuses the member, so one that stopped part way is finished from the admin panel. Anything else asks for the
-  identity check again, except a set-up confirm sent after one succeeded, which the confirmed factor
-  refuses first. Modern keeps the input in the page; Classic starts over without it, and
+  identity check again, except a set-up confirm sent after one succeeded, which leads where that
+  one did and keeps the new recovery codes to be shown there. Modern keeps the input in the page; Classic starts over without it, and
   neither flashes it into the session, except the OAuth consent, which draws its request again at a
   fixed URL, Modern with the choice made on it.
 - **The grant belongs to one login**, named by an identifier `SessionGuard::login()` writes and an id

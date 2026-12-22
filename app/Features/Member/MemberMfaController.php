@@ -36,6 +36,11 @@ class MemberMfaController extends Controller
             $fingerprint = $confirm($viewer, (string) $request->validated('code'), $request->session(), $request->reauthGrant());
         } catch (ReauthGrantRefused) {
             throw $request->reauthAgain();
+        } catch (MfaAlreadyConfirmed) {
+            // The browser shows this answer in place of the first one's, so it leads where that one did, with what it flashed.
+            $request->session()->reflash();
+
+            return RecoveryCodesPage::arrivedFrom($request->session()) === 'mfa' ? RecoveryCodesPage::redirect($request) : $this->mfaRedirect($request);
         } catch (MfaSetupCodeRejected $e) {
             $error = __('The authenticator app code is incorrect.');
 
