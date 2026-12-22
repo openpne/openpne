@@ -44,18 +44,6 @@ used under the Unicode Terms of Use
 trademark of Unicode, Inc. in the U.S. and other countries.
 
 -------------------------------------------------------------------------
-league/commonmark URL pattern
--------------------------------------------------------------------------
-
-The URL pattern in app/Support/MarkdownUrlLinker.php is taken from
-league/commonmark 2.10.12 (src/Extension/Autolink/UrlAutolinkParser.php),
-Copyright (c) 2014-2022, Colin O'Dell, licensed under the BSD 3-Clause
-License, which adapted it from Symfony's UrlValidator, Copyright (c)
-2004-present Fabien Potencier, licensed under the MIT License. The full
-license texts are in vendor/league/commonmark/LICENSE and
-vendor/symfony/http-foundation/LICENSE.
-
--------------------------------------------------------------------------
 Classic theme packages (public/opSkinThemePlugin/)
 -------------------------------------------------------------------------
 
@@ -100,3 +88,49 @@ of a site that prints administrator HTML raw (OPENPNE_OPERATOR_JQUERY).
 Copyright OpenJS Foundation and other contributors, licensed under the
 MIT License (the text under "Classic theme packages" above); the build
 places the package's LICENSE.txt at public/build/vendor/jquery/.
+
+-------------------------------------------------------------------------
+league/commonmark URL pattern
+-------------------------------------------------------------------------
+
+The URL pattern in app/Support/MarkdownUrlLinker.php is taken from
+league/commonmark 2.10.12 (src/Extension/Autolink/UrlAutolinkParser.php),
+and resources/js/components/compose/editor-extensions.ts, built into
+public/build/, carries an adaptation of it. league/commonmark is licensed
+under the BSD 3-Clause License:
+
+    BSD 3-Clause License
+
+    Copyright (c) 2014-2022, Colin O'Dell. All rights reserved. Some code
+    based on commonmark.js (copyright 2014-2018, John MacFarlane) and
+    commonmark-java (copyright 2015-2016, Atlassian Pty Ltd)
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions are met:
+
+    * Redistributions of source code must retain the above copyright notice, this
+      list of conditions and the following disclaimer.
+
+    * Redistributions in binary form must reproduce the above copyright notice,
+      this list of conditions and the following disclaimer in the documentation
+      and/or other materials provided with the distribution.
+
+    * Neither the name of the copyright holder nor the names of its
+      contributors may be used to endorse or promote products derived from
+      this software without specific prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+    AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+    IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+    DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+    FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+    DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+    SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+    CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+    OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+league/commonmark adapted the pattern from UrlValidator of the Symfony
+Validator component, Copyright (c) 2004-present Fabien Potencier,
+licensed under the MIT License (the text under "Classic theme packages"
+above).
