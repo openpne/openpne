@@ -600,4 +600,54 @@ class WithdrawMemberTest extends TestCase
 
         $this->assertModelExists($primary);
     }
+
+    public function test_a_withdrawal_another_one_overtook_reports_nothing(): void
+    {
+        $member = Member::factory()->create();
+        $reported = 0;
+        Event::listen(MemberWithdrawn::class, function () use (&$reported): void {
+            $reported++;
+        });
+        $overtaken = false;
+        DB::listen(function (QueryExecuted $query) use (&$overtaken, $member): void {
+            if (! $overtaken && preg_match('/^select \* from .timeline_posts./', $query->sql) === 1) {
+                $overtaken = true;
+                $this->withdraw(Member::findOrFail($member->getKey()));
+            }
+        });
+
+        $this->captureSecurityLog();
+        $this->withdraw($member);
+
+        $this->assertTrue($overtaken);
+        $this->assertModelMissing($member);
+        $this->assertOneSecurityEvent('member.withdrawn');
+        $this->assertSame(1, $reported);
+    }
+
+    public function test_a_withdrawal_that_stopped_at_the_dissolve_dissolves_the_group_when_finished(): void
+    {
+        $member = Member::factory()->create();
+        $group = Group::factory()->create();
+        GroupMember::factory()->admin()->create(['group_id' => $group->getKey(), 'member_id' => $member->getKey()]);
+        $stops = true;
+        Group::deleting(function () use (&$stops): void {
+            if ($stops) {
+                throw new RuntimeException('the process stopped');
+            }
+        });
+
+        try {
+            $this->withdraw($member);
+            $this->fail('expected the dissolve to stop');
+        } catch (RuntimeException) {
+        }
+        $this->assertModelExists($group);
+
+        $stops = false;
+        $this->withdraw($member->fresh());
+
+        $this->assertModelMissing($group);
+        $this->assertModelMissing($member);
+    }
 }
