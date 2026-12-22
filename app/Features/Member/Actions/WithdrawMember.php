@@ -121,9 +121,14 @@ class WithdrawMember
             ($this->deleteTimelinePost)($post);
         }
 
-        $this->deleteMemberRow($member, $actor);
+        $deleted = $this->deleteMemberRow($member, $actor);
 
         ViewerRelations::flush();
+
+        // Of two withdrawals under way at once, the member's own and an administrator's, the one that deleted the row reports it.
+        if (! $deleted) {
+            return;
+        }
 
         // Before the dispatch: enqueueing listeners is fallible and must not suppress the audit record.
         SecurityLog::event('member.withdrawn', [
@@ -162,8 +167,10 @@ class WithdrawMember
      * The delete waits until the member holds no membership and owns no AI account. A membership
      * would otherwise be FK-cascaded away silently and strand a group admin-less, while an AI account
      * would abort the delete on its RESTRICT foreign key.
+     *
+     * @return bool false when another withdrawal had already deleted the row
      */
-    private function deleteMemberRow(Member $member, ?Member $actor): void
+    private function deleteMemberRow(Member $member, ?Member $actor): bool
     {
         $id = $member->getKey();
 
@@ -171,12 +178,12 @@ class WithdrawMember
         // bounds that spin and throws with the content purged and the row kept.
         for ($attempt = 0; $attempt < 10; $attempt++) {
             // Retried on deadlock: the member's own diary comment or reply from another device holds that content row and waits on this member row.
-            $done = DB::transaction(function () use ($id): bool {
+            $deleted = DB::transaction(function () use ($id): ?bool {
                 // While this row is X-locked a concurrent `group_members` insert blocks on InnoDB's
                 // FK parent-row lock until we commit, after which it fails the FK.
                 $locked = Member::whereKey($id)->lockForUpdate()->first();
                 if ($locked === null) {
-                    return true; // already gone
+                    return false; // already gone
                 }
 
                 $hasMembership = GroupMember::query()
@@ -184,14 +191,14 @@ class WithdrawMember
                     ->lockForUpdate()
                     ->exists();
                 if ($hasMembership) {
-                    return false; // raced in before the lock — drain again below
+                    return null; // raced in before the lock — drain again below
                 }
 
                 // The same re-read for the other restrict: CreateAiAccount takes this very row's
                 // lock first, so an account created after the drain is either already visible here
                 // or blocked until this transaction commits — after which its FK has no parent.
                 if ($locked->aiAccounts()->lockForUpdate()->exists()) {
-                    return false;
+                    return null;
                 }
 
                 $this->sweepTimelineReactions($id);
@@ -202,8 +209,8 @@ class WithdrawMember
                 return true;
             }, attempts: 3);
 
-            if ($done) {
-                return;
+            if ($deleted !== null) {
+                return $deleted;
             }
 
             $this->drainAiAccounts($member, $actor);
@@ -301,6 +308,15 @@ class WithdrawMember
                     return null;
                 }
 
+                // The seat goes with the group: were it removed here, a withdrawal that stops before the dissolve
+                // would leave the group with no member, and finishing the withdrawal would no longer find it.
+                if ($locked->role === GroupRole::Admin && ! GroupMember::query()
+                    ->where('group_id', $group->getKey())
+                    ->where('member_id', '!=', $member->getKey())
+                    ->exists()) {
+                    return $group;
+                }
+
                 $locked->delete();
 
                 // A transfer nominating the leaving member dies with the seat, and a leaving admin's note goes with them (docs/internals/group-boards.md, "The group row is the lock").
@@ -329,20 +345,16 @@ class WithdrawMember
                 $successor = GroupMember::query()
                     ->where('group_id', $group->getKey())
                     ->orderBy('id') // longest-tenured remaining member
-                    ->first();
+                    ->firstOrFail();
 
-                if ($successor !== null) {
-                    $successor->update(['role' => GroupRole::Admin]);
+                $successor->update(['role' => GroupRole::Admin]);
 
-                    // The departed admin's nomination does not bind the successor (docs/internals/group-boards.md, "The group row is the lock").
-                    $group->pending_admin_member_id = null;
-                    $group->pending_admin_note = null;
-                    $group->save();
+                // The departed admin's nomination does not bind the successor (docs/internals/group-boards.md, "The group row is the lock").
+                $group->pending_admin_member_id = null;
+                $group->pending_admin_note = null;
+                $group->save();
 
-                    return null;
-                }
-
-                return $group; // no members remain → dissolve after commit
+                return null;
             });
 
             if ($group !== null) {
