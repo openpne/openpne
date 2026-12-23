@@ -2,6 +2,8 @@
 
 namespace App\Support\Database;
 
+use App\Support\BodyFormat;
+use App\Support\MarkSeparatorParser;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -50,9 +52,7 @@ final class SearchCollation
      */
     public static function whereContains(EloquentBuilder|QueryBuilder $query, string $column, string $term, string $boolean = 'and'): EloquentBuilder|QueryBuilder
     {
-        $escaped = str_replace([self::ESCAPE, '%', '_'], [self::ESCAPE.self::ESCAPE, self::ESCAPE.'%', self::ESCAPE.'_'], $term);
-
-        return self::whereMatches($query, $column, "%{$escaped}%", $boolean);
+        return self::whereMatches($query, $column, self::pattern($term), $boolean);
     }
 
     /**
@@ -64,6 +64,22 @@ final class SearchCollation
     public static function orWhereContains(EloquentBuilder|QueryBuilder $query, string $column, string $term): EloquentBuilder|QueryBuilder
     {
         return self::whereContains($query, $column, $term, 'or');
+    }
+
+    /**
+     * `orWhereContains()` for the `body` of a table with a `format`, blind to the separator the editor writes
+     * beside a mark, which no reader of a Markdown body sees (one written out in its code is missed too).
+     * Only for a term with a digit or a sign in it, since REPLACE nearly doubles what a row costs; of any
+     * script, because MySQL takes its `８` or `٨` for the separator's `8`.
+     *
+     * @template TQuery of EloquentBuilder|QueryBuilder
+     *
+     * @param  TQuery  $query
+     * @return TQuery
+     */
+    public static function orWhereBodyContains(EloquentBuilder|QueryBuilder $query, string $term): EloquentBuilder|QueryBuilder
+    {
+        return self::whereMatches($query, 'body', self::pattern($term), 'or', withoutSeparator: preg_match('/[\p{N}\p{Po}]/u', $term) === 1);
     }
 
     /**
@@ -94,6 +110,11 @@ final class SearchCollation
         return array_combine($characters, array_map(strval(...), array_values((array) $connection->selectOne('SELECT '.implode(', ', $columns), $characters))));
     }
 
+    private static function pattern(string $term): string
+    {
+        return '%'.str_replace([self::ESCAPE, '%', '_'], [self::ESCAPE.self::ESCAPE, self::ESCAPE.'%', self::ESCAPE.'_'], $term).'%';
+    }
+
     /**
      * Private so that no caller hands a typed term to LIKE with its wildcards live.
      *
@@ -102,10 +123,16 @@ final class SearchCollation
      * @param  TQuery  $query
      * @return TQuery
      */
-    private static function whereMatches(EloquentBuilder|QueryBuilder $query, string $column, string $pattern, string $boolean): EloquentBuilder|QueryBuilder
+    private static function whereMatches(EloquentBuilder|QueryBuilder $query, string $column, string $pattern, string $boolean, bool $withoutSeparator = false): EloquentBuilder|QueryBuilder
     {
         $base = self::base($query);
         $subject = $base->getGrammar()->wrap($column);
+        $bindings = [$pattern, self::ESCAPE];
+        if ($withoutSeparator) {
+            $format = $base->getGrammar()->wrap('format');
+            $subject = "CASE WHEN {$format} = ? THEN REPLACE({$subject}, ?, '') ELSE {$subject} END";
+            $bindings = [BodyFormat::Markdown->value, MarkSeparatorParser::SEPARATOR, ...$bindings];
+        }
         $collation = self::collation($base->getConnection());
 
         [$subject, $term] = match (true) {
@@ -115,7 +142,7 @@ final class SearchCollation
             default => ["LOWER({$subject})", 'LOWER(?)'],
         };
 
-        return $query->whereRaw("{$subject} LIKE {$term} ESCAPE ?", [$pattern, self::ESCAPE], $boolean);
+        return $query->whereRaw("{$subject} LIKE {$term} ESCAPE ?", $bindings, $boolean);
     }
 
     /**

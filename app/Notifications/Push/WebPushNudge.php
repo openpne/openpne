@@ -26,6 +26,9 @@ final class WebPushNudge extends Notification implements ShouldQueue
 
     private const TAG = 'openpne-notifications';
 
+    /** At this length two names leave room for any sentence whatever they are written in, at twelve bytes a character. */
+    private const SHORT_NAME_LENGTH = 64;
+
     /**
      * Must stay under the queue's retry_after, past which the job is handed out again mid-send and
      * every device that answered is pushed twice.
@@ -64,8 +67,10 @@ final class WebPushNudge extends Notification implements ShouldQueue
 
         $preview = NotificationPreview::for($this->data, $notifiable);
 
+        $actorName = $this->actorName();
+
         $message = (new WebPushPayload)
-            ->title(NotificationKindLabel::for($kind, $reason, $this->actorName(), $preview->groupName))
+            ->title(NotificationKindLabel::for($kind, $reason, $actorName, $preview->groupName))
             ->icon(app_icon_url(192))
             ->tag(self::TAG)
             ->data([
@@ -73,9 +78,18 @@ final class WebPushNudge extends Notification implements ShouldQueue
                 'unreadCount' => (new CountUnreadNotifications)($notifiable),
             ]);
 
+        if (! $message->isWithinLimit()) {
+            $message->title(NotificationKindLabel::for($kind, $reason, self::shortened($actorName), self::shortened($preview->groupName)));
+        }
+
         $excerpt = $preview->excerpt();
 
         return $excerpt === null ? $message : $message->bodyWithinLimit($excerpt);
+    }
+
+    private static function shortened(?string $name): ?string
+    {
+        return $name === null || mb_strlen($name) <= self::SHORT_NAME_LENGTH ? $name : mb_substr($name, 0, self::SHORT_NAME_LENGTH - 1).'…';
     }
 
     private function actorName(): ?string

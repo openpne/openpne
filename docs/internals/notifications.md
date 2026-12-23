@@ -64,10 +64,12 @@ row's ids when the feed renders or the push is sent, never from the stored `data
 it reads now. The excerpt passes the access check opening the row applies: once the content is deleted
 or the recipient may no longer read it, the row keeps its sentence and quotes nothing. The group's name
 needs no such check, because any member may open any group's page; the sentence falls back to one
-without a name when the group is gone, or when the row reaches it only through content that is.
+without a name when the group is gone, or when the row reaches it only through a topic or an event that
+is.
 
 A page's rows are read together, and what they quote must cost the same number of queries however many
-there are. In a push the body is cut to the room the title leaves under the push library's size limit. The
+there are. In a push the body is cut to the room the title leaves under the push library's size limit; names that
+alone would pass it are shortened. The
 Classic header's panel takes the sentence alone, keeping the shape OpenPNE 3's had; the Classic feed,
 which has no OpenPNE 3 screen behind it, shows the excerpt as Modern does.
 

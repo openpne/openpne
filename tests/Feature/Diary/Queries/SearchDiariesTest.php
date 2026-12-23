@@ -5,6 +5,7 @@ namespace Tests\Feature\Diary\Queries;
 use App\Features\Diary\Queries\SearchDiaries;
 use App\Models\Diary;
 use App\Models\Member;
+use App\Support\BodyFormat;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,25 @@ class SearchDiariesTest extends TestCase
 
         // Case-insensitive LIKE matches the title of one and the body of the other.
         $this->assertSame(2, $result->total());
+    }
+
+    public function test_the_separator_beside_a_mark_is_not_matched(): void
+    {
+        $viewer = Member::factory()->create();
+        $this->diary('Shop', '東京&#8288;**「本店」**&#8288;で88円')->update(['format' => BodyFormat::Markdown]);
+        $this->diary('Trip', '東京&#8288;**「駅」**')->update(['format' => BodyFormat::Markdown]);
+        $foldsWidth = DB::connection()->getDriverName() === 'mysql';
+
+        foreach (['88' => 1, '８８' => $foldsWidth ? 1 : 0, '٨٨' => $foldsWidth ? 1 : 0, '8288' => 0, '&#' => 0, ';' => 0, '東京' => 2, '88円' => 1] as $term => $found) {
+            $this->assertSame($found, (new SearchDiaries)($viewer, (string) $term)->total(), (string) $term);
+        }
+    }
+
+    public function test_the_same_text_in_a_plain_body_is_found_since_its_reader_sees_it(): void
+    {
+        $this->diary('Tip', 'HTMLでは &#8288; と書くと改行されません');
+
+        $this->assertSame(1, (new SearchDiaries)(Member::factory()->create(), '&#8288;')->total());
     }
 
     public function test_multiple_terms_are_and_connected(): void

@@ -83,11 +83,23 @@ final readonly class NotificationPreview
         $groupIds = array_filter(array_map(static fn (array $data): ?int => self::id($data, 'group_id'), $rows));
         $groups = $groupIds === [] ? new Collection : Group::findMany(array_unique($groupIds))->keyBy(static fn (Group $group): int => (int) $group->getKey());
 
+        $found = [];
+        foreach ($contents as $key => [$class, $id]) {
+            $found[$key] = $records[$class]->get($id);
+        }
+
+        // A comment deleted since leaves the topic or event its row opens, which still tells the group.
+        $orphans = array_diff_key($rows, array_filter($found));
+        $topics = self::boards(GroupTopic::class, 'topic_id', $orphans);
+        $events = self::boards(GroupEvent::class, 'event_id', $orphans);
+
         $out = [];
         foreach ($rows as $key => $data) {
-            [$class, $id] = $contents[$key] ?? [null, null];
-            $record = $class === null ? null : $records[$class]->get($id);
-            $group = ($record === null ? null : self::groupOf($record)) ?? $groups->get(self::id($data, 'group_id'));
+            $record = $found[$key] ?? null;
+            $group = ($record === null ? null : self::groupOf($record))
+                ?? $groups->get(self::id($data, 'group_id'))
+                ?? $topics->get(self::id($data, 'topic_id'))?->group
+                ?? $events->get(self::id($data, 'event_id'))?->group;
 
             $out[$key] = new self(
                 // Any member may read a group's own page, so its name needs no check a board's content does.
@@ -131,6 +143,20 @@ final readonly class NotificationPreview
         $id = self::id($data, $key);
 
         return $class === null || $id === null ? null : [$class, $id];
+    }
+
+    /**
+     * @template TBoard of GroupTopic|GroupEvent
+     *
+     * @param  class-string<TBoard>  $class
+     * @param  array<array-key, array<string, mixed>>  $rows
+     * @return Collection<int, TBoard> keyed by id
+     */
+    private static function boards(string $class, string $key, array $rows): Collection
+    {
+        $ids = array_filter(array_map(static fn (array $data): ?int => self::id($data, $key), $rows));
+
+        return $ids === [] ? new Collection : $class::with('group')->findMany(array_unique($ids))->keyBy(static fn (GroupTopic|GroupEvent $board): int => (int) $board->getKey());
     }
 
     /** @param array<string, mixed> $data */

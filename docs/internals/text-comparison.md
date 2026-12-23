@@ -72,13 +72,15 @@ SQLite's `LIKE` folds the case of ASCII letters and nothing else, and `NOCASE` o
 
 A search finds the term as typed: `whereContains` escapes the wildcards and names `!` as the escape
 character, which also stops MySQL and MariaDB from reading a backslash in the term as their default
-one.
+one. The members' diary and board searches leave out of a Markdown body the separator the editor writes
+beside a mark ([body-text.md](body-text.md#emphasis-beside-japanese)), for a term with a digit or a sign,
+the only ones that could match it (`orWhereBodyContains`); the admin panel's do not.
 
 ### Search limits
 
 [`SearchInput`](../../app/Support/SearchInput.php) refuses a field longer than 100 characters and a
-diary keyword of more than 10 terms. Each diary term is two `LIKE`s with two bound
-values each, so the term cap keeps a statement far below the 999 bound values that SQLite before 3.32
+diary keyword of more than 10 terms. Each diary term is two `LIKE`s with six bound
+values at most, so the term cap keeps a statement far below the 999 bound values that SQLite before 3.32
 accepts. The term is never shortened, so the results always answer what was typed.
 
 A `LIKE` that starts with `%` compares the term again at each character of the text, so it reads a

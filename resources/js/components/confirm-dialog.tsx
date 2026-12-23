@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AlertDialog } from 'radix-ui';
 import { Heading } from '@/components/ui/heading';
+import { setConfirmedFrom } from '@/lib/http-exception';
 import { useT } from '@/lib/i18n';
 
 export type ConfirmOptions = {
@@ -54,6 +55,9 @@ export function ConfirmDialogHost() {
 
     // Whichever fires first wins: the promise ignores the second resolve.
     const settle = (ok: boolean) => {
+        if (ok) {
+            setConfirmedFrom(opener.current);
+        }
         opts?.resolve(ok);
         setOpts(null);
     };
@@ -70,6 +74,7 @@ export function ConfirmDialogHost() {
                 <AlertDialog.Content
                     onCloseAutoFocus={(event) => {
                         event.preventDefault();
+                        setConfirmedFrom(null);
                         opener.current?.focus({ preventScroll: true });
                     }}
                     className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-card text-card-foreground shadow-xl"

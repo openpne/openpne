@@ -19,11 +19,21 @@ final class WebPushPayload extends WebPushMessage
      */
     private const MAX_BYTES = 2820;
 
+    public function isWithinLimit(): bool
+    {
+        return $this->bytesOver() <= 0;
+    }
+
+    private function bytesOver(): int
+    {
+        return strlen((string) json_encode($this->toArray())) - self::MAX_BYTES;
+    }
+
     /** Set after every other field: the body is cut to the room they leave, since the title names who and where. */
     public function bodyWithinLimit(string $body): static
     {
         $this->body($body);
-        while ($body !== '' && ($over = strlen((string) json_encode($this->toArray())) - self::MAX_BYTES) > 0) {
+        while ($body !== '' && ($over = $this->bytesOver()) > 0) {
             // JSON escapes a character to twelve bytes at most, so this never cuts past what is needed.
             $body = mb_substr($body, 0, -(int) ceil($over / 12));
             $this->body($body);
