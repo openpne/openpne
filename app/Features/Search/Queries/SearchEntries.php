@@ -63,7 +63,7 @@ class SearchEntries
                 Diary::query()->when(DiarySearch::periodLowerBound(), fn (Builder $q, $lower) => $q->where('created_at', '>=', $lower)),
                 'diaries_created_at_id_index',
             ],
-            SearchKind::Timeline => [TimelinePost::query()->whereNull('in_reply_to_id'), 'timeline_posts_in_reply_to_id_created_at_id_index'],
+            SearchKind::Timeline => [TimelinePost::query()->whereNull('in_reply_to_id'), TimelinePost::TIME_AXIS_INDEX],
             SearchKind::Topic => [GroupTopic::query(), 'group_topics_bumped_at_id_index'],
             SearchKind::Event => [GroupEvent::query(), 'group_events_bumped_at_id_index'],
             SearchKind::Group => [Group::query(), 'groups_created_at_id_index'],
