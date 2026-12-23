@@ -71,13 +71,16 @@ test('a staged reply names who and what is answered, and can be taken back', () 
 
 test('a change to the message answered is shown, and leaves the focus where it is', () => {
     const props = { groupId: 1, groupName: 'Rope crew', onCancelReply: vi.fn(), onSend: vi.fn() };
-    const { rerender } = renderWithProviders(<TalkComposer {...props} replyTo={parent()} />);
+    const { rerender } = renderWithProviders(<TalkComposer {...props} replyPress={1} replyTo={parent()} />);
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message' }));
 
     screen.getByRole('button', { name: 'Cancel reply' }).focus();
-    rerender(<TalkComposer {...props} replyTo={parent({ body: 'Bring the long rope' })} />);
+    rerender(<TalkComposer {...props} replyPress={1} replyTo={parent({ body: 'Bring the long rope' })} />);
     expect(screen.getByText('Bring the long rope')).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel reply' }));
+
+    rerender(<TalkComposer {...props} replyPress={2} replyTo={parent({ body: 'Bring the long rope' })} />);
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message' }));
 });
 
 test('a staged reply to a picture-only message previews as one', () => {

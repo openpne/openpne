@@ -166,7 +166,7 @@ test('a poll that lands while older messages are loading does not spend the plac
     expect(window.scrollBy).toHaveBeenCalledTimes(1);
 });
 
-test('a staged reply shows its message as edited since, and as it was once it is no longer on the page', () => {
+test('a staged reply shows its message as edited since, and as last seen once it is no longer on the page', () => {
     const { rerender } = renderWithProviders(<GroupTalkIndex />);
     fireEvent.click(screen.getByRole('button', { name: 'reply to 2' }));
     expect(screen.getByText('answering message 2')).toBeTruthy();
@@ -177,5 +177,5 @@ test('a staged reply shows its message as edited since, and as it was once it is
 
     world.stream = { ...world.stream, messages: [message(8)] };
     rerender(<GroupTalkIndex />);
-    expect(screen.getByText('answering message 2')).toBeTruthy();
+    expect(screen.getByText('answering reworded')).toBeTruthy();
 });
