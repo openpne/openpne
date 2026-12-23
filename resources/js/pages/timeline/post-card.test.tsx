@@ -119,7 +119,7 @@ test('a row with nothing the sheet could offer is not pressed, even with a page 
 });
 
 test('deleting asks first, and says when the post is another member\'s', async () => {
-    const notice = 'Rin wrote this. You are deleting it as an administrator.';
+    const notice = 'As an administrator, you are deleting what Rin wrote.';
     const deletable = { ...post, canDelete: true };
     const ask = (viewerId: number) => {
         renderWithProviders(

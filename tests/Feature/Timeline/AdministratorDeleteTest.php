@@ -14,7 +14,7 @@ class AdministratorDeleteTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const NOTICE = 'wrote this. You are deleting it as an administrator.';
+    private const NOTICE = 'As an administrator, you are deleting what ';
 
     private function modern(): void
     {

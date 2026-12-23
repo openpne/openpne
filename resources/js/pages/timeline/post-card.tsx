@@ -37,7 +37,7 @@ export function useDeleteTimelinePost(viewerId: number) {
     return async (post: TimelinePostEntry, opener: HTMLElement | null = null, kind: 'post' | 'reply' = 'post') => {
         const confirmed = await confirm({
             title: kind === 'reply' ? t('Delete this reply?') : t('Delete this post?'),
-            description: post.author.id === viewerId ? undefined : t(':name wrote this. You are deleting it as an administrator.', { name: post.author.name }),
+            description: post.author.id === viewerId ? undefined : t('As an administrator, you are deleting what :name wrote.', { name: post.author.name }),
             confirmLabel: t('Delete'),
             danger: true,
             opener,
