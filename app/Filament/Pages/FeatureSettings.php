@@ -103,11 +103,13 @@ class FeatureSettings extends Page
 
     public function save(): void
     {
+        // A page opened before the site was updated holds no switch for a unit added since, which getState() reads as off.
+        $shown = array_filter($this->keys(), fn (SnsSettingKey $key): bool => array_key_exists($key->value, $this->data ?? []));
         $data = $this->form->getState();
         $before = SettingsSnapshot::ofSettings($this->keys());
 
-        DB::transaction(function () use ($data): void {
-            foreach ($this->keys() as $key) {
+        DB::transaction(function () use ($data, $shown): void {
+            foreach ($shown as $key) {
                 DB::table('sns_settings')->upsert([['key' => $key->value, 'value' => $key->encode($key->coerce($data[$key->value] ?? $key->default()))]], ['key'], ['value']);
             }
         });
