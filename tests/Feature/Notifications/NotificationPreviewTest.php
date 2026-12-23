@@ -18,8 +18,10 @@ use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Support\LocalizedDate;
 use App\Support\ViewerRelations;
 use App\Support\Visibility;
+use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -64,6 +66,12 @@ class NotificationPreviewTest extends TestCase
             'group_event_posted' => [fn (Member $recipient): array => [
                 ['kind' => 'group_event_posted', 'event_id' => GroupEvent::factory()->create(['group_id' => self::joinedGroup($recipient)->getKey(), 'name' => 'Meetup', 'body' => 'At noon'])->getKey()],
                 "Meetup\nAt noon",
+            ]],
+            'group_event_arrangements_changed' => [fn (Member $recipient): array => [
+                ['kind' => 'group_event_arrangements_changed', 'event_id' => GroupEvent::factory()->create([
+                    'group_id' => self::joinedGroup($recipient)->getKey(), 'name' => 'Meetup', 'body' => 'At noon', 'open_date' => '2026-05-10', 'open_date_comment' => '19:00-', 'area' => 'Shibuya',
+                ])->getKey()],
+                "Meetup\n".LocalizedDate::date(CarbonImmutable::parse('2026-05-10'))." 19:00-\nShibuya",
             ]],
             'group_topic_commented' => [function (Member $recipient): array {
                 $topic = GroupTopic::factory()->create(['group_id' => self::joinedGroup($recipient)->getKey()]);

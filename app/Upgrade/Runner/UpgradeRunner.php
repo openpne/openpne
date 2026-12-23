@@ -64,6 +64,9 @@ final class UpgradeRunner
     /** The `step_key` of the completion marker, written once on the first full success; not a step either. */
     public const RUN_KEY = 'upgrade_completed';
 
+    /** The `step_key` a reset holds while it empties the targets; one left behind is a restart that stopped partway. */
+    public const RESET_KEY = 'reset_running';
+
     /** Ends every refusal to resume. A site completed before the completion marker existed can be refused too, so it names who may restart. */
     private const RESTART_ADVICE = 'finish it with the build that started it, or, on a site nobody uses yet, start over with --force-restart, which empties the OpenPNE 4 tables. If that run stops on `file` and `file_bin`, start again from a fresh database (docs/upgrading-from-openpne3.md, stages 1 and 2).';
 
@@ -526,6 +529,11 @@ final class UpgradeRunner
      */
     public function resumeVerdict(): ResumeVerdict
     {
+        // Before the completion: nothing the other rows say holds once their tables are being emptied.
+        if (UpgradeState::query()->where('step_key', self::RESET_KEY)->exists()) {
+            return new ResumeVerdict(ResumeVerdict::BLOCKED, 'a --force-restart stopped while it was emptying the OpenPNE 4 tables; run it again with --force-restart');
+        }
+
         $completed = UpgradeState::query()->where('step_key', self::RUN_KEY)->first();
         if ($completed !== null) {
             $at = $completed->metadata['completed_at'] ?? $completed->finished_at?->toIso8601String() ?? 'an earlier run';
@@ -745,6 +753,8 @@ final class UpgradeRunner
 
         // Before the targets, so a store it cannot reach stops it with only sessions gone; again after them, for a sign-in between.
         $this->emptySessionStore();
+
+        UpgradeState::updateOrCreate(['step_key' => self::RESET_KEY], ['status' => UpgradeState::STATUS_RUNNING, 'started_at' => now()]);
 
         if ($mysql && in_array('files', $this->targetTables(), true)) {
             (new FileBinMigration)->dropForeignKey();

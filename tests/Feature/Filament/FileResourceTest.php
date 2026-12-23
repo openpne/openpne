@@ -75,11 +75,23 @@ class FileResourceTest extends TestCase
             'related_entity_id' => 999,
         ]);
 
-        $response = $this->get(route('admin.file.raw', ['file' => $file->name]));
+        $response = $this->get(route('admin.file.raw', ['file' => $file->getKey()]));
 
         $response->assertOk();
         $this->assertSame('secret-bytes', $response->streamedContent());
         $response->assertHeader('X-Content-Type-Options', 'nosniff');
+    }
+
+    public function test_an_openpne3_upload_with_slashes_in_its_name_opens_from_the_list(): void
+    {
+        $file = $this->fileWithBytes('upload-bytes', ['name' => '/m5/1300000000_abc.png', 'type' => 'image/png']);
+        $url = route('admin.file.raw', ['file' => $file->getKey()]);
+
+        Livewire::test(ListFiles::class)
+            ->assertTableColumnStateSet('thumbnail', $url, $file)
+            ->assertActionHasUrl(TestAction::make('download')->table($file), $url.'?download=1');
+
+        $this->assertSame('upload-bytes', $this->get($url)->assertOk()->streamedContent());
     }
 
     public function test_guest_cannot_fetch_file_bytes(): void
@@ -88,7 +100,7 @@ class FileResourceTest extends TestCase
 
         $this->signOutAdmin();
 
-        $this->get(route('admin.file.raw', ['file' => $file->name]))->assertRedirect(route('login'));
+        $this->get(route('admin.file.raw', ['file' => $file->getKey()]))->assertRedirect(route('login'));
     }
 
     public function test_logged_in_member_cannot_fetch_file_bytes(): void
@@ -98,7 +110,7 @@ class FileResourceTest extends TestCase
         $this->signOutAdmin();
         $this->actingAs(Member::factory()->create(), 'member');
 
-        $this->get(route('admin.file.raw', ['file' => $file->name]))->assertForbidden();
+        $this->get(route('admin.file.raw', ['file' => $file->getKey()]))->assertForbidden();
     }
 
     public function test_delete_purges_stored_bytes(): void

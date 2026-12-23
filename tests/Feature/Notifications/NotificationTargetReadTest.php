@@ -27,6 +27,7 @@ use App\Notifications\Group\AdminTransferRequestedNotification;
 use App\Notifications\Group\GroupJoinedNotification;
 use App\Notifications\Group\GroupJoinRequestedNotification;
 use App\Notifications\Group\SubAdminAppointedNotification;
+use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventCommentBroadcastNotification;
 use App\Notifications\GroupEvent\EventCommentedNotification;
 use App\Notifications\GroupEvent\EventPostedNotification;
@@ -191,6 +192,7 @@ class NotificationTargetReadTest extends TestCase
 
             EventCommentedNotification::class, EventCommentBroadcastNotification::class => $this->eventScenario($class, $viewer, 'group_event_commented'),
             EventPostedNotification::class => $this->eventScenario($class, $viewer, 'group_event_posted'),
+            EventArrangementsChangedNotification::class => $this->eventScenario($class, $viewer, 'group_event_arrangements_changed'),
 
             DiaryCommentedNotification::class => $this->diaryScenario($class, $viewer, 'diary_commented'),
             DiaryPostedNotification::class => $this->diaryScenario($class, $viewer, 'diary_posted'),

@@ -119,6 +119,7 @@ class NotificationFeedTest extends TestCase
             'group_topic_posted' => [['topic_id' => 1], 'topic'],
             'group_event_commented' => [['event_id' => 1], 'event'],
             'group_event_posted' => [['event_id' => 1], 'event'],
+            'group_event_arrangements_changed' => [['event_id' => 1], 'event'],
             'group_joined' => [['group_id' => 1], 'group'],
             'group_join_requested' => [['group_id' => 1], 'group'],
             'group_admin_transfer_requested' => [['group_id' => 1], 'group'],

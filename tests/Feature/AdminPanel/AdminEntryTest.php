@@ -130,7 +130,7 @@ class AdminEntryTest extends TestCase
         return [
             'a livewire upload' => ['POST', 'upload', self::FETCH],
             'a livewire preview' => ['GET', 'preview', ['Sec-Fetch-Dest' => 'image']],
-            'an uploaded file' => ['GET', '/admin/file/x/raw', ['Sec-Fetch-Dest' => 'image']],
+            'an uploaded file' => ['GET', '/admin/file/1/raw', ['Sec-Fetch-Dest' => 'image']],
             'the panel language' => ['POST', '/admin/locale/session', self::FETCH],
             'the site icon' => ['POST', '/admin/site-icon/raster', self::FETCH],
             // Such a browser's upload XHR would otherwise pass for a page visit.
@@ -231,13 +231,15 @@ class AdminEntryTest extends TestCase
     public function test_classic_shows_one_method_at_a_time_and_links_the_others(): void
     {
         config()->set('openpne.surface_mode', 'classic_only');
-        $this->signedIn($this->withTotp($this->createAdmin()));
+        $admin = $this->withTotp($this->createAdmin());
+        $this->signedIn($admin);
 
         $this->get(route('member.admin_entry'))
             ->assertOk()
             ->assertSee('id="reauth_code"', false)
             ->assertDontSee('id="reauth_recovery_code"', false)
             ->assertSee('name="method" value="totp"', false)
+            ->assertSee('id="reauth_username" autocomplete="username" value="'.$admin->email.'"', false)
             ->assertSee(route('member.admin_entry', ['method' => 'recovery']), false);
 
         $this->get(route('member.admin_entry', ['method' => 'recovery', 'again' => 1]))
