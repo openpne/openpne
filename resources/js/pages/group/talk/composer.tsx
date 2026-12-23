@@ -19,10 +19,10 @@ function ReplyStrip({ replyTo, onCancel }: { replyTo: TalkMessage; onCancel: () 
     const strip = useRef<HTMLDivElement>(null);
 
     // MentionTextarea keeps its textarea ref private, so the composer's form is the handle that
-    // reaches the caret.
+    // reaches the caret. By id: the same message told again is no press on Reply, and must not take the focus.
     useEffect(() => {
         strip.current?.closest('form')?.querySelector('textarea')?.focus();
-    }, [replyTo]);
+    }, [replyTo.id]);
 
     const replyName = replyTo.author?.name ?? t('%Withdrawn_member%');
     const replyLine = replyPreview(replyTo, t('Image'), t('File'));

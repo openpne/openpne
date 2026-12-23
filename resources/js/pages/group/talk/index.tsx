@@ -219,6 +219,8 @@ export default function GroupTalkIndex() {
     const [highlightId, setHighlightId] = useState(landing.current);
 
     const [replyTo, setReplyTo] = useState<TalkMessage | null>(null);
+    // Its author may edit the message while the answer to it is being written.
+    const replyToAsItStands = replyTo === null ? null : (messages.find((message) => message.id === replyTo.id) ?? replyTo);
 
     // Whether the reader is at the newest message: a conversation that scrolls itself while someone
     // is reading back through it has taken the page away from them.
@@ -682,7 +684,7 @@ export default function GroupTalkIndex() {
             )}
 
             {canPost ? (
-                <TalkComposer groupId={group.id} groupName={group.name} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} onSend={send} />
+                <TalkComposer groupId={group.id} groupName={group.name} replyTo={replyToAsItStands} onCancelReply={() => setReplyTo(null)} onSend={send} />
             ) : (
                 // With no composer standing on the screen's foot, this line takes back both the
                 // padding the frame gives it and the home-indicator strip.

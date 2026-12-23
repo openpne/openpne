@@ -27,9 +27,9 @@ const kind = (name: string, dependOnNot: string | null, mailInherited: boolean) 
 });
 
 test.each([
-    [true, 'Diary — Email notifications (default)'],
-    [false, 'Diary — Email notifications'],
-])('an everyone / friends-only choice says whether the site made it (%s)', (inherited, name) => {
+    [true, 'New %diaries% — Email notifications (default)'],
+    [false, 'New %diaries% — Email notifications'],
+])('an everyone / friends-only choice says what it is about and whether the site made it (%s)', (inherited, name) => {
     page.props = {
         form: { groups: [{ key: 'diary', caption: 'Diary', kinds: [kind('all', null, inherited), kind('friends', 'all', inherited)] }] },
         mutedRooms: [],
@@ -39,5 +39,6 @@ test.each([
     renderWithProviders(<NotificationSettings />);
 
     expect(screen.getByRole('group', { name })).toBeTruthy();
-    expect(screen.getByRole('group', { name: 'Diary — In-app notifications' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'New %diaries% — In-app notifications' })).toBeTruthy();
+    expect(screen.getByText('New %diaries%')).toBeTruthy();
 });
