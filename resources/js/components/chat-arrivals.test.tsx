@@ -27,15 +27,15 @@ afterEach(() => {
 
 test('what others write is said once, and what was there or is the reader\'s own is not', () => {
     const first = message(5, 'Here before');
-    const { rerender } = render(<ChatArrivals messages={[first]} atLatest generation={0} />);
+    const { rerender } = render(<ChatArrivals messages={[first]} live generation={0} />);
     expect(said()).toBe('');
 
     const own = message(6, 'Mine', { isOwn: true });
-    rerender(<ChatArrivals messages={[first, own]} atLatest generation={0} />);
+    rerender(<ChatArrivals messages={[first, own]} live generation={0} />);
     expect(said()).toBe('');
 
     const answers = [message(7, 'Hello'), message(8, '', { author: { name: 'Aide', isAi: true }, images: [{}] })];
-    rerender(<ChatArrivals messages={[first, own, ...answers]} atLatest generation={0} />);
+    rerender(<ChatArrivals messages={[first, own, ...answers]} live generation={0} />);
     expect(said()).toBe('Hana: Hello\nAide (AI): Image');
 
     act(() => vi.advanceTimersByTime(5_000));
@@ -43,12 +43,34 @@ test('what others write is said once, and what was there or is the reader\'s own
 });
 
 test('older pages, and a list that was replaced, are not arrivals', () => {
-    const { rerender } = render(<ChatArrivals messages={[message(5, 'Newest')]} atLatest generation={0} />);
+    const { rerender } = render(<ChatArrivals messages={[message(5, 'Newest')]} live generation={0} />);
 
-    rerender(<ChatArrivals messages={[message(4, 'Older'), message(5, 'Newest')]} atLatest generation={0} />);
+    rerender(<ChatArrivals messages={[message(4, 'Older'), message(5, 'Newest')]} live generation={0} />);
     expect(said()).toBe('');
 
-    rerender(<ChatArrivals messages={[message(1, 'Long ago')]} atLatest={false} generation={1} />);
-    rerender(<ChatArrivals messages={[message(5, 'Newest'), message(9, 'Later')]} atLatest generation={2} />);
+    rerender(<ChatArrivals messages={[message(1, 'Long ago')]} live={false} generation={1} />);
+    rerender(<ChatArrivals messages={[message(5, 'Newest'), message(9, 'Later')]} live generation={2} />);
     expect(said()).toBe('');
+});
+
+test('a message that lands above the reader\'s own is said, and many at once are counted', () => {
+    const first = message(5, 'Here before');
+    const own = message(8, 'Mine', { isOwn: true });
+    const { rerender } = render(<ChatArrivals messages={[first, own]} live generation={0} />);
+
+    rerender(<ChatArrivals messages={[first, message(7, 'Just before'), own]} live generation={0} />);
+    expect(said()).toBe('Hana: Just before');
+
+    const burst = [9, 10, 11, 12].map((id) => message(id, `m${id}`));
+    rerender(<ChatArrivals messages={[first, message(7, 'Just before'), own, ...burst]} live generation={0} />);
+    expect(said()).toBe('4 new messages');
+});
+
+test('what a restored page catches up on is not said', () => {
+    const { rerender } = render(<ChatArrivals messages={[message(5, 'Held')]} live={false} generation={0} />);
+    rerender(<ChatArrivals messages={[message(5, 'Held'), message(6, 'Read last time')]} live generation={0} />);
+    expect(said()).toBe('');
+
+    rerender(<ChatArrivals messages={[message(5, 'Held'), message(6, 'Read last time'), message(7, 'New')]} live generation={0} />);
+    expect(said()).toBe('Hana: New');
 });

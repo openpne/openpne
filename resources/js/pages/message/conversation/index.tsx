@@ -261,7 +261,7 @@ export default function MessageConversation() {
                 conversation whose only remaining action is clearing it out. */}
             <DeleteConversation path={path} />
 
-            <ChatArrivals messages={messages} atLatest={atLatest} generation={generation} />
+            <ChatArrivals messages={messages} live={atLatest && stream.caughtUp} generation={generation} />
 
             {/* Withheld while the banner has this slot, and at the foot of the live window
                 (docs/internals/group-talk.md, "Date headings, and what stands above a row"). */}

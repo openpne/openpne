@@ -6,6 +6,9 @@ import type { PageProps } from '@/types';
 /** Past the commit, when the head manager has written the new page's title. */
 const TITLE_WRITTEN_MS = 100;
 
+/** Then it goes, so that nobody reading on meets it at the foot of the page. */
+const STANDS_MS = 5_000;
+
 /**
  * Says the title of the page a visit arrived at, which a browser does on a page load and nothing does
  * when only the content is swapped.
@@ -26,7 +29,10 @@ export function PageAnnouncer() {
             clearTimeout(timer);
             // Emptied first, so that a page of the same name is said again.
             setTitle('');
-            timer = setTimeout(() => setTitle(withoutUnreadPrefix(document.title, (page.props as unknown as PageProps).unread?.notifications ?? 0)), TITLE_WRITTEN_MS);
+            timer = setTimeout(() => {
+                setTitle(withoutUnreadPrefix(document.title, (page.props as unknown as PageProps).unread?.notifications ?? 0));
+                timer = setTimeout(() => setTitle(''), STANDS_MS);
+            }, TITLE_WRITTEN_MS);
         });
 
         return () => {

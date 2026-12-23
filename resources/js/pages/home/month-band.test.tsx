@@ -63,7 +63,7 @@ test('opened, every month that holds an issue can be gone to and the one on scre
     // The cell prints the count as days' worth, where the grid's own default is the bare number.
     expect(screen.getByRole('link', { name: 'September 2026, 22 days of happenings' }).textContent).toBe("Sep22 days' worth");
     // A month that holds none is a label and nothing to follow.
-    expect(screen.getByLabelText('July 2026').tagName).toBe('SPAN');
+    expect(screen.getByText('July 2026').parentElement?.tagName).toBe('SPAN');
 
     fireEvent.click(toggle);
 

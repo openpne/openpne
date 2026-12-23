@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { arrivalsAfter, type ChatSeenMark } from '@/lib/chat/arrivals';
 import type { ChatStreamRow } from '@/lib/chat/types';
+import { newMessagesPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 import { markedName } from '@/lib/identity-mark';
 
@@ -14,57 +15,68 @@ interface Arrival extends ChatStreamRow {
 /** Enough to know what was said; the rest is read from the row itself. */
 const SPOKEN_CHARACTERS = 200;
 
+/** More at once, as on coming back to the tab, are counted rather than read out. */
+const SPOKEN_MESSAGES = 3;
+
 /** Long enough to have been spoken from, short enough that nobody reading the page meets it as a second copy. */
 const STANDS_MS = 5_000;
 
 /**
  * Says what others write while the conversation is open: the rows it adds are silent to a screen
  * reader. Not a live region around the list itself, which would also read out every older page loaded
- * above. `generation` tells a list that was replaced, whose rows did not arrive.
+ * above. `live` is false while the list does not stand at the newest message or is still catching up,
+ * and `generation` tells a list that was replaced: in neither case has anything arrived.
  */
-export function ChatArrivals({ messages, atLatest, generation }: { messages: readonly Arrival[]; atLatest: boolean; generation: number }) {
+export function ChatArrivals({ messages, live, generation }: { messages: readonly Arrival[]; live: boolean; generation: number }) {
     const t = useT();
-    const [spoken, setSpoken] = useState('');
-    const known = useRef<{ generation: number; mark: ChatSeenMark | null } | null>(null);
+    const [spoken, setSpoken] = useState({ turn: 0, text: '' });
+    // By id, not by the newest row alone: what was written before the reader's own message can land after it.
+    const known = useRef<{ generation: number; oldest: ChatSeenMark | null; ids: ReadonlySet<number> } | null>(null);
 
     useEffect(() => {
-        const newest = messages[messages.length - 1];
         const before = known.current;
-        const mark = newest === undefined ? null : { at: newest.createdAt, id: newest.id };
-        known.current = atLatest ? { generation, mark } : null;
-        if (before === null || !atLatest || before.generation !== generation) {
+        const [first] = messages;
+        known.current = live
+            ? { generation, oldest: first === undefined ? null : { at: first.createdAt, id: first.id }, ids: new Set(messages.map((message) => message.id)) }
+            : null;
+        if (before === null || !live || before.generation !== generation) {
             return;
         }
 
-        const count = before.mark === null ? messages.length : arrivalsAfter(messages, before.mark);
-        const arrived = messages.slice(messages.length - count).filter((message) => !message.isOwn);
+        // An older page lands above the oldest row known.
+        const since = before.oldest === null ? messages : messages.slice(messages.length - arrivalsAfter(messages, before.oldest));
+        const arrived = since.filter((message) => !message.isOwn && !before.ids.has(message.id));
         if (arrived.length === 0) {
             return;
         }
-        setSpoken(
-            arrived
-                .map(({ author, body, images }) => {
-                    const name = author ? markedName(author.name, author.isAi, t) : t('%Withdrawn_member%');
-                    const said = Array.from(body.trim()).slice(0, SPOKEN_CHARACTERS).join('');
+        const text =
+            arrived.length > SPOKEN_MESSAGES
+                ? newMessagesPhrase(t, arrived.length)
+                : arrived
+                      .map(({ author, body, images }) => {
+                          const name = author ? markedName(author.name, author.isAi, t) : t('%Withdrawn_member%');
+                          const said = Array.from(body.trim()).slice(0, SPOKEN_CHARACTERS).join('');
 
-                    return `${name}: ${said !== '' ? said : images.length > 0 ? t('Image') : t('File')}`;
-                })
-                .join('\n'),
-        );
-    }, [messages, atLatest, generation, t]);
+                          return `${name}: ${said !== '' ? said : images.length > 0 ? t('Image') : t('File')}`;
+                      })
+                      .join('\n');
+        setSpoken(({ turn }) => ({ turn: turn + 1, text }));
+    }, [messages, live, generation, t]);
 
     useEffect(() => {
-        if (spoken === '') {
+        if (spoken.text === '') {
             return;
         }
-        const timer = setTimeout(() => setSpoken(''), STANDS_MS);
+        const timer = setTimeout(() => setSpoken(({ turn }) => ({ turn, text: '' })), STANDS_MS);
 
         return () => clearTimeout(timer);
     }, [spoken]);
 
     return (
-        <p role="status" className="sr-only">
-            {spoken}
+        // aria-live beside the role: a dialog hides the page behind it from a screen reader, but not what names the attribute.
+        <p role="status" aria-live="polite" className="sr-only">
+            {/* A new element each time, so that the same words twice are said twice. */}
+            <span key={spoken.turn}>{spoken.text}</span>
         </p>
     );
 }

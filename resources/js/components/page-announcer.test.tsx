@@ -35,4 +35,7 @@ test('a page arrived at is named, without the unread count, and a page shown aga
 
     arrive('/diary/4', '(3) A walk - SNS');
     expect(container.textContent).toBe('A walk - SNS');
+
+    act(() => vi.advanceTimersByTime(5_000));
+    expect(container.textContent).toBe('');
 });

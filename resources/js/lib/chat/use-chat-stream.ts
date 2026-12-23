@@ -66,6 +66,8 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
     const [state, setState] = useState<ChatStreamState<M>>(() => initial(page, reactions?.initialVersion));
     const [loadingOlder, setLoadingOlder] = useState(false);
     const [loadingNewer, setLoadingNewer] = useState(false);
+    // False from a restore out of the browser's history until a poll has brought what the page held when it was left.
+    const [caughtUp, setCaughtUp] = useState(true);
 
     // Reading state in the interval would capture the value the tick was created with.
     const stateRef = useRef(state);
@@ -140,6 +142,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
                     if (arrived === null) {
                         return;
                     }
+                    setCaughtUp(true);
                     // The touched rows and the watermark ride the same fold, so a discarded response
                     // moves neither: a watermark moved alone would mark changes as read into a list
                     // that never saw them.
@@ -163,6 +166,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         // This list is seeded once at mount, so the app-wide reload that answers a restore does not
         // refresh it and a restore that remounts the page has to poll here.
         if (consumeHistoryRestore()) {
+            setCaughtUp(false);
             poll();
         }
 
@@ -362,6 +366,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         // It moves only when a window change lands, so a caller can tell its own jump's render from
         // the polls and merges around it.
         generation: state.generation,
+        caughtUp,
         loadingOlder,
         loadingNewer,
         loadOlder,
