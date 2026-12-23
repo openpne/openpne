@@ -13,7 +13,7 @@
             <table>
                 <tr>
                     <th><label>{{ __('Recipient') }}</label></th>
-                    <td><a href="{{ route('member.profile.show', $recipient) }}">{{ $recipient->name }}</a></td>
+                    <td><a href="{{ route('member.profile.show', $recipient) }}">{{ $recipient->name }}</a><x-classic.ai-mark :is-ai="$recipient->isAiAccount()" /></td>
                 </tr>
                 @include('message._fields', ['subject' => $subject ?? '', 'body' => $body ?? ''])
                 @include('message._image_fields')

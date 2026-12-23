@@ -25,8 +25,9 @@ export interface DiaryAvatarAuthor extends DiaryAuthor {
 
 export interface DiarySummary {
     id: number;
-    title: string;
-    excerpt: string; // plain-text body lead-in (OpenPNE 3 width-108 single line), rendered on rich rows
+    title: string; // the author's own, '' for none
+    label: string; // what names the entry: the title, else the opening of the body; never empty
+    excerpt: string; // plain-text body lead-in (OpenPNE 3 width-108 single line), rendered on rich rows; '' when label already is it
     visibility: DiaryVisibility;
     commentCount: number;
     hasImages: boolean; // drives the feed's has-photos marker
@@ -49,7 +50,7 @@ export interface DiaryDetail extends DiarySummary {
 /** `createdAt` is an offset-bearing ISO instant. */
 export interface DiaryNeighbor {
     id: number;
-    title: string;
+    label: string;
     createdAt: string;
 }
 

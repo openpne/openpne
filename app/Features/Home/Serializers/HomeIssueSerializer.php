@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Home\Serializers;
 
+use App\Features\Diary\DiaryTitle;
 use App\Features\Diary\Serializers\DiarySerializer;
 use App\Features\GroupEvent\Serializers\GroupEventSerializer;
 use App\Features\GroupTopic\Serializers\GroupTopicSerializer;
@@ -312,16 +313,28 @@ final class HomeIssueSerializer
             // front page covers the day before, and the calendar would call it stale.
             'isCurrent' => CarbonImmutable::parse($issue->issue_date)->startOfDay()
                 ->greaterThanOrEqualTo(HomeIssueDay::latest($now)),
-            ...self::section('stories', $hydrated->items(HomeIssueSection::Stories),
-                fn (array $items): array => array_map(self::story(...), $items)),
-            ...self::section('talkBursts', $hydrated->items(HomeIssueSection::Talk),
-                fn (array $items): array => array_map(self::burst(...), $items)),
+            ...self::posts($hydrated),
             ...self::section('newcomers', $hydrated->items(HomeIssueSection::Newcomers),
                 fn (array $items): array => PageSections::people(self::sourcesOf($items))),
             ...self::section('newGroups', $hydrated->items(HomeIssueSection::NewGroups),
                 fn (array $items): array => PageSections::groups(self::sourcesOf($items))),
             ...self::section('upcomingEvents', $hydrated->items(HomeIssueSection::UpcomingEvents),
                 fn (array $items): array => array_map(self::upcomingEvent(...), $items)),
+        ];
+    }
+
+    /**
+     * What members wrote: the two bands an issue shares with the front page before the first one.
+     *
+     * @return array{stories?: list<array>, talkBursts?: list<array>}
+     */
+    public static function posts(HydratedIssue $hydrated): array
+    {
+        return [
+            ...self::section('stories', $hydrated->items(HomeIssueSection::Stories),
+                fn (array $items): array => array_map(self::story(...), $items)),
+            ...self::section('talkBursts', $hydrated->items(HomeIssueSection::Talk),
+                fn (array $items): array => array_map(self::burst(...), $items)),
         ];
     }
 
@@ -332,7 +345,7 @@ final class HomeIssueSerializer
         return match (true) {
             $source instanceof Diary => self::card(
                 $source,
-                self::dek($source->body, $source->format),
+                DiaryTitle::own($source) === '' ? '' : self::dek($source->body, $source->format),
                 null,
                 self::countOf($source, 'comments'),
             ),
@@ -360,7 +373,7 @@ final class HomeIssueSerializer
     private static function headline(Diary|TimelinePost|GroupTopic|GroupEvent $source): string
     {
         return match (true) {
-            $source instanceof Diary => (string) $source->title,
+            $source instanceof Diary => DiaryTitle::label($source),
             $source instanceof TimelinePost => self::postLines($source)[0],
             default => (string) $source->name,
         };

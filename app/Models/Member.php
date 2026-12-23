@@ -42,7 +42,7 @@ use Laravel\Sanctum\HasApiTokens;
 use NotificationChannels\WebPush\HasPushSubscriptions;
 
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'password_scheme', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'last_login_at', 'tokens'])]
+#[Hidden(['password', 'password_scheme', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'last_login_at', 'tokens', 'inviter_id'])]
 class Member extends Authenticatable implements FilamentUser, PasskeyUser
 {
     /** @use HasFactory<MemberFactory> */
@@ -146,6 +146,12 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
         RecoveryCodeReplaced::dispatch($this, $code);
     }
 
+    /** Who let this member in, by mail or by an invite link; null once the inviter has withdrawn, while inviter_id stays. */
+    public function inviter(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'inviter_id');
+    }
+
     protected function casts(): array
     {
         return [
@@ -161,6 +167,7 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
             'session_generation' => 'integer',
             'mfa_setup_version' => 'integer',
             'withdrawal_started_at' => 'datetime',
+            'inviter_id' => 'integer',
         ];
     }
 

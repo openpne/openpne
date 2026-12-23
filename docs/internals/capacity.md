@@ -26,7 +26,8 @@ members alone are below the cap.
 
 A link is a seat whoever asked for it: on an open site, addresses that never complete hold seats
 until their links expire or an administrator revokes them, bounded by the `register-email` limiter
-and the TTL. That is accepted: the host's cap is the business lever, not a defence.
+and the TTL. A member's [invite link](security.md#invite-links) opens the same way in on a site where
+only members invite, and stopping it frees the seats it holds. That is accepted: the host's cap is the business lever, not a defence.
 
 ### Reservation
 

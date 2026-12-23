@@ -98,3 +98,14 @@ test.each([
     expect((await screen.findByRole('alert')).textContent).toBe(note);
     expect(field.value).toBe('on my way');
 });
+
+test('a picture the browser cannot decode falls back to its name', () => {
+    const form = mount();
+    fireEvent.drop(form, { dataTransfer: filesDrag([picture('undecodable.png')]) });
+
+    fireEvent.error(form.querySelector('img') as HTMLImageElement);
+
+    expect(form.querySelector('img')).toBeNull();
+    expect(screen.getByText('undecodable.png')).toBeTruthy();
+    expect(screen.getAllByLabelText(/Remove attachment/)).toHaveLength(1);
+});

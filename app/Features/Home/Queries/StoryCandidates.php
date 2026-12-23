@@ -6,6 +6,7 @@ namespace App\Features\Home\Queries;
 
 use App\Features\Home\Data\HomeIssueWindow;
 use App\Features\Home\Data\PlannedItem;
+use App\Models\Member;
 use Illuminate\Support\Collection;
 
 /**
@@ -24,6 +25,14 @@ interface StoryCandidates
      * @return Collection<int, PlannedItem>
      */
     public function __invoke(HomeIssueWindow $window, int $limit): Collection;
+
+    /**
+     * The newest $limit whatever their age, minus an author who blocks $viewer: what the front page
+     * lists until there is an issue. The ledger does not apply, being empty then.
+     *
+     * @return Collection<int, PlannedItem>
+     */
+    public function recent(Member $viewer, int $limit): Collection;
 
     /**
      * One row by id, or null if it is not something every member may read. Neither the window nor

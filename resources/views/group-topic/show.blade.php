@@ -77,7 +77,7 @@
                             <p class="heading">
                                 <strong>{{ $comment->number }}</strong>:
                                 @if ($comment->member)
-                                    <a href="{{ route('member.profile.show', $comment->member) }}">{{ $comment->member->name }}</a>
+                                    <a href="{{ route('member.profile.show', $comment->member) }}">{{ $comment->member->name }}</a><x-classic.ai-mark :is-ai="$comment->member->isAiAccount()" />
                                 @else
                                     {{ __('%Withdrawn_member%') }}
                                 @endif

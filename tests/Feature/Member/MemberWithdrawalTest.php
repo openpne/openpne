@@ -217,7 +217,7 @@ class MemberWithdrawalTest extends TestCase
 
         $grant = $this->grantFor($member, ReauthPurpose::Withdrawal);
         $this->actingAs($member)->post('/member/config/withdrawal', ['reauth_grant' => $grant])
-            ->assertSessionHasErrors('confirm');
+            ->assertSessionHasErrors(['confirm' => 'Tick the box to withdraw.']);
 
         $this->assertModelExists($member);
         $this->assertNull(ReauthGrant::findOrFail($grant)->used_at);
