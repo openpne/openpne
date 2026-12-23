@@ -47,21 +47,22 @@ class RecordKnownBrowser
 
         SecurityLog::event('login.new_browser', ['guard' => 'member', 'member_id' => $member->getKey()]);
 
+        $limiter = NewBrowserLoginNotification::limiter($member);
         // Past the limit the browser stays unknown, as after a mail that failed: still owed.
-        if (rescue(fn (): bool => NewBrowserLoginNotification::spend($member), true) === false) {
+        if (rescue(fn (): bool => NewBrowserLoginNotification::spend($limiter), true) === false) {
             rescue(fn () => $browser?->delete());
 
             return;
         }
 
-        $notice = (new NewBrowserLoginNotification(
-            now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()), $member->locale ?? SiteLocale::default(), $browser?->id,
-        ))->sentTo($member->email);
         try {
-            $member->notify($notice);
+            $member->notify((new NewBrowserLoginNotification(
+                now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()), $member->locale ?? SiteLocale::default(), $browser?->id, $limiter,
+            ))->sentTo($member->email));
         } catch (Throwable $e) {
             report($e);
-            rescue(fn () => $notice->failed());
+            // Untold, so the next sign-in from it is a first one again.
+            rescue(fn () => $browser?->delete());
         }
     }
 

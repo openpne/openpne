@@ -132,7 +132,7 @@ final class MailTemplateDefaults
             'ja' => 'ログインのお知らせ',
         ],
         'second-step-failed' => [
-            'en' => 'Someone entered your password but failed two-factor authentication',
+            'en' => 'Your password was entered but two-factor authentication failed',
             'ja' => '正しいパスワードの入力後、2要素認証に失敗したログインがありました',
         ],
         'signature' => [

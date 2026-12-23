@@ -8,6 +8,7 @@ use App\Auth\PasswordResetLinkUnusable;
 use App\Features\Member\Actions\ChangeMemberPassword;
 use App\Models\Member;
 use App\Notifications\Member\PasswordChangedNotification;
+use App\Support\SiteLocale;
 use App\Support\UserAgentLabel;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
@@ -48,7 +49,8 @@ class ResetMemberPassword implements ResetsUserPasswords
         // rather than shown as a failed reset.
         rescue(function () use ($member): void {
             $member->notify((new PasswordChangedNotification(
-                $member->locale ?? app()->getLocale(), now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()),
+                $member->locale ?? SiteLocale::default(), now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()),
+                [(int) $member->getKey(), (int) $member->session_generation],
             ))->sentTo($member->email));
             KnownBrowsers::expectAfterReset(app('session.store'), $member);
         });

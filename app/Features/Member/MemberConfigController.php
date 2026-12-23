@@ -44,6 +44,7 @@ use App\Support\Feature;
 use App\Support\PreferenceKey;
 use App\Support\PushDelivery;
 use App\Support\SecurityLog;
+use App\Support\SiteLocale;
 use App\Support\Surface;
 use App\Support\SurfaceResolver;
 use App\Support\UserAgentLabel;
@@ -293,7 +294,7 @@ class MemberConfigController extends Controller
         SecurityLog::event('password.changed', ['guard' => 'member', 'member_id' => $viewer->getKey()]);
 
         $viewer->notify((new PasswordChangedNotification(
-            $viewer->locale ?? app()->getLocale(), now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()),
+            $viewer->locale ?? SiteLocale::default(), now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()),
         ))->sentTo($viewer->email));
 
         return $this->savedRedirect($request, MemberConfigCategory::Password);

@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Member;
 
+use App\Auth\KnownBrowsers;
 use App\Mail\Template\MailTemplate;
 use App\Notifications\Concerns\HoldsAddress;
 use App\Notifications\Concerns\RendersMailTemplate;
@@ -22,13 +23,26 @@ class PasswordChangedNotification extends Notification implements HeldAddress, S
     use Queueable;
     use RendersMailTemplate;
 
-    /** @param  string|null  $device  null when the user agent names nothing known */
+    /**
+     * @param  string|null  $device  null when the user agent names nothing known
+     * @param  array{int, int}|null  $reset  the member and generation of a reset, whose next sign-in this mail stands for
+     */
     public function __construct(
         string $locale,
         public readonly ?int $at = null,
         public readonly ?string $device = null,
+        public readonly ?array $reset = null,
     ) {
         $this->locale($locale);
+    }
+
+    /** After the last try, in a worker or once the response is out. */
+    public function failed(): void
+    {
+        // Unset in a job queued before it existed.
+        if (isset($this->reset)) {
+            KnownBrowsers::resetUntold(...$this->reset);
+        }
     }
 
     /** @return list<string> */

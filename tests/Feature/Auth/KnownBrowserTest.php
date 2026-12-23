@@ -37,6 +37,7 @@ use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
 use Laravel\Passkeys\Actions\StorePasskey;
 use Laravel\Passkeys\Support\WebAuthn;
+use PHPUnit\Framework\Attributes\TestWith;
 use PragmaRX\Google2FA\Google2FA;
 use ReflectionClass;
 use RuntimeException;
@@ -742,7 +743,7 @@ class KnownBrowserTest extends TestCase
     /** What an update finds in the queue. */
     public function test_a_notice_queued_before_its_later_fields_existed_is_still_sent(): void
     {
-        foreach ([[new NewBrowserLoginNotification(0, null, 'en'), ['browser']], [new SecondStepFailedNotification(0, null, 'en'), ['member']], [new PasswordChangedNotification('en'), ['at', 'device']]] as [$mail, $added]) {
+        foreach ([[new NewBrowserLoginNotification(0, null, 'en'), ['browser', 'limiter']], [new SecondStepFailedNotification(0, null, 'en'), ['member']], [new PasswordChangedNotification('en'), ['at', 'device', 'reset']]] as [$mail, $added]) {
             $old = (new ReflectionClass($mail))->newInstanceWithoutConstructor();
             foreach ((new ReflectionClass($mail))->getProperties() as $property) {
                 if ($property->isInitialized($mail) && ! in_array($property->getName(), $added, true)) {
@@ -756,6 +757,79 @@ class KnownBrowserTest extends TestCase
                 $old->failed();
             }
         }
+    }
+
+    #[TestWith(['deferred', false])]
+    #[TestWith(['database', false])]
+    #[TestWith(['database', true])]
+    public function test_a_reset_whose_mail_fails_later_leaves_the_sign_in_owed(string $queue, bool $signedInBefore): void
+    {
+        Exceptions::fake();
+        $jar = [];
+        $work = fn () => Artisan::call('queue:work', ['--stop-when-empty' => true, '--memory' => 4096]);
+        $this->realMail('smtp', $queue);
+        $this->resetPassword($jar);
+        if ($signedInBefore) {
+            $this->signIn($jar, password: 'a-brand-new-Passw0rd');
+            $this->signOut($jar);
+            $this->assertSame(1, KnownBrowser::count());
+        }
+        $work();
+        $this->assertSame(0, KnownBrowser::count());
+
+        $this->realMail('array', $queue);
+        $this->signIn($jar, password: 'a-brand-new-Passw0rd');
+        $work();
+
+        $this->assertCount(1, $this->mails());
+        $this->assertSame(1, KnownBrowser::count());
+    }
+
+    public function test_the_mail_about_a_reset_is_not_in_the_resetting_browsers_language(): void
+    {
+        config(['openpne.site_locale' => 'ja']);
+        $jar = [];
+        $this->send($jar, 'GET', '/login');
+        $this->send($jar, 'POST', '/locale', ['locale' => 'en']);
+        $this->resetPassword($jar);
+
+        Notification::assertSentTo($this->member, PasswordChangedNotification::class, fn ($mail): bool => $mail->locale === 'ja');
+    }
+
+    /** A revocation deletes the rows while the mails still wait. */
+    public function test_mails_that_failed_after_a_revocation_do_not_count_towards_the_limit(): void
+    {
+        Exceptions::fake();
+        $this->realMail('smtp', 'database');
+        for ($i = 0; $i < 10; $i++) {
+            $jar = [];
+            $this->signIn($jar);
+        }
+        DB::transaction(fn () => SessionRevocation::revokeMember(Member::whereKey($this->member->getKey())->lockForUpdate()->sole()));
+        Artisan::call('queue:work', ['--stop-when-empty' => true, '--memory' => 4096]);
+
+        $this->realMail('array', 'sync');
+        for ($i = 0; $i < 3; $i++) {
+            $jar = [];
+            $this->signIn($jar);
+        }
+
+        $this->assertCount(3, $this->mails());
+    }
+
+    public function test_a_new_password_starts_the_daily_limit_anew(): void
+    {
+        for ($i = 0; $i < 11; $i++) {
+            $jar = [];
+            $this->signIn($jar);
+        }
+        $this->assertTold(10);
+        $owner = $another = [];
+        $this->resetPassword($owner);
+
+        $this->signIn($another, password: 'a-brand-new-Passw0rd');
+
+        $this->assertTold(11);
     }
 
     public function test_sign_ins_past_the_daily_limit_are_not_mailed_and_stay_owed(): void

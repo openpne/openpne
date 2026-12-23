@@ -13,6 +13,7 @@ use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 
@@ -73,6 +74,24 @@ final class KnownBrowsers
         $session->put(self::SESSION_RESET, [(int) $member->getKey(), (int) $member->session_generation]);
     }
 
+    /** When that mail failed after all: the sign-in after the reset is owed, whether or not it has been made. */
+    public static function resetUntold(int $member, int $generation): void
+    {
+        Cache::put(self::untoldKey($member, $generation), true, 86400);
+        DB::transaction(function () use ($member, $generation): void {
+            $locked = Member::whereKey($member)->lockForUpdate()->first();
+            // Every browser on record is one from after the reset, which forgot the rest.
+            if ($locked !== null && (int) $locked->session_generation === $generation) {
+                self::forgetAllBut($locked, null);
+            }
+        });
+    }
+
+    private static function untoldKey(int $member, int $generation): string
+    {
+        return "password-reset-untold|{$member}|{$generation}";
+    }
+
     /**
      * Records the sign-in the session has just begun: the browser's row, or null when the member had signed in
      * from it before or has just reset their password in it.
@@ -81,7 +100,8 @@ final class KnownBrowsers
     {
         // Taken out here: the value itself is not to be stored.
         $offer = $session->pull(self::SESSION_OFFER);
-        $afterReset = $session->pull(self::SESSION_RESET) === [(int) $member->getKey(), (int) $session->get(self::guard()->generationKey(), 0)];
+        $login = [(int) $member->getKey(), (int) $session->get(self::guard()->generationKey(), 0)];
+        $afterReset = $session->pull(self::SESSION_RESET) === $login;
         // Before anything that can fail, or keep() would later pass the browser off as one from before this record.
         $session->put(self::SESSION_DAY, now()->toDateString());
 
@@ -91,7 +111,8 @@ final class KnownBrowsers
         self::queue($token);
 
         // Unsaved when a revocation has ended this sign-in, and the reset vouches for nothing past one.
-        return $afterReset && $new?->exists ? null : $new;
+        // Asked after the row is written: a failure from here on deletes it.
+        return $afterReset && $new?->exists && ! rescue(fn (): bool => Cache::has(self::untoldKey(...$login)), true) ? null : $new;
     }
 
     /**

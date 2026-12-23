@@ -405,14 +405,14 @@ change, which signs every other device out and makes each of their browsers unkn
   a word. So the mails say only that no record of an earlier sign-in was found, not that there was none, and that
   this also happens with the browser a member always uses.
 - **A password reset** is mailed itself, with the time and device, so the sign-in after it is not. That
-  counts for the one member and session, until the next revocation, and only when that mail was handed over. The browser is
+  counts for the one member and session, until the next revocation, and not when that mail failed. The browser is
   not known before the sign-in, so a failed second step in between is still told.
 - **The language is the member's, or the site's**, never the signing-in browser's, which may be an intruder's.
 - **Nothing here stops a sign-in** ([`RecordKnownBrowser`](../../app/Listeners/Auth/RecordKnownBrowser.php)).
   When the record cannot be read the member is told, and when the mail cannot be handed over, or fails for good later, the browser
   is unknown again, so the next sign-in from it is told.
 - **At most ten mails a day** go to a member about new browsers, or whoever holds the password could fill
-  their mailbox. A browser past the limit stays unknown and so still owed; the security log has every sign-in.
+  their mailbox; a new password starts the count anew. A browser past the limit stays unknown and so still owed; the security log has every sign-in.
 - **The mails go to the address held at the time**, not the one a queue would read later, as does the one
   about a changed password.
 - **Accepted:** whoever also reads the member's mail can hide the notice, and a sign-in by someone else
