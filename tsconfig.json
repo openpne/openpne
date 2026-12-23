@@ -27,6 +27,8 @@
         "resources/js/**/*.tsx",
         "resources/js/**/*.d.ts",
         "vite.config.ts",
-        "vitest.config.ts"
+        "vitest.config.ts",
+        "playwright.config.ts",
+        "tests/e2e/**/*.ts"
     ]
 }
