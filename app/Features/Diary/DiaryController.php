@@ -95,8 +95,6 @@ class DiaryController extends Controller
             return GuestLoginRedirect::response();
         }
 
-        // Read the date off the route by name: a positional scalar would collide with the
-        // `surface` default on the /m/* route.
         $day = $request->route('day');
         $period = ArchivePeriod::fromYearMonthDay(
             (int) $request->route('year'),
