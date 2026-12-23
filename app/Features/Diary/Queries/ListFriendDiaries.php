@@ -30,8 +30,10 @@ class ListFriendDiaries
     /** @return StreamPage<Diary> */
     public function __invoke(Member $viewer, ?StreamCursor $before = null, int $perPage = self::PER_PAGE): StreamPage
     {
-        return $this->pageInWindow($viewer, $before, $perPage)
-            ?? StreamQuery::older($this->query($viewer), $before, $perPage);
+        $friendIds = $this->friendIds($viewer);
+
+        return $this->pageInWindow($viewer, $friendIds, $before, $perPage)
+            ?? StreamQuery::older($this->query($viewer, $friendIds), $before, $perPage);
     }
 
     /**
@@ -41,8 +43,10 @@ class ListFriendDiaries
      */
     public function take(Member $viewer, int $limit): Collection
     {
-        return $this->pageInWindow($viewer, null, $limit)->rows
-            ?? $this->query($viewer)->limit($limit)->get();
+        $friendIds = $this->friendIds($viewer);
+
+        return $this->pageInWindow($viewer, $friendIds, null, $limit)->rows
+            ?? $this->query($viewer, $friendIds)->limit($limit)->get();
     }
 
     /**
@@ -50,11 +54,12 @@ class ListFriendDiaries
      * a member with few and when the window ends first. Asked by author, every diary of those friends is
      * read and sorted.
      *
+     * @param  list<int>  $friendIds
      * @return StreamPage<Diary>|null
      */
-    private function pageInWindow(Member $viewer, ?StreamCursor $before, int $perPage): ?StreamPage
+    private function pageInWindow(Member $viewer, array $friendIds, ?StreamCursor $before, int $perPage): ?StreamPage
     {
-        if (! $viewer->hasAtLeastFriends($this->manyFriends)) {
+        if (count($friendIds) < $this->manyFriends) {
             return null;
         }
 
@@ -68,7 +73,7 @@ class ListFriendDiaries
             ->orderByDesc('id');
         $edge = StreamWindow::edge($axis, $this->window);
 
-        $query = $this->query($viewer)->forceIndex('diaries_created_at_id_index');
+        $query = $this->query($viewer, $friendIds)->forceIndex('diaries_created_at_id_index');
         if ($edge !== null) {
             StreamWindow::from($query, $edge);
         }
@@ -77,11 +82,18 @@ class ListFriendDiaries
         return $edge === null || $page->hasOlder ? $page : null;
     }
 
-    /** @return Builder<Diary> */
-    private function query(Member $viewer): Builder
+    /** @return list<int> */
+    private function friendIds(Member $viewer): array
     {
-        $friendIds = $viewer->friendships()->pluck('members.id');
+        return $viewer->friendships()->pluck('members.id')->all();
+    }
 
+    /**
+     * @param  list<int>  $friendIds
+     * @return Builder<Diary>
+     */
+    private function query(Member $viewer, array $friendIds): Builder
+    {
         $query = Diary::with('member.avatar.file')->withCount(['comments', 'pictures'])
             ->whereIntegerInRaw('member_id', $friendIds)
             ->where('visibility', '<=', Visibility::Friends->value);
