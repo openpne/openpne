@@ -148,12 +148,24 @@ test.each([
     expect(unloadAsks()).toBe(true);
 });
 
-test('a submission answered by a full load elsewhere is let go, and one back to this page is not', () => {
+test('a submission answered by a full load is let go', () => {
     renderWithProviders(<Page unsaved />);
-    emit('start', { visit: visitTo('/diary/create', { method: 'post' }) });
-
-    emit('location', { url: new URL('/diary/new', window.location.href) });
+    emit('location');
     expect(unloadAsks()).toBe(true);
-    emit('location', { url: new URL('/diary/7', window.location.href) });
+
+    emit('start', { visit: visitTo('/diary/create', { method: 'post' }) });
+    emit('location');
     expect(unloadAsks()).toBe(false);
+});
+
+test('the question goes once a submission under way leaves nothing to lose', async () => {
+    const { rerender } = renderWithProviders(<Page unsaved />);
+    act(() => void emit('before', { visit: visitTo('/friend/list') }));
+    expect(await screen.findByRole('alertdialog')).toBeTruthy();
+
+    rerender(<Page unsaved={false} />);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(visit).not.toHaveBeenCalled();
 });

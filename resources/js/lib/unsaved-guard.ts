@@ -17,8 +17,7 @@ export interface GuardedVisit {
 interface GuardRouter {
     on(type: 'before', callback: (event: { detail: { visit: GuardedVisit } }) => boolean | void): () => void;
     on(type: 'start' | 'finish', callback: (event: { detail: { visit: GuardedVisit } }) => void): () => void;
-    on(type: 'location', callback: (event: { detail: { url: URL } }) => void): () => void;
-    on(type: 'navigate' | 'httpException' | 'networkError', callback: () => void): () => void;
+    on(type: 'location' | 'navigate' | 'httpException' | 'networkError', callback: () => void): () => void;
     visit(url: URL, options: object): void;
 }
 
@@ -129,10 +128,10 @@ export function installUnsavedGuard(router: GuardRouter): void {
     // A visit answered by a prefetch has no finish of its own.
     router.on('httpException', stayed);
     router.on('networkError', stayed);
-    router.on('location', ({ detail: { url } }) => {
-        // The answer to a submission can arrive as a full load once the site has been updated. One
-        // back to this same page is left to ask, since it also carries a refusal, and the text with it.
-        if (visiting && url.pathname !== window.location.pathname) {
+    router.on('location', () => {
+        // A stored submission is answered by a full load once the site has been updated; a refused
+        // one is not (HandleInertiaRequests::onVersionChange), so its text stays.
+        if (visiting) {
             leaving = true;
         }
     });

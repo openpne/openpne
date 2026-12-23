@@ -7,15 +7,28 @@ import { armUnsavedGuard } from '@/lib/unsaved-guard';
 export function useUnsavedGuard(unsaved: boolean): void {
     const t = useT();
     const confirm = useConfirm();
-    const ask = useEffectEvent(() =>
+    const ask = useEffectEvent((signal: AbortSignal) =>
         confirm({
             title: t('Leave this page?'),
             description: t('What you have written here has not been saved and will be lost.'),
             confirmLabel: t('Leave'),
             cancelLabel: t('Keep writing'),
             danger: true,
+            signal,
         }),
     );
 
-    useEffect(() => (unsaved ? armUnsavedGuard(() => ask()) : undefined), [unsaved]);
+    useEffect(() => {
+        if (!unsaved) {
+            return;
+        }
+        // A submission under way can be answered while the question stands, and then there is nothing left to ask about.
+        const settled = new AbortController();
+        const disarm = armUnsavedGuard(() => ask(settled.signal));
+
+        return () => {
+            disarm();
+            settled.abort();
+        };
+    }, [unsaved]);
 }
