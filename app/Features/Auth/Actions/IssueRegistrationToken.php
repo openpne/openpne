@@ -7,6 +7,7 @@ use App\Features\Auth\MemberCapacity;
 use App\Features\Auth\MemberCapacityReached;
 use App\Features\Auth\RegistrationTokenSource;
 use App\Mail\Template\MailUrlMapper;
+use App\Models\InviteLink;
 use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Notifications\Auth\RegistrationLinkNotification;
@@ -32,13 +33,15 @@ class IssueRegistrationToken
         RegistrationTokenSource $source = RegistrationTokenSource::Selfservice,
         ?Member $inviter = null,
         ?string $message = null,
+        ?InviteLink $link = null,
     ): IssueResult {
         $email = Str::lower(Str::trim($email));
-        [$result, $raw] = $this->issue($email, $source, $inviter);
+        [$result, $raw] = $this->issue($email, $source, $inviter, link: $link);
 
         if ($raw !== null) {
+            // An invite link's maker is not named, as on its screen: whoever finds the link could ask for this mail.
             Notification::route('mail', $email)->notify(
-                new RegistrationLinkNotification($raw, app()->getLocale(), $source, $inviter?->name, $message),
+                new RegistrationLinkNotification($raw, app()->getLocale(), $source, $link === null ? $inviter?->name : null, $message),
             );
         }
 
@@ -64,7 +67,7 @@ class IssueRegistrationToken
      * @param  (Closure(CarbonInterface): void)|null  $alongside
      * @return array{IssueResult, ?string} the raw token only when one was issued
      */
-    private function issue(string $email, RegistrationTokenSource $source, ?Member $inviter, ?Closure $alongside = null): array
+    private function issue(string $email, RegistrationTokenSource $source, ?Member $inviter, ?Closure $alongside = null, ?InviteLink $link = null): array
     {
         if (! NewEmailAddress::accepts($email)) {
             throw new InvalidArgumentException('A registration link is only issued for an address NewEmailAddress accepts.');
@@ -78,10 +81,10 @@ class IssueRegistrationToken
         }
 
         // A single atomic upsert, so two concurrent first requests cannot race the unique index into a
-        // 500, and source/inviter_id are overwritten on every issuance so a self re-request never
+        // 500, and the provenance columns are overwritten on every issuance so a self re-request never
         // inherits a prior invite's provenance.
         $raw = Str::random(40);
-        $write = static function () use ($email, $raw, $source, $inviter, $alongside): void {
+        $write = static function () use ($email, $raw, $source, $inviter, $alongside, $link): void {
             $createdAt = now();
             RegistrationToken::upsert(
                 [[
@@ -89,10 +92,11 @@ class IssueRegistrationToken
                     'token' => hash('sha256', $raw),
                     'source' => $source->value,
                     'inviter_id' => $inviter?->getKey(),
+                    'invite_link_id' => $link?->getKey(),
                     'created_at' => $createdAt,
                 ]],
                 ['email'],
-                ['token', 'source', 'inviter_id', 'created_at'],
+                ['token', 'source', 'inviter_id', 'invite_link_id', 'created_at'],
             );
 
             if ($alongside !== null) {

@@ -13,6 +13,7 @@ use App\Features\Auth\RegistrationMode;
 use App\Features\Auth\RegistrationTokenSource;
 use App\Features\Group\Actions\JoinDefaultGroups;
 use App\Models\AdminRoleInvite;
+use App\Models\InviteLink;
 use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Support\Feature;
@@ -58,10 +59,15 @@ class CompleteRegistration
                 throw new RegistrationLinkUnusable(refused: true);
             }
 
+            $this->takeInviteLinkUse($link);
+
             $member = $this->create->create(['email' => $link->email] + $input, $passwordHash);
             if ($inviteLive) {
                 $member->forceFill(['admin_granted_at' => now(), 'admin_generation' => 1])->save();
                 $invite->delete();
+            }
+            if ($link->inviter_id !== null) {
+                $member->forceFill(['inviter_id' => $link->inviter_id])->save();
             }
             $this->autoFriendInviter($link, $member);
             ($this->joinDefaultGroups)($member);
@@ -82,7 +88,23 @@ class CompleteRegistration
         return $member;
     }
 
+    /** Counted here, not when the mail is asked for, so an address that never completes uses nothing up. */
+    private function takeInviteLinkUse(RegistrationToken $pending): void
+    {
+        if ($pending->source !== RegistrationTokenSource::InviteLink) {
+            return;
+        }
+
+        $link = InviteLink::whereKey($pending->invite_link_id)->admitting()->lockForUpdate()->first();
+        if ($link === null) {
+            throw new RegistrationLinkUnusable(refused: false);
+        }
+
+        $link->increment('uses');
+    }
+
     /**
+     * Not for an invite link: whoever it is passed on to would read the maker's %friend%-only posts.
      * Friended at completion rather than at invite time as OpenPNE 3 did, since no member exists to
      * reference until now. The existence check covers a store with FK enforcement off, so a deleted
      * inviter never leaves a friendship pointing at no one.

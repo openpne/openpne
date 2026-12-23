@@ -14,6 +14,7 @@ use App\Features\Auth\RegistrationMode;
 use App\Features\Auth\RegistrationTokenSource;
 use App\Filament\Support\PanelActor;
 use App\Filament\Support\ScreenLink;
+use App\Filament\Widgets\InviteLinksWidget;
 use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Rules\NewEmailAddress;
@@ -39,6 +40,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Filament\Widgets\Widget;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -88,6 +90,12 @@ class InviteMembers extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         return [ScreenLink::to(RegistrationSettings::class)];
+    }
+
+    /** @return list<class-string<Widget>> */
+    protected function getFooterWidgets(): array
+    {
+        return [InviteLinksWidget::class];
     }
 
     public function mount(): void

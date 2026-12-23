@@ -173,7 +173,7 @@ class MemberRouteParity extends RouteParity
             ],
             // member/invite → inviteInput.php (+ inviteSuccess.php / inviteError.php)
             'invite' => [
-                new ScreenElement('form box id inviteForm', L::Two, S::Partial, "inviteInput.php op_include_form('inviteForm', \$form, array('title' => 'Invite a friend to %sns_name%'))", 'the id and kind are kept; the heading drops the SNS name ("Invite a new member")'),
+                new ScreenElement('form box id inviteForm', L::Two, S::Partial, "inviteInput.php op_include_form('inviteForm', \$form, array('title' => 'Invite a friend to %sns_name%'))", 'the id and kind are kept; the heading reads "Invite by email", beside a box for invite links, which OpenPNE 3 did not have'),
                 new ScreenElement('mail address input', L::One, S::Ported, 'InviteForm mail_address'),
                 new ScreenElement('optional message textarea', L::Two, S::Ported, "InviteForm message (label 'Message(Arbitrary)')"),
                 new ScreenElement('two-column form table', L::Two, S::Ported, '_partsForm.php table > tr > th/td', 'input#member_config_mail_address.input_text and textarea#member_config_message under th > label, as the member_config[%s] name format drew them'),
