@@ -4,6 +4,7 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
 import { HttpErrorDialog } from '@/components/http-error-dialog';
 import { MemberLayout } from '@/components/member-layout';
+import { PageAnnouncer } from '@/components/page-announcer';
 import { SyncLocaleWithServer } from '@/components/sync-locale';
 import { TooltipProvider } from '@/components/ui/tooltip';
 // Imported here, not from the settings page's `useColorMode`, so the color-mode listener installs
@@ -91,6 +92,7 @@ void createInertiaApp({
                 <TooltipProvider delayDuration={500} skipDelayDuration={300} disableHoverableContent>
                     <App {...props} />
                     <HttpErrorDialog />
+                    <PageAnnouncer />
                 </TooltipProvider>
             </LaravelReactI18nProvider>,
         );

@@ -1,6 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ChatArrivals } from '@/components/chat-arrivals';
 import { ChatDayHeading } from '@/components/chat-day-heading';
 import { ChatScrollDay } from '@/components/chat-scroll-day';
 import { EditBodyDialog } from '@/components/compose/edit-body-dialog';
@@ -493,6 +494,8 @@ export default function GroupTalkIndex() {
             <Head title={t('Talk')} />
 
             {isMember && <TalkMuteToggle groupId={group.id} muted={isMuted} />}
+
+            <ChatArrivals messages={messages} atLatest={atLatest} generation={generation} />
 
             {/* Withheld while the banner has this slot, and at the foot of the live window
                 (docs/internals/group-talk.md, "Date headings, and what stands above a row"). */}
