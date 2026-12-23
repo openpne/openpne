@@ -77,3 +77,28 @@ test('the server-drawn error box is reused and announced', () => {
     expect(document.getElementById('timeline-upload-error')!.getAttribute('role')).toBe('alert');
     expect(document.getElementById('timeline-upload-error')!.textContent).toBe('Too large.');
 });
+
+test.each([
+    ['once the page is shown', () => window.dispatchEvent(new Event('pageshow'))],
+    ['at a click into the box while pictures still load', () => document.getElementById('timeline-textarea')!.dispatchEvent(new Event('focus'))],
+])('a draft the browser puts back after the script has run can be posted %s', (_when, event) => {
+    mount();
+    const submit = document.getElementById('timeline-submit-button') as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+
+    (document.getElementById('timeline-textarea') as HTMLTextAreaElement).value = 'draft';
+    event();
+
+    expect(submit.disabled).toBe(false);
+    expect(document.getElementById('counter')!.textContent).toBe('135');
+    expect(document.getElementById('timeline-submit-area')!.style.display).toBe('inline');
+});
+
+test('a picture the browser puts back without text is shown', () => {
+    const input = mount();
+    Object.defineProperty(input, 'files', { configurable: true, value: [{ name: 'photo.png', type: 'image/png', size: 5 }] });
+    window.dispatchEvent(new Event('pageshow'));
+
+    expect(document.getElementById('photo-file-name')!.textContent).toBe('photo.png');
+    expect(document.getElementById('timeline-submit-area')!.style.display).toBe('inline');
+});
