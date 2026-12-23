@@ -20,6 +20,7 @@ use App\Support\SurfaceResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -43,7 +44,7 @@ class MemberPasskeyController extends Controller
         $options = $request->registrationOptions();
 
         try {
-            [$passkey, $fingerprint] = $register($viewer, $request->credential(), $options, $request->session(), $request->reauthGrant());
+            [$passkey, $fingerprint, $undo] = $register($viewer, $request->credential(), $options, $request->session(), $request->reauthGrant());
         } catch (ReauthGrantRefused $e) {
             if (ReauthGrants::wasUsed($request->session(), $viewer, ReauthPurpose::PasskeyAdd, PasskeyRegistrationBinding::subject($options), $e->grantId)) {
                 return response()->json(['reason' => 'used'], 409);
@@ -61,7 +62,7 @@ class MemberPasskeyController extends Controller
 
         // Logged before the fallible enqueue, which must not suppress the audit record.
         SecurityLog::event('passkey.registered', ['guard' => 'member', 'member_id' => $viewer->getKey(), 'passkey_id' => $passkey->getKey()]);
-        $viewer->notify(new PasskeyRegisteredNotification($viewer->locale ?? app()->getLocale()));
+        Notification::route('mail', $undo->email)->notify(new PasskeyRegisteredNotification($undo->rawToken, $viewer->locale ?? app()->getLocale()));
 
         return response()->json(['id' => $passkey->getKey(), 'name' => $passkey->name]);
     }

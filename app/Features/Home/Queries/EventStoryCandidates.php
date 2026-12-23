@@ -9,7 +9,9 @@ use App\Features\Home\Data\HomeIssueWindow;
 use App\Features\Home\Data\PlannedItem;
 use App\Features\Home\HomeIssueLedger;
 use App\Features\Home\HomeIssueSection;
+use App\Models\Group;
 use App\Models\GroupEvent;
+use App\Models\Member;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -43,6 +45,17 @@ final class EventStoryCandidates implements StoryCandidates
             ->map($this->item(...));
     }
 
+    public function recent(Member $viewer, int $limit): Collection
+    {
+        // A board is its group's, so a block between two members hides nothing on it.
+        return $this->readableByEveryMember()
+            ->orderByDesc('group_events.created_at')
+            ->orderByDesc('group_events.id')
+            ->limit($limit)
+            ->get()
+            ->map($this->item(...));
+    }
+
     public function find(int $id): ?PlannedItem
     {
         $event = $this->readableByEveryMember()->whereKey($id)->first();
@@ -54,7 +67,12 @@ final class EventStoryCandidates implements StoryCandidates
     private function readableByEveryMember(): Builder
     {
         return GroupEvent::query()
-            ->whereHas('group', fn (Builder $group) => $group->where('topic_read_access', TopicReadAccess::Everyone))
+            // A scalar read, not whereHas: MySQL flattens that into a join led by `groups`, and recent()
+            // then sorts and counts every board entry on the site (docs/internals/ordering.md, "Counts after the cut").
+            ->where(
+                Group::query()->select('topic_read_access')->whereColumn('groups.id', 'group_events.group_id'),
+                TopicReadAccess::Everyone->value,
+            )
             ->withCount(['comments', 'participants']);
     }
 

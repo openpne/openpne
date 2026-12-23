@@ -15,6 +15,7 @@ use App\Support\SecurityLog;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -33,7 +34,7 @@ class MemberMfaController extends Controller
         $viewer = $this->viewer();
 
         try {
-            $fingerprint = $confirm($viewer, (string) $request->validated('code'), $request->session(), $request->reauthGrant());
+            [$fingerprint, $undo] = $confirm($viewer, (string) $request->validated('code'), $request->session(), $request->reauthGrant());
         } catch (ReauthGrantRefused) {
             throw $request->reauthAgain();
         } catch (MfaAlreadyConfirmed) {
@@ -62,7 +63,7 @@ class MemberMfaController extends Controller
 
         // Logged before the fallible enqueue, which must not suppress the audit record.
         SecurityLog::event('mfa.enabled', ['guard' => 'member', 'member_id' => $viewer->getKey()]);
-        $viewer->notify(new MfaEnabledNotification($viewer->locale ?? app()->getLocale()));
+        Notification::route('mail', $undo->email)->notify(new MfaEnabledNotification($undo->rawToken, $viewer->locale ?? app()->getLocale()));
 
         $status = __('The authenticator app has been set up.');
 

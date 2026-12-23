@@ -43,7 +43,7 @@ class WarningTest extends TestCase
             ['W-LIKE-UNKNOWN-TABLE', 'unknown'],
             ['W-UPLOAD-OWNERLESS', 'review'],
             ['W-ADMIN-REQUEST-EARLIER-ADMIN', 'dropped'],
-            ['W-FRIEND-ONE-WAY', 'review'],
+            ['W-FRIEND-ONE-WAY', 'dropped'],
             ['W-TIMELINE-OFF-WITH-POSTS', 'review'],
             ['W-TIMELINE-PLUGIN-GADGET', 'dropped'],
             ['W-SMARTPHONE-FREE-AREA', 'dropped'],

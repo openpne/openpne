@@ -58,7 +58,21 @@ DB_USERNAME=openpne
 DB_PASSWORD=your-password
 ```
 
-Set the `MAIL_*` lines in the same pass. With `MAIL_FROM_ADDRESS` set, OpenPNE 4 sends every mail
+Set two more lines in the same pass:
+
+```dotenv
+APP_URL=https://sns.example.com
+APP_TIMEZONE=Asia/Tokyo
+```
+
+- `APP_URL` is the address the site will have after the cutover, in the rehearsal too: the upgrade
+  stores links that start with it.
+- `APP_TIMEZONE` is the time zone OpenPNE 3 ran in. OpenPNE 3 stored its times in that zone and the
+  upgrade copies them as they are, so under another value (`.env.example` has `UTC`) new posts are
+  stamped hours away from the migrated ones, and a later change does not correct what is already
+  stored. The dry run shows the value as `Site timezone`.
+
+Set the `MAIL_*` lines too. With `MAIL_FROM_ADDRESS` set, OpenPNE 4 sends every mail
 from that address and puts the administrator's address in Reply-To; left at the placeholder, it sends
 from the administrator's address as OpenPNE 3 did.
 
@@ -216,7 +230,7 @@ data the upgrade does not recognise, not carried.
 | `W-ACTIVITY-TEMPLATE-RENDERED` / `W-ACTIVITY-TEMPLATE-DROPPED` / `W-ACTIVITY-TEMPLATE-UNKNOWN` | Template activities (`diary` / `community_topic` / `community_event`), with where they land. The lines OpenPNE 3 wrote when a diary, topic or event was created. They are rewritten into the OpenPNE 4 wording, in the site's locale, with a link to the record; one in a thread that is not migrated goes with it; a template OpenPNE 4 does not know keeps its stored text. |
 | `W-ACTIVITY-TEMPLATE-KEPT-UNKNOWN` / `W-ACTIVITY-TEMPLATE-KEPT-BAD-PARAMS` / `W-ACTIVITY-TEMPLATE-KEPT-NO-LINK` / `W-ACTIVITY-TEMPLATE-KEPT-UNFIT` | After the copy, template rows whose line could not be rendered keep their stored text, counted by reason: a template OpenPNE 4 does not know, parameters that are not what OpenPNE 3 wrote, a link that names no OpenPNE 4 page, or a link alone longer than the body allows. |
 | `W-ADMIN-REQUEST-EARLIER-ADMIN` | Communities whose pending admin hand-over row is older than every `admin` row, which suggests an admin who has since left made it (the line gives some community ids). OpenPNE 3 does not record who made a request, so this goes by row order, which does not hold for a request pending since before OpenPNE 3.3.1. It is not carried, so accepting it cannot demote the admin who took over; the current admin can make the request again. See [Admin hand-over](#what-the-upgrade-changed). |
-| `W-FRIEND-ONE-WAY` | Friendships OpenPNE 3 holds from one side only (the line gives some pairs of member ids), left by a request cut short while it saved the two sides. They are carried as they are, but unfriending does not work on such a pair in OpenPNE 4 and `openpne:verify-upgrade` fails on them. Remove the two as friends in OpenPNE 3, or make `is_friend` 1 on both of their `member_relationship` rows, before the upgrade; after one that finished, run it again with `--force-restart`. |
+| `W-FRIEND-ONE-WAY` | Friendships OpenPNE 3 holds from one side only (the line gives some pairs of member ids), left by a request cut short while it saved or ended a friendship. Which of the two it was is not recorded, so they are not carried; the two can become friends again in OpenPNE 4. To carry one, make `is_friend` 1 on both of their `member_relationship` rows before the upgrade. |
 | `W-UPLOAD-OWNERLESS` | Upload-plugin files whose member or community the upgrade does not carry. They arrive with no owner, so their `/f/show` links answer 404; delete them in the source, or afterwards with `php artisan openpne:prune-ownerless-files` (`--dry-run` first) or in the admin file list. |
 | `W-TIMELINE-OFF-WITH-POSTS` | `opTimelinePlugin` is disabled and the site placed neither an activity box nor a link to an activity page, so the timeline comes up switched off, with this many posts behind it. Nothing is lost: if members still read or wrote activities, switch it on under *Settings → Feature settings*. |
 | `W-TIMELINE-PLUGIN-GADGET` | Timeline gadgets of a disabled `opTimelinePlugin`, on a site whose timeline stays on for OpenPNE 3's own activity. OpenPNE 3 did not show them, so they are not copied; place one again on the gadget settings page if you want it. |
@@ -282,6 +296,12 @@ $ php artisan openpne:admin:invite someone@example.com
 Each step is committed as it finishes, so an interrupted run picks up from the first step that did
 not complete; re-running is safe. A step that fails says so on one line (`FAIL <step>: …`) and
 the command exits 1; run it again with `-v` to see the whole exception.
+
+On a site with many members, most of the time goes to `password_wrap_members`, which hashes each
+member's password: allow 0.05 to 0.1 seconds a member, so 10,000 members take ten minutes or more. In
+a test with 10,000 members, 100,000 diaries, 300,000 diary comments, 200,000 messages and 20,000
+images, everything else took about two minutes. Note how long the rehearsal takes; the final run
+(stage 6) keeps the site closed for about as long.
 
 If `MemberProfileUpgrade` runs for minutes where the other steps take seconds, MySQL may be reading
 far more of the source's `member_profile` than it needs for each row. This has been seen when the

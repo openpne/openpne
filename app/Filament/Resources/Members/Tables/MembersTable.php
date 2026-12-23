@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Members\Tables;
 
+use App\Features\AdminOperations\AdminOperationText;
 use App\Features\Member\Actions\AdministratorMfaResult;
 use App\Features\Member\Actions\AdministratorRoleHeld;
 use App\Features\Member\Actions\AdministratorRoleResult;
@@ -44,7 +45,7 @@ class MembersTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->withExists('passkeys'))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->withExists('passkeys')->with('inviter'))
             ->columns([
                 TextColumn::make('id')
                     ->label('ID')
@@ -93,6 +94,12 @@ class MembersTable
                     ->dateTime()
                     ->placeholder('-')
                     ->sortable(),
+
+                TextColumn::make('inviter_id')
+                    ->toggleable(isToggledHiddenByDefault: true)
+                    ->label(__('Invited by'))
+                    ->formatStateUsing(fn (Member $record): string => AdminOperationText::member($record->inviter, (int) $record->inviter_id))
+                    ->placeholder('-'),
             ])
             ->filters([
                 Filter::make(self::MEMBER_FILTER)

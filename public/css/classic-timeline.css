@@ -101,3 +101,10 @@ dialog.timeline-lightbox form {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+/* The edit page's box has no row around it to size the field, and bootstrap.css gives it 206px. */
+.timeline-edit-form textarea {
+    box-sizing: border-box;
+    height: auto;
+    width: 100%;
+}

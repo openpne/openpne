@@ -1,6 +1,7 @@
 import { Paperclip, SendHorizontal } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react';
 import { BLEED_EDGES } from '@/components/card';
+import { AttachmentPreview } from '@/components/compose/attachment-preview';
 import { useComposerEngaged } from '@/components/compose/compose-sheet-action';
 import { useImageUpload } from '@/components/images-field';
 import { shrink } from '@/lib/image-shrink';
@@ -11,7 +12,9 @@ import { Tip } from '@/components/ui/tooltip';
 import { useAutoGrow } from '@/lib/auto-grow';
 import { SendFailed } from '@/lib/chat/use-chat-stream';
 import { useFootKept } from '@/lib/chat/use-foot-kept';
+import { useComposerHeight } from '@/lib/chat/use-composer-height';
 import { useT } from '@/lib/i18n';
+import { focusAfterSend } from '@/lib/keep-focus';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { acceptPicks, isPicture, MAX_POST_IMAGES, sizeLabel, withinAttachmentCap } from '@/lib/image-picks';
 import { safeUrl } from '@/lib/safe-url';
@@ -45,6 +48,7 @@ export function ConversationComposer({ counterpartName, onSend }: { counterpartN
     const [capNote, setCapNote] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const fileInput = useRef<HTMLInputElement>(null);
+    useComposerHeight(form);
     const field = useRef<HTMLTextAreaElement>(null);
     // Mirrors the selection for the shrinks running over it, and written through select() rather than
     // on render, so an await resuming before the next render still reads what is held now.
@@ -131,6 +135,7 @@ export function ConversationComposer({ counterpartName, onSend }: { counterpartN
             // Disowns any shrink still running for the sent files, the same way remove() does.
             select([]);
             setShrinking(false);
+            focusAfterSend(form.current?.querySelector('textarea'));
         } catch (failure) {
             const errors = failure instanceof SendFailed ? failure.errors : {};
             const tooLarge = failure instanceof SendFailed && failure.status === 413;
@@ -175,16 +180,7 @@ export function ConversationComposer({ counterpartName, onSend }: { counterpartN
                         <ul className="flex gap-2">
                             {images.map((image, index) => (
                                 <li key={`${image.name}-${index}`} className="relative w-16">
-                                    {/* Alt-less: the remove button beside it is what names the attachment. */}
-                                    {previews[index] !== undefined && previews[index] !== '' && (
-                                        <img src={previews[index]} alt="" className="size-16 rounded-lg border border-border object-cover" />
-                                    )}
-                                    {previews[index] === '' && (
-                                        <span className="flex size-16 flex-col items-center justify-center gap-1 rounded-lg border border-border bg-muted px-1 text-3xs text-muted-foreground">
-                                            <Paperclip className="size-4 shrink-0" aria-hidden />
-                                            <span className="w-full truncate text-center" title={image.name}>{image.name}</span>
-                                        </span>
-                                    )}
+                                    <AttachmentPreview src={previews[index]} name={image.name} />
                                     <Tip label={t('Remove attachment :number', { number: index + 1 })}>
                                         <button
                                             type="button"

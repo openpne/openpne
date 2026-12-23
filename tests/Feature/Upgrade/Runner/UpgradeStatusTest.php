@@ -64,7 +64,7 @@ class UpgradeStatusTest extends TestCase
         $this->assertSame('in_progress', $status->status);
         $this->assertSame('PasswordWrap', $status->fields['next_phase']);
         $this->assertSame('PasswordWrap', $status->fields['failed_phase']);
-        $this->assertSame(['MemberUpgrade', 'PasswordWrap', 'EmojiTransform'], array_column($status->phases, 'key'));
+        $this->assertSame(['MemberUpgrade', 'PasswordWrap', 'EmojiTransform', 'IdSequenceCarryover'], array_column($status->phases, 'key'));
     }
 
     public function test_legacy_state_is_in_progress_and_flagged(): void
@@ -124,6 +124,7 @@ class UpgradeStatusTest extends TestCase
         $runner = $this->runner([new FileUpgrade]);
         $this->stamp($runner);
         $this->complete('FileUpgrade', 3);
+        UpgradeState::create(['step_key' => 'id_sequence_carryover', 'status' => UpgradeState::STATUS_COMPLETED]);
         UpgradeState::create(['step_key' => 'file_id_max_snapshot', 'status' => UpgradeState::STATUS_COMPLETED]);
         UpgradeState::create(['step_key' => 'file_bin_rewire', 'status' => UpgradeState::STATUS_COMPLETED]);
         $this->marker($runner->manifest()->hash(), verified: true, release: null);

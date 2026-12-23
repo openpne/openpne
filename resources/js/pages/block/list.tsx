@@ -18,7 +18,7 @@ interface ListProps extends PageProps {
 
 export default function BlockList() {
     const t = useT();
-    const { blocks, explainsAi } = usePage<ListProps>().props;
+    const { blocks, explainsAi, enabledFeatures } = usePage<ListProps>().props;
     const [memberId, setMemberId] = useState("");
     const [adding, setAdding] = useState(false);
 
@@ -37,42 +37,46 @@ export default function BlockList() {
         <>
             <Head title={t("Blocked members")} />
 
-            <div className="space-y-2">
-                <Heading variant="page">
-                    {t("Block a member")}
-                </Heading>
-                <Panel bodyClassName="space-y-3">
-                    <form onSubmit={add} className="flex items-center gap-2">
-                        <label htmlFor="block_member_id" className="text-sm text-foreground">
-                            {t("Member ID")}
-                        </label>
-                        <Input
-                            id="block_member_id"
-                            type="number"
-                            min="1"
-                            required
-                            className="w-32"
-                            value={memberId}
-                            onChange={(e) => setMemberId(e.target.value)}
-                        />
-                        <Button type="submit" loading={adding}>{t("Block")}</Button>
-                    </form>
-                    <p className="text-sm text-muted-foreground">
-                        {t(
-                            "The member ID is the number at the end of the member page URL.",
+            {enabledFeatures.block ? (
+                <div className="space-y-2">
+                    <Heading variant="page">
+                        {t("Block a member")}
+                    </Heading>
+                    <Panel bodyClassName="space-y-3">
+                        <form onSubmit={add} className="flex items-center gap-2">
+                            <label htmlFor="block_member_id" className="text-sm text-foreground">
+                                {t("Member ID")}
+                            </label>
+                            <Input
+                                id="block_member_id"
+                                type="number"
+                                min="1"
+                                required
+                                className="w-32"
+                                value={memberId}
+                                onChange={(e) => setMemberId(e.target.value)}
+                            />
+                            <Button type="submit" loading={adding}>{t("Block")}</Button>
+                        </form>
+                        <p className="text-sm text-muted-foreground">
+                            {t(
+                                "The member ID is the number at the end of the member page URL.",
+                            )}
+                        </p>
+                        {explainsAi && (
+                            <div className="space-y-1 text-sm text-muted-foreground">
+                                <p>{t("Blocking a member also blocks all of their AI accounts, including ones they create later.")}</p>
+                                <p>{t("Blocking an AI account blocks only that account, not the member who owns it.")}</p>
+                            </div>
                         )}
-                    </p>
-                    {explainsAi && (
-                        <div className="space-y-1 text-sm text-muted-foreground">
-                            <p>{t("Blocking a member also blocks all of their AI accounts, including ones they create later.")}</p>
-                            <p>{t("Blocking an AI account blocks only that account, not the member who owns it.")}</p>
-                        </div>
-                    )}
-                </Panel>
-            </div>
+                    </Panel>
+                </div>
+            ) : (
+                <Heading variant="page">{t("Blocked members")}</Heading>
+            )}
 
             <div className="space-y-2">
-                <Panel flush title={t("Blocked members")}>
+                <Panel flush title={enabledFeatures.block ? t("Blocked members") : undefined}>
                     {blocks.data.length === 0 ? (
                         <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">{t("No blocked members.")}</p>
                     ) : (
@@ -95,6 +99,11 @@ export default function BlockList() {
                         </List>
                     )}
                 </Panel>
+                {!enabledFeatures.block && blocks.data.length > 0 && (
+                    <p className="text-sm text-muted-foreground">
+                        {t("You cannot block anyone on this site right now, so a block you lift cannot be put back.")}
+                    </p>
+                )}
                 {blocks.data.length > 0 && <Pagination meta={blocks.meta} />}
             </div>
         </>

@@ -66,6 +66,12 @@ class AdministratorRoleLockTest extends TestCase
 
         $this->openSecondConnection();
         Member::factory()->create(['id' => 1]);
+
+        // MySQL reads the administrators through their index, or by walking every member when the table
+        // looks no larger than the index entries, deleted ones not yet purged included. The lock on the
+        // walk makes a race on any member wait, so the table is given a size that rules it out.
+        Member::factory()->count(30)->create();
+        DB::statement('ANALYZE TABLE members');
     }
 
     protected function tearDown(): void

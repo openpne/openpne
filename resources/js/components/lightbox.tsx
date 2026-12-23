@@ -1,14 +1,18 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
-import { type CSSProperties } from 'react';
+import { type CSSProperties, type MouseEvent, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Tip } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
-import { useSwipeDeck } from '@/lib/use-swipe-deck';
+import { isPinched, useSwipeDeck } from '@/lib/use-swipe-deck';
 import { cn } from '@/lib/utils';
 
 interface LightboxImage {
     url: string;
 }
+
+/** Shown smaller than its own pixels, so there is something to enlarge. */
+const isReduced = (img: HTMLImageElement) => img.naturalWidth > img.clientWidth + 1;
 
 /**
  * Controlled: the parent owns which of `images` is shown through `index` (null = closed) and moves it
@@ -33,6 +37,21 @@ export function Lightbox({
     originRect?: (index: number) => DOMRect | null;
 }) {
     const t = useT();
+    // The picture shown at its own size and scrolled, by a mouse or pen click; a finger has pinch-zoom.
+    const [enlarged, setEnlarged] = useState<number | null>(null);
+    const [enlargeable, setEnlargeable] = useState<number | null>(null);
+    const pressed = useRef<{ type: string; x: number; y: number } | null>(null);
+    const [pinched, setPinched] = useState(false);
+    useEffect(() => {
+        const viewport = window.visualViewport;
+        const read = () => setPinched(isPinched());
+        viewport?.addEventListener('resize', read);
+
+        return () => viewport?.removeEventListener('resize', read);
+    }, []);
+    if (enlarged !== null && enlarged !== index) {
+        setEnlarged(null);
+    }
     const deck = useSwipeDeck({ open: index !== null, index: index ?? 0, count: images.length, onNavigate, onClose, originRect });
 
     const hasPrev = index !== null && index > 0;
@@ -48,6 +67,39 @@ export function Lightbox({
         if (index !== null && index < images.length - 1) {
             onNavigate(index + 1);
         }
+    };
+
+    // Before Safari 18.2 a click is no PointerEvent and does not say what made it; the press does.
+    const pointerOf = (e: MouseEvent) => (e.nativeEvent as PointerEvent).pointerType ?? pressed.current?.type;
+    // The second click of a double click, or a drag over the enlarged picture: neither asks for anything.
+    const isStray = (e: MouseEvent) =>
+        e.detail > 1 || (enlarged !== null && pressed.current !== null && Math.hypot(e.clientX - pressed.current.x, e.clientY - pressed.current.y) > 5);
+
+    const toggleSize = (e: MouseEvent<HTMLImageElement>) => {
+        const img = e.currentTarget;
+        if (isStray(e)) {
+            return;
+        }
+        if (enlarged !== null) {
+            setEnlarged(null);
+
+            return;
+        }
+        if (pointerOf(e) === 'touch' || deck.draggedRecently() || !isReduced(img)) {
+            return;
+        }
+        const before = img.getBoundingClientRect();
+        const { clientX, clientY } = e;
+        flushSync(() => setEnlarged(index));
+        // What was clicked stays under the cursor, as far as the picture scrolls.
+        const after = img.getBoundingClientRect();
+        const scroller = img.parentElement;
+        // The arrow and page keys scroll what holds the focus.
+        scroller?.focus({ preventScroll: true });
+        scroller?.scrollBy(
+            after.left + ((clientX - before.left) / before.width) * after.width - clientX,
+            after.top + ((clientY - before.top) / before.height) * after.height - clientY,
+        );
     };
 
     return (
@@ -72,7 +124,21 @@ export function Lightbox({
                             restoreFocus();
                         }
                     }}
+                    onPointerDownCapture={(e) => {
+                        pressed.current = { type: e.pointerType, x: e.clientX, y: e.clientY };
+                    }}
+                    // Once pinched in, one finger moves about the picture; the dialog's scroll lock,
+                    // which listens on the document, would hold it.
+                    onTouchMove={(e) => {
+                        if (pinched) {
+                            e.stopPropagation();
+                        }
+                    }}
                     onKeyDown={(e) => {
+                        // Left and right scroll an enlarged picture that is wider than the window.
+                        if (enlarged !== null && e.target instanceof HTMLElement && e.target.scrollWidth > e.target.clientWidth) {
+                            return;
+                        }
                         if (e.key === 'ArrowLeft') {
                             goPrev();
                         } else if (e.key === 'ArrowRight') {
@@ -86,14 +152,15 @@ export function Lightbox({
                     // slide padding, so a tall image can never end up under either of them.
 
                     // touch-action pinch-zoom, with no pan: the browser keeps two-finger zoom and
-                    // hands over every one-finger pan, because a drag in any direction is ours.
+                    // hands over every one-finger pan, because a drag in any direction is ours until the
+                    // picture is pinched in.
                     style={
                         {
                             '--lb-chrome-top': 'calc(3.5rem + env(safe-area-inset-top))',
                             '--lb-chrome-bottom': 'calc(2.5rem + env(safe-area-inset-bottom))',
                         } as CSSProperties
                     }
-                    className="fixed inset-0 z-50 touch-pinch-zoom text-scrim-foreground outline-none"
+                    className={cn('fixed inset-0 z-50 text-scrim-foreground outline-none', pinched ? 'touch-auto' : 'touch-pinch-zoom')}
                 >
                     <DialogPrimitive.Title className="sr-only">{t('Image')}</DialogPrimitive.Title>
 
@@ -117,7 +184,7 @@ export function Lightbox({
                         )}
                     </div>
 
-                    <div {...deck.handlers} className="absolute inset-0 overflow-hidden">
+                    <div {...(enlarged === null ? deck.handlers : undefined)} className="absolute inset-0 overflow-hidden">
                         <div ref={deck.stageRef} className="lightbox-stage h-full w-full">
                             <div style={{ '--lb-index': index ?? 0 } as CSSProperties} className="lightbox-track flex h-full w-full">
                                 {images.map((image, i) => (
@@ -126,15 +193,14 @@ export function Lightbox({
                                         data-active={i === index ? '' : undefined}
                                         onClick={(e) => {
                                             // Only the letterbox around the image dismisses.
-                                            if (e.target !== e.currentTarget) {
+                                            if (e.target instanceof HTMLImageElement || isStray(e)) {
                                                 return;
                                             }
                                             // Touch is excluded because a tap would race double-tap
                                             // zoom and a drag already dismisses; a pen keeps
                                             // click-outside, the drag being built on touch events it
                                             // need not produce.
-                                            const pointerType = (e.nativeEvent as PointerEvent).pointerType;
-                                            if (pointerType === 'touch' || deck.draggedRecently()) {
+                                            if (pointerOf(e) === 'touch' || deck.draggedRecently()) {
                                                 return;
                                             }
                                             onClose();
@@ -142,18 +208,34 @@ export function Lightbox({
                                         // From sm up the wide padding is the chevrons' own lane, so
                                         // the image never runs under them; below sm they overlap, a
                                         // cursor having no swipe to fall back on.
-                                        className="lightbox-slide flex h-full w-full shrink-0 items-center justify-center pb-(--lb-chrome-bottom) pt-(--lb-chrome-top) pl-safe pr-safe sm:pointer-fine:pl-safe-16 sm:pointer-fine:pr-safe-16"
+                                        className="lightbox-slide h-full w-full shrink-0 pb-(--lb-chrome-bottom) pt-(--lb-chrome-top) pl-safe pr-safe sm:pointer-fine:pl-safe-16 sm:pointer-fine:pr-safe-16"
                                     >
-                                        <img
-                                            src={image.url}
-                                            alt=""
-                                            draggable={false}
-                                            // Every image is in the DOM, so the browser fetches the
-                                            // whole set on open; past PostImages::MAX_IMAGES this has
-                                            // to become a window around `index` instead.
-                                            fetchPriority={i === index ? 'high' : 'auto'}
-                                            className="max-h-full max-w-full"
-                                        />
+                                        {/* Scrolls inside the slide's padding, so an enlarged picture stays
+                                            clear of the bar and the chevrons. */}
+                                        <div
+                                            tabIndex={-1}
+                                            className={cn(
+                                                'flex h-full w-full outline-none',
+                                                i === enlarged ? 'touch-auto overflow-auto overscroll-contain' : 'items-center justify-center',
+                                            )}
+                                        >
+                                            <img
+                                                src={image.url}
+                                                alt=""
+                                                draggable={false}
+                                                onClick={toggleSize}
+                                                onMouseMove={(e) => enlarged === null && setEnlargeable(isReduced(e.currentTarget) ? i : null)}
+                                                // Every image is in the DOM, so the browser fetches the
+                                                // whole set on open; past PostImages::MAX_IMAGES this has
+                                                // to become a window around `index` instead.
+                                                fetchPriority={i === index ? 'high' : 'auto'}
+                                                className={cn(
+                                                    // Auto margins centre it without cutting off its start, as centring a scrolled flex item would.
+                                                    i === enlarged ? 'm-auto max-w-none shrink-0 cursor-zoom-out' : 'max-h-full max-w-full',
+                                                    i !== enlarged && i === enlargeable && 'pointer-fine:cursor-zoom-in',
+                                                )}
+                                            />
+                                        </div>
                                     </div>
                                 ))}
                             </div>

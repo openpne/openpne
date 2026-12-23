@@ -5,7 +5,7 @@
 @section('content')
     <x-classic.parts id="formDiaryDelete" name="box" :hand-written="true" :title="__('Delete %diary%')">
         <div class="block">
-            <p>{{ __('Delete ":title"?', ['title' => $diary->title]) }}</p>
+            <p>{{ __('Delete ":title"?', ['title' => \App\Features\Diary\DiaryTitle::label($diary)]) }}</p>
             <form method="POST" action="{{ route('diary.delete', $diary) }}">
                 @csrf
                 <div class="operation">

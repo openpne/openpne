@@ -3,7 +3,6 @@
 namespace Tests\Feature\Upgrade;
 
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\Concerns\MigratesUpgradeTargetsOnce;
 use Tests\TestCase;
@@ -14,11 +13,9 @@ class MigratesUpgradeTargetsOnceTest extends TestCase
 
     protected function setUp(): void
     {
-        parent::setUp();
+        $this->skipBeforeBootUnlessOn(['mysql'], 'The trait migrates once per worker on MySQL only.');
 
-        if (DB::connection()->getDriverName() !== 'mysql') {
-            $this->markTestSkipped('The trait migrates once per worker on MySQL only.');
-        }
+        parent::setUp();
     }
 
     public function test_an_intact_schema_stays_migrated_for_the_next_test(): void

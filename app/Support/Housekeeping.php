@@ -7,11 +7,13 @@ namespace App\Support;
 use App\Models\AdminOperation;
 use App\Models\AdminRoleInvite;
 use App\Models\EmailChangeRequest;
+use App\Models\InviteLink;
 use App\Models\KnownBrowser;
 use App\Models\OAuthConsentRequest;
 use App\Models\ReauthEnding;
 use App\Models\ReauthGrant;
 use App\Models\RegistrationToken;
+use App\Models\SecondFactorUndo;
 
 /**
  * The daily cleanup a host without cron would otherwise never run: the scheduler's `model:prune` and
@@ -21,7 +23,7 @@ use App\Models\RegistrationToken;
 class Housekeeping
 {
     /** The scheduler's daily `model:prune` sweeps the same list. */
-    public const PRUNED = [RegistrationToken::class, EmailChangeRequest::class, AdminRoleInvite::class, ReauthGrant::class, ReauthEnding::class, OAuthConsentRequest::class, KnownBrowser::class, AdminOperation::class];
+    public const PRUNED = [RegistrationToken::class, EmailChangeRequest::class, AdminRoleInvite::class, InviteLink::class, ReauthGrant::class, ReauthEnding::class, OAuthConsentRequest::class, KnownBrowser::class, AdminOperation::class, SecondFactorUndo::class];
 
     /** @return int rows pruned */
     public function run(): int

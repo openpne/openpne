@@ -39,7 +39,7 @@ const parent = (over: Partial<TalkMessage> = {}): TalkMessage => ({
     inReplyTo: null,
     createdAt: '2026-08-16T10:00:00+09:00',
     isOwn: false,
-    canDelete: false,
+    editedAt: null, canEdit: false, canDelete: false,
     ...over,
 });
 
@@ -169,4 +169,17 @@ test('a message too large for the server keeps its text and says so', async () =
 
     expect((await screen.findByRole('alert')).textContent).toBe('Too large to send. Shorten the text or reduce the attachments.');
     expect(field.value).toBe('on my way');
+});
+
+test('a picture the browser cannot decode falls back to its name', () => {
+    withObjectUrls();
+    mount();
+    const form = screen.getByLabelText('Message').closest('form') as HTMLFormElement;
+    fireEvent.drop(form, { dataTransfer: filesDrag([picture('undecodable.png')]) });
+
+    fireEvent.error(form.querySelector('img') as HTMLImageElement);
+
+    expect(form.querySelector('img')).toBeNull();
+    expect(screen.getByText('undecodable.png')).toBeTruthy();
+    expect(screen.getAllByLabelText(/Remove attachment/)).toHaveLength(1);
 });

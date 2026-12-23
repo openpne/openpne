@@ -12,6 +12,7 @@ use App\Features\Group\Queries\PendingJoinRequestCounts;
 use App\Features\Home\Actions\PublishDueHomeIssue;
 use App\Features\Home\Queries\AdjacentHomeIssues;
 use App\Features\Home\Queries\JoinedGroupActivity;
+use App\Features\Home\Queries\RecentPosts;
 use App\Features\Home\Queries\ShowHomeIssue;
 use App\Features\Home\Serializers\HomeIssueSerializer;
 use App\Features\Home\Serializers\HomeSerializer;
@@ -56,6 +57,7 @@ class HomeController extends Controller
         ShowHomeIssue $show,
         AdjacentHomeIssues $adjacent,
         BirthdaysOn $birthdays,
+        RecentPosts $recent,
         SnsSettingService $settings,
     ): View|RedirectResponse|Response {
         /** @var Member|null $viewer */
@@ -67,7 +69,7 @@ class HomeController extends Controller
         if (SurfaceResolver::resolve($request, 'home') === SurfaceResolver::MODERN) {
             return $settings->get(SnsSettingKey::ModernHome) === ModernHome::WhatsNew
                 ? app()->call([$this, 'dashboard'])
-                : $this->latest($request, $latest, $show, $adjacent, $birthdays);
+                : $this->latest($request, $latest, $show, $adjacent, $birthdays, $recent);
         }
 
         return view('home.index', [
@@ -97,6 +99,7 @@ class HomeController extends Controller
         ShowHomeIssue $show,
         AdjacentHomeIssues $adjacent,
         BirthdaysOn $birthdays,
+        RecentPosts $recent,
     ): Response {
         /** @var Member $viewer */
         $viewer = $request->user();
@@ -106,9 +109,12 @@ class HomeController extends Controller
         $issue = $latest($now);
 
         // Nothing published yet is not an absence to report: the site has a front page from its
-        // first day, and that one simply has nothing on it.
+        // first day, and that one lists what has been written so far.
         $page = $issue === null
-            ? HomeIssueSerializer::page(null, null, null, null, $now)
+            ? [
+                ...HomeIssueSerializer::page(null, null, null, null, $now),
+                'recent' => (object) HomeIssueSerializer::posts($recent($viewer, $now)),
+            ]
             : HomeIssueSerializer::page(
                 $issue,
                 $show($viewer, $issue),

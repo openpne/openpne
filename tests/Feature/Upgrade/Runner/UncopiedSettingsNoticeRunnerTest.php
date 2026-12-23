@@ -11,10 +11,10 @@ use App\Upgrade\SourceSchema;
 use App\Upgrade\Steps\FriendFeatureUpgrade;
 use App\Upgrade\Steps\SnsSettingUpgrade;
 use App\Upgrade\UpgradeStep;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\MigratesUpgradeTargetsOnce;
 use Tests\TestCase;
 
 /**
@@ -24,17 +24,15 @@ use Tests\TestCase;
  */
 class UncopiedSettingsNoticeRunnerTest extends TestCase
 {
-    use DatabaseMigrations;
+    use MigratesUpgradeTargetsOnce;
 
     private const PREFIX = 'op3_';
 
     protected function setUp(): void
     {
-        parent::setUp();
+        $this->skipBeforeBootUnlessOn(['mysql'], 'The notice reads a qualified source table and the runner executes on MySQL.');
 
-        if (DB::connection()->getDriverName() !== 'mysql') {
-            $this->markTestSkipped('The notice reads a qualified source table and the runner executes on MySQL.');
-        }
+        parent::setUp();
 
         $this->dropSourceTables();
         $this->createSourceTable('');
@@ -42,7 +40,7 @@ class UncopiedSettingsNoticeRunnerTest extends TestCase
 
     protected function tearDown(): void
     {
-        if (DB::connection()->getDriverName() === 'mysql') {
+        if ($this->app !== null) {
             $this->dropSourceTables();
         }
 

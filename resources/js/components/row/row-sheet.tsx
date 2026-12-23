@@ -1,4 +1,4 @@
-import { Copy, Link, Reply, TextSelect, Trash2, Users } from 'lucide-react';
+import { Copy, Link, Pencil, Reply, TextSelect, Trash2, Users } from 'lucide-react';
 import { useLayoutEffect } from 'react';
 import { ActionSheet, SHEET_GROUP, SHEET_ITEM } from './action-sheet';
 import { SHEET_TARGET } from './reveal-bar';
@@ -48,6 +48,8 @@ export interface RowSheetProps {
     onShowReactors?: (returnFocusTo: HTMLElement | null) => void;
     /** Absent where the row cannot be answered in place. */
     onReply?: () => void;
+    /** Absent where the reader may not edit the row; called with the row for the dialog to return focus to. */
+    onEdit?: (returnFocusTo: HTMLElement | null) => void;
     /** Absent where the reader may not delete the row; called with the row for the confirmation to return focus to. */
     onDelete?: (returnFocusTo: HTMLElement | null) => void;
     /** Absent where the row has no address of its own. */
@@ -80,7 +82,7 @@ export function rowSheetOpens(props: { body: string; chips: ReactionChip[]; canR
  * suppresses the selection lens. Every choice closes the sheet before what it opens arrives: two
  * modals over each other would fight over the focus.
  */
-export function RowSheet({ body, author, createdAt, images, files, chips, vocabulary, canReact, onToggle, onShowReactors, onReply, onDelete, link, returnFocusTo, onSelectText, onClose, title, deleteLabel }: RowSheetProps) {
+export function RowSheet({ body, author, createdAt, images, files, chips, vocabulary, canReact, onToggle, onShowReactors, onReply, onEdit, onDelete, link, returnFocusTo, onSelectText, onClose, title, deleteLabel }: RowSheetProps) {
     const t = useT();
     const canCopy = canCopyText(body);
     const canLink = link !== undefined && canCopyLink();
@@ -126,7 +128,7 @@ export function RowSheet({ body, author, createdAt, images, files, chips, vocabu
                 </div>
             )}
 
-            {(onReply !== undefined || (onShowReactors !== undefined && chips.length > 0) || hasBody || canCopy || canLink) && (
+            {(onReply !== undefined || onEdit !== undefined || (onShowReactors !== undefined && chips.length > 0) || hasBody || canCopy || canLink) && (
                 <div className={SHEET_GROUP}>
                     {onReply !== undefined && (
                         <button
@@ -139,6 +141,20 @@ export function RowSheet({ body, author, createdAt, images, files, chips, vocabu
                         >
                             <Reply className="size-5 shrink-0" aria-hidden />
                             {t('Reply')}
+                        </button>
+                    )}
+
+                    {onEdit !== undefined && (
+                        <button
+                            type="button"
+                            className={SHEET_ITEM}
+                            onClick={() => {
+                                onClose();
+                                onEdit(returnFocusTo);
+                            }}
+                        >
+                            <Pencil className="size-5 shrink-0" aria-hidden />
+                            {t('Edit')}
                         </button>
                     )}
 

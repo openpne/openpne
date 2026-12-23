@@ -7,7 +7,8 @@ namespace App\Mail\Template;
 /**
  * Bodies are read verbatim from `resources/mail-templates/{locale}/{key}.twig`. An OpenPNE 3-origin
  * template carries that project's `sample:` text (`OpenPNE3/lib/config/config/mail_template.yml`), except
- * that `diary-posted` and `direct-message-received` quote the linked content, the latter's subject names
+ * that `email-change-confirm` describes the page its link opens, which asks for no password,
+ * `diary-posted` and `direct-message-received` quote the linked content, the latter's subject names
  * the sender, and ja drops the space beside a variable (docs/internals/i18n.md, "Japanese wording").
  */
 final class MailTemplateDefaults
@@ -123,6 +124,10 @@ final class MailTemplateDefaults
             'en' => 'A passkey was removed from your account',
             'ja' => 'パスキーが削除されました',
         ],
+        'second-factor-undone' => [
+            'en' => 'A registration on your account was cancelled',
+            'ja' => '登録が取り消されました',
+        ],
         'mfa-codes-paused' => [
             'en' => 'Authenticator app codes are paused for your account',
             'ja' => '認証アプリのコードでの確認を一時停止しました',
@@ -132,11 +137,11 @@ final class MailTemplateDefaults
             'ja' => 'ログインでの認証アプリのコードを一時停止しました',
         ],
         'new-browser-login' => [
-            'en' => 'Your account was signed in to from a new browser',
-            'ja' => '新しいブラウザからログインがありました',
+            'en' => 'Your account was signed in to',
+            'ja' => 'ログインのお知らせ',
         ],
         'second-step-failed' => [
-            'en' => 'Someone entered your password but failed two-factor authentication',
+            'en' => 'Your password was entered but two-factor authentication failed',
             'ja' => '正しいパスワードの入力後、2要素認証に失敗したログインがありました',
         ],
         'signature' => [

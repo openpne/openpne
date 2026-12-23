@@ -33,8 +33,10 @@ class GuestBounceSweepTest extends TestCase
         'login.passkey', 'login.passkey.options', 'login.passkey.store', 'login.passkey.recovery',
         'passkey.login', 'passkey.login-options',
         'register', 'register.request', 'register.sent', 'register.form', 'register.complete', 'register.capacity-request', 'register.legacy_compat',
+        'invite_link.show', 'invite_link.request', 'invite_link.sent',
         'member.config.email.confirm', 'member.config.email.confirm.submit',
         'member.config.email.cancel', 'member.config.email.cancel.submit',
+        'member.second-factor.undo', 'member.second-factor.undo.submit',
     ];
 
     /** Site assets and pages that render without a viewer. */
@@ -45,7 +47,7 @@ class GuestBounceSweepTest extends TestCase
     ];
 
     /** Tried in order against each parameter's `where` pattern; the first match stands in for it. */
-    private const PLACEHOLDERS = ['1', '2026', 'x', 'email-change', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '00000000-0000-4000-8000-000000000000', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf'];
+    private const PLACEHOLDERS = ['1', '2026', 'x', 'email-change', 'aaaaaaaaaaaaaaaaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '00000000-0000-4000-8000-000000000000', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf'];
 
     public function test_every_other_route_sends_a_guest_to_login(): void
     {

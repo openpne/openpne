@@ -59,7 +59,7 @@ class QueuedLinkNotificationTest extends TestCase
     public function test_the_walk_finds_every_mailed_link(): void
     {
         $this->assertSame([
-            'EmailChangeConfirmationNotification', 'EmailChangeNoticeNotification', 'RegistrationLinkNotification', 'ResetPasswordNotification',
+            'EmailChangeConfirmationNotification', 'EmailChangeNoticeNotification', 'MfaEnabledNotification', 'PasskeyRegisteredNotification', 'RegistrationLinkNotification', 'ResetPasswordNotification',
         ], array_keys(self::tokenNotifications()));
     }
 

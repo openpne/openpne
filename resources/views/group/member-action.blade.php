@@ -49,7 +49,7 @@
                     </tr>
                     <tr>
                         <th>{{ __('%Nickname%') }}</th>
-                        <td><a href="{{ route('member.profile.show', $target) }}">{{ $target->name }}</a></td>
+                        <td><a href="{{ route('member.profile.show', $target) }}">{{ $target->name }}</a><x-classic.ai-mark :is-ai="$target->isAiAccount()" /></td>
                     </tr>
                     @if ($noteForm !== null)
                         @include('partials.request-note-field', ['form' => $noteForm])

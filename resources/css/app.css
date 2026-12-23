@@ -333,10 +333,12 @@
     ::before {
         border-color: var(--color-border);
     }
-    /* Focus scrolls a control, ring included, out from under a stuck place bar (WCAG 2.2 2.4.11), but not one inside a
-       `sticky` element, which while stuck the scroll would not move; where no bar stands the variable is unset and the margin 0. */
+    /* Focus scrolls a control, ring included, out from under the bars that stay put (WCAG 2.2 2.4.11): the phone's header
+       and tabs, the desk's place bar, a conversation's composer. Not one inside a `sticky` element, which while stuck the scroll would not move.
+       Outside the shell its variables are unset and the margins 0. */
     main :focus:not(.sticky *) {
-        scroll-margin-top: calc(var(--modern-top-offset) + var(--modern-place-bar) + --spacing(2));
+        scroll-margin-top: calc(var(--modern-top-offset) + var(--modern-place-bar, 0px) + --spacing(2));
+        scroll-margin-bottom: calc(max(var(--modern-bottom-offset), var(--modern-composer, 0px)) + --spacing(2));
     }
 }
 

@@ -151,7 +151,7 @@ class TimelineSettings extends Page
             ->label($key->label());
 
         return Section::make(__('Automatic posts'))
-            ->description(__('Each new one becomes a line on the %activity%, posted as its author: a %diary% to its own audience (web-public falls to members while the %activity% cannot be web-public), a %topic% or event to every member when anyone may read its %community%, and not at all for a members-only %community%. Nothing is posted while the %activity% unit is off.'))
+            ->description(__('Each new one becomes a line on the %activity%, posted as its author: a %diary% to its own audience (one open to the web goes to all members while the %activity% cannot be open to the web), a %topic% or event to every member when anyone may read its %community%, and not at all for a members-only %community%. Nothing is posted while the %activity% feature is off.'))
             ->schema([$announce(SnsSettingKey::DiaryAutoTimelinePost), $announce(SnsSettingKey::GroupAutoTimelinePost)]);
     }
 }

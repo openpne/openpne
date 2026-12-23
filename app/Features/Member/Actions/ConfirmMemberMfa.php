@@ -10,6 +10,8 @@ use App\Auth\SessionCredential;
 use App\Auth\SessionRevocation;
 use App\Features\Member\MfaAlreadyConfirmed;
 use App\Features\Member\MfaSetupCodeRejected;
+use App\Features\Member\SecondFactorUndoLink;
+use App\Features\Member\UndoableRegistrations;
 use App\Models\Member;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
@@ -25,15 +27,18 @@ class ConfirmMemberMfa
     public function __construct(private readonly ConfirmTwoFactorAuthentication $confirm) {}
 
     /**
-     * Returns the fingerprint of the recovery codes minted when this is the member's first second factor.
+     * Returns the fingerprint of the recovery codes minted when this is the member's first second
+     * factor, and the link that takes the set-up back.
+     *
+     * @return array{string|null, SecondFactorUndoLink}
      *
      * @throws ReauthGrantRefused
      * @throws MfaAlreadyConfirmed
      * @throws MfaSetupCodeRejected
      */
-    public function __invoke(Member $viewer, string $code, Session $keep, ?string $grantId): ?string
+    public function __invoke(Member $viewer, string $code, Session $keep, ?string $grantId): array
     {
-        [$fresh, $fingerprint] = DB::transaction(function () use ($viewer, $code, $keep, $grantId): array {
+        [$fresh, $fingerprint, $undo] = DB::transaction(function () use ($viewer, $code, $keep, $grantId): array {
             $fresh = Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail();
             if (! SessionCredential::stillHolds($keep, $fresh)) {
                 throw new AuthenticationException;
@@ -57,11 +62,11 @@ class ConfirmMemberMfa
             $fresh->forceFill(['mfa_setup_version' => (int) $fresh->mfa_setup_version + 1])->save();
             SessionRevocation::revokeMember($fresh, $keep);
 
-            return [$fresh, $fingerprint];
+            return [$fresh, $fingerprint, UndoableRegistrations::record($fresh, null)];
         });
 
         $this->syncCaller($viewer, $fresh);
 
-        return $fingerprint;
+        return [$fingerprint, $undo];
     }
 }

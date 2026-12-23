@@ -11,6 +11,7 @@ use App\Models\HomeIssueItem;
 use App\Models\Member;
 use App\Support\ViewerRelations;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Collection;
 
 /**
  * An issue read by one member: its ledger resolved back through every source's own gate. The reads
@@ -29,6 +30,17 @@ final class ShowHomeIssue
         /** @var EloquentCollection<int, HomeIssueItem> $items ordered by section, then rank */
         $items = $issue->items()->get();
 
+        return $this->resolve($viewer, $items);
+    }
+
+    /**
+     * Rows that need not be stored: the front page asks the same of what it lists before any issue
+     * ({@see RecentPosts}).
+     *
+     * @param  Collection<int, HomeIssueItem>  $items  in the order each section is drawn
+     */
+    public function resolve(Member $viewer, Collection $items): HydratedIssue
+    {
         $sources = $this->sources->forPage($items);
         $this->sources->warmRelations($viewer, $sources);
 

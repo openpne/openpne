@@ -5,6 +5,7 @@ namespace Tests\Feature\Diary\Queries;
 use App\Features\Diary\Queries\ListFriendDiaries;
 use App\Models\Diary;
 use App\Models\Member;
+use App\Support\Stream\StreamCursor;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
@@ -89,6 +90,38 @@ class ListFriendDiariesTest extends TestCase
 
         $this->assertInstanceOf(Collection::class, $result);
         $this->assertCount(2, $result);
+    }
+
+    public function test_a_window_of_the_time_axis_gives_what_reading_by_author_gives(): void
+    {
+        [$owner, $friend, $blocksOwner, $stranger] = Member::factory()->count(4)->create()->all();
+        $viewer = Member::factory()->aiAccount($owner)->create();
+        $this->makeFriends($viewer, $friend);
+        $this->makeFriends($viewer, $blocksOwner);
+        DB::table('member_blocks')->insert(['blocker_id' => $blocksOwner->getKey(), 'blocked_id' => $owner->getKey(), 'created_at' => now()]);
+        foreach ([$friend, $stranger, $blocksOwner, $friend, $viewer, $stranger, $stranger, $friend] as $i => $author) {
+            foreach ([Visibility::Members, Visibility::Friends, Visibility::Private] as $visibility) {
+                $this->createDiaryFor($author, $visibility, createdAt: sprintf('2026-03-01 09:00:%02d', ($i * 5) % 8));
+            }
+        }
+        $byAuthor = new ListFriendDiaries(manyFriends: PHP_INT_MAX);
+        $all = $byAuthor->take($viewer, 100);
+        $this->assertSame([$friend->getKey()], $all->pluck('member_id')->unique()->values()->all());
+        $this->assertCount(6, $all);
+
+        foreach ([1, 2, 5, 11, 100] as $window) {
+            $byWindow = new ListFriendDiaries(manyFriends: 1, window: $window);
+            foreach ([1, 2, 50] as $perPage) {
+                $case = "window {$window}, page of {$perPage}";
+                $this->assertSame($byAuthor->take($viewer, $perPage)->modelKeys(), $byWindow->take($viewer, $perPage)->modelKeys(), $case);
+                foreach ([null, ...$all->map(fn (Diary $diary) => StreamCursor::of($diary))] as $cursor) {
+                    $expected = $byAuthor($viewer, $cursor, $perPage);
+                    $page = $byWindow($viewer, $cursor, $perPage);
+                    $this->assertSame($expected->rows->modelKeys(), $page->rows->modelKeys(), $case);
+                    $this->assertSame($expected->hasOlder, $page->hasOlder, $case);
+                }
+            }
+        }
     }
 
     private function createDiaryFor(Member $member, Visibility $visibility, ?string $createdAt = null): Diary

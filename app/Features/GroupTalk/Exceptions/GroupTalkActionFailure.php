@@ -6,6 +6,7 @@ enum GroupTalkActionFailure: string
 {
     case CannotPost = 'cannot_post';
     case CannotDelete = 'cannot_delete';
+    case CannotEdit = 'cannot_edit';
     case NotMember = 'not_member';
     /** The named message is not a live row of this group — deleted, or another conversation's. */
     case UnknownMessage = 'unknown_message';

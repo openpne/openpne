@@ -27,7 +27,7 @@ class McpTalkSerializer
     /**
      * @param  array<int, GroupMessage>  $parents
      * @param  list<array{emoji: string, count: int, mine: bool}>  $reactions
-     * @return array{id: int, body: string, authorId: int|null, authorName: string|null, authorIsAi: bool, createdAt: string, cursor: string, hasImages: bool, imageCount: int, fileCount: int, mentions: list<int>, inReplyTo: array{id: int, authorId: int|null}|null, reactions: list<array{emoji: string, count: int, mine: bool}>}
+     * @return array{id: int, body: string, authorId: int|null, authorName: string|null, authorIsAi: bool, createdAt: string, editedAt: string|null, cursor: string, hasImages: bool, imageCount: int, fileCount: int, mentions: list<int>, inReplyTo: array{id: int, authorId: int|null}|null, reactions: list<array{emoji: string, count: int, mine: bool}>}
      */
     public static function message(GroupMessage $message, array $parents, array $reactions = []): array
     {
@@ -41,6 +41,7 @@ class McpTalkSerializer
             'authorName' => $message->author?->name,
             'authorIsAi' => (bool) $message->author?->isAiAccount(),
             'createdAt' => CarbonImmutable::instance($message->created_at)->toIso8601String(),
+            'editedAt' => $message->edited_at?->toIso8601String(),
             'cursor' => (string) GroupTalkCursor::of($message),
             'hasImages' => $images > 0,
             'imageCount' => $images,
@@ -169,6 +170,7 @@ class McpTalkSerializer
             'authorName' => $schema->string()->nullable()->required(),
             'authorIsAi' => $schema->boolean()->required(),
             'createdAt' => $schema->string()->required(),
+            'editedAt' => $schema->string()->nullable()->required(),
             'cursor' => $schema->string()->required(),
             'hasImages' => $schema->boolean()->required(),
             'imageCount' => $schema->integer()->required(),

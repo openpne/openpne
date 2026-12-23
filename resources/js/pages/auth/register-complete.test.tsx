@@ -27,7 +27,7 @@ afterEach(cleanup);
 test('the fixed address is the username a password manager saves the new password under', () => {
     renderWithProviders(<RegisterComplete />);
 
-    const address = screen.getByLabelText('Mail Address') as HTMLInputElement;
+    const address = screen.getByLabelText('Email address') as HTMLInputElement;
     expect(address.getAttribute('autocomplete')).toBe('username');
     expect(address.value).toBe('newcomer@example.com');
     expect(address.readOnly).toBe(true);

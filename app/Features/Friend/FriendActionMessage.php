@@ -16,6 +16,7 @@ class FriendActionMessage
             FriendActionFailure::AlreadyFriends => __('You are already %friends%.'),
             FriendActionFailure::DuplicateRequest => __('A pending request already exists.'),
             FriendActionFailure::Blocked => __('This member is unavailable.'),
+            FriendActionFailure::AiAccount => __('An AI account cannot answer a %friend% request.'),
             FriendActionFailure::RequestNotFound => __('No pending %friend% request found.'),
             // OpenPNE 3's unlink notice, verbatim.
             FriendActionFailure::NotFriends => __('This member is not your %friend%.'),

@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChatDayHeading } from '@/components/chat-day-heading';
 import { ChatScrollDay } from '@/components/chat-scroll-day';
+import { EditBodyDialog } from '@/components/compose/edit-body-dialog';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/surface';
@@ -18,6 +19,7 @@ import { jumpToUnreadPhrase } from '@/lib/count-phrase';
 import { xsrfHeader } from '@/lib/csrf';
 import { useT } from '@/lib/i18n';
 import { useDateFormat } from '@/lib/use-date-format';
+import { postEdit } from '@/lib/post-edit';
 import { requestUnreadRefresh } from '@/lib/unread-refresh';
 import { cn } from '@/lib/utils';
 import type { CommunitySummary } from '@/pages/community/types';
@@ -48,7 +50,7 @@ interface TalkProps extends PageProps {
     /** Absent — not null — unless the backlog is large enough to be worth a catch-up card. */
     unreadDigest?: TalkUnreadDigest;
     /**
-     * Where the poll starts reading changes to messages already sent from: reactions, and link cards that arrived later
+     * Where the poll starts reading changes to messages already sent from: reactions, edits, and link cards that arrived later
      * (docs/internals/group-talk.md, "The version is the second watermark").
      */
     reactionsVersion: number;
@@ -78,6 +80,7 @@ const appendMentions =
 const NO_CHIPS: ChatReactionChip[] = [];
 
 interface RowHandlers {
+    edit: (message: TalkMessage) => void;
     remove: (id: number) => void;
     openActions: (id: number, row: HTMLElement) => void;
     reply: (message: TalkMessage) => void;
@@ -111,6 +114,7 @@ const TalkRow = memo(function TalkRow({
     return (
         <TalkMessageRow
             message={message}
+            onEdit={() => handlers.edit(message)}
             onDelete={handlers.remove}
             onOpenActions={(row) => handlers.openActions(message.id, row)}
             onReply={() => handlers.reply(message)}
@@ -426,6 +430,10 @@ export default function GroupTalkIndex() {
         }
     };
 
+    const [editing, setEditing] = useState<{ message: TalkMessage; opener: HTMLElement | null } | null>(null);
+    const startEdit = (message: TalkMessage, opener: HTMLElement | null = null) =>
+        setEditing({ message, opener: opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null) });
+
     // Which row has its picker open is the row's own state, not this page's.
     const [pendingReactions, setPendingReactions] = useState<PendingReactions>(noPending);
     const [reactorsFor, setReactorsFor] = useState<{ id: number; emoji?: string; opener?: HTMLElement | null } | null>(null);
@@ -453,6 +461,7 @@ export default function GroupTalkIndex() {
 
     const latest = useRef<RowHandlers>(null!);
     latest.current = {
+        edit: (message) => startEdit(message),
         remove: (id) => void remove(id),
         openActions: (id, row) => {
             hint.dismiss();
@@ -467,6 +476,7 @@ export default function GroupTalkIndex() {
     // memoized row would otherwise keep the closures of the render it was last drawn by.
     const rowHandlers = useMemo<RowHandlers>(
         () => ({
+            edit: (message) => latest.current.edit(message),
             remove: (id) => latest.current.remove(id),
             openActions: (id, row) => latest.current.openActions(id, row),
             reply: (message) => latest.current.reply(message),
@@ -638,6 +648,7 @@ export default function GroupTalkIndex() {
                     onToggle={(emoji, mine) => toggleReaction(sheetMessage.id, emoji, mine)}
                     onShowReactors={(opener) => setReactorsFor({ id: sheetMessage.id, opener })}
                     onReply={() => setReplyTo(sheetMessage)}
+                    onEdit={(opener) => startEdit(sheetMessage, opener)}
                     onDelete={(opener) => void remove(sheetMessage.id, opener)}
                     returnFocusTo={sheet.press?.row ?? null}
                     onSelectText={sheet.selectText}
@@ -645,6 +656,27 @@ export default function GroupTalkIndex() {
                 />
             )}
             {sheet.selecting !== null && <SelectTextSheet text={sheet.selecting.text} returnFocusTo={sheet.selecting.row} onClose={sheet.closeSelect} />}
+
+            {editing !== null && (
+                <EditBodyDialog
+                    key={editing.message.id}
+                    title={t('Edit message')}
+                    body={editing.message.body}
+                    mentions={editing.message.mentions}
+                    canBeEmpty={editing.message.images.length > 0 || editing.message.files.length > 0}
+                    candidatesUrl={`/groups/${group.id}/talk/mention-candidates`}
+                    onSave={async (body, mentions) => {
+                        const answer = await postEdit<{ message: TalkMessage; version: number }>(
+                            `/groups/${group.id}/talk/messages/${editing.message.id}/edit`,
+                            body,
+                            mentions,
+                        );
+                        stream.edited(answer.message, answer.version);
+                    }}
+                    opener={editing.opener}
+                    onClose={() => setEditing(null)}
+                />
+            )}
 
             {canPost ? (
                 <TalkComposer groupId={group.id} groupName={group.name} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} onSend={send} />

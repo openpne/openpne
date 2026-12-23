@@ -29,6 +29,7 @@ export function TalkMessageSheet({
     onToggle,
     onShowReactors,
     onReply,
+    onEdit,
     onDelete,
     returnFocusTo,
     onSelectText,
@@ -44,6 +45,7 @@ export function TalkMessageSheet({
     onToggle: (emoji: string, mine: boolean) => void;
     onShowReactors: (returnFocusTo: HTMLElement | null) => void;
     onReply: () => void;
+    onEdit: (returnFocusTo: HTMLElement | null) => void;
     onDelete: (returnFocusTo: HTMLElement | null) => void;
     returnFocusTo: HTMLElement | null;
     onSelectText: (text: SelectableText) => void;
@@ -64,6 +66,7 @@ export function TalkMessageSheet({
             onToggle={onToggle}
             onShowReactors={onShowReactors}
             onReply={canReply ? onReply : undefined}
+            onEdit={message.canEdit ? onEdit : undefined}
             onDelete={message.canDelete ? onDelete : undefined}
             link={() => messageLink(message.id)}
             returnFocusTo={returnFocusTo}

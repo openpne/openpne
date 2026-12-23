@@ -2,7 +2,7 @@ import { AiChip } from '@/components/ai-chip';
 import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { Link, router } from '@inertiajs/react';
-import { MessageCircle, Trash2 } from 'lucide-react';
+import { MessageCircle, Pencil, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
@@ -10,6 +10,7 @@ import { Avatar } from '@/components/avatar';
 import { useConfirm } from '@/components/confirm-dialog';
 import { CountBadge } from '@/components/entry-row';
 import { Timestamp } from '@/components/timestamp';
+import { EditedMark } from '@/components/edited-mark';
 import { EntityText } from '@/components/entity-text';
 import { ICON_BUTTON, ReactionAdd, RowReactionChips, type RowReactions } from '@/components/reactions/reaction-bar';
 import { PRESS_ROW, REVEAL_ROW, RevealBar } from '@/components/row/reveal-bar';
@@ -25,6 +26,7 @@ interface TimelinePostCardProps {
     post: TimelinePostEntry;
     viewerId: number;
     reactions: RowReactions;
+    onEdit?: () => void;
     /** Absent where the page raises no sheet; given, a press hands over the row for focus to return to. */
     onOpenActions?: (row: HTMLElement) => void;
 }
@@ -48,7 +50,7 @@ export function useDeleteTimelinePost(viewerId: number) {
     };
 }
 
-export function TimelinePostCard({ post, viewerId, reactions, onOpenActions }: TimelinePostCardProps) {
+export function TimelinePostCard({ post, viewerId, reactions, onEdit, onOpenActions }: TimelinePostCardProps) {
     const t = useT();
     const row = useRef<HTMLLIElement>(null);
     const press = useLongPress(() => onOpenActions?.(row.current!), {
@@ -64,6 +66,13 @@ export function TimelinePostCard({ post, viewerId, reactions, onOpenActions }: T
                 <RevealBar>
                     {/* With chips the add button stands at their end; two of the same name on one row would be one too many. */}
                     {reactions.onToggle !== undefined && reactions.chips.length === 0 && <ReactionAdd chips={reactions.chips} vocabulary={reactions.vocabulary} onPick={reactions.onToggle} />}
+                    {post.canEdit && onEdit !== undefined && (
+                        <Tip label={t('Edit')}>
+                            <button type="button" onClick={() => onEdit()} className={ICON_BUTTON}>
+                                <Pencil className="size-4" aria-hidden />
+                            </button>
+                        </Tip>
+                    )}
                     {post.canDelete && (
                         <Tip label={t('Delete')}>
                             <button type="button" onClick={() => void deletePost(post)} className={cn(ICON_BUTTON, 'hover:bg-destructive/10 hover:text-destructive')}>
@@ -86,6 +95,7 @@ export function TimelinePostCard({ post, viewerId, reactions, onOpenActions }: T
                     <Link href={`/timeline/${post.id}`} className="hover:text-foreground hover:underline">
                         <Timestamp at={post.createdAt} preset="relative" />
                     </Link>
+                    <EditedMark at={post.editedAt} />
                 </div>
             </div>
             <p className="whitespace-pre-wrap break-words">

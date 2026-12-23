@@ -196,23 +196,26 @@ nobody), so it does not gate through `via()`. A queued [`BroadcastDiaryPosted`](
 job walks the audience ([`DiaryPostedRecipients`](../../app/Features/Diary/Queries/DiaryPostedRecipients.php))
 in id-ordered chunks; each chunk resolves every recipient's channels from **one** opt-out query over
 the `member_notification_settings` fan-out index (absent-means-on), never a per-recipient cold read.
-[`BroadcastTimelinePosted`](../../app/Jobs/BroadcastTimelinePosted.php),
-[`BroadcastDiaryPosted`](../../app/Jobs/BroadcastDiaryPosted.php) and
+
+Two kinds decide a new diary, as a union: a channel is used if `diaryNewPost` is on for it, **or** the
+recipient is a friend and `diaryNewPostOnlyFriends` is on for it. The second half counts only while
+the friend unit is on
+([feature-toggles.md](feature-toggles.md#what-a-disabled-unit-does-not-change)). This is what
+`dependOnNot` in
+[`NotificationKindDefinition`](../../app/Notifications/Settings/NotificationKindDefinition.php) stands
+for. Each recipient gets exactly one notification carrying its decided channels, so the `database` feed
+row is never duplicated per channel.
+
+`BroadcastDiaryPosted`, [`BroadcastTimelinePosted`](../../app/Jobs/BroadcastTimelinePosted.php) and
 [`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php) load only the opted-out set
 (`optedOut`), which is correct **because their kinds default to true on both channels**.
-The two kinds compose as a union (which realises
-[`NotificationKindDefinition`](../../app/Notifications/Settings/NotificationKindDefinition.php)'s
-`dependOnNot`): mailed/fed if `diaryNewPost` is on,
-**or** the recipient is a friend and `diaryNewPostOnlyFriends` is on — that second step only while
-the friend unit is on ([feature-toggles.md](feature-toggles.md#what-a-disabled-unit-does-not-change)). Each recipient gets exactly one
-notification carrying its decided channels, so the `database` feed row is never duplicated per channel.
 
 New community topic/event postings broadcast the same way ([`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php)),
 but to the community's confirmed members (minus the author / banned / blocked) and gated by a single
 new-post kind — no friends-only variant. Their mail leg also needs the shared (configurable)
 `group-posting` template to be enabled, resolved once per broadcast rather than per recipient.
 
-A community comment fans out the same fan-out, but its audience additionally **excludes the author and
+A community comment fans out the same way, but its audience additionally **excludes the author and
 every co-commenter** — they get the inline Reply / Related notification instead. That makes the
 per-comment precedence Reply > Related > Group, with one notification per member; the broadcast and
 the inline notifications share the `group_*_commented` feed kind, distinguished by the reason. The

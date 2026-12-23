@@ -5,6 +5,7 @@ namespace Tests\Feature\Timeline\Queries;
 use App\Features\Timeline\Queries\FriendFeed;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Support\Stream\StreamCursor;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
@@ -48,7 +49,7 @@ class FriendFeedTest extends TestCase
         $this->postFor($friend, Visibility::Friends);
         $ended = false;
         DB::listen(function ($query) use (&$ended, $friend) {
-            if (! $ended && str_contains($query->sql, 'from '.DB::getQueryGrammar()->wrapTable('friendships')) && ! str_contains($query->sql, 'timeline_posts')) {
+            if (! $ended && $this->asksForAnyFriend($query->sql)) {
                 $ended = true;
                 DB::table('friendships')->where('member_id', $friend->getKey())->orWhere('friend_id', $friend->getKey())->delete();
             }
@@ -64,7 +65,7 @@ class FriendFeedTest extends TestCase
         $post = $this->postFor($friend, Visibility::Friends);
         $made = false;
         DB::listen(function ($query) use (&$made, $viewer, $friend) {
-            if (! $made && str_contains($query->sql, 'from '.DB::getQueryGrammar()->wrapTable('friendships'))) {
+            if (! $made && str_contains($query->sql, 'newest_id')) {
                 $made = true;
                 $this->makeFriends($viewer, $friend);
             }
@@ -214,7 +215,85 @@ class FriendFeedTest extends TestCase
         $this->assertMatchesRegularExpression('/SEARCH (TABLE )?timeline_posts USING INTEGER PRIMARY KEY/', $plan);
     }
 
+    // A window of the time axis ------------------------------------------------
+
+    /** Reading by window is only another way to find the same posts, whoever is blocked and wherever the window ends. */
+    public function test_a_window_of_the_time_axis_gives_what_reading_by_author_gives(): void
+    {
+        [$owner, $busy, $quiet, $blocker, $blocksOwner, $stranger] = Member::factory()->count(6)->create()->all();
+        $ai = Member::factory()->aiAccount($owner)->create();
+        $friendAi = Member::factory()->aiAccount($busy)->create();
+        foreach ([$owner, $ai] as $viewer) {
+            foreach ([$busy, $quiet, $blocker, $blocksOwner, $friendAi] as $friend) {
+                $this->makeFriends($viewer, $friend);
+            }
+            $this->block($blocker, $viewer);
+        }
+        $this->block($blocksOwner, $owner);
+        $authors = [$busy, $stranger, $blocker, $busy, $owner, $friendAi, $blocksOwner, $stranger, $ai, $quiet, $stranger, $busy];
+        foreach ($authors as $i => $author) {
+            foreach ([Visibility::Members, Visibility::Friends, Visibility::Private] as $j => $visibility) {
+                // Three to a second, and ids that do not follow the time.
+                $post = $this->postFor($author, $visibility, createdAt: sprintf('2026-03-01 09:00:%02d', ($i * 7) % 12));
+                if ($j === 0) {
+                    TimelinePost::factory()->replyTo($post)->create(['member_id' => $busy->getKey()]);
+                }
+            }
+        }
+        $byAuthor = new FriendFeed(manyFriends: PHP_INT_MAX);
+
+        foreach ([$owner, $ai] as $viewer) {
+            $all = $byAuthor->take($viewer, 100);
+            $hidden = [$blocker->getKey(), $blocksOwner->getKey(), $stranger->getKey()];
+            $this->assertNotEmpty($all);
+            $this->assertEmpty(array_intersect($all->pluck('member_id')->all(), $hidden));
+
+            foreach ([1, 2, 5, 13, 100] as $window) {
+                $byWindow = new FriendFeed(manyFriends: 1, window: $window);
+                foreach ([1, 3, 50] as $perPage) {
+                    $case = "viewer {$viewer->getKey()}, window {$window}, page of {$perPage}";
+                    $this->assertSame($byAuthor->take($viewer, $perPage)->modelKeys(), $byWindow->take($viewer, $perPage)->modelKeys(), $case);
+                    foreach ($all as $row) {
+                        $cursor = StreamCursor::of($row);
+                        $expected = $byAuthor($viewer, $cursor, $perPage);
+                        $page = $byWindow($viewer, $cursor, $perPage);
+                        $this->assertSame($expected->rows->modelKeys(), $page->rows->modelKeys(), $case);
+                        $this->assertSame($expected->hasOlder, $page->hasOlder, $case);
+                        $this->assertSame($byAuthor->countNewer($viewer, $cursor, $perPage), $byWindow->countNewer($viewer, $cursor, $perPage), $case);
+                    }
+                }
+            }
+        }
+    }
+
+    public function test_a_member_with_many_friends_is_read_by_author_only_when_the_window_falls_short(): void
+    {
+        [$viewer, $friend, $stranger] = Member::factory()->count(3)->create()->all();
+        $this->makeFriends($viewer, $friend);
+        $this->postFor($friend, Visibility::Members, createdAt: '2026-01-01 09:00:00');
+        $this->postFor($stranger, Visibility::Members, createdAt: '2026-02-01 09:00:00');
+        $this->postFor($friend, Visibility::Members, createdAt: '2026-03-01 09:00:00');
+        $readsByAuthor = function (FriendFeed $feed, int $limit) use ($viewer): bool {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $feed->take($viewer, $limit);
+            DB::disableQueryLog();
+
+            return collect(DB::getQueryLog())->contains(fn (array $entry): bool => str_contains($entry['query'], 'union all'));
+        };
+
+        $this->assertFalse($readsByAuthor(new FriendFeed(manyFriends: 1, window: 2), 1));
+        $this->assertTrue($readsByAuthor(new FriendFeed(manyFriends: 1, window: 2), 2));
+        $this->assertFalse($readsByAuthor(new FriendFeed(manyFriends: 1, window: 3), 5));
+        $this->assertTrue($readsByAuthor(new FriendFeed(manyFriends: 2, window: 3), 1));
+    }
+
     // Helpers -------------------------------------------------------------------
+
+    private function asksForAnyFriend(string $sql): bool
+    {
+        return str_starts_with($sql, 'select exists') && str_contains($sql, DB::getQueryGrammar()->wrapTable('friendships'));
+    }
 
     /** @return list<int> */
     private function feedIds(Member $viewer): array

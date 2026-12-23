@@ -10,6 +10,7 @@ use App\Mail\Template\MailTemplateService;
 use App\Models\GroupEvent;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\Settings\NotificationKind;
+use App\Queue\Broadcast;
 use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -18,7 +19,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
 /** Tells an event's participants that its date or place changed, off the request (see GroupNewPostFanout). */
-class BroadcastEventArrangementsChanged implements ShouldQueue
+class BroadcastEventArrangementsChanged implements Broadcast, ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;
@@ -46,6 +47,7 @@ class BroadcastEventArrangementsChanged implements ShouldQueue
 
         $fanout->run(
             $recipients->query($event, $this->editorId, $this->changedAt),
+            null,
             NotificationKind::GroupEventArrangementsChanged,
             $templates->isEnabled(MailTemplate::GroupEventArrangementsChanged),
             fn (array $channels) => new EventArrangementsChangedNotification($event, $this->editorId, $this->previous, $channels),

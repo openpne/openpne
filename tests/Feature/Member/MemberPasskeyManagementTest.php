@@ -126,7 +126,7 @@ class MemberPasskeyManagementTest extends TestCase
         $this->assertTrue($passkey->credential['backupStatus']);
         // The relation is what every reader goes through; the vendor trait alone would query member_id.
         $this->assertTrue($member->passkeys()->whereKey($passkey->getKey())->exists());
-        Notification::assertSentTo($member, PasskeyRegisteredNotification::class);
+        Notification::assertSentOnDemand(PasskeyRegisteredNotification::class);
         $event = $this->assertOneSecurityEvent('passkey.registered');
         $this->assertSame((string) $member->getKey(), $event['member_id']);
         $this->assertSame((string) $passkey->getKey(), $event['passkey_id']);

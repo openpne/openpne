@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Services\GadgetService;
 use App\Services\NavigationService;
+use App\Services\SnsSettingService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -19,6 +20,7 @@ class InstallSeeder extends Seeder
         NavigationSeeder::class,
         GadgetSeeder::class,
         BannerSeeder::class,
+        NewSiteSettingsSeeder::class,
     ];
 
     public const GUARD_TABLES = ['navigations', 'gadgets', 'profiles'];
@@ -40,5 +42,6 @@ class InstallSeeder extends Seeder
         // A request served during the transaction may have cached the empty tables.
         app(NavigationService::class)->clearCache();
         app(GadgetService::class)->clearCache();
+        app(SnsSettingService::class)->clearCache();
     }
 }

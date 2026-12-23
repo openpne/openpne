@@ -25,6 +25,8 @@
 /public/storage
 /storage/*.key
 /storage/pail
+/tests/e2e/.results
+/tests/e2e/.site
 /vendor
 _ide_helper.php
 Homestead.json
