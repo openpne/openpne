@@ -482,3 +482,28 @@ test('the site notice opens the page with an issue and without one', () => {
     arrive({ issue: null, notice });
     expect(screen.getByRole('region', { name: 'Notice from the site' }).textContent).toContain('Hello');
 });
+
+const birthdays = {
+    date: '2026-08-28',
+    people: [{ id: 7, name: 'Aoi', imageUrl: null, avatarColor: null, isAi: false, href: '/member/7' }],
+    more: 2,
+};
+
+test("today's birthdays are named with a link to each member, with or without an issue", () => {
+    for (const issue of [issueOf(), null]) {
+        arrive({ issue, birthdays });
+
+        expect(screen.getByRole('heading', { name: "Today's birthdays" })).toBeTruthy();
+        expect(screen.getByRole('link', { name: 'Aoi' }).getAttribute('href')).toBe('/member/7');
+        expect(screen.getByText('and 2 more')).toBeTruthy();
+        cleanup();
+    }
+});
+
+test('a page still open the day after no longer calls them today’s', () => {
+    // Past midnight in Tokyo, still the 28th in UTC.
+    vi.setSystemTime(new Date('2026-08-28T15:30:00Z'));
+    arrive({ issue: issueOf(), birthdays });
+
+    expect(screen.queryByRole('heading', { name: "Today's birthdays" })).toBeNull();
+});

@@ -4,6 +4,7 @@ import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { GroupGrid } from '@/components/sections/group-grid';
 import { PeopleGrid } from '@/components/sections/people-grid';
+import { BirthdaysPanel } from './birthdays';
 import { Colophon } from './colophon';
 import { UpcomingEventRow } from './event-row';
 import { IssueNav } from './issue-nav';
@@ -67,7 +68,7 @@ function Stories({ stories }: { stories: IssueStory[] }) {
 export default function HomeIssue() {
     const t = useT();
     const { component, props } = usePage<IssuePageProps>();
-    const { issue, prev, next, auth, enabledFeatures, notice, monthDays } = props;
+    const { issue, prev, next, auth, enabledFeatures, notice, monthDays, birthdays = null } = props;
 
     if (issue === null) {
         return (
@@ -75,6 +76,7 @@ export default function HomeIssue() {
                 <Head title={t('What happened')} />
                 <SiteNotice notice={notice} />
                 <Masthead days={null} prev={null} next={null} />
+                <BirthdaysPanel birthdays={birthdays} />
                 {auth.user && <WelcomePanel name={auth.user.name} enabledFeatures={enabledFeatures} />}
                 <p className="text-sm text-muted-foreground">{t('The first post will appear here the next morning.')}</p>
             </>
@@ -92,6 +94,8 @@ export default function HomeIssue() {
                 // The signal the frame's h1 is chosen by, so the page has one h1 either way.
                 calendar={component === 'home/archive' ? { date: issue.date, monthHref: issue.monthHref, days: monthDays ?? [] } : undefined}
             />
+
+            <BirthdaysPanel birthdays={birthdays} />
 
             {issue.stories && <Stories stories={issue.stories} />}
 
