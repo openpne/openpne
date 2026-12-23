@@ -46,21 +46,21 @@ final class SessionRevocation
         return (int) $locked->session_generation;
     }
 
-    /** Ends one sign-in and leaves the member's others signed in; false when it is no longer there. */
-    public static function revokeLogin(Member $member, string $key): bool
+    /** Ends one sign-in and leaves the member's others signed in; false when it is no longer there. `$inUse` is the session asking for it. */
+    public static function revokeLogin(Member $member, string $key, ?Session $inUse = null): bool
     {
         $session = array_find(MemberSessions::of($member), fn (MemberSession $session): bool => $session->key === $key);
         if ($session === null) {
             return false;
         }
 
-        DB::transaction(function () use ($member, $session, $key): void {
+        DB::transaction(function () use ($member, $session, $key, $inUse): void {
             // Before the devices are read, or one could register itself again in between and still be deleted.
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
             ReauthLogin::endKey((int) $member->getKey(), $session->key, $session->signedInAt);
             self::deletePushDevices(self::pushDevicesOf($member, $key), $member);
             if ($locked !== null && $session->browser !== null) {
-                KnownBrowsers::forgetBrowser($locked, $session->browser);
+                KnownBrowsers::forgetBrowser($locked, $session->browser, $inUse);
             }
         });
 

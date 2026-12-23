@@ -94,15 +94,18 @@ final class KnownBrowsers
         $held = self::token($request);
         if ($day === null) {
             $token = $held ?? self::derived($session);
-            $session->put(self::SESSION_BROWSER, self::hash($token));
+            if ($held === null || $session->get(self::SESSION_BROWSER) !== self::hash($held)) {
+                // Known only once the browser sends the value back: a public file's response goes out without its
+                // cookies, and until the session is stored with the digest, ending the sign-in would not find the row.
+                $session->put(self::SESSION_BROWSER, self::hash($token));
+                self::queue($token);
+
+                return;
+            }
             if (! self::touch($member, $token)) {
                 self::add($session, $member, $token);
             }
             self::queue($token);
-            if ($held === null) {
-                // Until the browser sends it back: a public file's response goes out without its cookies.
-                return;
-            }
         } elseif ($held !== null && self::touch($member, $held)) {
             self::queue($held);
         }
@@ -126,9 +129,13 @@ final class KnownBrowsers
             ->when(is_string($kept), fn ($query) => $query->where('token_hash', '!=', $kept))->pluck('id')->all());
     }
 
-    /** Call with the member's row locked. */
-    public static function forgetBrowser(Member $locked, string $browser): void
+    /** Call with the member's row locked. The browser in use stays known when an earlier sign-in of its own is ended. */
+    public static function forgetBrowser(Member $locked, string $browser, ?Session $inUse): void
     {
+        if ($inUse?->get(self::SESSION_BROWSER) === $browser) {
+            return;
+        }
+
         self::delete(KnownBrowser::where('member_id', $locked->getKey())->where('token_hash', $browser)->pluck('id')->all());
     }
 

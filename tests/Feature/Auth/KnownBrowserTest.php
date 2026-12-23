@@ -251,6 +251,20 @@ class KnownBrowserTest extends TestCase
         $this->assertTold(3);
     }
 
+    public function test_ending_an_earlier_sign_in_of_the_browser_in_use_keeps_it_known(): void
+    {
+        $jar = [];
+        $this->signIn($jar);
+        $again = [self::COOKIE => $jar[self::COOKIE]];
+        $this->signIn($again);
+
+        $this->send($again, 'POST', "/member/config/devices/{$this->otherDevice($again)}/delete")->assertRedirect();
+
+        $this->signOut($again);
+        $this->signIn($again);
+        $this->assertTold(1);
+    }
+
     /** The second press carries the cookies the first one did, as neither has been answered. */
     public function test_a_sign_in_form_sent_twice_is_told_once(): void
     {
@@ -371,6 +385,9 @@ class KnownBrowserTest extends TestCase
         DB::table('sessions')->where('id', $row->id)->update(['payload' => $row->payload]);
         $this->assertSignedIn($second);
         $this->assertSame($jar[self::COOKIE], $second[self::COOKIE]);
+        // No row before the stored session names it, or ending the sign-in meanwhile would leave one behind.
+        $this->assertSame(0, KnownBrowser::count());
+        $this->assertSignedIn($jar);
         $this->assertSame(1, KnownBrowser::count());
 
         $this->signOut($jar);
@@ -390,10 +407,26 @@ class KnownBrowserTest extends TestCase
         $this->assertArrayNotHasKey(self::COOKIE, $jar);
         $this->assertSignedIn($jar);
         $this->assertArrayHasKey(self::COOKIE, $jar);
+        $this->assertSignedIn($jar);
 
         $this->signOut($jar);
         $this->signIn($jar);
         $this->assertTold(1);
+    }
+
+    public function test_a_session_older_than_the_record_makes_one_browser_known_whatever_cookies_it_shows(): void
+    {
+        $jar = [];
+        $this->signIn($jar);
+        $this->forgetTheRecord();
+        unset($jar[self::COOKIE]);
+
+        $this->assertSignedIn($jar);
+        $jar[self::COOKIE] = str_repeat('a', 64);
+        $this->assertSignedIn($jar);
+        $this->assertSignedIn($jar);
+
+        $this->assertSame(hash('sha256', str_repeat('a', 64)), KnownBrowser::sole()->token_hash);
     }
 
     private function forgetTheRecord(): void
