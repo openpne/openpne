@@ -37,6 +37,7 @@ enum NotificationKind: string
     case GroupEventReplyNewPost = 'group_event_reply_new_post';
     case GroupEventRelatedNewPost = 'group_event_related_new_post';
     case GroupEventArrangementsChanged = 'group_event_arrangements_changed';
+    case GroupEventParticipation = 'group_event_participation';
 
     case GroupTalkMention = 'group_talk_mention';
     case GroupTalkNewMessage = 'group_talk_new_message';
@@ -171,6 +172,12 @@ enum NotificationKind: string
                 caption: 'Changes to the date or place of events you joined',
                 isWired: true,
             ),
+            // An OpenPNE 3 RSVP always came with a comment, whose own kinds told of it.
+            self::GroupEventParticipation => new NotificationKindDefinition(
+                category: NotificationCategory::GroupEvent,
+                caption: 'Members joining or canceling events you created',
+                isWired: true,
+            ),
             // OpenPNE 3 had no group chat, so there is no stored preference to import.
             self::GroupTalkMention => new NotificationKindDefinition(
                 category: NotificationCategory::GroupTalk,
@@ -264,6 +271,8 @@ enum NotificationKind: string
         return match ($this) {
             self::GroupTalkNewMessage => $channel === NotificationChannel::Web
                 && app(GroupTalkNotifyDefault::class)->mode() === GroupTalkNotifyMode::All,
+            // One mail per member would fill the organizer's mailbox.
+            self::GroupEventParticipation => $channel === NotificationChannel::Web,
             default => true,
         };
     }

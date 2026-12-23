@@ -28,6 +28,7 @@ use App\Notifications\Friend\FriendRequestedNotification;
 use App\Notifications\Group\GroupJoinedNotification;
 use App\Notifications\Group\GroupJoinRequestedNotification;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
+use App\Notifications\GroupEvent\EventParticipationNotification;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
 use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
 use App\Notifications\GroupTopic\TopicCommentedNotification;
@@ -116,6 +117,7 @@ class MailTemplateDriftGuardTest extends TestCase
             [new DiaryPostedNotification($diary, $sender, ['mail']), $recipient],
             [new TopicCommentedNotification($sender, $topic, $topicComment, CommentReason::Reply), $recipient],
             [new EventArrangementsChangedNotification($event, (int) $sender->getKey(), EventArrangements::of($event), ['mail']), $recipient],
+            [new EventParticipationNotification((int) $event->getKey(), (int) $sender->getKey(), true), $recipient],
             [new GroupJoinedNotification($group, $sender), $recipient],
             [new GroupJoinRequestedNotification($group, $sender), $recipient],
             [new RegistrationCompletedNotification('en'), $recipient],
