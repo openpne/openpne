@@ -120,6 +120,20 @@ class ConsentRequestTest extends OAuthTestCase
         $this->assertDatabaseCount('oauth_consent_requests', 0);
     }
 
+    public function test_a_part_of_a_page_leaves_the_open_request_as_it_was(): void
+    {
+        $viewer = Member::factory()->create();
+        $screen = $this->screen($viewer, $this->url);
+
+        $this->actingAs($viewer, 'member')->withHeaders(['Sec-Fetch-Dest' => 'image'])->get($this->url)->assertForbidden();
+
+        $this->assertSame([$screen['request']], OAuthConsentRequest::pluck('id')->all());
+        $this->withHeaders(['Sec-Fetch-Dest' => 'document']);
+        $this->show($screen['request'])->assertOk()
+            ->assertInertia(fn ($page) => $page->where('consentRequest', $screen['request'])->where('authToken', $screen['auth_token']));
+        $this->check($screen)->assertCreated();
+    }
+
     /** @param array<string, string> $headers */
     #[TestWith([['Sec-Fetch-Dest' => 'document', 'Accept' => '*/*']])]
     #[TestWith([['Sec-Fetch-Dest' => 'empty', 'X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest']])]

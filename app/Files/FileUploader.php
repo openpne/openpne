@@ -90,8 +90,7 @@ class FileUploader
             // Compensate only when the row was saved: if save() itself failed on the `name` unique
             // index the key belongs to a pre-existing file, whose bytes and cache must not be deleted.
             if ($saved) {
-                $this->storage->delete($file);
-                $this->cache->purge($file);
+                $this->undo($file);
             }
 
             throw $e;
@@ -102,6 +101,20 @@ class FileUploader
         }
 
         return $file;
+    }
+
+    /** Best-effort, after the transaction that saved $file has rolled back. */
+    public function undo(File $file): void
+    {
+        rescue(function () use ($file): void {
+            // A row still there was committed: the connection can drop before the commit's answer arrives. Locking, to
+            // wait for a commit the server has not finished.
+            if (File::query()->whereKey($file->getKey())->lockForUpdate()->value('id') === null) {
+                $this->storage->delete($file);
+            }
+        });
+        // Drawn again on the first view if the file stays.
+        $this->cache->purge($file);
     }
 
     /**

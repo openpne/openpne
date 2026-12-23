@@ -30,8 +30,6 @@ class PostImages
 
     public function __construct(
         private readonly FileUploader $uploader,
-        private readonly FileStorage $storage,
-        private readonly ImageCache $cache,
     ) {}
 
     /**
@@ -67,8 +65,7 @@ class PostImages
             $stored = [];
 
             foreach ($files as $file) {
-                rescue(fn () => $this->storage->delete($file));
-                $this->cache->purge($file);
+                $this->uploader->undo($file);
             }
         };
 

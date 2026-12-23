@@ -32,12 +32,14 @@ final class OperatorCss
         .'|.)~su';
 
     /**
-     * An SVG of comments and tags alone, no text, whose attributes hold nothing an address needs (":", "/", "\" or an
-     * entity), but for the namespaces. What does not match is emptied, so list what is safe here, never what is not.
+     * An SVG of comments and tags alone, no text but a title's, whose attributes hold nothing an address needs (":", "/",
+     * "\" or an entity), but for the namespaces, and the ":" of a `style` that has no string and calls no function. What does not match is
+     * emptied, so list what is safe here, never what is not.
      */
     private const PLAIN_SVG = '~\A\s*+(?:<\?xml(?:\s++(?:version|encoding|standalone)=(?:"(?:1\.0|utf-8|yes|no)"|\'(?:1\.0|utf-8|yes|no)\'))++\s*+\?>)?+'
-        .'(?:\s++|<!--(?:(?!--)[\s\x20-\x7E])*+-->|</?[a-z][\w.:-]*+(?:\s++(?:'
+        .'(?:\s++|<!--(?:(?!--)[\s\x20-\x7E])*+-->|<(?:title|desc)>(?:(?![<&])[\s\x20-\x7E])*+(?=</)|</?[a-z][\w.:-]*+(?:\s++(?:'
         .'xmlns(?::\w++)?\s*+=\s*+(?:"http://www\.w3\.org/[\w/]*+"|\'http://www\.w3\.org/[\w/]*+\')'
+        .'|style\s*+=\s*+(?:"(?:(?!["\'<&/\\\\(@])[\s\x20-\x7E])*+"|\'(?:(?!["\'<&/\\\\(@])[\s\x20-\x7E])*+\')'
         .'|[a-z][\w.:-]*+\s*+=\s*+(?:"(?:(?!["<&:/\\\\])[\s\x20-\x7E])*+"|\'(?:(?![\'<&:/\\\\])[\s\x20-\x7E])*+\')'
         .'))*+\s*+/?>)++\z~i';
 
@@ -189,7 +191,7 @@ final class OperatorCss
         if (preg_match('#^data:(?:image|font|application)/#i', $url) !== 1) {
             return false;
         }
-        if (! str_contains($url, '#') || preg_match('#^data:(?![^,]*xml)(?:font/|image/(?:png|gif|jpe?g|webp|avif)[;,]|application/(?:x-)?font)#i', $url) === 1) {
+        if (! str_contains($url, '#') || preg_match('#^data:(?![^,]*xml)(?:font/|image/(?:png|gif|jpe?g|webp|avif|bmp)[;,]|application/(?:x-)?font)#i', $url) === 1) {
             return true;
         }
 
