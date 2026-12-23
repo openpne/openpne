@@ -14,7 +14,7 @@
             <span class="content">
                 @if ($images->isNotEmpty())
                     @foreach ($images as $image)
-                        <img src="{{ $image->file->thumbnailUrl(48, 48, square: true) }}" alt="">
+                        <img src="{{ $image->file->thumbnailUrl(48, 48) }}" alt="">
                     @endforeach
                     <br>
                 @endif

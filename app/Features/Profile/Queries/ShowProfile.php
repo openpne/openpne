@@ -29,7 +29,8 @@ class ShowProfile
             ->filter(fn (ProfileFieldValue $field): bool => $field->visibility()->value <= $clearance->value)
             ->filter(fn (ProfileFieldValue $field): bool => ! $isGuest || $field->profile->is_public_web)
             ->filter(fn (ProfileFieldValue $field): bool => $field->display($lang) !== '')
-            ->sortBy(fn (ProfileFieldValue $field): array => [$field->profile->sort_order ?? PHP_INT_MAX, $field->profile->getKey()])
+            // The edit form's SQL order: a blank sort order comes first there.
+            ->sortBy(fn (ProfileFieldValue $field): array => [$field->profile->sort_order ?? PHP_INT_MIN, $field->profile->getKey()])
             ->values();
     }
 }
