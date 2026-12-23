@@ -21,7 +21,7 @@
     </div>
     <div class="timeline-post-content">
         <div class="timeline-member-name">
-            <a class="screen-name" href="{{ route('member.profile.show', $post->member) }}">{{ $post->member->name }}</a>
+            <a class="screen-name" href="{{ route('member.profile.show', $post->member) }}">{{ $post->member->name }}</a><x-classic.ai-mark :is-ai="$post->member->isAiAccount()" />
         </div>
         <div class="timeline-post-body" id="timeline-post-body-{{ $post->getKey() }}"><x-timeline-body :post="$post" /></div>
         <x-link-card :record="$post" />
