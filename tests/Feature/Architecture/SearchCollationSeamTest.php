@@ -19,6 +19,9 @@ class SearchCollationSeamTest extends TestCase
 {
     /** @var array<string, array<string, string>> file => a piece of the literal => why it may say "like" */
     private const ALLOWED = [
+        'app/Features/Notifications/ConsumeNotificationRows.php' => [
+            "'like'" => 'digits in a JSON text the application wrote',
+        ],
         'app/Console/Commands/ImageCacheCommand.php' => [
             "'like'" => 'a constant prefix of a MIME type, never member input',
         ],
