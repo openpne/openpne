@@ -130,6 +130,25 @@ A guest gets the same frame with the member-only parts left out:
 - A web-public profile is the member page with the heading and the profile fields alone
   (`MemberPageSerializer::guestPage()`).
 
+## A link pasted elsewhere
+
+A chat or a social network that is given a link fetches the page signed out and draws a preview from
+its Open Graph tags. [`app.blade.php`](../../resources/views/app.blade.php) prints the same ones on
+every page: the site's name, its title and its 512px icon. Only a page that sends a `linkTitle` prop
+is named by it, and only a diary does, while a guest may read it.
+
+- **The prop is decided for a guest, whoever is reading.** A browser's own share sheet may read the
+  tags of the page the member has open, so a title only members may see must not be in them for a
+  member either.
+- **An entry behind the login wall says the same as one that does not exist.** Both send the guest to
+  the login page, whose tags are the site's. No page carries `og:url`, which there would name the login
+  page in place of the link.
+- **The tag follows the visits.** Inertia changes pages without loading a document, so
+  [`link-preview.ts`](../../resources/js/lib/link-preview.ts) rewrites `og:title` on each one, a refused form included.
+- **A site that writes its own gets only its own.** Where the administrator's HTML for `<head>` holds
+  an `og:` or `twitter:` title, image or description, none of these are printed: a reader that prefers
+  Open Graph would otherwise pass over a site's `twitter:` tags for ours.
+
 ## What the member and group pages may not do
 
 `/member/{id}` renders `member/show` and `/groups/{group}` renders `group/show`. Both
