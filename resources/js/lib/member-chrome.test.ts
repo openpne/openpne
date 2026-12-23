@@ -481,6 +481,7 @@ test('the Messages hub starts a message the way every other hub starts its own t
  */
 const GROUP_PLACES: { component: string; props: Record<string, unknown>; section: string }[] = [
     { component: 'group/talk/index', props: { group: cyclists }, section: 'talk' },
+    { component: 'group/talk/search', props: { group: cyclists }, section: 'talk' },
     { component: 'group/topic/index', props: { group: cyclists, canPost: false }, section: 'topic' },
     { component: 'group/topic/show', props: { group: cyclists }, section: 'topic' },
     { component: 'group/event/index', props: { group: cyclists, canPost: false }, section: 'event' },
