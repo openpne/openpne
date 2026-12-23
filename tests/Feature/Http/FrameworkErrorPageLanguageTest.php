@@ -7,6 +7,7 @@ namespace Tests\Feature\Http;
 use App\Models\Member;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -91,6 +92,21 @@ class FrameworkErrorPageLanguageTest extends TestCase
             ->assertStatus(413)
             ->assertSee('<html lang="ja">', false)
             ->assertSee('大きすぎて送信できません');
+    }
+
+    public function test_a_page_at_a_refused_host_name_links_to_the_site(): void
+    {
+        config(['app.debug' => false, 'app.url' => 'https://sns.example.test']);
+        Request::setTrustedHosts(['^sns\\.example\\.test$']);
+
+        try {
+            $this->get('http://other.example.test/')
+                ->assertStatus(400)
+                ->assertSee('処理できませんでした')
+                ->assertSee('<a href="https://sns.example.test">', false);
+        } finally {
+            Request::setTrustedHosts([]);
+        }
     }
 
     public function test_an_unmatched_url_for_a_guest_declares_the_site_language(): void

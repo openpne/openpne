@@ -19,7 +19,8 @@
         <span class="code">@yield('code') · {{ config('app.name') }}</span>
         <h1>@yield('title')</h1>
         <p>@yield('message')</p>
-        <a href="{{ url('/') }}">{{ __('Back to the top page') }}</a>
+        {{-- A request refused for its host name has none to build a URL from. --}}
+        <a href="{{ request()->getHost() === '' ? config('app.url') : url('/') }}">{{ __('Back to the top page') }}</a>
     </main>
 </body>
 </html>

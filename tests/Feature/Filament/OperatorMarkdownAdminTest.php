@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Livewire\Mechanisms\HandleComponents\Checksum;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class OperatorMarkdownAdminTest extends TestCase
@@ -236,6 +237,40 @@ class OperatorMarkdownAdminTest extends TestCase
 
         $this->assertSame(5, $gadget->refresh()->sort_order);
         $this->assertDatabaseHas('gadget_configs', ['gadget_id' => $gadget->id, 'name' => 'value_markdown', 'value' => '**body**']);
+    }
+
+    /** In raw-HTML mode the banner page holds the Markdown it does not show, so its blank looks like a typed one. */
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_a_page_opened_before_an_update_keeps_what_was_converted_since(bool $raw): void
+    {
+        $this->setSnsSetting(SnsSettingKey::PcHtmlTop, '<b>insert</b>');
+        $this->setSnsSetting(SnsSettingKey::FooterAfter, '<b>footer</b>');
+        Banner::create(['name' => 'top_after', 'is_use_html' => true, 'html' => '<b>banner</b>']);
+        $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'freeArea', 'sort_order' => 0]);
+        GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => 'value', 'value' => '<b>gadget</b>']);
+
+        config(['openpne.security.operator_raw_html' => $raw]);
+        $design = $this->asOpenedBeforeTheUpdate(Livewire::test(DesignSettings::class), ['storedMarkdown']);
+        $banner = $this->asOpenedBeforeTheUpdate(Livewire::test(BannerSettings::class), ['storedMarkdown']);
+        $edit = $this->asOpenedBeforeTheUpdate(Livewire::test(EditGadget::class, ['record' => $gadget->getKey()]), ['markdownStored']);
+
+        config(['openpne.security.operator_raw_html' => false]);
+        $this->artisan('openpne:convert-operator-html')->assertSuccessful();
+        $design->set('data.customizing_css', 'a{}')->call('save')->assertHasNoErrors();
+        $banner->set('data.top_before_mode', 'html')->call('save')->assertHasNoErrors();
+        $edit->set('data.sort_order', 5)->call('save')->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('sns_settings', ['key' => 'customizing_css', 'value' => 'a{}']);
+        $this->assertDatabaseHas('sns_settings', ['key' => 'insert_top_markdown', 'value' => '**insert**']);
+        $this->assertDatabaseHas('sns_settings', ['key' => 'footer_after_markdown', 'value' => '**footer**']);
+        $this->assertSame('**banner**', Banner::where('name', 'top_after')->value('markdown'));
+        $this->assertTrue(Banner::where('name', 'top_before')->firstOrFail()->is_use_html);
+        $this->assertDatabaseHas('gadget_configs', ['gadget_id' => $gadget->id, 'name' => 'value_markdown', 'value' => '**gadget**']);
+
+        // The save showed the converted text, so emptying it now is the administrator's own change.
+        $banner->fillForm(['top_after_markdown' => ''])->call('save')->assertHasNoErrors();
+        $this->assertSame('', Banner::where('name', 'top_after')->value('markdown'));
     }
 
     /**

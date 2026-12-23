@@ -71,6 +71,25 @@ class FirstSettingsSaveRaceTest extends TestCase
         $this->assertDatabaseHas('mail_template_translations', ['locale' => 'ja', 'body' => 'new wording']);
     }
 
+    /** Deleting a translation that is not there locks the gap where another template's would go. */
+    public function test_two_mail_templates_saved_in_english_alone(): void
+    {
+        [$one, $other] = array_values(array_filter(MailTemplate::cases(), fn (MailTemplate $t) => $t->isConfigurable()));
+        $page = app(MailTemplateSettings::class);
+        $save = Closure::bind(fn (MailTemplate $template) => DB::transaction(fn () => $this->saveTemplate($template, [
+            'enabled' => true,
+            'ja__body' => $template->defaultBody('ja'),
+            'en__body' => 'new wording',
+        ])), $page, MailTemplateSettings::class);
+        $ran = $this->duringSave('mail_template_translations', fn () => $save($other));
+
+        $save($one);
+
+        $this->assertTrue($ran());
+        $this->assertSame(2, DB::table('mail_template_translations')->where(['locale' => 'en', 'body' => 'new wording'])->count());
+        $this->assertDatabaseMissing('mail_template_translations', ['locale' => 'ja']);
+    }
+
     /** @return Closure(): bool whether the other write ran */
     private function duringSave(string $table, Closure $write): Closure
     {

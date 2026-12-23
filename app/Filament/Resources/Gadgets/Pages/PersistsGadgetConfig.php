@@ -22,6 +22,12 @@ trait PersistsGadgetConfig
     #[Locked]
     public ?bool $markdownStored = null;
 
+    /** Such a page sends the form as it was filled here, ahead of what was typed: a blank or missing body may have been converted since. */
+    public function hydratePersistsGadgetConfig(): void
+    {
+        $this->markdownStored ??= (string) ($this->data[GadgetForm::CONFIG_PREFIX.OperatorContentConversion::GADGET_MARKDOWN] ?? '') !== '';
+    }
+
     /**
      * @param  array<string, mixed>  $data
      * @return array<string, mixed> the config inputs, by config name (prefix stripped)
@@ -59,7 +65,7 @@ trait PersistsGadgetConfig
                 $row = ['value' => $value === null ? null : (string) $value];
                 $stored = GadgetConfigRow::lockedExists($target['gadget_id'], $target['name']);
 
-                if ($target['name'] === OperatorContentConversion::GADGET_MARKDOWN && ! OperatorContentConversion::savesMarkdown($this->markdownStored ?? $stored, (string) $value)) {
+                if ($target['name'] === OperatorContentConversion::GADGET_MARKDOWN && ! OperatorContentConversion::savesMarkdown($this->markdownStored ?? false, (string) $value)) {
                     continue;
                 }
 
