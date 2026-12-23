@@ -605,7 +605,16 @@ export default function GroupTalkIndex() {
                 // `mb-0` because zero height still takes the margin the page puts under every child
                 // but the last, which would cost the pill 16px of page each time it appears.
                 <div className="pointer-events-none sticky bottom-offset-17 z-20 mb-0 flex h-0 items-end justify-center">
-                    <Button size="sm" variant="secondary" elevated onClick={jumpToLatest} className="pointer-events-auto">
+                    <Button
+                        size="sm"
+                        variant="secondary"
+                        elevated
+                        // Leaves the focus in the composer: losing it brings the tabs back, which lifts this button
+                        // from under the press before the click.
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={jumpToLatest}
+                        className="pointer-events-auto"
+                    >
                         <ArrowDown className="size-4" aria-hidden />
                         {/* A separate word from the banner's "unread" above: that one is the server's
                             cursor, this one is what has landed since the reader was last at the

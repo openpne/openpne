@@ -349,7 +349,16 @@ export default function MessageConversation() {
                         composer === null ? 'bottom-offset-4' : 'bottom-offset-17',
                     )}
                 >
-                    <Button size="sm" variant="secondary" elevated onClick={jumpToLatest} className="pointer-events-auto">
+                    <Button
+                        size="sm"
+                        variant="secondary"
+                        elevated
+                        // Leaves the focus in the composer: losing it brings the tabs back, which lifts this button
+                        // from under the press before the click.
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={jumpToLatest}
+                        className="pointer-events-auto"
+                    >
                         <ArrowDown className="size-4" aria-hidden />
                         {latestLabel}
                     </Button>
