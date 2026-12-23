@@ -269,6 +269,9 @@ class GroupManageRoutesTest extends TestCase
             ->assertOk()
             ->assertSee('<h3>管理者交代の依頼</h3>', false)
             ->assertSee('value="送信"', false);
+
+        $group->forceFill(['pending_admin_member_id' => $member->getKey()])->save();
+        $this->get(route('group.members.manage', $group))->assertOk()->assertSee('管理権交代依頼中');
     }
 
     public function test_sub_admin_viewer_sees_no_take_over_column(): void
