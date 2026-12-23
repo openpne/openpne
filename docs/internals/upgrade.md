@@ -157,6 +157,12 @@ rewrite.
 the target rows under `targetFilter()`), Check B (the `file_bin` bytes and FK, and every `admin_*`
 file public) and Check C (password schemes).
 
+`RowMatchCheck` compares the rows of each step that declares a `rowMatch()` with what its mapping gives
+the live source. It sees what a row count cannot: a setting edited, or one row replaced by another,
+on either side since the run. Like `AudienceCheck` it takes the mapping as given. `FriendPairCheck`
+fails on a friendship held from one side, even one OpenPNE 3 held that way, because `Unfriend` refuses
+a pair that is not two rows; `FriendPairPreflight` warns of it before the run.
+
 `TalkReadCursorCheck` tells a migrated message by the routing's own predicate, not an id match,
 since a native message can reuse the id of an activity that landed elsewhere.
 

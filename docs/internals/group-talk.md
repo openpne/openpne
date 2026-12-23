@@ -198,6 +198,23 @@ the same ordered query. It rides
 `GET /unread-counts` beside the badge counts, so every path that refreshes the shell
 ([notifications.md](notifications.md#liveness)) moves the badge and the rooms it counts from one answer.
 
+## Search
+
+`/groups/{group}/talk/search` ([`GroupTalkSearchController`](../../app/Features/GroupTalk/GroupTalkSearchController.php))
+finds the messages of one group that hold every term, newest first, for whoever may read the talk. It
+finds what the conversation shows, so it hides no author either
+([History carries no per-row filter](#history-carries-no-per-row-filter)). A request reads a window of
+the group's newest messages on the index the conversation pages by
+([search.md](search.md#one-window-per-request)).
+
+A message says little on its own, so a result is a `?m=` link: the talk opens on that message with
+what was said around it. A long message is quoted from just before the term
+([`SearchExcerpt`](../../app/Support/SearchExcerpt.php)).
+
+The control that opens it stands in the bar that names the group (`find` in the chrome registry),
+because a talk opens at its foot and the top of its page may be far away. It is Modern's alone: OpenPNE 3's
+community timeline had no search, and a Classic reader who opens the URL is sent to the talk.
+
 ## Mentions
 
 Talk has `@mentions` and no hashtags: a chat has no tag culture. The range storage, the resolver and

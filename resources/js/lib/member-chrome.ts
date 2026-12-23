@@ -65,6 +65,8 @@ export interface Chrome {
     tabsLabel?: ChromeLabel;
     /** Rendered only for a signed-in member. */
     action?: ChromeAction;
+    /** The search inside this screen, a control in the bar at every width: a conversation opens at its foot, away from its heading. */
+    find?: ChromeAction;
     width: 'standard' | 'narrow';
     gap: '4' | '6' | '8';
     foreground?: boolean;
@@ -495,7 +497,14 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
         };
     },
     // The conversation is the page, so no action button: its composer is always on screen.
-    'group/talk/index': (props) => ({ mode: 'contextual', title: t('Talk'), scope: groupScope(props, 'talk'), conversation: true }),
+    'group/talk/index': (props) => ({
+        mode: 'contextual',
+        title: t('Talk'),
+        scope: groupScope(props, 'talk'),
+        conversation: true,
+        find: { href: `/groups/${(props as unknown as { group: CommunityRef }).group.id}/talk/search`, label: t('Search the talk'), icon: Search },
+    }),
+    'group/talk/search': (props) => ({ mode: 'contextual', title: t('Search the talk'), scope: groupScope(props, 'talk') }),
     'group/topic/show': (props) => ({ scope: groupScope(props, 'topic') }),
     'group/event/show': (props) => ({ scope: groupScope(props, 'event') }),
     'group/topic/edit': (props) => {

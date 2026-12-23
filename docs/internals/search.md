@@ -19,14 +19,16 @@ timeline for the kind that had none.
 [`SearchEntries`](../../app/Features/Search/Queries/SearchEntries.php) looks among the rows the kind's
 own site-wide list would show the reader, through the same scopes. Every term must match, each in the
 title or the body where the kind has both; a group is found by its name. Comments and replies are not
-searched. How text compares, and which keywords are refused, is
+searched. Talk has no tab: it is searched [inside one group](group-talk.md#search). How text compares, and which keywords are refused, is
 [text-comparison.md](text-comparison.md#search-and-name-order).
 
 ## One window per request
 
 A `LIKE` that starts with `%` uses no index, so a term nobody wrote reads every row there is. A request
 therefore reads at most `SearchKind::window()` rows from its cursor back: 100,000 timeline posts, which
-hold 140 characters at most, or 20,000 of a kind with a longer body. It stops earlier at a full page.
+hold 140 characters at most, or 20,000 of a kind with a longer body. The search inside a talk shares
+[`SearchWindow`](../../app/Features/Search/Queries/SearchWindow.php) and counts 50,000 of the group's
+own messages. A request stops earlier at a full page.
 The window counts rows before visibility is asked, so what it costs does not depend on the reader.
 
 When a request stops at its window with a page not full, the answer says how far back it read
@@ -55,8 +57,17 @@ average, everything in memory, one request for a term that is not there:
 
 A term found often fills its page in 25 ms or less on each engine.
 
+A talk of 400k messages among 1M, 40 characters on average, for a term that is not there:
+
+| | whole talk | one window |
+|---|---|---|
+| MySQL 8.4 | 0.68 s | 0.10 s |
+| MariaDB 10.11 | 0.70 s | 0.10 s |
+| SQLite 3.54 | 0.24 s | 0.04 s |
+
 Both reads name their index. Left to choose, MySQL found a timeline window's edge by a skip scan of the
 author index and a sort of every post (0.4 s for the edge alone), and MariaDB read a window that was a
-fifth of the table by walking past its lower bound to the end (1.1 s against 0.4 s). An index hint fails
+fifth of the table by walking past its lower bound to the end (1.1 s against 0.4 s). Both did the
+latter with a quarter of a talk (0.53 s against 0.19 s). An index hint fails
 the query when the index is gone, so a migration that replaces one of these indexes changes the name
 here too; the screen's tests run every kind.
