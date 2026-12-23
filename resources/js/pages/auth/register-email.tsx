@@ -9,9 +9,9 @@ import { AuthLayout } from '@/layouts/auth-layout';
 import { useT } from '@/lib/i18n';
 import type { PageProps } from '@/types';
 
-type Props = { honeypot: string; captcha: boolean; challengeUrl: string };
+type Props = { action: string; honeypot: string; captcha: boolean; challengeUrl: string };
 
-export default function RegisterEmail({ honeypot, captcha, challengeUrl }: Props) {
+export default function RegisterEmail({ action, honeypot, captcha, challengeUrl }: Props) {
     const t = useT();
     // Shown when redirected back here from a spent/expired link (the completion route flashes status).
     const status = usePage<PageProps>().props.flash.status;
@@ -34,7 +34,7 @@ export default function RegisterEmail({ honeypot, captcha, challengeUrl }: Props
 
     function submit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
-        post('/register');
+        post(action);
     }
 
     const title = t('Register');
