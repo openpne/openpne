@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Features\Search;
+
+use App\Features\Diary\DiarySearch;
+use App\Support\Feature;
+
+/** What the search screen looks through, one at a time, in the order of its tabs. */
+enum SearchKind: string
+{
+    case Diary = 'diary';
+
+    case Timeline = 'timeline';
+
+    case Topic = 'topic';
+
+    case Event = 'event';
+
+    case Group = 'group';
+
+    public function available(): bool
+    {
+        return match ($this) {
+            self::Diary => Feature::Diary->enabled() && DiarySearch::enabled(),
+            self::Timeline => Feature::Timeline->enabled(),
+            self::Topic => Feature::GroupTopic->enabled(),
+            self::Event => Feature::GroupEvent->enabled(),
+            self::Group => Feature::Group->enabled(),
+        };
+    }
+
+    /** @return list<string> */
+    public static function availableValues(): array
+    {
+        return array_values(array_map(
+            fn (self $kind): string => $kind->value,
+            array_filter(self::cases(), fn (self $kind): bool => $kind->available()),
+        ));
+    }
+
+    /**
+     * How many rows one request reads, found or not. A post is capped at 140 characters and the other
+     * bodies are not, so the numbers differ to keep the time alike (docs/internals/search.md).
+     */
+    public function window(): int
+    {
+        return $this === self::Timeline ? 100_000 : 20_000;
+    }
+}

@@ -117,6 +117,7 @@ const ACTIVITY = t('%Activity%');
 const FRIENDS = t('%Friends%');
 const MESSAGES = t('Messages');
 const NOTIFICATIONS = t('Notifications');
+const SEARCH = t('Search');
 const MEMBER_SEARCH = t('Search members');
 const SETTINGS = t('Settings');
 const FILES = t('Files');
@@ -153,11 +154,12 @@ export const NOTIFICATIONS_SECTION: NavSection & { badge: CountBadge } = {
     badge: { count: 'notifications', label: t(':count unread notifications'), one: t('1 unread notification') },
 };
 
-const MEMBER_SEARCH_SECTION: NavSection = {
-    href: '/member/search',
-    match: ['/member/search'],
+// One entry for every search: members are a tab of it, on a page and URL of their own.
+const SEARCH_SECTION: NavSection = {
+    href: '/search',
+    match: ['/search', '/member/search'],
     icon: Search,
-    label: MEMBER_SEARCH,
+    label: SEARCH,
 };
 
 // No unit owns either: with every unit switched off each still renders.
@@ -194,7 +196,7 @@ const UNIT_SECTIONS: NavSection[] = [
         feature: 'directMessage',
     },
     NOTIFICATIONS_SECTION,
-    MEMBER_SEARCH_SECTION,
+    SEARCH_SECTION,
     { href: '/files', match: ['/files'], icon: FolderOpen, label: FILES, feature: 'uploadFile' },
     { href: '/member/config', match: ['/member/config'], icon: Settings, label: SETTINGS },
 ];
@@ -293,6 +295,32 @@ const communityTabs = (active: 'browse' | 'joined' | 'topics' | 'events', units:
 ];
 
 const boardUnits = (props: Record<string, unknown>) => ({ topic: enabled(props, 'groupTopic'), event: enabled(props, 'groupEvent') });
+
+export type SearchKind = 'diary' | 'timeline' | 'topic' | 'event' | 'group';
+
+const SEARCH_KIND_LABELS: Record<SearchKind, ChromeLabel> = {
+    diary: DIARIES,
+    timeline: ACTIVITY,
+    topic: t('%Topics%'),
+    event: t('Events'),
+    group: COMMUNITIES,
+};
+
+/** What was typed goes along, so a reader who finds nothing in one kind only has to press the next. */
+const searchTabs = (props: Record<string, unknown>, active: SearchKind | 'member', keyword: string): Partial<Chrome> => {
+    const query = (name: string) => (keyword === '' ? '' : `?${name}=${encodeURIComponent(keyword)}`);
+    const { searchKinds = [] } = props as { searchKinds?: SearchKind[] };
+
+    return {
+        mode: 'section',
+        title: SEARCH,
+        tabsLabel: SEARCH,
+        tabs: [
+            ...searchKinds.map((kind) => ({ href: `/search/${kind}${query('keyword')}`, label: SEARCH_KIND_LABELS[kind], active: active === kind })),
+            { href: `/member/search${query('name')}`, label: t('Members'), active: active === 'member' },
+        ],
+    };
+};
 
 const friendTabs = (active: 'list' | 'requests'): ChromeTab[] => [
     { href: '/friend/list', label: FRIENDS, active: active === 'list' },
@@ -545,9 +573,12 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
             conversation: true,
         };
     },
+    'search/index': (props) => {
+        const { kind, keyword } = props as { kind: SearchKind; keyword: string };
+        return searchTabs(props, kind, keyword);
+    },
     'member/search': (props) => ({
-        mode: 'section',
-        title: MEMBER_SEARCH,
+        ...searchTabs(props, 'member', (props as { criteria?: { name?: string } }).criteria?.name ?? ''),
         gap: '6',
         ...((props as { canInvite?: boolean }).canInvite ? { action: INVITE_MEMBER } : {}),
     }),
@@ -604,6 +635,7 @@ export const NO_CONTEXT_COMPONENTS: readonly string[] = [
     'group/show',
     'timeline/index',
     'message/conversations/index',
+    'search/index',
     'member/search',
     'member/config',
     'upload-file/index',

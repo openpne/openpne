@@ -66,7 +66,7 @@ class PolicyRouteParity extends RouteParity
             'policy.privacy' => $this->policyScreen('privacy_policy', 'privacyPolicy'),
             // searchAction: no page, a forward to the chosen module's search.
             'search.dispatch' => [
-                new ScreenElement('module forward', L::One, S::Ported, "searchAction forward(search_module, 'search')", 'a redirect to member.search or group.search; other search_module values, and community while groups are off, answer 404'),
+                new ScreenElement('module forward', L::One, S::Ported, "searchAction forward(search_module, 'search')", 'a redirect to member.search or group.search; other search_module values, and community while groups are off, answer 404; with neither search_module nor search_query, a redirect to the search screen'),
             ],
             // customizingCssAction: no page, the stored stylesheet as text/css.
             'design.customizing_css' => [

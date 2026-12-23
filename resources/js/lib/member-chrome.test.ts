@@ -63,7 +63,7 @@ test('the untoggleable sections survive every unit being off', () => {
 
     // What's new leads the list with every unit off too: no unit owns it, and with nothing to
     // digest it still stands its welcome panel.
-    assert.deepEqual(hrefs(allOff), ['/dashboard', '/notifications', '/member/search', '/member/config']);
+    assert.deepEqual(hrefs(allOff), ['/dashboard', '/notifications', '/search', '/member/config']);
 });
 
 test('the groups section stays while only a board is off', () => {
@@ -538,7 +538,8 @@ test('a hub is titled by its own name, kept from assistive technology, and stand
         ['community/search', {}, '%Communities%'],
         ['timeline/index', {}, '%Activity%'],
         ['friend/requests', {}, '%Friends%'],
-        ['member/search', {}, 'Search members'],
+        ['member/search', {}, 'Search'],
+        ['search/index', { kind: 'diary', keyword: '' }, 'Search'],
         ['upload-file/index', {}, 'Files'],
         ['member/config', {}, 'Settings'],
     ] as const) {
@@ -641,6 +642,28 @@ test('the screens with no nav entry of their own name the screen that links to t
     assert.deepEqual(chrome('block/list', {}).context, [{ href: '/member/config', label: { key: 'Settings', replacements: undefined } }]);
     assert.deepEqual(chrome('member/invite', {}).context, [
         { href: '/member/search', label: { key: 'Search members', replacements: undefined } },
+    ]);
+});
+
+test('the search tabs carry what was typed from one kind to the next, members included', () => {
+    const searchKinds = ['diary', 'group'];
+    const tabs = (component: string, props: Record<string, unknown>) =>
+        chrome(component, { searchKinds, ...props }).tabs?.map((tab) => [tab.href, tab.active]);
+
+    assert.deepEqual(tabs('search/index', { kind: 'group', keyword: '抹茶 & 煎茶' }), [
+        [`/search/diary?keyword=${encodeURIComponent('抹茶 & 煎茶')}`, false],
+        [`/search/group?keyword=${encodeURIComponent('抹茶 & 煎茶')}`, true],
+        [`/member/search?name=${encodeURIComponent('抹茶 & 煎茶')}`, false],
+    ]);
+    assert.deepEqual(tabs('member/search', { criteria: { name: 'rin' } }), [
+        ['/search/diary?keyword=rin', false],
+        ['/search/group?keyword=rin', false],
+        ['/member/search?name=rin', true],
+    ]);
+    assert.deepEqual(tabs('member/search', { criteria: { name: '' } }), [
+        ['/search/diary', false],
+        ['/search/group', false],
+        ['/member/search', true],
     ]);
 });
 

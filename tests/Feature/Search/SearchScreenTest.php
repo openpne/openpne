@@ -1,0 +1,266 @@
+<?php
+
+namespace Tests\Feature\Search;
+
+use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Search\Queries\SearchEntries;
+use App\Features\Search\SearchKind;
+use App\Models\Diary;
+use App\Models\Group;
+use App\Models\GroupEvent;
+use App\Models\GroupMember;
+use App\Models\GroupTopic;
+use App\Models\Member;
+use App\Models\TimelinePost;
+use App\Support\SnsSettingKey;
+use App\Support\Visibility;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class SearchScreenTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Member $viewer;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['openpne.surface_mode' => 'modern_default']);
+        $this->viewer = Member::factory()->create();
+    }
+
+    public function test_the_entrance_leads_to_the_first_kind_the_site_offers(): void
+    {
+        $this->actingAs($this->viewer)->get('/search')->assertRedirect('/search/diary');
+
+        $this->setSnsSetting(SnsSettingKey::DiarySearchEnabled, false);
+        $this->get('/search')->assertRedirect('/search/timeline');
+
+        $this->setSnsSetting(SnsSettingKey::FeatureTimelineEnabled, false);
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupEnabled, false);
+        $this->get('/search')->assertRedirect('/member/search');
+    }
+
+    public function test_the_openpne3_forward_is_unchanged(): void
+    {
+        $this->actingAs($this->viewer);
+
+        $this->get('/search?search_module=member&search_query=rin')->assertRedirect('/member/search?name=rin');
+        $this->get('/search?search_module=community&search_query=tea')->assertRedirect('/groups?search_query=tea');
+        $this->get('/search?search_module=other')->assertNotFound();
+        $this->get('/search?search_module=')->assertNotFound();
+        $this->get('/search?search_query=tea')->assertNotFound();
+    }
+
+    public function test_a_classic_reader_is_sent_to_the_search_that_surface_has(): void
+    {
+        config(['openpne.surface_mode' => 'classic_default']);
+        $this->actingAs($this->viewer);
+
+        $this->get('/search')->assertRedirect('/member/search');
+        $this->get('/search/diary?keyword=tea')->assertRedirect('/diary/search?keyword=tea');
+        $this->get('/search/topic?keyword=tea')->assertRedirect('/communityTopic/search?keyword=tea');
+        $this->get('/search/event?keyword=tea')->assertRedirect('/communityEvent/search?keyword=tea');
+        $this->get('/search/group?keyword=tea')->assertRedirect('/groups?keyword=tea');
+        $this->get('/search/timeline?keyword=tea')->assertRedirect('/timeline');
+    }
+
+    public function test_a_guest_is_sent_to_log_in(): void
+    {
+        $this->get('/search/diary?keyword=tea')->assertRedirect('/login');
+    }
+
+    /** @return array<string, array{string}> */
+    public static function kinds(): array
+    {
+        return array_combine($values = array_column(SearchKind::cases(), 'value'), array_map(fn (string $value): array => [$value], $values));
+    }
+
+    #[DataProvider('kinds')]
+    public function test_each_kind_lists_its_own_matches_alone(string $kind): void
+    {
+        $group = Group::factory()->create(['name' => 'Green tea club', 'topic_read_access' => TopicReadAccess::Everyone]);
+        Group::factory()->create(['name' => 'Coffee club']);
+        $ids = [
+            'diary' => Diary::factory()->create(['title' => 'Note', 'body' => 'some green TEA', 'visibility' => Visibility::Members])->getKey(),
+            'timeline' => TimelinePost::factory()->create(['body' => 'tea, then green', 'visibility' => Visibility::Members])->getKey(),
+            'topic' => GroupTopic::factory()->for($group)->create(['name' => 'Green tea', 'body' => 'x'])->getKey(),
+            'event' => GroupEvent::factory()->for($group)->create(['name' => 'Party', 'body' => 'green tea'])->getKey(),
+            'group' => $group->getKey(),
+        ];
+        Diary::factory()->create(['title' => 'tea', 'body' => 'black', 'visibility' => Visibility::Members]);
+        TimelinePost::factory()->create(['body' => 'black tea', 'visibility' => Visibility::Members]);
+        GroupTopic::factory()->for($group)->create(['name' => 'Black tea', 'body' => 'x']);
+        GroupEvent::factory()->for($group)->create(['name' => 'Black tea', 'body' => 'x']);
+
+        $this->search($kind, 'green　tea')
+            ->assertInertia(fn ($page) => $page->component('search/index')
+                ->where('kind', $kind)
+                ->where('searchKinds', ['diary', 'timeline', 'topic', 'event', 'group'])
+                ->has('entries.data', 1)
+                ->where('entries.data.0.id', $ids[$kind])
+                ->where('entries.searchedTo', null));
+    }
+
+    #[DataProvider('kinds')]
+    public function test_a_blank_keyword_lists_nothing(string $kind): void
+    {
+        Group::factory()->create();
+        Diary::factory()->create(['visibility' => Visibility::Members]);
+
+        $this->search($kind, '　 ')->assertInertia(fn ($page) => $page->where('hasKeyword', false)->has('entries.data', 0));
+    }
+
+    public function test_a_diary_beyond_the_members_or_by_an_author_who_blocks_the_reader_is_not_found(): void
+    {
+        $blocker = Member::factory()->create();
+        $this->block($blocker);
+        Diary::factory()->create(['title' => 'tea', 'visibility' => Visibility::Private]);
+        Diary::factory()->create(['title' => 'tea', 'visibility' => Visibility::Friends]);
+        Diary::factory()->for($blocker)->create(['title' => 'tea', 'visibility' => Visibility::Members]);
+        $seen = Diary::factory()->create(['title' => 'tea', 'visibility' => Visibility::Members]);
+
+        $this->assertSame([$seen->getKey()], $this->found('diary', 'tea'));
+    }
+
+    public function test_the_timeline_is_searched_as_the_reader_reads_it(): void
+    {
+        [$friend, $stranger, $blocker] = Member::factory()->count(3)->create()->all();
+        DB::table('friendships')->insert([
+            ['member_id' => $this->viewer->getKey(), 'friend_id' => $friend->getKey(), 'created_at' => now()],
+            ['member_id' => $friend->getKey(), 'friend_id' => $this->viewer->getKey(), 'created_at' => now()],
+        ]);
+        $this->block($blocker);
+        $post = fn (Member $author, Visibility $visibility, array $more = []): TimelinePost => TimelinePost::factory()->for($author)->create(['body' => 'tea', 'visibility' => $visibility, ...$more]);
+
+        $seen = [
+            $post($this->viewer, Visibility::Private),
+            $post($friend, Visibility::Friends),
+            $post($stranger, Visibility::Members),
+        ];
+        $post($friend, Visibility::Private);
+        $post($stranger, Visibility::Friends);
+        $post($blocker, Visibility::Members);
+        // The thread is one press away from its first post, as in every list of posts.
+        $post($stranger, Visibility::Members, ['in_reply_to_id' => $seen[2]->getKey()]);
+
+        $this->assertEqualsCanonicalizing(array_map(fn (TimelinePost $p): int => $p->getKey(), $seen), $this->found('timeline', 'tea'));
+    }
+
+    public function test_a_closed_groups_boards_are_searched_for_its_members_alone(): void
+    {
+        $closed = Group::factory()->create(['topic_read_access' => TopicReadAccess::MembersOnly]);
+        $topic = GroupTopic::factory()->for($closed)->create(['name' => 'tea']);
+        $event = GroupEvent::factory()->for($closed)->create(['name' => 'tea']);
+
+        $this->assertSame([], $this->found('topic', 'tea'));
+        $this->assertSame([], $this->found('event', 'tea'));
+
+        GroupMember::factory()->create(['group_id' => $closed->getKey(), 'member_id' => $this->viewer->getKey()]);
+
+        $this->assertSame([$topic->getKey()], $this->found('topic', 'tea'));
+        $this->assertSame([$event->getKey()], $this->found('event', 'tea'));
+    }
+
+    public function test_a_kind_the_site_switched_off_has_no_tab_and_answers_404(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::DiarySearchEnabled, false);
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupTopicEnabled, false);
+        $this->actingAs($this->viewer);
+
+        $this->get('/search/diary?keyword=tea')->assertNotFound();
+        $this->get('/search/topic?keyword=tea')->assertNotFound();
+        $this->get('/search/nothing?keyword=tea')->assertNotFound();
+        $this->get('/search/timeline')->assertInertia(fn ($page) => $page->where('searchKinds', ['timeline', 'event', 'group']));
+        $this->get('/member/search')->assertInertia(fn ($page) => $page->where('searchKinds', ['timeline', 'event', 'group']));
+    }
+
+    public function test_the_diary_search_period_holds_here_too(): void
+    {
+        $this->travelTo(CarbonImmutable::create(2026, 6, 15, 12));
+        $this->setSnsSetting(SnsSettingKey::DiarySearchPeriodEnabled, true);
+        $this->setSnsSetting(SnsSettingKey::DiarySearchPeriodDays, 7);
+        $inside = Diary::factory()->create(['title' => 'tea', 'visibility' => Visibility::Members, 'created_at' => '2026-06-08 00:00:00']);
+        Diary::factory()->create(['title' => 'tea', 'visibility' => Visibility::Members, 'created_at' => '2026-06-07 23:59:59']);
+
+        $this->assertSame([$inside->getKey()], $this->found('diary', 'tea'));
+    }
+
+    public function test_a_refused_keyword_returns_to_the_empty_form_with_the_reason(): void
+    {
+        $this->search('timeline', str_repeat('あ', 101))->assertRedirect('/search/timeline')->assertSessionHas('error');
+    }
+
+    public function test_a_full_page_hands_on_from_its_last_row(): void
+    {
+        foreach (range(1, 21) as $i) {
+            TimelinePost::factory()->create(['body' => "tea {$i}", 'visibility' => Visibility::Members, 'created_at' => '2026-06-01 09:00:00']);
+        }
+
+        $first = $this->search('timeline', 'tea')->assertInertia(fn ($page) => $page->has('entries.data', 20)->where('entries.searchedTo', null)->where('headUrl', null));
+        $next = $first->viewData('page')['scrollProps']['entries']['nextPage'];
+
+        $this->get('/search/timeline?'.http_build_query(['keyword' => 'tea', 'before' => $next]))
+            ->assertInertia(fn ($page) => $page->has('entries.data', 1)->where('entries.data.0.body', 'tea 1')->where('headUrl', route('search.show', ['kind' => 'timeline', 'keyword' => 'tea'])));
+    }
+
+    /** Rows sharing a second straddle the windows' edges, and the reader may see only some of the rows a window counts. */
+    #[DataProvider('kinds')]
+    public function test_windows_meet_without_a_gap_or_a_repeat(string $kind): void
+    {
+        $group = Group::factory()->create(['name' => 'plain', 'topic_read_access' => TopicReadAccess::Everyone, 'created_at' => '2020-01-01 00:00:00']);
+        $expected = [];
+        foreach (range(1, 14) as $i) {
+            $at = CarbonImmutable::create(2026, 6, 1)->addSeconds(intdiv($i, 4));
+            $word = in_array($i, [2, 3, 11], true) ? "tea {$i}" : "none {$i}";
+            $row = match ($kind) {
+                'diary' => Diary::factory()->create(['title' => $word, 'body' => 'x', 'visibility' => Visibility::Members, 'created_at' => $at]),
+                'timeline' => TimelinePost::factory()->create(['body' => $word, 'visibility' => $i === 7 ? Visibility::Private : Visibility::Members, 'created_at' => $at]),
+                'topic' => GroupTopic::factory()->for($group)->create(['name' => $word, 'body' => 'x', 'bumped_at' => $at]),
+                'event' => GroupEvent::factory()->for($group)->create(['name' => $word, 'body' => 'x', 'bumped_at' => $at]),
+                'group' => Group::factory()->create(['name' => $word, 'created_at' => $at]),
+            };
+            if (str_starts_with($word, 'tea')) {
+                array_unshift($expected, $row->getKey());
+            }
+        }
+
+        $found = [];
+        $before = null;
+        $stops = [];
+        do {
+            $page = app(SearchEntries::class)($this->viewer, SearchKind::from($kind), ['tea'], $before, window: 3);
+            array_push($found, ...$page->rows->modelKeys());
+            $stops[] = $page->searchedTo !== null;
+            $before = $page->next;
+        } while ($before !== null && count($stops) < 20);
+
+        $this->assertSame($expected, $found);
+        // 14 rows, or 15 with the group the boards hang from: five requests of three, the last at the end.
+        $this->assertSame([true, true, true, true, false], $stops);
+    }
+
+    /** @return TestResponse<Response> */
+    private function search(string $kind, string $keyword): TestResponse
+    {
+        return $this->actingAs($this->viewer)->get("/search/{$kind}?".http_build_query(['keyword' => $keyword]));
+    }
+
+    /** @return list<int> */
+    private function found(string $kind, string $keyword): array
+    {
+        return array_column($this->search($kind, $keyword)->assertOk()->inertiaPage()['props']['entries']['data'], 'id');
+    }
+
+    private function block(Member $blocker): void
+    {
+        DB::table('member_blocks')->insert(['blocker_id' => $blocker->getKey(), 'blocked_id' => $this->viewer->getKey(), 'created_at' => now()]);
+    }
+}
