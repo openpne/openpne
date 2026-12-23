@@ -120,13 +120,15 @@ class GroupsTable
                     ->modalDescription(__('Add every member who is not already in this %community%. This may take a while on large sites.'))
                     ->action(function (Group $record): void {
                         $added = app(AddAllMembers::class)($record);
-                        app(RecordAdminOperation::class)(
-                            AdminOperationType::GroupMembersAdded,
-                            PanelActor::current(),
-                            subject: AdminOperationSubject::Group,
-                            subjectId: (int) $record->getKey(),
-                            details: ['name' => $record->name, 'count' => $added],
-                        );
+                        if ($added > 0) {
+                            app(RecordAdminOperation::class)(
+                                AdminOperationType::GroupMembersAdded,
+                                PanelActor::current(),
+                                subject: AdminOperationSubject::Group,
+                                subjectId: (int) $record->getKey(),
+                                details: ['name' => $record->name, 'count' => $added],
+                            );
+                        }
                         Notification::make()
                             ->success()
                             ->title(__('Members added'))

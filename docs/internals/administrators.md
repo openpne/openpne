@@ -191,11 +191,12 @@ rest of the [scheduled cleanup](runtime.md#scheduled-tasks).
   are named by id alone, with no foreign key, so a withdrawn member leaves no name behind and the row
   outlives them. Group names and the names of items administrators set up are kept.
 - **What is not recorded.** Looking at something, except that a member list export is recorded; a
-  settings save that changes nothing; and what an administrator does as any member can, such as
-  deleting their own post.
+  settings save that changes nothing; and what an administrator does on the member pages as any member
+  can, such as deleting their own post there. A withdrawal cut off part way is recorded when it is finished.
 - **Where it is written.** Filament's create, edit and delete actions and pages are recorded in one place,
   `PanelOperationRecorder`, from Filament's events, so a new resource needs only a case in
-  `AdminOperationSubject` for its name. A settings page takes a `SettingsSnapshot` before its save and
+  `AdminOperationSubject` for its name and `EditPage` as the base of its edit page, which tells an edit
+  from a save that changes nothing. A settings page takes a `SettingsSnapshot` before its save and
   records the difference after it. Any other operation calls `RecordAdminOperation` where it is done:
   the member actions, the panel's own actions, the timeline's delete on the member pages and the
   `openpne:*` commands that act on a member or a setting, which have no administrator to name.

@@ -426,7 +426,7 @@ class TimelineController extends Controller
                 (int) $authorId,
                 AdminOperationSubject::of($timelinePost),
                 (int) $timelinePost->getKey(),
-                ['posted_at' => $timelinePost->created_at->getTimestamp()],
+                $timelinePost->created_at === null ? [] : ['posted_at' => $timelinePost->created_at->getTimestamp()],
             );
         }
 

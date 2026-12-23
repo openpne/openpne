@@ -9,6 +9,7 @@ use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Gadgets\GadgetKindRegistry;
 use App\Models\Gadget;
+use App\Models\GadgetConfig;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\GroupEventMember;
@@ -18,6 +19,7 @@ use App\Models\Member;
 use App\Models\Navigation;
 use App\Models\Profile;
 use App\Models\ProfileOption;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -26,6 +28,7 @@ use Filament\Actions\EditAction;
 use Filament\Actions\Enums\ActionStatus;
 use Filament\Resources\RelationManagers\RelationManager;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use WeakMap;
 
 /**
@@ -38,6 +41,9 @@ final class PanelOperationRecorder
     /** @var WeakMap<Action, array<string, mixed>> what a delete is about to remove, read while it is still there */
     private WeakMap $deleting;
 
+    /** @var array<string, string> what a record held before an edit, by class and id */
+    private array $editing = [];
+
     public function __construct(private readonly RecordAdminOperation $record)
     {
         $this->deleting = new WeakMap;
@@ -46,11 +52,19 @@ final class PanelOperationRecorder
     public function calling(Action $action): void
     {
         if ($action instanceof DeleteAction && ($record = $action->getRecord()) instanceof Model && ! $record instanceof Member) {
-            $this->deleting[$action] = $this->describe($record);
+            // Gone already when another administrator deleted it since the list was drawn: then it is their record.
+            if ($record->newQuery()->whereKey($record->getKey())->exists()) {
+                $this->deleting[$action] = $this->describe($record);
+            }
+        }
+
+        if ($action instanceof EditAction && ($record = $action->getRecord()) instanceof Model) {
+            $this->editing($record);
         }
 
         if ($action instanceof DeleteBulkAction) {
-            $this->deleting[$action] = ['ids' => $action->getSelectedRecords()->map(fn (Model $record): int => (int) $record->getKey())->all()];
+            $ids = $action->getSelectedRecords()->map(fn (Model $record): int => (int) $record->getKey())->all();
+            $this->deleting[$action] = ['ids' => $this->present($action->getModel(), $ids)];
         }
     }
 
@@ -76,8 +90,20 @@ final class PanelOperationRecorder
         }
     }
 
+    /** Called before a save; saved() then records the edit only if it changed something. */
+    public function editing(Model $record): void
+    {
+        $this->editing[$this->keyOf($record)] = $this->contentsOf($record);
+    }
+
     public function saved(Model $record, bool $created): void
     {
+        $before = $this->editing[$this->keyOf($record)] ?? null;
+        unset($this->editing[$this->keyOf($record)]);
+        if ($before !== null && $before === $this->contentsOf($record)) {
+            return;
+        }
+
         $subject = AdminOperationSubject::of($record);
 
         ($this->record)(
@@ -91,11 +117,20 @@ final class PanelOperationRecorder
         );
     }
 
-    /** @param  class-string<Model>  $model */
-    public function reordered(string $model): void
+    /**
+     * @param  class-string<Model>  $model
+     * @param  Closure(): void  $reorder
+     */
+    public function reordering(string $model, Closure $reorder): void
     {
-        $subject = AdminOperationSubject::ofClass($model);
+        $order = static fn (): array => $model::query()->orderBy('id')->pluck('sort_order', 'id')->all();
+        $before = $order();
+        $reorder();
+        if ($order() === $before) {
+            return;
+        }
 
+        $subject = AdminOperationSubject::ofClass($model);
         ($this->record)(
             AdminOperationType::ItemsReordered,
             PanelActor::current(),
@@ -118,8 +153,7 @@ final class PanelOperationRecorder
     private function recordBulkDelete(DeleteBulkAction $action, array $ids): void
     {
         $model = $action->getModel();
-        $left = $model::query()->whereIntegerInRaw((new $model)->getKeyName(), $ids)->count();
-        $count = count($ids) - $left;
+        $count = count($ids) - count($this->present($model, $ids));
 
         if ($count > 0) {
             ($this->record)(AdminOperationType::FilesDeleted, PanelActor::current(), subject: AdminOperationSubject::ofClass($model), details: ['count' => $count]);
@@ -171,5 +205,48 @@ final class PanelOperationRecorder
             $record instanceof Gadget => GadgetKindRegistry::find($record->name)?->label() ?? $record->name,
             default => (string) $record->getAttribute('name'),
         };
+    }
+
+    /**
+     * @param  class-string<Model>  $model
+     * @param  list<int>  $ids
+     * @return list<int> those that are still there
+     */
+    private function present(string $model, array $ids): array
+    {
+        $key = (new $model)->getKeyName();
+
+        return $model::query()->whereIntegerInRaw($key, $ids)->pluck($key)->all();
+    }
+
+    private function keyOf(Model $record): string
+    {
+        return $record::class.':'.$record->getKey();
+    }
+
+    /**
+     * What an edit page can change of it: its row, its labels and a gadget's configuration. Labels are
+     * read as the page shows them, with their fallbacks, since a save writes the fallback it was shown.
+     */
+    private function contentsOf(Model $record): string
+    {
+        $stored = $record->fresh() ?? $record;
+        $labels = static fn (Closure $label): array => array_map($label, ['ja_JP', 'en']);
+
+        return serialize([
+            Arr::except($stored->getAttributes(), [$record->getUpdatedAtColumn()]),
+            match (true) {
+                $stored instanceof Navigation => $labels(fn (string $lang): string => $stored->getCaption($lang)),
+                $stored instanceof Profile => $labels(fn (string $lang): array => [$stored->getCaption($lang), (string) $stored->getInfo($lang)]),
+                $stored instanceof ProfileOption => $labels(fn (string $lang): string => $stored->getLabel($lang)),
+                // A save writes a row for every field the form shows, blank ones included.
+                $stored instanceof Gadget => $stored->configs
+                    ->mapWithKeys(fn (GadgetConfig $config): array => [$config->name => (string) $config->value])
+                    ->reject(fn (string $value): bool => $value === '')
+                    ->sortKeys()
+                    ->all(),
+                default => [],
+            },
+        ]);
     }
 }

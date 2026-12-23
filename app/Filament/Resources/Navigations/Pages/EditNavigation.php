@@ -3,11 +3,11 @@
 namespace App\Filament\Resources\Navigations\Pages;
 
 use App\Filament\Resources\Navigations\NavigationResource;
+use App\Filament\Resources\Pages\EditPage;
 use App\Services\NavigationService;
 use Filament\Actions\DeleteAction;
-use Filament\Resources\Pages\EditRecord;
 
-class EditNavigation extends EditRecord
+class EditNavigation extends EditPage
 {
     protected static string $resource = NavigationResource::class;
 

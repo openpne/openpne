@@ -21,9 +21,10 @@ abstract class ListPage extends ListRecords
 
     public function reorderTable(array $order, int|string|null $draggedRecordKey = null): void
     {
-        parent::reorderTable($order, $draggedRecordKey);
-        if ($this->getTable()->isReorderable()) {
-            app(PanelOperationRecorder::class)->reordered(static::getResource()::getModel());
+        if (! $this->getTable()->isReorderable()) {
+            return;
         }
+
+        app(PanelOperationRecorder::class)->reordering(static::getResource()::getModel(), fn () => parent::reorderTable($order, $draggedRecordKey));
     }
 }

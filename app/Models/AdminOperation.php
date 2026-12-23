@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationType;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
@@ -54,6 +55,19 @@ class AdminOperation extends Model
     public function member(): BelongsTo
     {
         return $this->belongsTo(Member::class, 'member_id');
+    }
+
+    /**
+     * Leaves out a kind of operation this version does not know, as after going back from a later one,
+     * where reading the row would fail the whole list.
+     *
+     * @param  Builder<AdminOperation>  $query
+     */
+    #[Scope]
+    protected function known(Builder $query): void
+    {
+        $query->whereIn('operation', array_column(AdminOperationType::cases(), 'value'))
+            ->where(fn (Builder $query) => $query->whereNull('subject')->orWhereIn('subject', array_column(AdminOperationSubject::cases(), 'value')));
     }
 
     /** @return Builder<AdminOperation> */

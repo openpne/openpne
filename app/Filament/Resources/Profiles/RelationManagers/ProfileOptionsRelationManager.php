@@ -102,10 +102,11 @@ class ProfileOptionsRelationManager extends RelationManager
 
     public function reorderTable(array $order, int|string|null $draggedRecordKey = null): void
     {
-        parent::reorderTable($order, $draggedRecordKey);
-        if ($this->getTable()->isReorderable()) {
-            app(PanelOperationRecorder::class)->reordered(ProfileOption::class);
+        if (! $this->getTable()->isReorderable()) {
+            return;
         }
+
+        app(PanelOperationRecorder::class)->reordering(ProfileOption::class, fn () => parent::reorderTable($order, $draggedRecordKey));
     }
 
     /** @param array<string, mixed> $data */

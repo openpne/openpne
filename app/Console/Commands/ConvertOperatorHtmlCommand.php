@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Support\OperatorContentConversion;
+use App\Support\OperatorContentItem;
 use Illuminate\Console\Command;
+use Illuminate\Support\Str;
 
 class ConvertOperatorHtmlCommand extends Command
 {
@@ -35,6 +39,13 @@ class ConvertOperatorHtmlCommand extends Command
         }
 
         $written = count(array_filter($items, static fn ($item): bool => $item->written));
+        if ($written > 0) {
+            app(RecordAdminOperation::class)(AdminOperationType::SettingsChanged, null, details: ['items' => array_map(
+                static fn (OperatorContentItem $item): string => Str::after($item->location, 'sns_settings:'),
+                array_values(array_filter($items, static fn (OperatorContentItem $item): bool => $item->written)),
+            )]);
+        }
+
         $selected = count(array_filter($items, static fn ($item): bool => $item->selected));
         $this->info($dryRun ? "{$selected} of ".count($items).' operator HTML values would be written as Markdown; nothing written.' : "{$written} of ".count($items).' operator HTML values written as Markdown.');
 

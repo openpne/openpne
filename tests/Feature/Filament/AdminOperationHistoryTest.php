@@ -15,6 +15,7 @@ use App\Filament\Pages\TermSettings;
 use App\Filament\Resources\AdminOperations\Pages\ListAdminOperations;
 use App\Filament\Resources\Diaries\Pages\ListDiaries;
 use App\Filament\Resources\Files\Pages\ListFiles;
+use App\Filament\Resources\Gadgets\Pages\EditGadget;
 use App\Filament\Resources\GroupCategories\Pages\CreateGroupCategory;
 use App\Filament\Resources\GroupCategories\Pages\EditGroupCategory;
 use App\Filament\Resources\GroupEvents\Pages\ViewGroupEvent;
@@ -23,13 +24,16 @@ use App\Filament\Resources\Groups\Pages\EditGroup;
 use App\Filament\Resources\Groups\Pages\ListGroups;
 use App\Filament\Resources\GroupTopics\Pages\ListGroupTopics;
 use App\Filament\Resources\Members\Pages\ListMembers;
+use App\Filament\Resources\Navigations\Pages\EditNavigation;
 use App\Filament\Resources\Navigations\Pages\ListNavigations;
+use App\Filament\Resources\Pages\EditPage;
 use App\Filament\Resources\Profiles\Pages\EditProfile;
 use App\Filament\Resources\Profiles\RelationManagers\ProfileOptionsRelationManager;
 use App\Mail\Template\MailTemplate;
 use App\Models\AdminOperation;
 use App\Models\Diary;
 use App\Models\File;
+use App\Models\Gadget;
 use App\Models\Group;
 use App\Models\GroupCategory;
 use App\Models\GroupEvent;
@@ -40,6 +44,7 @@ use App\Models\Navigation;
 use App\Models\Profile;
 use App\Models\ProfileOption;
 use App\Models\TimelinePost;
+use App\Services\SnsSettingService;
 use App\Support\Housekeeping;
 use App\Support\SnsSettingKey;
 use Filament\Actions\CreateAction;
@@ -48,6 +53,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Filament\Resources\Pages\EditRecord;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -202,6 +208,57 @@ class AdminOperationHistoryTest extends TestCase
         $this->assertSame('Blue', $this->only(AdminOperationType::ItemDeleted)->details['name']);
     }
 
+    public function test_an_edit_that_changes_nothing_is_not_recorded(): void
+    {
+        $navigation = Navigation::create(['type' => 'secure_global', 'uri' => '/about', 'sort_order' => 1]);
+        $navigation->setTranslation('ja_JP', 'About us');
+        $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'freeArea', 'sort_order' => 1]);
+        $profile = Profile::factory()->create(['form_type' => 'select', 'name' => 'custom_choice']);
+        $option = $profile->options()->create(['sort_order' => 1]);
+        $option->setLabel('ja_JP', 'Red');
+        $pages = [
+            EditNavigation::class => $navigation->id,
+            EditGadget::class => $gadget->id,
+            EditProfile::class => $profile->id,
+            EditGroup::class => Group::factory()->create()->id,
+            EditGroupCategory::class => GroupCategory::factory()->create()->id,
+        ];
+
+        foreach ($pages as $page => $id) {
+            Livewire::test($page, ['record' => $id])->call('save')->assertHasNoFormErrors();
+            $this->assertSame(0, AdminOperation::count(), $page);
+        }
+        Livewire::test(ProfileOptionsRelationManager::class, ['ownerRecord' => $profile, 'pageClass' => EditProfile::class])
+            ->callAction(TestAction::make(EditAction::class)->table($option))->assertHasNoFormErrors();
+        Livewire::test(ListNavigations::class)->set('activeTab', 'secure_global')->call('reorderTable', [$navigation->id]);
+        $this->assertDatabaseCount('admin_operations', 0);
+
+        Livewire::test(EditNavigation::class, ['record' => $navigation->id])->fillForm(['caption_ja' => 'Contact'])->call('save')->assertHasNoFormErrors();
+        $this->assertSame('Contact', $this->only(AdminOperationType::ItemUpdated)->details['name'], 'a label alone is a change');
+    }
+
+    public function test_every_edit_page_can_tell_an_edit_from_a_save_that_changes_nothing(): void
+    {
+        foreach (Filament::getPanel('admin')->getResources() as $resource) {
+            foreach ($resource::getPages() as $page) {
+                if (is_subclass_of($page->getPage(), EditRecord::class)) {
+                    $this->assertTrue(is_subclass_of($page->getPage(), EditPage::class), $page->getPage());
+                }
+            }
+        }
+    }
+
+    public function test_a_row_another_administrator_deleted_meanwhile_is_not_recorded_again(): void
+    {
+        $diary = Diary::factory()->create();
+        $page = Livewire::test(ListDiaries::class)->mountTableAction('delete', $diary);
+        Diary::query()->delete();
+
+        $page->callMountedTableAction();
+
+        $this->assertDatabaseCount('admin_operations', 0);
+    }
+
     public function test_a_deleted_navigation_item_is_named_though_its_labels_go_with_it(): void
     {
         $navigation = Navigation::create(['type' => 'secure_global', 'uri' => '/about', 'sort_order' => 1]);
@@ -316,6 +373,7 @@ class AdminOperationHistoryTest extends TestCase
     public function test_an_administrator_deleting_anothers_post_on_the_member_pages(): void
     {
         $post = TimelinePost::factory()->create();
+        DB::table('timeline_posts')->where('id', $post->id)->update(['created_at' => null]); // the column allows it
 
         $this->post(route('timeline.delete', $post))->assertRedirect();
 
@@ -351,6 +409,15 @@ class AdminOperationHistoryTest extends TestCase
 
         $this->artisan('openpne:surface-mode', ['mode' => 'modern_only'])->assertSuccessful();
         $this->assertSame(['items' => ['surface_mode']], $this->only(AdminOperationType::SettingsChanged)->details);
+        AdminOperation::query()->delete();
+
+        app(SnsSettingService::class)->put(SnsSettingKey::FooterAfter, '<p>x</p>');
+        $this->artisan('openpne:convert-operator-html', ['--dry-run' => true])->assertSuccessful();
+        $this->assertDatabaseCount('admin_operations', 0);
+        $this->artisan('openpne:convert-operator-html')->assertSuccessful();
+        $operation = $this->only(AdminOperationType::SettingsChanged);
+        $this->assertSame(['items' => ['footer_after']], $operation->details);
+        $this->assertSame(SnsSettingKey::FooterAfter->label(), AdminOperationText::note($operation));
     }
 
     public function test_an_operation_stands_when_its_record_cannot_be_written(): void
@@ -386,6 +453,18 @@ class AdminOperationHistoryTest extends TestCase
         $page->filterTable('actor', 'command')->assertCanSeeTableRecords([$email])->assertCanNotSeeTableRecords([$ban, $gone, $settings]);
         $page->resetTableFilters()->filterTable('actor', (string) $this->admin->id)->assertCanSeeTableRecords([$ban, $settings])->assertCanNotSeeTableRecords([$email, $gone]);
         $page->resetTableFilters()->filterTable('category', AdminOperationCategory::Settings->value)->assertCanSeeTableRecords([$settings])->assertCanNotSeeTableRecords([$ban, $email, $gone]);
+    }
+
+    /** As after going back to this version from a later one. */
+    public function test_an_operation_this_version_does_not_know_does_not_break_the_list(): void
+    {
+        $known = AdminOperation::create(['operation' => AdminOperationType::MembersExported]);
+        DB::table('admin_operations')->insert([
+            ['operation' => 'later.kind', 'subject' => null, 'created_at' => now()],
+            ['operation' => 'item.created', 'subject' => 'later_subject', 'created_at' => now()],
+        ]);
+
+        Livewire::test(ListAdminOperations::class)->assertSuccessful()->assertCanSeeTableRecords([$known])->assertCountTableRecords(1);
     }
 
     public function test_every_operation_reads_as_a_sentence_in_both_languages(): void

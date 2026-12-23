@@ -85,7 +85,9 @@ class McpTokenCommand extends Command
             'count' => $deleted,
             'via' => 'cli',
         ]);
-        app(RecordAdminOperation::class)(AdminOperationType::TokenRevoked, null, (int) $member->getKey());
+        if ($deleted > 0) {
+            app(RecordAdminOperation::class)(AdminOperationType::TokenRevoked, null, (int) $member->getKey());
+        }
 
         $this->info("Revoked {$deleted} MCP token(s) for member [{$this->label($member)}].");
 

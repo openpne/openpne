@@ -19,7 +19,7 @@ class AdminOperationsTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['actor', 'member']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->known()->with(['actor', 'member']))
             ->columns([
                 TextColumn::make('created_at')
                     ->label(__('Date and time'))
