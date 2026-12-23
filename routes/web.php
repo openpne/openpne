@@ -47,6 +47,7 @@ use App\Features\Member\MemberSearchController;
 use App\Features\Member\ReauthController;
 use App\Features\Member\ReauthPasskeyController;
 use App\Features\Member\RowActionsHintController;
+use App\Features\Member\SecondFactorUndoController;
 use App\Features\Notifications\NotificationCenterController;
 use App\Features\Notifications\NotificationFeedController;
 use App\Features\Notifications\NotificationSettingsController;
@@ -233,6 +234,12 @@ Route::get('/member/config/email/cancel/{token}', [EmailChangeLinkController::cl
     ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, NoStore::class, 'throttle:30,1'])->name('member.config.email.cancel');
 Route::post('/member/config/email/cancel/{token}', [EmailChangeLinkController::class, 'cancelEmail'])
     ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, NoStore::class, 'throttle:30,1'])->name('member.config.email.cancel.submit');
+
+// Same shape again, for the mail about a newly registered passkey or authenticator app.
+Route::get('/member/config/second-factor/undo/{token}', [SecondFactorUndoController::class, 'show'])
+    ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, NoStore::class, 'throttle:30,1'])->name('member.second-factor.undo');
+Route::post('/member/config/second-factor/undo/{token}', [SecondFactorUndoController::class, 'store'])
+    ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, NoStore::class, 'throttle:30,1'])->name('member.second-factor.undo.submit');
 
 // OpenPNE 3 opAuthMailAddress: its id + token scheme cannot be honored by Fortify, so both entry
 // points restart at the request form.

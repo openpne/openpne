@@ -86,7 +86,7 @@ without this app's re-authentication and revocation contract:
   revoke nothing (the factor is unchanged). The management POSTs share one per-member budget
   (`mfa-manage`), keyed by member for the same reason as the challenge.
 
-**Lockout recovery** escalates in three layers: the recovery codes; an administrator removing the
+**Lockout recovery** escalates in three layers, beside [the link that takes back a recent registration](#taking-back-a-registration): the recovery codes; an administrator removing the
 member's second factors in the panel (`DisableMemberMfaByAdministrator`); and, for an administrator
 with nobody else to ask, `openpne:member:disable-mfa`, with server access as the trust boundary. The
 panel is the delegable path: member support is the administrator's job, and the command line is not
@@ -96,7 +96,7 @@ member who lost the password too has the factors removed first, then resets it.
 **A lost mailbox** is the command line's alone. The password reset goes to the registered address, so
 a member who can use neither it nor the password is let back in by `openpne:member:change-email`, which
 sets an address the operator vouches for; the member then resets the password there. As with a change
-the member confirms, their sessions, a reset link and a pending address change end, and second factors
+the member confirms, their sessions, a reset link, a pending address change and the links that take back a registration end, and second factors
 stay. The old address is told, without the new one, since a lost mailbox may be someone else's by
 now, and the security log records both (`email.changed`, `via` `cli`). The panel names the command
 nowhere and has no counterpart, for the reason below.
@@ -173,7 +173,8 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
 - **Removing one revokes** the member's other sessions (a lost device is the usual reason). Adding
   the first one, for a member with no confirmed TOTP factor, revokes too: it changes what a password
   sign-in must prove, so a session opened on the password alone must not outlive it. Any other
-  addition revokes nothing. Every registration and removal is mailed to the registered address.
+  addition revokes nothing. Every registration and removal is mailed to the registered address, a registration with
+  [a link that takes it back](#taking-back-a-registration).
 - **The last passkey may be removed**: the password remains, so there is no lockout and no new
   recovery path.
 - **Relying party = `APP_URL`'s host.** Moving a site to another domain orphans its passkeys:
@@ -188,6 +189,28 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
   shorter ones. Synced passkeys report a zero signature counter, so clone detection is nominal for
   them, and their security is that of the platform account they sync through, which is accepted;
   sign-in does not tell a synced passkey from a device-bound one.
+
+### Taking back a registration
+
+The mail about a newly registered passkey or authenticator app carries a link to cancel the
+registration if the member does not recognize it. Start at
+[`UndoableRegistrations`](../../app/Features/Member/UndoableRegistrations.php).
+
+- **It works for seven days, once, without signing in**, and only the POST of its page changes anything, so a
+  mail scanner's prefetch does not. The link and the factor commit together; the table holds a hash of the token.
+- **It takes back that registration and every later one**, and never an earlier one. The page lists each with its time and
+  the browser it was made from, since the member may have added one of them. The later ones' links lie in
+  the same mailbox, so this gives whoever reads it nothing more. The link therefore still works
+  when its own factor is already gone and a later one is held.
+- **What the account is left with is the mailbox**: every session is revoked, the recovery codes, the password,
+  the OAuth grants and the owned AI accounts' tokens go, and the member sets a new password through a
+  reset link. The undo link itself signs nobody in and sets no password. An earlier second factor is still asked for after the reset.
+- **It ends with the address it was sent to.** `ReplaceMemberEmail` deletes the member's links, and the
+  mail goes to the address read under the lock, not the one a queue would read later. A password reset leaves them.
+- **The member is mailed that it was used** (`second-factor-undone`), and the security log records each removal with `via`
+  `mail_link`.
+- **An edited mail template keeps its wording**, so it carries the link only once `undo_url` is added to it.
+- **Accepted:** whoever reads the member's mail can cancel a registration the member made within its seven days.
 
 ## Member re-authentication
 
@@ -462,8 +485,8 @@ follows the commit (the alert mail, the security log) can fail without giving th
 
 ## Mailed links in the queue
 
-A notification that carries a link's raw token (registration, password reset, and an email change's
-confirm and cancel links) implements `ShouldBeEncrypted`, so `jobs` and `failed_jobs` hold it encrypted
+A notification that carries a link's raw token (registration, password reset, an email change's
+confirm and cancel links, and the one that takes back a second factor) implements `ShouldBeEncrypted`, so `jobs` and `failed_jobs` hold it encrypted
 under `APP_KEY` (`QueuedLinkNotificationTest`). A job still waiting when `APP_KEY` is replaced, with the
 old one not in `APP_PREVIOUS_KEYS`, fails, and the link has to be requested again. The mailer keeps
 what it is given: under `MAIL_MAILER=log` the link is in the application log.
@@ -552,12 +575,12 @@ and the implicit-binding 404. `SetLocale` needs the session, so it sits right af
 `PreventRequestForgery` joined to the priority list as that anchor (`bootstrap/app.php`).
 
 A screen whose URL or form carries a secret (the login and registration flows, password reset, the
-email-change landings) carries `NoReferrer`: the baseline already withholds the path
+email-change and registration-undo landings) carries `NoReferrer`: the baseline already withholds the path
 cross-origin, so what `no-referrer` closes is the same-origin channel, the landing's own subresources
 and follow-up requests, and `document.referrer`. It and `NoStore` are joined to the priority list
 ahead of `PreventRequestForgery`, so the 419, the guest redirect and the throttle's 429 at such a URL
 carry them too. The screens whose URL holds a mailed link's token (registration completion, password
-reset, the email-change landings) carry `NoStore`, which also keeps that URL from becoming the
+reset, the email-change and registration-undo landings) carry `NoStore`, which also keeps that URL from becoming the
 session's previous URL ([sessions.md](sessions.md#the-previous-url)). `no-referrer` leaves
 `redirect()->back()` nothing else to follow, so a refused submission names its form
 (`RegistrationController::register()`, `ResetPasswordController`), and a form that can stand on any

@@ -43,6 +43,7 @@ use App\Notifications\Member\PasskeyRegisteredNotification;
 use App\Notifications\Member\PasskeyRemovedNotification;
 use App\Notifications\Member\PasswordChangedNotification;
 use App\Notifications\Member\RegistrationCompletedNotification;
+use App\Notifications\Member\SecondFactorUndoneNotification;
 use App\Notifications\Member\SecondStepFailedNotification;
 use App\Notifications\Member\WithdrawalAdminNotification;
 use App\Notifications\Member\WithdrawalCompletedNotification;
@@ -122,10 +123,11 @@ class MailTemplateDriftGuardTest extends TestCase
             [new WithdrawalAdminNotification('Sender', 'sender@example.test', (int) $sender->getKey(), 'en'), new AnonymousNotifiable],
             [new MemberCapacityRequestNotification('sns.example.test', 'en'), new AnonymousNotifiable],
             [new PasswordChangedNotification('en'), $recipient],
-            [new MfaEnabledNotification('en'), $recipient],
+            [new MfaEnabledNotification('the-token', 'en'), $recipient],
             [new MfaDisabledNotification('en'), $recipient],
-            [new PasskeyRegisteredNotification('en'), $recipient],
+            [new PasskeyRegisteredNotification('the-token', 'en'), $recipient],
             [new PasskeyRemovedNotification('en'), $recipient],
+            [new SecondFactorUndoneNotification('en'), $recipient],
             [new MfaCodesPausedNotification('en'), $recipient],
             [new MfaLoginCodesPausedNotification('en'), $recipient],
             [new NewBrowserLoginNotification(0, null, 'en'), $recipient],

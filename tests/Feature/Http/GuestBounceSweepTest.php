@@ -35,6 +35,7 @@ class GuestBounceSweepTest extends TestCase
         'register', 'register.request', 'register.sent', 'register.form', 'register.complete', 'register.capacity-request', 'register.legacy_compat',
         'member.config.email.confirm', 'member.config.email.confirm.submit',
         'member.config.email.cancel', 'member.config.email.cancel.submit',
+        'member.second-factor.undo', 'member.second-factor.undo.submit',
     ];
 
     /** Site assets and pages that render without a viewer. */

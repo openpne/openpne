@@ -39,6 +39,7 @@ enum MailTemplate: string
     case MfaDisabled = 'mfa-disabled';
     case PasskeyRegistered = 'passkey-registered';
     case PasskeyRemoved = 'passkey-removed';
+    case SecondFactorUndone = 'second-factor-undone';
     case MfaCodesPaused = 'mfa-codes-paused';
     case MfaLoginCodesPaused = 'mfa-login-codes-paused';
     case NewBrowserLogin = 'new-browser-login';
@@ -295,7 +296,9 @@ enum MailTemplate: string
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Authenticator app set up',
-                variables: [],
+                variables: [
+                    'undo_url' => ['help' => 'The link that cancels the registration.', 'sample' => 'https://example.test/member/config/second-factor/undo/token'],
+                ],
             ),
             self::MfaDisabled => new MailTemplateDefinition(
                 op3SourceName: null,
@@ -307,13 +310,23 @@ enum MailTemplate: string
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Passkey registered',
-                variables: [],
+                variables: [
+                    'undo_url' => ['help' => 'The link that cancels the registration.', 'sample' => 'https://example.test/member/config/second-factor/undo/token'],
+                ],
             ),
             self::PasskeyRemoved => new MailTemplateDefinition(
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Passkey removed',
                 variables: [],
+            ),
+            self::SecondFactorUndone => new MailTemplateDefinition(
+                op3SourceName: null,
+                isConfigurable: false,
+                caption: 'Registration cancelled from a mailed link',
+                variables: [
+                    'reset_url' => ['help' => 'The URL for resetting a forgotten password.', 'sample' => 'https://example.test/reset'],
+                ],
             ),
             self::MfaCodesPaused => new MailTemplateDefinition(
                 op3SourceName: null,

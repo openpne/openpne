@@ -89,7 +89,7 @@ class SecurityChangeNotificationTest extends TestCase
 
         $this->post('/member/config/mfa/confirm', ['code' => $this->currentOtp($member->fresh()), 'reauth_grant' => $grant]);
 
-        Notification::assertSentTo($member, MfaEnabledNotification::class);
+        Notification::assertSentOnDemand(MfaEnabledNotification::class, fn ($n, array $channels, object $to) => $channels === ['mail'] && $to->routes === ['mail' => $member->email]);
         $this->assertSame((string) $member->getKey(), $this->assertOneSecurityEvent('mfa.enabled')['member_id']);
     }
 
@@ -133,7 +133,7 @@ class SecurityChangeNotificationTest extends TestCase
         $this->postJson('/member/config/passkeys', ['name' => 'phone', 'credential' => $authenticator->attest((array) $reply->json('options')), 'reauth_grant' => $reply->json('grant')])
             ->assertOk();
 
-        Notification::assertSentTo($member, PasskeyRegisteredNotification::class, fn ($n, array $channels) => $channels === ['mail']);
+        Notification::assertSentOnDemand(PasskeyRegisteredNotification::class, fn ($n, array $channels, object $to) => $channels === ['mail'] && $to->routes === ['mail' => $member->email]);
         $this->assertSame((string) $member->getKey(), $this->assertOneSecurityEvent('passkey.registered')['member_id']);
 
         $passkey = Passkey::where('credential_id', $authenticator->credentialId())->firstOrFail();

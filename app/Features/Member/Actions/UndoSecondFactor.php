@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Features\Member\Actions;
+
+use App\Auth\SessionRevocation;
+use App\Features\AiAccount\AiAccountTokens;
+use App\Features\AiAccount\MemberTokens;
+use App\Features\Member\UndoableRegistration;
+use App\Features\Member\UndoableRegistrations;
+use App\Models\Member;
+use App\Models\SecondFactorUndo;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
+use Laravel\Passkeys\Actions\DeletePasskey;
+
+/**
+ * Takes back what the link stands for and leaves the member to set a new password by mail
+ * (docs/internals/security.md, "Taking back a registration"). Every session is revoked with none kept.
+ */
+class UndoSecondFactor
+{
+    public function __construct(
+        private readonly DisableTwoFactorAuthentication $disable,
+        private readonly DeletePasskey $deletePasskey,
+    ) {}
+
+    /** @return array{Member, Collection<int, UndoableRegistration>}|null null when the link takes nothing back any more */
+    public function __invoke(SecondFactorUndo $found): ?array
+    {
+        // Hashed before the transaction, which takes SQLite's write lock at BEGIN.
+        $unusable = Hash::make(Str::random(64));
+
+        return DB::transaction(function () use ($found, $unusable): ?array {
+            // The member's row before the link's, the order a registration takes them in.
+            $member = Member::whereKey($found->member_id)->lockForUpdate()->first();
+            $undo = $member === null ? null : SecondFactorUndo::whereKey($found->id)->lockForUpdate()->first();
+            if ($member === null || $undo === null) {
+                return null;
+            }
+
+            $registrations = UndoableRegistrations::from($undo, $member);
+            if ($registrations->isEmpty()) {
+                return null;
+            }
+
+            foreach ($registrations as $registration) {
+                if ($registration->passkey !== null) {
+                    ($this->deletePasskey)($member, $registration->passkey);
+                } else {
+                    ($this->disable)($member);
+                    $member->forceFill(['mfa_setup_version' => (int) $member->mfa_setup_version + 1]);
+                }
+            }
+
+            // A registration the member does not recognize leaves neither the codes nor the password to be trusted.
+            $member->forceFill(['two_factor_recovery_codes' => null, 'password' => $unusable])->save();
+
+            SessionRevocation::revokeMember($member);
+            AiAccountTokens::revokeOwnedBy($member);
+            MemberTokens::deleteOAuth($member);
+            UndoableRegistrations::forgetFrom($undo);
+
+            return [$member, $registrations];
+        }, attempts: 3);
+    }
+}

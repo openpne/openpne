@@ -67,6 +67,7 @@ class TextCollationTest extends TestCase
         'reauth_grants(id)' => 'machine',
         'registration_tokens(email)' => 'identifier',
         'registration_tokens(token)' => 'machine',
+        'second_factor_undos(token_hash)' => 'machine',
         'sessions(id)' => 'machine',
         'sns_settings(key)' => 'constant',
         'term_overrides(name,locale)' => 'constant',
