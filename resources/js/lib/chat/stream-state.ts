@@ -189,6 +189,11 @@ export function mergeSent<M extends ChatStreamRow>(state: ChatStreamState<M>, me
         return state;
     }
 
+    // A poll that brought the row first read it later than the send did, perhaps with its link card.
+    if (state.messages.some((held) => held.id === message.id)) {
+        return state;
+    }
+
     return merge(state, [message], state.hasOlder);
 }
 

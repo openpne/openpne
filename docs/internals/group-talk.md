@@ -340,11 +340,14 @@ and reactions are invisible to unread: they create no message row and no unread 
 
 ### The version is the second watermark
 
-The poll reads forward from a `(created_at, id)` position, which a reaction does not move. So
+The poll reads forward from a `(created_at, id)` position, which neither a reaction nor a link card
+arriving late moves ([link-cards.md](link-cards.md#the-conversation-page-is-talks-detail-page)). So
 `groups.talk_reaction_seq` issues a number per change and the touched
 `group_messages.reactions_version` records it
 ([`TalkReactionVersion`](../../app/Features/GroupTalk/TalkReactionVersion.php)), not a timestamp; the
-`UPDATE` on the group row makes it unique and monotonic within the group.
+`UPDATE` on the group row makes it unique and monotonic within the group. The names say reactions, which
+came first; they stay because a tab opened before an update goes on asking with them. The `reactions` unit does not govern
+the version, since a card needs it with reactions off.
 
 `GET .../talk/messages` takes an optional `reactionsAfter`. A request without the parameter is
 answered without `touched` and `reactionsVersion`, because the direct-message conversation shares the

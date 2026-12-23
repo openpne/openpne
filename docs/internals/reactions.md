@@ -27,9 +27,9 @@ reverts.
 While the `reactions` feature unit is off
 ([feature-toggles.md](feature-toggles.md#enforcement)), pages are handed an empty vocabulary
 (`offered()`) and `ReactionAggregates` answers no chips, so neither surface draws a reaction or a way
-to add one; the add rule and the MCP tool schema keep `all()`, behind their closed gates. Talk hands
-out no reaction version and ignores `reactionsAfter`, so a page opened while it was off asks for no
-reaction deltas until it is reloaded.
+to add one; the add rule and the MCP tool schema keep `all()`, behind their closed gates. Talk's
+version is handed out all the same, since a late link card is reported through it too
+([group-talk.md](group-talk.md#the-version-is-the-second-watermark)).
 
 ## One write path, one lock per surface
 

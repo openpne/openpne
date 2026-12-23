@@ -60,12 +60,16 @@ The same holds for a detail page's comment list. Relax any one of the three boun
 the trigger becomes a crawl, above all on talk history imported from OpenPNE 3, which arrives entirely
 unexamined.
 
-**A card that lands after a page was rendered does not reach a reader who already holds that row.**
-The poll reads forward from a `(created_at, id)` position and attaching a card moves neither half, so
-the message shows without its card until a reload. A reaction on the message happens to deliver it,
-since a touched row is re-serialized in full with its card; closing the gap means giving talk's
-reaction watermark ([group-talk.md](group-talk.md#the-version-is-the-second-watermark)) the wider
-meaning of "this row changed".
+**A card that lands after a page was rendered reaches the readers already holding that row** on the
+Modern conversation page. The poll reads forward from a `(created_at, id)` position and attaching a card
+moves neither half, so [`TalkCardDelivery`](../../app/Features/GroupTalk/TalkCardDelivery.php) gives the
+message a new number of the version a reaction moves
+([group-talk.md](group-talk.md#the-version-is-the-second-watermark)), and the next poll re-sends the row
+with its card. `SyncLinkCard` does so for a card that can be drawn when it is attached, `FetchLinkCard` when a
+card first fills in. Each writes first and looks for the other after, so a message attached while its
+card was being fetched is reported by one of them. A filled card reports only the newest
+`MAX_MESSAGES` messages holding its URL, because each takes its group's lock; older ones, a refresh of a
+card already drawn, and the Classic page, whose poll takes no changed rows, wait for a reload.
 
 Reads through the MCP tools trigger none of this: a bot polling a room would otherwise drive this
 site's outbound requests, and what it reads is the body text, where the URL already is.

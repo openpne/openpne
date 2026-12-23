@@ -27,7 +27,7 @@ const message = (id: number): TalkMessage => ({
 
 const world = vi.hoisted(() => ({
     drawn: new Map<number, number>(),
-    stream: null as unknown,
+    stream: {} as Record<string, unknown>,
     props: null as unknown,
 }));
 
@@ -122,4 +122,43 @@ test('a tap on a row that was not drawn again still reaches the page as it now s
         [2, '👍', 'add'],
         [1, '👍', 'add'],
     ]);
+});
+
+test('a row that grows where it stands keeps a reader at the foot there, and leaves one reading back alone', () => {
+    let height = 1000;
+    vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockImplementation(() => height);
+    const { rerender } = renderWithProviders(<GroupTalkIndex />);
+    const redraw = (newHeight: number) => {
+        height = newHeight;
+        world.stream = { ...world.stream, messages: [message(1), message(2), message(3)] };
+        vi.mocked(window.scrollTo).mockClear();
+        rerender(<GroupTalkIndex />);
+    };
+
+    redraw(1300);
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 1300 });
+
+    // Re-sent rows that moved nothing are not worth a scroll.
+    redraw(1300);
+    expect(window.scrollTo).not.toHaveBeenCalled();
+
+    height = 5000;
+    fireEvent.scroll(window);
+    redraw(5300);
+    expect(window.scrollTo).not.toHaveBeenCalled();
+});
+
+test('a poll that lands while older messages are loading does not spend the place held for them', async () => {
+    vi.stubGlobal('scrollBy', vi.fn());
+    world.stream = { ...world.stream, hasOlder: true, loadOlder: vi.fn(async () => undefined) };
+    const { rerender } = renderWithProviders(<GroupTalkIndex />);
+    fireEvent.click(screen.getByRole('button', { name: 'Load older messages' }));
+
+    world.stream = { ...world.stream, messages: [message(1), message(2), message(3), message(4)] };
+    rerender(<GroupTalkIndex />);
+    expect(window.scrollBy).not.toHaveBeenCalled();
+
+    world.stream = { ...world.stream, messages: [message(0), message(1), message(2), message(3), message(4)] };
+    rerender(<GroupTalkIndex />);
+    expect(window.scrollBy).toHaveBeenCalledTimes(1);
 });

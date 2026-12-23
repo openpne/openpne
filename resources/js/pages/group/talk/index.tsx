@@ -48,10 +48,10 @@ interface TalkProps extends PageProps {
     /** Absent — not null — unless the backlog is large enough to be worth a catch-up card. */
     unreadDigest?: TalkUnreadDigest;
     /**
-     * Where the poll starts reading reaction changes from
-     * (docs/internals/group-talk.md, "The version is the second watermark"); absent while reactions are off.
+     * Where the poll starts reading changes to messages already sent from: reactions, and link cards that arrived later
+     * (docs/internals/group-talk.md, "The version is the second watermark").
      */
-    reactionsVersion?: number;
+    reactionsVersion: number;
     /** The one set the site offers (docs/internals/reactions.md, "The vocabulary"). */
     reactionVocabulary: string[];
 }
@@ -218,13 +218,15 @@ export default function GroupTalkIndex() {
     // Whether the reader is at the newest message: a conversation that scrolls itself while someone
     // is reading back through it has taken the page away from them.
     const pinned = useRef(true);
-    const heldRow = useRef<{ id: number; top: number } | null>(null);
+    const heldRow = useRef<{ id: number; top: number; generation: number } | null>(null);
     // A move the reader asked for, spent on the first render whose generation has moved past the one
     // it was asked from (docs/internals/group-talk.md, "Two windows, never mixed").
     const goTo = useRef<{ target: 'divider' | 'bottom'; from: number } | { target: 'anchor'; anchorId: number; from: number } | null>(null);
     // The pin follows new content, not new array identity: a scrollTo re-issued for a merge that
     // moved nothing shoves the sticky composer around under iOS's keyboard pan.
     const tail = useRef<number | undefined>(undefined);
+    // A row can grow where it stands (a link card, a chip row), which moves the foot with no new message.
+    const height = useRef(0);
 
     useEffect(() => {
         const onScroll = () => {
@@ -272,10 +274,13 @@ export default function GroupTalkIndex() {
         const newest = messages[messages.length - 1]?.id;
         const arrived = newest !== tail.current;
         tail.current = newest;
+        const grew = document.documentElement.scrollHeight > height.current;
+        height.current = document.documentElement.scrollHeight;
 
         const asked = goTo.current;
         if (asked !== null && asked.from !== generation) {
             goTo.current = null;
+            heldRow.current = null;
             // A jump outranks both rules below: the reader named the place, so neither the held
             // anchor nor the pin gets to answer for this render.
             if (asked.target === 'bottom') {
@@ -295,7 +300,8 @@ export default function GroupTalkIndex() {
         }
 
         const held = heldRow.current;
-        if (held !== null) {
+        // A poll that lands while the older page is still out leaves the first row where it was, and the held one waits on.
+        if (held !== null && (messages[0]?.id !== held.id || generation !== held.generation)) {
             heldRow.current = null;
             // History was prepended: put the message the reader was on back where it was, so the
             // page grows upward instead of jumping.
@@ -309,7 +315,7 @@ export default function GroupTalkIndex() {
 
         // Only the live window follows new arrivals: "load newer" appends a page the reader is about
         // to read, and scrolling past it would be the page taking their place away.
-        if (arrived && pinned.current && atLatest) {
+        if ((arrived || grew) && pinned.current && atLatest) {
             window.scrollTo({ top: document.documentElement.scrollHeight });
         }
     }, [messages, atLatest, generation]);
@@ -317,7 +323,7 @@ export default function GroupTalkIndex() {
     const loadOlder = () => {
         const first = messages[0];
         const element = first === undefined ? null : messageElement(first.id);
-        heldRow.current = first !== undefined && element !== null ? { id: first.id, top: element.getBoundingClientRect().top } : null;
+        heldRow.current = first !== undefined && element !== null ? { id: first.id, top: element.getBoundingClientRect().top, generation } : null;
 
         void stream.loadOlder();
     };

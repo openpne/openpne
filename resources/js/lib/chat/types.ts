@@ -19,7 +19,7 @@ export interface ChatPage<M extends ChatStreamRow> {
     /** Rows follow this page that the client was not given — only a forward read answers it. */
     hasNewer: boolean;
     /**
-     * Messages whose reactions changed since the watermark the read carried, in version order.
+     * Messages whose reactions or link card changed since the watermark the read carried, in version order.
      * Present only when one was sent, so a poll that asks nothing is answered as it always was.
      */
     touched?: M[];
