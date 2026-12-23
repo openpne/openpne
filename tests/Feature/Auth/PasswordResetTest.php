@@ -11,12 +11,14 @@ use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use RuntimeException;
 use Tests\TestCase;
@@ -82,6 +84,55 @@ class PasswordResetTest extends TestCase
 
         Notification::assertSentTo($member, ResetPasswordNotification::class);
         $this->assertDatabaseHas('password_reset_tokens', ['email' => $member->email]);
+    }
+
+    public function test_a_member_whose_address_has_misplaced_dots_resets_the_password(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        foreach (['a..b@example.test', 'a.@example.test', '.a@example.test'] as $address) {
+            $member = Member::factory()->create();
+            DB::table('members')->where('id', $member->id)->update(['email' => $address]);
+            Notification::fake();
+
+            $this->post('/forgot-password', ['email' => Str::upper($address)])
+                ->assertSessionHasNoErrors()
+                ->assertSessionHas('status', __('passwords.neutral'));
+            $this->assertDatabaseHas('password_reset_tokens', ['email' => $address]);
+            $token = null;
+            Notification::assertSentTo($member, ResetPasswordNotification::class, function (ResetPasswordNotification $sent) use (&$token): bool {
+                $token = $sent->token;
+
+                return true;
+            });
+            $this->get(route('password.reset', ['token' => $token, 'email' => $address]))->assertOk()->assertSee("value=\"{$address}\"", false);
+            $this->post('/reset-password', $this->form($member->fresh(), $token, 'new-secret-password'))
+                ->assertSessionHasNoErrors()->assertRedirect('/login');
+
+            $this->assertTrue(Hash::check('new-secret-password', $member->fresh()->password));
+            $this->assertSame($address, $member->fresh()->email);
+            $this->assertDatabaseMissing('password_reset_tokens', ['email' => $address]);
+        }
+    }
+
+    public function test_an_unknown_address_with_misplaced_dots_gets_the_same_neutral_reply(): void
+    {
+        Notification::fake();
+
+        $this->post('/forgot-password', ['email' => 'no..one@example.test'])
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('status', __('passwords.neutral'));
+
+        Notification::assertNothingSent();
+    }
+
+    public function test_the_reset_forms_refuse_what_no_mail_can_be_sent_to(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+
+        foreach (['a..b', 'a,b@example.test', '', ['a..b@example.test']] as $email) {
+            $this->post('/forgot-password', ['email' => $email])->assertSessionHasErrors('email');
+            $this->post('/reset-password', ['token' => 'x', 'email' => $email, 'password' => 'x'])->assertSessionHasErrors('email');
+        }
     }
 
     public function test_an_unknown_email_gets_the_same_neutral_reply_with_no_mail(): void

@@ -18,6 +18,7 @@ use App\Features\Auth\LoginThrottle;
 use App\Features\Auth\PasskeyChallenge;
 use App\Features\Auth\PasskeyLoginController;
 use App\Http\Requests\Auth\PasskeyLoginRequest;
+use App\Http\Requests\Auth\SendPasswordResetLinkRequest;
 use App\Models\Member;
 use App\Services\GadgetService;
 use App\Services\SnsSettingService;
@@ -36,6 +37,7 @@ use Laravel\Fortify\Contracts\FailedPasswordResetResponse;
 use Laravel\Fortify\Contracts\RedirectsIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\Http\Requests\SendPasswordResetLinkRequest as FortifySendPasswordResetLinkRequest;
 use Laravel\Fortify\Http\Requests\TwoFactorLoginRequest as FortifyTwoFactorLoginRequest;
 use Laravel\Passkeys\Actions\StorePasskey;
 use Laravel\Passkeys\Actions\VerifyPasskey;
@@ -62,6 +64,7 @@ class FortifyServiceProvider extends ServiceProvider
         $this->app->bind(VerifyPasskey::class, VerifyPasskeyAssertion::class);
         $this->app->bind(StorePasskey::class, StorePasskeyAttestation::class);
         $this->app->bind(FortifyTwoFactorLoginRequest::class, TwoFactorLoginRequest::class);
+        $this->app->bind(FortifySendPasswordResetLinkRequest::class, SendPasswordResetLinkRequest::class);
 
         $this->app->scoped(RedirectsIfTwoFactorAuthenticatable::class, RequireSecondLoginProof::class);
     }

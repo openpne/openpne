@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Upgrade\Runner;
 
+use App\Rules\MailableEmailAddress;
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Runner\LoginPreflight;
 use App\Upgrade\Runner\RunOptions;
@@ -10,8 +11,8 @@ use App\Upgrade\Runner\Warning;
 use App\Upgrade\SourceSchema;
 use App\Upgrade\Steps\MemberUpgrade;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
-use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Exception\RfcComplianceException;
 use Tests\Feature\Upgrade\UpgradeSqlTestCase;
 
@@ -46,7 +47,7 @@ class LoginPreflightTest extends UpgradeSqlTestCase
         $this->seedMember(2, ['pc_address' => 'ｕｓｅｒ@example.com']);
         $this->seedMember(3, ['pc_address' => "a\x01b@example.com"]);
         $this->seedMember(4, ['pc_address' => 'a b@example.com']);
-        $this->seedMember(5, ['pc_address' => 'taro..yamada@docomo.ne.jp']);
+        $this->seedMember(5, ['pc_address' => 'taro,yamada@example.com']);
         $this->seedMember(6, ['pc_address' => 'padded@example.com ']);
         $this->seedMember(7, ['pc_address' => ' じろう@example.com']);
 
@@ -61,8 +62,8 @@ class LoginPreflightTest extends UpgradeSqlTestCase
 
     public function test_it_counts_the_member_emails_no_mail_can_be_sent_to(): void
     {
-        $refused = ['taro..yamada@docomo.ne.jp', 'taro.@docomo.ne.jp', '.taro@docomo.ne.jp', 'taro'];
-        foreach ([...$refused, 'taro.yamada-_@docomo.ne.jp', '"taro..yamada"@docomo.ne.jp'] as $index => $address) {
+        $refused = ['taro', 'taro,yamada@example.com', 'taro@@example.com', 'taro..yamada@example..com'];
+        foreach ([...$refused, 'taro.yamada-_@example.com', '"taro..yamada"@example.com', 'taro..yamada@example.com', 'taro.@example.com', '.taro@example.com'] as $index => $address) {
             $this->seedMember($index + 1, ['mobile_address' => $address]);
         }
 
@@ -70,9 +71,9 @@ class LoginPreflightTest extends UpgradeSqlTestCase
             new Warning(LoginPreflight::W_MEMBER_EMAIL_UNDELIVERABLE, LoginPreflight::message(LoginPreflight::W_MEMBER_EMAIL_UNDELIVERABLE, 4, [1, 2, 3, 4]), 4),
         ], (new LoginPreflight)->inspect([new MemberUpgrade], '', null)->warnings);
         foreach ($refused as $address) {
-            $this->assertTrue(Validator::make(['email' => $address], ['email' => 'email'])->fails(), $address);
+            $this->assertTrue(Validator::make(['email' => $address], ['email' => new MailableEmailAddress])->fails(), $address);
             try {
-                new Address($address);
+                Mail::raw('body', fn ($message) => $message->to($address)->subject('raw'));
                 $this->fail("The mailer takes {$address}.");
             } catch (RfcComplianceException) {
             }

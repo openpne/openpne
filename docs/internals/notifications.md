@@ -132,6 +132,22 @@ domains the shipped placeholder lives in (`MailFromAddress::PLACEHOLDER_DOMAINS`
 [`MailFromAddress`](../../app/Support/MailFromAddress.php)) — the same listener sends From the
 administrator's address instead, as OpenPNE 3 did, and adds no Reply-To.
 
+## Recipient addresses
+
+Some mobile carriers once gave out addresses whose local part has two dots in a row or a dot at either
+end (`a..b@example.com`). OpenPNE 3 accepted them, so an upgraded member may hold one, but RFC 5322
+allows such a local part only in quotes, and Symfony throws `RfcComplianceException` for it as it is.
+[`App\Mail\Message`](../../app/Mail/Message.php), which every mail is built on, quotes the local part
+(`"a..b"@example.com`), so the headers and the SMTP envelope carry the quoted form; the quotes are
+not part of the mailbox's name. [`MisplacedDots`](../../app/Support/MisplacedDots.php) decides which
+addresses that is, and leaves every other one as it is. Whether the receiving server takes the
+quoted form is up to that server.
+
+Only the outgoing mail is changed. `members.email` keeps the address as the member types it, sign-in
+and the password reset look it up in that form, and the reset forms check it with
+[`MailableEmailAddress`](../../app/Rules/MailableEmailAddress.php). A new address is still refused in
+this form ([identifiers](text-comparison.md#identifiers)).
+
 ## Gating flow
 
 A notification's `via($notifiable)` decides channels through

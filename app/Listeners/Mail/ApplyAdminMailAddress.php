@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Listeners\Mail;
 
 use App\Support\MailFromAddress;
+use App\Support\MisplacedDots;
 use Illuminate\Mail\Events\MessageSending;
 use Symfony\Component\Mime\Address;
 
@@ -17,7 +18,7 @@ final class ApplyAdminMailAddress
     public function handle(MessageSending $event): void
     {
         $email = $event->message;
-        $admin = sns_admin_mail_address();
+        $admin = MisplacedDots::quoted(sns_admin_mail_address());
         if ($admin === '') {
             return;
         }
