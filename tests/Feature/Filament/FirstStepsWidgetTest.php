@@ -6,6 +6,7 @@ namespace Tests\Feature\Filament;
 
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Auth\RegistrationMode;
+use App\Features\Group\Actions\CreateDefaultGroup;
 use App\Features\Group\GroupRole;
 use App\Features\Group\JoinPolicy;
 use App\Filament\Pages\InviteMembers;
@@ -131,11 +132,32 @@ class FirstStepsWidgetTest extends TestCase
         $this->leaveTheAdministratorAlone();
         $dialog = Livewire::test(FirstStepsWidget::class)->mountAction('createDefaultGroup')->fillForm(['name' => 'Harbor square']);
         $first = Member::factory()->create();
+        $aiAccount = Member::factory()->aiAccount($first)->create();
+        Group::factory()->create(['name' => 'Tea']);
         $this->assertFalse(FirstStepsWidget::canView());
 
-        $dialog->callMountedAction()->assertOk()->assertNotified();
+        $dialog->callMountedAction()->assertOk()->assertNotified()->assertDontSee('Still to do on this site');
 
-        $this->assertTrue(Group::query()->sole()->members()->where('member_id', $first->getKey())->exists());
+        $members = Group::query()->where('is_default', true)->sole()->members()->pluck('member_id');
+        $this->assertContains($first->getKey(), $members);
+        $this->assertNotContains($aiAccount->getKey(), $members);
+    }
+
+    public function test_an_open_dialog_makes_no_second_default_group_and_none_while_groups_are_off(): void
+    {
+        $this->leaveTheAdministratorAlone();
+        $dialog = Livewire::test(FirstStepsWidget::class)->mountAction('createDefaultGroup')->fillForm(['name' => 'Harbor square']);
+        $offDialog = Livewire::test(FirstStepsWidget::class)->mountAction('createDefaultGroup')->fillForm(['name' => 'Harbor square']);
+
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupEnabled, false);
+        $offDialog->callMountedAction();
+        $this->assertSame(0, Group::query()->count());
+
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupEnabled, true);
+        $this->assertNotNull(app(CreateDefaultGroup::class)(Filament::auth()->user(), 'Tea'));
+        $dialog->callMountedAction();
+        $this->assertNull(app(CreateDefaultGroup::class)(Filament::auth()->user(), 'Harbor square'));
+        $this->assertSame(['Tea'], Group::query()->pluck('name')->all());
     }
 
     public function test_the_group_everyone_joins_is_asked_for_only_while_it_can_still_be_the_first_thing(): void
@@ -148,7 +170,7 @@ class FirstStepsWidgetTest extends TestCase
         Livewire::test(FirstStepsWidget::class)
             ->assertSee(self::EVERYONE)
             ->assertSee('href="'.GroupResource::getUrl().'"', false)
-            ->assertActionHidden('createDefaultGroup');
+            ->assertDontSee('Create a');
 
         $group->update(['is_default' => true]);
         Livewire::test(FirstStepsWidget::class)->assertDontSee(self::EVERYONE)->assertSee(self::ALONE);

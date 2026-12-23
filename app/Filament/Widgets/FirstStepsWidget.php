@@ -8,12 +8,7 @@ use App\Console\Commands\CheckCommand;
 use App\Features\AdminOperations\Actions\RecordAdminOperation;
 use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationType;
-use App\Features\Group\Actions\AddAllMembers;
-use App\Features\Group\Actions\CreateGroup;
-use App\Features\Group\Data\GroupFormData;
-use App\Features\Group\JoinPolicy;
-use App\Features\GroupTopic\TopicPostAuthority;
-use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Group\Actions\CreateDefaultGroup;
 use App\Filament\Pages\InviteMembers;
 use App\Filament\Pages\RegistrationSettings;
 use App\Filament\Pages\SnsBaseSettings;
@@ -37,7 +32,6 @@ use Filament\Resources\Resource as PanelResource;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Widgets\Widget;
-use Illuminate\Support\Facades\DB;
 
 /** See docs/internals/runtime.md, "Site check". */
 class FirstStepsWidget extends Widget implements HasActions, HasSchemas
@@ -87,7 +81,7 @@ class FirstStepsWidget extends Widget implements HasActions, HasSchemas
 
         if (self::alone()) {
             // Ahead of the invitation: whoever registers before it exists is not in it.
-            if (Feature::Group->enabled() && Group::query()->where('is_default', true)->doesntExist()) {
+            if (self::lacksDefaultGroup()) {
                 $steps[] = [
                     'text' => __('With a %community% that everyone joins on registering, members are together from the start.'),
                     ...Group::query()->exists() ? ['screen' => GroupResource::class] : ['screen' => null, 'action' => 'createDefaultGroup'],
@@ -109,7 +103,7 @@ class FirstStepsWidget extends Widget implements HasActions, HasSchemas
             ->label(__('Create a %community%'))
             ->size('sm')
             ->color('gray')
-            ->visible(fn (): bool => Group::query()->doesntExist())
+            ->visible(self::lacksDefaultGroup(...))
             ->modalWidth('md')
             ->modalSubmitActionLabel(__('Create'))
             ->schema([
@@ -117,44 +111,29 @@ class FirstStepsWidget extends Widget implements HasActions, HasSchemas
                     ->label(__('Name'))
                     ->required()
                     ->trim()
-                    ->maxLength(64),
+                    ->maxLength(64)
+                    ->unique(table: 'groups', column: 'name'),
             ])
             ->action(function (array $data): void {
-                $this->createDefaultGroup($data['name']);
+                $group = app(CreateDefaultGroup::class)(PanelActor::current(), $data['name']);
+                if ($group === null) {
+                    return;
+                }
+
+                app(RecordAdminOperation::class)(
+                    AdminOperationType::GroupMadeDefault,
+                    PanelActor::current(),
+                    subject: AdminOperationSubject::Group,
+                    subjectId: (int) $group->getKey(),
+                    details: ['name' => $group->name],
+                );
                 Notification::make()->success()->title(__('Saved'))->send();
             });
     }
 
-    /** With what the member pages' own form starts from. */
-    private function createDefaultGroup(string $name): void
+    private static function lacksDefaultGroup(): bool
     {
-        $group = DB::transaction(function () use ($name): Group {
-            $group = app(CreateGroup::class)(PanelActor::current(), new GroupFormData(
-                name: $name,
-                description: null,
-                registerPolicy: JoinPolicy::Open,
-                categoryId: null,
-                isJoinNotificationEnabled: true,
-                topicReadAccess: TopicReadAccess::Everyone,
-                topicPostAuthority: TopicPostAuthority::Members,
-            ));
-            $group->update(['is_default' => true]);
-
-            return $group;
-        });
-
-        // Someone registered while the dialog was open.
-        if (! self::alone()) {
-            app(AddAllMembers::class)($group);
-        }
-
-        app(RecordAdminOperation::class)(
-            AdminOperationType::GroupMadeDefault,
-            PanelActor::current(),
-            subject: AdminOperationSubject::Group,
-            subjectId: (int) $group->getKey(),
-            details: ['name' => $group->name],
-        );
+        return Feature::Group->enabled() && Group::query()->where('is_default', true)->doesntExist();
     }
 
     private static function alone(): bool

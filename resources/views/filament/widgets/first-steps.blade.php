@@ -1,24 +1,26 @@
 <x-filament-widgets::widget>
-    <x-filament::section icon="heroicon-o-clipboard-document-check" :heading="__('Still to do on this site')">
-        <x-slot name="description">
-            {{ __('Each line goes once it is done. Those that name .env are for whoever runs the server, where php artisan openpne:check tells more.') }}
-        </x-slot>
+    @if ($this->steps() !== [])
+        <x-filament::section icon="heroicon-o-clipboard-document-check" :heading="__('Still to do on this site')">
+            <x-slot name="description">
+                {{ __('Each line goes once it is done. Those that name .env are for whoever runs the server, where php artisan openpne:check tells more.') }}
+            </x-slot>
 
-        <ul class="op-first-steps">
-            @foreach ($this->steps() as $step)
-                <li class="op-first-steps__item">
-                    <span class="op-first-steps__text">{{ $step['text'] }}</span>
-                    @if ($step['screen'] !== null)
-                        <x-filament::button tag="a" size="sm" color="gray" :href="$step['screen']::getUrl()">
-                            {{ $step['screen']::getNavigationLabel() }}
-                        </x-filament::button>
-                    @elseif (isset($step['action']))
-                        {{ $this->getAction($step['action']) }}
-                    @endif
-                </li>
-            @endforeach
-        </ul>
-    </x-filament::section>
+            <ul class="op-first-steps">
+                @foreach ($this->steps() as $step)
+                    <li class="op-first-steps__item">
+                        <span class="op-first-steps__text">{{ $step['text'] }}</span>
+                        @if ($step['screen'] !== null)
+                            <x-filament::button tag="a" size="sm" color="gray" :href="$step['screen']::getUrl()">
+                                {{ $step['screen']::getNavigationLabel() }}
+                            </x-filament::button>
+                        @elseif (isset($step['action']))
+                            {{ $this->getAction($step['action']) }}
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+        </x-filament::section>
+    @endif
 
     <x-filament-actions::modals />
 
