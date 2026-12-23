@@ -70,7 +70,8 @@ final class OperatorContent
     /** What render() wrapped, for a slot whose skin styles a div by its place in the box; null when it wrapped nothing. */
     public static function unwrapped(string $rendered): ?string
     {
-        return preg_match('~^<div class="markdownBody">(.*)</div>$~s', $rendered, $match) === 1 ? $match[1] : null;
+        // Raw HTML may hold a div of this class of its own.
+        return ! self::rawHtml() && preg_match('~^<div class="markdownBody">(.*)</div>$~s', $rendered, $match) === 1 ? $match[1] : null;
     }
 
     /** The inline content of render() output that is a single paragraph, for a slot that sits inside a `<p>`; null for anything else. */

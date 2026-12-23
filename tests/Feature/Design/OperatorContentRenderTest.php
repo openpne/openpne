@@ -185,6 +185,18 @@ class OperatorContentRenderTest extends TestCase
         $this->assertStringNotContainsString(self::SCRIPT, $html);
     }
 
+    public function test_raw_mode_keeps_an_information_box_that_uses_the_markdown_class_itself(): void
+    {
+        config(['openpne.security.operator_raw_html' => true]);
+        $raw = '<div class="markdownBody">a</div><p>b</p><div>c</div>';
+        $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'informationBox', 'sort_order' => 0]);
+        GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => 'value', 'value' => $raw]);
+        app(GadgetService::class)->clearCache();
+
+        $this->actingAs(Member::factory()->create())->get('/')->assertOk()
+            ->assertSee('<div class="body sortHandle">'.$raw.'</div>', false);
+    }
+
     public function test_raw_mode_prints_the_html_and_ignores_the_markdown(): void
     {
         config(['openpne.security.operator_raw_html' => true]);
