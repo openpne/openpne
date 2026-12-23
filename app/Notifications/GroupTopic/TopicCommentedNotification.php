@@ -2,6 +2,7 @@
 
 namespace App\Notifications\GroupTopic;
 
+use App\Features\Group\GroupBoardNotificationEligibility;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\Member\MemberDisplayName;
 use App\Mail\Template\MailTemplate;
@@ -22,7 +23,9 @@ use Illuminate\Notifications\Notification;
 
 class TopicCommentedNotification extends Notification implements CommentNotification, ShouldQueue
 {
-    use GatedByFeature;
+    use GatedByFeature {
+        shouldSend as private featureShouldSend;
+    }
     use HoldsChannels;
     use Queueable;
     use RendersMailTemplate;
@@ -57,6 +60,13 @@ class TopicCommentedNotification extends Notification implements CommentNotifica
     public function opensFor(Member $member): bool
     {
         return GroupTopicAccess::canViewTopic($this->topic, $member);
+    }
+
+    /** SerializesModels hands this fresh rows, so the eligibility answer is delivery-time current. */
+    public function shouldSend(Member $notifiable, string $channel): bool
+    {
+        return $this->featureShouldSend($notifiable, $channel)
+            && GroupBoardNotificationEligibility::canReceive($notifiable, $this->topic, $this->commenter);
     }
 
     /** @return list<string> */

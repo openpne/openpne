@@ -2,8 +2,7 @@
 
 namespace App\Features\Diary\Queries;
 
-use App\Features\Block\BlockLookup;
-use App\Features\Diary\DiaryAccess;
+use App\Features\Diary\DiaryNotificationEligibility;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\Member;
@@ -20,7 +19,7 @@ class DiaryCommentNotificationRecipients
     {
         $owner = $diary->member;
 
-        return $owner !== null && ! $owner->is($commenter) && $this->canReceive($owner, $diary, $commenter) ? $owner : null;
+        return $owner !== null && ! $owner->is($commenter) && DiaryNotificationEligibility::canReceive($owner, $diary, $commenter) ? $owner : null;
     }
 
     /** @return list<int> who hears of it as related, before anybody's block, ban or access is looked at */
@@ -34,12 +33,5 @@ class DiaryCommentNotificationRecipients
             ->distinct()
             ->pluck('member_id')
             ->map(intval(...))->all();
-    }
-
-    private function canReceive(Member $recipient, Diary $diary, Member $commenter): bool
-    {
-        return ! $recipient->is_login_rejected
-            && DiaryAccess::canView($recipient, $diary)
-            && ! BlockLookup::hasAnyBlockBetween($recipient, $commenter);
     }
 }
