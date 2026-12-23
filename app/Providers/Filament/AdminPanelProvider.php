@@ -66,6 +66,9 @@ class AdminPanelProvider extends PanelProvider
             ->pages([
                 Dashboard::class,
             ])
+            // A page with a form of its own takes part through Filament's HasUnsavedDataChangesAlert, and
+            // calls rememberData() once it has saved; the create and edit pages have both.
+            ->unsavedChangesAlerts()
             // Only our own dashboard widgets are discovered; Filament's default Account/Info cards
             // are intentionally not registered (logout stays in the top-right user menu).
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')

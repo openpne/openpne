@@ -10,6 +10,7 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
+use Filament\Pages\Concerns\HasUnsavedDataChangesAlert;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
@@ -31,6 +32,8 @@ use Illuminate\Support\Str;
  */
 class TermSettings extends Page
 {
+    use HasUnsavedDataChangesAlert;
+
     protected static ?int $navigationSort = 7;
 
     /**
@@ -129,6 +132,7 @@ class TermSettings extends Page
             ->send();
 
         $this->form->fill($this->currentValues());
+        $this->rememberData();
     }
 
     /**

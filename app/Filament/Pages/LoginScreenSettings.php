@@ -15,6 +15,7 @@ use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
+use Filament\Pages\Concerns\HasUnsavedDataChangesAlert;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
@@ -36,6 +37,7 @@ use Illuminate\Support\Facades\DB;
  */
 class LoginScreenSettings extends Page
 {
+    use HasUnsavedDataChangesAlert;
     use HiddenWhenClassicOnly;
 
     protected static ?int $navigationSort = 10;
@@ -120,6 +122,7 @@ class LoginScreenSettings extends Page
             ->send();
 
         $this->form->fill($this->currentValues());
+        $this->rememberData();
     }
 
     /**

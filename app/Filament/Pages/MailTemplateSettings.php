@@ -99,6 +99,8 @@ class MailTemplateSettings extends Page implements HasTable
                     ->color('gray')
                     ->modalHeading(__('Template format'))
                     ->modalSubmitAction(false)
+                    // Nothing in it can be typed, so leaving with it open loses nothing.
+                    ->unsavedChangesAlert(false)
                     ->modalCancelActionLabel(__('Close'))
                     ->schema([
                         Placeholder::make('help')->hiddenLabel()->content(new HtmlString($this->syntaxHelpHtml())),

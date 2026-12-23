@@ -11,6 +11,7 @@ import { useT } from '@/lib/i18n';
 import { type Chrome, headerOf } from '@/lib/member-chrome';
 import { useScrolled } from '@/lib/use-scrolled';
 import { pressPrefetch } from '@/lib/press-prefetch';
+import { confirmLeave } from '@/lib/unsaved-guard';
 import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
 
@@ -69,12 +70,18 @@ function TopBar({
 /** The compose sheet's way out: the slide back down plays before the navigation runs. */
 function SheetClose({ target, label }: { target: BackTarget; label: string }) {
     const exit = useComposeExit();
+    // Asked before the slide, which a question after it would leave standing over an empty screen.
+    const leave = async (navigate: () => void) => {
+        if (await confirmLeave()) {
+            exit(navigate);
+        }
+    };
     const glyph = <X className="size-6" aria-hidden />;
 
     if (target.type === 'history') {
         return (
             <Tip label={label}>
-                <button type="button" onClick={() => exit(() => window.history.back())} className={BAR_CONTROL}>
+                <button type="button" onClick={() => void leave(() => window.history.back())} className={BAR_CONTROL}>
                     {glyph}
                 </button>
             </Tip>
@@ -93,7 +100,7 @@ function SheetClose({ target, label }: { target: BackTarget; label: string }) {
                         return;
                     }
                     event.preventDefault();
-                    exit(() => router.visit(target.href));
+                    void leave(() => router.visit(target.href));
                 }}
             >
                 {glyph}

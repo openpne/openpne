@@ -11,6 +11,7 @@ import { Tip } from '@/components/ui/tooltip';
 import { useAutoGrow } from '@/lib/auto-grow';
 import { SendFailed } from '@/lib/chat/use-chat-stream';
 import { useT } from '@/lib/i18n';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { acceptPicks, isPicture, MAX_POST_IMAGES, sizeLabel, withinAttachmentCap } from '@/lib/image-picks';
 import { safeUrl } from '@/lib/safe-url';
 import { useDropTarget } from '@/lib/use-drop-target';
@@ -110,6 +111,7 @@ export function ConversationComposer({ counterpartName, onSend }: { counterpartN
     const dragging = useDropTarget(form, { onFiles: add, enabled: !sending && images.length < MAX_POST_IMAGES, paste: true });
 
     const nothingToSend = body.trim() === '' && images.length === 0;
+    useUnsavedGuard(!nothingToSend);
 
     const submit = async (event: FormEvent) => {
         event.preventDefault();

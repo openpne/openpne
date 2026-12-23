@@ -18,9 +18,11 @@ use App\Support\LayoutHooks;
 use App\Support\SnsSettingKey;
 use Closure;
 use Filament\Facades\Filament;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Middleware;
+use Inertia\Support\Header;
 use Inertia\Support\RequestAttribute;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -35,11 +37,21 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
+     * A refused submission is answered as it is, since the full load would take what was written with it. It goes out under
+     * the version the browser runs, so that the next visit loads the new one.
+     *
      * Undoes the put-back of the page flash this visit pulled that Inertia added in 3.8, so it never lands in the stored session:
      * a shown-once value rides on it and must be drawn again from what the session keeps (docs/internals/security.md, "Member two-factor authentication").
      */
     public function onVersionChange(Request $request, Response $response): Response
     {
+        if ($response instanceof JsonResponse && $response->headers->has(Header::INERTIA) && $request->hasSession() && $request->session()->has('errors')) {
+            $page = $response->getData();
+            $page->version = $request->header(Header::VERSION, '');
+
+            return $response->setData($page);
+        }
+
         $request->attributes->remove(RequestAttribute::PULLED_FLASH_DATA);
 
         return parent::onVersionChange($request, $response);

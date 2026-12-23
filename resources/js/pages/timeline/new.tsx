@@ -10,6 +10,7 @@ import { Panel } from '@/components/ui/surface';
 import { useShrunkPick } from '@/components/images-field';
 import { SingleImageInput } from '@/components/single-image-input';
 import { useT } from '@/lib/i18n';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { toPayload, type DraftMention } from '@/lib/mention-draft';
 import { BodyCounter, overBodyLimit } from './body-counter';
 
@@ -30,6 +31,7 @@ export default function TimelineNew({
         image: null as File | null,
         mentions: [] as DraftMention[],
     });
+    useUnsavedGuard(data.body !== '' || data.image !== null);
     const tooLong = overBodyLimit(data.body);
     const image = useShrunkPick(data.image, (file) => setData('image', file));
 

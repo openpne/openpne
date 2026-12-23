@@ -13,6 +13,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
+use Filament\Pages\Concerns\HasUnsavedDataChangesAlert;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
@@ -35,6 +36,8 @@ use Livewire\Attributes\Locked;
  */
 class SnsBaseSettings extends Page
 {
+    use HasUnsavedDataChangesAlert;
+
     protected static ?int $navigationSort = 1;
 
     /**
@@ -248,6 +251,7 @@ class SnsBaseSettings extends Page
             ->send();
 
         $this->form->fill($this->currentValues());
+        $this->rememberData();
     }
 
     /**

@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useCroppedPick } from '@/components/cropped-pick';
 import { SingleImageInput } from '@/components/single-image-input';
 import { useT } from '@/lib/i18n';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { GROUP_PICTURE_CROP } from '@/lib/image-crop';
 import type { PageProps } from '@/types';
 
@@ -61,6 +62,7 @@ export default function CommunityEdit() {
         image: null as File | null,
         remove_image: false,
     });
+    useUnsavedGuard(form.isDirty);
     const image = useCroppedPick(form.data.image, (file) => form.setData('image', file), GROUP_PICTURE_CROP);
 
     const submit = (e: FormEvent) => {

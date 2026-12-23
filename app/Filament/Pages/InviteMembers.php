@@ -21,6 +21,7 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
+use Filament\Pages\Concerns\HasUnsavedDataChangesAlert;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
@@ -46,6 +47,7 @@ use Illuminate\Support\Str;
  */
 class InviteMembers extends Page implements HasTable
 {
+    use HasUnsavedDataChangesAlert;
     use InteractsWithTable;
 
     protected static ?int $navigationSort = 2;
@@ -285,6 +287,7 @@ class InviteMembers extends Page implements HasTable
             ->send();
 
         $this->form->fill();
+        $this->rememberData();
     }
 
     /**

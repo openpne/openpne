@@ -11,6 +11,7 @@ import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PageProps } from '@/types';
 import type { CommunitySummary, TopicDetail } from '@/pages/community/types';
 
@@ -36,6 +37,7 @@ export default function GroupTopicEdit() {
         remove_images: [] as number[],
         ...(format === undefined ? {} : { format }),
     });
+    useUnsavedGuard(isEdit ? form.isDirty : form.data.name !== '' || form.data.body !== '' || form.data.images.length > 0);
 
     const submit = (e: FormEvent) => {
         e.preventDefault();

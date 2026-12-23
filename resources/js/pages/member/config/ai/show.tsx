@@ -22,6 +22,7 @@ import { raiseHttpFailure } from '@/lib/http-exception';
 import { useCroppedPick } from '@/components/cropped-pick';
 import { SingleImageInput } from '@/components/single-image-input';
 import { useT } from '@/lib/i18n';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { AVATAR_CROP } from '@/lib/image-crop';
 import { wipeOnPageCache } from '@/lib/page-cache-wipe';
 import type { ReauthState } from '@/lib/reauth-methods';
@@ -138,6 +139,7 @@ function NewToken({ value }: { value: string }) {
 function IdentityPanel({ account, selfIntroduction }: { account: MemberRef; selfIntroduction: SelfIntroduction | null }) {
     const t = useT();
     const identity = useForm({ name: account.name, self_introduction: selfIntroduction?.value ?? '' });
+    useUnsavedGuard(identity.isDirty);
     const image = useForm<{ image: File | null }>({ image: null });
     const picked = useCroppedPick(image.data.image, (file) => image.setData('image', file), AVATAR_CROP);
     const removeImage = useForm({});

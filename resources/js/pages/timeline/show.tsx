@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { List, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
 import { toPayload, type DraftMention } from '@/lib/mention-draft';
@@ -55,6 +56,7 @@ export default function TimelineShow() {
     const headTitle = t(":name's %activity%", { name: post.author.name });
     const counterId = useId();
     const form = useForm({ body: '', mentions: [] as DraftMention[] });
+    useUnsavedGuard(form.isDirty);
 
     const submitReply = (e: FormEvent) => {
         e.preventDefault();

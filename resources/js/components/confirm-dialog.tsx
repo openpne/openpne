@@ -12,6 +12,8 @@ export type ConfirmOptions = {
     danger?: boolean;
     /** Where focus returns when what asked is gone by then, as a sheet's item is. */
     opener?: HTMLElement | null;
+    /** Aborted, it takes the question down unanswered, which resolves false. */
+    signal?: AbortSignal;
 };
 
 type ResolvedOptions = ConfirmOptions & { resolve: (ok: boolean) => void; opener: HTMLElement | null };
@@ -48,6 +50,10 @@ export function ConfirmDialogHost() {
             const detail = (e as CustomEvent<ResolvedOptions>).detail;
             opener.current = detail.opener;
             setOpts(detail);
+            detail.signal?.addEventListener('abort', () => {
+                detail.resolve(false);
+                setOpts((standing) => (standing === detail ? null : standing));
+            });
         };
         window.addEventListener(EVENT_NAME, handler);
         return () => window.removeEventListener(EVENT_NAME, handler);

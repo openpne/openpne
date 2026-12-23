@@ -22,6 +22,7 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
+use Filament\Pages\Concerns\HasUnsavedDataChangesAlert;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
@@ -40,6 +41,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ThemeSettings extends Page
 {
+    use HasUnsavedDataChangesAlert;
     use HiddenWhenModernOnly;
     use PhoneSurfaceSubheading;
 
@@ -139,6 +141,7 @@ class ThemeSettings extends Page
             ->send();
 
         $this->form->fill($this->currentValues());
+        $this->rememberData();
     }
 
     /**

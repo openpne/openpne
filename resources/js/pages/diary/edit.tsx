@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PageProps } from '@/types';
 import type { DiaryDetail, VisibilityOption } from './types';
 
@@ -29,7 +30,7 @@ export default function DiaryEdit() {
     // undefined so `format` is omitted from the form, and the update preserves the stored format.
     const recordFormat = diary.format as RecordFormat;
     const format = initialComposeFormat(composeEditor, recordFormat);
-    const { data, setData, post, errors, processing } = useForm({
+    const { data, setData, post, errors, processing, isDirty } = useForm({
         title: diary.title,
         body: diary.body,
         visibility,
@@ -37,6 +38,7 @@ export default function DiaryEdit() {
         remove_images: [] as number[],
         ...(format === undefined ? {} : { format }),
     });
+    useUnsavedGuard(isDirty);
 
     const toggleRemove = (id: number, remove: boolean) =>
         setData(

@@ -5,6 +5,7 @@ import { Heading } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PageProps } from '@/types';
 import type { FriendMember } from './types';
 
@@ -16,6 +17,7 @@ export default function FriendLink() {
     const t = useT();
     const { target } = usePage<LinkProps>().props;
     const form = useForm({ target_id: target.id, note: '' });
+    useUnsavedGuard(form.isDirty);
 
     function submit() {
         form.post('/friend/link', { preserveState: true });

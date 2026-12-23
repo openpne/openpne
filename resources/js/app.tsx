@@ -19,6 +19,7 @@ import { installNotificationOpen } from '@/lib/notification-open';
 import { pageModules, pagePath } from '@/lib/page-modules';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { withUnreadPrefix } from '@/lib/unread-title';
+import { installUnsavedGuard } from '@/lib/unsaved-guard';
 import type { PageProps } from '@/types';
 
 // Keep this entry free of React component definitions: a component makes it a Vite Fast Refresh
@@ -36,6 +37,9 @@ const offFirstNavigate = router.on('navigate', () => {
     offFirstNavigate();
     notificationOpen.ready();
 });
+
+// Before Inertia starts, so a popstate reaches the guard's listener ahead of the router's.
+installUnsavedGuard(router);
 
 void createInertiaApp({
     // The head manager owns the title write (docs/internals/notifications.md, "Liveness"); auth
