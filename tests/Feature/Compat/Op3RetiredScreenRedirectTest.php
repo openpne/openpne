@@ -17,6 +17,8 @@ class Op3RetiredScreenRedirectTest extends TestCase
         $this->get('/confirmation')->assertRedirect('/login');
         $this->get('/message/chain/5')->assertRedirect('/login');
         $this->get('/message/smtChain?id=5')->assertRedirect('/login');
+        $this->get('/message/sendToFriend/id/5')->assertRedirect('/login');
+        $this->get('/friend/link/id/5')->assertRedirect('/login');
     }
 
     public function test_the_confirmation_center_lands_on_the_friend_requests_by_default(): void
@@ -92,5 +94,16 @@ class Op3RetiredScreenRedirectTest extends TestCase
         config(['openpne.surface_mode' => 'modern_default']);
         $this->actingAs($viewer)->get(route('message.compose', ['id' => $other->id]))
             ->assertRedirect(route('message.chat.show', ['member' => $other->id]));
+    }
+
+    public function test_the_profile_links_with_the_member_in_the_path_land_on_the_same_forms(): void
+    {
+        $viewer = Member::factory()->create();
+        $other = Member::factory()->create();
+
+        $this->actingAs($viewer)->get("/message/sendToFriend/id/{$other->id}")
+            ->assertRedirect(route('message.compose', ['id' => $other->id]));
+        $this->actingAs($viewer)->get("/friend/link/id/{$other->id}")
+            ->assertRedirect(route('friend.link.show', ['id' => $other->id]));
     }
 }

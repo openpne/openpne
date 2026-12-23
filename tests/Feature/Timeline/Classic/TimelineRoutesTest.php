@@ -2,8 +2,13 @@
 
 namespace Tests\Feature\Timeline\Classic;
 
+use App\Features\GroupTopic\TopicReadAccess;
+use App\Models\Group;
+use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Models\UpgradeState;
+use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -66,5 +71,45 @@ class TimelineRoutesTest extends TestCase
         $this->actingAs($member)
             ->get("/timeline/show/id/{$post->getKey()}")
             ->assertRedirect("/timeline/{$post->getKey()}");
+    }
+
+    public function test_op3_permalink_of_a_community_activity_opens_the_talk_at_that_message(): void
+    {
+        $message = GroupMessage::factory()->create(['created_at' => '2018-01-01 09:00:00']);
+        $this->recordTalkUpgrade();
+        $talk = route('group.talk.show', ['group' => $message->group_id, 'm' => $message->id]);
+        $member = Member::factory()->create();
+
+        $this->actingAs($member)->get("/timeline/show/id/{$message->id}")->assertRedirect($talk);
+
+        $this->setSnsSetting(SnsSettingKey::FeatureTimelineEnabled, false);
+        $this->actingAs($member)->get("/timeline/show/id/{$message->id}")->assertRedirect($talk);
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupTalkEnabled, false);
+        $this->actingAs($member)->get("/timeline/show/id/{$message->id}")->assertNotFound();
+    }
+
+    public function test_op3_permalink_does_not_name_the_group_of_a_message_the_viewer_may_not_read(): void
+    {
+        $group = Group::factory()->create(['topic_read_access' => TopicReadAccess::MembersOnly]);
+        $message = GroupMessage::factory()->create(['group_id' => $group->id, 'created_at' => '2018-01-01 09:00:00']);
+        $this->recordTalkUpgrade();
+
+        $this->actingAs(Member::factory()->create())->get("/timeline/show/id/{$message->id}")->assertNotFound();
+        $this->actingAs(Member::factory()->create())->get('/timeline/show/id/99999999999999999999')->assertNotFound();
+    }
+
+    public function test_op3_permalink_does_not_open_a_message_written_after_the_upgrade(): void
+    {
+        $message = GroupMessage::factory()->create();
+        $member = Member::factory()->create();
+
+        $this->actingAs($member)->get("/timeline/show/id/{$message->id}")->assertNotFound();
+        $this->recordTalkUpgrade();
+        $this->actingAs($member)->get("/timeline/show/id/{$message->id}")->assertNotFound();
+    }
+
+    private function recordTalkUpgrade(): void
+    {
+        UpgradeState::create(['step_key' => 'GroupMessageUpgrade', 'status' => UpgradeState::STATUS_COMPLETED, 'finished_at' => now()->subDay()]);
     }
 }

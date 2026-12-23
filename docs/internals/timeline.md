@@ -392,7 +392,9 @@ What survives is the URL lineage, because members and OpenPNE 3 mail hold these 
 `/timeline/community/id/{id}`, and OpenPNE 4's own `/groups/{id}/timeline` all **redirect to
 `group.talk.show`**, query preserved, path id winning over a stray `?group=`. They are gated on
 `groupTalk`, not on `timeline`: the destination is a talk screen, so a site running talk with the
-timeline unit switched off must still honour them. The compose and POST routes are simply gone — a
+timeline unit switched off must still honour them. OpenPNE 3's single-post address,
+`/timeline/show/id/{id}`, named a community's activity too: the upgrade kept its id on the talk
+message, so `LegacyActivityController` opens the talk there for a viewer who may read it. The compose and POST routes are simply gone — a
 redirect that dropped a member's draft would be worse than a 404.
 
 `timeline_new_post_community` stays registered as a **dormant** kind (`isWired: false`). Talk's own

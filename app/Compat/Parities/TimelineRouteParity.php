@@ -46,7 +46,8 @@ class TimelineRouteParity extends RouteParity
     {
         return [
             // OpenPNE 3's single-post permalink (timeline/show/id/:id, reached via the global
-            // fallback and linked from the post timestamp) → canonical timeline.show.
+            // fallback and linked from the post timestamp) → canonical timeline.show, or the group talk
+            // for a community's activity.
             '/timeline/show/id/:id' => 'timeline.show',
             // OpenPNE 3's SNS-wide timeline URL → canonical home feed.
             '/sns/timeline' => 'timeline.index',
