@@ -59,13 +59,13 @@ class ConsumeNotificationRowsTest extends TestCase
     public function test_more_targets_than_are_looked_for_in_sql_spend_theirs_and_no_others(): void
     {
         $member = Member::factory()->create();
-        foreach (range(1, 40) as $diary) {
+        foreach (range(1, 80) as $diary) {
             $this->diaryRow($member, $diary);
         }
 
-        app(ConsumeNotificationRows::class)->markTargetsRead($member->getKey(), ...array_map(NotificationTarget::diary(...), range(1, 38)));
+        app(ConsumeNotificationRows::class)->markTargetsRead($member->getKey(), ...array_map(NotificationTarget::diary(...), range(1, 78)));
 
-        $this->assertSame([39, 40], $this->unreadDiaries());
+        $this->assertSame([79, 80], $this->unreadDiaries());
     }
 
     public function test_a_target_holding_more_rows_than_one_read_takes_is_spent_whole(): void

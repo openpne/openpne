@@ -9,6 +9,7 @@ use App\Mail\Template\MailTemplateService;
 use App\Models\GroupTopic;
 use App\Notifications\GroupTopic\TopicPostedNotification;
 use App\Notifications\Settings\NotificationKind;
+use App\Queue\Broadcast;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -16,7 +17,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
 /** Fans a new topic out to its group's members off the request (see GroupNewPostFanout). */
-class BroadcastTopicPosted implements ShouldQueue
+class BroadcastTopicPosted implements Broadcast, ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;

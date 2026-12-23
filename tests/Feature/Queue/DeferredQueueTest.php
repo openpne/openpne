@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Queue;
 
+use App\Jobs\BroadcastTimelinePosted;
 use App\Mail\Template\MailTemplate;
 use App\Mail\Template\MailTemplateService;
 use App\Models\Member;
+use App\Models\TimelinePost;
+use App\Notifications\Friend\FriendRequestedNotification;
+use App\Queue\Broadcast;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\Events\NotificationSending;
+use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -43,6 +48,33 @@ class DeferredQueueTest extends TestCase
         $this->assertSame([max($held)], array_values(array_unique($held)));
         $this->assertSame(3, DB::table('notifications')->count());
         $this->assertDatabaseHas('notifications', ['notifiable_id' => $reader->getKey()]);
+    }
+
+    public function test_an_audience_waits_behind_the_other_jobs_of_the_request(): void
+    {
+        [$author, $named] = Member::factory()->count(4)->create()->all();
+        $order = [];
+        Event::listen(function (JobProcessed $event) use (&$order): void {
+            $order[] = class_basename($event->job->resolveName());
+        });
+        // Asked for ahead of the post's own jobs, whatever order those come in.
+        BroadcastTimelinePosted::dispatch((int) TimelinePost::factory()->create(['member_id' => $author->getKey()])->getKey());
+        $named->notify(new FriendRequestedNotification($author));
+
+        $this->publish($author);
+
+        $audience = array_search('TimelinePostedNotification', $order, true);
+        $this->assertIsInt($audience);
+        $this->assertContains('SyncLinkCard', array_slice($order, 0, $audience));
+        $this->assertContains('FriendRequestedNotification', array_slice($order, 0, $audience));
+        $this->assertNotContains('SyncLinkCard', array_slice($order, $audience));
+    }
+
+    public function test_every_broadcast_job_says_that_it_is_one(): void
+    {
+        foreach (glob(app_path('Jobs/Broadcast*.php')) ?: [] as $file) {
+            $this->assertTrue(is_a('App\\Jobs\\'.basename($file, '.php'), Broadcast::class, true), $file);
+        }
     }
 
     public function test_a_delivery_that_fails_is_reported_and_the_rest_still_arrive(): void

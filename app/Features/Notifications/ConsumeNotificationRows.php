@@ -22,7 +22,7 @@ class ConsumeNotificationRows
     private const CHUNK = 500;
 
     /** Targets up to which the ids are also looked for in SQL; past it the row's text is searched too many times over. */
-    private const SEARCHED_TARGETS = 10;
+    private const SEARCHED_TARGETS = 50;
 
     public function markTargetsRead(int $memberId, NotificationTarget ...$targets): void
     {

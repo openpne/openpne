@@ -12,7 +12,8 @@ use function Illuminate\Support\defer;
 /**
  * The framework's deferred queue, except that a notification queued by a job already running after the
  * response is sent there and then. The framework holds each one until that job ends, and a broadcast to
- * many members filled the process's memory before the first was sent (docs/internals/runtime.md, "Queue").
+ * many members filled the process's memory before the first was sent. A {@see Broadcast} steps behind the
+ * request's other jobs instead, which would otherwise wait for its last recipient (docs/internals/runtime.md, "Queue").
  */
 class DeferredQueue extends SyncQueue
 {
@@ -27,7 +28,7 @@ class DeferredQueue extends SyncQueue
             return rescue(fn () => parent::push($job, $data, $queue));
         }
 
-        return defer(function () use ($job, $data, $queue): void {
+        $run = function () use ($job, $data, $queue): void {
             $this->running = true;
 
             try {
@@ -35,12 +36,15 @@ class DeferredQueue extends SyncQueue
             } finally {
                 $this->running = false;
             }
-        });
+        };
+
+        // What a deferred callback defers runs once every callback already waiting has.
+        return defer($job instanceof Broadcast ? fn () => defer($run) : $run);
     }
 
     /**
      * On one limit for the whole broadcast its last recipients, the same members every time, would be
-     * left out; this way the limit still ends a delivery that hangs.
+     * left out.
      */
     private function renewTimeLimit(): void
     {
