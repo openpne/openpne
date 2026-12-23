@@ -323,8 +323,8 @@ Route::get('/banner/image/{file:name}', [BannerImageController::class, 'show'])-
 Route::get('/file/public/{file:name}', [PublicFileController::class, 'show'])->name('file.public');
 
 // Under /admin so EnsureAdministrator gates it, deliberately bypassing FilePolicy: an administrator may
-// inspect any file.
-Route::get('/admin/file/{file:name}/raw', [AdminFileController::class, 'show'])->name('admin.file.raw');
+// inspect any file. By id, because an OpenPNE 3 upload's name holds slashes.
+Route::get('/admin/file/{file}/raw', [AdminFileController::class, 'show'])->whereNumber('file')->name('admin.file.raw');
 
 // Login-free so a web-public page's bytes render for the guest reading it, with FilePolicy gating
 // every fetch by the owning entity; auth.session for the same reason as the profile route.

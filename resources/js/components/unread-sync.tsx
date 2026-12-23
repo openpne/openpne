@@ -1,7 +1,8 @@
 import { router, usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
+import { isPageLanding, pageLanded } from '@/lib/page-landing';
 import { clearAppBadge, reconcileSubscription, resumeRegistration, setAppBadge } from '@/lib/push';
-import { applyUnreadPayload, type UnreadPayload } from '@/lib/unread-payload';
+import { type UnreadPayload, withUnreadPayload } from '@/lib/unread-payload';
 import { UNREAD_REFRESH_EVENT } from '@/lib/unread-refresh';
 import type { PageProps } from '@/types';
 
@@ -72,8 +73,22 @@ export function UnreadSync() {
 
                     return res.json() as Promise<UnreadPayload>;
                 })
-                .then((payload) => {
-                    applyUnreadPayload(payload, (key, value) => router.replaceProp(key, value));
+                .then(async (payload) => {
+                    if (isPageLanding()) {
+                        // Writing now would cancel the page, and writing this answer afterwards could put
+                        // back a count the page has just settled, so the counts are read again.
+                        await pageLanded();
+                        if (!controller.signal.aborted) {
+                            void fetchCounts();
+                        }
+
+                        return;
+                    }
+                    router.replace({
+                        preserveScroll: true,
+                        preserveState: true,
+                        props: (props) => withUnreadPayload(props, payload),
+                    });
                     writeBadge(payload.unread.notifications);
                 })
                 .catch(() => {

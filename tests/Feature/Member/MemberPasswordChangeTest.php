@@ -208,7 +208,7 @@ class MemberPasswordChangeTest extends TestCase
 
         $this->get('/member/config?category=password')->assertOk()
             ->assertSee('name="reauth_grant" value="'.$grant.'"', false)
-            ->assertSee('<input type="email" id="password_change_username" autocomplete="username" value="me@example.com" hidden>', false)
+            ->assertSee('<input type="email" id="password_change_username" autocomplete="username" value="me@example.com" readonly hidden>', false)
             ->assertSee('id="password" name="password" autocomplete="new-password"', false);
     }
 }

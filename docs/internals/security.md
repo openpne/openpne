@@ -617,7 +617,7 @@ with its GPS coordinates, XMP, IPTC, comments), and since the processor applies 
 it draws, none is needed for the picture to stand upright. Rows imported from OpenPNE 3 get their
 canonical on first view or from `openpne:image-cache warm`, by the same processor.
 
-Only the admin monitoring route (`/admin/file/{name}/raw`) and a non-raster attachment (a file a
+Only the admin monitoring route (`/admin/file/{id}/raw`) and a non-raster attachment (a file a
 member posted, [attachments](attachments.md), or an OpenPNE 3 upload) stream the stored bytes; the
 attachment is always `application/octet-stream` with `nosniff`, whatever its name or type says, so a
 stored HTML or SVG is downloaded, never interpreted as a same-origin document.

@@ -28,6 +28,7 @@ use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamProps;
@@ -123,6 +124,7 @@ class NotificationFeedSerializer
             'group_admin_transfer_requested', 'group_join_requested' => $data['requester_id'] ?? null,
             'group_sub_admin_appointed' => $data['appointer_id'] ?? null,
             'diary_posted', 'group_talk_mention', 'group_talk_new_message', 'group_topic_posted', 'group_event_posted', 'timeline_mentioned', 'timeline_posted' => $data['author_id'] ?? null,
+            EventArrangementsChangedNotification::KIND => $data['editor_id'] ?? null,
             // About the reader's own accounts, so the row wears the reader's own face.
             OwnerDisclosure::NOTIFICATION => (int) $row->notifiable_id,
             default => null,
