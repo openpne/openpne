@@ -94,6 +94,22 @@ characters) and as much of the error messages, leaving out a value that does not
 error bag whose name is over 100 bytes. A signed-in member's input is kept whole, since a long diary
 entry has to come back.
 
+## A 404 for a new visitor
+
+A scanner asks for one missing URL after another and keeps no cookie, so each request would insert a
+session row, and SQLite writes one at a time. `StartSession` saves nothing and sends neither the session
+cookie nor `XSRF-TOKEN` when the answer is a 404, the visitor is a guest who sent no session cookie, the
+session holds nothing but what every session starts with, and the page carries no form that needs the token. Anyone who
+already has the cookie is served as on any other page.
+
+The Classic error page can carry a form in its side banner. The language selector is there by default, so
+the switch does not need the session:
+[`PreventRequestForgery`](../../app/Http/Middleware/PreventRequestForgery.php) also accepts it from a page
+of the site's own host, by the `Origin` header, which browsers send over plain HTTP too, unlike
+`Sec-Fetch-Site`. The switch then starts the session that holds the language. Any other form with a token,
+a package's for example, has the session saved as usual. A script that posts the token of
+`<meta name="csrf-token">` from such a page is not seen by this check.
+
 ## Revocation
 
 Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
