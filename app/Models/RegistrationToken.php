@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property string $token
  * @property RegistrationTokenSource $source
  * @property int|null $inviter_id
+ * @property int|null $invite_link_id
  * @property Carbon|null $created_at
  */
 class RegistrationToken extends Model
@@ -25,7 +26,7 @@ class RegistrationToken extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['email', 'token', 'source', 'inviter_id', 'created_at'];
+    protected $fillable = ['email', 'token', 'source', 'inviter_id', 'invite_link_id', 'created_at'];
 
     protected function casts(): array
     {
@@ -35,7 +36,7 @@ class RegistrationToken extends Model
         ];
     }
 
-    /** The member who issued a member invite, or null for self/admin issuance (or a deleted inviter). */
+    /** The member who issued a member invite or made the invite link, or null for self/admin issuance (or a deleted inviter). */
     public function inviter(): BelongsTo
     {
         return $this->belongsTo(Member::class, 'inviter_id');

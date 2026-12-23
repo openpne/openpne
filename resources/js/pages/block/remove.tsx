@@ -13,7 +13,7 @@ interface RemoveProps extends PageProps {
 
 export default function BlockRemove() {
     const t = useT();
-    const { target } = usePage<RemoveProps>().props;
+    const { target, enabledFeatures } = usePage<RemoveProps>().props;
     const [submitting, setSubmitting] = useState(false);
 
     function submit() {
@@ -34,6 +34,11 @@ export default function BlockRemove() {
 
             <Panel bodyClassName="space-y-4">
                 <p className="text-foreground">{t("Unblock :name?", { name: target.name })}</p>
+                {!enabledFeatures.block && (
+                    <p className="text-sm text-muted-foreground">
+                        {t("You cannot block anyone on this site right now, so a block you lift cannot be put back.")}
+                    </p>
+                )}
 
                 <div className="flex items-center gap-3">
                     <Button type="button" onClick={submit} loading={submitting}>

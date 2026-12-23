@@ -15,8 +15,7 @@ trait HiddenWhenModernOnly
 {
     public static function canAccess(): bool
     {
-        // Compose with the base authorization rather than replace it, so a future policy / role gate on
-        // the screen still applies — this trait only ADDS the modern_only restriction.
+        // The base authorization still applies: this trait only adds the modern_only restriction.
         return parent::canAccess() && SurfaceResolver::classicAvailable();
     }
 }

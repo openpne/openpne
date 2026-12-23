@@ -476,6 +476,36 @@ token also passes through [the queue](#mailed-links-in-the-queue). Which source 
   the account over unless a second factor guards it. Changing the address (`RequestEmailChange`)
   repairs it unless someone reading the wrong mailbox cancels first: the change waits for the new
   address to confirm, and until then a link mailed to the current one cancels it.
+- **Who invited a member** is `members.inviter_id`, written for a member's mailed invitation and an
+  invite link, and shown to administrators only. It is no foreign key, so it outlives the inviter.
+
+### Invite links
+
+A member may make a link (`/invite/{token}`, `invite_links`) and pass it on themselves, to a group
+chat for instance. It is not a registration link: it opens the same address form as open
+registration, behind the same bot filter, CAPTCHA and `register-email` limiter, and the registration
+link still goes by mail to the address given.
+
+- **While a link works, the site is open to whoever holds it.** The member chooses how long it lasts
+  and how many may register through it. It lasts a week and has no limit on people unless they choose
+  otherwise: a link is mostly for a group that already exists, and the expiry, the stop button and
+  the administrators' list bound one that leaks.
+- **No friendship follows**, unlike a mailed invitation. The member picked an address there; a link
+  can be passed on to anyone, who would then read the member's friends-only posts.
+- **The member who made it is named neither on the page nor in the mail**, since a stranger may have
+  found it.
+- **The token is stored as it is**, so that the member can copy the link again. What it gives away is
+  the address form, and only while `registration_mode` lets members invite.
+- **A personal invitation is kept.** Whoever holds a link can enter any address on it. If a member, an
+  administrator or an operator has a live invitation out to that address, it is mailed again with a new
+  token and stays theirs, so it ends neither with the link nor with its limit.
+- **When it stops.** Stopping one deletes the row, and the registrations begun through it go along. A
+  link whose maker is banned or withdrawing admits nobody, mailed registrations included. Expiry only
+  closes the form: a registration link mailed before it keeps its own lifetime, so the row is pruned
+  that much later.
+- **People are counted at completion**, under the link's row lock, in the transaction that creates the
+  member. Asking for a mail uses nothing up, so more people than the limit may be mailed, and the
+  later ones are told the link is no longer valid.
 
 ## Password reset links
 

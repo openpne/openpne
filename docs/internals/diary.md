@@ -1,11 +1,31 @@
 # Diaries
 
-A diary is a member's titled entry with a numbered comment thread, ported from OpenPNE 3's
+A diary is a member's entry with a numbered comment thread, ported from OpenPNE 3's
 `opDiaryPlugin`. Who may read one is the reference case for
 [feature-modules.md](feature-modules.md#authorization-and-visibility): the query scope
 ([`DiaryVisibilityScope`](../../app/Features/Diary/DiaryVisibilityScope.php)) and its row-level twin
 ([`DiaryAccess`](../../app/Features/Diary/DiaryAccess.php)) answer the same rule, and the web-public
 switch is read by both rather than by the controller.
+
+## A title is optional
+
+OpenPNE 3 required one. Here `diaries.title` holds `''` for an entry without one, and
+[`DiaryTitle`](../../app/Features/Diary/DiaryTitle.php) answers what each surface asks: `own()` is the
+author's title or `''`, `label()` is what names the entry anywhere it has to be named (rows, links,
+page titles, confirmations, mail subjects, link cards), falling back to the opening of the body, and
+`excerpt()` is the lead-in beside a label, `''` when the label already is that opening. Print the
+column itself only after `own()` said there is one.
+
+Two places do not take the label:
+
+- The entry's own page draws no heading for an entry without a title, since the body starts right
+  there; Modern keeps its `h1` for screen readers.
+- The automatic timeline post says "Untitled". Its line is stored, so a quoted opening would outlive
+  the diary being narrowed or deleted, while the link card under it is read live through the diary's
+  own gate.
+
+The MCP tools hand the title out as `own()`, next to the excerpt or the body; only the comment feed,
+which carries neither, takes the label.
 
 ## Comment numbering
 

@@ -134,7 +134,7 @@ enum MailTemplate: string
                 caption: '%Diary% Comment',
                 variables: [
                     'member_name' => ['help' => 'The commenter’s name.', 'sample' => 'Example'],
-                    'diary_title' => ['help' => 'The %diary% title.', 'sample' => 'Example title'],
+                    'diary_title' => ['help' => 'The %diary% title, or the opening of its text when it has none.', 'sample' => 'Example title'],
                     'body' => ['help' => 'The comment body.', 'sample' => 'Example body'],
                     'url' => ['help' => 'The %diary% URL.', 'sample' => 'https://example.test'],
                 ],
@@ -147,7 +147,8 @@ enum MailTemplate: string
                 caption: 'New %Diary%',
                 variables: [
                     'member_name' => ['help' => 'The author’s name.', 'sample' => 'Example'],
-                    'diary_title' => ['help' => 'The %diary% title.', 'sample' => 'Example title'],
+                    'diary_title' => ['help' => 'The %diary% title, or the opening of its text when it has none.', 'sample' => 'Example title'],
+                    'diary_has_title' => ['help' => 'Whether the %diary% was given a title.', 'sample' => true],
                     'body' => ['help' => 'The posted content.', 'sample' => 'Example body'],
                     'url' => ['help' => 'The %diary% URL.', 'sample' => 'https://example.test'],
                 ],

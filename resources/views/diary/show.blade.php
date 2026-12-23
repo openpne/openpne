@@ -1,6 +1,6 @@
 @extends('layouts.classic')
 
-@section('title', $diary->title)
+@section('title', \App\Features\Diary\DiaryTitle::label($diary))
 
 @section('sidemenu')
     <x-diary.sidemenu :member="$diary->member" :year="$diary->created_at->year" :month="$diary->created_at->month" />
@@ -31,9 +31,11 @@
         <dl>
             <dt>@foreach (\App\Support\LocalizedDate::dateTimeLines($diary->created_at) as $line){{ $line }}@if (! $loop->last)<br />@endif@endforeach</dt>
             <dd>
-                <div class="title">
-                    <p class="heading">{{ $diary->title }}</p>
-                </div>
+                @if (\App\Features\Diary\DiaryTitle::own($diary) !== '')
+                    <div class="title">
+                        <p class="heading">{{ $diary->title }}</p>
+                    </div>
+                @endif
                 <div class="body">
                     @include('group-topic._images', ['images' => $diary->images])
                     @include('group-topic._files', ['images' => $diary->images])

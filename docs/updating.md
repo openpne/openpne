@@ -93,7 +93,14 @@ Run them in the app root, as the user the site runs as.
 
    An earlier copy at that path is replaced only once the new one is whole, and `copy.sqlite.lock`
    is left beside it for the next run. The command refuses a path that would write over the
-   database or a file beside it.
+   database or a file beside it. For MySQL, with the user and the database of `.env`
+   (`mariadb-dump` for MariaDB):
+
+   ```bash
+   (umask 077 && mysqldump --single-transaction --no-tablespaces -h 127.0.0.1 -u openpne -p openpne > /path/to/copy.sql)
+   ```
+
+   If it prints an error, stop there: without a whole copy there is no way back.
 
 3. **Remove the caches the running release built**, while its code is still the one checked out:
 
@@ -140,7 +147,8 @@ Run them in the app root, as the user the site runs as.
    ```
 
 8. **Make the running processes load the new code.** Reload PHP-FPM (or whatever serves PHP) so
-   OPcache drops the old files, then:
+   OPcache drops the old files: `sudo systemctl reload php8.5-fpm`, or `reload apache2` with
+   `mod_php`. Then:
 
    ```bash
    php artisan queue:restart
@@ -163,13 +171,18 @@ Leave the site down and go back to the release you came from:
 
 1. Put back `.env` if you changed it.
 2. Check out that release and run step 6 for it.
-3. Restore the database **into an emptied one** — drop it and create it again first, or drop
-   every table in it. A dump
-   replaces only the tables it contains, and a migration that ran before the failure may have
-   created one it does not; left behind, that table stops the next attempt at `migrate`. (For
-   SQLite, stop the queue worker first, so that nothing holds the database open; then put the
+3. Restore the database **into an emptied one**. A dump replaces only the tables it contains, and a
+   migration that ran before the failure may have created one it does not; left behind, that table
+   stops the next attempt at `migrate`. For MySQL (`mariadb` and `utf8mb4_nopad_bin` for MariaDB):
+
+   ```bash
+   mysql -h 127.0.0.1 -u openpne -p -e 'DROP DATABASE openpne; CREATE DATABASE openpne CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin'
+   mysql -h 127.0.0.1 -u openpne -p openpne < /path/to/copy.sql
+   ```
+
+   For SQLite, stop the queue worker first, so that nothing holds the database open; then put the
    copied file back in place of the database file and remove the `-wal` and `-shm` files beside
-   it, which belong to the file it replaces.)
+   it, which belong to the file it replaces.
 4. Do step 8, start the queue worker again if you stopped it, then `php artisan up`.
 
 ## From a release archive
@@ -194,14 +207,15 @@ itself, so that the new tree is its own.
 
 - **Before you start**: there is no `main` to have followed, so that check does not apply.
 - **Step 1**, and then **stop the queue worker** rather than wait for it: stop it in whatever
-  supervises it, or take its line out of cron. A worker left running keeps the old directory's
-  code, and the old directory's database file if the database is SQLite inside it. With
-  `QUEUE_CONNECTION=deferred` there is no worker.
+  supervises it (`sudo systemctl stop openpne-worker`), or take its line out of cron. A worker left
+  running keeps the old directory's code, and the old directory's database file if the database is
+  SQLite inside it. With `QUEUE_CONNECTION=deferred` there is no worker.
 - **Steps 2 and 3** as written.
 - **In place of steps 4 to 6**:
 
-  1. Unpack the release beside the site, not over it: a file the new release no longer has would
-     stay behind and still be loaded.
+  1. Download the release as [installing.md](installing.md#either-from-the-releases-archive) does,
+     and unpack it beside the site, not over it: a file the new release no longer has would stay
+     behind and still be loaded.
 
      ```bash
      tar -xzf /srv/openpne/openpne-NEW.tar.gz -C /srv/openpne   # makes /srv/openpne/openpne-NEW
@@ -234,7 +248,7 @@ itself, so that the new tree is its own.
 
      - **A file of the release that you edited** (`public/.htaccess`, `public/robots.txt`) takes
        your edit, not your file, or the new release's own changes to it are lost. With the
-       archive of the release the site runs:
+       archive of the release the site runs, and `patch` (`sudo apt install patch`):
 
        ```bash
        tar -xzf /srv/openpne/openpne-OLD.tar.gz -C /tmp
@@ -264,7 +278,7 @@ itself, so that the new tree is its own.
 
 - **Step 7** as written.
 - **Step 8**: reload PHP-FPM, run `php artisan optimize` if your deployment does, and **start the
-  worker** you stopped.
+  worker** you stopped (`sudo systemctl start openpne-worker`).
 - **Step 9** as written.
 
 **If a step fails**, leave the site down and go back to the directory you came from:

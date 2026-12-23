@@ -28,6 +28,7 @@ const allOn: Record<FeatureKey, boolean> = {
     friend: true,
     mcp: true,
     reactions: true,
+    block: true,
     uploadFile: true,
 };
 
@@ -320,7 +321,7 @@ test("the viewer's own hub has no scope", () => {
  */
 const FORM_SCREENS: Record<string, Record<string, unknown>> = {
     'diary/new': {},
-    'diary/edit': { diary: { id: 3, title: 'Draft' } },
+    'diary/edit': { diary: { id: 3, label: 'Draft' } },
     'timeline/new': {},
     'community/edit': { group: cyclists },
     'group/topic/edit': { group: cyclists, topic: null },
@@ -351,7 +352,7 @@ const FORM_SCREENS: Record<string, Record<string, unknown>> = {
  */
 const COMPOSE_SCREENS: Record<string, Record<string, unknown>> = {
     'diary/new': {},
-    'diary/edit': { diary: { id: 3, title: 'Draft' } },
+    'diary/edit': { diary: { id: 3, label: 'Draft' } },
     'timeline/new': {},
     'group/topic/edit': { group: cyclists, topic: null },
     'group/event/edit': { group: cyclists, event: null },
@@ -481,6 +482,7 @@ test('the Messages hub starts a message the way every other hub starts its own t
  */
 const GROUP_PLACES: { component: string; props: Record<string, unknown>; section: string }[] = [
     { component: 'group/talk/index', props: { group: cyclists }, section: 'talk' },
+    { component: 'group/talk/search', props: { group: cyclists }, section: 'talk' },
     { component: 'group/topic/index', props: { group: cyclists, canPost: false }, section: 'topic' },
     { component: 'group/topic/show', props: { group: cyclists }, section: 'topic' },
     { component: 'group/event/index', props: { group: cyclists, canPost: false }, section: 'event' },

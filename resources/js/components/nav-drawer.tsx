@@ -21,7 +21,7 @@ export const BAR_CONTROL =
  * is what carries the pattern to readers who have not learned the three lines.
  */
 const BAR_CONTROL_LABELED =
-    'ml-auto -mr-1 inline-flex size-12 shrink-0 flex-col items-center justify-center gap-0.5 rounded-full text-muted-foreground transition hover:bg-accent';
+    '-mr-1 inline-flex size-12 shrink-0 flex-col items-center justify-center gap-0.5 rounded-full text-muted-foreground transition hover:bg-accent';
 
 /**
  * The phone's nav sheet: brand (home), the nav, and the account rows the bars carry no menu for.

@@ -155,15 +155,16 @@ return [
         Features::resetPasswords(),
         // Member TOTP two-factor authentication (opt-in). `confirm` keeps an unconfirmed secret
         // inert at login — a member can never lock themselves out by starting set-up and walking
-        // away. `window` 1 (≈±30s) matches the admin panel's codeWindow(1) posture. Management
-        // endpoints live under /member/config (docs/internals/security.md), not Fortify's /user/*.
+        // away. `window` 1 also accepts the code before and after the current one (about 30 seconds
+        // of clock drift). Management endpoints live under /member/config
+        // (docs/internals/security.md), not Fortify's /user/*.
         Features::twoFactorAuthentication([
             'confirm' => true,
             'window' => 1,
         ]),
-        // update password, profile update and email verification stay off: re-enable the matching
-        // Features::*() when a later PR actually needs one. Passkeys are on without the flag: it only
-        // gates Fortify's own route block, which Fortify::ignoreRoutes() drops; routes/web.php has ours.
+        // Password update, profile update and email verification stay off: the app has its own
+        // screens for them. Passkeys are on without the flag: it only gates Fortify's own route
+        // block, which Fortify::ignoreRoutes() drops; routes/web.php has ours.
     ],
 
 ];

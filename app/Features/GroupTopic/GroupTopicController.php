@@ -2,7 +2,6 @@
 
 namespace App\Features\GroupTopic;
 
-use App\Compat\RouteParityRegistry;
 use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupTopic\Actions\CreateTopic;
@@ -244,13 +243,6 @@ class GroupTopicController extends Controller
             $this->markLocalNavGroup($group);
         }
 
-        return view($view, $data)->with('pageId', RouteParityRegistry::bodyId($this->routeName()));
-    }
-
-    private function routeName(): string
-    {
-        $route = request()->route();
-
-        return $route !== null ? (string) $route->getName() : '';
+        return $this->classicPage($view, $data);
     }
 }

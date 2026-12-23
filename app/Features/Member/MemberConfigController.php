@@ -70,7 +70,7 @@ class MemberConfigController extends Controller
     {
         // OpenPNE 3's access-block URL (docs/internals/classic-compatibility.md, "URLs are canonical,
         // not Classic-only").
-        if ($request->query('category') === 'accessBlock') {
+        if ($request->query('category') === MemberConfigCategory::AccessBlock->value) {
             return redirect()->route('block.list');
         }
 

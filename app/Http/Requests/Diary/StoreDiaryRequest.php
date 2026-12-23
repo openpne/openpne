@@ -31,7 +31,8 @@ class StoreDiaryRequest extends FormRequest
     protected function textRules(): array
     {
         return [
-            'title' => ['required', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
+            // Optional, yet the field must arrive: a request without it would clear the title of an edited entry.
+            'title' => ['present', 'nullable', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
             'body' => ['required', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
             'visibility' => ['required', DiaryVisibility::rule($this->currentVisibility())],
             // op3 is never author-able: it exists only on bodies migrated from OpenPNE 3.
@@ -50,7 +51,7 @@ class StoreDiaryRequest extends FormRequest
         $validated = $this->validated();
 
         return new DiaryFormData(
-            title: $validated['title'],
+            title: $validated['title'] ?? '',
             body: $validated['body'],
             visibility: Visibility::from($validated['visibility']),
             format: isset($validated['format']) ? BodyFormat::from($validated['format']) : null,

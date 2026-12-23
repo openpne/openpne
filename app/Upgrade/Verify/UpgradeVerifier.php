@@ -74,6 +74,9 @@ final class UpgradeVerifier
 
         $record = fn (string $name, bool $pass, string $detail) => $this->record($report, $out, $name, $pass, $detail);
         (new AudienceCheck($this->compiler))->verify($steps, $options, $absent, $record);
+        (new RowMatchCheck($this->compiler))->verify($steps, $options, $absent, $record);
+        (new FriendPairCheck)->verify($this->targetTables(), $record);
+        (new RegistrationModeCheck)->verify($options, $this->targetTables(), $runner->sourceTables(), $record);
 
         // file_bin is no step's target, so its check is gated on this run migrating files.
         if (in_array('files', $this->targetTables(), true)) {

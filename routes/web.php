@@ -26,6 +26,7 @@ use App\Features\GroupEvent\GroupEventController;
 use App\Features\GroupEvent\GroupEventReactionController;
 use App\Features\GroupTalk\GroupTalkController;
 use App\Features\GroupTalk\GroupTalkReactionController;
+use App\Features\GroupTalk\GroupTalkSearchController;
 use App\Features\GroupTopic\GroupBoardSearchController;
 use App\Features\GroupTopic\GroupTopicCommentController;
 use App\Features\GroupTopic\GroupTopicController;
@@ -257,6 +258,14 @@ Route::middleware(['guest', NoReferrer::class, EnsureOpenRegistration::class])->
     Route::post('/register', 'request')->middleware('throttle:register-email')->name('register.request');
     Route::get('/register/sent', 'sent')->name('register.sent');
 });
+// What a member's invite link opens. show is outside the guest gate so that a member trying their own link is told what it is for.
+Route::middleware([NoReferrer::class, EnsureMemberInviteAllowed::class])->controller(RegistrationController::class)->group(function () {
+    Route::get('/invite/sent', 'sent')->middleware('guest')->name('invite_link.sent');
+    Route::get('/invite/{token}', 'inviteForm')->where('token', '[A-Za-z0-9]{24}')
+        ->middleware([NoStore::class.':recorded', 'throttle:invite-link'])->name('invite_link.show');
+    Route::post('/invite/{token}', 'inviteRequest')->where('token', '[A-Za-z0-9]{24}')
+        ->middleware(['guest', 'throttle:register-email'])->name('invite_link.request');
+});
 // Outside both the guest and the open-registration gates: a member on the invite screen sends it too.
 Route::post('/register/capacity-request', [RegistrationController::class, 'capacityRequest'])
     ->middleware([NoReferrer::class, 'throttle:capacity-request'])->name('register.capacity-request');
@@ -398,6 +407,8 @@ Route::middleware(['auth.session', EnsureFeatureEnabled::class.':diary', EnsureW
 Route::middleware(['auth', 'auth.session', EnsureMemberInviteAllowed::class])->controller(InviteController::class)->group(function () {
     Route::get('/invite', 'show')->name('member.invite');
     Route::post('/invite', 'submit')->middleware('throttle:member-invite')->name('member.invite.submit');
+    Route::post('/invite/links', 'createLink')->middleware('throttle:invite-link-create')->name('member.invite_link.store');
+    Route::post('/invite/links/{inviteLink}/delete', 'stopLink')->whereNumber('inviteLink')->name('member.invite_link.destroy');
 });
 
 // Outside `auth`, so a guest is counted before the controller sends them to log in
@@ -530,8 +541,11 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     Route::prefix('block')->controller(BlockController::class)->group(function () {
         Route::get('/list', 'list')->name('block.list');
-        Route::get('/add', 'showAdd')->name('block.add.show');
-        Route::post('/add', 'submitAdd')->name('block.add');
+        // The list and the lifting stay open while the unit is off (docs/internals/feature-toggles.md, "What a disabled unit does not change").
+        Route::middleware(EnsureFeatureEnabled::class.':block')->group(function () {
+            Route::get('/add', 'showAdd')->name('block.add.show');
+            Route::post('/add', 'submitAdd')->name('block.add');
+        });
         Route::get('/remove/{member}', 'showRemove')->name('block.remove.show');
         Route::post('/remove/{member}', 'submitRemove')->name('block.remove.submit');
     });
@@ -1001,6 +1015,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/groups/{group}/talk/messages', 'messages')->whereNumber('group')->name('group.talk.messages');
         Route::get('/groups/{group}/talk/mention-candidates', 'mentionCandidates')->whereNumber('group')
             ->middleware('throttle:mention-search')->name('group.talk.mention_candidates');
+        Route::get('/groups/{group}/talk/search', GroupTalkSearchController::class)->whereNumber('group')
+            ->middleware('throttle:search')->name('group.talk.search');
         Route::post('/groups/{group}/talk', 'store')->whereNumber('group')
             ->middleware('throttle:posting')->name('group.talk.store');
         // Neither is throttled as posting: one is a reading side effect and the other a preference.

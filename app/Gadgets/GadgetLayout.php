@@ -38,11 +38,6 @@ final class GadgetLayout
         return array_keys(self::CONTEXTS);
     }
 
-    public static function isContext(string $context): bool
-    {
-        return isset(self::CONTEXTS[$context]);
-    }
-
     public static function isSelectable(string $context): bool
     {
         return self::CONTEXTS[$context]['selectable'] ?? false;
