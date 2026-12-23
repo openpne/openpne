@@ -40,9 +40,9 @@ class AnnounceThatAiAccountOwnersAreShownTest extends TestCase
         $this->assertSame(2, DB::table('notifications')->count());
 
         $this->migration()->down();
-
-        $this->assertNull(OwnerDisclosure::pendingFrom());
-        $this->assertSame(0, DB::table('notifications')->count());
+        $this->assertSame('2027-01-08 00:00:00', OwnerDisclosure::pendingFrom()?->toDateTimeString());
+        $this->migration()->up();
+        $this->assertSame(2, DB::table('notifications')->count());
     }
 
     public function test_a_site_without_ai_accounts_shows_owners_at_once(): void

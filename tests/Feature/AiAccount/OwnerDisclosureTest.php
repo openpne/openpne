@@ -16,6 +16,7 @@ use App\Services\GadgetService;
 use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use Database\Seeders\GadgetSeeder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -139,6 +140,23 @@ class OwnerDisclosureTest extends TestCase
 
         $this->assertModernOwner(null, $this->viewer);
         $this->assertModernOwner(null, null);
+    }
+
+    public function test_nobody_is_named_by_a_page_the_migration_finishes_under(): void
+    {
+        DB::table('migrations')->where('migration', OwnerDisclosure::MIGRATION)->delete();
+        $finished = false;
+        DB::listen(function (QueryExecuted $query) use (&$finished): void {
+            if (! $finished && array_intersect([OwnerDisclosure::MIGRATION, OwnerDisclosure::SHOWN_FROM_KEY], $query->bindings) !== []) {
+                $finished = true;
+                $this->waitUntil(now()->addDays(15)->utc()->toIso8601ZuluString());
+                DB::table('migrations')->insert(['migration' => OwnerDisclosure::MIGRATION, 'batch' => 2]);
+            }
+        });
+
+        $this->assertNull(OwnerDisclosure::ownerFor($this->viewer, $this->aiAccount));
+        $this->assertTrue($finished);
+        $this->assertNull(OwnerDisclosure::ownerFor($this->viewer, $this->aiAccount));
     }
 
     public function test_an_owner_whose_row_goes_while_the_page_is_read_is_left_out(): void

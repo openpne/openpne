@@ -47,9 +47,6 @@ return new class extends Migration
         });
     }
 
-    public function down(): void
-    {
-        DB::table('notifications')->where('type', self::TYPE)->delete();
-        DB::table('sns_settings')->where('key', self::KEY)->delete();
-    }
+    // The day stays: gone while the migration is still recorded, it would read as a site that shows owners at once.
+    public function down(): void {}
 };

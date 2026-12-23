@@ -51,11 +51,15 @@ final class OwnerDisclosure
 
     private static function started(): bool
     {
+        // Asked before the day is read: the migration commits the day first and is recorded after, so in
+        // the other order one that finishes in between reads as a site that had no AI accounts.
+        if (DB::table('migrations')->where('migration', self::MIGRATION)->doesntExist()) {
+            return false;
+        }
+
         $from = self::shownFrom();
 
-        return $from === null
-            ? DB::table('migrations')->where('migration', self::MIGRATION)->exists()
-            : ! $from->isFuture();
+        return $from === null || ! $from->isFuture();
     }
 
     private static function shownFrom(): ?CarbonImmutable
