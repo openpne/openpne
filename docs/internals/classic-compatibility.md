@@ -101,7 +101,7 @@ reproduces the base OpenPNE 3 `pc_frontend` layout DOM. The OpenPNE 3 default sk
 script and stylesheet the Classic screens load from `public/`, its URL carries a version
 ([runtime.md](runtime.md#static-asset-delivery)). Admin custom CSS is linked after it as its own
 `text/css` document ([`/cache/css/customizing.css`](../../app/Http/Controllers/CustomizingCssController.php),
-OpenPNE 3 parity) rather than inlined, so `@charset` / `@import` / relative `url(...)` keep
+OpenPNE 3 parity, with a version in its URL too) rather than inlined, so `@charset` / `@import` / relative `url(...)` keep
 stylesheet semantics. `@vite` is not used for Classic.
 
 The plugin stylesheets the skin leaves to each feature are vendored verbatim too, under the same

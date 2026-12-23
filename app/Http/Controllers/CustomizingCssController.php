@@ -25,7 +25,7 @@ class CustomizingCssController extends Controller
             'Content-Type' => 'text/css; charset=UTF-8',
             'Cache-Control' => 'public, max-age=300',
         ]);
-        $response->setEtag(hash('xxh128', $css));
+        $response->setEtag(OperatorCss::version($css));
 
         // Drop the body to a 304 when the operator-edited bytes are unchanged.
         $response->isNotModified($request);

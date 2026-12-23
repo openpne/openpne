@@ -140,8 +140,8 @@ if (! function_exists('layout_hook')) {
 if (! function_exists('classic_custom_css_url')) {
     /**
      * The custom-CSS stylesheet URL to <link> in the Classic head, or null when no custom CSS is set.
-     * The presence check is cheap (it does not pull the CSS blob into the shared settings cache); the
-     * bytes are served by App\Http\Controllers\CustomizingCssController.
+     * `v` changes with the bytes App\Http\Controllers\CustomizingCssController serves, so an edit is a URL no
+     * cache has seen; the endpoint ignores it.
      */
     function classic_custom_css_url(): ?string
     {
@@ -149,7 +149,9 @@ if (! function_exists('classic_custom_css_url')) {
             return null;
         }
 
-        return app(SnsSettingService::class)->hasCustomCss() ? route('design.customizing_css') : null;
+        $version = app(SnsSettingService::class)->customCssVersion();
+
+        return $version === null ? null : route('design.customizing_css', ['v' => $version]);
     }
 }
 
