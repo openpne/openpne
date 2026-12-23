@@ -253,6 +253,12 @@ class FortifyServiceProvider extends ServiceProvider
             ];
         });
 
+        // One link serves a whole group, so a member who needs more than this in an hour is not inviting.
+        RateLimiter::for('invite-link-create', fn (Request $request) => Limit::perHour(20)->by('invite-link-create|'.($request->user()?->getKey() ?? $request->ip())));
+
+        // Wide enough for a room of people opening one link from the same address; the token is the real gate.
+        RateLimiter::for('invite-link', fn (Request $request) => Limit::perMinute(60)->by('invite-link|'.$request->ip()));
+
         // Email-change request, keyed by the authenticated member: bounds repeated change requests and
         // the enumeration surface of the new-address uniqueness check.
         RateLimiter::for('email-change', function (Request $request) {

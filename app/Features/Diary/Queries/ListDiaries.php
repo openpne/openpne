@@ -12,8 +12,7 @@ class ListDiaries
 {
     /**
      * A member's diary archive under the viewer's clearance, narrowed by a calendar period and a
-     * keyword independently. `$period` and `$keyword` follow `$perPage` so the original positional
-     * signature stays compatible.
+     * keyword independently.
      *
      * @return LengthAwarePaginator<int, Diary>
      */

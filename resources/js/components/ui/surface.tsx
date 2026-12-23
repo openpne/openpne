@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
  * Renders an <h2>, the page's <h1> staying outside it, so a card-less page keeps one document
  * heading.
  */
-export function SectionHeader({ title, right, className }: { title: ReactNode; right?: ReactNode; className?: string }) {
+function SectionHeader({ title, right, className }: { title: ReactNode; right?: ReactNode; className?: string }) {
     return (
         <div className={cn('flex items-center gap-2 border-b border-border px-4 py-3 sm:px-5', className)}>
             <Heading as="h2" variant="minor" className="min-w-0 flex-1 truncate">
@@ -80,8 +80,4 @@ export function ListRow({ rowLink, chevron, children, className }: ListRowProps)
     // `relative` makes the row the containing block the stretched link resolves against; no
     // positioned element may sit between them, or the link stretches over that one instead.
     return <li className={rowLink ? cn(base, feedback, 'relative') : base}>{inner}</li>;
-}
-
-export function Separator({ className }: { className?: string }) {
-    return <div role="separator" className={cn('h-px w-full bg-border', className)} />;
 }

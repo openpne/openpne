@@ -27,4 +27,12 @@ trait RespondsWithSurface
 
         return $response;
     }
+
+    /** A page only Classic has, or one drawn outside {@see respondWith()}, under the current route's body id. */
+    private function classicPage(string $view, array $data = []): View
+    {
+        $route = request()->route();
+
+        return view($view, $data)->with('pageId', RouteParityRegistry::bodyId($route !== null ? (string) $route->getName() : ''));
+    }
 }

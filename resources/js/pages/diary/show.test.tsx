@@ -32,6 +32,7 @@ afterEach(() => {
 const diary: DiaryDetail = {
     id: 5,
     title: 'An entry',
+    label: 'An entry',
     excerpt: 'words',
     body: 'words',
     format: 'plain',
@@ -63,11 +64,11 @@ const comment: DiaryComment = {
 
 const thread: DiaryThread = { comments: [comment], total: 1, size: 20, page: 1, lastPage: 1, ascending: true, hasOlder: false, hasNewer: false, olderPage: null, newerPage: null };
 
-function renderShow(user: { id: number } | null) {
+function renderShow(user: { id: number } | null, entry: DiaryDetail = diary) {
     inertia.page = {
         component: 'diary/show',
         url: '/diary/5',
-        props: { diary, thread, older: null, newer: null, auth: { user }, rowActionsHint: user === null ? null : 'shown', reactionVocabulary: ['\u{1F44D}'], renderGeneration: 'g1', locale: 'en', timezone: 'Asia/Tokyo', imageUpload: { accept: 'image/png', shrink: null } },
+        props: { diary: entry, thread, older: null, newer: null, auth: { user }, rowActionsHint: user === null ? null : 'shown', reactionVocabulary: ['\u{1F44D}'], renderGeneration: 'g1', locale: 'en', timezone: 'Asia/Tokyo', imageUpload: { accept: 'image/png', shrink: null } },
     };
 
     return renderWithProviders(<DiaryShow />);
@@ -176,4 +177,10 @@ test('the kebab\'s delete asks the page\'s own question', async () => {
     } finally {
         window.removeEventListener('modern:confirm-request', asked);
     }
+});
+
+test('an entry without a title keeps a heading for assistive tech alone', () => {
+    renderShow({ id: 9 }, { ...diary, title: '', label: 'words' });
+
+    expect(screen.getByRole('heading', { level: 1, name: 'words' }).className).toBe('sr-only');
 });

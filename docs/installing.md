@@ -112,10 +112,11 @@ Apache's user, `www-data`, so that user is the site user and owns the directory:
 ```bash
 sudo mkdir /srv/openpne
 sudo chown www-data:www-data /srv/openpne
+sudo -u www-data bash
 ```
 
-From here on, every command without `sudo` is run as that user: put `sudo -u www-data` before it
-(`cd` stays as it is). Where the guide names `openpne` as the site's user or its group, read
+From here on, the commands without `sudo` are run in that shell, as `www-data`, and the ones with
+`sudo` in your own. Where the guide names `openpne` as the site's user or its group, read
 `www-data`; the MySQL user of step 2 is another matter and keeps its name.
 
 ## 1. Put the release in place
@@ -124,12 +125,13 @@ From here on, every command without `sudo` is run as that user: put `sudo -u www
 
 ### Either: from the release's archive
 
-Download `openpne-<version>.tar.gz` (or `.zip`) and `SHA256SUMS` from the
-[release](https://github.com/openpne/openpne/releases) into `/srv/openpne`, check the download, and
-unpack it as the site user:
+As the site user, download the [release](https://github.com/openpne/openpne/releases), check it and
+unpack it (`4.0.0-alpha.N` stands for its version in every line; the `.zip` does as well):
 
 ```bash
 cd /srv/openpne
+curl -LO https://github.com/openpne/openpne/releases/download/v4.0.0-alpha.N/openpne-4.0.0-alpha.N.tar.gz
+curl -LO https://github.com/openpne/openpne/releases/download/v4.0.0-alpha.N/SHA256SUMS
 sha256sum --check --ignore-missing SHA256SUMS
 tar -xzf openpne-4.0.0-alpha.N.tar.gz     # or unzip; makes /srv/openpne/openpne-4.0.0-alpha.N
 mv openpne-4.0.0-alpha.N site
@@ -140,7 +142,8 @@ cd site
 
 Instead of the section above: skip this if you unpacked an archive. A release without an archive,
 or a site that will carry changes of its own, is the release's tag taken from git and built in
-place, which needs Composer 2 and Node.js 26 on the server:
+place, which needs Composer 2 and Node.js 26 on the server (Ubuntu packages Composer as `composer`,
+but an older Node.js):
 
 ```bash
 git clone --branch v4.0.0-alpha.N https://github.com/openpne/openpne.git /srv/openpne/site
@@ -311,6 +314,7 @@ over `post_max_size`. A request past `memory_limit` fails alone. Keep the web se
 server {
     # Yours: the name and the port the site answers on, and its certificate.
     listen 80;
+    listen [::]:80;
     server_name sns.example.com;
 
     # What the site needs: the release's public/ as the root, every other path handed to
@@ -442,8 +446,16 @@ every member has the proxy's address and the limits on sign-in attempts count ev
 
 ### Either: nothing in front
 
-TLS ends in the web server of step 4: add the certificate to its configuration. The setting stays
-empty, as `.env.example` has it:
+TLS ends in the web server of step 4: add the certificate to its configuration. Once the host name
+points at the server and port 80 is open to the internet, Certbot gets a certificate from Let's
+Encrypt, writes it into the site's configuration, redirects `http://` to `https://` and renews it:
+
+```bash
+sudo apt install certbot python3-certbot-nginx     # for Apache, python3-certbot-apache
+sudo certbot --nginx -d sns.example.com            # for Apache, --apache
+```
+
+The setting stays empty, as `.env.example` has it:
 
 ```ini
 TRUSTED_PROXIES=
@@ -665,6 +677,12 @@ the role, in the admin panel's member list or with `php artisan openpne:admin:gr
   `copy.sqlite.lock` beside it for the next run; without
   `DB_JOURNAL_MODE=WAL` from step 2, the site waits for it as soon as anything writes, and fails
   where that wait passes a minute. Copying the file alone can lose the latest rows.
+  For MySQL, with the password of step 2 (`mariadb-dump` for MariaDB):
+
+  ```bash
+  (umask 077 && mysqldump --single-transaction --no-tablespaces -h 127.0.0.1 -u openpne -p openpne > /path/to/copy.sql)
+  ```
+
   A copy holds everything the database does: keep it where only the site user reads it.
 - **Update** by [updating.md](updating.md).
 - **After editing `.env`**, restart the queue worker if you run one

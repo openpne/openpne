@@ -55,8 +55,8 @@ export default function DiaryNew({
                     }}
                     className="space-y-4"
                 >
-                    <Field label={t('Title')} htmlFor="diary_title" error={errors.title}>
-                        <Input id="diary_title" type="text" required value={data.title} onChange={(e) => setData('title', e.target.value)} />
+                    <Field label={t('Title (optional)')} htmlFor="diary_title" error={errors.title}>
+                        <Input id="diary_title" type="text" value={data.title} onChange={(e) => setData('title', e.target.value)} />
                     </Field>
 
                     <BodyField
