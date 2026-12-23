@@ -69,6 +69,29 @@ class MailTemplateTest extends TestCase
         );
     }
 
+    public function test_only_the_mails_a_member_can_turn_off_link_to_the_notification_settings(): void
+    {
+        $linking = array_values(array_filter(
+            MailTemplate::cases(),
+            static fn (MailTemplate $t): bool => $t->linksNotificationSettings(),
+        ));
+
+        $this->assertSame(
+            [MailTemplate::FriendRequested, MailTemplate::FriendAccepted, MailTemplate::DirectMessageReceived, MailTemplate::DiaryCommentReceived, MailTemplate::DiaryPostedNotified, MailTemplate::TimelineMentionNotified, MailTemplate::GroupTalkMentionNotified, MailTemplate::GroupTalkMessageNotified, MailTemplate::TimelinePostingNotified, MailTemplate::GroupPostingNotified, MailTemplate::GroupEventArrangementsChanged, MailTemplate::GroupEventParticipation],
+            $linking,
+        );
+
+        foreach (MailTemplate::cases() as $template) {
+            foreach (['ja', 'en'] as $locale) {
+                $this->assertSame(
+                    $template->linksNotificationSettings(),
+                    str_contains($template->defaultBody($locale), '{{ notification_settings_url }}'),
+                    "{$template->value}/{$locale}",
+                );
+            }
+        }
+    }
+
     public function test_signature_is_the_only_non_sendable_template(): void
     {
         $this->assertFalse(MailTemplate::Signature->isSendable());

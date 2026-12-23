@@ -146,7 +146,7 @@ class MailTemplateServiceTest extends TestCase
 
         $rendered = $this->service()->render(MailTemplate::FriendAccepted, 'en', ['member' => ['name' => 'Bob']]);
 
-        $this->assertStringEndsWith('Bob accepted your friend link request.', $rendered->body);
+        $this->assertStringEndsWith("Change or turn off these mails:\n", $rendered->body);
         $this->assertStringNotContainsString('ops@example.test', $rendered->body);
     }
 

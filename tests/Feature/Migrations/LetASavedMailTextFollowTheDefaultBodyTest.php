@@ -18,6 +18,9 @@ class LetASavedMailTextFollowTheDefaultBodyTest extends TestCase
     /** What 4.0.0-alpha.1 and alpha.2 shipped, before the space beside a variable was dropped. */
     private const OLDER_DEFAULT = "こんにちは！{{ op_config.sns_name }} からのお知らせです。\n\n{{ member.name }} さんがあなたの{{ op_term.friend }}リンクリクエストを承諾しました。";
 
+    /** What every release up to 4.0.0-alpha.4 shipped. */
+    private const SHIPPED = "Hello! This is information from {{ op_config.sns_name }}.\n\n{{ member.name }} accepted your {{ op_term.friend }} link request.";
+
     private function migration(): Migration
     {
         return require database_path('migrations/2026_12_24_000002_let_a_saved_mail_text_follow_the_default_body.php');
@@ -30,11 +33,10 @@ class LetASavedMailTextFollowTheDefaultBodyTest extends TestCase
 
         $accepted = $this->template('friend-accepted');
         $reset = $this->template('password-reset');
-        $default = MailTemplate::FriendAccepted->defaultBody('en');
-        $copy = $this->translation($accepted, 'en', $default);
+        $copy = $this->translation($accepted, 'en', self::SHIPPED);
         $older = $this->translation($accepted, 'ja', self::OLDER_DEFAULT);
         $edited = $this->translation($reset, 'en', MailTemplate::PasswordReset->defaultBody('en').' ');
-        $another = $this->translation($reset, 'ja', $default);
+        $another = $this->translation($reset, 'ja', self::SHIPPED);
 
         $this->migration()->up();
 
@@ -42,12 +44,12 @@ class LetASavedMailTextFollowTheDefaultBodyTest extends TestCase
         $this->assertNull($this->body($copy));
         $this->assertNull($this->body($older));
         $this->assertSame(MailTemplate::PasswordReset->defaultBody('en').' ', $this->body($edited));
-        $this->assertSame($default, $this->body($another));
+        $this->assertSame(self::SHIPPED, $this->body($another));
         $this->assertSame(4, DB::table('mail_template_translations')->where('subject', 'Mine')->count());
 
         $this->migration()->down();
 
-        $this->assertSame($default, $this->body($copy));
+        $this->assertSame(MailTemplate::FriendAccepted->defaultBody('en'), $this->body($copy));
     }
 
     public function test_a_row_with_no_subject_of_its_own_goes_when_its_body_is_a_shipped_one(): void
@@ -55,7 +57,7 @@ class LetASavedMailTextFollowTheDefaultBodyTest extends TestCase
         $this->migration()->down();
 
         $accepted = $this->template('friend-accepted');
-        $shipped = str_replace("\n", "\r\n", MailTemplate::FriendAccepted->defaultBody('en'));
+        $shipped = str_replace("\n", "\r\n", self::SHIPPED);
         $this->translation($accepted, 'en', $shipped, null);
         $this->translation($accepted, 'ja', self::OLDER_DEFAULT, '');
         $off = $this->translation($this->template('signature'), 'ja', '', null);

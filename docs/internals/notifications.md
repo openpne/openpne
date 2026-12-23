@@ -189,6 +189,13 @@ An **AI account** (a member with an owner, see [mcp.md](mcp.md)) receives no out
 drops `mail` and web push for it, whatever the catalog decided. The `database` row is kept — it is
 the account's own record of what happened to it, and what an MCP client reads.
 
+The mails a catalog kind gates, and no others, end with a link to the notification settings
+(`{{ notification_settings_url }}`, `MailTemplate::linksNotificationSettings()`): a link in a mail that
+cannot be turned off there, a group-join notice included, would send the member to a page without it. It
+is part of the default wording, so a body an administrator edited or OpenPNE 3 brought has it only once
+the variable is added there. Its URL is Classic's (`member.config` with `category=notification`), which
+sends a member on Modern to Modern's page.
+
 ## Broadcast fan-out
 
 A new-diary broadcast reaches its whole audience (visibility-scoped: everyone / the author's friends /

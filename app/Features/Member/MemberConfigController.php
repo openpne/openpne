@@ -81,6 +81,17 @@ class MemberConfigController extends Controller
             return redirect()->route('member.config', ['category' => MemberConfigCategory::Email->value]);
         }
 
+        // Notification mails link here for either surface. Modern's settings page has no categories, and a
+        // member who chose Classic arrives as an Inertia visit when the login page before it was Modern.
+        if ($request->query('category') === MemberConfigCategory::Notification->value) {
+            if (SurfaceResolver::canonicalSurface($request, 'member') === SurfaceResolver::MODERN) {
+                return redirect()->route('member.config.notifications.edit');
+            }
+            if ($request->hasHeader('X-Inertia')) {
+                return Inertia::location($request->fullUrl());
+            }
+        }
+
         $viewer = $this->viewer();
         $currentSurface = Surface::from(SurfaceResolver::desktopSurface($request, 'member'));
 
