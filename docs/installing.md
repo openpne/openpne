@@ -596,6 +596,9 @@ MAIL_FROM_NAME="${APP_NAME}"
 
 Mail leaves through the queue, so nothing is sent until the queue of step 6 is in place.
 
+Once the site has its administrator (step 9), *Settings → Mail template settings → Send a test mail*
+in the admin panel sends one to your own address, and says why when the mail server does not take it.
+
 ## 8. Push notifications (optional)
 
 A site without this step has no push notifications: members are offered no push settings, and

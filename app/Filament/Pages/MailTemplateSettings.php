@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Console\Commands\CheckCommand;
 use App\Features\AdminOperations\SettingsSnapshot;
 use App\Filament\Support\PanelActor;
 use App\Http\Middleware\SetLocale;
 use App\Mail\Template\MailTemplate;
 use App\Mail\Template\MailTemplateService;
 use App\Mail\Template\UnsupportedMailTemplateSyntaxException;
+use App\SiteCheck\Finding;
+use App\SiteCheck\MailTest;
+use App\SiteCheck\SettingsCheck;
+use App\SiteCheck\Verdict;
 use BackedEnum;
 use Closure;
 use Filament\Actions\Action;
@@ -63,6 +68,72 @@ class MailTemplateSettings extends Page implements HasTable
     public function getTitle(): string|Htmlable
     {
         return __('Mail template settings');
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('testMail')
+                ->label(__('Send a test mail'))
+                ->icon(Heroicon::OutlinedPaperAirplane)
+                ->color('gray')
+                ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedPaperAirplane)
+                ->modalDescription(fn (): string => __('It goes to your own address, :email.', ['email' => (string) PanelActor::current()->email]))
+                ->modalSubmitActionLabel(__('Send'))
+                ->visible(fn (): bool => (string) PanelActor::current()->email !== '')
+                ->rateLimit(5)
+                ->action(fn () => $this->sendTestMail()),
+        ];
+    }
+
+    private function sendTestMail(): void
+    {
+        $address = (string) PanelActor::current()->email;
+        $check = app(SettingsCheck::class);
+        $mailers = MailTest::mailers();
+
+        $failures = [];
+        foreach ($mailers as $mailer) {
+            $reason = app(MailTest::class)->send($mailer, $address);
+            if ($reason !== null) {
+                $failures[] = count($mailers) > 1 ? "{$mailer}: {$reason}" : $reason;
+            }
+        }
+
+        if ($mailers === [] || $failures !== []) {
+            $this->testMailResult(
+                Notification::make()->danger()->title(count($failures) < count($mailers) ? __('Part of the test mails could not be sent') : __('The test mail could not be sent')),
+                $mailers === [] ? [__('Mail is not set up on this site, so none is sent. Set the lines that start with MAIL_ in .env.')] : $failures,
+            );
+
+            return;
+        }
+
+        // The test itself skips the queue and may leave under an address nobody can answer: say so where the other mails would suffer.
+        $warnings = $this->unmet([$check->queue(), $check->administratorAddress()]);
+        $this->testMailResult(
+            Notification::make()->status($warnings === [] ? 'success' : 'warning')->title(__('The test mail was sent')),
+            [__('Check that it has arrived at :email. If it has not, look in the spam folder too.', ['email' => $address]), ...$warnings],
+        );
+    }
+
+    /**
+     * @param  list<Finding|null>  $findings
+     * @return list<string>
+     */
+    private function unmet(array $findings): array
+    {
+        return array_values(array_map(
+            fn (Finding $finding): string => CheckCommand::translate('check.'.$finding->message, $finding->replace, app()->getLocale()),
+            array_filter($findings, fn (?Finding $finding): bool => $finding !== null && $finding->verdict !== Verdict::Ok),
+        ));
+    }
+
+    /** @param  list<string>  $lines  as plain text: a mail server's reply is in there */
+    private function testMailResult(Notification $notification, array $lines): void
+    {
+        $notification->body(nl2br(e(implode("\n", $lines))))->persistent()->send();
     }
 
     public function table(Table $table): Table
