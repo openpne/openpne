@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Models\Navigation;
 use App\Support\Feature;
+use App\Support\NavigationHidden;
 use App\Support\NavigationUri;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route as RoutingRoute;
@@ -55,7 +56,7 @@ class NavigationService
         $items = [];
         foreach ($this->grouped()[$type] ?? [] as $row) {
             $uri = $row['uri'];
-            if (! NavigationUri::isRenderable($uri)) {
+            if ($this->hiddenReason($uri, $subjectId) !== null) {
                 continue;
             }
 
@@ -77,17 +78,45 @@ class NavigationService
                 continue;
             }
 
-            $href = $this->applySubject($uri, $subjectId);
-            // A `:id` link with no subject in this context (e.g. an upgraded `@member_profile` that
-            // landed in a global type) cannot be resolved — hide it rather than link to literal :id.
-            if (str_contains($href, ':id') || ! $this->internalPathIsLinkable($href)) {
-                continue;
-            }
-
-            $items[] = ['href' => url($href), 'label' => $label, 'domId' => $domId, 'isPostLogout' => false];
+            $items[] = ['href' => url($this->applySubject($uri, $subjectId)), 'label' => $label, 'domId' => $domId, 'isPostLogout' => false];
         }
 
         return $items;
+    }
+
+    /**
+     * Why an item of this type is on no page, for the admin list; null when it is shown. A friend or
+     * group item always renders about someone, so any id stands in for the subject.
+     */
+    public function hiddenFrom(string $type, string $uri): ?NavigationHidden
+    {
+        return $this->hiddenReason($uri, in_array($type, ['friend', 'group'], true) ? 1 : null);
+    }
+
+    private function hiddenReason(string $uri, ?int $subjectId): ?NavigationHidden
+    {
+        if (! NavigationUri::isRenderable($uri)) {
+            return NavigationHidden::BrokenLink;
+        }
+
+        if (NavigationUri::isExternal($uri) || $this->isLogout($uri)) {
+            return null;
+        }
+
+        $href = $this->applySubject($uri, $subjectId);
+        // A `:id` link with no subject in this context (e.g. an upgraded `@member_profile` that
+        // landed in a global type) cannot be resolved — hide it rather than link to literal :id.
+        if (str_contains($href, ':id')) {
+            return NavigationHidden::BrokenLink;
+        }
+
+        $route = $this->routeFor($href);
+
+        return match (true) {
+            $route === null => NavigationHidden::BrokenLink,
+            ! $this->featureEnabled($route) => NavigationHidden::FeatureOff,
+            default => null,
+        };
     }
 
     /** Drop the cached nav rows. Call after persisting changes from the admin UI. */
@@ -164,18 +193,19 @@ class NavigationService
         return $this->logoutPath ??= Route::getRoutes()->getByName('logout')?->uri() ?? 'logout';
     }
 
-    /** Whether a GET request for this path reaches a page a member can actually open. */
-    private function internalPathIsLinkable(string $href): bool
+    private function routeFor(string $href): ?RoutingRoute
     {
-        $path = parse_url($href, PHP_URL_PATH) ?: '/';
+        $path = parse_url($href, PHP_URL_PATH);
+        // A path such as `/page:80` does not parse; it leads nowhere.
+        if (! is_string($path)) {
+            return null;
+        }
 
         if (! array_key_exists($path, $this->pathRoutes)) {
             $this->pathRoutes[$path] = $this->matchRealRoute($path);
         }
 
-        $route = $this->pathRoutes[$path];
-
-        return $route !== null && $this->featureEnabled($route);
+        return $this->pathRoutes[$path];
     }
 
     private function matchRealRoute(string $path): ?RoutingRoute

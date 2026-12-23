@@ -9,6 +9,7 @@ use App\Filament\Resources\Navigations\Pages\EditNavigation;
 use App\Filament\Resources\Navigations\Pages\ListNavigations;
 use App\Models\Navigation;
 use App\Services\NavigationService;
+use App\Support\Feature;
 use Filament\Actions\DeleteAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -46,6 +47,41 @@ class NavigationResourceTest extends TestCase
             ->assertCanNotSeeTableRecords([$local]);
     }
 
+    public function test_the_status_names_every_item_the_renderer_hides(): void
+    {
+        $this->setSnsSetting(Feature::Diary->settingKey(), false);
+        $broken = __('Not shown: fix the link');
+        $off = __('Not shown: the feature is off');
+        $expected = [
+            'secure_global' => [
+                '@homepage' => $broken,
+                '/no-such-page' => $broken,
+                '/no-such-page:80' => $broken,
+                '/member\\search' => $broken,
+                '/member/:id' => $broken,
+                '/diary/list' => $off,
+                '/member/search' => null,
+                '/logout' => null,
+                'https://example.com/no-such-page' => null,
+            ],
+            'friend' => ['/member/:id' => null, '/no-such-page/:id' => $broken],
+            'group' => ['/groups/:id' => null],
+        ];
+
+        foreach ($expected as $type => $statuses) {
+            $list = Livewire::test(ListNavigations::class)->set('activeTab', $type);
+            foreach ($statuses as $uri => $status) {
+                $nav = $this->makeNav($type, $uri);
+                $list->assertTableColumnStateSet('status', $status, $nav);
+
+                app(NavigationService::class)->clearCache();
+                $shown = app(NavigationService::class)->visibleEntries($type, 'en', in_array($type, ['friend', 'group'], true) ? 7 : null);
+                $this->assertCount($status === null ? 1 : 0, $shown, "{$type} {$uri}");
+                $nav->delete();
+            }
+        }
+    }
+
     public function test_creates_an_item_with_both_captions_and_clears_cache(): void
     {
         Livewire::test(CreateNavigation::class)
@@ -71,7 +107,7 @@ class NavigationResourceTest extends TestCase
 
     public function test_uri_validation_rejects_unconverted_and_unsafe_values(): void
     {
-        foreach (['@homepage', 'diary/index', '//example.com', 'ftp://example.com'] as $bad) {
+        foreach (['@homepage', 'diary/index', '//example.com', 'ftp://example.com', '/member\\search'] as $bad) {
             Livewire::test(CreateNavigation::class)
                 ->fillForm(['type' => 'secure_global', 'uri' => $bad, 'caption_ja' => 'x'])
                 ->call('create')

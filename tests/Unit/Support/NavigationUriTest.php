@@ -29,6 +29,8 @@ class NavigationUriTest extends TestCase
         yield 'javascript scheme' => ['javascript:alert(1)', false];
         yield 'leading whitespace' => [' /member/search', false];
         yield 'embedded newline' => ["/member\n/search", false];
+        yield 'backslash in the path' => ['/member\\search', false];
+        yield 'backslash in the query' => ['/member/search?q=a\\b', true];
         yield 'empty' => ['', false];
     }
 
