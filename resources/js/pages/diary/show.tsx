@@ -1,4 +1,5 @@
 import { PostByline } from '@/components/post-byline';
+import { CommentPager } from '@/components/comment-pager';
 import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
@@ -134,27 +135,7 @@ export default function DiaryShow() {
                 <>
                 {thread.comments.length > 0 && <FirstUseHint visible={hint.visible && reactionVocabulary.length > 0} onDismiss={hint.dismiss} />}
                 <Panel title={commentsPhrase(t, thread.total)} flush>
-                    {thread.lastPage > 1 && (
-                        <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5 text-sm sm:px-5">
-                            {thread.hasOlder && thread.olderPage !== null ? (
-                                <Link href={threadLink(thread.olderPage, thread.ascending)} preserveScroll className="text-link hover:underline">
-                                    {t('Older')}
-                                </Link>
-                            ) : (
-                                <span />
-                            )}
-                            <Link href={threadLink(1, !thread.ascending)} preserveScroll className="text-link hover:underline">
-                                {thread.ascending ? t('View Latest') : t('View Oldest First')}
-                            </Link>
-                            {thread.hasNewer && thread.newerPage !== null ? (
-                                <Link href={threadLink(thread.newerPage, thread.ascending)} preserveScroll className="text-link hover:underline">
-                                    {t('Newer')}
-                                </Link>
-                            ) : (
-                                <span />
-                            )}
-                        </div>
-                    )}
+                    <CommentPager pages={thread} link={threadLink} />
                     <List>
                         {thread.comments.map((comment) => (
                             <DiaryCommentRow
