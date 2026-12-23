@@ -32,7 +32,7 @@
             <ul class="blockList">
                 @foreach ($blocks as $blocked)
                     <li>
-                        <span class="memberName">{{ $blocked->name }}</span>
+                        <span class="memberName">{{ $blocked->name }}</span><x-classic.ai-mark :is-ai="$blocked->isAiAccount()" />
                         <a href="{{ route('block.remove.show', $blocked) }}">{{ __('Unblock') }}</a>
                     </li>
                 @endforeach

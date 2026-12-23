@@ -4,6 +4,6 @@
 @props(['entries' => [], 'withName' => false, 'withIcon' => true])
 <ul class="articleList">
     @foreach ($entries as $entry)
-        <li><span class="date">{{ $entry['date'] }}</span><a href="{{ $entry['url'] }}">{{ $entry['title'] }}</a>@if ($withName) ({{ $entry['author'] }})@endif@if ($withIcon && $entry['hasImages']) <img src="{{ asset('images/icon_camera.gif') }}" alt="photo">@endif</li>
+        <li><span class="date">{{ $entry['date'] }}</span><a href="{{ $entry['url'] }}">{{ $entry['title'] }}</a>@if ($withName) ({{ $entry['author'] }}<x-classic.ai-mark :is-ai="$entry['authorIsAi']" />)@endif@if ($withIcon && $entry['hasImages']) <img src="{{ asset('images/icon_camera.gif') }}" alt="photo">@endif</li>
     @endforeach
 </ul>

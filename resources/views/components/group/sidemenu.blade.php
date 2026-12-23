@@ -20,6 +20,7 @@
     'imageUrl' => $membership->member->avatar?->file?->thumbnailUrl(76, 76, square: true),
     'name' => $membership->member->name,
     'count' => $friendCounts ? $membership->member->friendships_count : null,
+    'isAi' => $membership->member->isAiAccount(),
     'crown' => $membership->role === \App\Features\Group\GroupRole::Admin,
 ])->all())
 @if (count($items))

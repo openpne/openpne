@@ -150,4 +150,23 @@ class SendFriendRequestTest extends TestCase
         $this->assertDatabaseCount('friend_requests', 1);
         Event::assertNothingDispatched();
     }
+
+    public function test_rejects_a_request_to_an_ai_account_from_its_owner_too(): void
+    {
+        Event::fake([FriendRequested::class, FriendRequestAccepted::class]);
+        $owner = Member::factory()->create();
+        $aiAccount = Member::factory()->aiAccount($owner)->create();
+
+        foreach ([$owner, Member::factory()->create()] as $requester) {
+            try {
+                (new SendFriendRequest)($requester, $aiAccount);
+                $this->fail('Expected FriendActionException');
+            } catch (FriendActionException $e) {
+                $this->assertSame(FriendActionFailure::AiAccount, $e->reason);
+            }
+        }
+
+        $this->assertDatabaseCount('friend_requests', 0);
+        Event::assertNotDispatched(FriendRequested::class);
+    }
 }

@@ -18,7 +18,7 @@
                     @endforeach
                     <br>
                 @endif
-                <strong class="name"><a href="{{ route('member.profile.show', $author) }}">{{ $author->name }}</a></strong>
+                <strong class="name"><a href="{{ route('member.profile.show', $author) }}">{{ $author->name }}</a><x-classic.ai-mark :is-ai="$author->isAiAccount()" /></strong>
                 <span class="bodyText"><x-timeline-body :post="$post" /></span>
             </span>
             <span class="info">

@@ -113,6 +113,10 @@ class FriendController extends Controller
         if ($target->hasPendingRequestFrom($viewer)) {
             return redirect()->route('friend.requests');
         }
+        if ($target->isAiAccount()) {
+            return redirect()->route('member.profile.show', $target)
+                ->with('error', $this->messageFor(FriendActionFailure::AiAccount));
+        }
 
         return $this->respondWith($request, 'friend', [
             self::SURFACE_CLASSIC => fn () => view('friend.link', [
