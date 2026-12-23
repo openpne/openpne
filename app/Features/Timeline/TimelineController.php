@@ -397,7 +397,7 @@ class TimelineController extends Controller
 
     public function showDelete(Request $request, TimelinePost $timelinePost): View|RedirectResponse
     {
-        abort_unless($this->viewer()->is($timelinePost->member), 404);
+        abort_unless(TimelineAccess::canDelete($this->viewer(), $timelinePost), 404);
 
         // Modern confirms delete inline (Radix AlertDialog) — send a Modern viewer to the post's thread.
         if (SurfaceResolver::resolve($request, 'timeline') === SurfaceResolver::MODERN) {
@@ -409,11 +409,11 @@ class TimelineController extends Controller
 
     public function delete(Request $request, TimelinePost $timelinePost, DeleteTimelinePost $action): JsonResponse|RedirectResponse
     {
-        $viewer = $this->viewer();
-        abort_unless($viewer->is($timelinePost->member), 404);
+        abort_unless(TimelineAccess::canDelete($this->viewer(), $timelinePost), 404);
         // Capture the thread root before the row is gone: deleting a reply returns to its thread,
         // deleting a top-level post returns to the author's timeline.
         $parentId = $timelinePost->in_reply_to_id;
+        $authorId = $timelinePost->member_id;
         $action($timelinePost);
 
         // The Classic dialog takes the row off the page itself; it has nowhere to be sent.
@@ -428,7 +428,7 @@ class TimelineController extends Controller
         }
 
         return redirect()
-            ->route('timeline.member', ['member' => $viewer->getKey()])
+            ->route('timeline.member', ['member' => $authorId])
             ->with('status', __('Post deleted.'));
     }
 

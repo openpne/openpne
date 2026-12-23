@@ -1,13 +1,12 @@
 import { PostByline } from '@/components/post-byline';
 import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
-import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import { useId, type FormEvent } from 'react';
 import { Trash2 } from 'lucide-react';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { MentionTextarea } from '@/components/compose/mention-textarea';
-import { useConfirm } from '@/components/confirm-dialog';
 import { Heading } from '@/components/ui/heading';
 import { EntityText } from '@/components/entity-text';
 import { DetailReactionChips } from '@/components/reactions/reaction-bar';
@@ -27,6 +26,7 @@ import { useReactions } from '@/lib/reactions/use-reactions';
 import { toPayload, type DraftMention } from '@/lib/mention-draft';
 import type { PageProps } from '@/types';
 import { BodyCounter, overBodyLimit } from './body-counter';
+import { useDeleteTimelinePost } from './post-card';
 import { timelineReactionEndpoints } from './reactions';
 import { TimelineReplyRow } from './reply-row';
 import type { TimelinePostEntry } from './types';
@@ -43,8 +43,8 @@ interface ShowProps extends PageProps {
 
 export default function TimelineShow() {
     const t = useT();
-    const confirm = useConfirm();
     const { post, replies, viewerId, canPost, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
+    const remove = useDeleteTimelinePost(viewerId);
     const sheet = useRowSheet();
     const hint = useRowActionsHint();
     const reactions = useReactions(timelineReactionEndpoints, renderGeneration);
@@ -65,25 +65,13 @@ export default function TimelineShow() {
         form.post(`/timeline/${post.id}/reply`, { onSuccess: () => form.reset('body', 'mentions') });
     };
 
-    const deletePost = async () => {
-        if (await confirm({ title: t('Delete this post?'), confirmLabel: t('Delete'), danger: true })) {
-            router.post(`/timeline/delete/${post.id}`);
-        }
-    };
-
-    const deleteReply = async (replyId: number, opener: HTMLElement | null = null) => {
-        if (await confirm({ title: t('Delete this reply?'), confirmLabel: t('Delete'), danger: true, opener })) {
-            router.post(`/timeline/delete/${replyId}`, {}, { preserveScroll: true });
-        }
-    };
-
     return (
         <>
             <Head title={headTitle} />
             <Heading variant="page">{t('Post detail')}</Heading>
 
             <Panel bodyClassName="space-y-2">
-                <PostByline author={post.author} href={`/member/${post.author.id}/timeline`} at={post.createdAt} menu={<RowMenu items={post.author.id === viewerId ? [{ label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deletePost() }] : []} />} />
+                <PostByline author={post.author} href={`/member/${post.author.id}/timeline`} at={post.createdAt} menu={<RowMenu items={post.canDelete ? [{ label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void remove(post) }] : []} />} />
                 <p className="whitespace-pre-wrap break-words">
                     <EntityText text={post.body} mentions={post.mentions} tags={post.tags} />
                 </p>
@@ -103,8 +91,7 @@ export default function TimelineShow() {
                             <TimelineReplyRow
                                 key={reply.id}
                                 reply={reply}
-                                viewerId={viewerId}
-                                onDelete={deleteReply}
+                                onDelete={() => void remove(reply, null, 'reply')}
                                 reactions={rowReactions(reply.id, reply.reactions, reactionVocabulary, rowsReactions)}
                                 onOpenActions={(row) => {
                                     hint.dismiss();
@@ -163,7 +150,7 @@ export default function TimelineShow() {
                         canReact: true,
                         onToggle: (emoji, mine) => rowsReactions.toggle(reply.id, emoji, mine),
                         onShowReactors: (opener) => reactions.showReactors(reply.id, undefined, opener),
-                        onDelete: reply.author.id === viewerId ? (opener) => void deleteReply(reply.id, opener) : undefined,
+                        onDelete: reply.canDelete ? (opener) => void remove(reply, opener, 'reply') : undefined,
                     };
                 }}
             />

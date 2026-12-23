@@ -10,11 +10,13 @@ interface LoadOlderProps {
     generation: string;
     /** What the end of the stream says; the default names posts. */
     end?: string;
+    /** What the button says; the default asks for more rows, which a load may not bring. */
+    label?: string;
     children: ReactNode;
 }
 
 // Older rows only and only on request; the URL stays the head, so a reload or a share starts there.
-export function LoadOlder({ data, generation, end, children }: LoadOlderProps) {
+export function LoadOlder({ data, generation, end, label, children }: LoadOlderProps) {
     const t = useT();
 
     return (
@@ -24,7 +26,7 @@ export function LoadOlder({ data, generation, end, children }: LoadOlderProps) {
             manual
             onlyNext
             preserveUrl
-            next={({ fetch, loading, hasMore }) => <Control fetch={fetch} loading={loading} hasMore={hasMore} label={t('Load more')} busy={t('Loading…')} end={end ?? t('No older posts.')} />}
+            next={({ fetch, loading, hasMore }) => <Control fetch={fetch} loading={loading} hasMore={hasMore} label={label ?? t('Load more')} busy={t('Loading…')} end={end ?? t('No older posts.')} />}
         >
             {children}
         </InfiniteScroll>

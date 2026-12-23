@@ -81,6 +81,7 @@ class WriteThrottleRoutesTest extends TestCase
             'diary.list_member' => ['diary.list_member', 'throttle:search'],
             'diary.list_member.archive' => ['diary.list_member.archive', 'throttle:search'],
             'member.search' => ['member.search', 'throttle:search'],
+            'search.show' => ['search.show', 'throttle:search'],
             'group.search' => ['group.search', 'throttle:search'],
             'group.board_search.in_group' => ['group.board_search.in_group', 'throttle:search'],
             'group.board_search.topics' => ['group.board_search.topics', 'throttle:search'],

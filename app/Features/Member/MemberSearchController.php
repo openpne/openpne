@@ -6,6 +6,7 @@ use App\Features\Auth\RegistrationMode;
 use App\Features\Member\Queries\SearchMembers;
 use App\Features\Member\Queries\VisibleSelfIntroductions;
 use App\Features\Member\Serializers\MemberSearchSerializer;
+use App\Features\Search\SearchKind;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
 use App\Models\Member;
@@ -57,6 +58,7 @@ class MemberSearchController extends Controller
                 'members' => MemberSearchSerializer::paginator($members, $introductions),
                 'profiles' => MemberSearchSerializer::formFields($profiles, $lang, $birthdayName),
                 'showAge' => $showAge,
+                'searchKinds' => SearchKind::availableValues(),
                 'canInvite' => RegistrationMode::current()->allowsMemberInvite(),
                 // Cast to object so an empty filter set serialises as {} (a keyed map), not [].
                 'criteria' => [

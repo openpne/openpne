@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 class DeleteTimelinePost
 {
     /**
-     * The caller gates ownership. The cascade drops the reply rows and the join rows but never the
+     * The caller gates who may delete. The cascade drops the reply rows and the join rows but never the
      * File bytes nor the reactions (`reactable_id` carries no foreign key), so both are collected
      * under the thread lock; the reactions go inside the transaction and the Files after it.
      */
