@@ -229,7 +229,7 @@ Three contracts, because they fail differently:
 |---|---|---|
 | the whole reply list | `GET timeline.replies`, HTML fragment, `private, no-store` | the rows the page would have drawn, so the script inserts server markup rather than assembling any |
 | posting a reply | `POST timeline.reply.store`, `wantsJson()` → `201 {html}` | 422 / 419 / 429 then arrive as Laravel's own JSON, and the answer is the row to insert |
-| the next page of rows | `GET timeline.{index,member,tag}.rows?before=`, HTML fragment, `private, no-store`, next page in `Link: <…>; rel="next"`; a `?page=` from the OFFSET days is 400 | the もっと読む button appends what the pager's next page would have drawn; the script follows a `Link` only on its own origin |
+| the next page of rows | `GET timeline.{index,friend,member,tag}.rows?before=`, HTML fragment, `private, no-store`, next page in `Link: <…>; rel="next"`; a `?page=` from the OFFSET days is 400 | the もっと読む button appends what the pager's next page would have drawn; the script follows a `Link` only on its own origin |
 
 Without the script the Classic pager stands in for もっと読む, and it comes back when a fetch fails.
 
@@ -259,15 +259,28 @@ by ordinary navigation. Three things it deliberately does not do:
   A long thread therefore answers with a long fragment, with no cap — an L3 difference, and the same
   unbounded response the thread page has always served.
 
-## The friend feed is read by author
+## The friend feed
 
-The Classic home's friend gadgets show the newest few posts of the viewer and their friends
+`/timeline/friend` lists the viewer's own posts and their friends', the audience of OpenPNE 3's friend
+activity list and friend timeline gadget. It is a lens the `friend` unit owns and goes with it. Modern
+offers it as a tab beside All, and with the unit off the feed has no tabs. Classic draws no switch,
+OpenPNE 3 having had none: the page is what the home's friend activity box leads to under More, and
+where OpenPNE 3's `friend/showActivity` lands.
+
+### It is read by author
+
+The page and the Classic home's friend gadgets show the newest posts of the viewer and their friends
 ([`FriendFeed`](../../app/Features/Timeline/Queries/FriendFeed.php)). Read along the site's time axis,
 a member whose friends are quiet, or posted only long ago, walks every post on the site: 0.6 to 1.5 s
-at 1M posts, on every home view. So `take()` names the posts first. The friends whose newest post is
+at 1M posts, on every home view. So the posts are named first. The friends whose newest post is
 among the N newest are the only ones who can hold one of the N (one index read a friend), and each of
 those gives its own N newest. The cost follows the number of friends and not the size of the site:
 under 6 ms for 50 friends, 10 to 35 ms for 3,000 depending on the engine.
+
+A page further back asks the same of the posts before its cursor. MySQL does not start that read at the
+cursor but walks each friend's posts down to it, so a page far back takes 0.7 s for 3,000 friends with
+some 70 posts each, and 15 ms for 50. Modern's count of new posts names its authors without the cursor,
+for the same reason: asked with it, every friend with nothing new would be walked to the end.
 
 The statement that returns the bodies asks the whole audience again, friendship and block included, so
 what changed since the ids were read drops out rather than showing. The poll below still reads the time
@@ -275,18 +288,17 @@ axis, over a window of minutes.
 
 ## New posts while the page is open
 
-The head of each timeline feed page (all, profile, tag) and of the Classic timeline gadgets
+The head of each timeline feed page (all, friends, profile, tag) and of the Classic timeline gadgets
 (`TimelineBox`) is polled for what was posted above it, every 60 seconds and only while the tab is
 in view, plus once on coming back to it; a cursor page is not polled.
 The page hands out the URL to poll: its rows route with `after=` the cursor of its first row,
 or `StreamCursor::origin()` when it rendered empty. Both surfaces ask the same route, which reads
 the feed's own query, so the poll's audience is the page's.
 
-The Classic friend gadget is the exception. Its friends' posts are spread across the site and
-`FriendFeed` reads every post after its cursor to find them, so `timeline.friend.rows` (which
-answers only a poll) starts from `FriendFeed::pollFloor()`, a minute behind the clock, or from the
+The Classic friend gadget and page are the exception. The friends' posts are spread across the site and
+`FriendFeed` reads every post after its cursor to find them, so `timeline.friend.rows` starts a poll from `FriendFeed::pollFloor()`, a minute behind the clock, or from the
 later of that and the oldest row it was first drawn with when it rendered as many as its count
-allows: a full gadget gains only posts newer than that row, so neither the posts the count left out
+allows: a full list gains only posts newer than that row, so neither the posts the count left out
 nor a late commit below that row arrive, which matches a reload while that row stays in the feed
 (once it is deleted, unfriended or hidden, a reload moves older posts up and the poll does not). A
 post carries the time it was created, which comes before its mentions, image and commit; the minute

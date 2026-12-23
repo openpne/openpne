@@ -49,7 +49,7 @@ class ActivityBox extends Component
             // Home: the subject is the viewer.
             $this->posts = $subject !== null ? $friendFeed->take($subject, $row) : collect();
             $this->title = __('%activity% of %my_friend%');
-            $this->moreUrl = route('timeline.index');
+            $this->moreUrl = route('timeline.friend');
         }
     }
 

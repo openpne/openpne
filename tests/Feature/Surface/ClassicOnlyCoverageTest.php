@@ -53,7 +53,7 @@ class ClassicOnlyCoverageTest extends TestCase
     private const CLASSIC = [
         'home',
         'diary.list', 'diary.list_friend', 'diary.search', 'diary.new', 'diary.comment.history',
-        'timeline.index', 'timeline.new',
+        'timeline.index', 'timeline.friend', 'timeline.new',
         'friend.list', 'friend.manage', 'friend.requests', 'friend.link.show',
         'block.list', 'block.add.show',
         'member.search', 'member.config', 'member.config.ai', 'member.profile.edit', 'member.avatar.edit', 'member.admin_entry',

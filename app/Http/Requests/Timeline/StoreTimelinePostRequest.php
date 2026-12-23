@@ -6,6 +6,7 @@ use App\Features\Timeline\Data\TimelinePostFormData;
 use App\Features\Timeline\TimelineVisibility;
 use App\Http\Requests\Concerns\MentionRules;
 use App\Http\Requests\Concerns\PostImageRules;
+use App\Support\Feature;
 use App\Support\Visibility;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -19,6 +20,7 @@ class StoreTimelinePostRequest extends FormRequest
      */
     private const RETURN_ROUTES = [
         'index' => 'timeline.index',
+        'friend' => 'timeline.friend',
         'home' => 'home',
     ];
 
@@ -47,7 +49,17 @@ class StoreTimelinePostRequest extends FormRequest
     {
         $token = $this->validated()['return_to'] ?? null;
 
-        return $token === null ? null : self::RETURN_ROUTES[$token];
+        return $token === null ? null : self::returnRouteOf($token);
+    }
+
+    private static function returnRouteOf(string $token): ?string
+    {
+        // The page may have been open when the unit that owns it was switched off.
+        if ($token === 'friend' && ! Feature::Friend->enabled()) {
+            return 'timeline.index';
+        }
+
+        return self::RETURN_ROUTES[$token] ?? null;
     }
 
     /**
@@ -58,7 +70,7 @@ class StoreTimelinePostRequest extends FormRequest
     {
         // input() may hold an array (return_to[]=…); a non-string token is simply not allowlisted.
         $token = $this->input('return_to');
-        $route = is_string($token) ? (self::RETURN_ROUTES[$token] ?? 'timeline.new') : 'timeline.new';
+        $route = is_string($token) ? (self::returnRouteOf($token) ?? 'timeline.new') : 'timeline.new';
 
         return route($route);
     }

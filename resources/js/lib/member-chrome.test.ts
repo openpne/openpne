@@ -658,6 +658,15 @@ test('the retired mailbox screens are gone from the registry', () => {
     }
 });
 
+test('the timeline offers its friends lens while the friend unit is on, and no lone tab without it', () => {
+    const tabs = (variant: string, friend: boolean) =>
+        chrome('timeline/index', { variant, enabledFeatures: { ...allOn, friend } }).tabs?.map(({ href, active }) => [href, active]);
+
+    assert.deepEqual(tabs('all', true), [['/timeline', true], ['/timeline/friend', false]]);
+    assert.deepEqual(tabs('friends', true), [['/timeline', false], ['/timeline/friend', true]]);
+    assert.equal(tabs('all', false), undefined);
+});
+
 test('the timeline write action follows the posting switch', () => {
     assert.equal(chrome('timeline/index', { canPost: true }).action?.href, '/timeline/new');
     assert.equal(chrome('timeline/index', { canPost: false }).action, undefined);

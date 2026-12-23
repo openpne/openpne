@@ -277,7 +277,7 @@ class TimelineLoadMoreTest extends TestCase
         $this->assertStringContainsString('data-next-url="'.e(route('timeline.index.rows', ['before' => $this->cursorOf('Row 03'), 'per_page' => 50])).'"', $html);
     }
 
-    public function test_the_friend_gadget_offers_no_control(): void
+    public function test_the_friend_gadget_loads_more_from_the_friend_rows(): void
     {
         $viewer = Member::factory()->create();
         Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'timelineFriend', 'sort_order' => 0]);
@@ -286,7 +286,7 @@ class TimelineLoadMoreTest extends TestCase
 
         $this->actingAs($viewer)->get('/')->assertOk()
             ->assertSee('data-timeline-container', false)
-            ->assertDontSee('data-timeline-loadmore-box', false);
+            ->assertSee('data-next-url="'.e(route('timeline.friend.rows', ['before' => $this->cursorOf('Row 02'), 'per_page' => 20])).'"', false);
     }
 
     public function test_a_cursor_page_with_nothing_older_says_so_rather_than_calling_the_feed_empty(): void

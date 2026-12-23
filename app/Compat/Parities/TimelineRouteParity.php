@@ -26,6 +26,8 @@ class TimelineRouteParity extends RouteParity
             // (/timeline/show/id/:id), so there is no named route — a fallback-only map that still
             // derives the page_timeline_show body id.
             new RouteMap(null, null, 'timeline.show', 'GET', op3Action: 'show'),
+            // OpenPNE 3's friend activity list, reached through the fallback too and in the friend module.
+            new RouteMap(null, null, 'timeline.friend', 'GET', op3Action: 'showActivity', op3Module: 'friend'),
         ];
     }
 
@@ -54,7 +56,7 @@ class TimelineRouteParity extends RouteParity
             '/timeline/community/id/:id' => 'group.talk.show',
             '/member/showActivity' => 'timeline.member',
             '/member/showAllMemberActivity' => 'timeline.index',
-            '/friend/showActivity' => 'timeline.index',
+            '/friend/showActivity' => 'timeline.friend',
         ];
     }
 
@@ -82,6 +84,11 @@ class TimelineRouteParity extends RouteParity
                 new ScreenElement('own-post delete', L::Two, S::Ported, 'timelineTemplate timeline-post-delete-confirm', 'the delete link opens timelineTemplate\'s confirm block in a <dialog> (OpenPNE 3: colorbox) and the row leaves the page on the JSON answer; without the script the link is the confirm page'),
                 new ScreenElement('poll for new posts', L::Three, S::Ported, '_timelineAll gorgon.timerCount 60000 + timeline-loader.api.js timelineDifferenceLoad (since_id)', "classic-timeline-more.js asks timeline.index.rows for the posts after the head once a minute while the tab is in view, and once on coming back to it, and puts them at the list's top, holding a reader who has scrolled into the list where they are; the homeAllTimeline gadget polls the same way and grows by what arrives, as OpenPNE 3's did"),
                 new ScreenElement('homeFriendTimeline gadget poll for new posts', L::Three, S::Ported, '_timelineFriend gorgon.timerCount 60000 + timelineDifferenceLoad', "the gadget asks timeline.friend.rows once a minute as homeAllTimeline does and grows by what arrives, reading from a minute behind the server's clock rather than from its first row, or from the later of that and the oldest row it was first drawn with when it is full, so it gains only posts newer than that row, as a reload shows while that row stays visible"),
+            ],
+            // core friend/showActivity → timeline/index.blade.php in its friends variant
+            'friend/showActivity' => [
+                new ScreenElement('own and friends\' activities, newest first, paged', L::One, S::Ported, 'friend/showActivity', 'FriendFeed: the same audience, paged by a keyset with load-more instead of page numbers'),
+                new ScreenElement('activity list markup', L::Two, S::Partial, 'friend/showActivity (core activity rows)', 'drawn as opTimelinePlugin\'s homeFriendTimeline is, rows and compose box included, so CSS written for the core activity rows does not reach it; one row markup serves every timeline screen'),
             ],
             // memberSuccess.php → timelineProfile component → timeline/member.blade.php
             'member' => [
