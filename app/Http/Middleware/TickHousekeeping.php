@@ -30,10 +30,14 @@ final class TickHousekeeping
             return;
         }
 
-        if (! Cache::add('housekeeping:'.now()->toDateString(), true, now()->addDay())) {
+        if (! Cache::add('housekeeping:'.now()->format('Y-m-d H'), true, now()->addHour())) {
             return;
         }
 
-        rescue(fn () => $this->housekeeping->run());
+        if (Cache::add('housekeeping:'.now()->toDateString(), true, now()->addDay())) {
+            rescue(fn () => $this->housekeeping->run());
+        }
+
+        rescue(fn () => $this->housekeeping->pruneNotifications());
     }
 }

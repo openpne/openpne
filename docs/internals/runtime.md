@@ -180,10 +180,12 @@ Counters that must be read fresh, the login throttle among them, stay on the pla
 A deployment should run Laravel's scheduler — `php artisan schedule:run` from cron (or a systemd
 timer). Without it the weekly prune of unreferenced link cards and the image each holds
 ([`routes/console.php`](../../routes/console.php)) never runs, and those rows accumulate. The daily
-prune of expired pending tokens and the sweep of spent OAuth codes, tokens and never-used clients
-are registered there too but do not depend on it: the first signed-in request of each site day runs
-the same work after its response (`TickHousekeeping`, one cache lock per day). Nor does the daily
-home issue ([home-issues.md](home-issues.md#publish-on-read)).
+prune of expired pending tokens, the sweep of spent OAuth codes, tokens and never-used clients, and
+the removal of [old notifications](notifications.md#how-long-a-row-is-kept) are registered there too
+but do not depend on it: the first signed-in request of each site day runs the same work after its
+response (`TickHousekeeping`, one cache lock per day), and the first of each hour removes old
+notifications for at most five seconds, until it has reached the end of the table that day. Nor does
+the daily home issue ([home-issues.md](home-issues.md#publish-on-read)).
 
 Every task is due at a minute that is a multiple of five (`ScheduleTimesTest`), so cron every five
 minutes, the line `openpne:setup` prints, reaches each one.

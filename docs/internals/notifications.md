@@ -56,6 +56,15 @@ document covers the delivery model around it.
    while its badges count every unread row, as the Modern bell does. See
    [classic-compatibility.md](classic-compatibility.md).
 
+### How long a row is kept
+
+A post open to all members writes a row for each of them, so rows do not stay for good:
+[`PruneNotifications`](../../app/Support/PruneNotifications.php) deletes one read more than 90 days
+ago, and one still unread 180 days after it was written. What the row announced stays: a pending
+friend request is still on its own page, and in the layer-1 counts. It runs daily
+([runtime.md](runtime.md#scheduled-tasks)). A site without cron deletes for five seconds an hour, so
+after the update that brought this a large one takes a few days to catch up.
+
 ### What a row quotes
 
 A row's sentence names the group it is about, and the feed shows an excerpt of the content under it.
