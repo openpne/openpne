@@ -26,7 +26,6 @@ class MemberEmailWritersTest extends TestCase
         $this->assertSame([
             'app/Console/Commands/ChangeMemberEmailCommand.php',
             'app/Features/Member/Actions/ForceChangeMemberEmail.php',
-            'app/Features/Member/Actions/MemberEmailResult.php', // its comment
         ], $this->filesNaming('ForceChangeMemberEmail'));
 
         $this->assertSame(['app/Console/Commands/ChangeMemberEmailCommand.php'], $this->filesNaming('openpne:member:change-email', except: 'app/Upgrade/'));

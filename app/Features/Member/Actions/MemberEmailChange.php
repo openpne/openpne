@@ -2,7 +2,7 @@
 
 namespace App\Features\Member\Actions;
 
-/** What ForceChangeMemberEmail answers. */
+/** The answer to a change of address from the command line. */
 final readonly class MemberEmailChange
 {
     /** @param  string  $oldEmail  read under the lock that replaced it; '' when nothing changed or there was none */

@@ -2,7 +2,7 @@
 
 namespace App\Features\Member\Actions;
 
-/** What ForceChangeMemberEmail did, or why it wrote nothing. */
+/** What a change of address from the command line did, or why it wrote nothing. */
 enum MemberEmailResult
 {
     case Changed;
