@@ -90,7 +90,7 @@ class GroupEventImagesTest extends TestCase
 
         $this->actingAs($member)->get(route('group.events.show', $event))
             ->assertOk()
-            ->assertSee($file->thumbnailUrl(120, 120, square: true), escape: false);
+            ->assertSee($file->thumbnailUrl(120, 120), escape: false);
     }
 
     public function test_a_comment_is_posted_with_images_owned_by_the_comment(): void

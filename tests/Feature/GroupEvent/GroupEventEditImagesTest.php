@@ -84,7 +84,7 @@ class GroupEventEditImagesTest extends TestCase
 
         $this->actingAs($author)->get(route('group.events.edit', $event))
             ->assertOk()
-            ->assertSee($image->file->thumbnailUrl(120, 120, square: true), escape: false)
+            ->assertSee($image->file->thumbnailUrl(120, 120), escape: false)
             ->assertSee('name="remove_images[]"', escape: false)
             ->assertSee('value="'.$image->id.'"', escape: false);
     }

@@ -69,7 +69,7 @@
                 </tr>
                 <tr>
                     <th><label for="community_config_description">{{ __('Description') }}</label></th>
-                    <td><textarea id="community_config_description" name="description">{{ old('description', $group?->description) }}</textarea></td>
+                    <td><textarea id="community_config_description" name="description" rows="4" cols="30">{{ old('description', $group?->description) }}</textarea></td>
                 </tr>
                 {{-- CommunityConfigForm offered the choice only while the join-notice mail was enabled site-wide. --}}
                 @if (app(\App\Mail\Template\MailTemplateService::class)->isEnabled(\App\Mail\Template\MailTemplate::GroupJoinNotice))
@@ -93,7 +93,7 @@
                     <td>
                         {{-- sfWidgetFormInputFileEditable with_delete: the current photo, the file input, then the delete checkbox. --}}
                         @if ($group?->image)
-                            <a href="{{ $group->image->url() }}" target="_blank" rel="noopener"><img src="{{ $group->image->thumbnailUrl(120, 120, square: true) }}" alt=""></a><br>
+                            <a href="{{ $group->image->url() }}" target="_blank" rel="noopener"><img src="{{ $group->image->thumbnailUrl(120, 120) }}" alt=""></a><br>
                         @endif
                         <input type="file" class="input_file" id="community_file_file" name="image" accept="{{ image_upload_accept() }}">
                         @include('partials.classic-image-shrink')
