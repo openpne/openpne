@@ -90,9 +90,9 @@ class RowMatchCheckTest extends UpgradeSqlTestCase
         DB::table('friendships')->where('member_id', $this->a)->update(['friend_id' => $this->c]);
         $out = $this->verify();
 
-        $this->assertStringContainsString("FAIL rows:MemberBlockUpgrade: 1 row(s) are not in member_blocks with the blocker_id, blocked_id OpenPNE 3 gives them (e.g. blocker_id={$this->b} blocked_id={$this->c})", $out);
-        $this->assertStringContainsString("FAIL rows:FriendRequestUpgrade: 1 row(s) are not in friend_requests with the requester_id, target_id OpenPNE 3 gives them (e.g. requester_id={$this->c} target_id={$this->a})", $out);
-        $this->assertStringContainsString("FAIL rows:FriendshipUpgrade: 1 row(s) are not in friendships with the member_id, friend_id OpenPNE 3 gives them (e.g. member_id={$this->a} friend_id={$this->b})", $out);
+        $this->assertStringContainsString("FAIL rows:MemberBlockUpgrade: 1 row(s) are not in member_blocks with the blocker_id, blocked_id OpenPNE 3 gives them (blocker_id={$this->b} blocked_id={$this->c})", $out);
+        $this->assertStringContainsString("FAIL rows:FriendRequestUpgrade: 1 row(s) are not in friend_requests with the requester_id, target_id OpenPNE 3 gives them (requester_id={$this->c} target_id={$this->a})", $out);
+        $this->assertStringContainsString("FAIL rows:FriendshipUpgrade: 1 row(s) are not in friendships with the member_id, friend_id OpenPNE 3 gives them (member_id={$this->a} friend_id={$this->b})", $out);
         $this->assertStringContainsString("FAIL friend_pairs: 2 friendship(s) are there from one side only (e.g. member→friend {$this->a}→{$this->c}, {$this->b}→{$this->a})", $out);
         $this->assertStringContainsString('PASS MemberBlockUpgrade: 1 rows', $out);
         $this->assertStringContainsString('PASS FriendshipUpgrade: 2 rows', $out);
@@ -106,20 +106,20 @@ class RowMatchCheckTest extends UpgradeSqlTestCase
         $out = $this->verify();
 
         $this->assertStringContainsString('PASS audience:MemberPreferenceUpgrade.value', $out);
-        $this->assertStringContainsString("FAIL rows:MemberPreferenceUpgrade: 2 row(s) are not in member_preferences with the member_id, key, value OpenPNE 3 gives them (e.g. member_id={$this->a} key=age_visibility; member_id={$this->b} key=age_visibility)", $out);
+        $this->assertStringContainsString("FAIL rows:MemberPreferenceUpgrade: 2 row(s) are not in member_preferences with the member_id, key, value OpenPNE 3 gives them (member_id={$this->a} key=age_visibility; member_id={$this->b} key=age_visibility)", $out);
         $this->assertStringContainsString('FAIL rows:MemberNotificationSettingUpgrade: 2 row(s)', $out);
     }
 
     public function test_a_setting_changed_on_either_side_fails_by_name_and_without_its_value(): void
     {
         $this->upgrade();
-        DB::table('sns_settings')->where('key', 'sns_title')->update(['value' => DB::raw('TRIM(`value`)')]);
+        DB::table('sns_settings')->where('key', 'sns_title')->update(['value' => '別の名前']);
         DB::table('sns_config')->where('name', 'pc_html_top')->update(['value' => '<p>changed</p>']);
         DB::table('sns_config')->where('name', 'enable_registration')->update(['value' => '3']);
         DB::table('plugin')->update(['name' => 'opMessagePlugin']);
         $out = $this->verify();
 
-        $this->assertStringContainsString('FAIL rows:SnsSettingUpgrade: 2 row(s) are not in sns_settings with the key, value OpenPNE 3 gives them (e.g. key=pc_html_top; key=sns_title)', $out);
+        $this->assertStringContainsString('FAIL rows:SnsSettingUpgrade: 2 row(s) are not in sns_settings with the key, value OpenPNE 3 gives them (key=pc_html_top; key=sns_title)', $out);
         $this->assertStringNotContainsString('changed</p>', $out);
         $this->assertStringContainsString('FAIL rows:PluginFeatureUpgrade: 1 row(s)', $out);
         $this->assertStringContainsString('FAIL registration_mode: registration is closed where OpenPNE 3 gives invite', $out);
@@ -136,6 +136,30 @@ class RowMatchCheckTest extends UpgradeSqlTestCase
 
         $this->assertStringNotContainsString('FAIL', $out);
         $this->assertStringContainsString("PASS registration_mode: open (OpenPNE 3's enable_registration does not decide it", $out);
+    }
+
+    public function test_a_timeline_switch_the_run_told_the_operator_to_check_passes_either_way(): void
+    {
+        $this->snsConfig('is_allow_post_activity', '0'); // and no opTimelinePlugin row: W-SETTING-PLUGIN-UNRECORDED
+        $this->upgrade();
+        $this->assertSame(1, DB::table('sns_settings')->where('key', 'timeline_posting_enabled')->update(['value' => '1']));
+
+        $this->assertStringNotContainsString('FAIL', $this->verify());
+    }
+
+    public function test_a_value_a_settings_page_wrote_in_its_own_form_passes_and_every_changed_setting_is_named(): void
+    {
+        $this->snsConfig('op_diary_plugin_use_open_diary', null);
+        foreach (['pc_html_top2', 'pc_html_bottom', 'pc_html_bottom2', 'footer_before', 'footer_after'] as $name) {
+            $this->snsConfig($name, 'x');
+        }
+        $this->upgrade();
+        $this->assertSame(1, DB::table('sns_settings')->where('key', 'diary_allow_web_public')->where('value', '')->update(['value' => '0']));
+        $this->assertStringNotContainsString('FAIL', $this->verify());
+
+        DB::table('sns_settings')->where('value', 'x')->update(['value' => 'y']);
+        DB::table('sns_settings')->where('key', 'sns_title')->update(['value' => 'y']);
+        $this->assertStringContainsString('6 row(s) are not in sns_settings with the key, value OpenPNE 3 gives them (key=footer_after; key=footer_before; key=pc_html_bottom; key=pc_html_bottom2; key=pc_html_top2; key=sns_title)', $this->verify());
     }
 
     public function test_a_friendship_one_sided_in_the_source_is_warned_of_then_fails(): void

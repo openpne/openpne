@@ -47,7 +47,7 @@ abstract class DirectMessageMailSettingUpgrade extends UpgradeStep
 
     public function rowMatch(): RowMatch
     {
-        return new RowMatch(ids: ['member_id'], names: ['kind', 'channel'], values: ['is_enabled']);
+        return new RowMatch(keys: ['member_id', 'kind', 'channel'], values: ['is_enabled']);
     }
 
     public function filter(): ?string

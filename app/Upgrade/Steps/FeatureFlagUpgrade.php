@@ -26,7 +26,7 @@ abstract class FeatureFlagUpgrade extends UpgradeStep
 
     public function rowMatch(): RowMatch
     {
-        return new RowMatch(names: ['key'], values: ['value']);
+        return new RowMatch(keys: ['key'], values: ['value']);
     }
 
     /**

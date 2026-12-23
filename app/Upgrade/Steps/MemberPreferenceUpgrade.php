@@ -41,7 +41,7 @@ class MemberPreferenceUpgrade extends UpgradeStep
 
     public function rowMatch(): RowMatch
     {
-        return new RowMatch(ids: ['member_id'], names: ['key'], values: ['value']);
+        return new RowMatch(keys: ['member_id', 'key'], values: ['value']);
     }
 
     public function filter(): ?string

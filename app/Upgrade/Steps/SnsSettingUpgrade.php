@@ -27,14 +27,39 @@ class SnsSettingUpgrade extends UpgradeStep
         ];
     }
 
-    /** The policies are left out: SitePolicyMarkdownTransform rewrites them, and the run asks the operator to review and edit the result. */
+    /**
+     * Left out: the policies, which SitePolicyMarkdownTransform rewrites, and a key whose plugin the
+     * source has no record of; the run asks the operator to review the first and choose the second. A
+     * value the settings page only wrote in its own form ('' as '0') is the same.
+     */
     public function rowMatch(): RowMatch
     {
-        return new RowMatch(names: ['key'], values: ['value'], where: sprintf(
-            "`key` NOT IN ('%s', '%s')",
-            SnsSettingKey::UserAgreement->value,
-            SnsSettingKey::PrivacyPolicy->value,
-        ));
+        $chosenHere = array_map(
+            static fn (string $key, string $plugin): string => sprintf(
+                "(`key` = '%s' AND NOT EXISTS (SELECT 1 FROM %s AS `op3_plugin` WHERE `op3_plugin`.`name` = '%s'))",
+                $key,
+                SourceRef::table('plugin'),
+                $plugin,
+            ),
+            array_keys($this->unreadUnderPlugin()),
+            $this->unreadUnderPlugin(),
+        );
+
+        return new RowMatch(
+            keys: ['key'],
+            values: ['value'],
+            where: sprintf(
+                "`key` NOT IN ('%s', '%s') AND NOT (%s)",
+                SnsSettingKey::UserAgreement->value,
+                SnsSettingKey::PrivacyPolicy->value,
+                implode(' OR ', $chosenHere),
+            ),
+            same: static function (object $source, object $target): bool {
+                $key = SnsSettingKey::from($source->key);
+
+                return $key->encode($key->coerce($source->value)) === $key->encode($key->coerce($target->value));
+            },
+        );
     }
 
     public function filter(): ?string

@@ -27,7 +27,7 @@ class MemberBlockUpgrade extends UpgradeStep
 
     public function rowMatch(): RowMatch
     {
-        return new RowMatch(ids: ['blocker_id', 'blocked_id']);
+        return new RowMatch(keys: ['blocker_id', 'blocked_id']);
     }
 
     public function filter(): ?string

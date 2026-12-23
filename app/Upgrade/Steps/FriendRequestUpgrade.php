@@ -28,7 +28,7 @@ class FriendRequestUpgrade extends UpgradeStep
 
     public function rowMatch(): RowMatch
     {
-        return new RowMatch(ids: ['requester_id', 'target_id']);
+        return new RowMatch(keys: ['requester_id', 'target_id']);
     }
 
     public function filter(): ?string

@@ -15,7 +15,7 @@ final class FriendPairPreflight
 {
     public const W_ONE_WAY = 'W-FRIEND-ONE-WAY';
 
-    public const REMEDY = 'neither member can end such a friendship here; in OpenPNE 3 remove the two as friends, or make `is_friend` 1 on both of their `member_relationship` rows, then upgrade again';
+    public const REMEDY = 'unfriending does not work on such a pair here; in OpenPNE 3 remove the two as friends, or make `is_friend` 1 on both of their `member_relationship` rows, before the upgrade (after one that finished, run it again with --force-restart)';
 
     private const SAMPLE = 5;
 

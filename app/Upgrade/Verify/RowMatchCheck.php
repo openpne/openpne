@@ -42,34 +42,48 @@ final class RowMatchCheck
     private function compare(UpgradeStep $step, RowMatch $match, RunOptions $options, Closure $record): void
     {
         $columns = $step->columns();
-        $compared = [...$match->ids, ...$match->names, ...$match->values];
+        $compared = [...$match->keys, ...$match->values];
         $select = implode(', ', array_map(static fn (string $name): string => $columns[$name]->selectSql()." AS `{$name}`", $compared));
         $same = [
-            ...array_map(static fn (string $name): string => "`t`.`{$name}` = `s`.`{$name}`", $match->ids),
-            ...array_map(static fn (string $name): string => self::bytes("`t`.`{$name}`").' <=> '.self::bytes("`s`.`{$name}`"), [...$match->names, ...$match->values]),
+            ...array_map(static fn (string $name): string => "`t`.`{$name}` = `s`.`{$name}`", $match->keys),
+            ...array_map(static fn (string $name): string => self::bytes("`t`.`{$name}`").' <=> '.self::bytes("`s`.`{$name}`"), $match->values),
         ];
-        $from = 'FROM ('.$this->compiler->compileQuery($step, $select, '', $options->sourcePrefix, $options->sourceDatabase).') AS `s`'
+        $from = $this->compiler->resolveSourceRefs(
+            'FROM ('.$this->compiler->compileQuery($step, $select, '', $options->sourcePrefix, $options->sourceDatabase).') AS `s`'
             ." WHERE NOT EXISTS (SELECT 1 FROM `{$step->targetTable()}` AS `t` WHERE ".implode(' AND ', $same).')'
-            .($match->where !== null ? " AND ({$match->where})" : '');
+            .($match->where !== null ? " AND ({$match->where})" : ''),
+            $options->sourcePrefix,
+            $options->sourceDatabase,
+        );
+        $keys = implode(', ', array_map(static fn (string $key): string => "`s`.`{$key}`", $match->keys));
+
+        if ($match->same !== null) {
+            $rows = array_values(array_filter(DB::select("SELECT `s`.* {$from} ORDER BY {$keys}"), function (object $row) use ($step, $match): bool {
+                $target = DB::table($step->targetTable())->where(array_intersect_key((array) $row, array_flip($match->keys)))->first();
+
+                return $target === null || ! ($match->same)($row, $target);
+            }));
+            $differing = count($rows);
+        } else {
+            $differing = (int) DB::scalar("SELECT COUNT(*) {$from}");
+            $rows = $differing === 0 ? [] : DB::select("SELECT {$keys} {$from} ORDER BY {$keys} LIMIT ".self::SAMPLE);
+        }
 
         $name = 'rows:'.class_basename($step);
-        $differing = (int) DB::scalar("SELECT COUNT(*) {$from}");
         if ($differing === 0) {
             $record($name, true, 'every row holds the '.implode(', ', $compared).' OpenPNE 3 gives it');
 
             return;
         }
 
-        $keys = [...$match->ids, ...$match->names];
-        $list = implode(', ', array_map(static fn (string $key): string => "`s`.`{$key}`", $keys));
-        // Only the identifying columns: a setting's value can be a page of operator HTML.
-        $sample = array_map(
-            static fn (object $row): string => implode(' ', array_map(static fn (string $key): string => "{$key}={$row->{$key}}", $keys)),
-            DB::select("SELECT {$list} {$from} ORDER BY {$list} LIMIT ".self::SAMPLE),
-        );
+        // Only the keys: a setting's value can be a page of operator HTML.
+        $named = implode('; ', array_map(
+            static fn (object $row): string => implode(' ', array_map(static fn (string $key): string => "{$key}={$row->{$key}}", $match->keys)),
+            $rows,
+        ));
 
         $record($name, false, "{$differing} row(s) are not in {$step->targetTable()} with the ".implode(', ', $compared)
-            .' OpenPNE 3 gives them (e.g. '.implode('; ', $sample).') — '.self::CHANGED_SINCE);
+            .' OpenPNE 3 gives them ('.($differing > count($rows) ? 'e.g. ' : '').$named.') — '.self::CHANGED_SINCE);
     }
 
     private static function bytes(string $sql): string
