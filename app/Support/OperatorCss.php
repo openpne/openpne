@@ -49,6 +49,12 @@ final class OperatorCss
         return OperatorContent::rawHtml() ? $css : self::withoutOtherHosts($css)[0];
     }
 
+    /** The digest of what served() returned, for the stylesheet's URL and its ETag. */
+    public static function version(string $served): string
+    {
+        return hash('xxh128', $served);
+    }
+
     /** @return list<string> the references served() empties, in order */
     public static function otherHosts(string $css): array
     {
