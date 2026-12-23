@@ -102,6 +102,8 @@
                 <input type="hidden" name="{{ $name }}" value="{{ $value }}">
             @endforeach
         @endif
+        {{-- Not sent: it tells a password manager which account the password belongs to. --}}
+        <input type="email" id="reauth_username" autocomplete="username" value="{{ $email }}" hidden>
         <table>
             <tr data-reauth-once>
                 <th><label for="reauth_password">{{ __('Password') }}</label></th>

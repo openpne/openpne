@@ -231,13 +231,15 @@ class AdminEntryTest extends TestCase
     public function test_classic_shows_one_method_at_a_time_and_links_the_others(): void
     {
         config()->set('openpne.surface_mode', 'classic_only');
-        $this->signedIn($this->withTotp($this->createAdmin()));
+        $admin = $this->withTotp($this->createAdmin());
+        $this->signedIn($admin);
 
         $this->get(route('member.admin_entry'))
             ->assertOk()
             ->assertSee('id="reauth_code"', false)
             ->assertDontSee('id="reauth_recovery_code"', false)
             ->assertSee('name="method" value="totp"', false)
+            ->assertSee('id="reauth_username" autocomplete="username" value="'.$admin->email.'"', false)
             ->assertSee(route('member.admin_entry', ['method' => 'recovery']), false);
 
         $this->get(route('member.admin_entry', ['method' => 'recovery', 'again' => 1]))

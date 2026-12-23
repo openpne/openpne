@@ -11,7 +11,10 @@ const env = vi.hoisted(() => ({ supported: true, verify: null as null | ((option
 const inertia = vi.hoisted(() => ({ visit: vi.fn(), reload: vi.fn() }));
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
-vi.mock('@inertiajs/react', () => ({ router: inertia }));
+vi.mock('@inertiajs/react', () => ({
+    router: inertia,
+    usePage: () => ({ props: { auth: { user: { email: 'me@example.com' } } } }),
+}));
 vi.mock('@laravel/passkeys', async (original) => ({
     ...(await original<typeof import('@laravel/passkeys')>()),
     Passkeys: {
@@ -505,6 +508,19 @@ test('a native operation opens on the method it came back with and sends that me
     const form = screen.getByLabelText('Password').closest('form')!;
     expect(form.getAttribute('action')).toBe('/member/admin-entry');
     expect(Object.fromEntries(new FormData(form))).toEqual({ _token: 'tok', again: '1', current_password: 'secret', recovery_code: 'aaaaa-bbbbb', method: 'recovery' });
+});
+
+test.each(['password', 'totp', 'recovery'] as const)('the %s check names the account a password manager should save under, without sending it', (method) => {
+    const state = method === 'password' ? PASSWORD_ONLY : { ...PASSWORD_ONLY, totp: true, recoveryCodes: true };
+    renderWithProviders(<ReauthPanel purpose="admin-entry" state={state} opening={{ current: 0 }} initialMethod={method} action={ADMIN_ENTRY} />);
+
+    const password = screen.getByLabelText('Password');
+    const username = document.getElementById('reauth_username') as HTMLInputElement;
+    expect(username.form).toBe((password as HTMLInputElement).form);
+    expect(username.compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(username.value).toBe('me@example.com');
+    expect(username.autocomplete).toBe('username');
+    expect(username.name).toBe('');
 });
 
 const ADMIN_ENTRY = { url: '/member/admin-entry', method: 'post', native: { csrfToken: 'tok', fields: { again: '1' } } } as const;
