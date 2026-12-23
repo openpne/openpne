@@ -30,41 +30,60 @@ class FileUploader
      */
     public function store(UploadedFile $upload, ?string $relatedType = null, ?int $relatedId = null, ?string $explicitVisibility = null): File
     {
+        return $this->save($this->prepare($upload), $relatedType, $relatedId, $explicitVisibility);
+    }
+
+    /**
+     * The slow part, before anything is saved, so a refusal costs no compensation.
+     *
+     * @throws ImageProcessingException
+     * @throws ImageProcessorUnavailableException
+     */
+    public function prepare(UploadedFile $upload): PreparedUpload
+    {
         $type = SniffedType::readAs($upload->getMimeType() ?? 'application/octet-stream');
         $format = $this->processor->intake()->canonicalFormat($type);
 
         // Only a raster is held in memory; anything else streams from the temp file.
-        $bytes = $format !== null ? (string) file_get_contents($upload->getRealPath()) : null;
+        if ($format === null) {
+            return PreparedUpload::of($upload, $type, (int) $upload->getSize(), null);
+        }
 
-        // Produced before anything is saved, so a refusal costs no compensation.
-        $canonical = $format !== null ? $this->processor->process((string) $bytes, $type, ImageSpec::canonical($format)) : null;
+        $bytes = (string) file_get_contents($upload->getRealPath());
+        $canonical = $this->processor->process($bytes, $type, ImageSpec::canonical($format));
 
-        if ($canonical !== null && strlen($canonical->bytes) > ImageSourceLimit::bytes()) {
+        if (strlen($canonical->bytes) > ImageSourceLimit::bytes()) {
             throw new ImageProcessingException(sprintf('The canonical is %d bytes, over the %d byte source limit.', strlen($canonical->bytes), ImageSourceLimit::bytes()));
         }
 
+        // A raster's type is its canonical's, the one thing inline delivery ever answers; the stored
+        // bytes keep their own container, which for a HEIC upload is not this. Their size is the
+        // upload's as received, not the canonical's.
+        return PreparedUpload::of($upload, ImageSpec::mimeFor($format), strlen($bytes), $canonical);
+    }
+
+    public function save(PreparedUpload $prepared, ?string $relatedType = null, ?int $relatedId = null, ?string $explicitVisibility = null): File
+    {
         $file = new File([
             // Opaque, backend-agnostic storage key and URL token (collision is
             // caught by the files.name unique index).
             'name' => Str::random(40),
-            // A raster's type is its canonical's, the one thing inline delivery ever answers; the stored
-            // bytes keep their own container, which for a HEIC upload is not this.
-            'type' => $format !== null ? ImageSpec::mimeFor($format) : $type,
+            'type' => $prepared->type,
             // An upload's name is not among the input ScrubMalformedInput reads.
-            'original_filename' => Utf8::scrub($upload->getClientOriginalName()),
+            'original_filename' => Utf8::scrub($prepared->upload->getClientOriginalName()),
             'related_entity_type' => $relatedType,
             'related_entity_id' => $relatedId,
             // null = inherit visibility from the owner; an ownerless admin asset passes 'public' so
             // FilePolicy serves it (an ownerless file is otherwise fail-closed denied).
             'explicit_visibility' => $explicitVisibility,
-            // The stored bytes are the upload as received; the canonical's length is not this.
-            'byte_size' => $bytes !== null ? strlen($bytes) : (int) $upload->getSize(),
-            'width' => $canonical?->width,
-            'height' => $canonical?->height,
-            'animated' => $canonical?->animated,
+            'byte_size' => $prepared->byteSize,
+            'width' => $prepared->width,
+            'height' => $prepared->height,
+            'animated' => $prepared->animated,
         ]);
 
-        $stream = $bytes !== null ? $this->memoryStream($bytes) : fopen($upload->getRealPath(), 'rb');
+        $canonical = $prepared->canonical();
+        $stream = fopen($prepared->upload->getRealPath(), 'rb');
 
         if ($stream === false) {
             throw new RuntimeException("Unable to open the uploaded file [{$file->name}].");
@@ -115,18 +134,5 @@ class FileUploader
         });
         // Drawn again on the first view if the file stays.
         $this->cache->purge($file);
-    }
-
-    /**
-     * @return resource
-     */
-    private function memoryStream(string $bytes)
-    {
-        $stream = fopen('php://temp', 'r+b');
-        assert($stream !== false);
-        fwrite($stream, $bytes);
-        rewind($stream);
-
-        return $stream;
     }
 }
