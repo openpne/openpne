@@ -138,7 +138,9 @@ export function EntryRow({ href, author, group, content, contentLines = 1, bylin
         <div className={cn('min-w-0 flex-1', metaBelowOnPhone && 'max-sm:flex max-sm:flex-col')}>
             {/* `contents` makes the name and the meta items of the column, so the meta can be ordered last. */}
             <div className={cn('flex min-h-5 min-w-0 items-center gap-1.5', metaBelowOnPhone && 'max-sm:contents')}>
-                <span className={cn('flex min-w-0 items-center gap-1.5', metaBelowOnPhone && 'max-sm:min-h-5')}>
+                {/* A box of its own only where the meta is below: inside the byline it would shrink past the
+                    chip, and the date would be drawn over it. */}
+                <span className={metaBelowOnPhone ? 'flex min-h-5 min-w-0 items-center gap-1.5 sm:contents' : 'contents'}>
                     <span className="truncate text-sm text-foreground">{subjectName}</span>
                     <AiChip isAi={author?.isAi ?? false} />
                 </span>
