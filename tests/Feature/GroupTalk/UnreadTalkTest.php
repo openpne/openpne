@@ -235,7 +235,7 @@ class UnreadTalkTest extends TalkTestCase
             GroupMember::factory()->create([
                 'group_id' => $group->getKey(),
                 'member_id' => $viewer->getKey(),
-                'talk_read_at' => $messages[0]->created_at,
+                'talk_read_at' => $messages[max($read - 1, 0)]->created_at,
                 'talk_read_message_id' => $read === 0 ? 0 : $messages[$read - 1]->getKey(),
             ]);
             $expected[$group->getKey()] = $unread;
