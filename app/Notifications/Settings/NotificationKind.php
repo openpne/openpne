@@ -6,7 +6,9 @@ namespace App\Notifications\Settings;
 
 use App\Features\GroupTalk\GroupTalkNotifyDefault;
 use App\Features\GroupTalk\GroupTalkNotifyMode;
+use App\Services\SnsSettingService;
 use App\Support\Feature;
+use App\Support\SnsSettingKey;
 use LogicException;
 
 /**
@@ -262,12 +264,16 @@ enum NotificationKind: string
     }
 
     /**
-     * Must stay true on both channels for an imported kind: an absent source key meant enabled, and
-     * the import writes no row for it. A kind whose default can be false is read in both polarities
+     * On an upgraded site it must start true on both channels for an imported kind: an absent source
+     * key meant enabled, and the import writes no row for it. A kind whose default can be false is read in both polarities
      * by every fan-out (docs/internals/notifications.md, "Broadcast fan-out").
      */
     public function defaultEnabled(NotificationChannel $channel): bool
     {
+        if (($setting = $this->mailDefaultSetting()) !== null && $channel === NotificationChannel::Mail) {
+            return (bool) app(SnsSettingService::class)->get($setting);
+        }
+
         return match ($this) {
             self::GroupTalkNewMessage => $channel === NotificationChannel::Web
                 && app(GroupTalkNotifyDefault::class)->mode() === GroupTalkNotifyMode::All,
@@ -277,13 +283,43 @@ enum NotificationKind: string
         };
     }
 
+    /** @return list<self> the broad kind of this "(x only)" variant, or the variants of this broad kind */
+    public function pairedKinds(): array
+    {
+        return array_values(array_filter(
+            self::wiredCases(),
+            fn (self $kind): bool => $kind->dependOnNot() === $this || $this->dependOnNot() === $kind,
+        ));
+    }
+
     /**
-     * Such a channel stores a row only as an override — a value equal to the current default is not
-     * written (Member::setNotificationSetting; docs/internals/notifications.md, "The per-member catalog").
+     * A value the member left as the site has it is not stored there (Member::setNotificationSetting;
+     * docs/internals/notifications.md, "The per-member catalog").
      */
     public function hasSiteDefault(NotificationChannel $channel): bool
     {
-        return $this === self::GroupTalkNewMessage && $channel === NotificationChannel::Web;
+        return $channel === NotificationChannel::Web
+            ? $this === self::GroupTalkNewMessage
+            : $this->mailDefaultSetting() !== null;
+    }
+
+    /**
+     * False for talk: its broadcast narrows a room to the opted-in rows, so a row there has to differ
+     * from the default (docs/internals/notifications.md, "Broadcast fan-out").
+     */
+    public function keepsChoiceEqualToSiteDefault(): bool
+    {
+        return $this->mailDefaultSetting() !== null;
+    }
+
+    /** The kinds that mail the whole site about every post. */
+    private function mailDefaultSetting(): ?SnsSettingKey
+    {
+        return match ($this) {
+            self::TimelineNewPost, self::TimelineNewPostOnlyFriends => SnsSettingKey::TimelineNewPostMailDefault,
+            self::DiaryNewPost, self::DiaryNewPostOnlyFriends => SnsSettingKey::DiaryNewPostMailDefault,
+            default => null,
+        };
     }
 
     /**

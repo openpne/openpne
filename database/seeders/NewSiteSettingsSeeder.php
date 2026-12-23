@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Settings a new site starts with where an absent row has to mean something else, for the sites that
- * were running before the setting existed (docs/internals/feature-toggles.md, "Storage").
+ * were running before the setting existed (docs/internals/feature-toggles.md, "Storage";
+ * docs/internals/notifications.md, "The per-member catalog").
  */
 class NewSiteSettingsSeeder extends Seeder
 {
@@ -19,9 +20,11 @@ class NewSiteSettingsSeeder extends Seeder
             return;
         }
 
-        DB::table('sns_settings')->insertOrIgnore([
-            'key' => SnsSettingKey::FeatureBlockEnabled->value,
-            'value' => SnsSettingKey::FeatureBlockEnabled->encode(false),
-        ]);
+        $off = [SnsSettingKey::FeatureBlockEnabled, SnsSettingKey::TimelineNewPostMailDefault, SnsSettingKey::DiaryNewPostMailDefault];
+
+        DB::table('sns_settings')->insertOrIgnore(array_map(
+            static fn (SnsSettingKey $key): array => ['key' => $key->value, 'value' => $key->encode(false)],
+            $off,
+        ));
     }
 }

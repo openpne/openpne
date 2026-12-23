@@ -48,7 +48,7 @@ class InstallSeederCoverageTest extends TestCase
 
         $this->assertNotEmpty($written);
         // The upgrade copies into sns_settings beside whatever an operator set, so what must not collide there is the key.
-        $this->assertSame([SnsSettingKey::FeatureBlockEnabled->value], DB::table('sns_settings')->whereNotIn('key', $settings)->pluck('key')->all(), 'a new install-time setting: check that no upgrade step writes the key');
+        $this->assertEqualsCanonicalizing([SnsSettingKey::FeatureBlockEnabled->value, SnsSettingKey::TimelineNewPostMailDefault->value, SnsSettingKey::DiaryNewPostMailDefault->value], DB::table('sns_settings')->whereNotIn('key', $settings)->pluck('key')->all(), 'a new install-time setting: check that no upgrade step writes the key');
         $this->assertSame([], array_values(array_diff($written, ['sns_settings'], UpgradeRunner::INSTALL_TABLES)), 'an installed table the upgrade would collide on is not checked');
         $this->assertSame([], array_values(array_diff(UpgradeRunner::INSTALL_TABLES, $targets)), 'INSTALL_TABLES names a table no step targets');
     }

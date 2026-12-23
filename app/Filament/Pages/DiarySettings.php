@@ -74,6 +74,9 @@ class DiarySettings extends SettingGroupPage
                     ->minValue(0)
                     ->maxValue(SnsSettingKey::DIARY_SEARCH_PERIOD_MAX_DAYS)
                     ->required(),
+                Toggle::make(SnsSettingKey::DiaryNewPostMailDefault->value)
+                    ->label(SnsSettingKey::DiaryNewPostMailDefault->label())
+                    ->helperText(__('A member who chose for themselves keeps their choice. The notification on the site is sent either way.')),
             ]);
     }
 }

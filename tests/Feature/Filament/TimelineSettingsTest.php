@@ -7,6 +7,9 @@ namespace Tests\Feature\Filament;
 use App\Features\Timeline\TimelineAutoPost;
 use App\Features\Timeline\TimelinePosting;
 use App\Filament\Pages\TimelineSettings;
+use App\Models\Member;
+use App\Notifications\Settings\NotificationChannel;
+use App\Notifications\Settings\NotificationKind;
 use App\Support\SnsSettingKey;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -55,6 +58,34 @@ class TimelineSettingsTest extends TestCase
         $this->assertFalse(TimelinePosting::enabled());
 
         Livewire::test(TimelineSettings::class)->assertSet('data.timeline_posting_enabled', false);
+    }
+
+    public function test_the_mail_default_is_on_until_turned_off_and_reaches_the_members_settings(): void
+    {
+        $member = Member::factory()->create();
+        $this->assertTrue($member->wantsNotification(NotificationKind::TimelineNewPost, NotificationChannel::Mail));
+
+        Livewire::test(TimelineSettings::class)
+            ->assertSet('data.timeline_new_post_mail_default', true)
+            ->fillForm(['timeline_new_post_mail_default' => false])
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertFalse($member->wantsNotification(NotificationKind::TimelineNewPost, NotificationChannel::Mail));
+        $this->assertFalse($member->wantsNotification(NotificationKind::TimelineNewPostOnlyFriends, NotificationChannel::Mail));
+        $this->assertTrue($member->wantsNotification(NotificationKind::TimelineNewPost, NotificationChannel::Web));
+        $this->assertTrue($member->wantsNotification(NotificationKind::DiaryNewPost, NotificationChannel::Mail));
+    }
+
+    public function test_a_page_opened_before_a_setting_existed_saves_without_touching_it(): void
+    {
+        $page = Livewire::test(TimelineSettings::class);
+        $page->set('data', array_diff_key($page->get('data'), ['timeline_new_post_mail_default' => true]))
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('sns_settings', ['key' => 'timeline_posting_enabled', 'value' => '1']);
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'timeline_new_post_mail_default']);
     }
 
     public function test_defaults_off_when_no_row_exists(): void

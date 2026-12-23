@@ -77,12 +77,14 @@ abstract class SettingGroupPage extends Page
 
     public function save(): void
     {
-        $data = $this->form->getState();
         $keys = SnsSettingKey::inGroup($this->settingGroup());
+        // A page opened before the site was updated holds nothing for a key added since, which getState() may read as off.
+        $shown = array_filter($keys, fn (SnsSettingKey $key): bool => array_key_exists($key->value, $this->data ?? []));
+        $data = $this->form->getState();
         $before = SettingsSnapshot::ofSettings($keys);
 
-        DB::transaction(function () use ($data, $keys): void {
-            foreach ($keys as $key) {
+        DB::transaction(function () use ($data, $shown): void {
+            foreach ($shown as $key) {
                 DB::table('sns_settings')->upsert([['key' => $key->value, 'value' => $key->encode($key->coerce($data[$key->value] ?? $key->default()))]], ['key'], ['value']);
             }
         }, attempts: static::SAVE_ATTEMPTS);

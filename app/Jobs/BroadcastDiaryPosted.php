@@ -5,8 +5,8 @@ namespace App\Jobs;
 use App\Features\Diary\Queries\DiaryPostedRecipients;
 use App\Models\Diary;
 use App\Notifications\Diary\DiaryPostedNotification;
+use App\Notifications\Settings\BroadcastChoices;
 use App\Notifications\Settings\NotificationKind;
-use App\Notifications\Settings\OptedOutMembers;
 use App\Queue\Broadcast;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -16,7 +16,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * The chunked walk, the single opt-out query and the union of the two catalog kinds are in
+ * The chunked walk, the single query of choices and the union of the two catalog kinds are in
  * docs/internals/notifications.md, "Broadcast fan-out".
  */
 class BroadcastDiaryPosted implements Broadcast, ShouldQueue
@@ -53,13 +53,13 @@ class BroadcastDiaryPosted implements Broadcast, ShouldQueue
 
         $audience->select('id', 'email', 'locale', 'owner_member_id')
             ->chunkById(self::CHUNK, function (EloquentCollection $members) use ($diary, $author, $friendIds): void {
-                $optedOut = OptedOutMembers::among($members->pluck('id'), [NotificationKind::DiaryNewPost, NotificationKind::DiaryNewPostOnlyFriends]);
+                $choices = BroadcastChoices::among($members->pluck('id'), [NotificationKind::DiaryNewPost, NotificationKind::DiaryNewPostOnlyFriends]);
 
                 foreach ($members as $member) {
                     $kinds = $friendIds->has($member->getKey())
                         ? [NotificationKind::DiaryNewPost, NotificationKind::DiaryNewPostOnlyFriends]
                         : [NotificationKind::DiaryNewPost];
-                    $channels = $optedOut->channelsFor((int) $member->getKey(), $kinds, canMail: $member->email !== null);
+                    $channels = $choices->channelsFor((int) $member->getKey(), $kinds, canMail: $member->email !== null);
                     if ($channels === []) {
                         continue;
                     }

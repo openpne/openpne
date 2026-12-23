@@ -302,9 +302,14 @@ export default function NotificationSettings() {
                                             { value: 'friends', label: t('%Friends% only') },
                                             { value: 'off', label: t('Do not notify') },
                                         ];
+                                        const inherited = broad.siteDefault[channel] && narrow.siteDefault[channel];
+                                        const legend = inherited ? `${channelLabel[channel]} ${t('(default)')}` : channelLabel[channel];
                                         return (
-                                            <RadioCardGroup key={channel} legend={`${group.caption} — ${channelLabel[channel]}`}>
-                                                <p aria-hidden className="pb-1.5 text-sm text-foreground">{channelLabel[channel]}</p>
+                                            <RadioCardGroup key={channel} legend={`${group.caption} — ${legend}`}>
+                                                <p aria-hidden className="pb-1.5 text-sm text-foreground">
+                                                    {channelLabel[channel]}
+                                                    {inherited && <span className="text-muted-foreground"> {t('(default)')}</span>}
+                                                </p>
                                                 <div className="flex flex-wrap gap-2">
                                                     {options.map((opt) => (
                                                         <RadioPill

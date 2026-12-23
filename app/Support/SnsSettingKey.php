@@ -36,6 +36,15 @@ enum SnsSettingKey: string
     /** Off refuses new posts and replies; what is already posted stays readable. */
     case TimelinePostingEnabled = 'timeline_posting_enabled';
 
+    /**
+     * The mail default of the "new post" kinds, which a member's own row overrides. An absent row means
+     * on, as in OpenPNE 3, but openpne:install writes a new site's off (docs/internals/notifications.md,
+     * "The per-member catalog").
+     */
+    case TimelineNewPostMailDefault = 'timeline_new_post_mail_default';
+
+    case DiaryNewPostMailDefault = 'diary_new_post_mail_default';
+
     /** A new %diary% is announced on the %activity% as its author (OpenPNE 3 op_diary_plugin_update_activity). */
     case DiaryAutoTimelinePost = 'diary_auto_timeline_post';
 
@@ -225,10 +234,10 @@ enum SnsSettingKey: string
             self::SurfaceMode => SettingGroup::Surface,
             self::RegistrationMode, self::CaptchaEnabled => SettingGroup::Auth,
             self::AllowWebPublicAge, self::ProfileVisibilityPolicy => SettingGroup::Privacy,
-            self::TimelineAllowWebPublic, self::TimelinePostingEnabled,
+            self::TimelineAllowWebPublic, self::TimelinePostingEnabled, self::TimelineNewPostMailDefault,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost => SettingGroup::Timeline,
             self::DiaryAllowWebPublic, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
-            self::DiarySearchPeriodDays => SettingGroup::Diary,
+            self::DiarySearchPeriodDays, self::DiaryNewPostMailDefault => SettingGroup::Diary,
             self::GadgetHomeLayout, self::GadgetProfileLayout, self::GadgetLoginLayout => SettingGroup::GadgetLayout,
             self::CustomCss, self::PcHtmlHead, self::PcHtmlTop2, self::PcHtmlTop, self::PcHtmlBottom2,
             self::PcHtmlBottom, self::FooterBefore, self::FooterAfter,
@@ -283,6 +292,8 @@ enum SnsSettingKey: string
             // OpenPNE 3's op_activity_is_open is an sfConfig (app.yml) value, not an sns_config row, so
             // there is nothing to copy; upgraded sites fall back to the same off default.
             self::TimelineAllowWebPublic => null,
+            // OpenPNE 3 kept each member's choice and no site-wide one.
+            self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault => null,
             self::TimelinePostingEnabled => 'is_allow_post_activity',
             self::DiaryAutoTimelinePost => 'op_diary_plugin_update_activity',
             self::GroupAutoTimelinePost => 'op_community_topic_plugin_update_activity',
@@ -436,6 +447,7 @@ enum SnsSettingKey: string
             self::DiaryAllowWebPublic => true,
             // On, as OpenPNE 3 shipped them: posting and the search screen are open until an admin closes them.
             self::TimelinePostingEnabled, self::DiarySearchEnabled => true,
+            self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault => true,
             // Off, as OpenPNE 3 shipped both update_activity switches.
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost => false,
             self::DiarySearchPeriodEnabled => false,
@@ -495,7 +507,7 @@ enum SnsSettingKey: string
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
             self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureUploadFileEnabled,
             self::LinkCardEnabled, self::YoutubeEmbedEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
-            self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost,
+            self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost, self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault,
             self::AiAccountsEnabled, self::ImageUploadBrowserShrink => (bool) $value,
             // A non-numeric submission lands on 0, the safe side of a cap.
             self::AiAccountLimit => (int) (is_string($value) ? trim($value) : $value),
@@ -522,7 +534,7 @@ enum SnsSettingKey: string
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
             self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureUploadFileEnabled,
             self::LinkCardEnabled, self::YoutubeEmbedEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
-            self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost,
+            self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost, self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault,
             self::AiAccountsEnabled, self::ImageUploadBrowserShrink => $value ? '1' : '0',
             self::AiAccountLimit, self::DiarySearchPeriodDays => (string) (int) $value,
             self::MemberCapacity, self::AiAccountCapacity => $value === null ? '' : (string) max(0, (int) $value),
@@ -577,6 +589,7 @@ enum SnsSettingKey: string
             self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled => $value !== '0',
             // The same direction: the shrink is on unless an operator turned it off.
             self::ImageUploadBrowserShrink => $value !== '0',
+            self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault => $value !== '0',
             // The value is a path segment: a package not on disk, or a name outside OpenPNE 3's rule, reads as the default skin.
             self::ClassicTheme => ClassicThemes::find($value) === null ? '' : $value,
             default => $value,
@@ -600,6 +613,8 @@ enum SnsSettingKey: string
             self::ProfileVisibilityPolicy => __('Who can see a member\'s profile page'),
             self::TimelineAllowWebPublic => __('Allow members to make %activity% posts public to the web'),
             self::TimelinePostingEnabled => __('Allow members to post %activity%'),
+            self::TimelineNewPostMailDefault => __('Mail members about new %activity% posts by default'),
+            self::DiaryNewPostMailDefault => __('Mail members about new %diaries% by default'),
             self::DiaryAutoTimelinePost => __('Announce a new %diary% on the %activity%'),
             self::GroupAutoTimelinePost => __('Announce a new %topic% or event on the %activity%'),
             self::DiaryAllowWebPublic => __('Allow members to make %diary% entries public to the web'),
@@ -667,7 +682,7 @@ enum SnsSettingKey: string
             self::SnsName, self::AdminMailAddress, self::ModernHome, self::ModernGroupList => true,
             self::SnsTitle, self::SurfaceMode, self::RegistrationMode, self::CaptchaEnabled, self::AllowWebPublicAge, self::ProfileVisibilityPolicy,
             self::TimelineAllowWebPublic, self::TimelinePostingEnabled, self::DiaryAllowWebPublic, self::DiarySearchEnabled,
-            self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost,
+            self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost, self::TimelineNewPostMailDefault, self::DiaryNewPostMailDefault,
             self::DiarySearchPeriodEnabled, self::DiarySearchPeriodDays, self::LinkCardEnabled, self::YoutubeEmbedEnabled,
             self::AiAccountsEnabled, self::AiAccountLimit,
             self::GadgetHomeLayout, self::GadgetProfileLayout, self::GadgetLoginLayout,

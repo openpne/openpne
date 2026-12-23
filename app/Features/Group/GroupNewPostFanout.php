@@ -4,8 +4,8 @@ namespace App\Features\Group;
 
 use App\Features\Block\BlockLookup;
 use App\Models\Member;
+use App\Notifications\Settings\BroadcastChoices;
 use App\Notifications\Settings\NotificationKind;
-use App\Notifications\Settings\OptedOutMembers;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Notifications\Notification;
@@ -29,10 +29,10 @@ class GroupNewPostFanout
                 if ($author !== null) {
                     $members = $members->except(BlockLookup::idsBlockedBetween($author));
                 }
-                $optedOut = OptedOutMembers::among($members->pluck('id'), [$kind]);
+                $choices = BroadcastChoices::among($members->pluck('id'), [$kind]);
 
                 foreach ($members as $member) {
-                    $channels = $optedOut->channelsFor((int) $member->getKey(), [$kind], canMail: $mailTemplateEnabled && $member->email !== null);
+                    $channels = $choices->channelsFor((int) $member->getKey(), [$kind], canMail: $mailTemplateEnabled && $member->email !== null);
                     if ($channels === []) {
                         continue;
                     }

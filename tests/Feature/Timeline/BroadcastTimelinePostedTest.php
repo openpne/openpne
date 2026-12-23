@@ -14,6 +14,7 @@ use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Notifications\Timeline\TimelinePostedNotification;
 use App\Support\Feature;
+use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -73,6 +74,25 @@ class BroadcastTimelinePostedTest extends TestCase
         $this->broadcast($this->newPost($author, Visibility::Open));
 
         Notification::assertSentTo($reader, TimelinePostedNotification::class);
+    }
+
+    public function test_a_site_that_mails_no_new_post_by_default_mails_only_those_who_chose_it(): void
+    {
+        Notification::fake();
+        $this->setSnsSetting(SnsSettingKey::TimelineNewPostMailDefault, false);
+        [$author, $quiet, $chose, $friendOnly, $stranger, $off] = Member::factory()->count(6)->create()->all();
+        $this->makeFriends($author, $friendOnly);
+        $chose->setNotificationSetting(NotificationKind::TimelineNewPost, NotificationChannel::Mail, true);
+        $friendOnly->setNotificationSetting(NotificationKind::TimelineNewPostOnlyFriends, NotificationChannel::Mail, true);
+        $stranger->setNotificationSetting(NotificationKind::TimelineNewPostOnlyFriends, NotificationChannel::Mail, true);
+        $off->setNotificationSetting(NotificationKind::TimelineNewPost, NotificationChannel::Web, false);
+
+        $this->broadcast($this->newPost($author));
+
+        foreach ([[$quiet, ['database']], [$chose, ['mail', 'database']], [$friendOnly, ['mail', 'database']], [$stranger, ['database']]] as [$member, $expected]) {
+            Notification::assertSentTo($member, TimelinePostedNotification::class, fn (TimelinePostedNotification $n, array $channels): bool => $channels === $expected);
+        }
+        Notification::assertNotSentTo($off, TimelinePostedNotification::class);
     }
 
     public function test_a_friends_post_notifies_only_the_authors_friends(): void
