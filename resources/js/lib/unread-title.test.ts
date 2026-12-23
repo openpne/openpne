@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { withUnreadPrefix } from './unread-title.ts';
+import { withoutUnreadPrefix, withUnreadPrefix } from './unread-title.ts';
 
 test('a waiting count leads the title', () => {
     assert.equal(withUnreadPrefix('Home - SNS', 3), '(3) Home - SNS');
@@ -23,4 +23,9 @@ test('a title that itself opens with a parenthesised number keeps it', () => {
 test('parentheses elsewhere in the title are left alone', () => {
     assert.equal(withUnreadPrefix('Diary (draft) - SNS', 2), '(2) Diary (draft) - SNS');
     assert.equal(withUnreadPrefix('Diary (draft) - SNS', 0), 'Diary (draft) - SNS');
+});
+
+test('the prefix comes off again, and only the prefix', () => {
+    assert.equal(withoutUnreadPrefix('(99+) (2026) Roadmap - SNS', 120), '(2026) Roadmap - SNS');
+    assert.equal(withoutUnreadPrefix('(2026) Roadmap - SNS', 0), '(2026) Roadmap - SNS');
 });

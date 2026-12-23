@@ -96,7 +96,7 @@
                 @php $currentVisibility = (int) old("visibility.{$id}", $field->visibility->value); @endphp
                 <div class="publicFlag">
                     {{-- _partsForm.php hands the widget's class to the whole profile widget, so the audience select wears it too. --}}
-                    <select id="profile_{{ $profile->name }}_public_flag" name="visibility[{{ $id }}]"@if ($widgetClass) class="{{ $widgetClass }}"@endif>
+                    <select id="profile_{{ $profile->name }}_public_flag" name="visibility[{{ $id }}]"@if ($widgetClass) class="{{ $widgetClass }}"@endif aria-label="{{ $profile->getCaption($lang) }} {{ __('Visibility') }}">
                         @foreach ($profile->visibilityOptions($field->visibility) as $option)
                             <option value="{{ $option->value }}" @selected($currentVisibility === $option->value)>{{ __($option->label()) }}</option>
                         @endforeach

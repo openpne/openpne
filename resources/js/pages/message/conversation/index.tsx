@@ -1,6 +1,7 @@
 import { Head, usePage } from '@inertiajs/react';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ChatArrivals } from '@/components/chat-arrivals';
 import { ChatDayHeading } from '@/components/chat-day-heading';
 import { ChatScrollDay } from '@/components/chat-scroll-day';
 import { Button } from '@/components/ui/button';
@@ -259,6 +260,8 @@ export default function MessageConversation() {
             {/* The withdrawn bucket keeps it: nobody can write there again, so it is the one
                 conversation whose only remaining action is clearing it out. */}
             <DeleteConversation path={path} />
+
+            <ChatArrivals messages={messages} live={atLatest && stream.caughtUp} generation={generation} />
 
             {/* Withheld while the banner has this slot, and at the foot of the live window
                 (docs/internals/group-talk.md, "Date headings, and what stands above a row"). */}

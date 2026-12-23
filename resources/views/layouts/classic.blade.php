@@ -127,7 +127,7 @@
                         </div><!-- Left -->
                     @endif
 
-                    <div id="Center">
+                    <div id="Center" role="main">
                         @yield('content')
                         {!! layout_hook(LayoutHook::ClassicCenterEnd) !!}
                     </div><!-- Center -->
