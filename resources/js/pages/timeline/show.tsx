@@ -3,7 +3,7 @@ import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { useId, type FormEvent } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { MentionTextarea } from '@/components/compose/mention-textarea';
@@ -31,6 +31,7 @@ import { useDeleteTimelinePost } from './post-card';
 import { timelineReactionEndpoints } from './reactions';
 import { TimelineReplyRow } from './reply-row';
 import type { TimelinePostEntry } from './types';
+import { useEditTimelinePost } from './use-edit-post';
 
 interface ShowProps extends PageProps {
     post: TimelinePostEntry;
@@ -46,6 +47,7 @@ export default function TimelineShow() {
     const t = useT();
     const { post, replies, viewerId, canPost, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
     const remove = useDeleteTimelinePost(viewerId);
+    const { edit, dialog: editDialog } = useEditTimelinePost();
     const sheet = useRowSheet();
     const hint = useRowActionsHint();
     const reactions = useReactions(timelineReactionEndpoints, renderGeneration);
@@ -77,7 +79,7 @@ export default function TimelineShow() {
             <Heading variant="page">{t('Post detail')}</Heading>
 
             <Panel bodyClassName="space-y-2">
-                <PostByline author={post.author} href={`/member/${post.author.id}/timeline`} at={post.createdAt} menu={<RowMenu items={post.canDelete ? [{ label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void remove(post) }] : []} />} />
+                <PostByline author={post.author} href={`/member/${post.author.id}/timeline`} at={post.createdAt} edited={post.editedAt !== null} menu={<RowMenu items={[post.canEdit ? { label: t('Edit'), icon: Pencil, onSelect: () => edit(post) } : null, post.canDelete ? { label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void remove(post) } : null]} />} />
                 <p className="whitespace-pre-wrap break-words">
                     <EntityText text={post.body} mentions={post.mentions} tags={post.tags} />
                 </p>
@@ -97,6 +99,7 @@ export default function TimelineShow() {
                             <TimelineReplyRow
                                 key={reply.id}
                                 reply={reply}
+                                onEdit={() => edit(reply)}
                                 onDelete={() => void remove(reply, null, 'reply')}
                                 reactions={rowReactions(reply.id, reply.reactions, reactionVocabulary, rowsReactions)}
                                 onOpenActions={(row) => {
@@ -137,6 +140,7 @@ export default function TimelineShow() {
             </Panel>
             )}
             {reactions.reactorsFor !== null && <ReactorsDialog url={reactions.reactorsUrl(reactions.reactorsFor)} emoji={reactions.reactorsEmoji} returnFocusTo={reactions.reactorsOpener} onClose={reactions.closeReactors} />}
+            {editDialog}
             <RowSheetHost
                 sheet={sheet}
                 spec={(id) => {
@@ -156,6 +160,7 @@ export default function TimelineShow() {
                         canReact: true,
                         onToggle: (emoji, mine) => rowsReactions.toggle(reply.id, emoji, mine),
                         onShowReactors: (opener) => reactions.showReactors(reply.id, undefined, opener),
+                        onEdit: reply.canEdit ? (opener) => edit(reply, opener) : undefined,
                         onDelete: reply.canDelete ? (opener) => void remove(reply, opener, 'reply') : undefined,
                     };
                 }}

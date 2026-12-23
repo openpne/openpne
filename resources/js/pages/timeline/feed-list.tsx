@@ -8,6 +8,7 @@ import type { useReactions } from '@/lib/reactions/use-reactions';
 import { useRowActionsHint } from '@/lib/use-row-actions-hint';
 import { TimelinePostCard, useDeleteTimelinePost } from './post-card';
 import type { TimelinePostEntry } from './types';
+import { useEditTimelinePost } from './use-edit-post';
 
 /** The feed's rows and the sheet a press on one raises, shared by every page that lists posts. */
 export function TimelineFeedList({
@@ -24,6 +25,7 @@ export function TimelineFeedList({
     const sheet = useRowSheet();
     const hint = useRowActionsHint();
     const reactions = hint.learnedFrom(pageReactions);
+    const { edit, dialog: editDialog } = useEditTimelinePost();
     const deletePost = useDeleteTimelinePost(viewerId);
 
     return (
@@ -37,6 +39,7 @@ export function TimelineFeedList({
                             post={post}
                             viewerId={viewerId}
                             reactions={rowReactions(post.id, post.reactions, reactionVocabulary, reactions)}
+                            onEdit={() => edit(post)}
                             onOpenActions={(row) => {
                                 hint.dismiss();
                                 sheet.open(post.id, row);
@@ -64,11 +67,13 @@ export function TimelineFeedList({
                         canReact: true,
                         onToggle: (emoji, mine) => reactions.toggle(post.id, emoji, mine),
                         onShowReactors: (opener) => reactions.showReactors(post.id, undefined, opener),
+                        onEdit: post.canEdit ? (opener) => edit(post, opener) : undefined,
                         onDelete: post.canDelete ? (opener) => void deletePost(post, opener) : undefined,
                         link: () => rowLink(`/timeline/${post.id}`),
                     };
                 }}
             />
+            {editDialog}
         </>
     );
 }

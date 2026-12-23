@@ -27,6 +27,7 @@ class TimelinePost extends Model
     {
         return [
             'link_card_synced_at' => 'datetime',
+            'edited_at' => 'datetime',
             'visibility' => Visibility::class,
         ];
     }

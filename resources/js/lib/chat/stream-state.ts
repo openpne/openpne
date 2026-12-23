@@ -259,6 +259,19 @@ export function mergeTouched<M extends ChatStreamRow>(
 }
 
 /**
+ * The answer to an edit of a row already held. A watermark at or past `version` means a poll has
+ * delivered this edit, or a later one, already. The answer carries no reactions, so the row keeps its own.
+ */
+export function mergeEdited<M extends ChatStreamRow>(state: ChatStreamState<M>, edited: M, version: number): ChatStreamState<M> {
+    const held = state.messages.find((message) => message.id === edited.id);
+    if (held === undefined || (state.reactionsVersion !== undefined && state.reactionsVersion >= version)) {
+        return state;
+    }
+
+    return merge(state, [{ ...edited, reactions: held.reactions }], state.hasOlder);
+}
+
+/**
  * The move applies to the row as it stands now, not to the aggregate the write answered with, and
  * only while the watermark still stands where the tap was sent. Once it has moved the poll owns the
  * row, including the viewer's own flag, and nothing is lost: a poll past the write's version

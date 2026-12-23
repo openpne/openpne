@@ -33,6 +33,8 @@ class WriteThrottleRoutesTest extends TestCase
             'timeline.store' => ['timeline.store', 'throttle:posting'],
             'upload_file.store' => ['upload_file.store', 'throttle:posting'],
             'timeline.reply.store' => ['timeline.reply.store', 'throttle:posting'],
+            'timeline.update' => ['timeline.update', 'throttle:posting'],
+            'group.talk.update' => ['group.talk.update', 'throttle:posting'],
             'group.talk.store' => ['group.talk.store', 'throttle:posting'],
             'compose.preview' => ['compose.preview', 'throttle:preview'],
             'timeline.mention_candidates' => ['timeline.mention_candidates', 'throttle:mention-search'],

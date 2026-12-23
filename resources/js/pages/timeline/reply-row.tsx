@@ -1,5 +1,6 @@
-import { Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
+import { EditedMark } from '@/components/edited-mark';
 import { EntityText } from '@/components/entity-text';
 import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
@@ -20,11 +21,13 @@ import type { TimelinePostEntry } from './types';
  */
 export function TimelineReplyRow({
     reply,
+    onEdit,
     onDelete,
     reactions,
     onOpenActions,
 }: {
     reply: TimelinePostEntry;
+    onEdit?: () => void;
     onDelete: () => void;
     reactions: RowReactions;
     onOpenActions?: (row: HTMLElement) => void;
@@ -43,6 +46,13 @@ export function TimelineReplyRow({
                 <RevealBar>
                     {/* With chips the add button stands at their end; two of the same name on one row would be one too many. */}
                     {reactions.onToggle !== undefined && reactions.chips.length === 0 && <ReactionAdd chips={reactions.chips} vocabulary={reactions.vocabulary} onPick={reactions.onToggle} />}
+                    {reply.canEdit && onEdit !== undefined && (
+                        <Tip label={t('Edit')}>
+                            <button type="button" onClick={() => onEdit()} className={ICON_BUTTON}>
+                                <Pencil className="size-4" aria-hidden />
+                            </button>
+                        </Tip>
+                    )}
                     {reply.canDelete && (
                         <Tip label={t('Delete')}>
                             <button type="button" onClick={() => onDelete()} className={cn(ICON_BUTTON, 'hover:bg-destructive/10 hover:text-destructive')}>
@@ -56,7 +66,10 @@ export function TimelineReplyRow({
                 <Link href={`/member/${reply.author.id}/timeline`} className="text-link hover:underline">
                     {reply.author.name}
                 </Link>
-                <Timestamp at={reply.createdAt} preset="relative" className="text-muted-foreground" />
+                <span className="flex shrink-0 items-center gap-2 text-muted-foreground">
+                    <Timestamp at={reply.createdAt} preset="relative" />
+                    <EditedMark at={reply.editedAt} />
+                </span>
             </div>
             <p className="whitespace-pre-wrap break-words">
                 <EntityText text={reply.body} mentions={reply.mentions} tags={reply.tags} />

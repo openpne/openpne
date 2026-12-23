@@ -39,7 +39,9 @@ class TimelineMentionedNotification extends Notification implements FeatureNotif
     public function shouldSend(Member $notifiable, string $channel): bool
     {
         return $this->featureShouldSend($notifiable, $channel)
-            && TimelineNotificationEligibility::canReceive($notifiable, $this->post, $this->author);
+            && TimelineNotificationEligibility::canReceive($notifiable, $this->post, $this->author)
+            // The author may have edited the mention out while this waited.
+            && $this->post->mentions()->where('member_id', $notifiable->getKey())->exists();
     }
 
     /** @return list<string> */
