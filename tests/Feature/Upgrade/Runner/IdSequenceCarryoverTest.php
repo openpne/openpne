@@ -22,7 +22,7 @@ class IdSequenceCarryoverTest extends UpgradeSqlTestCase
     protected function tearDown(): void
     {
         // The counter outlives the rows, and other tests share the table.
-        if (DB::connection()->getDriverName() === 'mysql') {
+        if ($this->app !== null) {
             Diary::query()->delete();
             DB::statement('ALTER TABLE `diaries` AUTO_INCREMENT = 1');
         }
