@@ -18,9 +18,9 @@ trait PersistsGadgetConfig
     /** @var array<string, mixed> */
     private array $gadgetConfig = [];
 
-    /** Whether the gadget's Markdown body was stored when the form was filled. */
+    /** Whether the gadget's Markdown body was stored when the form was filled; null for a new gadget, and on a page opened before the site was updated to record it. */
     #[Locked]
-    public bool $markdownStored = false;
+    public ?bool $markdownStored = null;
 
     /**
      * @param  array<string, mixed>  $data
@@ -59,7 +59,7 @@ trait PersistsGadgetConfig
                 $row = ['value' => $value === null ? null : (string) $value];
                 $stored = GadgetConfigRow::lockedExists($target['gadget_id'], $target['name']);
 
-                if ($target['name'] === OperatorContentConversion::GADGET_MARKDOWN && ! OperatorContentConversion::savesMarkdown($this->markdownStored, (string) $value)) {
+                if ($target['name'] === OperatorContentConversion::GADGET_MARKDOWN && ! OperatorContentConversion::savesMarkdown($this->markdownStored ?? $stored, (string) $value)) {
                     continue;
                 }
 

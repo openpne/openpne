@@ -7,6 +7,7 @@ namespace App\Upgrade\Runner;
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\SourceRef;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Counts the free areas holding HTML on the smartphone layout's screens other than its home, which
@@ -29,14 +30,17 @@ final class SmartphoneAreaPreflight
     {
         $config = SourceRef::table('gadget_config');
         $rows = DB::select((new InsertSelectCompiler)->resolveSourceRefs(
-            'SELECT `g`.`id` AS `id`, `g`.`type` AS `type` FROM '.SourceRef::table('gadget').' AS `g`'
-            ." WHERE `g`.`name` = 'freeArea' AND `g`.`type` IN (".implode(', ', array_fill(0, count(self::SCREENS), '?')).')'
+            'SELECT `g`.`id` AS `id`, `g`.`type` AS `type`,'
             // The last row of a name, as HomeNoticeStamp reads the home's.
-            ." AND TRIM(COALESCE((SELECT `c`.`value` FROM {$config} AS `c` WHERE `c`.`gadget_id` = `g`.`id` AND `c`.`name` = 'value' ORDER BY `c`.`id` DESC LIMIT 1), '')) <> ''"
+            ." (SELECT `c`.`value` FROM {$config} AS `c` WHERE `c`.`gadget_id` = `g`.`id` AND `c`.`name` = 'value' ORDER BY `c`.`id` DESC LIMIT 1) AS `value`"
+            .' FROM '.SourceRef::table('gadget').' AS `g`'
+            ." WHERE `g`.`name` = 'freeArea' AND `g`.`type` IN (".implode(', ', array_fill(0, count(self::SCREENS), '?')).')'
             .' ORDER BY `g`.`id`',
             $sourcePrefix,
             $sourceDatabase,
         ), array_keys(self::SCREENS));
+        // Str::trim also cuts U+3000, &nbsp; and zero-width characters, which draw nothing.
+        $rows = array_filter($rows, static fn (object $row): bool => Str::trim(html_entity_decode((string) $row->value, ENT_QUOTES | ENT_HTML5, 'UTF-8')) !== '');
 
         if ($rows === []) {
             return new PreflightReport([], []);

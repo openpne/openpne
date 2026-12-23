@@ -111,8 +111,10 @@ Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
   the transaction commits, so a rollback leaves it unchanged. Deleting the member's `database` rows
   is housekeeping, done inside that transaction; a `session.connection` other than the caller's keeps
   its rows until they expire, since a delete there after the commit would also take a sign-in made
-  since. A withdrawal revokes at its start and, once the member's row is gone, deletes the rows on
-  either connection, as no sign-in can follow. A pending email change's link, confirmed without a session, holds only while the generation
+  since. A withdrawal raises the value at its start and leaves the rows, signed out, so that a second
+  press of the button keeps its CSRF token and is told that the withdrawal has started
+  (`GuestLoginRedirect`). Once the member's row is gone it deletes the rows that still name the member, on
+  either connection, as no sign-in can follow; one a device used since the start names no one and expires as a guest's. A pending email change's link, confirmed without a session, holds only while the generation
   it was requested at is the member's (`EmailChangeRequest::isLiveFor()`), so the revocation writes
   nothing for it: on InnoDB a delete there would lock gaps in the pending rows' unique index against
   other members' requests.
@@ -148,10 +150,12 @@ of them, or all but the one in use. Neither asks for an identity check: ending a
   nothing moves: the identity check has it sign in again first.
 - **Ending one** (`SessionRevocation::revokeLogin()`) ends the login as its own logout would
   ([security.md](security.md), "Grants"), deletes its push subscriptions, then deletes its rows; the
-  generation stays, so no other device is touched. A request the device still has running updates its
+  generation stays, so no other device is signed out. A request the device still has running updates its
   row and never inserts it, so it brings nothing back. The next request opens an empty session, so a
   form left open there is answered with a 419.
-- **Ending the others** raises the generation, keeping the current session.
+- **Ending the others** raises the generation, keeping the current session. Both routes hold the
+  session's lock (`->block()`), so a second press reads the value the first one left instead of being
+  refused as revoked or saving the old one back.
 - **On a driver other than `database`** sessions cannot be found by member: the page says so and
   offers only the second.
 - **Accepted:** a device passing an identity check as its login is ended may be moving to a new

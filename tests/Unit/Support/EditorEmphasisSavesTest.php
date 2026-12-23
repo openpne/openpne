@@ -4,6 +4,7 @@ namespace Tests\Unit\Support;
 
 use App\Support\CjkEmphasisParser;
 use App\Support\MarkdownText;
+use App\Support\MarkSeparatorParser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -28,6 +29,18 @@ class EditorEmphasisSavesTest extends TestCase
         $this->assertSame(
             '<p><strong>彼は“<strong>重要</strong>”と言った</strong></p>',
             trim(MarkdownText::render('**彼は“**重要**”と言った**')->toHtml()),
+        );
+    }
+
+    public function test_the_separator_leaves_nothing_in_text_drawn_from_a_body(): void
+    {
+        $body = '東京'.MarkSeparatorParser::SEPARATOR.'**。だ**';
+
+        $this->assertSame('東京。だ', MarkdownText::excerpt($body));
+        $this->assertSame('東京。だ', MarkdownText::plainText($body));
+        $this->assertStringContainsString(
+            "const MARK_SEPARATOR = '".MarkSeparatorParser::SEPARATOR."';",
+            (string) file_get_contents(resource_path('js/components/compose/emphasis-delimiters.ts')),
         );
     }
 

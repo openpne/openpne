@@ -396,6 +396,32 @@ class MemberDevicesTest extends TestCase
         $this->assertSame(['stranger'], $this->subscribed($stranger));
     }
 
+    public function test_logging_out_a_device_that_never_named_its_pushes_ends_them(): void
+    {
+        $this->configureVapid();
+        $member = Member::factory()->create();
+        $here = $this->signIn($member);
+        $lost = $this->signIn($member);
+        $this->subscribe($here, 'here')->assertNoContent();
+        // Registered before subscriptions named their sign-in, and the browser has opened no page since.
+        $member->updatePushSubscription('https://push.example.com/lost');
+        $stranger = Member::factory()->create();
+        $stranger->updatePushSubscription('https://push.example.com/stranger');
+
+        $this->send($here, 'POST', "/member/config/devices/{$this->devices($here)[1]['key']}/delete")->assertRedirect();
+
+        $this->assertSame('guest', $this->me($lost));
+        $this->assertSame(['here'], $this->subscribed($member));
+        $this->assertSame(['stranger'], $this->subscribed($stranger));
+    }
+
+    public function test_the_log_outs_run_one_at_a_time_per_session(): void
+    {
+        foreach (['destroy', 'destroy_others'] as $name) {
+            $this->assertNotNull(Route::getRoutes()->getByName("member.config.devices.{$name}")->locksFor(), "[{$name}] lost its session block");
+        }
+    }
+
     /** Runs `$revoke` once, after the request passed the guard and before its action reads the member under the lock. */
     private function onceBehindTheDoor(callable $revoke): void
     {

@@ -5,12 +5,16 @@ namespace Tests\Feature\Classic;
 use App\Features\Banner\Actions\StoreBannerImage;
 use App\Models\Banner;
 use App\Models\BannerImage;
+use App\Models\EmailChangeRequest;
 use App\Models\Gadget;
 use App\Models\GadgetConfig;
 use App\Models\Member;
+use App\Models\RegistrationToken;
 use App\Services\GadgetService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class ClassicSideBannerGadgetTest extends TestCase
@@ -62,6 +66,42 @@ class ClassicSideBannerGadgetTest extends TestCase
             ->assertSee('<label for="language_culture">', false)
             ->assertDontSee('class="dparts box"', false)
             ->assertSee('English');
+    }
+
+    public function test_the_language_box_returns_to_a_page_opened_by_a_mailed_link(): void
+    {
+        $this->makeGadget('languageSelecterBox');
+        $raw = str_repeat('a', 40);
+        $hash = hash('sha256', $raw);
+        RegistrationToken::create(['email' => 'newcomer@example.com', 'token' => $hash, 'created_at' => now()]);
+        EmailChangeRequest::create([
+            'member_id' => Member::factory()->create()->id, 'new_email' => 'new@example.com', 'token' => $hash,
+            'cancel_token' => $hash, 'created_at' => now(),
+        ]);
+        $this->get('/login')->assertOk();
+
+        foreach ([
+            route('password.reset', ['token' => 'the-token', 'email' => 'a+b@example.com']),
+            route('register.form', ['token' => $raw]),
+            route('member.config.email.confirm', ['token' => $raw]),
+            route('member.config.email.cancel', ['token' => $raw]),
+        ] as $page) {
+            $html = $this->get($page)->assertOk()->getContent();
+            $this->assertSame(1, preg_match('~data-language-switch>.*?name="return" value="([^"]*)"~s', $this->sideBannerColumn($html), $field), $page);
+
+            $this->post('/locale', ['locale' => 'en', 'return' => html_entity_decode($field[1])])->assertRedirect($page);
+        }
+    }
+
+    public function test_the_language_box_names_its_page_as_this_site_writes_urls_and_only_on_a_get(): void
+    {
+        $page = '/reset-password/the-token?email=a%40example.com';
+        URL::forceScheme('https'); // OPENPNE_FORCE_HTTPS behind a proxy PHP does not trust
+        $this->app->instance('request', Request::create('http://localhost'.$page));
+        $this->assertStringContainsString('value="'.url($page).'"', view('components.classic.return-field')->render());
+
+        $this->app->instance('request', Request::create($page, 'POST'));
+        $this->assertStringNotContainsString('<input', view('components.classic.return-field')->render());
     }
 
     public function test_side_banner_is_public_for_a_guest(): void

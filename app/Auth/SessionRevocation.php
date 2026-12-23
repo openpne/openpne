@@ -17,8 +17,7 @@ final class SessionRevocation
      */
     public static function revokeMember(Member $locked, ?Session $keep = null): void
     {
-        $locked->increment('session_generation');
-        $generation = (int) $locked->session_generation;
+        $generation = self::raiseGeneration($locked);
 
         self::purgeMemberSessions((int) $locked->getKey(), $keep?->getId());
         self::dropPushDevices($locked, keepLogin: $keep === null ? null : MemberSessions::currentKey($keep));
@@ -28,7 +27,24 @@ final class SessionRevocation
         }
     }
 
-    /** Ends one sign-in and leaves the member's others alone; false when it is no longer there. */
+    /**
+     * For a withdrawal's start: every device signs out as in revokeMember(), but the stored sessions stay until
+     * the member is gone, so a second press of the button still passes the CSRF check and can be told why it is signed out.
+     */
+    public static function revokeWithdrawing(Member $locked): void
+    {
+        self::raiseGeneration($locked);
+        self::dropPushDevices($locked, keepLogin: null);
+    }
+
+    private static function raiseGeneration(Member $locked): int
+    {
+        $locked->increment('session_generation');
+
+        return (int) $locked->session_generation;
+    }
+
+    /** Ends one sign-in and leaves the member's others signed in; false when it is no longer there. */
     public static function revokeLogin(Member $member, string $key): bool
     {
         $session = array_find(MemberSessions::of($member), fn (MemberSession $session): bool => $session->key === $key);
@@ -37,16 +53,31 @@ final class SessionRevocation
         }
 
         DB::transaction(function () use ($member, $session, $key): void {
+            // Before the devices are read, or one could register itself again in between and still be deleted.
+            Member::whereKey($member->getKey())->lockForUpdate()->first();
             if ($session->login !== null) {
                 ReauthLogin::end((int) $member->getKey(), $session->login, $session->signedInAt);
             }
-            self::deletePushDevices($member->pushSubscriptions()->where('login_key', $key)->pluck('id')->all(), $member);
+            self::deletePushDevices(self::pushDevicesOf($member, $key), $member);
         });
 
         // After the ending commits, so an identity check that would move the session to a new id is refused by then.
         MemberSessions::forget($member, $key);
 
         return true;
+    }
+
+    /**
+     * Where the sign-in has none under its key, its device may be one of those no sign-in is known for, so
+     * all of those are named: the others, still signed in, register again on their next page.
+     *
+     * @return array<int, mixed>
+     */
+    private static function pushDevicesOf(Member $member, string $key): array
+    {
+        $own = $member->pushSubscriptions()->where('login_key', $key)->pluck('id')->all();
+
+        return $own !== [] ? $own : $member->pushSubscriptions()->whereNull('login_key')->pluck('id')->all();
     }
 
     /** A device no sign-in is known for goes too; one still signed in registers again on its next page. */
