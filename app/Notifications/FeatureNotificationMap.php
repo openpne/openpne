@@ -14,6 +14,7 @@ use App\Notifications\Group\AdminTransferRequestedNotification;
 use App\Notifications\Group\GroupJoinedNotification;
 use App\Notifications\Group\GroupJoinRequestedNotification;
 use App\Notifications\Group\SubAdminAppointedNotification;
+use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventCommentBroadcastNotification;
 use App\Notifications\GroupEvent\EventCommentedNotification;
 use App\Notifications\GroupEvent\EventPostedNotification;
@@ -44,6 +45,7 @@ final class FeatureNotificationMap
         GroupJoinedNotification::class,
         GroupJoinRequestedNotification::class,
         SubAdminAppointedNotification::class,
+        EventArrangementsChangedNotification::class,
         EventCommentBroadcastNotification::class,
         EventCommentedNotification::class,
         EventPostedNotification::class,

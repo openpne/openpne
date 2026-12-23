@@ -218,6 +218,21 @@ excluded ids are snapshotted when the comment is posted and passed to the async 
 when it runs: a comment deleted in between would otherwise drop its author from the exclusion and
 notify them twice.
 
+An event whose date or place changed is announced to its participants
+([`EventArrangementRecipients`](../../app/Features/GroupEvent/Queries/EventArrangementRecipients.php)),
+minus the member who made the change and anyone who can no longer open the event. The free text beside
+the date counts as part of it, since that is where OpenPNE 3's form takes the time; the title, body, deadline
+and capacity announce nothing, nor does a change to an event that was over and still is.
+[`UpdateEvent`](../../app/Features/GroupEvent/Actions/UpdateEvent.php) compares with the row it locked,
+and the notification compares again at delivery, so one whose change has been put back by then is not
+sent (the save that put it back sends its own). Whoever joined after the change is not told. The mail
+shows the values before the change beside the ones at delivery; the feed row and the push quote what
+changed, as it is now, instead of the event's text. **A block does not narrow this one**: whoever
+blocked the organiser still has to know where to go. The sentence therefore names nobody, and a row
+written across a block carries no editor, so it has no face either. It shares
+[`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php) with the board postings, with a
+kind and a mail template of its own.
+
 A talk message broadcasts to its room where the site asked for it. The audience
 ([`GroupTalkBroadcastRecipients`](../../app/Features/GroupTalk/Queries/GroupTalkBroadcastRecipients.php))
 is the group's members minus the author / banned / blocked / already mentioned, and minus anyone who
@@ -268,7 +283,7 @@ A queued notification decides its channels when it is *enqueued* and delivers th
 kinds that gap is harmless: the recipient already holds the thing being announced. It is not harmless
 where the mail carries content the recipient's access to can lapse — a ban, a new block, a revoked
 friendship on a Friends thread, a member who has left the group, a message the recipient has purged —
-so every timeline notification, both group talk notifications (the mention and the per-message
+so every timeline notification, the event date-or-place notice, both group talk notifications (the mention and the per-message
 broadcast, which additionally re-checks mute and whether the message has since been read), the
 direct message and the new-diary broadcast (whose mail quotes a diary the author may since have
 narrowed) re-run their eligibility in `shouldSend()`, the one hook `NotificationSender` consults
