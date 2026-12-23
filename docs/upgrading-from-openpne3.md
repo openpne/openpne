@@ -452,6 +452,9 @@ change from a problem when you go through it.
   side banner held the `fMenu` gadget and the plugin was not switched off; elsewhere it starts off,
   and *Settings → Feature settings → File upload* switches it either way. A new upload's address is
   `/f/` and a random name rather than its id. A link to a previous host name is not rewritten.
+- **Profile photos** — OpenPNE 3 let a member show up to three; here a member has one, and the
+  upgrade carries the main photo. The others leave the profile but are kept: where the Files page is
+  on, their owner finds them there and can delete them. Withdrawal deletes them too.
 - **Surface** — the site looks like OpenPNE 3 (the "Classic" surface), matching what its members
   knew. Moving to the new one is a separate decision you can take whenever you like, long after the
   cutover if you want: *Settings → Basic SNS settings → Change surface mode* in the admin panel (or

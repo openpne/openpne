@@ -90,7 +90,8 @@ class UploadFileController extends Controller
     {
         return [
             'id' => (int) $file->getKey(),
-            'name' => (string) $file->original_filename,
+            // OpenPNE 3's column was nullable, and a nameless row could not be told from the next.
+            'name' => (string) $file->original_filename !== '' ? $file->original_filename : $file->name,
             'size' => (int) $file->byte_size,
             'createdAt' => $file->created_at?->toIso8601String(),
             'url' => UploadFileBox::shareUrl($file, (bool) $file->getAttribute('box_upload')),
