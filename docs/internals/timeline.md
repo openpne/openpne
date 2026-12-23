@@ -286,11 +286,13 @@ a member whose friends are quiet, or posted only long ago, walks every post on t
 at 1M posts, on every home view. So the posts are named first. The friends whose newest post is
 among the N newest are the only ones who can hold one of the N (one index read a friend), and each of
 those gives its own N newest. The cost follows the number of friends and not the size of the site:
-under 6 ms for 50 friends, 10 to 35 ms for 3,000 depending on the engine.
+under 6 ms for 50 friends, 10 to 35 ms for 3,000 depending on the engine. A member with many friends is
+first looked for among the site's newest posts, which nearly always fill the page
+([ordering.md](ordering.md#a-window-of-the-axis)).
 
 A page further back asks the same of the posts before its cursor. MySQL does not start that read at the
 cursor but walks each friend's posts down to it, so a page far back takes 0.7 s for 3,000 friends with
-some 70 posts each, and 15 ms for 50. Modern's count of new posts names its authors without the cursor,
+some 70 posts each, and 15 ms for 50; the window above spares it unless those friends hardly posted. Modern's count of new posts names its authors without the cursor,
 for the same reason: asked with it, every friend with nothing new would be walked to the end.
 
 The statement that returns the bodies asks the whole audience again, friendship and block included, so

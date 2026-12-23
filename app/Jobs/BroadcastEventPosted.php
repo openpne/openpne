@@ -44,6 +44,7 @@ class BroadcastEventPosted implements Broadcast, ShouldQueue
 
         $fanout->run(
             $recipients->viewers($group, $author),
+            $author,
             NotificationKind::GroupEventNewPost,
             $mailEnabled,
             fn (array $channels) => new EventPostedNotification($group, $event, $author, $channels),

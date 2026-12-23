@@ -47,6 +47,7 @@ class BroadcastEventArrangementsChanged implements Broadcast, ShouldQueue
 
         $fanout->run(
             $recipients->query($event, $this->editorId, $this->changedAt),
+            null,
             NotificationKind::GroupEventArrangementsChanged,
             $templates->isEnabled(MailTemplate::GroupEventArrangementsChanged),
             fn (array $channels) => new EventArrangementsChangedNotification($event, $this->editorId, $this->previous, $channels),

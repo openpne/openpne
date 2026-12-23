@@ -9,6 +9,7 @@ use App\Models\TimelinePost;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamQuery;
+use App\Support\Stream\StreamWindow;
 use App\Support\Visibility;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -26,6 +27,11 @@ class FriendFeed
 {
     /** How late a post may commit after the time it carries and still reach a poll; a later one shows on a reload. */
     private const LATE_COMMIT_SECONDS = 60;
+
+    public function __construct(
+        private readonly int $manyFriends = Member::MANY_FRIENDS,
+        private readonly int $window = 5_000,
+    ) {}
 
     /**
      * Where a poll may start reading without missing a post: a friend's posts are spread across the site,
@@ -168,6 +174,11 @@ class FriendFeed
      */
     private function newestIds(Member $viewer, int $limit, ?Closure $older = null, ?Closure $newer = null): array
     {
+        $recent = $viewer->hasAtLeastFriends($this->manyFriends) ? $this->newestIdsInWindow($viewer, $limit, $older, $newer) : null;
+        if ($recent !== null) {
+            return $recent;
+        }
+
         $friendIds = $this->newestAuthors($viewer, $limit, $older);
         $newest = fn (QueryBuilder $posts, int $authorId): QueryBuilder => $posts
             ->where('member_id', $authorId)
@@ -191,6 +202,37 @@ class FriendFeed
             ->pluck('id')
             ->map(fn (mixed $id): int => (int) $id)
             ->all();
+    }
+
+    /**
+     * newestIds() read along the site's time axis, which a member with many friends soon fills a page
+     * from, or null when the window ends before it answers.
+     *
+     * @param  (Closure(QueryBuilder): mixed)|null  $older
+     * @param  (Closure(QueryBuilder): mixed)|null  $newer
+     * @return list<int>|null
+     */
+    private function newestIdsInWindow(Member $viewer, int $limit, ?Closure $older, ?Closure $newer): ?array
+    {
+        // The index is named because MariaDB walks from the newest post down to the cursor without it.
+        $axis = TimelinePost::query()
+            ->forceIndex('timeline_posts_in_reply_to_id_created_at_id_index')
+            ->whereNull('in_reply_to_id')
+            ->whereNotNull('timeline_posts.created_at')
+            ->orderByDesc('timeline_posts.created_at')
+            ->orderByDesc('timeline_posts.id');
+        foreach (array_filter([$older, $newer]) as $keep) {
+            $keep($axis->getQuery());
+        }
+
+        $edge = StreamWindow::edge($axis, $this->window);
+        if ($edge !== null) {
+            StreamWindow::from($axis, $edge);
+        }
+        TimelineFeedScope::applyFriendsOnly($axis, $viewer);
+        $ids = $axis->limit($limit)->pluck('timeline_posts.id')->map(fn (mixed $id): int => (int) $id)->all();
+
+        return $edge === null || count($ids) === $limit ? $ids : null;
     }
 
     private function topLevelPosts(): QueryBuilder

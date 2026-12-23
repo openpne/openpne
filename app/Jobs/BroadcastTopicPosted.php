@@ -44,6 +44,7 @@ class BroadcastTopicPosted implements Broadcast, ShouldQueue
 
         $fanout->run(
             $recipients->viewers($group, $author),
+            $author,
             NotificationKind::GroupTopicNewPost,
             $mailEnabled,
             fn (array $channels) => new TopicPostedNotification($group, $topic, $author, $channels),
