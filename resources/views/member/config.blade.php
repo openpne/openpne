@@ -386,8 +386,8 @@
                     <form method="POST" action="{{ route('member.config.password') }}">
                         @csrf
                         <input type="hidden" name="reauth_grant" value="{{ $passwordGrant }}">
-                        {{-- Not sent: it tells a password manager which saved account the new password updates. --}}
-                        <input type="email" id="password_change_username" autocomplete="username" value="{{ $email }}" hidden>
+                        {{-- Not sent: it tells a password manager which saved account the new password updates. Without readonly, an address the browser calls invalid would stop the form. --}}
+                        <input type="email" id="password_change_username" autocomplete="username" value="{{ $email }}" readonly hidden>
                         <table>
                             <tr>
                                 <th><label for="password">{{ __('New password') }}</label></th>

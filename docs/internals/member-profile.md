@@ -65,8 +65,9 @@ valid one.
 The effective visibility is the row's own only on an `is_edit_public_flag` field, and the field's
 default otherwise. [`ShowProfile`](../../app/Features/Profile/Queries/ShowProfile.php) (through
 `ProfileFieldValue::visibility()`), [`VisibleBirthday`](../../app/Features/Profile/Queries/VisibleBirthday.php),
-member search and the self-introductions in its results
-([`VisibleSelfIntroductions`](../../app/Features/Member/Queries/VisibleSelfIntroductions.php)) compute
+member search, the self-introductions in its results
+([`VisibleSelfIntroductions`](../../app/Features/Member/Queries/VisibleSelfIntroductions.php)) and the
+front page's birthdays ([`BirthdaysOn`](../../app/Features/Profile/Queries/BirthdaysOn.php)) compute
 it separately and must agree; each also drops an owner who blocks the viewer. In the first two a
 guest reads at Open clearance and sees only `is_public_web` fields. Open is offered for a value only
 on an `is_public_web` field, as in OpenPNE 3's editor
