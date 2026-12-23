@@ -11,6 +11,7 @@ use App\Notifications\Member\PasskeyRemovedNotification;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -28,6 +29,7 @@ use Symfony\Component\Uid\Uuid;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\Support\FakeAuthenticator;
 use Tests\TestCase;
+use Webauthn\Exception\WebauthnException;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialCreationOptions;
 
@@ -277,10 +279,13 @@ class MemberPasskeyManagementTest extends TestCase
         $authenticator = new FakeAuthenticator('https://evil.example');
         ['grant' => $grant, 'options' => $options] = $this->startRegistration($member);
         $this->withSession(['locale' => 'ja']);
+        Exceptions::fake();
 
         $this->postJson('/member/config/passkeys', ['credential' => $authenticator->attest($options), 'reauth_grant' => $grant])
             ->assertUnprocessable()
             ->assertJsonPath('errors.credential.0', __('The passkey could not be used. Please try again.', [], 'ja'));
+        $this->assertContainsOnlyInstancesOf(WebauthnException::class, Exceptions::reported());
+        Exceptions::assertReportedCount(1);
         $this->assertSame(0, Passkey::count());
     }
 
