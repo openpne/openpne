@@ -116,14 +116,27 @@ an **absent row means the kind's per-channel default**. An explicit choice is st
 equals the default (the UI saves what the member picked; the upgrade writes one wherever the source
 has the kind's own key), so a default flip later applies only to members with no stored row.
 
-One kind's default is not fixed: `group_talk_new_message`'s **web** default is the administrator's
-`group_talk_notify_default` setting ([group-talk.md](group-talk.md#what-talk-notifies)) and its mail
-default is off whatever the site says. On such a channel (`NotificationKind::hasSiteDefault()`, the
-broadcast's web channel only) a stored row is an **override**, which
-`Member::setNotificationSetting` deletes rather than writes when it equals the current default —
-the exception to the rule above. Without it, a settings save (the Classic form posts every kind on
-every save) would freeze the site default into a row per member and the next administrator flip
-would silently pass them by. Both surfaces label such a value **"(default)"** while no row backs
+Some defaults are the administrator's. `group_talk_new_message`'s **web** default is the
+`group_talk_notify_default` setting ([group-talk.md](group-talk.md#what-talk-notifies)), and its mail
+default is off whatever the site says. The **mail** default of the four "new post" kinds of the
+timeline and the diary, whose audience can be the whole site, is `timeline_new_post_mail_default` and
+`diary_new_post_mail_default`. Those two are on where no row is stored, so a running site and one
+upgraded from OpenPNE 3 mail as before; `openpne:install` stores them off for a new site
+([`NewSiteSettingsSeeder`](../../database/seeders/NewSiteSettingsSeeder.php)). On such a channel
+(`NotificationKind::hasSiteDefault()`) a settings save stores no row for a value the member left as
+the site has it — the exception to the rule above. Without it, a save (the Classic form posts every
+kind on every save) would freeze the site default into a row per member and the next administrator
+flip would silently pass them by. What happens to a row that is there differs:
+
+- **New posts, mail**: a row stays, even equal to the default, so a later flip never undoes a choice.
+  "Everyone" and "friends only" are written together, because "friends only" is the first off and the
+  second on: with one of them still following the site, a flip would turn it into another choice.
+- **Talk, web**: a row equal to the default is deleted, which
+  [`BroadcastGroupMessagePosted`](../../app/Jobs/BroadcastGroupMessagePosted.php) relies on
+  ([Broadcast fan-out](#broadcast-fan-out)).
+
+A Classic page opened before a flip and saved after it still posts the old default, which is then
+stored as the member's choice. Both surfaces label such a value **"(default)"** while no row backs
 it, so an unticked box reads as the site's answer rather than one the member gave, and the talk
 category lists the rooms the member muted one at a time
 ([`MutedTalkRooms`](../../app/Features/GroupTalk/Queries/MutedTalkRooms.php)): a mute is an
@@ -210,8 +223,8 @@ sends a member on Modern to Modern's page.
 A new-diary broadcast reaches its whole audience (visibility-scoped: everyone / the author's friends /
 nobody), so it does not gate through `via()`. A queued [`BroadcastDiaryPosted`](../../app/Jobs/BroadcastDiaryPosted.php)
 job walks the audience ([`DiaryPostedRecipients`](../../app/Features/Diary/Queries/DiaryPostedRecipients.php))
-in id-ordered chunks; each chunk resolves every recipient's channels from **one** opt-out query over
-the `member_notification_settings` fan-out index (absent-means-on), never a per-recipient cold read.
+in id-ordered chunks; each chunk resolves every recipient's channels from **one** query over
+the `member_notification_settings` fan-out index (absent means the kind's default), never a per-recipient cold read.
 
 Two kinds decide a new diary, as a union: a channel is used if `diaryNewPost` is on for it, **or** the
 recipient is a friend and `diaryNewPostOnlyFriends` is on for it. The second half counts only while
@@ -223,9 +236,8 @@ for. Each recipient gets exactly one notification carrying its decided channels,
 row is never duplicated per channel.
 
 `BroadcastDiaryPosted`, [`BroadcastTimelinePosted`](../../app/Jobs/BroadcastTimelinePosted.php) and
-[`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php) load only the opted-out set
-([`OptedOutMembers`](../../app/Notifications/Settings/OptedOutMembers.php)), which is correct
-**because their kinds default to true on both channels**.
+[`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php) load only the choices that differ from the defaults
+([`BroadcastChoices`](../../app/Notifications/Settings/BroadcastChoices.php)).
 
 New community topic/event postings broadcast the same way ([`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php)),
 but to the community's confirmed members (minus the author / banned / blocked) and gated by a single
@@ -263,7 +275,7 @@ muted the room. Because the kind's default can be false, the queued
 rows in both polarities (`explicit ?? default`) rather than an opted-out set; with both defaults off
 and nobody opted in it exits on two indexed probes without walking the membership, and with someone
 opted in the audience is narrowed to the opt-ins. That bound depends on
-`Member::setNotificationSetting` deleting a row equal to a site-set default rather than storing it,
+`Member::setNotificationSetting` deleting a talk row equal to the site-set default rather than storing it,
 so the rows are genuine opt-ins and not every member who ever saved the settings form. The
 broadcast's feed row is the room's — one per (member, group), read or unread
 ([group-talk.md](group-talk.md#what-talk-notifies)) — one of the three kinds whose rows are deleted outside

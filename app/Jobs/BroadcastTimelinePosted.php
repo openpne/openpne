@@ -6,8 +6,8 @@ use App\Features\Timeline\Queries\TimelinePostedRecipients;
 use App\Mail\Template\MailTemplate;
 use App\Mail\Template\MailTemplateService;
 use App\Models\TimelinePost;
+use App\Notifications\Settings\BroadcastChoices;
 use App\Notifications\Settings\NotificationKind;
-use App\Notifications\Settings\OptedOutMembers;
 use App\Notifications\Timeline\TimelinePostedNotification;
 use App\Queue\Broadcast;
 use Illuminate\Bus\Queueable;
@@ -18,7 +18,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * The chunked walk, the single opt-out query and the union of the two catalog kinds are in
+ * The chunked walk, the single query of choices and the union of the two catalog kinds are in
  * docs/internals/notifications.md, "Broadcast fan-out".
  */
 class BroadcastTimelinePosted implements Broadcast, ShouldQueue
@@ -65,13 +65,13 @@ class BroadcastTimelinePosted implements Broadcast, ShouldQueue
 
         $audience->select('id', 'email', 'locale', 'owner_member_id')
             ->chunkById(self::CHUNK, function (EloquentCollection $members) use ($post, $author, $friendIds, $mailEnabled): void {
-                $optedOut = OptedOutMembers::among($members->pluck('id'), [NotificationKind::TimelineNewPost, NotificationKind::TimelineNewPostOnlyFriends]);
+                $choices = BroadcastChoices::among($members->pluck('id'), [NotificationKind::TimelineNewPost, NotificationKind::TimelineNewPostOnlyFriends]);
 
                 foreach ($members as $member) {
                     $kinds = $friendIds->has($member->getKey())
                         ? [NotificationKind::TimelineNewPost, NotificationKind::TimelineNewPostOnlyFriends]
                         : [NotificationKind::TimelineNewPost];
-                    $channels = $optedOut->channelsFor((int) $member->getKey(), $kinds, canMail: $mailEnabled && $member->email !== null);
+                    $channels = $choices->channelsFor((int) $member->getKey(), $kinds, canMail: $mailEnabled && $member->email !== null);
                     if ($channels === []) {
                         continue;
                     }

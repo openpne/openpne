@@ -47,6 +47,17 @@ class DiarySettingsTest extends TestCase
             ->assertSet('data.diary_allow_web_public', false);
     }
 
+    public function test_the_mail_default_is_on_until_turned_off_and_round_trips(): void
+    {
+        Livewire::test(DiarySettings::class)
+            ->assertSet('data.diary_new_post_mail_default', true)
+            ->fillForm(['diary_new_post_mail_default' => false])
+            ->call('save')
+            ->assertHasNoErrors();
+
+        Livewire::test(DiarySettings::class)->assertSet('data.diary_new_post_mail_default', false);
+    }
+
     public function test_defaults_on_when_no_row_exists(): void
     {
         Livewire::test(DiarySettings::class)

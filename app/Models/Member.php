@@ -415,14 +415,28 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
     }
 
     /**
-     * On a channel whose default is a site setting a row is an override, so a value equal to the
-     * current default deletes the row instead of storing it.
+     * Where the default is a site setting, a value the member did not change is not stored as a choice
+     * (docs/internals/notifications.md, "The per-member catalog").
      */
     public function setNotificationSetting(NotificationKind $kind, NotificationChannel $channel, bool $enabled): void
     {
         $keys = ['kind' => $kind->value, 'channel' => $channel->value];
 
-        if ($kind->hasSiteDefault($channel) && $enabled === $kind->defaultEnabled($channel)) {
+        if (! $kind->hasSiteDefault($channel)) {
+            $this->notificationSettings()->updateOrCreate($keys, ['is_enabled' => $enabled]);
+        } elseif ($kind->keepsChoiceEqualToSiteDefault()) {
+            if (! $this->hasNotificationSetting($kind, $channel) && $enabled === $kind->defaultEnabled($channel)) {
+                return;
+            }
+            $this->notificationSettings()->updateOrCreate($keys, ['is_enabled' => $enabled]);
+            // "Friends only" is the pair's two values together, so one half must not go on following the site.
+            foreach ($kind->pairedKinds() as $other) {
+                $this->notificationSettings()->firstOrCreate(
+                    ['kind' => $other->value, 'channel' => $channel->value],
+                    ['is_enabled' => $other->defaultEnabled($channel)],
+                );
+            }
+        } elseif ($enabled === $kind->defaultEnabled($channel)) {
             $this->notificationSettings()->where($keys)->delete();
         } else {
             $this->notificationSettings()->updateOrCreate($keys, ['is_enabled' => $enabled]);

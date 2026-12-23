@@ -111,11 +111,12 @@ class NotificationKindTest extends TestCase
 
     public function test_every_kind_defaults_enabled_unless_its_arm_declares_otherwise(): void
     {
-        // The talk broadcast and the mail of an event's participation are the declared exceptions, so what this
+        // The kinds a site setting decides, the talk broadcast and the mail of an event's participation are the declared exceptions, so what this
         // guards is a kind going off without declaring it.
         foreach (NotificationKind::cases() as $kind) {
             foreach (NotificationChannel::cases() as $channel) {
                 if ($kind === NotificationKind::GroupTalkNewMessage
+                    || $kind->hasSiteDefault($channel)
                     || ($kind === NotificationKind::GroupEventParticipation && $channel === NotificationChannel::Mail)) {
                     continue;
                 }
@@ -125,15 +126,20 @@ class NotificationKindTest extends TestCase
         }
     }
 
-    public function test_the_talk_broadcast_is_the_only_kind_whose_default_is_a_site_setting(): void
+    public function test_the_kinds_whose_default_is_a_site_setting(): void
     {
-        $withSiteDefault = array_values(array_filter(
+        $on = static fn (NotificationChannel $channel): array => array_values(array_filter(
             NotificationKind::cases(),
-            static fn (NotificationKind $kind): bool => $kind->hasSiteDefault(NotificationChannel::Web) || $kind->hasSiteDefault(NotificationChannel::Mail),
+            static fn (NotificationKind $kind): bool => $kind->hasSiteDefault($channel),
         ));
 
-        $this->assertSame([NotificationKind::GroupTalkNewMessage], $withSiteDefault);
-        $this->assertFalse(NotificationKind::GroupTalkNewMessage->hasSiteDefault(NotificationChannel::Mail));
+        $this->assertSame([NotificationKind::GroupTalkNewMessage], $on(NotificationChannel::Web));
+        $this->assertSame([
+            NotificationKind::TimelineNewPost,
+            NotificationKind::TimelineNewPostOnlyFriends,
+            NotificationKind::DiaryNewPost,
+            NotificationKind::DiaryNewPostOnlyFriends,
+        ], $on(NotificationChannel::Mail));
     }
 
     public function test_every_kind_has_a_caption_source_string(): void

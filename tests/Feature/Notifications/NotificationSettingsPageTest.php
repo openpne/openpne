@@ -13,10 +13,12 @@ use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\Feature;
 use App\Support\PushDelivery;
+use App\Support\SnsSettingKey;
 use App\Support\Surface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\FakesWebPushTransport;
 use Tests\TestCase;
 
@@ -295,6 +297,55 @@ class NotificationSettingsPageTest extends TestCase
         $this->actingAs($member)->post('/member/config/notifications', ['settings' => ['diary_new_post' => ['mail' => '0', 'web' => '1']]]);
 
         $this->assertTrue($member->fresh()->wantsNotification(NotificationKind::DiaryNewPostOnlyFriends, NotificationChannel::Mail));
+    }
+
+    #[DataProvider('newPostMailChoices')]
+    public function test_a_choice_about_new_post_mail_outlives_the_site_default(bool $default, bool $all, bool $friends): void
+    {
+        $this->setSnsSetting(SnsSettingKey::DiaryNewPostMailDefault, $default);
+        $member = Member::factory()->create();
+
+        $this->actingAs($member)->post('/member/config/notifications', ['settings' => [
+            'diary_new_post' => ['mail' => $all],
+            'diary_new_post_only_friends' => ['mail' => $friends],
+        ]]);
+        $this->setSnsSetting(SnsSettingKey::DiaryNewPostMailDefault, ! $default);
+
+        $fresh = $member->fresh();
+        $this->assertSame([$all, $friends], [
+            $fresh->wantsNotification(NotificationKind::DiaryNewPost, NotificationChannel::Mail),
+            $fresh->wantsNotification(NotificationKind::DiaryNewPostOnlyFriends, NotificationChannel::Mail),
+        ]);
+    }
+
+    /** @return iterable<string, array{bool, bool, bool}> */
+    public static function newPostMailChoices(): iterable
+    {
+        yield 'on by default, friends only' => [true, false, true];
+        yield 'on by default, off' => [true, false, false];
+        yield 'off by default, friends only' => [false, false, true];
+        yield 'off by default, all' => [false, true, true];
+    }
+
+    public function test_a_save_that_leaves_new_post_mail_alone_neither_makes_nor_drops_a_choice(): void
+    {
+        $chose = Member::factory()->create();
+        $chose->notificationSettings()->createMany([
+            ['kind' => 'timeline_new_post', 'channel' => 'mail', 'is_enabled' => true],
+            ['kind' => 'timeline_new_post_only_friends', 'channel' => 'mail', 'is_enabled' => true],
+        ]);
+        $never = Member::factory()->create();
+
+        foreach ([$chose, $never] as $member) {
+            $this->actingAs($member)->post('/member/config/notifications', ['settings' => [
+                'timeline_new_post' => ['web' => '0', 'mail' => '1'],
+                'timeline_new_post_only_friends' => ['web' => '1', 'mail' => '1'],
+            ]]);
+        }
+        $this->setSnsSetting(SnsSettingKey::TimelineNewPostMailDefault, false);
+
+        $this->assertTrue($chose->fresh()->wantsNotification(NotificationKind::TimelineNewPost, NotificationChannel::Mail));
+        $this->assertFalse($never->fresh()->wantsNotification(NotificationKind::TimelineNewPost, NotificationChannel::Mail));
     }
 
     public function test_classic_category_page_explains_the_talk_settings_reach_and_lists_the_muted_rooms(): void

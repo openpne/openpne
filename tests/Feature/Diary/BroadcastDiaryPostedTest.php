@@ -12,6 +12,7 @@ use App\Notifications\Diary\DiaryPostedNotification;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\Feature;
+use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -55,6 +56,25 @@ class BroadcastDiaryPostedTest extends TestCase
         }
         // Never the author.
         Notification::assertNotSentTo($author, DiaryPostedNotification::class);
+    }
+
+    public function test_a_site_that_mails_no_new_post_by_default_mails_only_those_who_chose_it(): void
+    {
+        Notification::fake();
+        $this->setSnsSetting(SnsSettingKey::DiaryNewPostMailDefault, false);
+        [$author, $quiet, $chose, $friendOnly, $stranger, $off] = Member::factory()->count(6)->create()->all();
+        $this->makeFriends($author, $friendOnly);
+        $chose->setNotificationSetting(NotificationKind::DiaryNewPost, NotificationChannel::Mail, true);
+        $friendOnly->setNotificationSetting(NotificationKind::DiaryNewPostOnlyFriends, NotificationChannel::Mail, true);
+        $stranger->setNotificationSetting(NotificationKind::DiaryNewPostOnlyFriends, NotificationChannel::Mail, true);
+        $off->setNotificationSetting(NotificationKind::DiaryNewPost, NotificationChannel::Web, false);
+
+        $this->broadcast(Diary::factory()->create(['member_id' => $author->getKey(), 'visibility' => Visibility::Members]));
+
+        foreach ([[$quiet, ['database']], [$chose, ['mail', 'database']], [$friendOnly, ['mail', 'database']], [$stranger, ['database']]] as [$member, $expected]) {
+            Notification::assertSentTo($member, DiaryPostedNotification::class, fn (DiaryPostedNotification $n, array $channels): bool => $channels === $expected);
+        }
+        Notification::assertNotSentTo($off, DiaryPostedNotification::class);
     }
 
     public function test_a_friends_diary_notifies_only_the_authors_friends(): void

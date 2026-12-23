@@ -5,6 +5,8 @@ namespace Tests\Feature\Database;
 use App\Models\Banner;
 use App\Models\Member;
 use App\Models\Navigation;
+use App\Notifications\Settings\NotificationChannel;
+use App\Notifications\Settings\NotificationKind;
 use App\Support\Feature;
 use App\Support\SnsSettingKey;
 use Database\Seeders\GadgetSeeder;
@@ -76,6 +78,18 @@ class InstallSeederTest extends TestCase
         $this->assertSame([...$before, 'block' => false], Feature::enabledMap());
     }
 
+    public function test_a_new_site_mails_no_new_post_until_a_member_or_the_administrator_asks_for_it(): void
+    {
+        $this->seed(InstallSeeder::class);
+        $member = Member::factory()->create();
+
+        foreach (NotificationKind::wiredCases() as $kind) {
+            $newPost = in_array($kind, [NotificationKind::TimelineNewPost, NotificationKind::TimelineNewPostOnlyFriends, NotificationKind::DiaryNewPost, NotificationKind::DiaryNewPostOnlyFriends], true);
+            $this->assertSame(! $newPost && ! in_array($kind, [NotificationKind::GroupTalkNewMessage, NotificationKind::GroupEventParticipation], true), $member->wantsNotification($kind, NotificationChannel::Mail), $kind->value);
+        }
+        $this->assertTrue($member->wantsNotification(NotificationKind::TimelineNewPost, NotificationChannel::Web));
+    }
+
     public function test_a_second_run_keeps_blocking_as_the_administrator_set_it(): void
     {
         $this->seed(InstallSeeder::class);
@@ -98,6 +112,7 @@ class InstallSeederTest extends TestCase
 
         $this->assertTrue(DB::table('navigations')->exists());
         $this->assertTrue(Feature::Block->enabled());
+        $this->assertTrue(Member::query()->sole()->wantsNotification(NotificationKind::TimelineNewPost, NotificationChannel::Mail));
     }
 
     public function test_a_failing_seeder_leaves_no_partial_state(): void

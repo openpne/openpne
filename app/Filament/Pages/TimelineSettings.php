@@ -62,6 +62,9 @@ class TimelineSettings extends SettingGroupPage
                 Toggle::make(SnsSettingKey::TimelinePostingEnabled->value)
                     ->label(SnsSettingKey::TimelinePostingEnabled->label())
                     ->helperText(__('While off, members cannot post or reply; what is already posted stays.')),
+                Toggle::make(SnsSettingKey::TimelineNewPostMailDefault->value)
+                    ->label(SnsSettingKey::TimelineNewPostMailDefault->label())
+                    ->helperText(__('A member who chose for themselves keeps their choice. The notification on the site is sent either way.')),
             ]);
     }
 
