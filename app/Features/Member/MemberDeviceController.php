@@ -35,7 +35,7 @@ class MemberDeviceController extends Controller
         // The device in use logs out through /logout, which also clears its cookies.
         abort_if($device === MemberSessions::currentKey($request->session()), 404);
 
-        if (! SessionRevocation::revokeLogin($viewer, $device)) {
+        if (! SessionRevocation::revokeLogin($viewer, $device, $request->session())) {
             return $this->devicesRedirect($request, __('That device was already logged out.'));
         }
 

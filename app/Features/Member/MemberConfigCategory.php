@@ -2,6 +2,8 @@
 
 namespace App\Features\Member;
 
+use App\Support\SurfaceResolver;
+
 /**
  * Keys mirror the OpenPNE 3 `member_config.yml` category keys, which the URLs carry. `Ai`, `Passkey`,
  * `Mfa`, `RecoveryCodes`, `Devices`, `Email` and `Withdrawal` are OpenPNE 4-native, with no OpenPNE 3 category.
@@ -22,6 +24,14 @@ enum MemberConfigCategory: string
     case Devices = 'devices';
     case Email = 'email';
     case Withdrawal = 'withdrawal';
+
+    /** For a mail, opened on whichever surface: Modern's page does not exist where only Classic is served. */
+    public static function passwordUrl(): string
+    {
+        return SurfaceResolver::modernAvailable()
+            ? route('member.config.password.edit')
+            : route('member.config', ['category' => self::Password->value]);
+    }
 
     public function caption(): string
     {

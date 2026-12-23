@@ -40,6 +40,8 @@ enum MailTemplate: string
     case PasskeyRemoved = 'passkey-removed';
     case MfaCodesPaused = 'mfa-codes-paused';
     case MfaLoginCodesPaused = 'mfa-login-codes-paused';
+    case NewBrowserLogin = 'new-browser-login';
+    case SecondStepFailed = 'second-step-failed';
     case MemberCapacityRequest = 'member-capacity-request';
 
     case Signature = 'signature';
@@ -308,6 +310,29 @@ enum MailTemplate: string
                 isConfigurable: false,
                 caption: 'Authenticator app codes paused at sign-in',
                 variables: [],
+            ),
+            self::NewBrowserLogin => new MailTemplateDefinition(
+                op3SourceName: null,
+                isConfigurable: false,
+                caption: 'Login from a new browser',
+                variables: [
+                    'login.at' => ['help' => 'The date and time of the sign-in.', 'sample' => '2026-01-01 12:00 (Asia/Tokyo)'],
+                    'login.device' => ['help' => 'The browser and the system it says it runs on.', 'sample' => 'Chrome (Windows)'],
+                    'password_url' => ['help' => 'The URL of the page for changing the password.', 'sample' => 'https://example.test/password'],
+                    'reset_url' => ['help' => 'The URL for resetting a forgotten password.', 'sample' => 'https://example.test/reset'],
+                    'config_url' => ['help' => 'The URL of the member’s settings.', 'sample' => 'https://example.test/config'],
+                ],
+            ),
+            self::SecondStepFailed => new MailTemplateDefinition(
+                op3SourceName: null,
+                isConfigurable: false,
+                caption: 'Two-factor check failed after the right password',
+                variables: [
+                    'login.at' => ['help' => 'The date and time of the sign-in.', 'sample' => '2026-01-01 12:00 (Asia/Tokyo)'],
+                    'login.device' => ['help' => 'The browser and the system it says it runs on.', 'sample' => 'Chrome (Windows)'],
+                    'password_url' => ['help' => 'The URL of the page for changing the password.', 'sample' => 'https://example.test/password'],
+                    'reset_url' => ['help' => 'The URL for resetting a forgotten password.', 'sample' => 'https://example.test/reset'],
+                ],
             ),
             self::MemberCapacityRequest => new MailTemplateDefinition(
                 op3SourceName: null,

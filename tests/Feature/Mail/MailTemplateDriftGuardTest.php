@@ -35,10 +35,12 @@ use App\Notifications\Member\MfaCodesPausedNotification;
 use App\Notifications\Member\MfaDisabledNotification;
 use App\Notifications\Member\MfaEnabledNotification;
 use App\Notifications\Member\MfaLoginCodesPausedNotification;
+use App\Notifications\Member\NewBrowserLoginNotification;
 use App\Notifications\Member\PasskeyRegisteredNotification;
 use App\Notifications\Member\PasskeyRemovedNotification;
 use App\Notifications\Member\PasswordChangedNotification;
 use App\Notifications\Member\RegistrationCompletedNotification;
+use App\Notifications\Member\SecondStepFailedNotification;
 use App\Notifications\Member\WithdrawalAdminNotification;
 use App\Notifications\Member\WithdrawalCompletedNotification;
 use App\Notifications\Timeline\TimelineMentionedNotification;
@@ -121,6 +123,8 @@ class MailTemplateDriftGuardTest extends TestCase
             [new PasskeyRemovedNotification('en'), $recipient],
             [new MfaCodesPausedNotification('en'), $recipient],
             [new MfaLoginCodesPausedNotification('en'), $recipient],
+            [new NewBrowserLoginNotification(0, null, 'en'), $recipient],
+            [new SecondStepFailedNotification(0, 'Chrome (Windows)', 'en'), $recipient],
             [new GroupTalkMentionedNotification($sender, $talkMessage), $recipient],
             [new GroupTalkMessagePostedNotification($sender, $talkMessage, ['mail']), $recipient],
             [new TimelineMentionedNotification($sender, $post), $recipient],

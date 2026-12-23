@@ -2,6 +2,7 @@
 
 namespace App\Features\Auth;
 
+use App\Auth\SecondStepNotice;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\PasskeyLoginRequest;
 use App\Models\Member;
@@ -91,6 +92,7 @@ class PasskeyChallengeController extends Controller
                 'member_id' => $member->getKey(),
                 'via' => 'challenge',
             ]);
+            SecondStepNotice::send($request, $member);
 
             throw $e instanceof ValidationException ? $e : ValidationException::withMessages([
                 'credential' => __('Unable to verify passkey. Please try again.'),

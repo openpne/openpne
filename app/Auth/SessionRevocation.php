@@ -21,6 +21,7 @@ final class SessionRevocation
 
         self::purgeMemberSessions((int) $locked->getKey(), $keep?->getId());
         self::dropPushDevices($locked, keepLogin: $keep === null ? null : MemberSessions::currentKey($keep));
+        KnownBrowsers::forgetAllBut($locked, $keep);
 
         if ($keep !== null) {
             DB::afterCommit(fn () => $keep->put(Auth::guard('member')->generationKey(), $generation));
@@ -35,6 +36,7 @@ final class SessionRevocation
     {
         self::raiseGeneration($locked);
         self::dropPushDevices($locked, keepLogin: null);
+        KnownBrowsers::forgetAllBut($locked, keep: null);
     }
 
     private static function raiseGeneration(Member $locked): int
@@ -44,19 +46,22 @@ final class SessionRevocation
         return (int) $locked->session_generation;
     }
 
-    /** Ends one sign-in and leaves the member's others signed in; false when it is no longer there. */
-    public static function revokeLogin(Member $member, string $key): bool
+    /** Ends one sign-in and leaves the member's others signed in; false when it is no longer there. `$inUse` is the session asking for it. */
+    public static function revokeLogin(Member $member, string $key, ?Session $inUse = null): bool
     {
         $session = array_find(MemberSessions::of($member), fn (MemberSession $session): bool => $session->key === $key);
         if ($session === null) {
             return false;
         }
 
-        DB::transaction(function () use ($member, $session, $key): void {
+        DB::transaction(function () use ($member, $session, $key, $inUse): void {
             // Before the devices are read, or one could register itself again in between and still be deleted.
-            Member::whereKey($member->getKey())->lockForUpdate()->first();
+            $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
             ReauthLogin::endKey((int) $member->getKey(), $session->key, $session->signedInAt);
             self::deletePushDevices(self::pushDevicesOf($member, $key), $member);
+            if ($locked !== null && $session->browser !== null) {
+                KnownBrowsers::forgetBrowser($locked, $session->browser, $inUse);
+            }
         });
 
         // After the ending commits, so an identity check that would move the session to a new id is refused by then.
