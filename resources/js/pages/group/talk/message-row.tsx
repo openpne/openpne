@@ -13,6 +13,7 @@ import { YoutubeVideos } from '@/components/youtube-videos';
 import { Tip } from '@/components/ui/tooltip';
 import type { ChatReactionChip } from '@/lib/chat/types';
 import { useT } from '@/lib/i18n';
+import { markedName } from '@/lib/identity-mark';
 import { useLongPress } from '@/lib/use-long-press';
 import { cn } from '@/lib/utils';
 import { messageLink } from './message-sheet';
@@ -56,10 +57,10 @@ function ReplyHeader({ reference, onJump }: { reference: TalkReplyReference; onJ
             onClick={() => onJump({ id: reference.id, cursor: reference.cursor })}
             className="group/reply mb-1 flex w-full cursor-pointer items-stretch gap-2 rounded text-left text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
         >
-            <span className="sr-only">{t('Go to the replied message')}: </span>
+            <span className="sr-only select-none">{t('Go to the replied message')}: </span>
             {elbow}
             <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                <span className="shrink-0">{reference.author?.name ?? t('%Withdrawn_member%')}</span>
+                <span className="shrink-0">{reference.author ? markedName(reference.author.name, reference.author.isAi, t) : t('%Withdrawn_member%')}</span>
                 {reference.thumbnailUrl !== null && (
                     <img src={reference.thumbnailUrl} alt="" className="size-5 shrink-0 rounded object-cover" />
                 )}
@@ -329,10 +330,11 @@ export function TalkMessageRow({
                 <div className="col-start-1 row-start-2">
                     {grouped ? (
                         // `aria-hidden`, because a screen reader is told rather than shown: a folded
-                        // row speaks its author and its time below.
+                        // row speaks its author and its time below. Neither is selectable, so
+                        // a copy across rows carries only what the reader sees.
                         <span
                             aria-hidden
-                            className="block text-right text-xs leading-6 text-muted-foreground tabular-nums opacity-0 transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 motion-reduce:transition-none"
+                            className="block select-none text-right text-xs leading-6 text-muted-foreground tabular-nums opacity-0 transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 motion-reduce:transition-none"
                         >
                             <Timestamp at={message.createdAt} preset="clockTime" />
                         </span>
@@ -351,8 +353,8 @@ export function TalkMessageRow({
                 <div className="col-start-2 row-start-2 min-w-0">
                     {grouped ? (
                         <>
-                            <span className="sr-only">
-                                {author?.name ?? t('%Withdrawn_member%')}, <Timestamp at={message.createdAt} preset="clockTime" />
+                            <span className="sr-only select-none">
+                                {author ? markedName(author.name, author.isAi, t) : t('%Withdrawn_member%')}, <Timestamp at={message.createdAt} preset="clockTime" />
                             </span>
                             {content}
                         </>

@@ -13,6 +13,7 @@ import { SendFailed } from '@/lib/chat/use-chat-stream';
 import { useComposerHeight } from '@/lib/chat/use-composer-height';
 import { useT } from '@/lib/i18n';
 import { focusAfterSend } from '@/lib/keep-focus';
+import { markedName } from '@/lib/identity-mark';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { acceptPicks, isPicture, MAX_POST_IMAGES, sizeLabel, withinAttachmentCap } from '@/lib/image-picks';
 import { safeUrl } from '@/lib/safe-url';
@@ -180,7 +181,7 @@ export function TalkComposer({
     // The server's verdict first: it explains why the message was refused, which a cap note does not.
     const attachmentNote = imageError || capNote;
 
-    const replyName = replyTo === null ? '' : (replyTo.author?.name ?? t('%Withdrawn_member%'));
+    const replyName = replyTo === null ? '' : replyTo.author ? markedName(replyTo.author.name, replyTo.author.isAi, t) : t('%Withdrawn_member%');
     const replyLine = replyTo === null ? '' : replyPreview(replyTo, t('Image'), t('File'));
 
     return (

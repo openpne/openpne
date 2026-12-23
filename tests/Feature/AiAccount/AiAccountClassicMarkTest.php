@@ -14,6 +14,7 @@ use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\GroupEventMember;
 use App\Models\GroupMember;
+use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
@@ -137,6 +138,38 @@ class AiAccountClassicMarkTest extends TestCase
             DB::table('friend_requests')->insert(['requester_id' => $this->viewer->getKey(), 'target_id' => $target->getKey(), 'created_at' => now()]);
         }
         $this->assertMarked(route('friend.requests'), 'NAME</a>|');
+    }
+
+    public function test_timeline_screens(): void
+    {
+        foreach ([$this->aiAccount, $this->human] as $author) {
+            $post = TimelinePost::factory()->create(['member_id' => $author->getKey()]);
+            TimelinePost::factory()->create(['member_id' => $author->getKey(), 'in_reply_to_id' => $post->getKey()]);
+        }
+
+        // The post and the reply under it.
+        $this->assertMarked(route('timeline.index'), 'NAME</a>|', times: 2);
+
+        $this->viewer->forceFill(['admin_granted_at' => now()])->save();
+        // An administrator's delete dialogs name the author of each again.
+        $this->assertMarked(route('timeline.index'), 'NAME</span>|', times: 4);
+    }
+
+    public function test_talk_screens(): void
+    {
+        $group = $this->groupOf($this->viewer);
+        foreach ([$this->aiAccount, $this->human] as $author) {
+            $message = GroupMessage::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey(), 'body' => 'Hello']);
+            GroupMessage::factory()->create(['group_id' => $group->getKey(), 'member_id' => $this->viewer->getKey(), 'in_reply_to_id' => $message->getKey()]);
+        }
+
+        // The row and the dialog the group's administrator deletes it from.
+        $html = $this->assertMarkedTimes(2, route('group.talk.show', $group));
+        $this->assertStringContainsString('Shirabe</a>'.self::MARK, $html);
+        $this->assertStringContainsString('Shirabe</span>'.self::MARK, $html);
+        // The quoted name is inside a link's own words.
+        $this->assertStringContainsString('Shirabe (AI): Hello</a>', $html);
+        $this->assertStringContainsString('Kaoru: Hello</a>', $html);
     }
 
     private function groupOf(Member $admin): Group

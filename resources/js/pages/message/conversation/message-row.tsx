@@ -47,10 +47,11 @@ export function ConversationMessageRow({
                 <div className="w-10 shrink-0">
                     {grouped ? (
                         // `aria-hidden`, because a screen reader is told rather than shown: a folded
-                        // row speaks its author and its time below.
+                        // row speaks its author and its time below. Neither is selectable, so
+                        // a copy across rows carries only what the reader sees.
                         <span
                             aria-hidden
-                            className="block text-right text-xs leading-6 text-muted-foreground tabular-nums opacity-0 transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 motion-reduce:transition-none"
+                            className="block select-none text-right text-xs leading-6 text-muted-foreground tabular-nums opacity-0 transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 motion-reduce:transition-none"
                         >
                             <Timestamp at={message.createdAt} preset="clockTime" />
                         </span>
@@ -68,7 +69,7 @@ export function ConversationMessageRow({
                 </div>
                 <div className="min-w-0 flex-1">
                     {grouped ? (
-                        <span className="sr-only">
+                        <span className="sr-only select-none">
                             {author ? markedName(author.name, author.isAi, t) : t('%Withdrawn_member%')}, <Timestamp at={message.createdAt} preset="clockTime" />
                         </span>
                     ) : (

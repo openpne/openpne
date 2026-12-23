@@ -440,3 +440,31 @@ test('the bar offers editing only where the server allows it', () => {
     renderRow({ canEdit: true });
     expect(screen.getByRole('button', { name: 'Edit message' })).toBeTruthy();
 });
+
+test('a folded row by an AI account speaks the AI mark, and neither of its times is copied with the words', () => {
+    const { container } = renderWithProviders(
+        <ul>
+            <TalkMessageRow
+                message={{ ...message, author: { ...message.author!, isAi: true } }}
+                onEdit={vi.fn()}
+                onDelete={vi.fn()}
+                onOpenActions={vi.fn()}
+                onReply={vi.fn()}
+                onJumpToReply={vi.fn()}
+                canReply={true}
+                grouped
+                reactions={{ chips: [], vocabulary: ['👍'], canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
+            />
+        </ul>,
+    );
+
+    const stamps = [...container.querySelectorAll('time')];
+    expect(stamps[1]?.parentElement?.textContent).toBe('Rin (AI), 10:00');
+    expect(stamps.map((stamp) => stamp.closest('.select-none') !== null)).toEqual([true, true]);
+});
+
+test('a reply to an AI account marks the name it quotes', () => {
+    renderRow({ inReplyTo: { deleted: false, id: 5, cursor: '5', author: { ...message.author!, isAi: true }, excerpt: 'Which rope?', thumbnailUrl: null } });
+
+    expect(screen.getByRole('button', { name: /Rin \(AI\)/ })).toBeTruthy();
+});

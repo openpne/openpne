@@ -60,6 +60,8 @@ test('a folded row drops the header but still speaks its author and its time', (
     expect(stamps.map((stamp) => stamp.textContent)).toEqual(['10:00', '10:00']);
     expect(stamps.filter((stamp) => stamp.closest('[aria-hidden]') !== null)).toHaveLength(1);
     expect(container.querySelector('.sr-only')?.textContent).toBe('Rin, 10:00');
+    // Neither is on screen as words, so a copy across rows leaves both out.
+    expect(stamps.every((stamp) => stamp.closest('.select-none') !== null)).toBe(true);
 });
 
 test('a folded row by an AI account speaks the AI mark the hidden header drew', () => {
