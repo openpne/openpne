@@ -13,6 +13,7 @@ import {
     markDeleted,
     mergeAfter,
     mergeBefore,
+    mergeEdited,
     mergeLatest,
     mergeNewer,
     mergeSent,
@@ -311,6 +312,9 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         [endpoints],
     );
 
+    /** Not held to a generation, as a deletion is not: what a message says is a fact about it wherever the reader stands. */
+    const edited = useCallback((message: M, version: number) => setState((current) => mergeEdited(current, message, version)), []);
+
     /**
      * The row the write answers with is read for nothing else: a slow answer landing after the poll
      * has moved the watermark past it would put back a count no later poll corrects. Not held to a
@@ -360,11 +364,13 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         returnToLatest,
         send,
         remove,
+        edited,
         react,
     };
 }
 
-async function errorsOf(response: Response): Promise<Record<string, string>> {
+/** First validation message per field; empty for any other refusal. */
+export async function errorsOf(response: Response): Promise<Record<string, string>> {
     if (response.status !== 422) {
         return {};
     }

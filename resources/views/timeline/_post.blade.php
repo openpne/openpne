@@ -10,6 +10,7 @@
      tail of the thread, an inline form, and — past the tail — a link to fetch the rest. --}}
 @php($thread ??= false)
 @php($canDelete = \App\Features\Timeline\TimelineAccess::offersDelete(auth()->user(), $post))
+@php($canEdit = \App\Features\Timeline\TimelineAccess::offersEdit(auth()->user(), $post))
 <div class="timeline-post" data-timeline-id="{{ $post->getKey() }}">
     <a name="timeline-{{ $post->getKey() }}"></a>
     @if ($canDelete)
@@ -44,10 +45,13 @@
             @if ($canPost)
                 <a class="timeline-comment-link" href="{{ route('timeline.show', $post) }}#timeline-reply-form">{{ __('Post comment') }}</a>
             @endif
+            @if ($canEdit)
+                @if ($canPost) | @endif<a href="{{ route('timeline.edit', $post) }}">{{ __('Edit') }}</a>
+            @endif
             @if ($canDelete)
                 @if ($canPost) | @endif<a class="timeline-post-delete-confirm-link" href="{{ route('timeline.delete.show', $post) }}" data-dialog="timeline-post-delete-confirm-{{ $post->getKey() }}">{{ __('Delete') }}</a>
             @endif
-            @if ($canPost || $canDelete) | @endif<a href="{{ route('timeline.show', $post) }}"><x-timeline-timestamp :date="$post->created_at" /></a>
+            @if ($canPost || $canDelete) | @endif<a href="{{ route('timeline.show', $post) }}"><x-timeline-timestamp :date="$post->created_at" /></a>@if ($post->edited_at) ({{ __('Edited') }})@endif
             <x-classic.reactions :item="$post" :chips="$timelineReactions[$post->getKey()] ?? []" :friends="$timelineFriendReactors[$post->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="timeline.reactions" :params="$post" :can-react="true" :can-list="true" />
 
             @if (! $thread && $post->replies_count > \App\Features\Timeline\Queries\RecentReplies::LIMIT)

@@ -123,6 +123,7 @@ class TalkMentionNotificationTest extends TalkTestCase
         $author = $this->memberOf($group);
         $target = $this->joined($group, 'Bob');
         $message = GroupMessage::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey()]);
+        $message->mentions()->create(['member_id' => $target->getKey(), 'offset' => 0, 'length' => 4]);
         $notification = new GroupTalkMentionedNotification($author, $message);
 
         $this->assertTrue($notification->shouldSend($target, 'mail'));
@@ -139,6 +140,7 @@ class TalkMentionNotificationTest extends TalkTestCase
         $author = $this->memberOf($group);
         $target = $this->joined($group, 'Bob');
         $message = GroupMessage::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey()]);
+        $message->mentions()->create(['member_id' => $target->getKey(), 'offset' => 0, 'length' => 4]);
         $notification = new GroupTalkMentionedNotification($author, $message);
 
         $this->setSnsSetting(SnsSettingKey::FeatureGroupTalkEnabled, false);
@@ -153,6 +155,7 @@ class TalkMentionNotificationTest extends TalkTestCase
         $author = $this->memberOf($group);
         $target = $this->joined($group, 'Bob');
         $message = GroupMessage::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey()]);
+        $message->mentions()->create(['member_id' => $target->getKey(), 'offset' => 0, 'length' => 4]);
         $notification = new GroupTalkMentionedNotification($author, $message);
 
         $this->assertTrue($notification->shouldSend($target, 'database'));
@@ -215,6 +218,7 @@ class TalkMentionNotificationTest extends TalkTestCase
         $author = $this->memberOf($group);
         $target = $this->joined($group, 'Bob');
         $message = GroupMessage::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey()]);
+        $message->mentions()->create(['member_id' => $target->getKey(), 'offset' => 0, 'length' => 4]);
         $notification = new GroupTalkMentionedNotification($author, $message);
 
         $this->assertSame(['mail', 'database'], $notification->via($target));

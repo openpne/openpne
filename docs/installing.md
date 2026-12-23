@@ -558,7 +558,9 @@ Instead of both sections above, where there is no cron either. In `.env`:
 QUEUE_CONNECTION=deferred
 ```
 
-Each job then runs at the end of the request that queued it.
+Each job then runs at the end of the request that queued it. A post that is announced to thousands
+of members keeps one PHP process busy for minutes that way, and a host that stops long processes
+leaves the rest unnotified: for a site of that size, take one of the two ways above.
 [runtime.md](internals/runtime.md#queue) and [images.md](internals/images.md#drawn-when-posted) say
 what this way and the one before it give up.
 

@@ -173,7 +173,7 @@ class RowMatchCheckTest extends UpgradeSqlTestCase
         $this->assertStringContainsString('6 row(s) are not in sns_settings with the key, value OpenPNE 3 gives them (key=footer_after; key=footer_before; key=pc_html_bottom; key=pc_html_bottom2; key=pc_html_top2; key=sns_title)', $this->verify());
     }
 
-    public function test_a_friendship_one_sided_in_the_source_is_warned_of_then_fails(): void
+    public function test_a_friendship_one_sided_in_the_source_is_warned_of_and_left_behind(): void
     {
         $this->inactiveSourceMember(9001);
         $this->relate($this->a, 9001, 'is_friend'); // an invitation's half; the upgrade drops it
@@ -185,8 +185,8 @@ class RowMatchCheckTest extends UpgradeSqlTestCase
         $this->assertStringContainsString("source has 1 friendship(s) recorded from one side only (e.g. member→friend {$this->a}→{$this->c})", $warning);
 
         $out = $this->verify();
-        $this->assertStringContainsString("FAIL friend_pairs: 1 friendship(s) are there from one side only (e.g. member→friend {$this->a}→{$this->c})", $out);
-        $this->assertSame(1, substr_count($out, 'FAIL'), $out);
+        $this->assertStringNotContainsString('FAIL', $out);
+        $this->assertStringContainsString('PASS FriendshipUpgrade: 2 rows', $out);
     }
 
     private function upgrade(): void

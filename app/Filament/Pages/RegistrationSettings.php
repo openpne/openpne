@@ -74,10 +74,10 @@ class RegistrationSettings extends SettingGroupPage
                         'closed' => __('Registration closed'),
                     ])
                     ->descriptions([
-                        'open' => __('Anyone may sign up at the registration page (behind the CAPTCHA); members can also send invitations.'),
-                        'invite' => __('Open self-registration is off; only people a member invites can register.'),
+                        'open' => __('Anyone may sign up at the registration page; members can also send invitations.'),
+                        'invite' => __('The registration page is closed; only people a member or an administrator invites can register.'),
                         'admin_only' => __('Only people an admin invites can register; members cannot send invitations.'),
-                        'closed' => __('Registration is suspended; even already-issued invitations cannot be completed.'),
+                        'closed' => __('Registration is suspended; even already-issued invitations cannot be completed, except those to become an administrator.'),
                     ])
                     ->required(),
                 Toggle::make(SnsSettingKey::CaptchaEnabled->value)

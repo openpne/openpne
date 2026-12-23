@@ -35,11 +35,9 @@ class ConvertTimestampColumnsToDatetimeTest extends TestCase
 
     protected function setUp(): void
     {
-        parent::setUp();
+        $this->skipBeforeBootUnlessOn(['mysql', 'mariadb'], 'Only MySQL has TIMESTAMP columns to convert.');
 
-        if (! in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
-            $this->markTestSkipped('Only MySQL has TIMESTAMP columns to convert.');
-        }
+        parent::setUp();
     }
 
     public function test_up_keeps_the_values_the_application_read_and_gives_the_columns_a_fresh_install_definition(): void

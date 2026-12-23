@@ -10,6 +10,7 @@ import {
     markDeleted,
     mergeAfter,
     mergeBefore,
+    mergeEdited,
     mergeLatest,
     mergeNewer,
     mergeSent,
@@ -519,4 +520,27 @@ test('a send answered after the poll that brought its row leaves the later copy,
     const polled = mergeAfter(initial(page([message(1, '2026-08-13T09:00:00+00:00')])), page([card]));
 
     assert.equal(mergeSent(polled, message(2, '2026-08-13T09:01:00+00:00')), polled);
+});
+
+test('an edit replaces the words and keeps the chips the row was drawn with', () => {
+    const chips = [{ emoji: '\u{1F44D}', count: 1, mine: true }];
+    const state = initial(page([{ ...message(1, '2026-08-13T09:00:00+00:00'), reactions: chips }, message(2, '2026-08-13T09:01:00+00:00')]), 4);
+
+    const next = mergeEdited(state, { ...message(1, '2026-08-13T09:00:00+00:00', 'better'), reactions: [] }, 5);
+
+    assert.deepEqual(bodies(next), ['better', 'm2']);
+    assert.deepEqual(next.messages[0]?.reactions, chips);
+    assert.equal(next.reactionsVersion, 4, 'the poll still has the rest of version 5 to bring');
+});
+
+test('the answer to an edit a poll has already passed changes nothing', () => {
+    const state = initial(page([message(1, '2026-08-13T09:00:00+00:00', 'edited twice')]), 6);
+
+    assert.equal(mergeEdited(state, message(1, '2026-08-13T09:00:00+00:00', 'edited once'), 5), state);
+});
+
+test('an edit to a row no longer held adds none', () => {
+    const state = markDeleted(initial(page([message(1, '2026-08-13T09:00:00+00:00')])), 1);
+
+    assert.equal(mergeEdited(state, message(1, '2026-08-13T09:00:00+00:00'), 5), state);
 });

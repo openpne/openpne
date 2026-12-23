@@ -1,4 +1,5 @@
 import { codePointLength, utf16ToCodePoint } from './code-points.ts';
+import type { MentionEntity } from './entity-split.ts';
 
 /**
  * The payload submitted has to describe the body submitted with it, through every edit. A draft
@@ -207,14 +208,32 @@ function carry(mentions: DraftMention[], start: number, end: number, inserted: n
  * The rows to submit with `value`, ascending by offset. Each is re-read off the body first: a draft
  * entry survives only while the text it covers still reads as the handle the picker wrote, the same
  * shape the server re-checks against the member's current name (ResolveMentions).
+ *
+ * The server trims the body before it reads the rows, so what leads it is not counted.
  */
 export function toPayload(mentions: DraftMention[], value: string): MentionPayloadRow[] {
+    const trimmed = codePointLength(value) - codePointLength(value.trimStart());
+
     return mentions
         .filter((mention) => value.slice(mention.start, mention.start + 1 + mention.label.length) === `@${mention.label}`)
         .map((mention) => ({
             member_id: mention.memberId,
-            offset: utf16ToCodePoint(value, mention.start),
+            offset: utf16ToCodePoint(value, mention.start) - trimmed,
             length: 1 + codePointLength(mention.label),
         }))
         .sort((a, b) => a.offset - b.offset);
+}
+
+/**
+ * toPayload's inverse, for a stored body opened to be edited. The label is the text the range covers and
+ * not the member's name of today, which may have changed since.
+ */
+export function fromEntities(entities: MentionEntity[], value: string): DraftMention[] {
+    const points = Array.from(value);
+
+    return entities.map((entity) => ({
+        memberId: entity.memberId,
+        label: points.slice(entity.offset + 1, entity.offset + entity.length).join(''),
+        start: points.slice(0, entity.offset).join('').length,
+    }));
 }

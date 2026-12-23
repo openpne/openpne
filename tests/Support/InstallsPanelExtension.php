@@ -30,4 +30,9 @@ trait InstallsPanelExtension
 
         return $app;
     }
+
+    /** The add-on's page is among these routes, which must not become the ones later tests are given. */
+    protected function setUpWithCachedRoutes(): void {}
+
+    protected function setUpWithCachedConfig(): void {}
 }

@@ -369,6 +369,9 @@ class TalkImageToolTest extends McpTestCase
             ->assertHasErrors(['8 MB'])
             ->assertDontSee($this->wire($this->original($first)));
 
+        // The thumbnails are small whatever they are drawn from.
+        $this->read(['group_id' => $group->getKey(), 'message_id' => $message->getKey()])->assertOk();
+
         // One at a time fits, which is what the refusal tells the caller to do.
         $this->read([
             'group_id' => $group->getKey(),

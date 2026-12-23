@@ -130,6 +130,30 @@ talk room list sorts on a correlated latest-message subquery that reads the `(gr
 index of `group_messages`; the conversation list ranks the viewer's mailbox rows with a window function;
 in both the outer sort over the computed column is the engine's.
 
+## A window of the axis
+
+A condition that may match nothing, read along the axis, reads the whole site. The remedy is to cut the
+axis by a number of rows before asking anything of them
+([`StreamWindow`](../../app/Support/Stream/StreamWindow.php)): the last of the N newest rows is found on
+the index alone, and the read stops there or at a full page. The search screen shows what one window
+holds and offers the next ([search.md](search.md#one-window-per-request)).
+
+The lists of friends' posts, `FriendFeed` and `ListFriendDiaries`, use it for a member with
+`Member::MANY_FRIENDS` friends or more. Such a member's page is nearly always among the 5,000 newest
+rows; asked by author, it costs an index read or more a friend. The window's answer stands when the
+page is full or the window reached the end of the table, and otherwise the read by author runs. So the
+rows are the same either way. Measured at 1M posts and 200k diaries, 3,000 friends:
+
+| | MySQL 8.4 | MariaDB 10.11 |
+|---|---|---|
+| friend feed, first page | 68 ms → 8 ms | 50 ms → 8 ms |
+| friend feed, near the oldest posts | 640 ms → 10 ms | 760 ms → 9 ms |
+| friends' diaries, first page | 23 ms → 12 ms | 285 ms → 13 ms |
+| friend feed when almost none of them post | 21 ms → 39 ms | 18 ms → 23 ms |
+
+The window's read names its index. Behind the reply flag MariaDB does not start at a cursor but walks
+to it from the newest post, 0.5 s for a cursor halfway through 1M posts.
+
 ## Counts after the cut
 
 A count that rides in the projection (`withCount`, `withExists`) can be evaluated for every

@@ -24,6 +24,7 @@ import { List, Panel } from '@/components/ui/surface';
 import { Textarea } from '@/components/ui/textarea';
 import { commentsPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
+import { focusAfterSend } from '@/lib/keep-focus';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
@@ -75,7 +76,10 @@ export default function GroupEventShow() {
         form.post(`/events/${event.id}/comments`, {
             forceFormData: true,
             preserveScroll: true,
-            onSuccess: () => form.reset('body', 'images'),
+            onSuccess: () => {
+                form.reset('body', 'images');
+                focusAfterSend(document.getElementById('comment_body'));
+            },
         });
     };
 

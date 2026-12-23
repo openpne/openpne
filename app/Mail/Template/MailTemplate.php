@@ -290,7 +290,11 @@ enum MailTemplate: string
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Password changed',
-                variables: [],
+                variables: [
+                    'change.at' => ['help' => 'The date and time of the change.', 'sample' => '2026-01-01 12:00 (Asia/Tokyo)'],
+                    'change.device' => ['help' => 'The browser and the system it says it runs on.', 'sample' => 'Chrome (Windows)'],
+                    'reset_url' => ['help' => 'The URL for resetting a forgotten password.', 'sample' => 'https://example.test/reset'],
+                ],
             ),
             self::MfaEnabled => new MailTemplateDefinition(
                 op3SourceName: null,
@@ -331,7 +335,7 @@ enum MailTemplate: string
             self::NewBrowserLogin => new MailTemplateDefinition(
                 op3SourceName: null,
                 isConfigurable: false,
-                caption: 'Login from a new browser',
+                caption: 'Login notice',
                 variables: [
                     'login.at' => ['help' => 'The date and time of the sign-in.', 'sample' => '2026-01-01 12:00 (Asia/Tokyo)'],
                     'login.device' => ['help' => 'The browser and the system it says it runs on.', 'sample' => 'Chrome (Windows)'],

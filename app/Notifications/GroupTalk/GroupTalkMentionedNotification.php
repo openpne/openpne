@@ -57,6 +57,8 @@ class GroupTalkMentionedNotification extends Notification implements FeatureNoti
     {
         return $this->featureShouldSend($notifiable, $channel)
             && GroupTalkNotificationEligibility::canReceive($notifiable, $this->group(), $this->author)
+            // The author may have edited the mention out while this waited.
+            && $this->message->mentions()->where('member_id', $notifiable->getKey())->exists()
             && ($channel !== 'database' || $this->stillUnread($notifiable));
     }
 

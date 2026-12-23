@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Features\Timeline\HashtagParser;
+use App\Features\Timeline\TimelineThreadLock;
 use App\Models\TimelinePost;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Collection;
@@ -25,7 +26,7 @@ class BackfillTimelineHashtagsCommand extends Command
         $tags = 0;
 
         TimelinePost::query()
-            ->with('mentions')
+            ->select('id', 'in_reply_to_id')
             ->chunkById(200, function (Collection $chunk) use (&$posts, &$tags): void {
                 foreach ($chunk as $post) {
                     $posts++;
@@ -40,17 +41,22 @@ class BackfillTimelineHashtagsCommand extends Command
 
     private function reindex(TimelinePost $post): int
     {
-        $mentions = $post->mentions
-            ->map(fn ($mention): array => ['offset' => $mention->offset, 'length' => $mention->length])
-            ->all();
+        return DB::transaction(function () use ($post): int {
+            // Its author may be editing it: the body and its mentions are read under the lock an edit takes.
+            if (! TimelineThreadLock::hold($post)) {
+                return 0;
+            }
+            $post = TimelinePost::findOrFail($post->getKey());
+            $mentions = $post->mentions
+                ->map(fn ($mention): array => ['offset' => $mention->offset, 'length' => $mention->length])
+                ->all();
 
-        return DB::transaction(function () use ($post, $mentions): int {
             $post->tags()->delete();
 
             $tags = HashtagParser::parse($post->body, $mentions);
             $post->tags()->createMany($tags);
 
             return count($tags);
-        });
+        }, attempts: 3);
     }
 }

@@ -11,7 +11,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tip } from '@/components/ui/tooltip';
 import { useAutoGrow } from '@/lib/auto-grow';
 import { SendFailed } from '@/lib/chat/use-chat-stream';
+import { useComposerHeight } from '@/lib/chat/use-composer-height';
 import { useT } from '@/lib/i18n';
+import { focusAfterSend } from '@/lib/keep-focus';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { acceptPicks, isPicture, MAX_POST_IMAGES, sizeLabel, withinAttachmentCap } from '@/lib/image-picks';
 import { safeUrl } from '@/lib/safe-url';
@@ -44,6 +46,7 @@ export function ConversationComposer({ counterpartName, onSend }: { counterpartN
     const [capNote, setCapNote] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const fileInput = useRef<HTMLInputElement>(null);
+    useComposerHeight(form);
     const field = useRef<HTMLTextAreaElement>(null);
     // Mirrors the selection for the shrinks running over it, and written through select() rather than
     // on render, so an await resuming before the next render still reads what is held now.
@@ -130,6 +133,7 @@ export function ConversationComposer({ counterpartName, onSend }: { counterpartN
             // Disowns any shrink still running for the sent files, the same way remove() does.
             select([]);
             setShrinking(false);
+            focusAfterSend(form.current?.querySelector('textarea'));
         } catch (failure) {
             const errors = failure instanceof SendFailed ? failure.errors : {};
             const tooLarge = failure instanceof SendFailed && failure.status === 413;

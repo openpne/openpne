@@ -51,8 +51,9 @@ mentionability is enforced — a member who may not be mentioned has no name to 
 
 Two properties, and everything downstream leans on them:
 
-- **A post is not edited.** No route updates a timeline body, so a range recorded at post time
-  describes the body for as long as the post exists. Nothing has to re-anchor or re-validate at render time.
+- **A body and its ranges are written together.** An [edit](#editing) replaces the body, the mentions
+  and the tags in one transaction, so a stored range always describes the stored body. Nothing has to
+  re-anchor or re-validate at render time.
 - **Deleting a member cascades their mention rows away.** The range is then simply not passed to the
   renderer, and it renders as the plain text it always was. No renderer needs a case for a dangling
   mention, and there is nothing to clean up.
@@ -154,6 +155,32 @@ whose author blocks the administrator, answers 404 to them as to any member. It 
 already show, and the author is not told. The confirmation names the author when it is not the viewer.
 A list asks `TimelineAccess::offersDelete`, the same rule without the audience, which a row already
 drawn has passed.
+
+## Editing
+
+The author may change the words of a post or a reply at any time
+([`UpdateTimelinePost`](../../app/Features/Timeline/Actions/UpdateTimelinePost.php)). The image, the
+visibility and the thread stay as they are.
+
+- **Who:** the author alone, while the [posting switch](#posting-switch) is on and they can still read
+  the thread (`TimelineAccess::canEdit`). An administrator may delete a post, not reword it. A refusal is a 404, decided before validation.
+- **The mark:** `edited_at` is set when the words differ from what was stored, and both surfaces then say
+  "Edited". The earlier words are not kept. An imported body may hold CRLF or outer spaces that no form
+  sends back, so losing those alone is not an edit
+  ([`EditedBody`](../../app/Support/EditedBody.php), which group talk shares).
+- **Nobody is notified**, a member the edit newly mentions included: an edit that could notify would let
+  one post call people again and again. A notification still queued for a mention the edit took out is
+  not delivered.
+- **Mentions:** one that was stored stays while the picker still sends it and its text is unchanged, even
+  if the member has since been renamed: it was checked when it was written. A new one meets
+  [the usual rules](#two-layers-of-failure)
+  ([`ResolveEditedMentions`](../../app/Features/Timeline/Actions/ResolveEditedMentions.php)). Tags are
+  parsed again and the link card is detached and fetched again.
+- **Locks:** the mentioned members first, then the thread, the order [reactions](#reactions) explain.
+
+Modern edits in a dialog over the row, and `timeline.edit` leads there to the thread; Classic edits on that
+page. A screen already open keeps the old words until it is loaded again, and an edit made from it starts from
+those and replaces a newer one.
 
 ## Automatic posts
 
@@ -286,11 +313,13 @@ a member whose friends are quiet, or posted only long ago, walks every post on t
 at 1M posts, on every home view. So the posts are named first. The friends whose newest post is
 among the N newest are the only ones who can hold one of the N (one index read a friend), and each of
 those gives its own N newest. The cost follows the number of friends and not the size of the site:
-under 6 ms for 50 friends, 10 to 35 ms for 3,000 depending on the engine.
+under 6 ms for 50 friends, 10 to 35 ms for 3,000 depending on the engine. A member with many friends is
+first looked for among the site's newest posts, which nearly always fill the page
+([ordering.md](ordering.md#a-window-of-the-axis)).
 
 A page further back asks the same of the posts before its cursor. MySQL does not start that read at the
 cursor but walks each friend's posts down to it, so a page far back takes 0.7 s for 3,000 friends with
-some 70 posts each, and 15 ms for 50. Modern's count of new posts names its authors without the cursor,
+some 70 posts each, and 15 ms for 50; the window above spares it unless those friends hardly posted. Modern's count of new posts names its authors without the cursor,
 for the same reason: asked with it, every friend with nothing new would be walked to the end.
 
 The statement that returns the bodies asks the whole audience again, friendship and block included, so

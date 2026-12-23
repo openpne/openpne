@@ -66,6 +66,7 @@ class UpgradeVerifierSqlTest extends UpgradeSqlTestCase
         // A new mirrored friend row appears on the source after the run — source now exceeds rows_affected.
         [$a, $b] = $this->activeMembers(2);
         $this->seedRelationship($a, $b, ['is_friend' => 1]);
+        $this->seedRelationship($b, $a, ['is_friend' => 1]);
 
         [$report, $out] = $this->verify();
 

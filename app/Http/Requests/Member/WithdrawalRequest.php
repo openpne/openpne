@@ -29,4 +29,10 @@ class WithdrawalRequest extends FormRequest
     {
         return ['confirm' => ['accepted']];
     }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return ['confirm.accepted' => __('Tick the box to withdraw.')];
+    }
 }

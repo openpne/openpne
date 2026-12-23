@@ -56,6 +56,18 @@ final class ImageSourceLimit
         return intdiv($memoryBytes - 2 * ($sourceBytes ?? UploadLimit::bytes()) - self::overhead($opcache), self::BYTES_PER_PIXEL);
     }
 
+    /** pixelsFor() for this very process, or PHP_INT_MAX where its memory_limit does not bound a decode: it has none, or a system libgd allocates outside it. */
+    public static function heldPixels(?string $memoryLimit = null, ?bool $bundledGd = null, ?bool $opcache = null): int
+    {
+        $bytes = @ini_parse_quantity($memoryLimit ?? (string) ini_get('memory_limit'));
+
+        if ($bytes < 0 || ! ($bundledGd ?? (defined('GD_BUNDLED') && (bool) constant('GD_BUNDLED')))) {
+            return PHP_INT_MAX;
+        }
+
+        return max(0, self::pixelsFor($bytes, $opcache ?? (extension_loaded('Zend OPcache') && filter_var(ini_get('opcache.enable'), FILTER_VALIDATE_BOOLEAN))));
+    }
+
     /** The memory_limit, in whole megabytes, that pixelsFor() answers $pixels or more for. */
     public static function megabytesFor(int $pixels, bool $opcache = true, ?int $sourceBytes = null): int
     {

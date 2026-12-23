@@ -16,10 +16,13 @@
             <x-link-card :record="$reply" />
         </div>
         <div class="timeline-post-comment-control">
+            @if (\App\Features\Timeline\TimelineAccess::offersEdit(auth()->user(), $reply))
+                <a href="{{ route('timeline.edit', $reply) }}">{{ __('Edit') }}</a> |
+            @endif
             @if ($canDelete)
                 <a class="timeline-post-delete-confirm-link" href="{{ route('timeline.delete.show', $reply) }}" data-dialog="timeline-post-delete-confirm-{{ $reply->getKey() }}">{{ __('Delete') }}</a> |
             @endif
-            <x-timeline-timestamp :date="$reply->created_at" />
+            <x-timeline-timestamp :date="$reply->created_at" />@if ($reply->edited_at) ({{ __('Edited') }})@endif
         </div>
         <x-classic.reactions :item="$reply" :chips="$timelineReactions[$reply->getKey()] ?? []" :friends="$timelineFriendReactors[$reply->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="timeline.reactions" :params="$reply" :can-react="true" :can-list="true" />
     </div>

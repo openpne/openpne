@@ -29,8 +29,12 @@ export interface TimelinePostEntry {
     videos: VideoData[];
     author: TimelinePostAuthor;
     createdAt: string;
+    /** Set by a change to the words. */
+    editedAt: string | null;
     /** The emoji on this post, in the order they first appeared. Always sent, empty for none. */
     reactions: ReactionChip[];
+    /** The viewer's own, while the site takes posts. */
+    canEdit: boolean;
     /** The viewer's own, or any post an administrator is shown. */
     canDelete: boolean;
 }

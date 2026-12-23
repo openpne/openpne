@@ -14,6 +14,7 @@ use App\Features\Reactions\ReactionVocabulary;
 use App\Features\Timeline\Actions\CreateReply;
 use App\Features\Timeline\Actions\CreateTimelinePost;
 use App\Features\Timeline\Actions\DeleteTimelinePost;
+use App\Features\Timeline\Actions\UpdateTimelinePost;
 use App\Features\Timeline\Queries\ClassicRowReactions;
 use App\Features\Timeline\Queries\FriendFeed;
 use App\Features\Timeline\Queries\HomeFeed;
@@ -28,6 +29,7 @@ use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Timeline\StoreReplyRequest;
 use App\Http\Requests\Timeline\StoreTimelinePostRequest;
+use App\Http\Requests\Timeline\UpdateTimelinePostRequest;
 use App\LinkCard\LinkCardSync;
 use App\Models\Member;
 use App\Models\TimelinePost;
@@ -396,6 +398,37 @@ class TimelineController extends Controller
         return response()
             ->view('timeline._replies', ['replies' => $post->replies, ...$rowReactions($this->viewer(), $post->replies)])
             ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function edit(Request $request, TimelinePost $timelinePost): View|RedirectResponse
+    {
+        abort_unless(TimelineAccess::canEdit($this->viewer(), $timelinePost), 404);
+
+        // Modern edits in a dialog over the row, so this address is only its thread's.
+        if (SurfaceResolver::resolve($request, 'timeline') === SurfaceResolver::MODERN) {
+            return redirect()->route('timeline.show', ['timelinePost' => $timelinePost->in_reply_to_id ?? $timelinePost->getKey()]);
+        }
+
+        return $this->classic('timeline.edit', ['post' => $timelinePost]);
+    }
+
+    public function update(UpdateTimelinePostRequest $request, TimelinePost $timelinePost, UpdateTimelinePost $action): JsonResponse|RedirectResponse
+    {
+        $viewer = $this->viewer();
+        $post = $action($viewer, $timelinePost, $request->validated('body'), $request->toMentions());
+
+        if ($request->wantsJson()) {
+            $post->load(['member.avatar.file', 'images.file', 'mentions', 'tags', 'linkCard.image']);
+
+            // The words are what changed: the row keeps the chips and the reply count it was drawn with.
+            return response()
+                ->json(['post' => TimelinePostSerializer::entry($post, $viewer, [])])
+                ->header('Cache-Control', 'private, no-store');
+        }
+
+        return redirect()
+            ->route('timeline.show', ['timelinePost' => $post->in_reply_to_id ?? $post->getKey()])
+            ->with('status', __('Saved.'));
     }
 
     public function showDelete(Request $request, TimelinePost $timelinePost): View|RedirectResponse

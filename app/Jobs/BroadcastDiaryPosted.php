@@ -8,6 +8,7 @@ use App\Models\Member;
 use App\Notifications\Diary\DiaryPostedNotification;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
+use App\Queue\Broadcast;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\DB;
  * The chunked walk, the single opt-out query and the union of the two catalog kinds are in
  * docs/internals/notifications.md, "Broadcast fan-out".
  */
-class BroadcastDiaryPosted implements ShouldQueue
+class BroadcastDiaryPosted implements Broadcast, ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;
