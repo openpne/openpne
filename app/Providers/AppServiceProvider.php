@@ -18,6 +18,7 @@ use App\Http\Middleware\StartSession;
 use App\LinkCard\InternalCardResolver;
 use App\LinkCard\LinkCardSettings;
 use App\Listeners\Http\DeclareContentLength;
+use App\Mail\MailManager;
 use App\Mcp\McpAbilities;
 use App\Mcp\OAuth\AuthorizeController;
 use App\Mcp\OAuth\ConsentPage;
@@ -159,6 +160,9 @@ class AppServiceProvider extends ServiceProvider
             // call by the wrapper (config supplies only the driver's tuning).
             return new ConfigurableCaptcha($app->make(SnsSettingService::class), $driver);
         });
+
+        // Extended, not bound: the framework's deferred provider would bind its own over ours.
+        $this->app->extend('mail.manager', MailManager::replacing(...));
 
         $this->app->extend('translator', function (Translator $base, $app) {
             $wrapped = new TermTranslator(
