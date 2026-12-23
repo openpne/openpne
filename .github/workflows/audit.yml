@@ -9,8 +9,8 @@
 #     unrelated PR never has to carry the fix.
 #   - Scheduled full audit (every 4 hours): all severities plus abandoned
 #     packages. Findings file or update a `dependency-audit` issue — a clean run
-#     closes it — and the fix is a separate lock-only bump PR. The run itself
-#     only fails when reporting fails, so the issue is the sole signal.
+#     closes it — and the fix is a separate lock-only bump PR. Findings do not fail
+#     the run; it fails when an audit could not run or the issue could not be written.
 #
 # Composer's default advisory blocking (policy.advisories.block) keeps `composer
 # update` from resolving to a version with an advisory; it does not re-check a
@@ -83,66 +83,27 @@ jobs:
           coverage: none
           tools: composer:v2
 
-      - name: Full Composer audit (committed lock)
-        id: composer
-        continue-on-error: true
-        # Explicit `shell: bash` enables pipefail; the default `bash -e` lets
-        # tee mask a non-zero audit exit, so findings never reach the issue step.
-        shell: bash
-        run: composer audit --locked 2>&1 | tee composer-audit.txt
-
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
 
-      - name: Full npm audit
-        id: npm
-        continue-on-error: true
-        shell: bash
-        run: npm audit 2>&1 | tee npm-audit.txt
-
-      - name: File or update the dependency-audit issue
-        if: steps.composer.outcome == 'failure' || steps.npm.outcome == 'failure'
+      - name: Audit both lockfiles
         env:
-          GH_TOKEN: ${{ github.token }}
-        # The fingerprint keeps a 4-hourly run from re-posting the same findings;
-        # the issue only gets a comment when the set of advisory ids changes.
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        # Both exit non-zero on a finding, so the status only has to agree with the report: a failure
+        # the report does not account for is a kind of finding it cannot name, or a broken audit.
         run: |
-          fingerprint="$(grep -ohE 'PKSA-[a-z0-9-]+|GHSA-[a-z0-9-]+' composer-audit.txt npm-audit.txt | sort -u | sha256sum | cut -c1-16)"
-          {
-            echo "<!-- audit-fingerprint:$fingerprint -->"
-            echo "Scheduled full-severity audit found advisories ([run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}))."
-            echo
-            echo "These do not block PRs — fix with a lock-only bump PR."
-            echo
-            if [ "${{ steps.composer.outcome }}" = "failure" ]; then
-              echo '## composer audit'
-              echo '```'
-              tail -n 200 composer-audit.txt
-              echo '```'
-            fi
-            if [ "${{ steps.npm.outcome }}" = "failure" ]; then
-              echo '## npm audit'
-              echo '```'
-              tail -n 200 npm-audit.txt
-              echo '```'
-            fi
-          } > issue-body.md
-          gh label create dependency-audit --description "Open advisories from the scheduled dependency audit" --color D93F0B --force
-          existing="$(gh issue list --label dependency-audit --state open --json number --jq '.[0].number // empty')"
-          if [ -z "$existing" ]; then
-            gh issue create --title "Dependency audit: open advisories on main" --label dependency-audit --body-file issue-body.md
-          elif gh issue view "$existing" --json body,comments --jq '[.body, .comments[].body] | last' | grep -q "audit-fingerprint:$fingerprint"; then
-            echo "Issue #$existing already reports these findings."
-          else
-            gh issue comment "$existing" --body-file issue-body.md
-          fi
-
-      - name: Close the dependency-audit issue when clean
-        if: steps.composer.outcome == 'success' && steps.npm.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for issue in $(gh issue list --label dependency-audit --state open --json number --jq '.[].number'); do
-            gh issue close "$issue" --comment "Scheduled audit is clean again ([run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}))."
+          failed=""
+          composer audit --locked --format=json > composer-audit.json || failed="$failed composer"
+          npm audit --json > npm-audit.json || failed="$failed npm"
+          .github/scripts/audit-report.sh composer-audit.json npm-audit.json "$RUN_URL" > issue-body.md
+          cat issue-body.md
+          for eco in $failed; do
+            grep -q "^- $eco findings: " issue-body.md || { echo "::error::$eco audit failed and its report names no finding"; exit 1; }
           done
+
+      - name: File, update or close the dependency-audit issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: .github/scripts/audit-issue.sh issue-body.md "$RUN_URL"

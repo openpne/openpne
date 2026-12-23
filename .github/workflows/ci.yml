@@ -40,6 +40,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.detect.outputs.code }}
+      imgproxy: ${{ steps.imgproxy.outputs.image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -89,6 +90,15 @@ jobs:
             echo "docs-only change; skipping code lanes"
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
+
+      # Dependabot bumps the image in docker-compose.yml and not one named here, so the lane that tests
+      # it reads it from there.
+      - name: Find the imgproxy docker-compose.yml ships
+        id: imgproxy
+        run: |
+          image=$(sed -nE 's/^ +image: (ghcr\.io\/imgproxy\/imgproxy:[^ ]+)$/\1/p' docker-compose.yml)
+          [ -n "$image" ] || { echo "::error::docker-compose.yml names no ghcr.io/imgproxy/imgproxy image"; exit 1; }
+          echo "image=$image" | tee -a "$GITHUB_OUTPUT"
 
   # The sqlite lane and the mysql and mariadb aggregators (below) are standalone jobs, not
   # matrix combinations, so their checks exist by name on a docs-only PR too (skipped or passing).
@@ -231,7 +241,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       imgproxy:
-        image: ghcr.io/imgproxy/imgproxy:v4.0.14
+        image: ${{ needs.changes.outputs.imgproxy }}
         env:
           IMGPROXY_KEY: 943b421c9eb07c830af81030552c86009268de4e532ba2ee2eab8247c6da0881
           IMGPROXY_SALT: 520f986b998545b4785e0defbc4f3c1203f22de2374a3d53cb7a7fe9fea309c5
@@ -598,6 +608,19 @@ jobs:
         run: |
           php -r 'echo PHP_VERSION, PHP_EOL; if (PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION !== "8.6") { echo "::error::this step is meant to run on PHP 8.6\n"; exit(1); }'
           .github/scripts/release-archive.sh verify "$RUNNER_TEMP/archive" 0.0.0-ci HEAD
+
+  # The scripts that decide whether a release may be drafted and what the dependency audit reports,
+  # against throwaway repositories and saved reports. Not a required check.
+  release-scripts:
+    name: Release and audit scripts
+    needs: changes
+    # A release runs main's scripts, which main's own run has tested.
+    if: needs.changes.outputs.code == 'true' && inputs.ref == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: .github/scripts/tests/run.sh
 
   lint:
     name: Lint (Pint)

@@ -2,8 +2,9 @@
 # Usage: audit-delta.sh <base-dir> <head-dir>
 #
 # Fails only when the head lockfiles carry a (package, advisory) pair the base
-# lockfiles do not. Each dir holds composer.json, composer.lock, package.json,
-# package-lock.json and the same .npmrc. Pairs present on both sides are printed
+# lockfiles do not; a package on Composer's malware list counts as one. Each dir
+# holds composer.json, composer.lock, package.json, package-lock.json and the same
+# .npmrc. Pairs present on both sides are printed
 # and ignored: they belong to the scheduled full audit, not to the PR under test.
 set -euo pipefail
 
@@ -16,12 +17,13 @@ composer_keys() {
   # "<package> <advisoryId>" per line. --abandoned=ignore: abandonment is reported by the full audit only.
   local dir="$1" out="$2"
   composer audit --locked --format=json --abandoned=ignore --no-interaction -d "$dir" > "$out" 2> "$out.err" || true
-  if ! jq -e 'has("advisories")' "$out" > /dev/null 2>&1; then
+  if ! jq -e 'has("advisories") and has("filter")' "$out" > /dev/null 2>&1; then
     echo "composer audit did not return a report for $dir:" >&2
     cat "$out" "$out.err" >&2
     exit 2
   fi
-  jq -r '.advisories | to_entries[] | .key as $pkg | .value[] | "\($pkg) \(.advisoryId)"' "$out" | sort -u
+  jq -r '(.advisories | to_entries[] | .key as $pkg | .value[] | "\($pkg) \(.advisoryId)"),
+    (.filter | to_entries[] | .key as $pkg | .value[] | "\($pkg) \(.id)")' "$out" | sort -u
 }
 
 npm_keys() {
