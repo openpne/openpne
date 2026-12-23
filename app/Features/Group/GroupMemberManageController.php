@@ -2,7 +2,6 @@
 
 namespace App\Features\Group;
 
-use App\Compat\RouteParityRegistry;
 use App\Features\Group\Actions\AcceptAdminTransfer;
 use App\Features\Group\Actions\AppointSubAdmin;
 use App\Features\Group\Actions\CancelAdminTransfer;
@@ -288,14 +287,7 @@ class GroupMemberManageController extends Controller
     {
         $this->markLocalNavGroup($data['group']);
 
-        return view($view, $data)->with('pageId', RouteParityRegistry::bodyId($this->routeName()));
-    }
-
-    private function routeName(): string
-    {
-        $route = request()->route();
-
-        return $route !== null ? (string) $route->getName() : '';
+        return $this->classicPage($view, $data);
     }
 
     private function messageFor(GroupActionFailure $reason, int $retryAfter = 0): string
