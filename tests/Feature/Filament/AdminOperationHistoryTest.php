@@ -45,6 +45,7 @@ use App\Models\Profile;
 use App\Models\ProfileOption;
 use App\Models\TimelinePost;
 use App\Services\SnsSettingService;
+use App\Services\TermService;
 use App\Support\Housekeeping;
 use App\Support\SnsSettingKey;
 use Filament\Actions\CreateAction;
@@ -298,6 +299,17 @@ class AdminOperationHistoryTest extends TestCase
         Livewire::test(RegistrationSettings::class)->call('save')->assertHasNoFormErrors();
         Livewire::test(TermSettings::class)->call('save')->assertHasNoFormErrors();
 
+        $this->assertDatabaseCount('admin_operations', 0);
+    }
+
+    /** The OpenPNE 3 upgrade stores every term, those left at their default included; the first save drops these rows. */
+    public function test_dropping_a_term_row_that_held_the_default_is_not_recorded(): void
+    {
+        DB::table('term_overrides')->insert(['name' => 'friend', 'locale' => 'en', 'value' => TermService::defaults('en')['friend']]);
+
+        Livewire::test(TermSettings::class)->call('save')->assertHasNoFormErrors();
+
+        $this->assertDatabaseCount('term_overrides', 0);
         $this->assertDatabaseCount('admin_operations', 0);
     }
 

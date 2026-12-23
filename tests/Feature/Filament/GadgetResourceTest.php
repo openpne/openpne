@@ -108,6 +108,29 @@ class GadgetResourceTest extends TestCase
         $this->assertSame('New', $item['config']['title']);
     }
 
+    public function test_a_gadget_without_stored_config_opens_on_what_the_site_draws_and_can_be_moved(): void
+    {
+        $viewer = Member::factory()->create();
+        $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'diaryList', 'sort_order' => 0]);
+        $drawn = app(GadgetService::class)->zones('home', null, $viewer)['contents'][0]['config'];
+
+        Livewire::test(EditGadget::class, ['record' => $gadget->getKey()])
+            ->assertFormSet(['config_max' => (string) $drawn['max']])
+            ->fillForm(['zone' => 'bottom'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame($drawn, app(GadgetService::class)->zones('home', null, $viewer)['bottom'][0]['config']);
+    }
+
+    public function test_a_stored_config_value_is_not_replaced_by_the_default_on_edit(): void
+    {
+        $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'diaryList', 'sort_order' => 0]);
+        GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => 'max', 'value' => '10']);
+
+        Livewire::test(EditGadget::class, ['record' => $gadget->getKey()])->assertFormSet(['config_max' => '10']);
+    }
+
     public function test_rejects_a_kind_not_offered_in_the_context(): void
     {
         // loginForm is login-only; placing it on the home page must fail validation, not save.

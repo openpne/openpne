@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Gadgets\Pages;
 use App\Filament\Resources\Gadgets\GadgetResource;
 use App\Filament\Resources\Gadgets\Schemas\GadgetForm;
 use App\Filament\Resources\Pages\EditPage;
+use App\Gadgets\GadgetKindRegistry;
 use App\Services\GadgetService;
 use App\Support\OperatorContentConversion;
 use Filament\Actions\DeleteAction;
@@ -31,7 +32,15 @@ class EditGadget extends EditPage
     {
         $this->record->loadMissing('configs');
         $this->markdownStored = $this->record->configs->contains('name', OperatorContentConversion::GADGET_MARKDOWN);
-        foreach ($this->record->configs as $config) {
+
+        // What the site draws while no row is stored, as on most gadgets a new site or an OpenPNE 3 one has.
+        foreach (GadgetKindRegistry::find($this->record->name)?->configFields($this->record->context) ?? [] as $field) {
+            if ($field->default !== null) {
+                $data[GadgetForm::CONFIG_PREFIX.$field->name] = (string) $field->default;
+            }
+        }
+
+        foreach ($this->record->configs->whereNotNull('value') as $config) {
             $data[GadgetForm::CONFIG_PREFIX.$config->name] = $config->value;
         }
 
