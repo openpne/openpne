@@ -154,6 +154,13 @@ export function MentionTextarea({
         }
     }, []);
 
+    // The caller moved the text under an open trigger, as a composer does when a refused message comes back.
+    useLayoutEffect(() => {
+        if (trigger !== null && field.current !== null && value.slice(trigger.start, trigger.end) !== `@${trigger.query}`) {
+            sync(field.current);
+        }
+    }, [value, trigger, sync]);
+
     const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
         const next = event.target.value;
         const carried = applyEdit(mentions, value, next);

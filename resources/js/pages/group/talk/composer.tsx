@@ -67,12 +67,22 @@ export function TalkComposer({
     const t = useT();
     const [mentions, setMentions] = useState<DraftMention[]>([]);
 
+    // The mentions leave and come back with the text they stand in (see ChatComposer).
+    const sent = useRef<DraftMention[]>([]);
+    const send = (body: string, images: File[]) => {
+        sent.current = mentions;
+        setMentions([]);
+
+        // Converted at submit, over the value actually being sent: the draft positions a mention
+        // by UTF-16 offset, and the server measures code points.
+        return onSend(body, toPayload(mentions, body), images);
+    };
+    const putBack = (offset: number) => setMentions((since) => [...sent.current, ...since.map((mention) => ({ ...mention, start: mention.start + offset }))]);
+
     return (
         <ChatComposer
-            // Converted at submit, over the value actually being sent: the draft positions a mention
-            // by UTF-16 offset, and the server measures code points.
-            onSend={(body, images) => onSend(body, toPayload(mentions, body), images)}
-            onSent={() => setMentions([])}
+            onSend={send}
+            onPutBack={putBack}
             above={replyTo !== null && <ReplyStrip replyTo={replyTo} onCancel={onCancelReply} />}
             field={(body, setBody) => (
                 <MentionTextarea

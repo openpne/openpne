@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { ConversationComposer } from './composer';
 import { SendFailed } from '@/lib/chat/use-chat-stream';
@@ -108,4 +108,68 @@ test('a picture the browser cannot decode falls back to its name', () => {
     expect(form.querySelector('img')).toBeNull();
     expect(screen.getByText('undecodable.png')).toBeTruthy();
     expect(screen.getAllByLabelText(/Remove attachment/)).toHaveLength(1);
+});
+
+test('what is typed while a message is on its way is the next one, and a refusal puts the message back before it', async () => {
+    let answer!: { sent: () => void; refused: (failure: Error) => void };
+    const onSend = vi.fn(() => new Promise<void>((sent, refused) => { answer = { sent, refused }; }));
+    const form = mount(onSend);
+    const field = screen.getByLabelText<HTMLTextAreaElement>('Message');
+    const type = (value: string) => fireEvent.change(field, { target: { value } });
+
+    type('on my way');
+    fireEvent.submit(form);
+    expect(field.value).toBe('');
+    type('nearly there');
+    await act(async () => answer.sent());
+    expect(field.value).toBe('nearly there');
+
+    fireEvent.submit(form);
+    await act(async () => answer.refused(new Error()));
+    expect(field.value).toBe('nearly there');
+
+    fireEvent.submit(form);
+    type('here');
+    await act(async () => answer.refused(new Error()));
+    expect(field.value).toBe('nearly there\nhere');
+    expect(onSend.mock.calls).toEqual([['on my way', []], ['nearly there', []], ['nearly there', []]]);
+});
+
+test('a refusal keeps the caret and waits for an IME conversion under way', async () => {
+    let refuse!: (failure: Error) => void;
+    const form = mount(vi.fn(() => new Promise<void>((_, reject) => { refuse = reject; })));
+    const field = screen.getByLabelText<HTMLTextAreaElement>('Message');
+
+    fireEvent.change(field, { target: { value: 'hello' } });
+    fireEvent.submit(form);
+    fireEvent.compositionStart(field);
+    fireEvent.change(field, { target: { value: 'にほん' } });
+    await act(async () => refuse(new Error()));
+    expect(field.value).toBe('にほん');
+
+    // The key that ends one conversion starts the next.
+    fireEvent.compositionEnd(field);
+    fireEvent.compositionStart(field);
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
+    expect(field.value).toBe('にほん');
+
+    fireEvent.change(field, { target: { value: '日本' } });
+    field.setSelectionRange(1, 1);
+    fireEvent.compositionEnd(field);
+    await screen.findByRole('alert');
+    expect(field.value).toBe('hello\n日本');
+    expect([field.selectionStart, field.selectionEnd]).toEqual([7, 7]);
+});
+
+test('a refused picture with no text puts nothing before what was typed since', async () => {
+    let refuse!: (failure: Error) => void;
+    const form = mount(vi.fn(() => new Promise<void>((_, reject) => { refuse = reject; })));
+    const field = screen.getByLabelText<HTMLTextAreaElement>('Message');
+
+    fireEvent.change(form.querySelector('input[type=file]')!, { target: { files: [new File(['x'], 'a.txt', { type: 'text/plain' })] } });
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Send' }).disabled).toBe(false));
+    fireEvent.submit(form);
+    fireEvent.change(field, { target: { value: 'later' } });
+    await act(async () => refuse(new Error()));
+    expect(field.value).toBe('later');
 });
