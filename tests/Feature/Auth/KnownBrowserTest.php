@@ -11,19 +11,24 @@ use App\Models\KnownBrowser;
 use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Notifications\Member\NewBrowserLoginNotification;
+use App\Notifications\Member\PasswordChangedNotification;
 use App\Notifications\Member\SecondStepFailedNotification;
 use App\Support\Housekeeping;
 use App\Support\SurfaceMode;
 use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\ChannelManager;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -33,8 +38,11 @@ use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
 use Laravel\Passkeys\Actions\StorePasskey;
 use Laravel\Passkeys\Support\WebAuthn;
+use PHPUnit\Framework\Attributes\TestWith;
 use PragmaRX\Google2FA\Google2FA;
+use ReflectionClass;
 use RuntimeException;
+use Symfony\Component\Mime\Email;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\Support\FakeAuthenticator;
 use Tests\TestCase;
@@ -165,6 +173,7 @@ class KnownBrowserTest extends TestCase
         $this->assertStringContainsString('Chrome (Windows)', $body);
         $this->assertStringContainsString(route('member.config.password.edit'), $body);
         $this->assertStringContainsString(route('password.request'), $body);
+        $this->assertStringContainsString('過去のログインの記録が見つからなかったため', $body);
         $this->assertStringContainsString('不明な端末', (new SecondStepFailedNotification(0, null, 'ja'))->toMail($this->member)->viewData['body']);
     }
 
@@ -345,7 +354,8 @@ class KnownBrowserTest extends TestCase
         ])->assertSessionHasNoErrors();
         $this->assertSame(0, KnownBrowser::count());
 
-        $this->signIn($jar, password: 'a-brand-new-Passw0rd');
+        $another = [];
+        $this->signIn($another, password: 'a-brand-new-Passw0rd');
         $this->assertTold(2);
 
         app(RejectMemberLogin::class)($this->member->fresh(), Member::factory()->administrator()->create());
@@ -367,6 +377,75 @@ class KnownBrowserTest extends TestCase
         $this->signOut($jar);
         $this->signIn($jar, $member, 'a-brand-new-Passw0rd');
         $this->assertTold(0, $member);
+    }
+
+    /** @param array<string, mixed> $jar */
+    private function resetPassword(array &$jar): void
+    {
+        $this->send($jar, 'POST', '/reset-password', [
+            'token' => Password::broker('members')->createToken($this->member), 'email' => $this->member->email,
+            'password' => 'a-brand-new-Passw0rd', 'password_confirmation' => 'a-brand-new-Passw0rd',
+        ])->assertSessionHasNoErrors();
+    }
+
+    public function test_the_sign_in_that_follows_a_reset_in_the_same_browser_is_not_told(): void
+    {
+        $jar = $another = [];
+        $this->signIn($jar);
+        $this->signOut($jar);
+        $this->resetPassword($jar);
+        Notification::assertSentToTimes($this->member, PasswordChangedNotification::class, 1);
+        $this->assertSame(0, KnownBrowser::count());
+
+        $this->signIn($jar, password: 'a-brand-new-Passw0rd');
+        $this->assertTold(1);
+        $this->signOut($jar);
+        $this->signIn($jar, password: 'a-brand-new-Passw0rd');
+        $this->assertTold(1);
+
+        $this->signIn($another, password: 'a-brand-new-Passw0rd');
+        $this->assertTold(2);
+    }
+
+    public function test_a_reset_leaves_a_failed_second_step_told(): void
+    {
+        $this->withTotp();
+        $jar = [];
+        $this->resetPassword($jar);
+
+        $this->send($jar, 'POST', '/login', ['email' => $this->member->email, 'password' => 'a-brand-new-Passw0rd'])->assertRedirect('/two-factor-challenge');
+        $this->send($jar, 'POST', '/two-factor-challenge', ['code' => '000000']);
+
+        $this->assertToldOfFailure(1);
+    }
+
+    public function test_a_reset_vouches_for_no_other_member_and_not_past_the_next_revocation(): void
+    {
+        $other = Member::factory()->create();
+        $jar = [];
+        $this->resetPassword($jar);
+        $this->signIn($jar, $other);
+        $this->assertTold(1, $other);
+
+        $again = [];
+        $this->resetPassword($again);
+        DB::transaction(fn () => SessionRevocation::revokeMember(Member::whereKey($this->member->getKey())->lockForUpdate()->sole()));
+        $this->signIn($again, password: 'a-brand-new-Passw0rd');
+        $this->assertTold(1);
+    }
+
+    public function test_a_reset_whose_mail_cannot_be_handed_over_vouches_for_nothing(): void
+    {
+        Exceptions::fake();
+        $real = $this->app->make(Dispatcher::class);
+        $this->app->instance(Dispatcher::class, $this->brokenDispatcher());
+        $jar = [];
+        $this->resetPassword($jar);
+        $this->app->instance(Dispatcher::class, $real);
+
+        $this->signIn($jar, password: 'a-brand-new-Passw0rd');
+
+        $this->assertTold(1);
     }
 
     /** As every session is when the record is added to a running site. */
@@ -557,11 +636,9 @@ class KnownBrowserTest extends TestCase
         $this->member->forceFill(['two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt(json_encode(['a-code']))])->save();
     }
 
-    public function test_a_mail_that_cannot_be_handed_over_leaves_the_sign_in_and_is_owed_at_the_next(): void
+    private function brokenDispatcher(): Dispatcher
     {
-        Exceptions::fake();
-        $real = $this->app->make(Dispatcher::class);
-        $this->app->instance(Dispatcher::class, new class implements Dispatcher
+        return new class implements Dispatcher
         {
             public function send($notifiables, $notification): void
             {
@@ -572,16 +649,240 @@ class KnownBrowserTest extends TestCase
             {
                 $this->send($notifiables, $notification);
             }
-        });
+        };
+    }
 
-        $jar = [];
-        $this->signIn($jar);
+    public function test_a_mail_that_cannot_be_handed_over_leaves_the_sign_in_and_is_owed_at_the_next(): void
+    {
+        Exceptions::fake();
+        $real = $this->app->make(Dispatcher::class);
+        $this->app->instance(Dispatcher::class, $this->brokenDispatcher());
+
+        for ($i = 0; $i < 10; $i++) {
+            $jar = [];
+            $this->signIn($jar);
+        }
         Exceptions::assertReported(RuntimeException::class);
 
         $this->app->instance(Dispatcher::class, $real);
         $this->signOut($jar);
         $this->signIn($jar);
         $this->assertTold(1);
+    }
+
+    /** The real channel over one mailer, on the given queue. */
+    private function realMail(string $mailer, string $queue): void
+    {
+        $channels = new ChannelManager($this->app);
+        Notification::swap($channels);
+        $this->app->instance(Dispatcher::class, $channels);
+        config(['queue.default' => $queue, 'mail.default' => $mailer, 'mail.mailers.smtp.host' => '127.0.0.1', 'mail.mailers.smtp.port' => 1]);
+        Mail::purge();
+    }
+
+    /** @return list<Email> */
+    private function mails(): array
+    {
+        return $this->app->make('mail.manager')->mailer('array')->getSymfonyTransport()->messages()->map(fn ($sent) => $sent->getOriginalMessage())->values()->all();
+    }
+
+    /** On a site without a worker the mail goes out after the response, where no one is left to catch its failure. */
+    public function test_a_mail_that_fails_after_the_response_is_owed_at_the_next_sign_in(): void
+    {
+        Exceptions::fake();
+        $jar = [];
+        $this->realMail('smtp', 'deferred');
+        // More often than the daily limit, which counts only what may have arrived.
+        for ($i = 0; $i < 11; $i++) {
+            $this->signIn($jar);
+            $this->signOut($jar);
+            $this->assertSame(0, KnownBrowser::count());
+        }
+
+        $this->realMail('array', 'deferred');
+        $this->signIn($jar);
+        $this->assertCount(1, $this->mails());
+        $this->signOut($jar);
+        $this->signIn($jar);
+        $this->assertCount(1, $this->mails());
+    }
+
+    public function test_a_second_step_mail_that_fails_after_the_response_is_tried_again_after_a_minute(): void
+    {
+        Exceptions::fake();
+        $this->withTotp();
+        $jar = [];
+        $this->realMail('smtp', 'deferred');
+        $this->send($jar, 'POST', '/login', ['email' => $this->member->email, 'password' => 'password']);
+        $this->send($jar, 'POST', '/two-factor-challenge', ['code' => '000000']);
+
+        $this->realMail('array', 'deferred');
+        $this->send($jar, 'POST', '/two-factor-challenge', ['code' => '000000']);
+        $this->assertCount(0, $this->mails());
+        $this->travel(61)->seconds();
+        $this->send($jar, 'POST', '/two-factor-challenge', ['code' => '000000']);
+
+        $this->assertCount(1, $this->mails());
+    }
+
+    public function test_a_queued_notice_goes_to_the_address_held_when_it_was_made(): void
+    {
+        $this->withTotp();
+        $this->realMail('array', 'database');
+        $held = $this->member->email;
+        $jar = $another = [];
+        $this->send($jar, 'POST', '/login', ['email' => $held, 'password' => 'password']);
+        $this->send($jar, 'POST', '/two-factor-challenge', ['code' => '000000']);
+        $this->send($jar, 'POST', '/two-factor-challenge', ['code' => $this->otp()]);
+        $this->assertSignedIn($jar);
+        $this->resetPassword($another);
+        $this->member->forceFill(['email' => 'later@example.com'])->save();
+
+        Artisan::call('queue:work', ['--stop-when-empty' => true, '--memory' => 4096, '--sleep' => 0]);
+
+        $this->assertSame([$held, $held, $held], array_map(fn (Email $mail): string => $mail->getTo()[0]->getAddress(), $this->mails()));
+    }
+
+    /** What an update finds in the queue. */
+    public function test_a_notice_queued_before_its_later_fields_existed_is_still_sent(): void
+    {
+        foreach ([[new NewBrowserLoginNotification(0, null, 'en'), ['browser', 'limiter', 'mark']], [new SecondStepFailedNotification(0, null, 'en'), ['member']], [new PasswordChangedNotification('en'), ['at', 'device', 'reset']]] as [$mail, $added]) {
+            $old = (new ReflectionClass($mail))->newInstanceWithoutConstructor();
+            foreach ((new ReflectionClass($mail))->getProperties() as $property) {
+                if ($property->isInitialized($mail) && ! in_array($property->getName(), $added, true)) {
+                    $property->setValue($old, $property->getValue($mail));
+                }
+            }
+
+            $this->assertNotEmpty($old->toMail($this->member)->viewData['body']);
+            $this->assertSame($this->member->email, $this->member->routeNotificationFor('mail', $old));
+            if (method_exists($old, 'failed')) {
+                $old->failed();
+            }
+        }
+    }
+
+    #[TestWith(['deferred', false])]
+    #[TestWith(['database', false])]
+    #[TestWith(['database', true])]
+    public function test_a_reset_whose_mail_fails_later_leaves_the_sign_in_owed(string $queue, bool $signedInBefore): void
+    {
+        Exceptions::fake();
+        $jar = [];
+        $work = fn () => Artisan::call('queue:work', ['--stop-when-empty' => true, '--memory' => 4096, '--sleep' => 0]);
+        $this->realMail('smtp', $queue);
+        $this->resetPassword($jar);
+        if ($signedInBefore) {
+            $this->signIn($jar, password: 'a-brand-new-Passw0rd');
+            $this->signOut($jar);
+            $this->assertSame(1, KnownBrowser::count());
+        }
+        $work();
+        $this->assertSame(0, KnownBrowser::count());
+
+        $this->realMail('array', $queue);
+        $this->signIn($jar, password: 'a-brand-new-Passw0rd');
+        $work();
+
+        $this->assertCount(1, $this->mails());
+        $this->assertSame(1, KnownBrowser::count());
+    }
+
+    /** Ending the others keeps this browser known and raises the generation the reset left. */
+    public function test_a_reset_mail_that_fails_forgets_the_browser_it_stood_for_and_no_other(): void
+    {
+        Exceptions::fake();
+        $jar = $phone = [];
+        $this->realMail('smtp', 'database');
+        $this->resetPassword($jar);
+        $this->signIn($jar, password: 'a-brand-new-Passw0rd');
+        $this->send($jar, 'POST', '/member/config/devices/others/delete')->assertRedirect();
+        config(['queue.default' => 'sync', 'mail.default' => 'array']);
+        $this->signIn($phone, password: 'a-brand-new-Passw0rd');
+        $this->assertSame(2, KnownBrowser::count());
+
+        config(['queue.default' => 'database', 'mail.default' => 'smtp']);
+        Artisan::call('queue:work', ['--stop-when-empty' => true, '--memory' => 4096, '--sleep' => 0]);
+
+        $this->assertSame(hash('sha256', $phone[self::COOKIE]), KnownBrowser::sole()->token_hash);
+    }
+
+    public function test_a_mail_that_fails_again_when_retried_is_given_back_once(): void
+    {
+        Exceptions::fake();
+        $limiter = NewBrowserLoginNotification::limiter($this->member);
+        NewBrowserLoginNotification::spend($limiter);
+        NewBrowserLoginNotification::spend($limiter);
+        $mail = new NewBrowserLoginNotification(0, null, 'en', limiter: $limiter);
+
+        unserialize(serialize($mail))->failed();
+        unserialize(serialize($mail))->failed();
+
+        $this->assertSame(1, RateLimiter::attempts($limiter));
+    }
+
+    public function test_the_mail_about_a_reset_is_not_in_the_resetting_browsers_language(): void
+    {
+        config(['openpne.site_locale' => 'ja']);
+        $jar = [];
+        $this->send($jar, 'GET', '/login');
+        $this->send($jar, 'POST', '/locale', ['locale' => 'en']);
+        $this->resetPassword($jar);
+
+        Notification::assertSentTo($this->member, PasswordChangedNotification::class, fn ($mail): bool => $mail->locale === 'ja');
+    }
+
+    /** A revocation deletes the rows while the mails still wait. */
+    public function test_mails_that_failed_after_a_revocation_do_not_count_towards_the_limit(): void
+    {
+        Exceptions::fake();
+        $this->realMail('smtp', 'database');
+        for ($i = 0; $i < 10; $i++) {
+            $jar = [];
+            $this->signIn($jar);
+        }
+        DB::transaction(fn () => SessionRevocation::revokeMember(Member::whereKey($this->member->getKey())->lockForUpdate()->sole()));
+        Artisan::call('queue:work', ['--stop-when-empty' => true, '--memory' => 4096, '--sleep' => 0]);
+
+        $this->realMail('array', 'sync');
+        for ($i = 0; $i < 3; $i++) {
+            $jar = [];
+            $this->signIn($jar);
+        }
+
+        $this->assertCount(3, $this->mails());
+    }
+
+    public function test_a_new_password_starts_the_daily_limit_anew(): void
+    {
+        for ($i = 0; $i < 11; $i++) {
+            $jar = [];
+            $this->signIn($jar);
+        }
+        $this->assertTold(10);
+        $owner = $another = [];
+        $this->resetPassword($owner);
+
+        $this->signIn($another, password: 'a-brand-new-Passw0rd');
+
+        $this->assertTold(11);
+    }
+
+    public function test_sign_ins_past_the_daily_limit_are_not_mailed_and_stay_owed(): void
+    {
+        $this->captureSecurityLog();
+        for ($i = 0; $i < 11; $i++) {
+            $jar = [];
+            $this->signIn($jar);
+        }
+        $this->assertTold(10);
+        $this->assertSame(10, KnownBrowser::count());
+        $this->assertCount(11, $this->securityRecords('login.new_browser'));
+
+        $this->signOut($jar);
+        $this->travel(86401)->seconds();
+        $this->signIn($jar);
+        $this->assertTold(11);
     }
 
     public function test_a_record_that_cannot_be_read_leaves_the_sign_in_and_tells(): void

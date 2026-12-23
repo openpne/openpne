@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Notifications\Member;
 
+use App\Auth\SecondStepNotice;
 use App\Features\Member\MemberConfigCategory;
 use App\Mail\Template\MailTemplate;
+use App\Notifications\Concerns\HoldsAddress;
 use App\Notifications\Concerns\RendersMailTemplate;
+use App\Notifications\HeldAddress;
 use App\Support\LocalizedDate;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -14,8 +17,9 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Carbon;
 
-class SecondStepFailedNotification extends Notification implements ShouldQueue
+class SecondStepFailedNotification extends Notification implements HeldAddress, ShouldQueue
 {
+    use HoldsAddress;
     use Queueable;
     use RendersMailTemplate;
 
@@ -24,8 +28,18 @@ class SecondStepFailedNotification extends Notification implements ShouldQueue
         public readonly int $at,
         public readonly ?string $device,
         string $locale,
+        public readonly ?int $member = null,
     ) {
         $this->locale($locale);
+    }
+
+    /** After the last try, in a worker or once the response is out. */
+    public function failed(): void
+    {
+        // Unset in a job queued before it existed.
+        if (isset($this->member)) {
+            SecondStepNotice::retrySoon($this->member);
+        }
     }
 
     /** @return list<string> */
