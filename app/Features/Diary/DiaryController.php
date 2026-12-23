@@ -309,6 +309,8 @@ class DiaryController extends Controller
                     'newer' => DiarySerializer::neighbor($newer),
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
+                    // Asked for a guest whoever is reading: the tag it fills leaves the site with the link.
+                    'linkTitle' => DiaryAccess::canView(null, $found) ? DiaryTitle::label($found) : null,
                 ]);
             },
         ]);
