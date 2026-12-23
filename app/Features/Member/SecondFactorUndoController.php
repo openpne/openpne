@@ -38,12 +38,9 @@ class SecondFactorUndoController extends Controller
 
         $props = [
             'token' => $token,
-            'registrations' => $registrations->map(fn (UndoableRegistration $registration): array => [
-                'id' => $registration->record->id,
-                'label' => $registration->label(),
-                'at' => LocalizedDate::dateTime($registration->record->created_at),
-                'device' => $registration->record->device ?? __('Unknown device'),
-            ])->all(),
+            'registrations' => $registrations->map($this->row(...))->all(),
+            'includesLater' => $registrations->contains(fn (UndoableRegistration $registration): bool => $registration->record->id !== $undo->id),
+            'earlier' => UndoableRegistrations::before($undo, $member)->map($this->row(...))->all(),
         ];
 
         if (SurfaceResolver::resolve($request, 'member') === SurfaceResolver::MODERN) {
@@ -70,7 +67,7 @@ class SecondFactorUndoController extends Controller
         if ($undone === null) {
             return $this->nothingToUndo();
         }
-        [$member, $registrations] = $undone;
+        [$member, $registrations, $earlierRemains] = $undone;
 
         // Logged before the fallible enqueue, which must not suppress the audit record.
         foreach ($registrations as $registration) {
@@ -90,14 +87,27 @@ class SecondFactorUndoController extends Controller
         // The registrations are gone by now, so a failed enqueue is reported rather than shown as a failed undo.
         rescue(fn () => $member->notify(new SecondFactorUndoneNotification($member->locale ?? app()->getLocale())));
 
-        return redirect()->route('password.request')
-            ->with('status', __('The registration has been cancelled and every device logged out. The previous password no longer works, so please set a new one now.'));
+        return redirect()->route('password.request')->with('status', $earlierRemains
+            ? __('The registration has been cancelled and every device logged out. An earlier registration is still there: if you do not recognize it either, cancel it from its own mail first. The previous password no longer works, so please set a new one.')
+            : __('The registration has been cancelled and every device logged out. The previous password no longer works, so please set a new one now.'));
+    }
+
+    /** @return array{id: int, label: string, at: string, device: string} */
+    private function row(UndoableRegistration $registration): array
+    {
+        return [
+            'id' => $registration->record->id,
+            'label' => $registration->label(),
+            'at' => LocalizedDate::dateTime($registration->record->created_at),
+            'device' => $registration->record->device ?? __('Unknown device'),
+        ];
     }
 
     /** The answer claims no one reason, since a link's row goes whichever it was. */
     private function nothingToUndo(): RedirectResponse
     {
-        return redirect()->route('login')
+        // The login page sends a signed-in member on, without the status.
+        return redirect()->route(Auth::guard('member')->check() ? 'home' : 'login')
             ->with('status', __('This link no longer cancels anything: it was already used, has expired, what it was for is already removed, or the email address has changed. If you can no longer log in, contact the site administrator.'));
     }
 

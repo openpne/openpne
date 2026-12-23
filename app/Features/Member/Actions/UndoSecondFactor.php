@@ -29,7 +29,7 @@ class UndoSecondFactor
         private readonly DeletePasskey $deletePasskey,
     ) {}
 
-    /** @return array{Member, Collection<int, UndoableRegistration>}|null null when the link takes nothing back any more */
+    /** @return array{Member, Collection<int, UndoableRegistration>, bool}|null what it took back and whether an earlier registration could be too; null when the link takes nothing back any more */
     public function __invoke(SecondFactorUndo $found): ?array
     {
         // Hashed before the transaction, which takes SQLite's write lock at BEGIN.
@@ -63,9 +63,10 @@ class UndoSecondFactor
             SessionRevocation::revokeMember($member);
             AiAccountTokens::revokeOwnedBy($member);
             MemberTokens::deleteOAuth($member);
+            $earlier = UndoableRegistrations::before($undo, $member)->isNotEmpty();
             UndoableRegistrations::forgetFrom($undo);
 
-            return [$member, $registrations];
+            return [$member, $registrations, $earlier];
         }, attempts: 3);
     }
 }

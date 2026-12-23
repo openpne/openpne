@@ -14,8 +14,9 @@ in as any member does, so everything below about members holds for them.
   leaves a way in that outlives the session.
 - **Two-factor is not required.** The dashboard reminds an administrator holding no second factor
   to set up a second factor, and one holding a factor but no usable recovery code to
-  make some. Without a factor, whoever reads the administrator's mailbox can reset the password and
-  open the panel. This deviates from NIST SP 800-63B-4's AAL2-for-administrators SHOULD: a
+  make some. Without a factor, or with one registered in the last seven days
+  ([Taking back a registration](#taking-back-a-registration)), whoever reads the administrator's mailbox can reset the
+  password and open the panel. This deviates from NIST SP 800-63B-4's AAL2-for-administrators SHOULD: a
   blanket requirement is impractical for the operator population.
 - **The login page and the entry screen are member pages.** On a site with
   `OPENPNE_OPERATOR_RAW_HTML`, their Classic slots and the Modern inserts print an administrator's HTML, so one
@@ -90,7 +91,7 @@ without this app's re-authentication and revocation contract:
 member's second factors in the panel (`DisableMemberMfaByAdministrator`); and, for an administrator
 with nobody else to ask, `openpne:member:disable-mfa`, with server access as the trust boundary. The
 panel is the delegable path: member support is the administrator's job, and the command line is not
-offered to administrators. The self-service password reset cannot remove a lost second factor; a
+offered to administrators. The self-service password reset removes no second factor; a
 member who lost the password too has the factors removed first, then resets it.
 
 **A lost mailbox** is the command line's alone. The password reset goes to the registered address, so
@@ -201,7 +202,7 @@ registration if the member does not recognize it. Start at
 - **It takes back that registration and every later one**, and never an earlier one. The page lists each with its time and
   the browser it was made from, since the member may have added one of them. The later ones' links lie in
   the same mailbox, so this gives whoever reads it nothing more. The link therefore still works
-  when its own factor is already gone and a later one is held.
+  when its own factor is already gone and a later one is held. An earlier one whose own link still works is named as staying.
 - **What the account is left with is the mailbox**: every session is revoked, the recovery codes, the password,
   the OAuth grants and the owned AI accounts' tokens go, and the member sets a new password through a
   reset link. The undo link itself signs nobody in and sets no password. An earlier second factor is still asked for after the reset.
@@ -210,7 +211,8 @@ registration if the member does not recognize it. Start at
 - **The member is mailed that it was used** (`second-factor-undone`), and the security log records each removal with `via`
   `mail_link`.
 - **An edited mail template keeps its wording**, so it carries the link only once `undo_url` is added to it.
-- **Accepted:** whoever reads the member's mail can cancel a registration the member made within its seven days.
+- **Accepted:** for its seven days a new factor does not hold against whoever reads the member's mail, who can cancel it
+  and then reset the password. An administrator's is no exception.
 
 ## Member re-authentication
 

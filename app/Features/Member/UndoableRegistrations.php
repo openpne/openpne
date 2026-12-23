@@ -47,7 +47,26 @@ final class UndoableRegistrations
             return collect();
         }
 
-        $records = SecondFactorUndo::where('member_id', $member->getKey())->where('id', '>=', $undo->id)->oldest('id')->get();
+        return self::held($member, SecondFactorUndo::where('member_id', $member->getKey())->where('id', '>=', $undo->id)->oldest('id')->get());
+    }
+
+    /**
+     * What the link leaves, though a link of its own could still take it back.
+     *
+     * @return Collection<int, UndoableRegistration>
+     */
+    public static function before(SecondFactorUndo $undo, Member $member): Collection
+    {
+        return self::held($member, SecondFactorUndo::where('member_id', $member->getKey())->where('id', '<', $undo->id)->oldest('id')->get()
+            ->reject(fn (SecondFactorUndo $record): bool => $record->isExpired()));
+    }
+
+    /**
+     * @param  Collection<int, SecondFactorUndo>  $records
+     * @return Collection<int, UndoableRegistration>
+     */
+    private static function held(Member $member, Collection $records): Collection
+    {
         $passkeys = $member->passkeys()->whereKey($records->pluck('passkey_id')->filter()->all())->get()->keyBy(fn (Passkey $passkey) => $passkey->getKey());
         $appVersion = $member->hasEnabledTwoFactorAuthentication() ? (int) $member->mfa_setup_version : null;
 

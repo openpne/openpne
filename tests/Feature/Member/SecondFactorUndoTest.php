@@ -42,6 +42,7 @@ class SecondFactorUndoTest extends TestCase
         parent::setUp();
         $this->captureSecurityLog();
         Notification::fake();
+        $this->app->setLocale('en'); // the requests' own, so that a text compared is the one shown
         $this->member = Member::factory()->create();
     }
 
@@ -198,7 +199,8 @@ class SecondFactorUndoTest extends TestCase
         $this->asGuest();
 
         $page = $this->get($this->url($token))->assertOk();
-        $this->assertSame(3, substr_count((string) $page->getContent(), e(__('Registered: :date', ['date' => '']))));
+        // Three that go, and the first, named as staying.
+        $this->assertSame(4, substr_count((string) $page->getContent(), e(__('Registered: :date', ['date' => '']))));
         $this->post($this->url($token))->assertRedirect(route('password.request'));
 
         $this->assertTrue($first->exists());
@@ -312,6 +314,48 @@ class SecondFactorUndoTest extends TestCase
         $password = $this->member->fresh()->password;
         $this->assertNull(app(UndoSecondFactor::class)($found));
         $this->assertSame($password, $this->member->fresh()->password);
+    }
+
+    public function test_the_page_says_so_when_the_one_left_was_registered_later(): void
+    {
+        $later = __('Whatever was registered later is removed too. If you added one of them yourself, register it again afterwards.');
+        [$first, $token] = $this->registerPasskey();
+        $this->get($this->url($token))->assertOk()->assertDontSee($later);
+        $this->registerPasskey();
+        $first->delete();
+
+        $this->get($this->url($token))->assertOk()->assertSee($later);
+    }
+
+    public function test_an_earlier_registration_still_open_to_undo_is_named_as_staying(): void
+    {
+        $stays = __('These were registered earlier and will stay. If you do not recognize them either, use the link in the mail about the oldest one you do not recognize instead of this page.');
+        $this->freezeSecond();
+        [, $firstToken] = $this->registerPasskey();
+        $this->travel(1)->day();
+        [, $token] = $this->registerPasskey();
+        $this->asGuest();
+        $this->get($this->url($firstToken))->assertDontSee($stays);
+        $this->get($this->url($token))->assertSee($stays);
+
+        $this->travel(6)->days();
+        $this->travel(1)->second();
+        $this->get($this->url($token))->assertOk()->assertDontSee($stays);
+        $this->travelBack();
+
+        $this->post($this->url($token))->assertSessionHas('status', __('The registration has been cancelled and every device logged out. An earlier registration is still there: if you do not recognize it either, cancel it from its own mail first. The previous password no longer works, so please set a new one.'));
+        $this->post($this->url($firstToken))->assertRedirect(route('password.request'));
+        $this->assertSame(0, $this->member->passkeys()->count());
+    }
+
+    public function test_a_signed_in_member_is_told_that_a_link_is_spent(): void
+    {
+        [$passkey, $token] = $this->registerPasskey();
+        $passkey->delete();
+        $status = __('This link no longer cancels anything: it was already used, has expired, what it was for is already removed, or the email address has changed. If you can no longer log in, contact the site administrator.');
+
+        $this->followingRedirects()->get($this->url($token))->assertOk()->assertSee($status);
+        $this->followingRedirects()->post($this->url($token))->assertOk()->assertSee($status);
     }
 
     public function test_another_signed_in_member_is_turned_away(): void
