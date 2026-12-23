@@ -8,9 +8,10 @@ use App\Auth\MemberSessions;
 use App\Auth\SessionRevocation;
 use App\Features\Member\Actions\LogOutOtherDevices;
 use App\Features\Member\Serializers\MemberDeviceSerializer;
+use App\Features\Notifications\ConsumeNotificationRows;
+use App\Features\Notifications\NotificationTarget;
 use App\Http\Controllers\Controller;
 use App\Support\SecurityLog;
-use App\Support\SurfaceResolver;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,8 +25,10 @@ use Inertia\Response as InertiaResponse;
  */
 class MemberDeviceController extends Controller
 {
-    public function edit(Request $request): InertiaResponse
+    public function edit(Request $request, ConsumeNotificationRows $feedRows): InertiaResponse
     {
+        $feedRows->markTargetsRead((int) $this->viewer()->getKey(), NotificationTarget::devices());
+
         return Inertia::render('member/config/devices', MemberDeviceSerializer::state($this->viewer(), $request->session()));
     }
 
@@ -65,10 +68,6 @@ class MemberDeviceController extends Controller
 
     private function devicesRedirect(Request $request, string $status): RedirectResponse
     {
-        $redirect = SurfaceResolver::resolve($request, 'member') === SurfaceResolver::CLASSIC
-            ? redirect()->route('member.config', ['category' => MemberConfigCategory::Devices->value])
-            : redirect()->route('member.config.devices.edit');
-
-        return $redirect->with('status', $status);
+        return redirect()->to(MemberConfigCategory::devicesUrl($request))->with('status', $status);
     }
 }

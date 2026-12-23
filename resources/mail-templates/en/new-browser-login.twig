@@ -4,8 +4,18 @@ Your account was signed in to from a browser it had not been signed in to from b
 
 Time: {{ login.at }}
 Device: {{ login.device }}
+{% if first %}
 
-If this was you:
+Please check one more sign-in:
+Before this one, the sign-in below was recorded. It was the first on record, so no mail was sent about it.
+
+Time: {{ first.at }}
+Device: {{ first.device }}
+
+If you do not recognize it, someone else is in your account. Follow the steps under "If this was not you".
+{% endif %}
+
+If {% if first %}both were{% else %}this was{% endif %} you:
 There is nothing you need to do. This mail is also sent when you use a new device or browser, after you clear the browser's cookies, and when you sign in again after changing your password.
 
 If this was not you:

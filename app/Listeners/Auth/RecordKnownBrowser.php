@@ -13,6 +13,7 @@ use App\Support\SiteLocale;
 use App\Support\UserAgentLabel;
 use Illuminate\Auth\Events\Authenticated;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Events\TwoFactorAuthenticationFailed;
 use Throwable;
 
@@ -23,6 +24,9 @@ use Throwable;
  */
 class RecordKnownBrowser
 {
+    /** So that whoever holds the password cannot fill the member's mailbox by signing in without the cookie. */
+    public const MAILS_A_DAY = 10;
+
     public function handleLogin(Login $event): void
     {
         $member = $event->user;
@@ -30,10 +34,10 @@ class RecordKnownBrowser
             return;
         }
 
-        $browser = null;
+        $new = null;
         try {
-            $browser = KnownBrowsers::recordLogin(request(), app('session.store'), $member);
-            if ($browser === null) {
+            $new = KnownBrowsers::recordLogin(request(), app('session.store'), $member);
+            if ($new === null) {
                 return;
             }
         } catch (Throwable $e) {
@@ -47,15 +51,36 @@ class RecordKnownBrowser
 
         SecurityLog::event('login.new_browser', ['guard' => 'member', 'member_id' => $member->getKey()]);
 
+        if ($new?->mail === false) {
+            return;
+        }
+
+        // Past the limit the browser stays unknown, as after a mail that failed: still owed.
+        if (rescue(fn (): bool => RateLimiter::tooManyAttempts(self::limiter($member), self::MAILS_A_DAY), false)) {
+            rescue(fn () => $new?->row->delete());
+
+            return;
+        }
+
+        $first = rescue(fn () => KnownBrowsers::unmailed($member));
+
+        $notice = (new NewBrowserLoginNotification(
+            now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()), $member->locale ?? SiteLocale::default(),
+            $new?->row->id, $first === null ? null : ['id' => $first->id, 'at' => (int) $first->unmailed_at, 'device' => $first->unmailed_device],
+        ))->sentTo($member->email);
+        // Before the mail is handed over, since one that fails puts it back.
+        rescue(fn () => $first?->update(['unmailed_at' => null, 'unmailed_device' => null]));
+
         try {
-            $member->notify(new NewBrowserLoginNotification(
-                now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()), $member->locale ?? SiteLocale::default(),
-            ));
+            $member->notify($notice);
         } catch (Throwable $e) {
             report($e);
-            // Untold, so the next sign-in from it is a first one again.
-            rescue(fn () => $browser?->delete());
+            rescue(fn () => $notice->failed());
+
+            return;
         }
+
+        rescue(fn () => RateLimiter::hit(self::limiter($member), 86400));
     }
 
     public function handleAuthenticated(Authenticated $event): void
@@ -71,5 +96,10 @@ class RecordKnownBrowser
         if ($event->user instanceof Member) {
             SecondStepNotice::send(request(), $event->user);
         }
+    }
+
+    private static function limiter(Member $member): string
+    {
+        return 'new-browser-notice|'.$member->getKey();
     }
 }

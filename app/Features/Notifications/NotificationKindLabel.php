@@ -91,6 +91,11 @@ final class NotificationKindLabel
         return __('From :date, your name is shown as the owner on your AI accounts\' profiles.', ['date' => LocalizedDate::date(OwnerDisclosure::day($shownFrom))]);
     }
 
+    public static function firstBrowserRecorded(?string $device): string
+    {
+        return __('Your account was logged in to from :device. If that was not you, change your password.', ['device' => $device ?? __('Unknown device')]);
+    }
+
     /** A hidden reactor (a block between the two) leaves a sentence without a name. */
     public static function reaction(?string $reactableType, ?string $actorName, int $others, bool $hidden, ?string $groupName = null): string
     {

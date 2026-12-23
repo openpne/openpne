@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\ClearsPasswordScheme;
 use App\Notifications\Auth\ResetPasswordNotification;
+use App\Notifications\HeldAddress;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Rules\NewEmailAddress;
@@ -29,6 +30,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -42,7 +44,7 @@ use Laravel\Sanctum\HasApiTokens;
 use NotificationChannels\WebPush\HasPushSubscriptions;
 
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'password_scheme', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'last_login_at', 'tokens'])]
+#[Hidden(['password', 'password_scheme', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'last_login_at', 'browser_recorded_at', 'tokens'])]
 class Member extends Authenticatable implements FilamentUser, PasskeyUser
 {
     /** @use HasFactory<MemberFactory> */
@@ -155,6 +157,7 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
             'profile_visibility' => Visibility::class,
             'two_factor_confirmed_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'browser_recorded_at' => 'datetime',
             'avatar_color' => AvatarColor::class,
             'admin_granted_at' => 'datetime',
             'admin_generation' => 'integer',
@@ -162,6 +165,11 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
             'mfa_setup_version' => 'integer',
             'withdrawal_started_at' => 'datetime',
         ];
+    }
+
+    public function routeNotificationForMail(?Notification $notification = null): ?string
+    {
+        return ($notification instanceof HeldAddress ? $notification->heldAddress() : null) ?? $this->email;
     }
 
     public function sendPasswordResetNotification($token): void

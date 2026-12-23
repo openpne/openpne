@@ -11,17 +11,21 @@ use App\Models\KnownBrowser;
 use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Notifications\Member\NewBrowserLoginNotification;
+use App\Notifications\Member\PasswordChangedNotification;
 use App\Notifications\Member\SecondStepFailedNotification;
 use App\Support\Housekeeping;
 use App\Support\SurfaceMode;
 use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\ChannelManager;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Route;
@@ -34,7 +38,9 @@ use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
 use Laravel\Passkeys\Actions\StorePasskey;
 use Laravel\Passkeys\Support\WebAuthn;
 use PragmaRX\Google2FA\Google2FA;
+use ReflectionClass;
 use RuntimeException;
+use Symfony\Component\Mime\Email;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\Support\FakeAuthenticator;
 use Tests\TestCase;
@@ -53,7 +59,11 @@ class KnownBrowserTest extends TestCase
 
     private const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
+    private const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+
     private Member $member;
+
+    private string $agent = self::WINDOWS;
 
     protected function setUp(): void
     {
@@ -84,7 +94,7 @@ class KnownBrowserTest extends TestCase
             $cookies[$name] = is_array($value) ? $value : $encrypt($name, $value);
         }
 
-        $response = $this->call($method, $uri, $data, $cookies, [], ['HTTP_USER_AGENT' => self::WINDOWS]);
+        $response = $this->call($method, $uri, $data, $cookies, [], ['HTTP_USER_AGENT' => $this->agent]);
 
         foreach ($response->headers->getCookies() as $cookie) {
             if ($cookie->getName() === self::COOKIE || str_ends_with($cookie->getName(), 'session')) {
@@ -345,7 +355,8 @@ class KnownBrowserTest extends TestCase
         ])->assertSessionHasNoErrors();
         $this->assertSame(0, KnownBrowser::count());
 
-        $this->signIn($jar, password: 'a-brand-new-Passw0rd');
+        $another = [];
+        $this->signIn($another, password: 'a-brand-new-Passw0rd');
         $this->assertTold(2);
 
         app(RejectMemberLogin::class)($this->member->fresh(), Member::factory()->administrator()->create());
@@ -367,6 +378,210 @@ class KnownBrowserTest extends TestCase
         $this->signOut($jar);
         $this->signIn($jar, $member, 'a-brand-new-Passw0rd');
         $this->assertTold(0, $member);
+    }
+
+    private function seen(int $daysAgo): void
+    {
+        $this->member->forceFill(['last_login_at' => now()->subDays($daysAgo)])->save();
+    }
+
+    public function test_the_first_browser_of_a_member_seen_lately_is_told_on_the_site_and_in_the_next_mail(): void
+    {
+        $this->captureSecurityLog();
+        $this->seen(89);
+        $first = $second = $third = [];
+        $this->agent = self::SAFARI;
+        $this->signIn($first);
+
+        $this->assertTold(0);
+        $this->assertOneSecurityEvent('login.new_browser');
+        $row = $this->member->notifications()->sole();
+        $this->assertSame(['kind' => 'first_browser_recorded', 'device' => 'Safari (iPhone)'], $row->data);
+        $at = now()->getTimestamp();
+
+        $this->signOut($first);
+        $this->signIn($first);
+        $this->assertTold(0);
+
+        $this->agent = self::WINDOWS;
+        $this->travel(3)->days();
+        $this->signIn($second);
+        $this->assertTold(1);
+        Notification::assertSentTo($this->member, NewBrowserLoginNotification::class, fn ($mail): bool => abs($mail->first['at'] - $at) < 5 && $mail->first['device'] === 'Safari (iPhone)' && $mail->device === 'Chrome (Windows)');
+
+        $this->signIn($third);
+        $this->assertTold(2);
+        $this->assertCount(1, Notification::sent($this->member, NewBrowserLoginNotification::class, fn ($mail): bool => $mail->first !== null));
+        $this->assertSame(1, $this->member->notifications()->count());
+    }
+
+    /** Whoever lets themselves into an account nobody uses would otherwise go untold until its owner came back. */
+    public function test_a_member_not_seen_lately_is_mailed_of_the_first_browser_too(): void
+    {
+        $this->seen(90);
+        $jar = [];
+        $this->signIn($jar);
+
+        $this->assertTold(1);
+        $this->assertSame(0, $this->member->notifications()->count());
+    }
+
+    /** No row left is not the same as none ever recorded. */
+    public function test_a_first_browser_since_forgotten_leaves_no_second_first_one(): void
+    {
+        $this->seen(1);
+        $jar = [];
+        $this->signIn($jar);
+        DB::transaction(fn () => SessionRevocation::revokeMember(Member::whereKey($this->member->getKey())->lockForUpdate()->sole()));
+        $this->assertSame(0, KnownBrowser::count());
+
+        $this->signIn($jar);
+
+        $this->assertTold(1);
+        Notification::assertSentTo($this->member, NewBrowserLoginNotification::class, fn ($mail): bool => $mail->first === null);
+    }
+
+    public function test_a_browser_adopted_from_an_older_session_is_the_first_one(): void
+    {
+        $jar = $another = [];
+        $this->signIn($jar);
+        $this->forgetTheRecord();
+        $this->member->forceFill(['browser_recorded_at' => null])->save();
+        $this->assertSignedIn($jar);
+        $this->assertSignedIn($jar);
+        $this->assertSame(1, KnownBrowser::count());
+
+        $this->signIn($another);
+
+        $this->assertTold(2);
+    }
+
+    public function test_a_first_browser_whose_notice_cannot_be_stored_is_mailed(): void
+    {
+        Exceptions::fake();
+        $this->seen(1);
+        Schema::drop('notifications');
+        $jar = [];
+        $this->signIn($jar);
+
+        $this->assertTold(1);
+        $this->assertSame(0, KnownBrowser::count());
+    }
+
+    public function test_the_first_sign_in_stays_owed_until_a_mail_is_handed_over(): void
+    {
+        Exceptions::fake();
+        $this->seen(1);
+        $first = $second = [];
+        $this->signIn($first);
+        $real = $this->app->make(Dispatcher::class);
+        $this->app->instance(Dispatcher::class, $this->brokenDispatcher());
+        $this->signIn($second);
+        $this->app->instance(Dispatcher::class, $real);
+        $this->signOut($second);
+
+        $this->signIn($second);
+
+        Notification::assertSentTo($this->member, NewBrowserLoginNotification::class, fn ($mail): bool => $mail->first !== null);
+    }
+
+    public function test_the_mail_names_the_first_sign_in_only_when_it_is_owed(): void
+    {
+        foreach (['ja', 'en'] as $locale) {
+            $this->app->setLocale($locale);
+            $body = fn (?array $first): string => (new NewBrowserLoginNotification(1767225600, 'Chrome (Windows)', $locale, first: $first))->toMail($this->member)->viewData['body'];
+            $this->assertStringContainsString('Safari (iPhone)', $body(['id' => 1, 'at' => 1766620800, 'device' => 'Safari (iPhone)']));
+            $this->assertStringNotContainsString('Safari (iPhone)', $body(null));
+        }
+    }
+
+    public function test_the_notice_opens_the_device_list_which_marks_it_read(): void
+    {
+        $this->seen(1);
+        $jar = [];
+        $this->signIn($jar);
+        $row = $this->member->notifications()->sole();
+        $sentence = 'Your account was logged in to from Chrome (Windows). If that was not you, change your password.';
+
+        foreach (['modern_default' => '/member/config/devices', 'classic_only' => '/member/config?category=devices'] as $mode => $list) {
+            config(['openpne.surface_mode' => $mode]);
+            $row->markAsUnread();
+            $this->freshRequestState();
+            $this->actingAs($this->member)->get('/notifications')->assertOk()->assertSee($sentence);
+            $this->assertNull($row->refresh()->read_at);
+            $this->get($list)->assertOk();
+            $this->assertNotNull($row->refresh()->read_at);
+            $this->post("/notifications/{$row->getKey()}/open")->assertRedirect($list);
+        }
+    }
+
+    /** @param array<string, mixed> $jar */
+    private function resetPassword(array &$jar): void
+    {
+        $this->send($jar, 'POST', '/reset-password', [
+            'token' => Password::broker('members')->createToken($this->member), 'email' => $this->member->email,
+            'password' => 'a-brand-new-Passw0rd', 'password_confirmation' => 'a-brand-new-Passw0rd',
+        ])->assertSessionHasNoErrors();
+    }
+
+    public function test_the_sign_in_that_follows_a_reset_in_the_same_browser_is_not_told(): void
+    {
+        $jar = $another = [];
+        $this->signIn($jar);
+        $this->signOut($jar);
+        $this->resetPassword($jar);
+        Notification::assertSentToTimes($this->member, PasswordChangedNotification::class, 1);
+        $this->assertSame(0, KnownBrowser::count());
+
+        $this->signIn($jar, password: 'a-brand-new-Passw0rd');
+        $this->assertTold(1);
+        $this->signOut($jar);
+        $this->signIn($jar, password: 'a-brand-new-Passw0rd');
+        $this->assertTold(1);
+
+        $this->signIn($another, password: 'a-brand-new-Passw0rd');
+        $this->assertTold(2);
+    }
+
+    public function test_a_reset_leaves_a_failed_second_step_told(): void
+    {
+        $this->withTotp();
+        $jar = [];
+        $this->resetPassword($jar);
+
+        $this->send($jar, 'POST', '/login', ['email' => $this->member->email, 'password' => 'a-brand-new-Passw0rd'])->assertRedirect('/two-factor-challenge');
+        $this->send($jar, 'POST', '/two-factor-challenge', ['code' => '000000']);
+
+        $this->assertToldOfFailure(1);
+    }
+
+    public function test_a_reset_vouches_for_no_other_member_and_not_past_the_next_revocation(): void
+    {
+        $other = Member::factory()->create();
+        $jar = [];
+        $this->resetPassword($jar);
+        $this->signIn($jar, $other);
+        $this->assertTold(1, $other);
+
+        $again = [];
+        $this->resetPassword($again);
+        DB::transaction(fn () => SessionRevocation::revokeMember(Member::whereKey($this->member->getKey())->lockForUpdate()->sole()));
+        $this->signIn($again, password: 'a-brand-new-Passw0rd');
+        $this->assertTold(1);
+    }
+
+    public function test_a_reset_whose_mail_cannot_be_handed_over_vouches_for_nothing(): void
+    {
+        Exceptions::fake();
+        $real = $this->app->make(Dispatcher::class);
+        $this->app->instance(Dispatcher::class, $this->brokenDispatcher());
+        $jar = [];
+        $this->resetPassword($jar);
+        $this->app->instance(Dispatcher::class, $real);
+
+        $this->signIn($jar, password: 'a-brand-new-Passw0rd');
+
+        $this->assertTold(1);
     }
 
     /** As every session is when the record is added to a running site. */
@@ -557,11 +772,9 @@ class KnownBrowserTest extends TestCase
         $this->member->forceFill(['two_factor_recovery_codes' => Fortify::currentEncrypter()->encrypt(json_encode(['a-code']))])->save();
     }
 
-    public function test_a_mail_that_cannot_be_handed_over_leaves_the_sign_in_and_is_owed_at_the_next(): void
+    private function brokenDispatcher(): Dispatcher
     {
-        Exceptions::fake();
-        $real = $this->app->make(Dispatcher::class);
-        $this->app->instance(Dispatcher::class, new class implements Dispatcher
+        return new class implements Dispatcher
         {
             public function send($notifiables, $notification): void
             {
@@ -572,7 +785,14 @@ class KnownBrowserTest extends TestCase
             {
                 $this->send($notifiables, $notification);
             }
-        });
+        };
+    }
+
+    public function test_a_mail_that_cannot_be_handed_over_leaves_the_sign_in_and_is_owed_at_the_next(): void
+    {
+        Exceptions::fake();
+        $real = $this->app->make(Dispatcher::class);
+        $this->app->instance(Dispatcher::class, $this->brokenDispatcher());
 
         $jar = [];
         $this->signIn($jar);
@@ -582,6 +802,120 @@ class KnownBrowserTest extends TestCase
         $this->signOut($jar);
         $this->signIn($jar);
         $this->assertTold(1);
+    }
+
+    /** The real channel over one mailer, on the given queue. */
+    private function realMail(string $mailer, string $queue): void
+    {
+        $channels = new ChannelManager($this->app);
+        Notification::swap($channels);
+        $this->app->instance(Dispatcher::class, $channels);
+        config(['queue.default' => $queue, 'mail.default' => $mailer, 'mail.mailers.smtp.host' => '127.0.0.1', 'mail.mailers.smtp.port' => 1]);
+        Mail::purge();
+    }
+
+    /** @return list<Email> */
+    private function mails(): array
+    {
+        return $this->app->make('mail.manager')->mailer('array')->getSymfonyTransport()->messages()->map(fn ($sent) => $sent->getOriginalMessage())->values()->all();
+    }
+
+    /** On a site without a worker the mail goes out after the response, where no one is left to catch its failure. */
+    public function test_a_mail_that_fails_after_the_response_is_owed_at_the_next_sign_in(): void
+    {
+        Exceptions::fake();
+        $this->seen(1);
+        $first = $jar = [];
+        $this->agent = self::SAFARI;
+        $this->signIn($first);
+        $this->agent = self::WINDOWS;
+
+        $this->realMail('smtp', 'deferred');
+        $this->signIn($jar);
+        $this->signOut($jar);
+        $this->assertSame(1, KnownBrowser::count());
+        $this->assertNotNull(KnownBrowser::sole()->unmailed_at);
+
+        $this->realMail('array', 'deferred');
+        $this->signIn($jar);
+        $this->assertCount(1, $this->mails());
+        $this->assertStringContainsString('Safari (iPhone)', (string) $this->mails()[0]->getTextBody());
+        $this->assertNull(KnownBrowser::whereNotNull('unmailed_at')->first());
+        $this->signOut($jar);
+        $this->signIn($jar);
+        $this->assertCount(1, $this->mails());
+    }
+
+    public function test_a_second_step_mail_that_fails_after_the_response_is_tried_again_after_a_minute(): void
+    {
+        Exceptions::fake();
+        $this->withTotp();
+        $jar = [];
+        $this->realMail('smtp', 'deferred');
+        $this->send($jar, 'POST', '/login', ['email' => $this->member->email, 'password' => 'password']);
+        $this->send($jar, 'POST', '/two-factor-challenge', ['code' => '000000']);
+
+        $this->realMail('array', 'deferred');
+        $this->send($jar, 'POST', '/two-factor-challenge', ['code' => '000000']);
+        $this->assertCount(0, $this->mails());
+        $this->travel(61)->seconds();
+        $this->send($jar, 'POST', '/two-factor-challenge', ['code' => '000000']);
+
+        $this->assertCount(1, $this->mails());
+    }
+
+    public function test_a_queued_notice_goes_to_the_address_held_when_it_was_made(): void
+    {
+        $this->withTotp();
+        $this->realMail('array', 'database');
+        $held = $this->member->email;
+        $jar = $another = [];
+        $this->send($jar, 'POST', '/login', ['email' => $held, 'password' => 'password']);
+        $this->send($jar, 'POST', '/two-factor-challenge', ['code' => '000000']);
+        $this->send($jar, 'POST', '/two-factor-challenge', ['code' => $this->otp()]);
+        $this->assertSignedIn($jar);
+        $this->resetPassword($another);
+        $this->member->forceFill(['email' => 'later@example.com'])->save();
+
+        Artisan::call('queue:work', ['--stop-when-empty' => true, '--memory' => 4096]);
+
+        $this->assertSame([$held, $held, $held], array_map(fn (Email $mail): string => $mail->getTo()[0]->getAddress(), $this->mails()));
+    }
+
+    /** What an update finds in the queue. */
+    public function test_a_notice_queued_before_its_later_fields_existed_is_still_sent(): void
+    {
+        foreach ([[new NewBrowserLoginNotification(0, null, 'en'), ['browser', 'first']], [new SecondStepFailedNotification(0, null, 'en'), ['member']], [new PasswordChangedNotification('en'), ['at', 'device']]] as [$mail, $added]) {
+            $old = (new ReflectionClass($mail))->newInstanceWithoutConstructor();
+            foreach ((new ReflectionClass($mail))->getProperties() as $property) {
+                if ($property->isInitialized($mail) && ! in_array($property->getName(), $added, true)) {
+                    $property->setValue($old, $property->getValue($mail));
+                }
+            }
+
+            $this->assertNotEmpty($old->toMail($this->member)->viewData['body']);
+            $this->assertSame($this->member->email, $this->member->routeNotificationFor('mail', $old));
+            if (method_exists($old, 'failed')) {
+                $old->failed();
+            }
+        }
+    }
+
+    public function test_sign_ins_past_the_daily_limit_are_not_mailed_and_stay_owed(): void
+    {
+        $this->captureSecurityLog();
+        for ($i = 0; $i < 11; $i++) {
+            $jar = [];
+            $this->signIn($jar);
+        }
+        $this->assertTold(10);
+        $this->assertSame(10, KnownBrowser::count());
+        $this->assertCount(11, $this->securityRecords('login.new_browser'));
+
+        $this->signOut($jar);
+        $this->travel(86401)->seconds();
+        $this->signIn($jar);
+        $this->assertTold(11);
     }
 
     public function test_a_record_that_cannot_be_read_leaves_the_sign_in_and_tells(): void

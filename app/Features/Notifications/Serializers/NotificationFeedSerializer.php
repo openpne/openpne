@@ -2,12 +2,14 @@
 
 namespace App\Features\Notifications\Serializers;
 
+use App\Auth\KnownBrowsers;
 use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\Diary\DiaryAccess;
 use App\Features\Group\GroupMembership;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Member\MemberConfigCategory;
 use App\Features\Member\MemberDisplayName;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Notifications\NotificationCenterCategory;
@@ -124,7 +126,7 @@ class NotificationFeedSerializer
             'group_sub_admin_appointed' => $data['appointer_id'] ?? null,
             'diary_posted', 'group_talk_mention', 'group_talk_new_message', 'group_topic_posted', 'group_event_posted', 'timeline_mentioned', 'timeline_posted' => $data['author_id'] ?? null,
             // About the reader's own accounts, so the row wears the reader's own face.
-            OwnerDisclosure::NOTIFICATION => (int) $row->notifiable_id,
+            OwnerDisclosure::NOTIFICATION, KnownBrowsers::NOTIFICATION => (int) $row->notifiable_id,
             default => null,
         };
     }
@@ -158,6 +160,7 @@ class NotificationFeedSerializer
             NotificationTargetType::TalkRoom => self::groupTalkRoomUrl($row, $target->id),
             NotificationTargetType::TimelinePost => self::timelineUrl($row, $target->id),
             NotificationTargetType::AiAccounts => '/member/config/ai',
+            NotificationTargetType::Devices => MemberConfigCategory::devicesUrl(request()),
             null => null,
         };
     }
@@ -212,7 +215,7 @@ class NotificationFeedSerializer
     private static function contentKindOf(DatabaseNotification $row): ?string
     {
         return match (NotificationTarget::of($row)?->type) {
-            NotificationTargetType::FriendRequests, NotificationTargetType::Member, NotificationTargetType::AiAccounts => 'member',
+            NotificationTargetType::FriendRequests, NotificationTargetType::Member, NotificationTargetType::AiAccounts, NotificationTargetType::Devices => 'member',
             NotificationTargetType::DirectMessage => 'directMessage',
             NotificationTargetType::Diary => 'diary',
             NotificationTargetType::Topic => 'topic',
@@ -244,6 +247,9 @@ class NotificationFeedSerializer
         $data = $row->data;
         if (($data['kind'] ?? null) === OwnerDisclosure::NOTIFICATION && is_string($data['shown_from'] ?? null)) {
             return NotificationKindLabel::aiOwnerShown($data['shown_from']);
+        }
+        if (($data['kind'] ?? null) === KnownBrowsers::NOTIFICATION) {
+            return NotificationKindLabel::firstBrowserRecorded($data['device'] ?? null);
         }
 
         return NotificationKindLabel::for(

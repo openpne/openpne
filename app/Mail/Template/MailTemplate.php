@@ -273,7 +273,11 @@ enum MailTemplate: string
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Password changed',
-                variables: [],
+                variables: [
+                    'change.at' => ['help' => 'The date and time of the change.', 'sample' => '2026-01-01 12:00 (Asia/Tokyo)'],
+                    'change.device' => ['help' => 'The browser and the system it says it runs on.', 'sample' => 'Chrome (Windows)'],
+                    'reset_url' => ['help' => 'The URL for resetting a forgotten password.', 'sample' => 'https://example.test/reset'],
+                ],
             ),
             self::MfaEnabled => new MailTemplateDefinition(
                 op3SourceName: null,
@@ -318,6 +322,8 @@ enum MailTemplate: string
                 variables: [
                     'login.at' => ['help' => 'The date and time of the sign-in.', 'sample' => '2026-01-01 12:00 (Asia/Tokyo)'],
                     'login.device' => ['help' => 'The browser and the system it says it runs on.', 'sample' => 'Chrome (Windows)'],
+                    'first.at' => ['help' => 'The date and time of the first sign-in recorded, when no mail was sent about it.', 'sample' => '2025-12-25 12:00 (Asia/Tokyo)'],
+                    'first.device' => ['help' => 'The browser and the system of that first sign-in.', 'sample' => 'Safari (iPhone)'],
                     'password_url' => ['help' => 'The URL of the page for changing the password.', 'sample' => 'https://example.test/password'],
                     'reset_url' => ['help' => 'The URL for resetting a forgotten password.', 'sample' => 'https://example.test/reset'],
                     'config_url' => ['help' => 'The URL of the member’s settings.', 'sample' => 'https://example.test/config'],

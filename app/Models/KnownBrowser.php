@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $member_id
  * @property string $token_hash
  * @property int $last_used_at Unix seconds
+ * @property int|null $unmailed_at Unix seconds of a sign-in no mail has told the member of yet
+ * @property string|null $unmailed_device
  */
 class KnownBrowser extends Model
 {
@@ -22,13 +24,14 @@ class KnownBrowser extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['member_id', 'token_hash', 'last_used_at'];
+    protected $fillable = ['member_id', 'token_hash', 'last_used_at', 'unmailed_at', 'unmailed_device'];
 
     protected function casts(): array
     {
         return [
             'member_id' => 'integer',
             'last_used_at' => 'integer',
+            'unmailed_at' => 'integer',
         ];
     }
 

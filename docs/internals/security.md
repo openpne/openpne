@@ -386,7 +386,8 @@ an administrator.
 Two mails tell a member that someone else holds their password, so that they can put that person out:
 
 - **A sign-in from a browser they had not signed in from** (`new-browser-login`), whichever way it was
-  proved. The sign-in that completes a registration is not told.
+  proved. The sign-in that completes a registration is not told, and two others are told another way
+  (below).
 - **The right password and then a failed second step**, from such a browser (`second-step-failed`), at
   most once in 24 hours for a member. A failed code says more than a new browser does, since
   only the password's holder gets that far. Someone who stops at the second step without trying
@@ -399,13 +400,29 @@ change, which signs every other device out and makes each of their browsers unkn
 
 - **A member cannot turn them off**, since an intruder would do so first. A browser that drops its cookies is
   told of at every sign-in.
-- **After an upgrade from OpenPNE 3** each member's first sign-in is told, as no browser is known yet.
-  Skipping it would leave an account whose password had already leaked open without a word.
+- **The first browser ever recorded for a member** is not mailed, or the update that adds the record, and the
+  move from OpenPNE 3, would mail every member who then signs in, and a notice that comes to everyone at once is one nobody
+  heeds. It gets a row in the member's notifications instead. That alone would let an intruder who comes
+  first go unnoticed, as the mail that follows is then about the member's own browser, so:
+  - the next mail also gives the time and device of that first sign-in, and asks the member to check both;
+  - a member not seen for 90 days, or never, is mailed of the first browser too, since that next mail
+    would wait until they came back.
+
+  "First" is a mark on the member (`members.browser_recorded_at`), not the absence of rows, which a
+  revocation also leaves. It is set by any record, a registration's or an already open session's included, and never cleared.
+- **The sign-in that follows a password reset in the same browser** is not mailed: the reset itself was,
+  to the same address. It counts for that member and session, until the next revocation, and only when that mail was handed over.
+  The browser is not known before the sign-in, so a failed second step in between is still told.
 - **The language is the member's, or the site's**, never the signing-in browser's, which may be an intruder's.
 - **Nothing here stops a sign-in** ([`RecordKnownBrowser`](../../app/Listeners/Auth/RecordKnownBrowser.php)).
-  When the record cannot be read the member is told, and when the mail cannot be handed over the browser
-  stays unknown, so the next sign-in from it is told.
-- **Accepted:** whoever also reads the member's mail can hide the notice, and a sign-in by someone else
+  When the record cannot be read or written the member is told, and when the mail cannot be handed over, or fails for good later, the browser
+  is unknown again, so the next sign-in from it is told.
+- **At most ten mails a day** go to a member about new browsers, or whoever holds the password could fill
+  their mailbox. A browser past the limit stays unknown and so still owed; the security log has every sign-in.
+- **The mails go to the address held at the time**, not the one a queue would read later, as does the one
+  about a changed password.
+- **Accepted:** whoever also reads the member's mail can hide the notice; an intruder who comes first is
+  told of on the site alone until the member signs in from a browser of their own; and a sign-in by someone else
   on a computer the member has used is not told.
 
 ## AI account access tokens

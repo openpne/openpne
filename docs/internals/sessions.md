@@ -185,7 +185,8 @@ A member is mailed when they sign in from a browser they had not signed in from
 ([security.md](security.md#sign-in-notices)). What tells the browsers apart is the `openpne-browser`
 cookie, an unguessable value that is encrypted and takes the session cookie's prefix, path and domain.
 [`KnownBrowsers`](../../app/Auth/KnownBrowsers.php) keeps its SHA-256 digest in `known_browsers`, one
-row for each member who signed in from the browser. The row holds no address and no user agent, and the
+row for each member who signed in from the browser. The row holds no address and no user agent, except
+that a member's first one keeps the time and device label of its sign-in until a mail has named them. The
 cookie signs nobody in.
 
 - **It outlives a logout** on purpose, or every sign-in after one would be a first one. It lasts 400

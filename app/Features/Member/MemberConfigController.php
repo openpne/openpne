@@ -46,6 +46,7 @@ use App\Support\PushDelivery;
 use App\Support\SecurityLog;
 use App\Support\Surface;
 use App\Support\SurfaceResolver;
+use App\Support\UserAgentLabel;
 use App\Support\Visibility;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\RedirectResponse;
@@ -125,6 +126,10 @@ class MemberConfigController extends Controller
 
                 if ($category === MemberConfigCategory::Ai) {
                     $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::aiAccounts());
+                }
+
+                if ($category === MemberConfigCategory::Devices) {
+                    $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::devices());
                 }
 
                 return view('member.config', [
@@ -291,7 +296,9 @@ class MemberConfigController extends Controller
         // Logged before the fallible enqueue, which must not suppress the audit record.
         SecurityLog::event('password.changed', ['guard' => 'member', 'member_id' => $viewer->getKey()]);
 
-        $viewer->notify(new PasswordChangedNotification($viewer->locale ?? app()->getLocale()));
+        $viewer->notify((new PasswordChangedNotification(
+            $viewer->locale ?? app()->getLocale(), now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()),
+        ))->sentTo($viewer->email));
 
         return $this->savedRedirect($request, MemberConfigCategory::Password);
     }
