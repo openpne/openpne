@@ -40,7 +40,7 @@ const bytes = (size: number, type: string, name = 'pic') => new File([new Uint8A
 /** A canvas whose toBlob answers with a tiny blob, recording the type and quality it was asked for. */
 function canvasAnswering() {
     const toBlob = vi.fn<(resolve: (blob: Blob | null) => void, type: string, quality?: number) => void>((resolve, type) => resolve(new Blob([new Uint8Array(8)], { type })));
-    const context = { drawImage: () => {}, imageSmoothingQuality: 'low' };
+    const context = { drawImage: () => {}, fillRect: () => {}, fillStyle: '', imageSmoothingQuality: 'low' };
     const canvas = { width: 0, height: 0, getContext: () => context, toBlob };
     const original = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((tag: string) => (tag === 'canvas' ? (canvas as unknown as HTMLElement) : original(tag)));
@@ -132,23 +132,28 @@ test('a tall PNG goes through the canvas even at its own size, so its colour pro
     expect([canvas.width, canvas.height]).toEqual([1179, 2556]);
 });
 
-test.each([
-    ['elongated', 2551, 8282, 3896],
-    ['of ordinary shape', 5000, 6000, 2048],
-])('a picture %s that comes out over the upload cap is written smaller until it fits', async (_, width, height, first) => {
-    vi.stubGlobal('createImageBitmap', async () => ({ width, height, close: () => {} }));
+test('a PNG that comes out over the upload cap is written as a JPEG of the same size, on white', async () => {
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 2551, height: 8282, close: () => {} }));
+    const { toBlob, canvas, context } = canvasAnswering();
+    toBlob.mockImplementation((resolve, type) => resolve(new Blob([new Uint8Array(type === 'image/png' ? 6 * 1024 * 1024 : 1024)], { type })));
+
+    const out = await shrink(bytes(9 * 1024 * 1024, 'image/png', 'scan.png'), page.imageUpload);
+
+    expect([out.name, out.type]).toEqual(['scan.jpg', 'image/jpeg']);
+    expect([canvas.width, canvas.height]).toEqual([1200, 3896]);
+    expect(context.fillStyle).toBe('#fff');
+});
+
+test('a picture over the upload cap even as a JPEG is written smaller until it fits', async () => {
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 2551, height: 8282, close: () => {} }));
     const { toBlob, canvas } = canvasAnswering();
-    const heights: number[] = [];
-    toBlob.mockImplementation((resolve, type) => {
-        heights.push(canvas.height);
-        resolve(new Blob([new Uint8Array(Math.round(canvas.width * canvas.height * 2))], { type }));
-    });
+    toBlob.mockImplementation((resolve, type) => resolve(new Blob([new Uint8Array(Math.round(canvas.width * canvas.height * 2))], { type })));
 
-    const out = await shrink(bytes(9 * 1024 * 1024, 'image/png'), page.imageUpload);
+    const out = await shrink(bytes(9 * 1024 * 1024, 'image/jpeg'), page.imageUpload);
 
-    expect(heights[0]).toBe(first);
-    expect(heights.length).toBeLessThanOrEqual(3);
+    expect(toBlob.mock.calls.length).toBeLessThanOrEqual(3);
     expect(out.size).toBeLessThanOrEqual(5 * 1024 * 1024);
+    expect(canvas.height).toBeGreaterThan(2048);
 });
 
 test('a picture no size brings under the cap is given up on, for the server to answer', async () => {

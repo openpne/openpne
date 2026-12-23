@@ -11,7 +11,7 @@ export async function animatedWebp(file: File): Promise<boolean> {
     return head.byteLength === 21 && String.fromCharCode(head.getUint8(12), head.getUint8(13), head.getUint8(14), head.getUint8(15)) === 'VP8X' && (head.getUint8(20) & 0x02) !== 0;
 }
 
-/** Each one aims at the cap, so two or three do; the bound is for a picture no size brings under it. */
+/** Each aims at the cap, so two or three do; the bound is for a picture no size brings under it. */
 const MAX_REWRITES = 6;
 
 async function encode(bitmap: ImageBitmap, scale: number, type: string, quality: number): Promise<Blob | null> {
@@ -21,6 +21,11 @@ async function encode(bitmap: ImageBitmap, scale: number, type: string, quality:
     const context = canvas.getContext('2d');
     if (!context) {
         return null;
+    }
+    // A JPEG has no alpha and the canvas would put a transparent picture on black, so it goes on white.
+    if (type === 'image/jpeg') {
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
     }
     // The default skips source pixels on a strong reduction, which breaks the strokes of small text.
     context.imageSmoothingQuality = 'high';
@@ -65,10 +70,15 @@ export async function shrink(file: File, upload: ImageUploadPolicy): Promise<Fil
             if (edgeScale === 1 && unchanged && !animated && acceptedTypes(upload.accept).has(file.type)) {
                 return file;
             }
-            // PNG keeps its alpha channel; everything else (JPEG/WebP/HEIC…) becomes JPEG.
-            const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+            // PNG keeps its alpha channel unless it outgrows the cap; everything else (JPEG/WebP/HEIC…) becomes JPEG.
+            let type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
             let blob = await encode(bitmap, scale, type, policy.quality);
-            // A PNG of dense text can come out over the upload cap, where the server would refuse it.
+            // A PNG of dense text can come out over the upload cap, where the server would refuse it. As a
+            // JPEG it keeps its size, and with it its text, where a smaller PNG would not.
+            if (blob !== null && type === 'image/png' && blob.size > policy.maxBytes) {
+                type = 'image/jpeg';
+                blob = await encode(bitmap, scale, type, policy.quality);
+            }
             for (let tries = 0; blob !== null && blob.size > policy.maxBytes && tries < MAX_REWRITES; tries++) {
                 scale *= Math.min(0.9, Math.sqrt(policy.maxBytes / blob.size));
                 blob = await encode(bitmap, scale, type, policy.quality);

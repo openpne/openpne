@@ -192,14 +192,15 @@ a picture on the member's device before it is sent, through a canvas, when it is
 `openpne.images.browser_shrink.max_edge` (a side) and `passthrough_kb`. An elongated picture, a flyer
 or a long screenshot, would come out of `max_edge` too narrow for its text to be read, so it is scaled
 to `elongated_short_edge` on its short side instead, as long as its long side stays within
-`elongated_long_edge`, which the policy brings down to what the processor decodes. A picture that comes
-out over the upload cap, as a PNG of dense text can, is written again smaller until it fits. What
-survives the canvas is pixels alone: the EXIF block, GPS included, does not, and a wide-gamut profile lands on sRGB. Sent
-as picked, with whatever metadata they carry, are a GIF, an animated WebP where the processor keeps
-frames (elsewhere it is shrunk to a still, the only form of it the server reads), and a PNG the
-canvas would not downscale, `max_edge` on both sides at most, up to the smaller of the upload cap and
-PHP's — its re-encode gains nothing, a canvas writing an unoptimised PNG. Such a PNG reaches the proxy and PHP at its own size, so their limits must admit
-the cap. The canonical strips metadata on the way out ([security](security.md), "Inline delivery is
+`elongated_long_edge`, which the policy brings down to what the processor decodes. A PNG that comes out
+over the upload cap, as one of dense text can, is written as a JPEG instead, and a JPEG over it is
+written smaller until it fits. What survives the canvas is pixels alone: the EXIF block, GPS included,
+does not, and a wide-gamut profile lands on sRGB. Sent as picked, with whatever metadata they carry, are
+a GIF, an animated WebP where the processor keeps frames (elsewhere it is shrunk to a still, the only
+form of it the server reads), and a PNG the canvas would not downscale, `max_edge` on both sides at
+most, up to the smaller of the upload cap and PHP's — its re-encode gains nothing, a canvas writing an
+unoptimised PNG. Such a PNG reaches the proxy and PHP at its own size, so their limits must admit the
+cap. The canonical strips metadata on the way out ([security](security.md), "Inline delivery is
 re-encoded"); the stored bytes keep it.
 
 `SnsSettingKey::ImageUploadBrowserShrink` off ships null for the thresholds: every picker then sends the original,

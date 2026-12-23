@@ -23,7 +23,7 @@ function shrinkable() {
     const toBlob = vi.fn((resolve: (blob: Blob | null) => void, type: string) => {
         releases.push(() => resolve(new Blob([new Uint8Array(8)], { type })));
     });
-    const canvas = { width: 0, height: 0, getContext: () => ({ drawImage: () => {} }), toBlob };
+    const canvas = { width: 0, height: 0, getContext: () => ({ drawImage: () => {}, fillRect: () => {} }), toBlob };
     const original = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((tag: string) => (tag === 'canvas' ? (canvas as unknown as HTMLElement) : original(tag)));
 
