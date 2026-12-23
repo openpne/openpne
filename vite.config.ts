@@ -26,6 +26,32 @@ function operatorJquery(): Plugin {
     };
 }
 
+/** Every entry but app.tsx is for pages without the Modern app: such a script must not load the app's shared files, which also take over the scroll position. */
+function classicWithoutTheApp(): Plugin {
+    return {
+        name: 'openpne-classic-without-the-app',
+        apply: 'build',
+        generateBundle(_options, bundle) {
+            for (const entry of Object.values(bundle)) {
+                if (entry.type !== 'chunk' || !entry.isEntry || entry.name === 'app') {
+                    continue;
+                }
+                const loaded = new Set([entry.fileName]);
+                for (const file of loaded) {
+                    const chunk = bundle[file];
+                    if (chunk?.type !== 'chunk') {
+                        continue;
+                    }
+                    if (['icons', 'vendor', 'shared'].includes(chunk.name)) {
+                        this.error(`${entry.name} loads the app's ${chunk.name} file: add the module they have in common to the "classic" group.`);
+                    }
+                    chunk.imports.forEach((name) => loaded.add(name));
+                }
+            }
+        },
+    };
+}
+
 function resolveHmrHost(appUrl: string | undefined): string {
     if (!appUrl) return 'localhost';
     try {
@@ -52,6 +78,7 @@ export default defineConfig(({ mode }) => {
             react(),
             tailwindcss(),
             operatorJquery(),
+            classicWithoutTheApp(),
         ],
         build: {
             license: true,
@@ -62,6 +89,8 @@ export default defineConfig(({ mode }) => {
                     codeSplitting: {
                         minShareCount: 20,
                         groups: [
+                            // What Classic's video player has in common with the app, or the player would load the three below.
+                            { name: 'classic', test: /resources[\\/]js[\\/]lib[\\/](link-target|safe-url|youtube)\.ts$/, priority: 4 },
                             { name: 'icons', test: /node_modules[\\/]lucide-react/, priority: 3, minShareCount: 1 },
                             { name: 'vendor', test: /node_modules/, priority: 2 },
                             { name: 'shared', test: /resources[\\/]js[\\/](components|layouts|lib)[\\/]/, priority: 1 },
