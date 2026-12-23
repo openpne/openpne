@@ -12,6 +12,8 @@ enum MemberConfigCategory: string
 {
     case Diary = 'diary';
     case PublicFlag = 'publicFlag';
+    /** A row in the menu only: its URL redirects to the block list, a screen of its own. */
+    case AccessBlock = 'accessBlock';
     case Language = 'language';
     case General = 'general';
     // OpenPNE 3's member/configNotification, on sites that carried the notification extension.
@@ -38,6 +40,7 @@ enum MemberConfigCategory: string
         return match ($this) {
             self::Diary => __('%Diary%'),
             self::PublicFlag => __('Privacy'),
+            self::AccessBlock => __('Access block'),
             self::Language => __('Language'),
             self::General => __('General'),
             self::Notification => __('Notifications'),

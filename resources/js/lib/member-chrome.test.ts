@@ -28,6 +28,7 @@ const allOn: Record<FeatureKey, boolean> = {
     friend: true,
     mcp: true,
     reactions: true,
+    block: true,
     uploadFile: true,
 };
 

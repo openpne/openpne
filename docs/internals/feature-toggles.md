@@ -14,6 +14,13 @@ Each unit's flag is an `sns_settings` row, declared as a
 exception: it is off until an administrator or the upgrade switches it on, and only a stored `'1'`
 reads as on, so a site that never offered member file links does not start doing so.
 
+**A new site starts with `block` off**, by a stored `'0'`: `openpne:install` writes the row
+([`NewSiteSettingsSeeder`](../../database/seeders/NewSiteSettingsSeeder.php)), as most small
+communities have no use for blocking. The default stays on, so a site that was running before the unit
+existed, or one upgraded from OpenPNE 3, whose members may hold blocks, keeps it without a row. The
+upgrade is why the seeder is the place: it runs on a schema made by `migrate` alone, and a row left by
+an install is removed with the rest by `--force-restart`.
+
 ## Enforcement
 
 [`EnsureFeatureEnabled`](../../app/Http/Middleware/EnsureFeatureEnabled.php) answers 404 for a
@@ -28,8 +35,9 @@ where it is attached.
 the pin test requires it of every route whose name holds `.reactions.`. Off, it empties the chips and
 the vocabulary a page is handed ([reactions.md](reactions.md#the-vocabulary)).
 
-Deliberately **not** gated: the shared compose preview (its store path gates per feature), blocks,
-member profiles, and the `/m/*` compat redirects (their canonical target answers).
+Deliberately **not** gated: the shared compose preview (its store path gates per feature),
+member profiles, the block list and the lifting of a block
+([below](#what-a-disabled-unit-does-not-change)), and the `/m/*` compat redirects (their canonical target answers).
 
 OpenPNE 3's shared topic / event search URLs carry only the `group` gate: the board they search is a
 query parameter, so the controller answers 404 for a disabled one, after the search limiter has
@@ -91,6 +99,13 @@ at the URLs pasted into posts, which switching the page off must not break.
 
 ## What a disabled unit does not change
 
+Switching `block` off stops **new** blocks only. The ones already made keep deciding who sees whom,
+since dropping them would show a member to the person they hid from, without either having acted. So
+no visibility rule in [`BlockLookup`](../../app/Features/Block/BlockLookup.php) asks the switch, and
+`block.list` and `block.remove.*` answer while the unit is off: a member can always see and lift their
+own. The settings lead there only while the unit is on or the member has a block (`listOfferedTo()`),
+and both screens say that a lifted block cannot be put back.
+
 Switching `friend` off does **not** collapse `Visibility::Friends`: existing friendships keep
 deciding who may read friends-only content, so nothing a member published becomes more visible than
 they chose. Existing Friends rows keep that read-time clearance — a direct read or permalink is
@@ -145,7 +160,7 @@ is not in the database. It owns its key at `'1'`.
 separately, so that one source row becomes two rows through two steps
 (`PluginFeatureUpgrade` + `GroupEventPluginFeatureUpgrade`). Groups themselves have no
 source: OpenPNE 3 could not switch the container off, so nothing is written and it stays enabled
-while its disabled children carry their own state over.
+while its disabled children carry their own state over. Blocks have none either, and stay enabled.
 
 Several steps write `sns_settings`, and the runner stamps `surface_mode` into it after the walk,
 so each step declares the rows it owns

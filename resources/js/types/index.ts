@@ -61,7 +61,7 @@ export type ModernHomeId = 'issue' | 'whats_new';
 export type ModernGroupListId = 'talk' | 'group';
 
 /** The feature units an administrator can switch off — the cases of App\Support\Feature. */
-export type FeatureKey = 'diary' | 'directMessage' | 'timeline' | 'group' | 'groupTopic' | 'groupEvent' | 'groupTalk' | 'friend' | 'mcp' | 'reactions' | 'uploadFile';
+export type FeatureKey = 'diary' | 'directMessage' | 'timeline' | 'group' | 'groupTopic' | 'groupEvent' | 'groupTalk' | 'friend' | 'mcp' | 'reactions' | 'block' | 'uploadFile';
 
 /** The server's upload contract for the Modern pickers; `shrink` is null while the site has switched the browser-side shrink off. */
 export interface ImageUploadPolicy {

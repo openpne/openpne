@@ -523,8 +523,11 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     Route::prefix('block')->controller(BlockController::class)->group(function () {
         Route::get('/list', 'list')->name('block.list');
-        Route::get('/add', 'showAdd')->name('block.add.show');
-        Route::post('/add', 'submitAdd')->name('block.add');
+        // The list and the lifting stay open while the unit is off (docs/internals/feature-toggles.md, "What a disabled unit does not change").
+        Route::middleware(EnsureFeatureEnabled::class.':block')->group(function () {
+            Route::get('/add', 'showAdd')->name('block.add.show');
+            Route::post('/add', 'submitAdd')->name('block.add');
+        });
         Route::get('/remove/{member}', 'showRemove')->name('block.remove.show');
         Route::post('/remove/{member}', 'submitRemove')->name('block.remove.submit');
     });
