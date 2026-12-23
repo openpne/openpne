@@ -174,7 +174,7 @@ differ between the FPM pool that serves uploads and the CLI that runs tests and 
 a member is told, the largest PNG the browser sends without re-encoding (other formats also stop at
 `passthrough_kb`), and the size it refuses at pick time are the smaller of the cap and
 `upload_max_filesize` as read inside the web request (`PhpUploadLimit`), the limit where PHP itself
-receives the upload body; the browser shrinks by side length, so a re-encoded picture is not held
+receives the upload body; the browser shrinks by side length, so a re-encoded picture of ordinary shape is not held
 under either, and `post_max_size` is not read. Those
 limits, and the reverse proxy's, are prerequisites the operator sets alongside the cap, and the
 shipped `docker/` stack sizes them for the default only. `upload_max_filesize` must be at least the
@@ -190,7 +190,12 @@ and fails the same way, out of the app's sight.
 The Modern pickers (`images-field.tsx`) and Classic's file inputs (`image-shrink-classic.ts`) re-encode
 a picture on the member's device before it is sent, through a canvas, when it is over either of the thresholds
 [`ImageUploadPolicy`](../../app/Files/ImageUploadPolicy.php) derives from
-`openpne.images.browser_shrink.max_edge` (a side) and `passthrough_kb`. What survives the canvas is
+`openpne.images.browser_shrink.max_edge` (a side) and `passthrough_kb`. An elongated picture, a flyer
+or a long screenshot, would come out of `max_edge` too narrow for its text to be read, so it is scaled
+to `elongated_short_edge` on its short side instead, as long as its long side stays within
+`elongated_long_edge`, which the policy brings down to what the processor decodes. Its extra pixels
+are given back, down to `max_edge`, where the file would otherwise exceed the upload cap; no other
+re-encoded picture is held under it. What survives the canvas is
 pixels alone: the EXIF block, GPS included, does not, and a wide-gamut profile lands on sRGB. Sent
 as picked, with whatever metadata they carry, are a GIF, an animated WebP where the processor keeps
 frames (elsewhere it is shrunk to a still, the only form of it the server reads), and a PNG the
