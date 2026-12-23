@@ -112,6 +112,19 @@ class BroadcastDiaryPostedTest extends TestCase
         );
     }
 
+    public function test_a_stored_choice_to_keep_a_kind_on_is_no_opt_out(): void
+    {
+        Notification::fake();
+        [$author, $reader] = Member::factory()->count(2)->create()->all();
+        $reader->setNotificationSetting(NotificationKind::DiaryNewPost, NotificationChannel::Mail, true);
+        $reader->setNotificationSetting(NotificationKind::DiaryNewPost, NotificationChannel::Web, true);
+        $diary = Diary::factory()->create(['member_id' => $author->getKey(), 'visibility' => Visibility::Members]);
+
+        $this->broadcast($diary);
+
+        Notification::assertSentTo($reader, DiaryPostedNotification::class, fn ($n, array $channels) => $channels === ['mail', 'database']);
+    }
+
     public function test_the_friends_only_variant_still_reaches_a_friend_who_turned_off_the_broad_kind(): void
     {
         Notification::fake();
