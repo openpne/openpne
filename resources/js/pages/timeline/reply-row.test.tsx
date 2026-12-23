@@ -38,6 +38,7 @@ const reply: TimelinePostEntry = {
     linkCard: null, videos: [],
     createdAt: '2026-08-21T10:00:00+09:00',
     reactions: [],
+    canDelete: false,
 };
 
 const reactions = { chips: [], vocabulary: ['\u{1F44D}'], onToggle: vi.fn(), onShowReactors: vi.fn() };
@@ -58,27 +59,27 @@ const card = {
 test('a reply draws the card its body earned', () => {
     // The server side of this shipped once with nothing drawn: a payload assertion sees `linkCard`
     // on the row and says nothing about whether anyone renders it.
-    renderWithProviders(<TimelineReplyRow reply={{ ...reply, linkCard: card }} viewerId={1} onDelete={vi.fn()} reactions={reactions} />);
+    renderWithProviders(<TimelineReplyRow reply={{ ...reply, linkCard: card }} onDelete={vi.fn()} reactions={reactions} />);
 
     expect(screen.getByText('A title from the page')).toBeTruthy();
     expect(screen.getByText('example.com')).toBeTruthy();
 });
 
 test('a reply with no card draws only its words', () => {
-    const { container } = renderWithProviders(<TimelineReplyRow reply={reply} viewerId={1} onDelete={vi.fn()} reactions={reactions} />);
+    const { container } = renderWithProviders(<TimelineReplyRow reply={reply} onDelete={vi.fn()} reactions={reactions} />);
 
     expect(container.querySelector('a[rel*="nofollow"]')).toBeNull();
     expect(screen.getByText('The good one is the second link')).toBeTruthy();
 });
 
-test('only the reply author is offered the delete control, as an icon in the bar', () => {
-    renderWithProviders(<TimelineReplyRow reply={reply} viewerId={3} onDelete={vi.fn()} reactions={reactions} />);
+test('a reply the viewer may delete offers the control, as an icon in the bar', () => {
+    renderWithProviders(<TimelineReplyRow reply={{ ...reply, canDelete: true }} onDelete={vi.fn()} reactions={reactions} />);
     const remove = screen.getByRole('button', { name: 'Delete' });
     expect(remove.textContent).toBe('');
     expect(remove.closest('.absolute')).not.toBeNull();
 
     cleanup();
-    renderWithProviders(<TimelineReplyRow reply={reply} viewerId={1} onDelete={vi.fn()} reactions={reactions} />);
+    renderWithProviders(<TimelineReplyRow reply={reply} onDelete={vi.fn()} reactions={reactions} />);
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
 });
 
@@ -86,7 +87,7 @@ test('a finger held on the reply hands the row to the page', () => {
     vi.useFakeTimers();
     stubCoarsePointer();
     const onOpenActions = vi.fn();
-    renderWithProviders(<TimelineReplyRow reply={reply} viewerId={1} onDelete={vi.fn()} reactions={reactions} onOpenActions={onOpenActions} />);
+    renderWithProviders(<TimelineReplyRow reply={reply} onDelete={vi.fn()} reactions={reactions} onOpenActions={onOpenActions} />);
     const row = screen.getByRole('listitem');
 
     fireEvent.pointerDown(row, { pointerType: 'touch', isPrimary: true, clientX: 10, clientY: 10 });

@@ -24,7 +24,7 @@ export function TimelineFeedList({
     const sheet = useRowSheet();
     const hint = useRowActionsHint();
     const reactions = hint.learnedFrom(pageReactions);
-    const deletePost = useDeleteTimelinePost();
+    const deletePost = useDeleteTimelinePost(viewerId);
 
     return (
         <>
@@ -64,7 +64,7 @@ export function TimelineFeedList({
                         canReact: true,
                         onToggle: (emoji, mine) => reactions.toggle(post.id, emoji, mine),
                         onShowReactors: (opener) => reactions.showReactors(post.id, undefined, opener),
-                        onDelete: post.author.id === viewerId ? (opener) => void deletePost(post.id, opener) : undefined,
+                        onDelete: post.canDelete ? (opener) => void deletePost(post, opener) : undefined,
                         link: () => rowLink(`/timeline/${post.id}`),
                     };
                 }}

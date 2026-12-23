@@ -145,6 +145,16 @@ consumes no limiter. Every compose and reply affordance on both surfaces reads
 already posted stays readable, and deleting is untouched. This is a policy on top of the timeline
 unit, not the unit's own toggle ([feature-toggles](feature-toggles.md)).
 
+## Who may delete
+
+The author, and an administrator who can read the thread, a reply being judged at its root
+(`TimelineAccess::canDelete`). The role widens no audience: a friends-only or private post, or one
+whose author blocks the administrator, answers 404 to them as to any member. It asks for no
+[panel entry](administrators.md#the-panels-entry), since what it reaches is what the member pages
+already show, and the author is not told. The confirmation names the author when it is not the viewer.
+A list asks `TimelineAccess::offersDelete`, the same rule without the audience, which a row already
+drawn has passed.
+
 ## Automatic posts
 
 OpenPNE 3's `update_activity` switches posted a line to the timeline whenever a diary, topic or
@@ -236,7 +246,7 @@ Without the script the Classic pager stands in for もっと読む, and it comes
 Classic posts from the home gadget's box (its standalone page without the script); a site whose
 home draws no timeline gadget links to no Classic way to post, as OpenPNE 3 linked none — the standalone page stays routable.
 
-Deleting an own row happens in place, and its control is a working link without the script: the row
+Deleting a row happens in place, and its control is a working link without the script: the row
 carries OpenPNE 3's confirm block in a `<dialog>`; confirmed, it posts as JSON (`POST timeline.delete`, `wantsJson()` → `{ok: true}`) and every element drawn with that
 `data-timeline-id` leaves the page — two home gadgets can both hold it. The thread root on its own
 page posts as the page, since the page is what goes.

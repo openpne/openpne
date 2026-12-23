@@ -2,15 +2,17 @@
      DOM client-side (timelineTemplate); the Classic adapter renders the same shape server-side.
      The first control div always renders (OpenPNE 3 emits it empty for a public post); its visibility
      span shows OpenPNE 3's friend/private callouts plus Open, the OpenPNE 4-native audience a
-     member should see named. The delete control shows only on the viewer's own posts.
+     member should see named. The delete control shows on the viewer's own posts, and on
+     every row for an administrator.
 
      $thread marks the one row that *is* the thread page: it carries every reply and no way to add
      one, because the page's own reply form below it is that. Everywhere else the row carries the
      tail of the thread, an inline form, and — past the tail — a link to fetch the rest. --}}
 @php($thread ??= false)
+@php($canDelete = \App\Features\Timeline\TimelineAccess::offersDelete(auth()->user(), $post))
 <div class="timeline-post" data-timeline-id="{{ $post->getKey() }}">
     <a name="timeline-{{ $post->getKey() }}"></a>
-    @if ($post->member->is(auth()->user()))
+    @if ($canDelete)
         @include('timeline._delete-dialog', ['post' => $post, 'ajaxDelete' => ! $thread])
     @endif
     <div class="timeline-post-member-image">
@@ -42,10 +44,10 @@
             @if ($canPost)
                 <a class="timeline-comment-link" href="{{ route('timeline.show', $post) }}#timeline-reply-form">{{ __('Post comment') }}</a>
             @endif
-            @if ($post->member->is(auth()->user()))
+            @if ($canDelete)
                 @if ($canPost) | @endif<a class="timeline-post-delete-confirm-link" href="{{ route('timeline.delete.show', $post) }}" data-dialog="timeline-post-delete-confirm-{{ $post->getKey() }}">{{ __('Delete') }}</a>
             @endif
-            @if ($canPost || $post->member->is(auth()->user())) | @endif<a href="{{ route('timeline.show', $post) }}"><x-timeline-timestamp :date="$post->created_at" /></a>
+            @if ($canPost || $canDelete) | @endif<a href="{{ route('timeline.show', $post) }}"><x-timeline-timestamp :date="$post->created_at" /></a>
             <x-classic.reactions :item="$post" :chips="$timelineReactions[$post->getKey()] ?? []" :friends="$timelineFriendReactors[$post->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="timeline.reactions" :params="$post" :can-react="true" :can-list="true" />
 
             @if (! $thread && $post->replies_count > \App\Features\Timeline\Queries\RecentReplies::LIMIT)

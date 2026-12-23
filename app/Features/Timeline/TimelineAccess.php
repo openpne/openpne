@@ -6,6 +6,7 @@ use App\Features\Block\BlockLookup;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Support\Visibility;
+use Filament\Facades\Filament;
 
 /**
  * The row-level counterpart of {@see TimelineVisibilityScope}, which has to answer the same rule
@@ -41,5 +42,19 @@ final class TimelineAccess
         $root = $post->in_reply_to_id === null ? $post : $post->parent;
 
         return $root !== null && self::canView($viewer, $root);
+    }
+
+    /** An administrator deletes only what they can read, so the role opens no post its author closed to them. */
+    public static function canDelete(Member $viewer, TimelinePost $post): bool
+    {
+        return $viewer->is($post->member)
+            || (self::offersDelete($viewer, $post) && self::canViewThread($viewer, $post));
+    }
+
+    /** {@see canDelete()} for a row already drawn to the viewer, without asking its audience again per row. */
+    public static function offersDelete(?Member $viewer, TimelinePost $post): bool
+    {
+        return $viewer !== null
+            && ($viewer->is($post->member) || $viewer->canAccessPanel(Filament::getPanel('admin')));
     }
 }
