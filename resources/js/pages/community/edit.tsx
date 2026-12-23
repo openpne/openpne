@@ -88,7 +88,7 @@ export default function CommunityEdit() {
 
     return (
         <>
-            <Head title={title} />
+            <Head title={isEdit ? `${title} - ${group.name}` : title} />
             <Heading variant="page">{title}</Heading>
 
             <Panel>

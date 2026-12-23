@@ -491,7 +491,7 @@ export default function GroupTalkIndex() {
 
     return (
         <>
-            <Head title={t('Talk')} />
+            <Head title={`${t('Talk')} - ${group.name}`} />
 
             {isMember && <TalkMuteToggle groupId={group.id} muted={isMuted} />}
 

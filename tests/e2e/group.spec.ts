@@ -23,6 +23,7 @@ test('a group is made, joined and used for a topic, and its talk arrives without
 
     await gil.page.goto(`${group}/talk`);
     await expect(gil.page.getByLabel('Message')).toBeVisible();
+    await expect(gil.page).toHaveTitle(/Talk - Night sky watchers - /);
     await hana.page.goto(`${group}/talk`);
     await hana.page.getByLabel('Message').fill('Clear skies tonight');
     await hana.page.getByRole('button', { name: 'Send' }).click();

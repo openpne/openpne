@@ -22,7 +22,7 @@ export default function GroupEventIndex() {
 
     return (
         <>
-            <Head title={t('Events')} />
+            <Head title={`${t('Events')} - ${group.name}`} />
             <BoardSearchForm id="group_event_keyword" base={`/groups/${group.id}/events`} keyword={keyword} />
             {events.data.length === 0 ? (
                 <Panel>
