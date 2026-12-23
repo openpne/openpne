@@ -56,7 +56,7 @@ class DesignSettings extends Page
     #[Locked]
     public ?array $storedMarkdown = null;
 
-    /** A page opened before that sends the form as it was filled here, ahead of what was typed: a value left at its default may have been converted since. */
+    /** A page opened before that: a value at its default may have been converted since, so it counts as unstored. A text emptied before the update then stays, which the form shows. */
     public function hydrate(): void
     {
         $this->storedMarkdown ??= array_values(array_map(

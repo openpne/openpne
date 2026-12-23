@@ -22,7 +22,7 @@ trait PersistsGadgetConfig
     #[Locked]
     public ?bool $markdownStored = null;
 
-    /** Such a page sends the form as it was filled here, ahead of what was typed: a blank or missing body may have been converted since. */
+    /** Of a page opened before that, a blank or missing body may have been converted since, so it counts as unstored. A body emptied before the update then stays. */
     public function hydratePersistsGadgetConfig(): void
     {
         $this->markdownStored ??= (string) ($this->data[GadgetForm::CONFIG_PREFIX.OperatorContentConversion::GADGET_MARKDOWN] ?? '') !== '';
