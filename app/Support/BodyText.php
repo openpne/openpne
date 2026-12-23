@@ -18,11 +18,11 @@ final class BodyText
      */
     private const URL = '%((?<![A-Za-z0-9_])[Hh][Tt][Tt][Pp][Ss]?:\/\/[!#-;=?-~]+[#-(*+\-/-9=@-[\\\\^-~])%';
 
-    /** A URL with no path whose last character is one that a further host label comes after. */
-    private const OPEN_AUTHORITY = '%^[^:]+:\/\/[^/?#]*[._@-]$%';
+    /** A URL with no path whose last character is one that a further host label comes after, which a dot after a port is not. */
+    private const OPEN_AUTHORITY = '%^[^:]+:\/\/(?![^/?#@]*:[0-9]+\.$)[^/?#]*[._@-]$%';
 
-    /** Text after a URL that goes on with a non-ASCII host label. A sign counts only with a dot after it, as no host ends in one. */
-    private const HOST_GOES_ON = '%^\.?(?![!-~])(?:[\p{L}\p{N}\p{M}]|\p{S}[\p{L}\p{N}\p{S}\p{M}_-]*\.)%u';
+    /** Text after a URL that goes on with a non-ASCII host label. A sign counts only in a label with another after it, as no host ends in one. */
+    private const HOST_GOES_ON = '%^\.?(?![!-~])(?:[\p{L}\p{N}\p{M}]|\p{S}[\p{L}\p{N}\p{S}\p{M}_-]*\.[\p{L}\p{N}])%u';
 
     /** OpenPNE 3 truncates the visible link text (op_auto_link_text truncate_len). */
     private const VISIBLE_URL_LIMIT = 57;

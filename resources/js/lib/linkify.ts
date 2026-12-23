@@ -9,10 +9,10 @@ export type Segment = { type: 'text'; value: string } | { type: 'url'; href: str
 const URL = /((?<![A-Za-z0-9_])[Hh][Tt][Tt][Pp][Ss]?:\/\/[!#-;=?-~]+[#-(*+\-/-9=@-[\\^-~])/g;
 
 /** BodyText::OPEN_AUTHORITY, same source. */
-const OPEN_AUTHORITY = /^[^:]+:\/\/[^/?#]*[._@-]$/;
+const OPEN_AUTHORITY = /^[^:]+:\/\/(?![^/?#@]*:[0-9]+\.$)[^/?#]*[._@-]$/;
 
 /** BodyText::HOST_GOES_ON, same source. */
-const HOST_GOES_ON = /^\.?(?![!-~])(?:[\p{L}\p{N}\p{M}]|\p{S}[\p{L}\p{N}\p{S}\p{M}_-]*\.)/u;
+const HOST_GOES_ON = /^\.?(?![!-~])(?:[\p{L}\p{N}\p{M}]|\p{S}[\p{L}\p{N}\p{S}\p{M}_-]*\.[\p{L}\p{N}])/u;
 
 /** BodyText::VISIBLE_URL_LIMIT. */
 const VISIBLE_URL_LIMIT = 57;

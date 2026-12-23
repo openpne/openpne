@@ -98,6 +98,9 @@ const urlCutCases: [string, string, string[]][] = [
     ['dot then japanese in the path', 'https://example.com/a.例え', ['https://example.com/a']],
     ['hyphen then japanese in the query', 'https://example.com?a-例え', ['https://example.com?a-']],
     ['a mail address later in the sentence', 'https://example.comの窓口はinfo@example.jp', ['https://example.com']],
+    ['dot after a port', 'http://localhost:8080.次に', ['http://localhost:8080']],
+    ['dot, a sign and dots', 'https://example.com.★...', ['https://example.com']],
+    ['japanese host after a numeric password', 'https://user:80@日本.jp', []],
 ];
 
 for (const [name, text, expected] of urlCutCases) {

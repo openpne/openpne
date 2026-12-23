@@ -149,6 +149,9 @@ class BodyTextTest extends TestCase
             'dot then japanese in the path' => ['https://example.com/a.例え', ['https://example.com/a']],
             'hyphen then japanese in the query' => ['https://example.com?a-例え', ['https://example.com?a-']],
             'a mail address later in the sentence' => ['https://example.comの窓口はinfo@example.jp', ['https://example.com']],
+            'dot after a port' => ['http://localhost:8080.次に', ['http://localhost:8080']],
+            'dot, a sign and dots' => ['https://example.com.★...', ['https://example.com']],
+            'japanese host after a numeric password' => ['https://user:80@日本.jp', []],
         ];
     }
 
@@ -195,7 +198,7 @@ class BodyTextTest extends TestCase
 
     public function test_a_body_at_the_column_cap_matches_without_a_pcre_error(): void
     {
-        $bodies = ['https://'.str_repeat('a.', 32000), str_repeat('http://日', 7000), 'https://a'.str_repeat('.', 64000), 'https://'.str_repeat('a日', 20000), str_repeat('https://a.日', 4500)];
+        $bodies = ['https://'.str_repeat('a.', 32000), str_repeat('http://日', 7000), 'https://a'.str_repeat('.', 64000), 'https://'.str_repeat('a日', 20000), str_repeat('https://ab.日', 4500)];
 
         foreach ($bodies as $body) {
             BodyText::render($body);
