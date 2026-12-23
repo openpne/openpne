@@ -161,6 +161,12 @@ final class RegistrationModeSelection implements Phase
         };
     }
 
+    /** @return array{RegistrationMode, ?string} decide() over the live source */
+    public function expected(string $sourcePrefix, ?string $sourceDatabase): array
+    {
+        return self::decide(...$this->read($sourcePrefix, $sourceDatabase));
+    }
+
     private function completed(): bool
     {
         return UpgradeState::query()->where('step_key', self::KEY)->where('status', UpgradeState::STATUS_COMPLETED)->exists();

@@ -19,15 +19,10 @@ use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Support\Database\SearchCollation;
 use App\Support\Stream\StreamCursor;
-use App\Support\Stream\StreamWindow;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * One page of one kind, newest first, out of at most a window of its newest rows: a term nobody wrote
- * would otherwise read the whole table (docs/internals/search.md).
- */
+/** One page of one kind, out of the rows its own site-wide list would show the reader (docs/internals/search.md). */
 class SearchEntries
 {
     public const PER_PAGE = 20;
@@ -38,26 +33,14 @@ class SearchEntries
      */
     public function __invoke(Member $viewer, SearchKind $kind, array $terms, ?StreamCursor $before = null, ?int $window = null, int $perPage = self::PER_PAGE): SearchPage
     {
-        $column = self::timeColumn($kind);
-        $read = $this->axis($kind, $column, $before);
-        $edge = StreamWindow::edge($read, $window ?? $kind->window(), $column);
+        [$rows, $index] = $this->axis($kind);
 
-        $query = clone $read;
-        if ($edge !== null) {
-            StreamWindow::from($query, $edge, $column);
-        }
-        $this->readable($query, $kind, $viewer);
-        $this->match($query, $kind, $terms);
+        $page = SearchWindow::read($rows, $index, self::timeColumn($kind), $before, $window ?? $kind->window(), $perPage, function (Builder $query) use ($kind, $viewer, $terms): void {
+            $this->readable($query, $kind, $viewer);
+            $this->match($query, $kind, $terms);
+        });
 
-        $found = $query->limit($perPage + 1)->get();
-        $full = $found->count() > $perPage;
-        $found = $found->take($perPage);
-
-        return new SearchPage(
-            $this->rows($kind, $found->modelKeys()),
-            $full ? StreamCursor::of($found->last(), $column) : $edge,
-            $full ? null : $edge?->at,
-        );
+        return SearchWindow::hydrate($page, $this->rows($kind));
     }
 
     private static function timeColumn(SearchKind $kind): string
@@ -69,14 +52,13 @@ class SearchEntries
     }
 
     /**
-     * The kind's rows from the cursor back, keys and times alone. The index is named because MySQL and
-     * MariaDB each take another plan for one of the two reads, and then read the whole table.
+     * The kind's rows, and the index on its time.
      *
-     * @return Builder<covariant Model>
+     * @return array{Builder<covariant Model>, string}
      */
-    private function axis(SearchKind $kind, string $column, ?StreamCursor $before): Builder
+    private function axis(SearchKind $kind): array
     {
-        [$query, $index] = match ($kind) {
+        return match ($kind) {
             SearchKind::Diary => [
                 Diary::query()->when(DiarySearch::periodLowerBound(), fn (Builder $q, $lower) => $q->where('created_at', '>=', $lower)),
                 'diaries_created_at_id_index',
@@ -86,14 +68,6 @@ class SearchEntries
             SearchKind::Event => [GroupEvent::query(), 'group_events_bumped_at_id_index'],
             SearchKind::Group => [Group::query(), 'groups_created_at_id_index'],
         };
-
-        $query->forceIndex($index)->select(['id', $column])->orderByDesc($column)->orderByDesc('id');
-
-        // The shape docs/internals/ordering.md gives under "Keyset and offset".
-        return $before === null || ! is_int($before->id)
-            ? $query->whereNotNull($column)
-            : $query->where($column, '<=', $before->at)
-                ->where(fn (Builder $q) => $q->where($column, '<', $before->at)->orWhere('id', '<', $before->id));
     }
 
     /** @param  Builder<covariant Model>  $query */
@@ -125,25 +99,18 @@ class SearchEntries
     }
 
     /**
-     * What the rows are drawn with, read for the page's keys alone
-     * (docs/internals/ordering.md, "Counts after the cut").
+     * What the rows are drawn with.
      *
-     * @param  list<int>  $ids  newest first
-     * @return Collection<int, covariant Model>
+     * @return Builder<covariant Model>
      */
-    private function rows(SearchKind $kind, array $ids): Collection
+    private function rows(SearchKind $kind): Builder
     {
-        $query = match ($kind) {
+        return match ($kind) {
             SearchKind::Diary => Diary::query()->with(['member.avatar.file', 'images.file'])->withCount(['comments', 'pictures']),
             SearchKind::Timeline => TimelinePost::query()->with(['member.avatar.file', 'images.file', 'linkCard.image', 'mentions', 'tags'])->withCount('replies'),
             SearchKind::Topic => GroupTopic::query()->with('group.image')->withCount('comments'),
             SearchKind::Event => GroupEvent::query()->with('group.image')->withCount(['comments', 'participants']),
             SearchKind::Group => Group::query()->with(['category', 'image'])->withCount('members'),
         };
-        $position = array_flip($ids);
-
-        return $query->whereKey($ids)->get()
-            ->sortBy(fn (Model $row): int => $position[$row->getKey()])
-            ->values();
     }
 }

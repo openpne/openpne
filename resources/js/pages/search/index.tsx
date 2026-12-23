@@ -1,16 +1,11 @@
-import { Head, router, usePage } from '@inertiajs/react';
-import { useState, type FormEvent, type ReactNode } from 'react';
-import { LoadOlder } from '@/components/load-older';
+import { Head, usePage } from '@inertiajs/react';
+import type { ReactNode } from 'react';
+import { KeywordResults, KeywordSearchForm, type SearchEntries } from '@/components/keyword-search';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
-import { SearchSubmitButton } from '@/components/search-submit-button';
-import { StreamHead } from '@/components/stream-empty';
-import { Input } from '@/components/ui/input';
 import { List, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import type { SearchKind } from '@/lib/member-chrome';
 import { useReactions } from '@/lib/reactions/use-reactions';
-import { useSearchDraft } from '@/lib/search-draft';
-import { useDateFormat } from '@/lib/use-date-format';
 import type { PageProps } from '@/types';
 import { ActivityRow, type CommunityActivityEntry } from '../community/activity-row';
 import { CommunityRow } from '../community/community-row';
@@ -21,17 +16,11 @@ import { TimelineFeedList } from '../timeline/feed-list';
 import { timelineReactionEndpoints } from '../timeline/reactions';
 import type { TimelinePostEntry } from '../timeline/types';
 
-/** `searchedTo` is the site's day the last request read when it stopped short of a full page; null at a full page or the end. */
-interface Entries<Row> {
-    data: Row[];
-    searchedTo: string | null;
-}
-
 type Results =
-    | { kind: 'diary'; entries: Entries<DiarySummary> }
-    | { kind: 'timeline'; entries: Entries<TimelinePostEntry> }
-    | { kind: 'topic' | 'event'; entries: Entries<CommunityActivityEntry> }
-    | { kind: 'group'; entries: Entries<CommunitySummary> };
+    | { kind: 'diary'; entries: SearchEntries<DiarySummary> }
+    | { kind: 'timeline'; entries: SearchEntries<TimelinePostEntry> }
+    | { kind: 'topic' | 'event'; entries: SearchEntries<CommunityActivityEntry> }
+    | { kind: 'group'; entries: SearchEntries<CommunitySummary> };
 
 type SearchProps = PageProps &
     Results & {
@@ -47,90 +36,21 @@ type SearchProps = PageProps &
 export default function SearchIndex() {
     const t = useT();
     const { props } = usePage<SearchProps>();
-    const { kind, keyword, hasKeyword } = props;
+    const { kind, keyword, hasKeyword, entries, streamGeneration, headUrl } = props;
 
     return (
         <>
             <Head title={hasKeyword ? t('Search results for :keyword', { keyword }) : t('Search')} />
-            {/* Not keyed: a submit keeps the page's state, so the box keeps its focus and what is typed meanwhile. */}
-            <SearchForm kind={kind} keyword={keyword} />
-            {hasKeyword && <SearchResults />}
-        </>
-    );
-}
-
-function SearchForm({ kind, keyword }: { kind: SearchKind; keyword: string }) {
-    const t = useT();
-    const [input, setInput] = useState(keyword);
-    const [searching, setSearching] = useState(false);
-    useSearchDraft(input);
-
-    const submit = (e: FormEvent) => {
-        e.preventDefault();
-        router.get(`/search/${kind}`, input === '' ? {} : { keyword: input }, {
-            preserveState: true,
-            onStart: () => setSearching(true),
-            onFinish: () => setSearching(false),
-        });
-    };
-
-    return (
-        <form onSubmit={submit} role="search">
-            <div className="relative">
-                <label htmlFor="search_keyword" className="sr-only">
-                    {t('Keyword')}
-                </label>
-                <Input
-                    id="search_keyword"
-                    type="search"
-                    enterKeyHint="search"
-                    placeholder={kind === 'group' ? t('Search by %community% name') : t('Search by keyword')}
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    variant="search"
-                />
-                <SearchSubmitButton loading={searching} />
-            </div>
-        </form>
-    );
-}
-
-function SearchResults() {
-    const t = useT();
-    const date = useDateFormat();
-    const { props } = usePage<SearchProps>();
-    const { keyword, entries, streamGeneration, headUrl } = props;
-    const { searchedTo } = entries;
-    const found = entries.data.length > 0;
-
-    return (
-        <>
-            <StreamHead headUrl={headUrl} />
-            <LoadOlder
-                data="entries"
-                generation={streamGeneration}
-                end={t('No older results.')}
-                label={searchedTo === null ? undefined : t('Search older entries')}
-            >
-                {found ? (
+            <KeywordSearchForm
+                action={`/search/${kind}`}
+                keyword={keyword}
+                placeholder={kind === 'group' ? t('Search by %community% name') : t('Search by keyword')}
+            />
+            {hasKeyword && (
+                <KeywordResults keyword={keyword} entries={entries} generation={streamGeneration} headUrl={headUrl}>
                     <Rows />
-                ) : (
-                    searchedTo === null && (
-                        <Panel>
-                            <p className="text-sm text-muted-foreground">
-                                {headUrl ? t('No older results.') : t('Nothing matched ":keyword".', { keyword })}
-                            </p>
-                        </Panel>
-                    )
-                )}
-                {/* Always mounted, so a reader who presses for older entries and gets none hears how far the search has come. */}
-                <p role="status" className={searchedTo === null ? 'sr-only' : 'pt-4 text-center text-sm text-muted-foreground'}>
-                    {searchedTo !== null &&
-                        (found
-                            ? t('Searched back to :date.', { date: date.civilDate(searchedTo) })
-                            : t('Nothing found back to :date.', { date: date.civilDate(searchedTo) }))}
-                </p>
-            </LoadOlder>
+                </KeywordResults>
+            )}
         </>
     );
 }

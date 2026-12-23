@@ -175,7 +175,7 @@ test("the place bar is the desk answer to where the reader is: the group's face 
     expect(name.getAttribute('aria-expanded')).toBe('false');
     // The face the phone header cannot carry: there the brand mark is the bar's one image.
     expect(name.querySelector('img')?.getAttribute('src')).toBe('/img/cyclists.png');
-    expect(placeBar()?.querySelector('a')).toBeNull();
+    expect([...(placeBar()?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href'))).toEqual(['/groups/7/talk/search']);
 });
 
 test("a group's top stands no place bar: its hero names the group", () => {
@@ -275,4 +275,14 @@ test('the search tabs carry what stands in the box, submitted or not', () => {
 
     act(() => box.unmount());
     expect(href('%Communities%')).toBe('/search/group?keyword=tea');
+});
+
+test("a talk's search stands at the end of the bar beside the group's name, and not on the search itself", () => {
+    arrive('group/talk/index', { group: cyclists });
+    expect(placeBar()?.lastElementChild?.contains(screen.getByRole('link', { name: 'Search the talk' }))).toBe(true);
+    expect(screen.getByRole('link', { name: 'Search the talk' }).getAttribute('href')).toBe('/groups/7/talk/search');
+    cleanup();
+
+    arrive('group/talk/search', { group: cyclists });
+    expect(screen.queryByRole('link', { name: 'Search the talk' })).toBeNull();
 });

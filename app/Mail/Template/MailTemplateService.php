@@ -111,8 +111,7 @@ class MailTemplateService
     }
 
     /**
-     * A row's absence is what selects the default: a present row's body is honoured as-is, an empty body
-     * included, while a NULL subject selects the default subject.
+     * A NULL field selects its default, as a missing row does for both; an empty body is honoured as-is.
      * Per locale — a ja recipient never falls back to an en override, and an unedited locale uses its own
      * default, which the OpenPNE 3 import populates for both.
      */
@@ -129,7 +128,7 @@ class MailTemplateService
     }
 
     /**
-     * @return array{enabled: array<string, bool>, tx: array<string, array<string, array{subject: ?string, body: string}>>}
+     * @return array{enabled: array<string, bool>, tx: array<string, array<string, array{subject: ?string, body: ?string}>>}
      */
     private function map(): array
     {

@@ -8,7 +8,7 @@ import { BAR_CONTROL, NavDrawer } from '@/components/nav-drawer';
 import { Tip } from '@/components/ui/tooltip';
 import { backTarget, type BackTarget, backTracker } from '@/lib/back-nav';
 import { useT } from '@/lib/i18n';
-import { type Chrome, headerOf } from '@/lib/member-chrome';
+import { type Chrome, type ChromeAction, headerOf } from '@/lib/member-chrome';
 import { useScrolled } from '@/lib/use-scrolled';
 import { pressPrefetch } from '@/lib/press-prefetch';
 import { confirmLeave } from '@/lib/unsaved-guard';
@@ -133,6 +133,18 @@ function GuestEntryGhost() {
     );
 }
 
+function FindLink({ find }: { find: ChromeAction }) {
+    const t = useT();
+
+    return (
+        <Tip label={t(find.label.key, find.label.replacements)}>
+            <Link href={find.href} className={BAR_CONTROL}>
+                <find.icon className="size-6" aria-hidden />
+            </Link>
+        </Tip>
+    );
+}
+
 function MarkHome() {
     const t = useT();
 
@@ -152,17 +164,21 @@ function HeaderBar({ chrome, hidden }: { chrome: Chrome; hidden?: boolean }) {
     const guest = props.auth.user === null;
     const header = headerOf(chrome, { component: String(component), home: props.modernHome, guest });
     const end = guest ? <GuestEntry /> : <NavDrawer />;
+    const find = guest ? undefined : chrome.find;
 
     return (
         <TopBar hidden={hidden} seam={false} line={props.snsLogo.color}>
-            {/* Each outer column is as wide as the wider of the two ends — the menu's 44px, or a guest's way in ghosted under the mark — so even a name that fills the row stays at the middle of the screen. */}
+            {/* Each outer column is as wide as the wider of the two ends — the menu's 44px, or a guest's way in ghosted under the mark — so even a name that fills the row stays at the middle of the screen. A search beside the menu is not matched across: a long name gives up the middle rather than its letters. */}
             <div className="grid min-w-0 flex-1 grid-cols-[minmax(min-content,1fr)_minmax(0,auto)_minmax(min-content,1fr)] items-center gap-2">
                 <div className="grid min-w-11 items-center justify-items-start *:[grid-area:1/1]">
                     <MarkHome />
                     {guest && <GuestEntryGhost />}
                 </div>
                 {header.type === 'none' ? <span /> : <HeaderName header={header} variant="phone" />}
-                <div className="flex min-w-11 justify-end">{end}</div>
+                <div className="flex min-w-11 justify-end">
+                    {find && <FindLink find={find} />}
+                    {end}
+                </div>
             </div>
         </TopBar>
     );

@@ -183,7 +183,7 @@ class MailTemplateSettings extends Page implements HasTable
                     ? $row->subject
                     : (string) $template->defaultSubject($locale);
             }
-            $data["{$locale}__body"] = $row !== null ? $row->body : $template->defaultBody($locale);
+            $data["{$locale}__body"] = $row?->body ?? $template->defaultBody($locale);
         }
 
         return $data;
@@ -281,14 +281,13 @@ class MailTemplateSettings extends Page implements HasTable
 
         $overrides = [];
         foreach (SetLocale::SUPPORTED_LOCALES as $locale) {
-            $body = $this->normalize((string) ($data["{$locale}__body"] ?? ''));
-            // A blank or default subject is stored as NULL so the row keeps tracking the registry subject.
+            // A default body, and a blank or default subject, are stored as NULL so the row keeps tracking the registry wording.
+            $typedBody = $this->normalize((string) ($data["{$locale}__body"] ?? ''));
+            $body = $typedBody !== $template->defaultBody($locale) ? $typedBody : null;
             $typed = $template->isSendable() ? trim((string) ($data["{$locale}__subject"] ?? '')) : '';
             $subject = $typed !== '' && $typed !== (string) $template->defaultSubject($locale) ? $typed : null;
 
-            $isDefault = $body === $template->defaultBody($locale) && $subject === null;
-
-            if (! $isDefault) {
+            if ($body !== null || $subject !== null) {
                 $overrides[$locale] = ['subject' => $subject, 'body' => $body];
             }
         }
