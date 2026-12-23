@@ -3,6 +3,7 @@
 namespace App\Upgrade\Steps;
 
 use App\Upgrade\Column;
+use App\Upgrade\RowMatch;
 use App\Upgrade\UpgradeStep;
 
 /**
@@ -23,6 +24,11 @@ class FriendshipUpgrade extends UpgradeStep
             'friend_id' => Column::source('member_id_to'),
             'created_at' => Column::source('created_at'),
         ];
+    }
+
+    public function rowMatch(): RowMatch
+    {
+        return new RowMatch(ids: ['member_id', 'friend_id']);
     }
 
     public function filter(): ?string

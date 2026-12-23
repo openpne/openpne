@@ -216,6 +216,7 @@ data the upgrade does not recognise, not carried.
 | `W-ACTIVITY-TEMPLATE-RENDERED` / `W-ACTIVITY-TEMPLATE-DROPPED` / `W-ACTIVITY-TEMPLATE-UNKNOWN` | Template activities (`diary` / `community_topic` / `community_event`), with where they land. The lines OpenPNE 3 wrote when a diary, topic or event was created. They are rewritten into the OpenPNE 4 wording, in the site's locale, with a link to the record; one in a thread that is not migrated goes with it; a template OpenPNE 4 does not know keeps its stored text. |
 | `W-ACTIVITY-TEMPLATE-KEPT-UNKNOWN` / `W-ACTIVITY-TEMPLATE-KEPT-BAD-PARAMS` / `W-ACTIVITY-TEMPLATE-KEPT-NO-LINK` / `W-ACTIVITY-TEMPLATE-KEPT-UNFIT` | After the copy, template rows whose line could not be rendered keep their stored text, counted by reason: a template OpenPNE 4 does not know, parameters that are not what OpenPNE 3 wrote, a link that names no OpenPNE 4 page, or a link alone longer than the body allows. |
 | `W-ADMIN-REQUEST-EARLIER-ADMIN` | Communities whose pending admin hand-over row is older than every `admin` row, which suggests an admin who has since left made it (the line gives some community ids). OpenPNE 3 does not record who made a request, so this goes by row order, which does not hold for a request pending since before OpenPNE 3.3.1. It is not carried, so accepting it cannot demote the admin who took over; the current admin can make the request again. See [Admin hand-over](#what-the-upgrade-changed). |
+| `W-FRIEND-ONE-WAY` | Friendships OpenPNE 3 holds from one side only (the line gives some pairs of member ids), left by a request cut short while it saved the two sides. They are carried as they are, but neither member can end such a friendship in OpenPNE 4 and `openpne:verify-upgrade` fails on them. Remove the two as friends in OpenPNE 3, or make `is_friend` 1 on both of their `member_relationship` rows. |
 | `W-UPLOAD-OWNERLESS` | Upload-plugin files whose member or community the upgrade does not carry. They arrive with no owner, so their `/f/show` links answer 404; delete them in the source, or afterwards with `php artisan openpne:prune-ownerless-files` (`--dry-run` first) or in the admin file list. |
 | `W-TIMELINE-OFF-WITH-POSTS` | `opTimelinePlugin` is disabled and the site placed neither an activity box nor a link to an activity page, so the timeline comes up switched off, with this many posts behind it. Nothing is lost: if members still read or wrote activities, switch it on under *Settings → Feature settings*. |
 | `W-TIMELINE-PLUGIN-GADGET` | Timeline gadgets of a disabled `opTimelinePlugin`, on a site whose timeline stays on for OpenPNE 3's own activity. OpenPNE 3 did not show them, so they are not copied; place one again on the gadget settings page if you want it. |
@@ -343,8 +344,10 @@ template activity holds the line the upgrade renders for it; that every group me
 its group's migrated talk (a message read since counts, the untouched default does not); that the
 audience of each diary, timeline post, profile item and its field, member's own profile page choice,
 diary default and age, group's topics and file holds as many rows as the upgrade's rule gives the
-source (the site-wide settings over these are not compared); and that no OpenPNE 3 password hash
-is left behind. The template lines are compared against a fresh render, so leave the site's terms as they were until verification
+source; that each friendship, friend request, block, member's audience and notification choice, and
+copied site setting (feature switches and registration mode included) holds what the upgrade gives
+the OpenPNE 3 row, compared one by one; that every friendship is there from both sides; and that no
+OpenPNE 3 password hash is left behind. The template lines are compared against a fresh render, so leave the site's terms as they were until verification
 passes (the language and address it was upgraded under are remembered); a term renamed later makes
 this check report the lines it touched.
 
@@ -354,6 +357,11 @@ OpenPNE 4 stored; for a diary, post or profile item 0 is anyone, 1 members, 2 fr
 alone; for a group's topics 1 is every signed-in member, 2 the group's members). A value outside the
 expected ones either stopped its step or landed where the rule's fallback put it, which nobody chose:
 set those rows to the audience you mean in OpenPNE 3, then upgrade again with `--force-restart`.
+
+**A `rows:` or `registration_mode` line also fails on a change made since the upgrade ran**, in
+OpenPNE 4 or in the source, and names the rows or the settings. If you made that change yourself in
+OpenPNE 4, the line needs nothing more. The terms of service and privacy policy are not compared, since
+the run rewrites them as Markdown and asks you to review them.
 
 **Row counts agree trivially when both sides are empty.** A step that migrated nothing — because a
 source table was not what you assumed, or because it matched no rows — reports the same pass as one

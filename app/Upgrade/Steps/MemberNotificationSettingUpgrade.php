@@ -5,6 +5,7 @@ namespace App\Upgrade\Steps;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Upgrade\Column;
+use App\Upgrade\RowMatch;
 use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
@@ -36,6 +37,11 @@ class MemberNotificationSettingUpgrade extends UpgradeStep
             'created_at' => Column::source('created_at'),
             'updated_at' => Column::source('updated_at'),
         ];
+    }
+
+    public function rowMatch(): RowMatch
+    {
+        return new RowMatch(ids: ['member_id'], names: ['kind', 'channel'], values: ['is_enabled']);
     }
 
     public function filter(): ?string

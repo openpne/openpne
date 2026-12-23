@@ -20,6 +20,7 @@ use App\Upgrade\SourceSchema;
 use App\Upgrade\StepRegistry;
 use App\Upgrade\Steps\DirectMessageMailSettingUpgrade;
 use App\Upgrade\Steps\FileUpgrade;
+use App\Upgrade\Steps\FriendshipUpgrade;
 use App\Upgrade\Steps\GadgetConfigUpgrade;
 use App\Upgrade\Steps\GadgetUpgrade;
 use App\Upgrade\Steps\GroupUpgrade;
@@ -199,6 +200,9 @@ final class UpgradeRunner
         $adminRequestReport = ! $source->hasErrors() && $this->hasStep(GroupUpgrade::class)
             ? (new AdminRequestPreflight)->inspect($options->sourcePrefix, $options->sourceDatabase)
             : new PreflightReport([], []);
+        $friendReport = ! $source->hasErrors() && $this->hasStep(FriendshipUpgrade::class)
+            ? (new FriendPairPreflight)->inspect($options->sourcePrefix, $options->sourceDatabase)
+            : new PreflightReport([], []);
         $timelineReport = ! $source->hasErrors() && $this->hasStep(PluginFeatureUpgrade::class) && $this->hasStep(GadgetUpgrade::class) && $this->hasStep(TimelinePostUpgrade::class)
             ? (new TimelinePluginPreflight)->inspect($options->sourcePrefix, $options->sourceDatabase)
             : new PreflightReport([], []);
@@ -219,7 +223,7 @@ final class UpgradeRunner
 
         // Before the abort, not after: these are already known, and an operator preparing a cutover
         // should see everything the source needs fixed in one run rather than one abort at a time.
-        foreach (array_merge($mailReport->warnings, $activityReport->warnings, $niceReport->warnings, $uploadReport->warnings, $adminRequestReport->warnings, $timelineReport->warnings, $phoneAreaReport->warnings, $loginReport->warnings) as $warning) {
+        foreach (array_merge($mailReport->warnings, $activityReport->warnings, $niceReport->warnings, $uploadReport->warnings, $adminRequestReport->warnings, $friendReport->warnings, $timelineReport->warnings, $phoneAreaReport->warnings, $loginReport->warnings) as $warning) {
             $report->warning($warning);
         }
 

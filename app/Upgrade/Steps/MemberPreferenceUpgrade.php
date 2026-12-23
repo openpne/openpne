@@ -6,6 +6,7 @@ use App\Support\PreferenceKey;
 use App\Support\Visibility;
 use App\Upgrade\Audience;
 use App\Upgrade\Column;
+use App\Upgrade\RowMatch;
 use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
@@ -36,6 +37,11 @@ class MemberPreferenceUpgrade extends UpgradeStep
     public function audiences(): array
     {
         return [new Audience('value', ['value' => ['`member_config`.`value`', Audience::publicFlagScale()]], partitionBy: ['key'])];
+    }
+
+    public function rowMatch(): RowMatch
+    {
+        return new RowMatch(ids: ['member_id'], names: ['key'], values: ['value']);
     }
 
     public function filter(): ?string

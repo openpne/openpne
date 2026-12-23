@@ -4,6 +4,7 @@ namespace App\Upgrade\Steps;
 
 use App\Support\SnsSettingKey;
 use App\Upgrade\Column;
+use App\Upgrade\RowMatch;
 use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,16 @@ class SnsSettingUpgrade extends UpgradeStep
             'key' => Column::expr($this->keyCase(), uses: ['name']),
             'value' => Column::expr(sprintf("COALESCE(%s, '')", $this->valueCase() ?? '`value`'), uses: ['name', 'value']),
         ];
+    }
+
+    /** The policies are left out: SitePolicyMarkdownTransform rewrites them, and the run asks the operator to review and edit the result. */
+    public function rowMatch(): RowMatch
+    {
+        return new RowMatch(names: ['key'], values: ['value'], where: sprintf(
+            "`key` NOT IN ('%s', '%s')",
+            SnsSettingKey::UserAgreement->value,
+            SnsSettingKey::PrivacyPolicy->value,
+        ));
     }
 
     public function filter(): ?string

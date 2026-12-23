@@ -4,6 +4,7 @@ namespace App\Upgrade\Steps;
 
 use App\Support\SnsSettingKey;
 use App\Upgrade\Column;
+use App\Upgrade\RowMatch;
 use App\Upgrade\UpgradeStep;
 
 /**
@@ -21,6 +22,11 @@ abstract class FeatureFlagUpgrade extends UpgradeStep
             'key' => $this->keyColumn(),
             'value' => Column::expr("'0'"),
         ];
+    }
+
+    public function rowMatch(): RowMatch
+    {
+        return new RowMatch(names: ['key'], values: ['value']);
     }
 
     /**
