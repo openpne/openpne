@@ -9,6 +9,7 @@ use App\Features\Friend\Actions\SendFriendRequest;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 class DeleteOneSidedFriendshipsTest extends TestCase
@@ -22,8 +23,13 @@ class DeleteOneSidedFriendshipsTest extends TestCase
             DB::table('friendships')->insert(['member_id' => $member->id, 'friend_id' => $friend->id, 'created_at' => now()]);
         }
 
+        Log::spy();
         (require database_path('migrations/2026_12_24_000003_delete_one_sided_friendships.php'))->up();
 
+        Log::shouldHaveReceived('warning')->once()->with('Deleting friendships held from one side only.', [
+            'total' => 1,
+            'pairs' => ["{$a->id}->{$c->id}"],
+        ]);
         $this->assertDatabaseCount('friendships', 2);
         $this->assertTrue($a->isFriendsWith($b) && $b->isFriendsWith($a));
 
