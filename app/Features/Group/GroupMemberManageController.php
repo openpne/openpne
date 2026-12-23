@@ -144,9 +144,9 @@ class GroupMemberManageController extends Controller
             fn (Group $c, Member $t) => ($role = $this->targetRole($c, $t)) !== null
                 && $role !== GroupRole::Admin
                 && (int) $c->pending_admin_member_id !== (int) $t->getKey(),
-            title: __("Take over this %community%'s administrator to this member"),
+            title: __('Admin transfer request'),
             messageKey: "Ask :name to take over this %community%'s administration?",
-            submitLabel: __("Take over this %community%'s administrator to this member"),
+            submitLabel: __('Send'),
             actionRoute: 'group.members.transfer',
             boxKind: 'form',
             boxId: 'communityAdminRequest',
