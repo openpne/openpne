@@ -780,6 +780,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         // Not ->block(): a second check would wait, then load the session the first one's id rotation deleted (docs/internals/security.md, "Grants").
         Route::post('/member/reauth/{purpose}', 'store')->whereIn('purpose', $granted)
             ->middleware(['throttle:member-reauth', RequireReauthLogin::class, NoStore::class, NoReferrer::class])->name('member.reauth.store');
+        Route::post('/member/reauth/passkey-add/recent-login', 'storeRecentLogin')
+            ->middleware(['throttle:reauth-passkey', RequireReauthLogin::class, NoStore::class, NoReferrer::class])->block()->name('member.reauth.recent_login');
     });
 
     Route::prefix('member')->controller(MemberAvatarController::class)->group(function () {

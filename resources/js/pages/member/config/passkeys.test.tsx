@@ -7,6 +7,7 @@ import { renderWithProviders } from '@/lib/test-render';
 const env = vi.hoisted(() => ({
     dialog: null as Record<string, unknown> | null,
     register: vi.fn(),
+    startAfterLogin: vi.fn(),
     reload: vi.fn(),
 }));
 
@@ -24,6 +25,7 @@ vi.mock('@laravel/passkeys', async (original) => ({
 vi.mock('@/lib/passkeys', async (original) => ({
     ...(await original<typeof import('@/lib/passkeys')>()),
     registerPasskey: (...args: unknown[]) => env.register(...args),
+    startAfterLogin: () => env.startAfterLogin(),
 }));
 vi.mock('@/components/reauth-dialog', () => ({
     ReauthDialog: (props: Record<string, unknown>) => {
@@ -46,13 +48,14 @@ afterEach(() => {
     cleanup();
     env.dialog = null;
     env.register.mockReset();
+    env.startAfterLogin.mockReset();
     env.reload.mockReset();
     vi.unstubAllGlobals();
 });
 
-function render(activation: boolean | undefined) {
+function render(activation: boolean | undefined, recentLogin = false) {
     vi.stubGlobal('navigator', { ...navigator, userActivation: activation === undefined ? undefined : { isActive: activation, hasBeenActive: true } });
-    renderWithProviders(<ConfigPasskeys passkeys={[]} deviceBoundOnly={false} remakeRecoveryCodes={false} reauth={REAUTH} />);
+    renderWithProviders(<ConfigPasskeys passkeys={[]} deviceBoundOnly={false} remakeRecoveryCodes={false} recentLogin={recentLogin} reauth={REAUTH} />);
 }
 
 async function confirm(expiresIn = 120_000) {
@@ -113,4 +116,42 @@ test('a registration left past its two minutes opens the check again instead of 
     expect(env.register).not.toHaveBeenCalled();
     expect(env.dialog?.open).toBe(true);
     expect(env.dialog?.notice).toBe('Some time has passed, so please confirm it is you again.');
+});
+
+async function pressAdd() {
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Add a passkey' }));
+    });
+}
+
+test('right after signing in, the first passkey is created without opening the check', async () => {
+    env.startAfterLogin.mockResolvedValue({ status: 201, body: { grant: 'g2', expiresIn: 120, options: OPTIONS } });
+    render(true, true);
+
+    await pressAdd();
+
+    expect(env.register).toHaveBeenCalledWith(OPTIONS, 'g2');
+    expect(env.dialog?.open).toBe(false);
+});
+
+test.each([
+    ['the server asks for the check after all', () => Promise.resolve({ status: 409, body: { reason: 'stale' } })],
+    ['the request fails', () => Promise.reject(new TypeError('Failed to fetch'))],
+])('the check opens when %s', async (_, answer) => {
+    env.startAfterLogin.mockImplementation(answer);
+    render(true, true);
+
+    await pressAdd();
+
+    expect(env.register).not.toHaveBeenCalled();
+    expect(env.dialog?.open).toBe(true);
+});
+
+test('otherwise the check opens without asking the server first', async () => {
+    render(true);
+
+    await pressAdd();
+
+    expect(env.startAfterLogin).not.toHaveBeenCalled();
+    expect(env.dialog?.open).toBe(true);
 });

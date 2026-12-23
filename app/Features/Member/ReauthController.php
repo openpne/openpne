@@ -3,6 +3,7 @@
 namespace App\Features\Member;
 
 use App\Auth\Reauth\IssueReauthGrant;
+use App\Auth\Reauth\PasskeyRegistrationBinding;
 use App\Auth\Reauth\ReauthCodeBudget;
 use App\Auth\Reauth\ReauthLogin;
 use App\Auth\Reauth\ReauthMethods;
@@ -109,6 +110,24 @@ class ReauthController extends Controller
         }
 
         return redirect()->to($purpose->classicReturnUrl($request->subject()));
+    }
+
+    /** Adding a first passkey right after signing in (docs/internals/security.md, "Member passkeys"); a sign-in that does not count leads to the check. */
+    public function storeRecentLogin(Request $request, IssueReauthGrant $issue, PasskeyRegistrationBinding $binding): Response
+    {
+        $purpose = ReauthPurpose::PasskeyAdd;
+
+        try {
+            $grant = $issue->withRecentLogin($request->session(), $this->viewer(), $binding);
+        } catch (AuthenticationException) {
+            return ReauthLogin::relogin($request);
+        } catch (ReauthStale) {
+            return $request->expectsJson() ? self::stale() : redirect()->route('member.reauth.show', ['purpose' => $purpose->value]);
+        }
+
+        return $request->expectsJson()
+            ? response()->json(['grant' => $grant->id, 'expiresIn' => $grant->expires_at - now()->getTimestamp()] + $binding->payload(), 201)
+            : redirect()->to($purpose->classicReturnUrl());
     }
 
     /** The page drew a state that has since changed, which it reloads to show. */

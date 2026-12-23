@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Member;
 
+use App\Auth\Reauth\FirstPasskeyAfterLogin;
 use App\Auth\Reauth\ReauthProof;
 use App\Features\Member\Actions\DeleteMemberPasskey;
 use App\Features\Member\Actions\RegisterMemberPasskey;
@@ -644,6 +645,8 @@ class MemberPasskeyManagementTest extends TestCase
 
         $this->logInMember($member)->get('/member/config?category=passkey')
             ->assertDontSee('data-passkey-continue', false);
+        // Past the minutes in which signing in stands for the check (FirstPasskeyAfterLoginTest).
+        $this->travel(FirstPasskeyAfterLogin::SECONDS + 1)->seconds();
 
         $this->post('/member/reauth/passkey-add', ['method' => 'password', 'current_password' => 'password'])
             ->assertRedirect('/member/config?category=passkey');

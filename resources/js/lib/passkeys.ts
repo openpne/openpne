@@ -80,6 +80,21 @@ function ceremonyError(error: unknown): Error {
 }
 
 /**
+ * The registration for a first passkey right after signing in, which stands for the identity check; any status but 201
+ * leaves the member to pass that check.
+ */
+export async function startAfterLogin(): Promise<{ status: number; body: Record<string, unknown> }> {
+    const response = await fetch('/member/reauth/passkey-add/recent-login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json', ...xsrfHeader() },
+    });
+    const body: unknown = await response.json().catch(() => ({}));
+
+    return { status: response.status, body: typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {} };
+}
+
+/**
  * Creates the passkey the identity check's answer asked for and sends it with that check's grant; the
  * package's `register()` would fetch options of its own (docs/internals/security.md, "Member passkeys").
  */

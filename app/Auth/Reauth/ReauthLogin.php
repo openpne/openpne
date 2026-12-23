@@ -33,6 +33,15 @@ final class ReauthLogin
         return ReauthGrants::digest('login', $identifier);
     }
 
+    /** Counted from the sign-in itself, which no later request or id regeneration moves; false for a login made before logins carried an identifier. */
+    public static function signedInWithin(Session $session, int $seconds): bool
+    {
+        $signedInAt = $session->get(self::guard()->signedInAtKey());
+        $age = is_int($signedInAt) ? now()->getTimestamp() - $signedInAt : null;
+
+        return self::identifier($session) !== null && $age !== null && $age >= 0 && $age <= $seconds;
+    }
+
     /** The digest the session's login is ended under; null as for `identifier()`. */
     public static function key(Session $session): ?string
     {

@@ -167,6 +167,18 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
   check made (`PasskeyRegistrationBinding`), so the store spends it with a credential answering that
   challenge, and options no check made register nothing. The grant lasts two minutes; a browser
   prompt dismissed before anything was sent leaves it for another try.
+- **A first passkey needs no check within five minutes of signing in**
+  (`App\Auth\Reauth\FirstPasskeyAfterLogin`): the sign-in itself, whichever way it was made, stands for the
+  check, and issues the same grant. The time counts from the stamp `SessionGuard::login()` writes, so a
+  request, a new session id or a restored session never starts it again. A member who has a passkey, an
+  administrator (whose passkey would open the panel) and a member with no address to tell are asked as
+  always, and so is every other purpose. It is decided under the member row lock, and the passkey ids in a
+  grant's factors refuse the second of two registrations begun at once.
+  Someone who knows only the password gains nothing, as the check would have taken that password.
+  Accepted: whoever gets hold of the session itself in those minutes can add a passkey of their own, which
+  then passes the member's other checks and asks for itself at the next password sign-in; before, that took the
+  password as well, and the authenticator code where there is one. The mail about the registration tells the member, and an administrator can
+  remove it.
 - **Nothing asks the member to name one.** `RegisterMemberPasskey` names the row after where the
   passkey is kept, read from the credential's AAGUID, and drops a name the client posted; when the
   AAGUID is withheld or unknown the name stays empty and the screen calls that one "passkey".

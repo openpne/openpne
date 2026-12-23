@@ -364,7 +364,11 @@
                         </ul>
                     </div>
                 @else
-                    <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'passkey-add']) }}">
+                    {{-- A sign-in just made stands for the check of a first passkey. --}}
+                    <form method="{{ $passkeys['recentLogin'] ? 'POST' : 'GET' }}" action="{{ $passkeys['recentLogin'] ? route('member.reauth.recent_login') : route('member.reauth.show', ['purpose' => 'passkey-add']) }}">
+                        @if ($passkeys['recentLogin'])
+                            @csrf
+                        @endif
                         <div class="operation">
                             <ul class="moreInfo button">
                                 <li><input type="submit" class="input_submit" value="{{ __('Add a passkey') }}"></li>

@@ -62,6 +62,25 @@ class IssueReauthGrant
         return $grant;
     }
 
+    /**
+     * For adding a first passkey only: the sign-in the session has just made stands for the check.
+     *
+     * @throws AuthenticationException when the login no longer holds
+     * @throws ReauthStale when it does not count, or no longer does
+     */
+    public function withRecentLogin(Session $session, Member $viewer, PasskeyRegistrationBinding $binding): ReauthGrant
+    {
+        $grant = $this->issue($session, $viewer, ReauthPurpose::PasskeyAdd, null, function (Member $locked) use ($session): void {
+            if (! FirstPasskeyAfterLogin::counts($session, $locked)) {
+                throw new ReauthStale;
+            }
+        }, $binding);
+        ReauthGrants::remember($session, $grant);
+        $binding->committed($session);
+
+        return $grant;
+    }
+
     /** @param  Closure(Member): mixed  $verify */
     private function issue(Session $session, Member $viewer, ReauthPurpose $purpose, ?string $subject, Closure $verify, ?GrantBinding $binding): ReauthGrant
     {

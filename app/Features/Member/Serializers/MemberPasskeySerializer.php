@@ -2,6 +2,7 @@
 
 namespace App\Features\Member\Serializers;
 
+use App\Auth\Reauth\FirstPasskeyAfterLogin;
 use App\Auth\Reauth\PasskeyRegistrationBinding;
 use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthMethods;
@@ -30,6 +31,7 @@ class MemberPasskeySerializer
             ])->all(),
             'deviceBoundOnly' => $passkeys->isNotEmpty() && $passkeys->every(fn (Passkey $passkey): bool => ! self::canSync($passkey)),
             'remakeRecoveryCodes' => RecoveryCodesPage::notice($session) === 'remake',
+            'recentLogin' => FirstPasskeyAfterLogin::counts($session, $member),
             'reauth' => ReauthMethods::of($member),
         ];
     }

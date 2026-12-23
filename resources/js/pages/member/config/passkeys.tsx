@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { FormActions, FormSection } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { useT } from '@/lib/i18n';
-import { passkeyErrorKey, registerPasskey } from '@/lib/passkeys';
+import { passkeyErrorKey, registerPasskey, startAfterLogin } from '@/lib/passkeys';
 import type { ReauthState } from '@/lib/reauth-methods';
 import { useDateFormat } from '@/lib/use-date-format';
 
@@ -29,6 +29,8 @@ interface Props {
     deviceBoundOnly: boolean;
     /** Right after the member removed a passkey while another factor and some recovery codes remain. */
     remakeRecoveryCodes: boolean;
+    /** The sign-in is recent enough to stand for the identity check of a first passkey; the server decides again. */
+    recentLogin: boolean;
     reauth: ReauthState;
 }
 
@@ -58,7 +60,7 @@ interface Ready {
 }
 
 /** The identity check's answer carries the registration it made, which lasts two minutes. */
-function Register({ reauth }: { reauth: ReauthState }) {
+function Register({ recentLogin, reauth }: { recentLogin: boolean; reauth: ReauthState }) {
     const t = useT();
     const supported = useMemo(() => Passkeys.isSupported(), []);
     const [dialog, setDialog] = useState<{ open: boolean; notice: string | null }>({ open: false, notice: null });
@@ -107,6 +109,38 @@ function Register({ reauth }: { reauth: ReauthState }) {
         setBusy(false);
     };
 
+    const proceed = (grant: ReauthGrant, reply: Record<string, unknown>) => {
+        const next = { grant, options: reply.options as PublicKeyCredentialCreationOptionsJSON };
+        setDialog({ open: false, notice: null });
+        // A browser that still counts the press that led here may create it now; otherwise it takes one more press.
+        if (navigator.userActivation?.isActive === true) {
+            void create(next);
+        } else {
+            setReady(next);
+        }
+    };
+
+    const start = async () => {
+        setFailure(null);
+        if (recentLogin) {
+            setBusy(true);
+            const answer = await startAfterLogin().catch(() => null);
+            setBusy(false);
+            if (answer?.status === 401) {
+                window.location.assign('/login');
+
+                return;
+            }
+            if (answer?.status === 201) {
+                const { grant, expiresIn } = answer.body as { grant: string; expiresIn: number };
+                proceed({ id: grant, expiresAt: Date.now() + expiresIn * 1000 }, answer.body);
+
+                return;
+            }
+        }
+        setDialog({ open: true, notice: null });
+    };
+
     if (!supported) {
         return <p className="text-sm text-muted-foreground">{t('This browser does not support passkeys.')}</p>;
     }
@@ -118,10 +152,7 @@ function Register({ reauth }: { reauth: ReauthState }) {
                     <Button
                         type="button"
                         loading={busy}
-                        onClick={() => {
-                            setFailure(null);
-                            setDialog({ open: true, notice: null });
-                        }}
+                        onClick={() => void start()}
                     >
                         <KeyRound className="size-4" aria-hidden />
                         {t('Add a passkey')}
@@ -152,16 +183,7 @@ function Register({ reauth }: { reauth: ReauthState }) {
                 state={reauth}
                 codeHelp={t('A passkey signs you in without this code, so adding one needs it once.')}
                 focusAfter={continueButton}
-                onConfirmed={(grant, reply) => {
-                    const next = { grant, options: reply.options as PublicKeyCredentialCreationOptionsJSON };
-                    setDialog({ open: false, notice: null });
-                    // A browser that still counts the press that confirmed may create it now; otherwise it takes one more press.
-                    if (navigator.userActivation?.isActive === true) {
-                        void create(next);
-                    } else {
-                        setReady(next);
-                    }
-                }}
+                onConfirmed={proceed}
             />
         </div>
     );
@@ -210,7 +232,7 @@ function PasskeyCard({ passkey, last, reauth }: { passkey: PasskeyRow; last: boo
     );
 }
 
-export default function ConfigPasskeys({ passkeys, deviceBoundOnly, remakeRecoveryCodes, reauth }: Props) {
+export default function ConfigPasskeys({ passkeys, deviceBoundOnly, remakeRecoveryCodes, recentLogin, reauth }: Props) {
     const t = useT();
 
     return (
@@ -247,7 +269,7 @@ export default function ConfigPasskeys({ passkeys, deviceBoundOnly, remakeRecove
 
                 <div className="border-t border-border pt-5">
                     <FormSection title={t('Add a passkey')} headingLevel="h2">
-                        <Register reauth={reauth} />
+                        <Register recentLogin={recentLogin} reauth={reauth} />
                     </FormSection>
                 </div>
             </div>
