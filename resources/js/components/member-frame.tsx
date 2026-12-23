@@ -42,6 +42,12 @@ export function MemberFrame({ chrome, children }: { chrome: Chrome; children: Re
             {label(action.label)}
         </ActionLink>
     );
+    const findLink = chrome.find && props.auth.user && (
+        <ActionLink href={chrome.find.href} variant="ghost" tone="muted" size="sm" className="min-h-8">
+            <chrome.find.icon className="size-4" aria-hidden />
+            {label(chrome.find.label)}
+        </ActionLink>
+    );
     const heading = chrome.mode !== 'embedded' && chrome.title && (
         <PageHeading title={label(chrome.title)} className={hub ? 'sr-only' : undefined} action={hub ? undefined : actionLink} />
     );
@@ -73,7 +79,7 @@ export function MemberFrame({ chrome, children }: { chrome: Chrome; children: Re
         >
             {/* A hub's unseen h1 comes first, so its name is read before the action in the bar. */}
             {hub && heading}
-            <PlaceBar header={header} action={hub ? actionLink : undefined} />
+            <PlaceBar header={header} action={hub ? actionLink : findLink} />
             {!hub && heading}
             {chrome.mode !== 'embedded' && tabs && tabs.length > 0 && (
                 <PageTabs

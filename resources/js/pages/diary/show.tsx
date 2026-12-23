@@ -70,7 +70,7 @@ export default function DiaryShow() {
     };
 
     const deleteDiary = async () => {
-        if (await confirm({ title: t('Delete this %diary%?'), description: diary.title, confirmLabel: t('Delete'), danger: true })) {
+        if (await confirm({ title: t('Delete this %diary%?'), description: diary.label, confirmLabel: t('Delete'), danger: true })) {
             router.post(`/diary/delete/${diary.id}`);
         }
     };
@@ -83,8 +83,8 @@ export default function DiaryShow() {
 
     return (
         <>
-            <Head title={diary.title} />
-            <Heading variant="page">{diary.title}</Heading>
+            <Head title={diary.label} />
+            {diary.title === '' ? <h1 className="sr-only">{diary.label}</h1> : <Heading variant="page">{diary.title}</Heading>}
 
             <Panel bodyClassName="space-y-4">
                 {/* A guest's way to the author is the author's entries, open to them whenever this one is (docs/internals/modern-frame.md, "Signed-out visitors"). */}
@@ -110,7 +110,7 @@ export default function DiaryShow() {
                             <ChevronLeft className="size-4 shrink-0 text-link" aria-hidden />
                             <span className="min-w-0">
                                 <span className="block text-xs text-muted-foreground">{t('Older %Diary%')}</span>
-                                <span className="block truncate text-sm text-link group-hover:underline">{older.title}</span>
+                                <span className="block truncate text-sm text-link group-hover:underline">{older.label}</span>
                             </span>
                         </Link>
                     ) : (
@@ -120,7 +120,7 @@ export default function DiaryShow() {
                         <Link href={`/diary/${newer.id}`} className="group flex min-h-11 min-w-0 flex-1 items-center justify-end gap-1.5 text-right">
                             <span className="min-w-0">
                                 <span className="block text-xs text-muted-foreground">{t('Newer %Diary%')}</span>
-                                <span className="block truncate text-sm text-link group-hover:underline">{newer.title}</span>
+                                <span className="block truncate text-sm text-link group-hover:underline">{newer.label}</span>
                             </span>
                             <ChevronRight className="size-4 shrink-0 text-link" aria-hidden />
                         </Link>

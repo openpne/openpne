@@ -131,6 +131,9 @@ enum SnsSettingKey: string
     /** Upgrades from opLikePlugin's `plugin.is_enabled` through App\Upgrade\Steps\PluginFeatureUpgrade. */
     case FeatureReactionsEnabled = 'feature_reactions_enabled';
 
+    /** An absent row means enabled, but openpne:install writes a new site's off (docs/internals/feature-toggles.md, "Storage"). */
+    case FeatureBlockEnabled = 'feature_block_enabled';
+
     /** Off by default, the one unit that is (docs/internals/feature-toggles.md, "Storage"). */
     case FeatureUploadFileEnabled = 'feature_upload_file_enabled';
 
@@ -235,7 +238,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureUploadFileEnabled => SettingGroup::Features,
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureUploadFileEnabled => SettingGroup::Features,
             self::LinkCardEnabled, self::YoutubeEmbedEnabled => SettingGroup::LinkCard,
             self::AiAccountsEnabled, self::AiAccountLimit => SettingGroup::Ai,
             self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
@@ -304,7 +307,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureUploadFileEnabled => null,
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureUploadFileEnabled => null,
             self::AiAccountsEnabled, self::AiAccountLimit => null,
             self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
             self::ClassicLogoFile, self::BrandFaviconFile => null,
@@ -449,7 +452,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled => true,
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled => true,
             self::FeatureUploadFileEnabled => false,
             // Unbranded until an administrator sets it: the Modern shell keeps its built-in color and
             // both surfaces show the generated icon.
@@ -490,7 +493,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
-            self::FeatureReactionsEnabled, self::FeatureUploadFileEnabled,
+            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureUploadFileEnabled,
             self::LinkCardEnabled, self::YoutubeEmbedEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost,
             self::AiAccountsEnabled, self::ImageUploadBrowserShrink => (bool) $value,
@@ -517,7 +520,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
-            self::FeatureReactionsEnabled, self::FeatureUploadFileEnabled,
+            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureUploadFileEnabled,
             self::LinkCardEnabled, self::YoutubeEmbedEnabled, self::TimelinePostingEnabled, self::DiarySearchEnabled, self::DiarySearchPeriodEnabled,
             self::DiaryAutoTimelinePost, self::GroupAutoTimelinePost,
             self::AiAccountsEnabled, self::ImageUploadBrowserShrink => $value ? '1' : '0',
@@ -571,7 +574,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
-            self::FeatureMcpEnabled, self::FeatureReactionsEnabled => $value !== '0',
+            self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureBlockEnabled => $value !== '0',
             // The same direction: the shrink is on unless an operator turned it off.
             self::ImageUploadBrowserShrink => $value !== '0',
             // The value is a path segment: a package not on disk, or a name outside OpenPNE 3's rule, reads as the default skin.
@@ -631,6 +634,7 @@ enum SnsSettingKey: string
             self::FeatureFriendEnabled => __('%Friend%'),
             self::FeatureMcpEnabled => __('MCP server'),
             self::FeatureReactionsEnabled => __('Reactions'),
+            self::FeatureBlockEnabled => __('Access block'),
             self::FeatureUploadFileEnabled => __('File upload'),
             self::BrandColor => __('Brand color'),
             self::BrandLogoFile => __('Square logo'),
@@ -674,7 +678,7 @@ enum SnsSettingKey: string
             self::FeatureDiaryEnabled, self::FeatureDirectMessageEnabled, self::FeatureTimelineEnabled,
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
-            self::FeatureReactionsEnabled, self::FeatureUploadFileEnabled,
+            self::FeatureReactionsEnabled, self::FeatureBlockEnabled, self::FeatureUploadFileEnabled,
             self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
             self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback,
             self::LoginMessage, self::UserAgreement, self::PrivacyPolicy, self::HomeNotice,

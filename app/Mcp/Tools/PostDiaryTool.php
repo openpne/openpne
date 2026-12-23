@@ -43,7 +43,7 @@ class PostDiaryTool extends DiaryTool
         // arrive by another spelling.
         $offered = self::offeredBySlug();
 
-        /** @var array{title: string, body: string, visibility?: string, format?: string} $validated */
+        /** @var array{title?: string|null, body: string, visibility?: string, format?: string} $validated */
         $validated = Validator::make(
             [
                 'title' => self::trimmed($request, 'title'),
@@ -53,7 +53,7 @@ class PostDiaryTool extends DiaryTool
                 ...$request->only(['visibility', 'format']),
             ],
             [
-                'title' => ['required', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
+                'title' => ['nullable', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
                 'body' => ['required', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
                 // A refused audience names the field: it is the caller's own choice, and says nothing
                 // about what exists.
@@ -68,7 +68,7 @@ class PostDiaryTool extends DiaryTool
             : DiaryVisibility::defaultFor($member);
 
         $data = new DiaryFormData(
-            title: $validated['title'],
+            title: $validated['title'] ?? '',
             body: $validated['body'],
             visibility: $visibility,
             format: isset($validated['format']) ? BodyFormat::from($validated['format']) : null,
@@ -110,8 +110,8 @@ class PostDiaryTool extends DiaryTool
     private function fields(JsonSchema $schema, array $audiences): array
     {
         return [
-            'title' => $schema->string()->required()
-                ->description('The entry\'s title, at most '.self::BODY_MAX_BYTES.' bytes.'),
+            'title' => $schema->string()
+                ->description('The entry\'s title, at most '.self::BODY_MAX_BYTES.' bytes. Omitted, lists show the opening of the text in its place.'),
             'body' => $schema->string()->required()
                 ->description('The entry\'s text, at most '.self::BODY_MAX_BYTES.' bytes — bytes, not characters, so a Japanese one costs about three each.'),
             'visibility' => $schema->string()->enum($audiences)

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\DiaryComments\Tables;
 
 use App\Features\Diary\Actions\DeleteComment;
+use App\Features\Diary\DiaryTitle;
 use App\Filament\Resources\Diaries\DiaryResource;
 use App\Filament\Support\CollatedSearch;
 use App\Models\DiaryComment;
@@ -22,10 +23,13 @@ class DiaryCommentsTable
 
                 TextColumn::make('diary.title')
                     ->label(__('%Diary%'))
-                    ->searchable(query: CollatedSearch::on('diary.title'))
+                    ->state(fn (DiaryComment $record): string => $record->diary === null ? '' : DiaryTitle::label($record->diary))
+                    ->searchable(query: CollatedSearch::onEither('diary.title', 'diary.body'))
                     ->limit(30)
-                    // Jump to the parent diary in the diary list (search by its title).
-                    ->url(fn (DiaryComment $record): string => DiaryResource::getUrl('index', ['tableSearch' => $record->diary?->title ?? ''])),
+                    // Jump to the parent diary in the diary list, searched by the name shown here.
+                    ->url(fn (DiaryComment $record): string => DiaryResource::getUrl('index', [
+                        'search' => $record->diary === null ? '' : DiaryTitle::label($record->diary),
+                    ])),
 
                 TextColumn::make('member.name')
                     ->label(__('Member'))

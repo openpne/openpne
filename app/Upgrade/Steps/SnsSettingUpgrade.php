@@ -4,6 +4,7 @@ namespace App\Upgrade\Steps;
 
 use App\Support\SnsSettingKey;
 use App\Upgrade\Column;
+use App\Upgrade\RowMatch;
 use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,41 @@ class SnsSettingUpgrade extends UpgradeStep
             'key' => Column::expr($this->keyCase(), uses: ['name']),
             'value' => Column::expr(sprintf("COALESCE(%s, '')", $this->valueCase() ?? '`value`'), uses: ['name', 'value']),
         ];
+    }
+
+    /**
+     * Left out: the policies, which SitePolicyMarkdownTransform rewrites, and a switch that is off where
+     * the source has no record of its plugin; the run asks the operator to review the first and choose
+     * the second. Two values the site reads alike ('' and '0' for a switch) are the same.
+     */
+    public function rowMatch(): RowMatch
+    {
+        $chosenHere = array_map(
+            static fn (string $key, string $plugin): string => sprintf(
+                "(`key` = '%s' AND CAST(`value` AS BINARY) IN ('', '0') AND NOT EXISTS (SELECT 1 FROM %s AS `op3_plugin` WHERE `op3_plugin`.`name` = '%s'))",
+                $key,
+                SourceRef::table('plugin'),
+                $plugin,
+            ),
+            array_keys($this->unreadUnderPlugin()),
+            $this->unreadUnderPlugin(),
+        );
+
+        return new RowMatch(
+            keys: ['key'],
+            values: ['value'],
+            where: sprintf(
+                "`key` NOT IN ('%s', '%s') AND NOT (%s)",
+                SnsSettingKey::UserAgreement->value,
+                SnsSettingKey::PrivacyPolicy->value,
+                implode(' OR ', $chosenHere),
+            ),
+            same: static function (object $source, object $target): bool {
+                $key = SnsSettingKey::from($source->key);
+
+                return $key->decode($source->value) === $key->decode($target->value);
+            },
+        );
     }
 
     public function filter(): ?string

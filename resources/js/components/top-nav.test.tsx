@@ -275,3 +275,14 @@ test('a compose screen keeps the sheet header', () => {
     expect(screen.getByRole('link', { name: 'Close' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
 });
+
+test("a talk's bar offers its search before the menu", () => {
+    const chrome = arrive('group/talk/index', '/groups/7/talk', { group: { id: 7, name: 'Cyclists', imageUrl: null } });
+
+    renderWithProviders(<TopNav chrome={chrome} />);
+
+    const find = screen.getByRole('link', { name: 'Search the talk' });
+    expect(find.getAttribute('href')).toBe('/groups/7/talk/search');
+    expect(find.compareDocumentPosition(screen.getByRole('button', { name: 'Menu' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(middle().textContent).toContain('Cyclists');
+});

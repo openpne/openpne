@@ -5,6 +5,7 @@ namespace App\Upgrade\Steps;
 use App\Support\SnsSettingKey;
 use App\Upgrade\Column;
 use App\Upgrade\InsertSelectCompiler;
+use App\Upgrade\RowMatch;
 use App\Upgrade\Runner\RunReport;
 use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
@@ -29,6 +30,11 @@ class UploadFileFeatureUpgrade extends UpgradeStep
             'key' => Column::expr("'".SnsSettingKey::FeatureUploadFileEnabled->value."'"),
             'value' => Column::expr("'1'"),
         ];
+    }
+
+    public function rowMatch(): RowMatch
+    {
+        return new RowMatch(keys: ['key'], values: ['value']);
     }
 
     public function filter(): ?string
