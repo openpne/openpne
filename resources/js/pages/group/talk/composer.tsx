@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/ui/tooltip';
 import { SendFailed } from '@/lib/chat/use-chat-stream';
 import { useT } from '@/lib/i18n';
+import { focusAfterSend } from '@/lib/keep-focus';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { acceptPicks, isPicture, MAX_POST_IMAGES, sizeLabel, withinAttachmentCap } from '@/lib/image-picks';
 import { safeUrl } from '@/lib/safe-url';
@@ -159,6 +160,7 @@ export function TalkComposer({
             // Disowns any shrink still running for the sent files, the same way remove() does.
             select([]);
             setShrinking(false);
+            focusAfterSend(form.current?.querySelector('textarea'));
         } catch (failure) {
             const errors = failure instanceof SendFailed ? failure.errors : {};
             const tooLarge = failure instanceof SendFailed && failure.status === 413;

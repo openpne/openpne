@@ -49,7 +49,10 @@ export function MemberFrame({ chrome, children }: { chrome: Chrome; children: Re
 
     return (
         <main
+            id="main"
             className={cn(
+                // Focused by the skip link alone, whose reader needs no ring around the whole page.
+                'outline-none',
                 // 12px below sm only: the frame is the outermost of three paddings on the same line
                 // (frame → card body → field box) and gives up 4px of the usual 16 to the inner two.
                 'mx-auto px-3 py-8 sm:px-4',

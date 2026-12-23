@@ -94,8 +94,8 @@ drawn; a screen whose h1 is drawn keeps its action beside the h1.
 The bar is one height on every screen that has one, and the shell publishes it there as
 `--modern-place-bar`. Whatever sticks below the bar adds it to its own offset (`top-below-place-*`),
 an anchor adds it to its scroll margin (`scroll-mt-below-place-*`), and a focused control in
-`<main>` outside a sticky element takes it as part of its scroll margin. A screen with no place bar
-leaves the variable unset.
+`<main>` outside a sticky element takes it, with the phone's header and bottom tabs, as its scroll
+margin. A screen with no place bar leaves the variable unset.
 
 ## Content kinds
 

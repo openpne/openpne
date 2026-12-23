@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { List, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import { focusAfterSend } from '@/lib/keep-focus';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
@@ -62,7 +63,12 @@ export default function TimelineShow() {
         e.preventDefault();
         // See timeline/new.tsx: the draft is UTF-16 offsets, the request is code-point ranges.
         form.transform((data) => ({ ...data, mentions: toPayload(data.mentions, data.body) }));
-        form.post(`/timeline/${post.id}/reply`, { onSuccess: () => form.reset('body', 'mentions') });
+        form.post(`/timeline/${post.id}/reply`, {
+            onSuccess: () => {
+                form.reset('body', 'mentions');
+                focusAfterSend(document.getElementById('reply_body'));
+            },
+        });
     };
 
     return (
