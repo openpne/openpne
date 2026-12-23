@@ -29,14 +29,21 @@ interface TimelinePostCardProps {
     onOpenActions?: (row: HTMLElement) => void;
 }
 
-/** One question and one route for a post, whether asked from the card's bar or the page's sheet. */
-export function useDeleteTimelinePost() {
+/** One question and one route for a post or a reply, whether asked from the row's bar, the page's sheet or the header's menu. */
+export function useDeleteTimelinePost(viewerId: number) {
     const t = useT();
     const confirm = useConfirm();
 
-    return async (id: number, opener: HTMLElement | null = null) => {
-        if (await confirm({ title: t('Delete this post?'), confirmLabel: t('Delete'), danger: true, opener })) {
-            router.post(`/timeline/delete/${id}`);
+    return async (post: TimelinePostEntry, opener: HTMLElement | null = null, kind: 'post' | 'reply' = 'post') => {
+        const confirmed = await confirm({
+            title: kind === 'reply' ? t('Delete this reply?') : t('Delete this post?'),
+            description: post.author.id === viewerId ? undefined : t(':name wrote this. You are deleting it as an administrator.', { name: post.author.name }),
+            confirmLabel: t('Delete'),
+            danger: true,
+            opener,
+        });
+        if (confirmed) {
+            router.post(`/timeline/delete/${post.id}`, {}, { preserveScroll: kind === 'reply' });
         }
     };
 }
@@ -44,23 +51,22 @@ export function useDeleteTimelinePost() {
 export function TimelinePostCard({ post, viewerId, reactions, onOpenActions }: TimelinePostCardProps) {
     const t = useT();
     const row = useRef<HTMLLIElement>(null);
-    const isOwn = post.author.id === viewerId;
     const press = useLongPress(() => onOpenActions?.(row.current!), {
         enabled:
             onOpenActions !== undefined &&
-            rowSheetOpens({ body: post.body, chips: reactions.chips, canReact: reactions.onToggle !== undefined, onShowReactors: reactions.onShowReactors, onDelete: isOwn ? () => {} : undefined, link: () => '' }),
+            rowSheetOpens({ body: post.body, chips: reactions.chips, canReact: reactions.onToggle !== undefined, onShowReactors: reactions.onShowReactors, onDelete: post.canDelete ? () => {} : undefined, link: () => '' }),
     });
-    const deletePost = useDeleteTimelinePost();
+    const deletePost = useDeleteTimelinePost(viewerId);
 
     return (
         <li ref={row} tabIndex={-1} {...press} className={cn(REVEAL_ROW, PRESS_ROW, 'space-y-2 px-4 py-4 text-foreground outline-none sm:px-5')}>
-            {((reactions.onToggle !== undefined && reactions.chips.length === 0) || isOwn) && (
+            {((reactions.onToggle !== undefined && reactions.chips.length === 0) || post.canDelete) && (
                 <RevealBar>
                     {/* With chips the add button stands at their end; two of the same name on one row would be one too many. */}
                     {reactions.onToggle !== undefined && reactions.chips.length === 0 && <ReactionAdd chips={reactions.chips} vocabulary={reactions.vocabulary} onPick={reactions.onToggle} />}
-                    {isOwn && (
+                    {post.canDelete && (
                         <Tip label={t('Delete')}>
-                            <button type="button" onClick={() => void deletePost(post.id)} className={cn(ICON_BUTTON, 'hover:bg-destructive/10 hover:text-destructive')}>
+                            <button type="button" onClick={() => void deletePost(post)} className={cn(ICON_BUTTON, 'hover:bg-destructive/10 hover:text-destructive')}>
                                 <Trash2 className="size-4" aria-hidden />
                             </button>
                         </Tip>

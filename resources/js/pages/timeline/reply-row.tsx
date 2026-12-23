@@ -20,35 +20,32 @@ import type { TimelinePostEntry } from './types';
  */
 export function TimelineReplyRow({
     reply,
-    viewerId,
     onDelete,
     reactions,
     onOpenActions,
 }: {
     reply: TimelinePostEntry;
-    viewerId: number;
-    onDelete: (id: number) => void;
+    onDelete: () => void;
     reactions: RowReactions;
     onOpenActions?: (row: HTMLElement) => void;
 }) {
     const t = useT();
     const row = useRef<HTMLLIElement>(null);
-    const isOwn = reply.author.id === viewerId;
     const press = useLongPress(() => onOpenActions?.(row.current!), {
         enabled:
             onOpenActions !== undefined &&
-            rowSheetOpens({ body: reply.body, chips: reactions.chips, canReact: reactions.onToggle !== undefined, onShowReactors: reactions.onShowReactors, onDelete: isOwn ? () => {} : undefined, link: undefined }),
+            rowSheetOpens({ body: reply.body, chips: reactions.chips, canReact: reactions.onToggle !== undefined, onShowReactors: reactions.onShowReactors, onDelete: reply.canDelete ? () => {} : undefined, link: undefined }),
     });
 
     return (
         <li ref={row} tabIndex={-1} {...press} className={cn(REVEAL_ROW, PRESS_ROW, 'space-y-1 px-4 py-3 outline-none sm:px-5')}>
-            {((reactions.onToggle !== undefined && reactions.chips.length === 0) || isOwn) && (
+            {((reactions.onToggle !== undefined && reactions.chips.length === 0) || reply.canDelete) && (
                 <RevealBar>
                     {/* With chips the add button stands at their end; two of the same name on one row would be one too many. */}
                     {reactions.onToggle !== undefined && reactions.chips.length === 0 && <ReactionAdd chips={reactions.chips} vocabulary={reactions.vocabulary} onPick={reactions.onToggle} />}
-                    {isOwn && (
+                    {reply.canDelete && (
                         <Tip label={t('Delete')}>
-                            <button type="button" onClick={() => onDelete(reply.id)} className={cn(ICON_BUTTON, 'hover:bg-destructive/10 hover:text-destructive')}>
+                            <button type="button" onClick={() => onDelete()} className={cn(ICON_BUTTON, 'hover:bg-destructive/10 hover:text-destructive')}>
                                 <Trash2 className="size-4" aria-hidden />
                             </button>
                         </Tip>

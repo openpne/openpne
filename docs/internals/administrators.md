@@ -3,7 +3,8 @@
 An administrator is a member holding the administrator role: they sign in as a member, and the
 role opens the admin panel at `/admin` in that same session ([sessions.md](sessions.md)). On the
 member pages an administrator is a member like any other, except that they can be neither withdrawn
-nor have login rejected ([Who can hold the role](#who-can-hold-the-role)), and that the pages they see
+nor have login rejected ([Who can hold the role](#who-can-hold-the-role)), that they may delete any
+timeline post they can read ([timeline.md](timeline.md#who-may-delete)), and that the pages they see
 link them to the panel ([Links between the realms](#links-between-the-realms)).
 The threats the panel's entry answers are in [security.md](security.md), "Administrators".
 

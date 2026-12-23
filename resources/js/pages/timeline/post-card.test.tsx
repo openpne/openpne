@@ -1,11 +1,14 @@
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { ConfirmDialogHost } from '@/components/confirm-dialog';
 import { TimelinePostCard } from './post-card';
 import { fakeT } from '@/lib/test-i18n';
 import { stubCoarsePointer } from '@/lib/test-pointer';
 import { renderWithProviders } from '@/lib/test-render';
 import type { TimelinePostEntry } from './types';
+
+const { inertiaPost } = vi.hoisted(() => ({ inertiaPost: vi.fn() }));
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
@@ -16,7 +19,7 @@ vi.mock('@inertiajs/react', () => ({
             {children}
         </a>
     ),
-    router: { post: () => {} },
+    router: { post: inertiaPost },
 }));
 
 afterEach(() => {
@@ -40,6 +43,7 @@ const post: TimelinePostEntry = {
     linkCard: null, videos: [],
     createdAt: '2026-09-19T10:00:00+09:00',
     reactions: [],
+    canDelete: false,
 };
 
 const vocabulary = ['\u{1F44D}', '\u{2764}\u{FE0F}'];
@@ -75,14 +79,14 @@ test('a chip is its own toggle and says whether it is held', () => {
     expect(onToggle).toHaveBeenCalledWith('\u{2764}\u{FE0F}', false);
 });
 
-test('the add button lives in the bar, joins the chips only once there are some, and delete is the author\'s alone', () => {
+test('the add button lives in the bar, joins the chips only once there are some, and delete is there only for who may', () => {
     const { container, rerender } = renderWithProviders(<TimelinePostCard post={post} viewerId={1} reactions={{ chips: [], vocabulary, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/x' }} />);
 
     expect(screen.getAllByRole('button', { name: 'Add a reaction' })).toHaveLength(1);
     expect(container.querySelector('[data-reactions]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
 
-    rerender(<TimelinePostCard post={post} viewerId={3} reactions={{ chips: [{ emoji: '\u{1F44D}', count: 1, mine: false }], vocabulary, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/x' }} />);
+    rerender(<TimelinePostCard post={{ ...post, canDelete: true }} viewerId={3} reactions={{ chips: [{ emoji: '\u{1F44D}', count: 1, mine: false }], vocabulary, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/x' }} />);
     const adds = screen.getAllByRole('button', { name: 'Add a reaction' });
     expect(adds).toHaveLength(1);
     expect(adds[0]?.closest('[data-reactions]')).not.toBeNull();
@@ -112,4 +116,32 @@ test('a row with nothing the sheet could offer is not pressed, even with a page 
         vi.advanceTimersByTime(600);
     });
     expect(onOpenActions).not.toHaveBeenCalled();
+});
+
+test('deleting asks first, and says when the post is another member\'s', async () => {
+    const notice = 'Rin wrote this. You are deleting it as an administrator.';
+    const deletable = { ...post, canDelete: true };
+    const ask = (viewerId: number) => {
+        renderWithProviders(
+            <>
+                <TimelinePostCard post={deletable} viewerId={viewerId} reactions={{ chips: [], vocabulary }} />
+                <ConfirmDialogHost />
+            </>,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    };
+
+    ask(post.author.id);
+    expect(await screen.findByRole('alertdialog')).toBeTruthy();
+    expect(screen.queryByText(notice)).toBeNull();
+
+    cleanup();
+    ask(post.author.id + 1);
+    const dialog = await screen.findByRole('alertdialog');
+    expect(screen.getByText(notice)).toBeTruthy();
+    expect(inertiaPost).not.toHaveBeenCalled();
+    await act(async () => {
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    });
+    expect(inertiaPost).toHaveBeenCalledWith('/timeline/delete/7', {}, { preserveScroll: false });
 });

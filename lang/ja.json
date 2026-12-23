@@ -184,6 +184,7 @@
     ":name talk": ":nameのトーク",
     ":name will be able to open this admin panel with their member account.": ":nameさんは、メンバーのアカウントでこの管理画面に入れるようになります。",
     ":name will no longer be able to open this admin panel. Their member account stays as it is.": ":nameさんはこの管理画面に入れなくなります。メンバーのアカウントはそのまま残ります。",
+    ":name wrote this. You are deleting it as an administrator.": ":nameさんが書いたものです。管理者として削除します。",
     ":name's %activity%": ":nameさんの%activity%",
     ":name's %communities%": ":nameの%communities%",
     ":name's %diary%": ":nameさんの%diary%",

@@ -8,6 +8,9 @@
     <x-classic.parts id="timeline_delete" name="box" :title="__('Delete post')">
         <div class="block">
             <p>{{ __('Delete this post?') }}</p>
+            @unless ($post->member->is(auth()->user()))
+                <p>{{ __(':name wrote this. You are deleting it as an administrator.', ['name' => $post->member->name]) }}</p>
+            @endunless
             <form method="POST" action="{{ route('timeline.delete', $post) }}">
                 @csrf
                 <div class="operation">

@@ -1,7 +1,7 @@
 {{-- OpenPNE 3 default/_activityRecord: one server-rendered activity row. The nesting and class names
      (box_memberImage / box_body / span.content / strong.name / span.bodyText / span.info / span.time /
      span.public_flag / ul.operation) are the custom-CSS seam, so they mirror OpenPNE 3 exactly. The
-     delete control shows only on the viewer's own posts. --}}
+     delete control shows on the viewer's own posts, and on every row for an administrator. --}}
 @php($author = $post->member)
 @php($avatar = $author->avatar?->file)
 @php($images = \App\Files\PostAttachments::partition($post->images)['images']->filter(fn ($image) => $image->file !== null)->take(3))
@@ -29,7 +29,7 @@
                 @endif
             </span>
         </p>
-        @if ($author->is(auth()->user()))
+        @if (\App\Features\Timeline\TimelineAccess::offersDelete(auth()->user(), $post))
             <ul class="operation">
                 <li class="delete"><a href="{{ route('timeline.delete.show', $post) }}">{{ __('Delete') }}</a></li>
             </ul>
