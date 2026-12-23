@@ -129,6 +129,12 @@ stylesheet names through `url()`, carry no version. Three things follow for a de
 - **A new page is served only once every origin has the new files**: the version is computed from
   the files beside the code that rendered the page.
 
+The Classic custom CSS (`/cache/css/customizing.css`) is answered by the application and carries a `v`
+as well, a digest of the CSS as served, so an administrator's edit reaches members on their next page
+even where a cache in front or the browser keeps the old one. `classic_custom_css_url()` reads the
+digest from the settings cache. Saving the CSS, `OPENPNE_OPERATOR_RAW_HTML` and `APP_URL` change it at
+once; a release that changes how the CSS is filtered does within the hour that cache lives.
+
 The shipped rules leave responses from `index.php` alone. Compressing a page that carries a CSRF
 token next to reflected input is the BREACH side channel, so whether to compress dynamic responses
 is the operator's decision.

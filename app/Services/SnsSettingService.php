@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Support\OperatorContent;
+use App\Support\OperatorCss;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
 use Illuminate\Support\Facades\Cache;
@@ -12,7 +14,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Overrides are cached in tiers (the keys below) so the per-request hot path never deserializes the
- * design blobs, the custom CSS body, the Modern inserts, the login message or the home notice. Every read and every
+ * design blobs, the Modern inserts, the login message or the home notice. Every read and every
  * forget goes through the memoized store, or a forget would leave this request answering from
  * before it (docs/internals/runtime.md, "Cache reads").
  */
@@ -27,11 +29,8 @@ class SnsSettingService
     /** The Modern `<head>` / body-end inserts, TEXT-sized and so kept out of the core map read on every request. */
     private const MODERN_INSERT_CACHE_KEY = 'sns_settings:modern_insert';
 
-    /** The custom CSS document body, isolated so it never enters a shared map (read only by the endpoint). */
-    private const CSS_CACHE_KEY = 'sns_settings:customizing_css';
-
-    /** Boolean "is custom CSS set" flag, cached apart from the body so a Classic render never loads it. */
-    private const CSS_PRESENT_CACHE_KEY = 'sns_settings:customizing_css_present';
+    /** The version of the custom CSS as served, so a Classic render never loads the body, which is not cached. */
+    private const CSS_VERSION_CACHE_KEY = 'sns_settings:customizing_css_version';
 
     /** The login screen message; read only while rendering the login screen. */
     private const LOGIN_SCREEN_CACHE_KEY = 'sns_settings:login_screen';
@@ -62,22 +61,25 @@ class SnsSettingService
     }
 
     /**
-     * Whether a non-empty custom CSS document is set — the cheap check the layout uses to decide
-     * whether to emit the <link>. Cached as a boolean of its own (an existence query, not the body),
-     * so a Classic render never pulls the CSS into memory just to test presence.
+     * The version of the custom CSS as the endpoint serves it, or null when none is set: what the layout reads to
+     * decide whether to emit the <link>, and with which URL. The settings that change what is served from the same
+     * stored CSS are kept beside it, since a change to them clears no cache.
      */
-    public function hasCustomCss(): bool
+    public function customCssVersion(): ?string
     {
-        return Cache::memo()->remember(self::CSS_PRESENT_CACHE_KEY, self::CACHE_TTL, function (): bool {
-            if (! Schema::hasTable('sns_settings')) {
-                return false;
-            }
+        $servedUnder = [OperatorContent::rawHtml(), (string) config('app.url')];
+        $cached = Cache::memo()->get(self::CSS_VERSION_CACHE_KEY);
 
-            return DB::table('sns_settings')
-                ->where('key', SnsSettingKey::CustomCss->value)
-                ->where('value', '<>', '')
-                ->exists();
-        });
+        if (! is_array($cached) || $cached['servedUnder'] !== $servedUnder) {
+            $css = $this->customCss();
+            $cached = ['servedUnder' => $servedUnder, 'version' => $css === '' ? null : OperatorCss::version(OperatorCss::served($css))];
+            // Filtering takes long enough for a save to land meanwhile, and its clearCache() has then already run.
+            if ($this->customCss() === $css) {
+                Cache::memo()->put(self::CSS_VERSION_CACHE_KEY, $cached, self::CACHE_TTL);
+            }
+        }
+
+        return $cached['version'];
     }
 
     /** The stored string for a key straight from the table, or null when no row exists; no cache tier is read. */
@@ -122,8 +124,7 @@ class SnsSettingService
         Cache::memo()->forget(self::CORE_CACHE_KEY);
         Cache::memo()->forget(self::DESIGN_CACHE_KEY);
         Cache::memo()->forget(self::MODERN_INSERT_CACHE_KEY);
-        Cache::memo()->forget(self::CSS_CACHE_KEY);
-        Cache::memo()->forget(self::CSS_PRESENT_CACHE_KEY);
+        Cache::memo()->forget(self::CSS_VERSION_CACHE_KEY);
         Cache::memo()->forget(self::LOGIN_SCREEN_CACHE_KEY);
         Cache::memo()->forget(self::HOME_NOTICE_CACHE_KEY);
     }
@@ -187,18 +188,13 @@ class SnsSettingService
         });
     }
 
-    /** The stored custom CSS body, or '' when unset; read only via get(CustomCss) — the CSS endpoint and admin form. */
+    /**
+     * The stored custom CSS body, or '' when unset. Not cached: a request in flight during a save could put the old
+     * body back, and the new version's URL would then answer it to every cache in front.
+     */
     private function customCss(): string
     {
-        return Cache::memo()->remember(self::CSS_CACHE_KEY, self::CACHE_TTL, function (): string {
-            if (! Schema::hasTable('sns_settings')) {
-                return '';
-            }
-
-            return (string) DB::table('sns_settings')
-                ->where('key', SnsSettingKey::CustomCss->value)
-                ->value('value');
-        });
+        return Schema::hasTable('sns_settings') ? (string) $this->stored(SnsSettingKey::CustomCss) : '';
     }
 
     private function homeNotice(): string
