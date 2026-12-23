@@ -30,7 +30,7 @@ final class TickHousekeeping
             return;
         }
 
-        if (! Cache::add('housekeeping:'.now()->format('Y-m-d H'), true, now()->addHour())) {
+        if (! Cache::add('housekeeping:hour', true, now()->addHour())) {
             return;
         }
 

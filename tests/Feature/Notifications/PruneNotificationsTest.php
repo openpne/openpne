@@ -7,6 +7,7 @@ namespace Tests\Feature\Notifications;
 use App\Models\Member;
 use App\Support\PruneNotifications;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -53,6 +54,19 @@ class PruneNotificationsTest extends TestCase
 
         $this->assertSame(8000, $removed);
         $this->assertSame(4000, DB::table('notifications')->count());
+    }
+
+    public function test_a_row_read_while_it_is_being_deleted_stays(): void
+    {
+        $id = $this->row(now()->subDays(200));
+        DB::listen(function (QueryExecuted $query): void {
+            if (str_starts_with($query->sql, 'select "id", "read_at"') || str_starts_with($query->sql, 'select `id`, `read_at`')) {
+                DB::table('notifications')->whereNull('read_at')->update(['read_at' => now()]);
+            }
+        });
+
+        $this->assertSame(0, PruneNotifications::run()['removed']);
+        $this->assertDatabaseHas('notifications', ['id' => $id]);
     }
 
     public function test_a_run_out_of_time_begins_nothing_more(): void

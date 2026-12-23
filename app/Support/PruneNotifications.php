@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use Closure;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use stdClass;
@@ -40,6 +42,9 @@ final class PruneNotifications
         $isOld = fn (stdClass $row): bool => $row->read_at === null
             ? $row->created_at !== null && $row->created_at < $unreadBefore
             : $row->read_at < $readBefore;
+        // Asked again by the delete: the member may have read the row since it was looked at.
+        $old = fn (Builder $query): Builder => $query->where('read_at', '<', $readBefore)
+            ->orWhere(fn (Builder $unread): Builder => $unread->whereNull('read_at')->where('created_at', '<', $unreadBefore));
 
         $removed = 0;
         foreach ([[$start, null], ['', $start]] as [$after, $until]) {
@@ -55,7 +60,7 @@ final class PruneNotifications
                     ->limit(self::STEP)
                     ->get(['id', 'read_at', 'created_at']);
 
-                $removed += self::delete($rows->filter($isOld)->pluck('id')->all());
+                $removed += self::delete($rows->filter($isOld)->pluck('id')->all(), $old);
                 $after = (string) $rows->last()?->id;
             } while ($rows->count() === self::STEP);
         }
@@ -63,12 +68,16 @@ final class PruneNotifications
         return ['removed' => $removed, 'finished' => true];
     }
 
-    /** @param  list<string>  $ids */
-    private static function delete(array $ids): int
+    /**
+     * @param  list<string>  $ids
+     * @param  Closure(Builder): Builder  $old
+     */
+    private static function delete(array $ids, Closure $old): int
     {
         $removed = 0;
         foreach (array_chunk($ids, self::CHUNK) as $chunk) {
-            $removed += DB::table('notifications')->whereIn('id', $chunk)->delete();
+            // Retried on deadlock: marking a member's rows read locks them in the order of another index.
+            $removed += DB::transaction(fn (): int => DB::table('notifications')->whereIn('id', $chunk)->where($old)->delete(), attempts: 3);
         }
 
         return $removed;
