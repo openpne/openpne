@@ -5,6 +5,7 @@ import { BottomNav } from '@/components/bottom-nav';
 import { ComposeSheetProvider, useComposeExitState } from '@/components/compose/compose-sheet-action';
 import { ConfirmDialogHost } from '@/components/confirm-dialog';
 import { LeftNav } from '@/components/left-nav';
+import { SkipLink } from '@/components/skip-link';
 import { TopNav } from '@/components/top-nav';
 import { UnreadSync } from '@/components/unread-sync';
 import { carriesFiles, carriesPick, takesText } from '@/lib/file-drop';
@@ -95,6 +96,7 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
                     'lg:[--modern-bottom-offset:0px]',
                 )}
             >
+                <SkipLink />
                 <LeftNav />
                 {/* The key remounts the column on every navigation into or within compose, so the
                     sheet plays its entry each time. */}
