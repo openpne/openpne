@@ -17,7 +17,7 @@
                 <li>
                     @if ($image)
                         @if ($image->file && \App\Files\FileResponse::isRaster($image->file))
-                            <a href="{{ $image->file->url() }}" target="_blank" rel="noopener"><img src="{{ $image->file->thumbnailUrl(120, 120, square: true) }}" alt=""></a><br>
+                            <a href="{{ $image->file->url() }}" target="_blank" rel="noopener"><img src="{{ $image->file->thumbnailUrl(120, 120) }}" alt=""></a><br>
                         @elseif ($image->file)
                             <a href="{{ $image->file->url() }}">{{ $image->file->original_filename ?? __('File') }}</a><br>
                         @endif
@@ -40,7 +40,7 @@
             <ul>
                 <li>
                     @if ($image->file && \App\Files\FileResponse::isRaster($image->file))
-                        <a href="{{ $image->file->url() }}" target="_blank" rel="noopener"><img src="{{ $image->file->thumbnailUrl(120, 120, square: true) }}" alt=""></a><br>
+                        <a href="{{ $image->file->url() }}" target="_blank" rel="noopener"><img src="{{ $image->file->thumbnailUrl(120, 120) }}" alt=""></a><br>
                     @elseif ($image->file)
                         <a href="{{ $image->file->url() }}">{{ $image->file->original_filename ?? __('File') }}</a><br>
                     @endif

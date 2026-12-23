@@ -40,6 +40,8 @@ class DirectMessageComposeTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder([
                 '<strong>*</strong> is required field.',
+                '<th><label>Photo</label></th>',
+                'images/no_image.gif',
                 '<th><label>Recipient</label></th>',
                 '<label for="message_subject">Subject <strong>*</strong>',
                 '<label for="message_body">Body <strong>*</strong>',

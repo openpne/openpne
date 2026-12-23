@@ -40,6 +40,7 @@ class SearchMembers
                 ->where('is_edit_public_flag', true)
                 ->orWhere('default_visibility', '!=', Visibility::Private->value))
             ->orderBy('sort_order')
+            ->orderBy('id')
             ->get();
     }
 

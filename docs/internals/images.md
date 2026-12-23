@@ -447,4 +447,7 @@ What follows from deciding at render time rather than at fetch time:
 ## Classic is not part of this
 
 A Classic `<img>` carries no width or height, so the variant it requests *is* the rendered size and
-changing it moves the layout. Classic keeps its 120px square, in the file's own format.
+changing it moves the layout. Classic asks for the sizes OpenPNE 3 painted, whole and in the file's own
+format: the 120px fit for the pictures of a diary, a board or a message, the 600px fit, which the column
+narrows, on the timeline and in talk, and the 48px fit in the activity box. Avatars and group pictures
+stay square crops.

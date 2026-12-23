@@ -4,11 +4,12 @@
     <div class="sortHandle">
         <form method="GET" action="{{ route('search.dispatch') }}">
             <ul>
+                <li><img src="{{ asset('images/icon_search.gif') }}" alt=""></li>
                 <li>
                     @unless (\App\Support\Feature::Group->enabled())
                         <input type="hidden" name="search_module" value="member">
                     @endunless
-                    <input type="text" class="input_text" name="search_query" value="" aria-label="{{ __('Search') }}">
+                    <input type="text" class="input_text" name="search_query" size="30" value="" aria-label="{{ __('Search') }}">
                 </li>
                 @if (\App\Support\Feature::Group->enabled())
                     <li>

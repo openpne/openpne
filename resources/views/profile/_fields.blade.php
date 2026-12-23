@@ -104,7 +104,10 @@
                 </div>
             @endif
 
-            @if ($profile->getInfo($lang))
+            @if ($profile->name === 'op_preset_birthday')
+                {{-- MemberProfileForm put this in place of the field's own help: the date's audience is not the age's. --}}
+                <div class="help">{{ __('You can choose who can see your age on the "Settings" page.') }}</div>
+            @elseif ($profile->getInfo($lang))
                 <div class="help">{{ $profile->getInfo($lang) }}</div>
             @endif
         </td>

@@ -54,7 +54,7 @@ class DiaryCommentImagesTest extends TestCase
 
         $this->actingAs($owner)->get(route('diary.show', $diary))
             ->assertOk()
-            ->assertSee($file->thumbnailUrl(120, 120, square: true), escape: false);
+            ->assertSee($file->thumbnailUrl(120, 120), escape: false);
     }
 
     public function test_a_comment_image_inherits_the_diary_visibility(): void
