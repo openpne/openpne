@@ -41,6 +41,7 @@ export default function GroupTopicIndex() {
                                     content={topic.name}
                                     date={<BoardStamp commentCount={topic.commentCount} bumpedAt={topic.bumpedAt} />}
                                     commentCount={topic.commentCount}
+                                    metaBelowOnPhone
                                 />
                             ))}
                         </List>
