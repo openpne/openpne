@@ -152,10 +152,10 @@ class DiaryRoutesTest extends TestCase
             ->get("/diary/{$middle->getKey()}")
             ->assertInertia(fn ($page) => $page
                 ->where('older.id', $older->getKey())
-                ->where('older.title', 'Older')
+                ->where('older.label', 'Older')
                 ->has('older.createdAt')
                 ->where('newer.id', $newer->getKey())
-                ->where('newer.title', 'Newer')
+                ->where('newer.label', 'Newer')
             );
     }
 

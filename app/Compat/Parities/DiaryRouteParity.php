@@ -118,7 +118,7 @@ class DiaryRouteParity extends RouteParity
             ],
             // newSuccess.php + _form.php (PluginDiaryForm) → diary/new.blade.php
             'new' => [
-                new ScreenElement('title input', L::Two, S::Ported, 'sfWidgetFormInput title'),
+                new ScreenElement('title input', L::Two, S::Ported, 'sfWidgetFormInput title', 'optional, where OpenPNE 3 required it'),
                 new ScreenElement('visibility choice (members/friends/private)', L::One, S::Ported, 'public_flag sfWidgetFormChoice', 'ul.radio_list radios under the OpenPNE 3 ids diary_public_flag_{4,1,2,3}'),
                 new ScreenElement('web-public (Open) visibility option', L::Two, S::Ported, 'getPublicFlags() PUBLIC_FLAG_OPEN', 'gated by SnsSettingKey::DiaryAllowWebPublic (OpenPNE 3 op_diary_plugin_use_open_diary, default on)'),
                 new ScreenElement('remembered default visibility', L::Three, S::Ported, 'MemberConfigDiaryForm::PUBLIC_FLAG default', 'DiaryVisibility::defaultFor — the diary_default_visibility preference the %diary% settings category writes, pre-selected on the form'),
@@ -130,7 +130,7 @@ class DiaryRouteParity extends RouteParity
             ],
             // editSuccess.php + _form.php (shared with new) → diary/edit.blade.php
             'edit' => [
-                new ScreenElement('title input', L::Two, S::Ported, 'sfWidgetFormInput title'),
+                new ScreenElement('title input', L::Two, S::Ported, 'sfWidgetFormInput title', 'optional, where OpenPNE 3 required it'),
                 new ScreenElement('visibility choice (members/friends/private)', L::One, S::Ported, 'public_flag sfWidgetFormChoice', 'ul.radio_list radios under the OpenPNE 3 ids diary_public_flag_{4,1,2,3}'),
                 new ScreenElement('web-public (Open) visibility option', L::Two, S::Ported, 'getPublicFlags() PUBLIC_FLAG_OPEN', 'shared diary form; gated by SnsSettingKey::DiaryAllowWebPublic'),
                 new ScreenElement('rich-text body editor', L::Three, S::Partial, 'opWidgetFormRichTextareaOpenPNE', 'plain textarea + per-record Markdown toggle and live preview; the OpenPNE 3 WYSIWYG rich-text widget is a separate later stage'),
@@ -157,7 +157,7 @@ class DiaryRouteParity extends RouteParity
                 new ScreenElement('pager navigation', L::Two, S::Ported, 'op_include_pager_navigation', 'keyset on (created_at, id): next is the older page, previous the head, no count is read out, and a feed that fits one page draws no band'),
                 new ScreenElement('author nickname', L::Two, S::Ported, '$diary->Member->name'),
                 new ScreenElement('empty-state message', L::Three, S::Ported, 'op_include_box diaryList'),
-                new ScreenElement('title + comment count', L::Two, S::Ported, 'op_diary_get_title_and_count', 'DiaryTitle: title truncated to display width 36 + "(N)"'),
+                new ScreenElement('title + comment count', L::Two, S::Ported, 'op_diary_get_title_and_count', 'DiaryTitle: title (the opening of the body when there is none) truncated to display width 36 + "(N)"'),
                 new ScreenElement('created-at datetime', L::Three, S::Ported, "op_format_date(created_at, 'XDateTimeJa')", 'LocalizedDate'),
                 new ScreenElement('author thumbnail', L::Two, S::Ported, 'image_tag_sf_image(Member->getImageFilename, 76x76)', 'Member->avatar 76×76 square linking to the entry, in the rowspan photo cell; falls back to no_image.gif'),
                 new ScreenElement('body excerpt', L::Two, S::Ported, 'op_truncate(op_decoration(body, true), 36, ..., 3)', 'BodyText::excerpt; single-line width 108 (OpenPNE 3 wraps to 3×36); <op:*> decoration tags stripped'),
@@ -182,7 +182,7 @@ class DiaryRouteParity extends RouteParity
                 new ScreenElement('pager navigation', L::Two, S::Ported, 'op_include_pager_navigation', 'keyset on (created_at, id): next is the older page, previous the head, no count is read out, and a feed that fits one page draws no band'),
                 new ScreenElement('author nickname', L::Two, S::Ported, 'op_diary_link_to_show withName'),
                 new ScreenElement('empty-state message', L::Three, S::Ported, 'op_include_box diaryList'),
-                new ScreenElement('per-entry title + comment count', L::Two, S::Ported, 'op_diary_get_title_and_count', 'DiaryTitle: title truncated to display width 36 + "(N)"'),
+                new ScreenElement('per-entry title + comment count', L::Two, S::Ported, 'op_diary_get_title_and_count', 'DiaryTitle: title (the opening of the body when there is none) truncated to display width 36 + "(N)"'),
                 new ScreenElement('created-at datetime', L::Three, S::Ported, "op_format_date(created_at, 'XDateTimeJa')", 'LocalizedDate'),
                 new ScreenElement('has-images icon', L::Three, S::Ported, 'op_diary_image_icon', 'pictures_count-driven icon_camera.gif, kept under the .imageIcon styling hook'),
             ],
@@ -191,7 +191,7 @@ class DiaryRouteParity extends RouteParity
                 new ScreenElement('owner post-diary link', L::Two, S::Ported, 'op_include_box link_to(diary_new)'),
                 new ScreenElement('pager navigation', L::Two, S::Ported, 'op_include_pager_navigation'),
                 new ScreenElement('archive period heading', L::Two, S::Ported, '$title .= op_format_date(...XCalendarMonth)'),
-                new ScreenElement('per-entry title + comment count', L::Two, S::Ported, 'op_diary_link_to_show', 'DiaryTitle: title truncated to display width 36 + "(N)"'),
+                new ScreenElement('per-entry title + comment count', L::Two, S::Ported, 'op_diary_link_to_show', 'DiaryTitle: title (the opening of the body when there is none) truncated to display width 36 + "(N)"'),
                 new ScreenElement('created-at datetime', L::Three, S::Ported, "op_format_date(created_at, 'XDateTimeJa')", 'LocalizedDate'),
                 new ScreenElement('LayoutB two-column + sidemenu (author, recent diaries)', L::Two, S::Ported, "decorate_with('layoutB') + get_component('diary','sidemenu')", 'x-diary.sidemenu; author avatar links to the profile'),
                 new ScreenElement('calendar archive sidemenu', L::Two, S::Ported, '_sidemenu.php Calendar_Month_Weekdays', 'DiaryCalendar month grid + clickable month/day archive nav (MemberDiaryDays)'),

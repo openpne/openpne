@@ -2,7 +2,6 @@
 
 namespace App\Features\Friend;
 
-use App\Compat\RouteParityRegistry;
 use App\Features\Block\BlockLookup;
 use App\Features\Friend\Actions\AcceptFriendRequest;
 use App\Features\Friend\Actions\CancelFriendRequest;
@@ -70,7 +69,7 @@ class FriendController extends Controller
 
         $viewer = $this->viewer();
 
-        return $this->classic('friend.manage', [
+        return $this->classicPage('friend.manage', [
             'friends' => $query($viewer, $viewer),
         ]);
     }
@@ -112,6 +111,10 @@ class FriendController extends Controller
         }
         if ($target->hasPendingRequestFrom($viewer)) {
             return redirect()->route('friend.requests');
+        }
+        if ($target->isAiAccount()) {
+            return redirect()->route('member.profile.show', $target)
+                ->with('error', $this->messageFor(FriendActionFailure::AiAccount));
         }
 
         return $this->respondWith($request, 'friend', [
@@ -190,7 +193,7 @@ class FriendController extends Controller
 
         $this->markLocalNavSubject($target); // the target's friend localNav
 
-        return $this->classic('friend.unlink', ['target' => $target]);
+        return $this->classicPage('friend.unlink', ['target' => $target]);
     }
 
     public function submitUnlink(Request $request, string $member, Unfriend $action): RedirectResponse
@@ -234,18 +237,6 @@ class FriendController extends Controller
         return SurfaceResolver::resolve($request, 'friend') === SurfaceResolver::MODERN
             ? 'friend.list'
             : 'friend.manage';
-    }
-
-    private function classic(string $view, array $data = []): View
-    {
-        return view($view, $data)->with('pageId', RouteParityRegistry::bodyId($this->routeName()));
-    }
-
-    private function routeName(): string
-    {
-        $route = request()->route();
-
-        return $route !== null ? (string) $route->getName() : '';
     }
 
     private function messageFor(FriendActionFailure $reason, int $retryAfter = 0): string

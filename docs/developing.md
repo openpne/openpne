@@ -23,7 +23,28 @@ it):
 composer test-frontend
 ```
 
-Notes:
+## Browser tests
+
+`tests/e2e` drives the main screens in a real Chromium: registering, writing, joining, talking,
+the Classic look and the admin panel. One more test opens each main screen at five widths, with
+long names on it, and fails where a text is cut to nothing, overlaps another or leaves the screen.
+Every test also fails on a script error or a request that failed.
+
+They need PHP and Node on the host ([Without Docker](#without-docker)), and a site already running
+is neither needed nor touched: each run installs a new one under `tests/e2e/.site` and serves
+it on port 8123 (`OPENPNE_E2E_PORT` changes it). Only the Vite dev server has to be stopped, as the
+built files are what is tested.
+
+```bash
+npx playwright install chromium   # once; or name one you have in OPENPNE_E2E_CHROMIUM
+npm run build                     # again after each change to resources/js or resources/css
+npm run e2e
+```
+
+A failed test leaves a screenshot and a trace in `tests/e2e/.results/8123`, and the site's own log is
+under `tests/e2e/.site/8123/storage/logs`. A new main screen goes in the list in `layout.spec.ts`.
+
+## Notes
 
 - Containers that write to the source tree run as `OPENPNE_UID:OPENPNE_GID`
   (`bin/dev-up` defaults both to your uid/gid; plain `docker compose` falls

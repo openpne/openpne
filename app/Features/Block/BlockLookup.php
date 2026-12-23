@@ -3,6 +3,7 @@
 namespace App\Features\Block;
 
 use App\Models\Member;
+use App\Support\Feature;
 use App\Support\ViewerRelations;
 use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +39,13 @@ class BlockLookup
             ->where('blocker_id', $blocker->getKey())
             ->where('blocked_id', $target->getKey())
             ->exists();
+    }
+
+    /** Whether the settings lead to $member's block list: with the unit off, only while there is a block to lift. */
+    public static function listOfferedTo(Member $member): bool
+    {
+        return Feature::Block->enabled()
+            || DB::table('member_blocks')->where('blocker_id', $member->getKey())->exists();
     }
 
     public static function hasAnyBlockBetween(Member $a, Member $b): bool

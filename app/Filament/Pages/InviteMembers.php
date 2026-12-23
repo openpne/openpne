@@ -14,6 +14,8 @@ use App\Features\Auth\RegistrationMode;
 use App\Features\Auth\RegistrationTokenSource;
 use App\Filament\Support\PanelActor;
 use App\Filament\Support\ScreenLink;
+use App\Filament\Widgets\InviteLinksWidget;
+use App\Models\InviteLink;
 use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Rules\NewEmailAddress;
@@ -39,9 +41,11 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Filament\Widgets\Widget;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Livewire\Attributes\On;
 
 /**
  * OpenPNE 3 pc_backend member/invite.
@@ -88,6 +92,12 @@ class InviteMembers extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         return [ScreenLink::to(RegistrationSettings::class)];
+    }
+
+    /** Shown only while a member's invite link works. @return list<class-string<Widget>> */
+    protected function getFooterWidgets(): array
+    {
+        return RegistrationMode::current()->allowsMemberInvite() && InviteLink::open()->exists() ? [InviteLinksWidget::class] : [];
     }
 
     public function mount(): void
@@ -227,7 +237,8 @@ class InviteMembers extends Page implements HasTable
     }
 
     /** The content schema was built before the action ran, so a page at capacity would keep hiding the form until the next request. */
-    private function seatFreed(): void
+    #[On(InviteLinksWidget::STOPPED)]
+    public function seatFreed(): void
     {
         unset($this->cachedSchemas['content']);
     }

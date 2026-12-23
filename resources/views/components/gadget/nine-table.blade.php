@@ -1,5 +1,5 @@
 {{-- A row × col thumbnail grid (friend/community list). `items` are ['url','imageUrl','name'],
-     plus an optional 'count' (rendered as "name (count)") and 'crown' bool (community admin);
+     plus an optional 'count' (rendered as "name (count)") 'crown' bool (community admin) and 'isAi' bool (marks an AI account's name);
      `type` (full|only_image|only_name) selects the photo/text rows. --}}
 @props(['items' => [], 'rows' => 3, 'cols' => 3, 'type' => 'full'])
 @php($items = collect($items)->values())
@@ -36,7 +36,7 @@
                         @php($item = $items[$j] ?? null)
                         <td>
                             @if ($item)
-                                <a href="{{ $item['url'] }}">{{ $item['name'] }}@isset($item['count']) ({{ $item['count'] }})@endisset</a>
+                                <a href="{{ $item['url'] }}">{{ $item['name'] }}@isset($item['count']) ({{ $item['count'] }})@endisset</a><x-classic.ai-mark :is-ai="$item['isAi'] ?? false" />
                             @endif
                         </td>
                     @endfor

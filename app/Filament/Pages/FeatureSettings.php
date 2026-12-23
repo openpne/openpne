@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * A key resolves to enabled while no `sns_settings` row exists, so an install that never opened this
- * page runs every unit (docs/internals/feature-toggles.md, "Storage").
+ * page runs every unit but those a new site starts without (docs/internals/feature-toggles.md, "Storage").
  *
  * @property-read Schema $form
  */
@@ -103,11 +103,13 @@ class FeatureSettings extends Page
 
     public function save(): void
     {
+        // A page opened before the site was updated holds no switch for a unit added since, which getState() reads as off.
+        $shown = array_filter($this->keys(), fn (SnsSettingKey $key): bool => array_key_exists($key->value, $this->data ?? []));
         $data = $this->form->getState();
         $before = SettingsSnapshot::ofSettings($this->keys());
 
-        DB::transaction(function () use ($data): void {
-            foreach ($this->keys() as $key) {
+        DB::transaction(function () use ($data, $shown): void {
+            foreach ($shown as $key) {
                 DB::table('sns_settings')->upsert([['key' => $key->value, 'value' => $key->encode($key->coerce($data[$key->value] ?? $key->default()))]], ['key'], ['value']);
             }
         });
@@ -175,6 +177,10 @@ class FeatureSettings extends Page
                     ->disabled(fn (Get $get): bool => ! $get($parent->settingKey()->value))
                     ->dehydrated()
                     ->helperText(__('Part of :parent. This switch has no effect while :parent is off.', ['parent' => $parent->label()]));
+            }
+
+            if ($feature === Feature::Block) {
+                $toggle->helperText(__('Switching it off stops new blocks. Blocks already made stay in effect, and members can still lift their own.'));
             }
 
             if ($feature === Feature::UploadFile) {

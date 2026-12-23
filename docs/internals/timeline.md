@@ -168,7 +168,8 @@ with `TimelinePostOrigin::Auto`. It is independent of the posting switch above: 
 writer, not a member, as OpenPNE 3's hooks were.
 
 The body is [`Announcement`](../../app/Features/Timeline/Announcement.php): a line such as
-`[日記] title` and, on the next line, the record's URL, fitted into the 140 code points a post
+`[日記] title` (a diary without one is announced as untitled,
+[diary.md](diary.md#a-title-is-optional)) and, on the next line, the record's URL, fitted into the 140 code points a post
 holds — the line gives way, the URL never does, and a URL that does not fit alone means no post
 (logged as a warning). The URL is an internal link, so the post carries the record's link card and
 opens in place; a URL inside the title takes the card instead, because a card follows the body's

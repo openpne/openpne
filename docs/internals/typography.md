@@ -36,9 +36,9 @@ heading rank. A settings row's name is an `h3` — the page is worth navigating 
 the row's content line, because that is what it is. A bare `h3` outside the recipe is that case, not
 a missed migration.
 
-`bar`, the name in the phone header and in the place bar, is not compared with the content ranks: the name is 16px at both widths, and the ranks from
-`display` to `label` start below the bar's line, so a page title or a settings group drawn larger
-than the name above it is not an inverted rank.
+`bar`, the name in the phone header and in the place bar, is not compared with the content ranks: the
+name is 16px at both widths, and the ranks from `display` to `label` start below the bar's line, so a
+page title or a settings group drawn larger than the name above it is not an inverted rank.
 
 More content ranks than three, because that is what the screens use: the notification settings
 page runs page title over section over nested heading, and collapsing the middle rank would leave two
@@ -65,5 +65,4 @@ and dark, including hover, focus and disabled.
 
 Plain CSS and semantic `<strong>` are outside it by construction, so they stay a review question. The
 budgets are per-file counts, which cannot see a removal and an addition inside one budgeted file
-cancelling out.
-Occurrence fingerprints would; move to those if that ever actually happens.
+cancelling out. Occurrence fingerprints would; move to those if that ever actually happens.
