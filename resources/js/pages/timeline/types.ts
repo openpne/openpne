@@ -31,6 +31,8 @@ export interface TimelinePostEntry {
     createdAt: string;
     /** The emoji on this post, in the order they first appeared. Always sent, empty for none. */
     reactions: ReactionChip[];
+    /** The viewer's own, or any post an administrator is shown. */
+    canDelete: boolean;
 }
 
 /** The rows of one feed page; the older cursor travels in Inertia's scroll metadata, not here. */

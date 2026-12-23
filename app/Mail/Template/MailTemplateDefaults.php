@@ -34,6 +34,10 @@ final class MailTemplateDefaults
             'en' => 'Your email address change was requested',
             'ja' => 'メールアドレス変更のリクエストを受け付けました',
         ],
+        'email-changed-by-operator' => [
+            'en' => 'Your email address was changed',
+            'ja' => '登録メールアドレスが変更されました',
+        ],
         'friend-requested' => [
             'en' => 'You have a new {{ op_term.friend }} request',
             'ja' => '{{ op_term.friend }}リクエストが届きました',
