@@ -72,7 +72,9 @@ SQLite's `LIKE` folds the case of ASCII letters and nothing else, and `NOCASE` o
 
 A search finds the term as typed: `whereContains` escapes the wildcards and names `!` as the escape
 character, which also stops MySQL and MariaDB from reading a backslash in the term as their default
-one.
+one. A stored body is searched without the separator the editor writes beside a mark
+([body-text.md](body-text.md#emphasis-beside-japanese)), which is taken out of the column only for a term
+that shares a character with it (`orWhereBodyContains`).
 
 ### Search limits
 

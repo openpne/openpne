@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Notifications;
 
+use App\Features\Notifications\NotificationKindLabel;
 use App\Jobs\BroadcastDiaryPosted;
 use App\Models\Diary;
 use App\Models\DirectMessage;
@@ -20,6 +21,7 @@ use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Exceptions;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Tests\Concerns\FakesWebPushTransport;
 use Tests\TestCase;
@@ -229,6 +231,26 @@ class WebPushNudgeTest extends TestCase
         $this->assertStringContainsString("{$name}さんが「{$groupName}」に新しい", $push['title']);
         $this->assertStringStartsWith('𝒜𝒜𝒜', $push['body']);
         $this->assertTrue(mb_check_encoding($push['body'], 'UTF-8'));
+    }
+
+    #[TestWith(['ja', 'group_topic_posted'])]
+    #[TestWith(['en', 'group_topic_posted'])]
+    #[TestWith(['ja', 'group_admin_transfer_requested'])]
+    public function test_names_too_long_for_a_push_are_shortened_and_the_sentence_kept(string $locale, string $kind): void
+    {
+        $author = Member::factory()->create(['name' => str_repeat('😀', 255)]);
+        $recipient = $this->subscribed();
+        $topic = GroupTopic::factory()->create(['group_id' => Group::factory()->create(['name' => str_repeat('😀', 64)])->getKey(), 'name' => 'Agenda']);
+
+        $recipient->notify((new WebPushNudge(['kind' => $kind, 'topic_id' => $topic->getKey(), 'group_id' => $topic->group_id], (int) $author->getKey()))->locale($locale));
+
+        $payload = (string) $this->webPushTransport->sent[0]['payload'];
+        $this->assertLessThanOrEqual(2820, strlen($payload));
+        app()->setLocale($locale);
+        $this->assertSame(
+            NotificationKindLabel::for($kind, null, str_repeat('😀', 63).'…', str_repeat('😀', 64)),
+            json_decode($payload, true)['title'],
+        );
     }
 
     public function test_a_kind_with_nothing_to_quote_carries_the_sentence_alone(): void

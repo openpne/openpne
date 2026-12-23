@@ -264,6 +264,9 @@ class NotificationPreviewTest extends TestCase
         $comment = GroupTopicComment::factory()->create(['group_topic_id' => $topic->getKey()]);
         $rows = [
             'comment, whose data carries no group' => ['kind' => 'group_topic_commented', 'topic_id' => $topic->getKey(), 'comment_id' => $comment->getKey()],
+            'a comment deleted since' => ['kind' => 'group_topic_commented', 'topic_id' => $topic->getKey(), 'comment_id' => 999],
+            'an event comment deleted since' => ['kind' => 'group_event_commented', 'event_id' => GroupEvent::factory()->create(['group_id' => $group->getKey()])->getKey(), 'comment_id' => 999],
+            'a reaction to a comment deleted since' => ['kind' => 'reaction_received', 'reactable_type' => 'groupTopicComment', 'reactable_id' => 999, 'topic_id' => $topic->getKey()],
             'a talk message deleted since' => ['kind' => 'group_talk_new_message', 'group_id' => $group->getKey(), 'message_id' => 999],
             'the group itself' => ['kind' => 'group_joined', 'group_id' => $group->getKey(), 'new_member_id' => 1],
             'no group' => ['kind' => 'friend_requested', 'requester_id' => 1],
@@ -273,11 +276,11 @@ class NotificationPreviewTest extends TestCase
             array_values(NotificationPreview::forMany($rows, $recipient)),
         );
 
-        $this->assertSame(['Book club', 'Book club', 'Book club', null], $names());
+        $this->assertSame([...array_fill(0, 6, 'Book club'), null], $names());
 
         $group->delete();
 
-        $this->assertSame([null, null, null, null], $names());
+        $this->assertSame(array_fill(0, 7, null), $names());
     }
 
     public function test_the_queries_do_not_grow_with_the_rows(): void
@@ -290,6 +293,8 @@ class NotificationPreviewTest extends TestCase
                     $made = $scenario($recipient);
                     $rows[] = $made[0] ?? $made;
                 }
+                $rows[] = ['kind' => 'group_topic_commented', 'topic_id' => GroupTopic::factory()->create()->getKey(), 'comment_id' => 999];
+                $rows[] = ['kind' => 'group_event_commented', 'event_id' => GroupEvent::factory()->create()->getKey(), 'comment_id' => 999];
             }
 
             return $rows;

@@ -27,6 +27,17 @@ class SearchDiariesTest extends TestCase
         $this->assertSame(2, $result->total());
     }
 
+    public function test_the_separator_beside_a_mark_is_not_matched(): void
+    {
+        $viewer = Member::factory()->create();
+        $this->diary('Shop', '東京&#8288;**「本店」**&#8288;で88円');
+        $this->diary('Trip', '東京&#8288;**「駅」**');
+
+        foreach (['88' => 1, '８８' => DB::connection()->getDriverName() === 'mysql' ? 1 : 0, '8288' => 0, '&#' => 0, ';' => 0, '東京' => 2, '88円' => 1] as $term => $found) {
+            $this->assertSame($found, (new SearchDiaries)($viewer, (string) $term)->total(), (string) $term);
+        }
+    }
+
     public function test_multiple_terms_are_and_connected(): void
     {
         $viewer = Member::factory()->create();

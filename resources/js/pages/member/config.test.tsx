@@ -23,7 +23,7 @@ vi.mock('@inertiajs/react', () => ({
 
 afterEach(cleanup);
 
-function renderHub(passkeys: number, totp: boolean) {
+function renderHub(passkeys: number, totp: boolean, push: object | null = null) {
     inertia.page = {
         component: 'member/config',
         url: '/member/config',
@@ -31,6 +31,7 @@ function renderHub(passkeys: number, totp: boolean) {
             auth: { user: { id: 1, name: 'Rin' } },
             locale: 'en',
             timezone: 'Asia/Tokyo',
+            push,
             form: {
                 email: { value: 'rin@example.com' },
                 passkeys: { count: passkeys },
@@ -58,4 +59,13 @@ test.each([
 
     expect(rowValue('Authenticator app')).toBe(expected);
     expect(screen.queryByText(/two[- ]factor/i)).toBeNull();
+});
+
+test('the notifications row speaks of push only where the site has it', () => {
+    renderHub(0, false);
+    expect(rowValue('Notifications')).toBe('Choose which notifications you receive, in-app and by email.');
+    cleanup();
+
+    renderHub(0, false, { vapidPublicKey: 'k', login: 'l' });
+    expect(rowValue('Notifications')).toBe('Choose which notifications you receive, in-app, by email, and by push.');
 });

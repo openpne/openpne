@@ -10,6 +10,13 @@ export interface HttpFailure {
 /** What had focus when the last visit started: a submit button is disabled while it waits, which drops its focus. */
 let focusedAtStart: HTMLElement | null = null;
 
+/** What an accepted confirmation was asked from, until its dialog has closed: a visit starts sooner, with focus still on the dialog's own button. */
+let confirmedFrom: HTMLElement | null = null;
+
+export function setConfirmedFrom(opener: HTMLElement | null): void {
+    confirmedFrom = opener;
+}
+
 function focused(): HTMLElement | null {
     const active = document.activeElement;
 
@@ -54,7 +61,7 @@ export function useHttpFailure(): HttpFailure | null {
  */
 export function installHttpExceptionHandling(): () => void {
     const offStart = router.on('start', () => {
-        focusedAtStart = focused();
+        focusedAtStart = confirmedFrom ?? focused();
     });
     // After the failure itself is raised, so only a failure outside a visit finds it empty.
     const offFinish = router.on('finish', () => {

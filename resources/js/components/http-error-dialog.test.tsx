@@ -1,9 +1,12 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ConfirmDialogHost, useConfirm } from '@/components/confirm-dialog';
 import { copyFor, HttpErrorDialog } from '@/components/http-error-dialog';
 import { dismissHttpFailure, installHttpExceptionHandling, raiseHttpFailure } from '@/lib/http-exception';
 import { renderWithProviders } from '@/lib/test-render';
 
+vi.mock('@/lib/i18n', () => ({ useT: () => (key: string) => key }));
 vi.mock('laravel-react-i18n', () => ({ useLaravelReactI18n: () => ({ t: (key: string) => key }) }));
 
 describe('copyFor', () => {
@@ -61,6 +64,47 @@ describe('focus on closing', () => {
 
         expect(screen.queryByRole('alertdialog')).toBeNull();
         await waitFor(() => expect(document.activeElement).toBe(send));
+    });
+
+    it('goes back to the button that asked for confirmation, not to the confirmation that is gone', async () => {
+        off = installHttpExceptionHandling();
+        function Page() {
+            const confirm = useConfirm();
+            const [sending, setSending] = useState(false);
+            const remove = async () => {
+                if (await confirm({ title: 'Delete this?' })) {
+                    document.dispatchEvent(new CustomEvent('inertia:start', { detail: { visit: {} } }));
+                    setSending(true);
+                    setTimeout(() => {
+                        fail();
+                        setSending(false);
+                    }, 20);
+                }
+            };
+
+            return (
+                <button disabled={sending} onClick={() => void remove()}>
+                    Delete
+                </button>
+            );
+        }
+        renderWithProviders(
+            <>
+                <Page />
+                <ConfirmDialogHost />
+                <HttpErrorDialog />
+            </>,
+        );
+        const remove = screen.getByRole('button', { name: 'Delete' });
+        remove.focus();
+        fireEvent.click(remove);
+        const ok = await screen.findByRole('button', { name: 'OK' });
+        ok.focus();
+        fireEvent.click(ok);
+
+        expect(await screen.findByText('Shorten the text or reduce the attachments, then send it again.')).toBeTruthy();
+        fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+        await waitFor(() => expect(document.activeElement).toBe(remove));
     });
 
     it('moves focus to nothing from a visit that already finished', async () => {

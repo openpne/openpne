@@ -111,7 +111,7 @@ function SavedIndicator({ show }: { show: boolean }) {
 
 export default function MemberConfig() {
     const t = useT();
-    const { form, auth } = usePage<ConfigProps>().props;
+    const { form, auth, push } = usePage<ConfigProps>().props;
 
     // One form per preference so saving one never resubmits another; the hooks run unconditionally,
     // and a fallback is inert because each optional section renders only when its key is present.
@@ -387,7 +387,7 @@ export default function MemberConfig() {
                 <GroupItem>
                     <DetailRow
                         title={t('Notifications')}
-                        value={t('Choose which notifications you receive, in-app, by email, and by push.')}
+                        value={t(push ? 'Choose which notifications you receive, in-app, by email, and by push.' : 'Choose which notifications you receive, in-app and by email.')}
                         action={
                             <ActionLink href="/member/config/notifications" variant="outline" size="sm">
                                 {t('Edit')}
