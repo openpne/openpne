@@ -21,7 +21,7 @@ export default function GroupTopicIndex() {
 
     return (
         <>
-            <Head title={t('%Topics%')} />
+            <Head title={`${t('%Topics%')} - ${group.name}`} />
             <BoardSearchForm id="group_topic_keyword" base={`/groups/${group.id}/topics`} keyword={keyword} />
             {topics.data.length === 0 ? (
                 <Panel>

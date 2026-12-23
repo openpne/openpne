@@ -29,7 +29,7 @@ export default function GroupTalkSearch() {
 
     return (
         <>
-            <Head title={hasKeyword ? t('Search results for :keyword', { keyword }) : t('Search the talk')} />
+            <Head title={`${hasKeyword ? t('Search results for :keyword', { keyword }) : t('Search the talk')} - ${group.name}`} />
             <KeywordSearchForm action={`/groups/${group.id}/talk/search`} keyword={keyword} placeholder={t('Search by keyword')} autoFocus={!hasKeyword} />
             {hasKeyword && (
                 <KeywordResults keyword={keyword} entries={entries} generation={streamGeneration} headUrl={headUrl}>

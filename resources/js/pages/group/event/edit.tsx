@@ -75,7 +75,7 @@ export default function GroupEventEdit() {
 
     return (
         <>
-            <Head title={title} />
+            <Head title={`${title} - ${group.name}`} />
             <ComposeSheetAction>
                 <Button
                     type="submit"

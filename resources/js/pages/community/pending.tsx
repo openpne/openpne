@@ -35,7 +35,7 @@ export default function CommunityPending() {
 
     return (
         <>
-            <Head title={t('Pending members')} />
+            <Head title={`${t('Pending members')} - ${group.name}`} />
             {applicants.data.length === 0 ? (
                 <Panel>
                     <p className="text-sm text-muted-foreground">{t('No pending requests.')}</p>
