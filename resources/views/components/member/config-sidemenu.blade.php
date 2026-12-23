@@ -1,6 +1,7 @@
 {{-- The settings categories, the current one rendered as plain text, the rest linked to
      ?category=. The privacy category is offered only while it has something to set (an age to
-     gate, or a profile-page choice the policy allows), the diary category only while the unit is
+     gate, or a profile-page choice the policy allows), the access block category while the unit is
+     switched on or the member has a block to lift, the diary category only while the unit is
      switched on, the AI category to a member the site offers them to or who already owns one, the
      recovery codes to a member holding a second factor, and the general category (the surface
      picker) only while both surfaces are served. --}}
@@ -11,6 +12,7 @@
     <ul>
         @foreach (\App\Features\Member\MemberConfigCategory::cases() as $category)
             @continue($category === \App\Features\Member\MemberConfigCategory::PublicFlag && ! $publicFlagAvailable)
+            @continue($category === \App\Features\Member\MemberConfigCategory::AccessBlock && ! \App\Features\Block\BlockLookup::listOfferedTo(auth()->user()))
             @continue($category === \App\Features\Member\MemberConfigCategory::Diary && ! \App\Support\Feature::Diary->enabled())
             @continue($category === \App\Features\Member\MemberConfigCategory::Ai && ! $aiAvailable)
             @continue($category === \App\Features\Member\MemberConfigCategory::General && ! \App\Support\SurfaceResolver::coexists())

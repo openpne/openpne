@@ -4,6 +4,7 @@ namespace App\Notifications\Diary;
 
 use App\Features\Block\BlockLookup;
 use App\Features\Diary\DiaryAccess;
+use App\Features\Diary\DiaryTitle;
 use App\Features\Member\MemberDisplayName;
 use App\Mail\Template\MailTemplate;
 use App\Models\Diary;
@@ -67,7 +68,8 @@ class DiaryPostedNotification extends Notification implements FeatureNotificatio
     {
         return $this->mailFromTemplate(MailTemplate::DiaryPostedNotified, [
             'member_name' => MemberDisplayName::of($this->author),
-            'diary_title' => $this->diary->title,
+            'diary_title' => DiaryTitle::label($this->diary),
+            'diary_has_title' => DiaryTitle::own($this->diary) !== '',
             'body' => BodyRenderer::plainText($this->diary->body, $this->diary->format),
             'url' => route('diary.show', ['diary' => $this->diary->getKey()]),
         ]);

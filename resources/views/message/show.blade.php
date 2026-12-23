@@ -37,7 +37,7 @@
                     <td>
                         <ul>
                             @forelse ($view->counterparties as $member)
-                                <li><a href="{{ route('member.profile.show', $member) }}">{{ $member->name }}</a></li>
+                                <li><a href="{{ route('member.profile.show', $member) }}">{{ $member->name }}</a><x-classic.ai-mark :is-ai="$member->isAiAccount()" /></li>
                             @empty
                                 <li>{{ __('%Withdrawn_member%') }}</li>
                             @endforelse

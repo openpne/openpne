@@ -2,7 +2,6 @@
 
 namespace App\Features\DirectMessage;
 
-use App\Compat\RouteParityRegistry;
 use App\Features\DirectMessage\Actions\PurgeDirectMessages;
 use App\Features\DirectMessage\Actions\RestoreDirectMessages;
 use App\Features\DirectMessage\Actions\SendDirectMessage;
@@ -209,7 +208,7 @@ class DirectMessageController extends Controller
         $view = $query($this->viewer(), DirectMessageBox::Trash, $message);
         abort_if($view === null, 404);
 
-        return $this->classic('message.purge_confirm', ['message' => $view->message]);
+        return $this->classicPage('message.purge_confirm', ['message' => $view->message]);
     }
 
     /** OpenPNE 3 deleteDustMessage. */
@@ -248,7 +247,7 @@ class DirectMessageController extends Controller
             // A Modern purge is always confirmed, so an unconfirmed one here is a client error and
             // nothing is purged.
             if (SurfaceResolver::resolve($request, 'directMessage') === SurfaceResolver::CLASSIC) {
-                return $this->classic('message.bulk_purge_confirm', ['ids' => $ids]);
+                return $this->classicPage('message.bulk_purge_confirm', ['ids' => $ids]);
             }
 
             return redirect()->route($trashList);
@@ -264,7 +263,7 @@ class DirectMessageController extends Controller
     {
         $this->markLocalNavSubject($recipient); // OpenPNE 3 setFriendNav on sendToFriend / reply / edit
 
-        return $this->classic('message.compose', [
+        return $this->classicPage('message.compose', [
             'recipient' => $recipient,
             'parentId' => $parentId,
             'threadId' => $threadId,
@@ -358,7 +357,7 @@ class DirectMessageController extends Controller
             return redirect()->route('message.chat.index');
         }
 
-        return $this->classic('message.list', [
+        return $this->classicPage('message.list', [
             'box' => $box,
             'messages' => $query($this->viewer(), $box, withRepliedStatus: true),
         ]);
@@ -375,19 +374,6 @@ class DirectMessageController extends Controller
         $view = $query($this->viewer(), $box, $messageId);
         abort_if($view === null, 404);
 
-        return $this->classic('message.show', ['view' => $view]);
-    }
-
-    /** Render a Classic view with the OpenPNE 3 page_{module}_{action} body id from the parity. */
-    private function classic(string $view, array $data = []): View
-    {
-        return view($view, $data)->with('pageId', RouteParityRegistry::bodyId($this->routeName()));
-    }
-
-    private function routeName(): string
-    {
-        $route = request()->route();
-
-        return $route !== null ? (string) $route->getName() : '';
+        return $this->classicPage('message.show', ['view' => $view]);
     }
 }

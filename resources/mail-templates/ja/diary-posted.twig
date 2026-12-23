@@ -1,7 +1,9 @@
 {{ member_name }}さんが新しい日記を投稿しました。
 
+{% if diary_has_title %}
 {{ diary_title }}
 
+{% endif %}
 {{ body }}
 
 {{ url }}

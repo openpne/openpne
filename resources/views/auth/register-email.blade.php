@@ -6,7 +6,7 @@
     {{-- Enter an address, a registration link is mailed. The "sent" confirmation is a separate
          screen (register.sent). --}}
     <x-classic.parts id="requestRegisterURL" name="form" :title="__('Register')">
-        <form method="POST" action="{{ route('register.request') }}">
+        <form method="POST" action="{{ $action }}">
             @csrf
             {{-- Honeypot: off-screen and not announced, so a person never fills it; a bot that
                  does has its submit silently dropped (SpamTrap). --}}

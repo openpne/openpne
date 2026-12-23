@@ -66,6 +66,8 @@ class ProfileController extends Controller
             $viewer->isFriendsWith($member) => 'friend',
             $member->hasPendingRequestFrom($viewer) => 'sent',
             $viewer->hasPendingRequestFrom($member) => 'received',
+            // Nothing signs in as an AI account to answer a request, so none is offered.
+            $member->isAiAccount() => null,
             default => 'none',
         } : null;
 

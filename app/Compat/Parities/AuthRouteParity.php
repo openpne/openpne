@@ -34,6 +34,9 @@ class AuthRouteParity extends RouteParity
             new RouteMap(null, null, 'register', 'GET', op3Action: 'requestRegisterURL', op3Module: 'opAuthMailAddress'),
             new RouteMap(null, null, 'register.sent', 'GET', op3Action: 'requestRegisterURL', op3Module: 'opAuthMailAddress'),
 
+            new RouteMap(null, null, 'invite_link.show', 'GET', op3Action: 'requestRegisterURL', op3Module: 'opAuthMailAddress'),
+            new RouteMap(null, null, 'invite_link.sent', 'GET', op3Action: 'requestRegisterURL', op3Module: 'opAuthMailAddress'),
+
             // OpenPNE 3's mailed link hit opAuthMailAddress/register, which forwarded to
             // member/registerInput; the body id follows the rendered form.
             new RouteMap(null, null, 'register.form', 'GET', op3Action: 'registerInput', op3Module: 'member'),

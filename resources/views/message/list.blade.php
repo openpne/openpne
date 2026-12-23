@@ -49,7 +49,7 @@
                             <td><span><input type="checkbox" name="ids[]" value="{{ $item->messageId }}" aria-label="{{ $rowTitle }}"></span></td>
                             <td><span>
                                 @if ($item->counterparty)
-                                    <a href="{{ route('member.profile.show', $item->counterparty) }}">{{ $item->counterparty->name }}</a>
+                                    <a href="{{ route('member.profile.show', $item->counterparty) }}">{{ $item->counterparty->name }}</a><x-classic.ai-mark :is-ai="$item->counterparty->isAiAccount()" />
                                 @else
                                     {{ __('%Withdrawn_member%') }}
                                 @endif

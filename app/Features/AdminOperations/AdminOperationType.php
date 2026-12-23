@@ -20,6 +20,7 @@ enum AdminOperationType: string
     case InvitationsSent = 'invitations.sent';
     case InvitationLinkPrinted = 'invitations.link_printed';
     case InvitationsRevoked = 'invitations.revoked';
+    case InviteLinkStopped = 'invitations.invite_link_stopped';
 
     case ContentDeleted = 'content.deleted';
     case FilesDeleted = 'files.deleted';
@@ -42,7 +43,7 @@ enum AdminOperationType: string
             self::MemberBanned, self::MemberUnbanned, self::MemberWithdrawn, self::MemberMfaDisabled,
             self::MemberEmailChanged, self::AdministratorGranted, self::AdministratorRevoked,
             self::TokenIssued, self::TokenRevoked, self::MembersExported, self::InvitationsSent,
-            self::InvitationLinkPrinted, self::InvitationsRevoked => AdminOperationCategory::Members,
+            self::InvitationLinkPrinted, self::InvitationsRevoked, self::InviteLinkStopped => AdminOperationCategory::Members,
             self::ContentDeleted, self::FilesDeleted, self::FileUploaded, self::ParticipantRemoved,
             self::GroupUpdated, self::GroupMadeDefault, self::GroupUnmadeDefault,
             self::GroupMembersAdded => AdminOperationCategory::Content,
@@ -58,7 +59,7 @@ enum AdminOperationType: string
             self::MemberBanned, self::MemberUnbanned, self::MemberWithdrawn, self::MemberMfaDisabled,
             self::MemberEmailChanged, self::AdministratorGranted, self::AdministratorRevoked,
             self::TokenIssued, self::TokenRevoked, self::MembersExported, self::InvitationLinkPrinted,
-            self::InvitationsRevoked => true,
+            self::InvitationsRevoked, self::InviteLinkStopped => true,
             default => false,
         };
     }

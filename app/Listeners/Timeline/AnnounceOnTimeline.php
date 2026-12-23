@@ -2,6 +2,7 @@
 
 namespace App\Listeners\Timeline;
 
+use App\Features\Diary\DiaryTitle;
 use App\Features\Diary\Events\DiaryPosted;
 use App\Features\GroupEvent\Events\EventPosted;
 use App\Features\GroupTopic\Events\TopicPosted;
@@ -68,9 +69,13 @@ class AnnounceOnTimeline
             ? Visibility::Members
             : $diary->visibility;
 
+        // Never the body's opening: this line is stored, and would keep those words after the diary is narrowed or
+        // deleted. The link card under it shows them, to whoever may read the diary.
+        $title = DiaryTitle::own($diary);
+
         $this->post(
             $event->author,
-            $this->announcement->diary((string) $diary->title, route('diary.show', $diary), $this->locale()),
+            $this->announcement->diary($title === '' ? __('Untitled', [], $this->locale()) : $title, route('diary.show', $diary), $this->locale()),
             $visibility,
         );
     }

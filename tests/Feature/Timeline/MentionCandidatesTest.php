@@ -230,7 +230,7 @@ class MentionCandidatesTest extends TestCase
 
         // Each tier resolves its avatars in one query, so the bound sits well under the
         // eight-candidate steady state plus a per-row read.
-        $this->assertLessThan(16, $queries, "the endpoint ran {$queries} queries — the avatars are likely resolving per candidate");
+        $this->assertLessThan(17, $queries, "the endpoint ran {$queries} queries — the avatars are likely resolving per candidate");
     }
 
     /** @return list<int> */

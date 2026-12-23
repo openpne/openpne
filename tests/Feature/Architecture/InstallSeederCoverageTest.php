@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Architecture;
 
+use App\Support\SnsSettingKey;
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Runner\UpgradeRunner;
 use App\Upgrade\StepRegistry;
@@ -40,12 +41,15 @@ class InstallSeederCoverageTest extends TestCase
         $targets = (new UpgradeRunner(new InsertSelectCompiler, StepRegistry::all()))->targetTables();
         $before = array_filter($targets, static fn (string $table): bool => DB::table($table)->exists());
 
+        $settings = DB::table('sns_settings')->pluck('key')->all();
         $this->seed(InstallSeeder::class);
 
         $written = array_values(array_filter($targets, static fn (string $table): bool => ! in_array($table, $before, true) && DB::table($table)->exists()));
 
         $this->assertNotEmpty($written);
-        $this->assertSame([], array_values(array_diff($written, UpgradeRunner::INSTALL_TABLES)), 'an installed table the upgrade would collide on is not checked');
+        // The upgrade copies into sns_settings beside whatever an operator set, so what must not collide there is the key.
+        $this->assertSame([SnsSettingKey::FeatureBlockEnabled->value], DB::table('sns_settings')->whereNotIn('key', $settings)->pluck('key')->all(), 'a new install-time setting: check that no upgrade step writes the key');
+        $this->assertSame([], array_values(array_diff($written, ['sns_settings'], UpgradeRunner::INSTALL_TABLES)), 'an installed table the upgrade would collide on is not checked');
         $this->assertSame([], array_values(array_diff(UpgradeRunner::INSTALL_TABLES, $targets)), 'INSTALL_TABLES names a table no step targets');
     }
 }

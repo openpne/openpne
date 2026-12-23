@@ -51,8 +51,8 @@ export default function DiaryList() {
         });
     };
 
-    const deleteDiary = async (id: number, diaryTitle: string) => {
-        if (await confirm({ title: t('Delete this %diary%?'), description: diaryTitle, confirmLabel: t('Delete'), danger: true })) {
+    const deleteDiary = async (id: number, diaryLabel: string) => {
+        if (await confirm({ title: t('Delete this %diary%?'), description: diaryLabel, confirmLabel: t('Delete'), danger: true })) {
             router.post(`/diary/delete/${id}`);
         }
     };
@@ -110,7 +110,7 @@ export default function DiaryList() {
                                                 <Link href={`/diary/edit/${entry.id}`} className="text-muted-foreground hover:text-foreground">
                                                     {t('Edit')}
                                                 </Link>
-                                                <button type="button" onClick={() => deleteDiary(entry.id, entry.title)} className={dangerActionClass}>
+                                                <button type="button" onClick={() => deleteDiary(entry.id, entry.label)} className={dangerActionClass}>
                                                     {t('Delete')}
                                                 </button>
                                             </>

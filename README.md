@@ -70,6 +70,9 @@ A site that serves people installs a tagged release (`v4.0.0-alpha.N`, under
 [Releases](https://github.com/openpne/openpne/releases)), not the `main` branch. `main` is the
 development line and moves with every merged change.
 
+The guides below are the ones on `main` when you read them here, and may name what no release has
+yet. Each release carries its own in `docs/`: on GitHub, choose the release's tag in place of `main`.
+
 [docs/installing.md](docs/installing.md) sets a release up on a server: PHP 8.5 or 8.6, SQLite,
 MySQL or MariaDB, a web server, and a way to run queued work. The site needs a host name of its
 own, which a subdomain such as `sns.example.com` can be: under a path such as
