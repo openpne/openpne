@@ -154,12 +154,13 @@ class WithdrawMember
 
     /**
      * The dissolve runs after each group's lock commits, so its byte purge stays outside that
-     * transaction. Re-runnable: deleteMemberRow() calls it again if a membership raced in.
+     * transaction. Re-runnable: deleteMemberRow() calls it again if a membership raced in, or if a group
+     * found to have no one else was joined before its dissolve and has to be handed over.
      */
     private function drainGroups(Member $member): void
     {
         foreach ($this->handOverAdminGroups($member) as $group) {
-            $this->deleteGroup->purge($group);
+            $this->deleteGroup->purgeUnlessJoined($group, $member);
         }
     }
 

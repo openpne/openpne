@@ -13,13 +13,20 @@ use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
+use Closure;
 use Illuminate\Support\Facades\DB;
 
 class DeleteGroup
 {
     public function __invoke(Member $actor, Group $group): void
     {
-        $this->sweep($group, $actor);
+        $this->sweep($group, function (Group $locked) use ($actor): bool {
+            if (! GroupMembership::isAdmin($locked, $actor)) {
+                throw new GroupActionException(GroupActionFailure::NotAdmin);
+            }
+
+            return true;
+        });
     }
 
     /**
@@ -30,12 +37,19 @@ class DeleteGroup
      */
     public function purge(Group $group): void
     {
-        $this->sweep($group, null);
+        $this->sweep($group);
     }
 
-    private function sweep(Group $group, ?Member $admin): void
+    /** `purge()` for a group its only member is leaving: one somebody has joined by now stays, and so does the leaver's seat. */
+    public function purgeUnlessJoined(Group $group, Member $leaving): void
     {
-        $fileIds = DB::transaction(function () use ($group, $admin): array {
+        $this->sweep($group, fn (Group $locked): bool => ! $locked->members()->where('member_id', '!=', $leaving->getKey())->exists());
+    }
+
+    /** @param (Closure(Group): bool)|null $proceeds asked under the locks; false leaves the group as it is */
+    private function sweep(Group $group, ?Closure $proceeds = null): void
+    {
+        $fileIds = DB::transaction(function () use ($group, $proceeds): array {
             $locked = Group::whereKey($group->getKey())->lockForUpdate()->first();
             if ($locked === null) {
                 return []; // already deleted by a concurrent request
@@ -45,8 +59,8 @@ class DeleteGroup
             BoardSweep::holdBoards($groupId);
 
             // After holdBoards, because this read takes the snapshot (docs/internals/group-boards.md, "Tearing a group down").
-            if ($admin !== null && ! GroupMembership::isAdmin($locked, $admin)) {
-                throw new GroupActionException(GroupActionFailure::NotAdmin);
+            if ($proceeds !== null && ! $proceeds($locked)) {
+                return [];
             }
 
             $topics = DB::table('group_topics')->where('group_id', $groupId)->select('id');

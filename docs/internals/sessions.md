@@ -90,8 +90,8 @@ are is in [security.md](security.md#session-lifetime).
 A form that fails validation flashes its input into the session, and a visitor without a session gets
 a row per request. [`GuestFlashLimit`](../../app/Session/GuestFlashLimit.php), run as a guest's
 session is saved, keeps 64 KB of old input as the session's JSON writes it (about 10,000 Japanese
-characters), leaving out a value that does not fit, and drops an error bag whose name is over 100
-bytes. A signed-in member's input is kept whole, since a long diary
+characters) and as much of the error messages, leaving out a value that does not fit, and drops an
+error bag whose name is over 100 bytes. A signed-in member's input is kept whole, since a long diary
 entry has to come back.
 
 ## Revocation
@@ -149,7 +149,7 @@ of them, or all but the one in use. Neither asks for an identity check: ending a
   device. A session signed in before logins carried an identifier is named by a digest of its id, which
   nothing moves: the identity check has it sign in again first.
 - **Ending one** (`SessionRevocation::revokeLogin()`) ends the login as its own logout would
-  ([security.md](security.md), "Grants"), deletes its push subscriptions, then deletes its rows; the
+  ([security.md](security.md), "Grants"), under the key the list names it by, deletes its push subscriptions, then deletes its rows; the
   generation stays, so no other device is signed out. A request the device still has running updates its
   row and never inserts it, so it brings nothing back. The next request opens an empty session, so a
   form left open there is answered with a 419.

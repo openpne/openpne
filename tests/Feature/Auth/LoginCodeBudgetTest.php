@@ -8,17 +8,20 @@ use App\Auth\Reauth\ReauthCodeBudget;
 use App\Features\Member\Actions\ForceDisableMemberMfa;
 use App\Models\Member;
 use App\Notifications\Member\MfaLoginCodesPausedNotification;
+use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Passkeys\Actions\GenerateRegistrationOptions;
 use Laravel\Passkeys\Actions\StorePasskey;
 use Laravel\Passkeys\Support\WebAuthn;
 use PragmaRX\Google2FA\Google2FA;
+use RuntimeException;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\Support\FakeAuthenticator;
 use Tests\TestCase;
@@ -128,6 +131,43 @@ class LoginCodeBudgetTest extends TestCase
 
         $this->assertSame(ReauthCodeBudget::MAX_CONSECUTIVE + 2, $this->failures());
         Notification::assertSentToTimes($this->member, MfaLoginCodesPausedNotification::class, 1);
+    }
+
+    public function test_a_mail_that_fails_as_the_pause_begins_keeps_the_refusal_and_is_sent_at_a_later_code(): void
+    {
+        $this->countFailures(ReauthCodeBudget::MAX_CONSECUTIVE);
+        $this->startChallenge();
+        Exceptions::fake();
+        $sent = 0;
+        Notification::swap(new class($sent) implements Dispatcher
+        {
+            private int $calls = 0;
+
+            public function __construct(private int &$sent) {}
+
+            public function send($notifiables, $notification)
+            {
+                throw_if(++$this->calls <= 2, new RuntimeException('the mail server is down'));
+                $this->sent++;
+            }
+
+            public function sendNow($notifiables, $notification, ?array $channels = null)
+            {
+                $this->send($notifiables, $notification);
+            }
+        });
+
+        // The first fails; the second code retries it and fails too, so the third waits its minute.
+        foreach ([[0, 0], [0, 0], [0, 0], [61, 1], [61, 1]] as [$secondsLater, $sentSoFar]) {
+            $this->travel($secondsLater)->seconds();
+            $this->post('/two-factor-challenge', ['code' => '000000'])
+                ->assertRedirect('/two-factor-challenge')
+                ->assertSessionHasErrors(['code' => __(self::PAUSED)]);
+            $this->assertSame($sentSoFar, $sent);
+        }
+
+        Exceptions::assertReportedCount(2);
+        $this->assertOneSecurityEvent('mfa.login_codes_paused');
     }
 
     public function test_a_code_sent_beside_a_wrong_recovery_code_is_counted(): void
