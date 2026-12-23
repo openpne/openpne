@@ -220,7 +220,7 @@ class AdminOperationHistoryTest extends TestCase
             EditNavigation::class => $navigation->id,
             EditGadget::class => $gadget->id,
             EditProfile::class => $profile->id,
-            EditGroup::class => Group::factory()->create()->id,
+            EditGroup::class => Group::factory()->create(['description' => ''])->id,
             EditGroupCategory::class => GroupCategory::factory()->create()->id,
         ];
 
@@ -418,6 +418,8 @@ class AdminOperationHistoryTest extends TestCase
         $operation = $this->only(AdminOperationType::SettingsChanged);
         $this->assertSame(['items' => ['footer_after']], $operation->details);
         $this->assertSame(SnsSettingKey::FooterAfter->label(), AdminOperationText::note($operation));
+        $operation->details = ['items' => ['gadgets:1 (freeArea, home/contents)', 'banners:top_after']];
+        $this->assertSame('Gadget, Banner', AdminOperationText::note($operation));
     }
 
     public function test_an_operation_stands_when_its_record_cannot_be_written(): void

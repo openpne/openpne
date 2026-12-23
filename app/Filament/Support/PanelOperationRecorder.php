@@ -234,7 +234,8 @@ final class PanelOperationRecorder
         $labels = static fn (Closure $label): array => array_map($label, ['ja_JP', 'en']);
 
         return serialize([
-            Arr::except($stored->getAttributes(), [$record->getUpdatedAtColumn()]),
+            // A row brought from OpenPNE 3 may hold '' where a save writes null.
+            array_map(static fn (mixed $value): mixed => $value === '' ? null : $value, Arr::except($stored->getAttributes(), [$record->getUpdatedAtColumn()])),
             match (true) {
                 $stored instanceof Navigation => $labels(fn (string $lang): string => $stored->getCaption($lang)),
                 $stored instanceof Profile => $labels(fn (string $lang): array => [$stored->getCaption($lang), (string) $stored->getInfo($lang)]),

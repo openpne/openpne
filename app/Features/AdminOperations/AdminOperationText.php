@@ -123,6 +123,11 @@ final class AdminOperationText
     /** Null for an item that only its screen names. */
     private static function item(string $item): ?string
     {
-        return SnsSettingKey::tryFrom($item)?->label() ?? MailTemplate::tryFrom($item)?->caption();
+        return match (true) {
+            // Where openpne:convert-operator-html wrote (App\Support\OperatorContentItem).
+            str_starts_with($item, 'gadgets:') => __('Gadget'),
+            str_starts_with($item, 'banners:') => __('Banner'),
+            default => SnsSettingKey::tryFrom($item)?->label() ?? MailTemplate::tryFrom($item)?->caption(),
+        };
     }
 }
