@@ -30,11 +30,16 @@ hold 140 characters at most, or 20,000 of a kind with a longer body. It stops ea
 The window counts rows before visibility is asked, so what it costs does not depend on the reader.
 
 When a request stops at its window with a page not full, the answer says how far back it read
-(`searchedTo`) and the button under the list reads the next window. A site with fewer rows than a window
+(`searchedTo`, a day) and the button under the list reads the next window. A site with fewer rows than a window
 never sees this: its first answer is complete.
 
 `searchedTo` travels inside the `entries` scroll prop, next to the rows, because a "load more" asks for
-that prop alone; Inertia appends the rows and replaces the rest of it.
+that prop alone; Inertia appends the rows and replaces the rest of it. A row read twice, such as a topic
+that moved back when its newest comment was deleted, replaces the one already listed.
+
+The row a window ends at may be one the reader may not see, so this screen encrypts its cursors and
+`searchedTo` names a day rather than a time. Other streams take their cursors from rows the reader was
+shown and leave them readable.
 
 Measured with 1M top-level posts among 1.3M timeline rows and 200k diaries of 500 characters on
 average, everything in memory, one request for a term that is not there:

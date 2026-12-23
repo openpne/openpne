@@ -40,6 +40,8 @@ export interface ChromeTab {
     badge?: CountBadge;
     /** A guest's frame keeps only the tabs marked so, since every other one leads to the login wall. */
     openToGuest?: true;
+    /** The query parameter that takes what is in the search box now, submitted or not. */
+    draftParam?: string;
 }
 
 export interface ChromeAction {
@@ -306,7 +308,7 @@ const SEARCH_KIND_LABELS: Record<SearchKind, ChromeLabel> = {
     group: COMMUNITIES,
 };
 
-/** What was typed goes along, so a reader who finds nothing in one kind only has to press the next. */
+/** The keyword goes along (with what is typed since, through `draftParam`), so a reader who finds nothing in one kind only has to press the next. */
 const searchTabs = (props: Record<string, unknown>, active: SearchKind | 'member', keyword: string): Partial<Chrome> => {
     const query = (name: string) => (keyword === '' ? '' : `?${name}=${encodeURIComponent(keyword)}`);
     const { searchKinds = [] } = props as { searchKinds?: SearchKind[] };
@@ -316,8 +318,8 @@ const searchTabs = (props: Record<string, unknown>, active: SearchKind | 'member
         title: SEARCH,
         tabsLabel: SEARCH,
         tabs: [
-            ...searchKinds.map((kind) => ({ href: `/search/${kind}${query('keyword')}`, label: SEARCH_KIND_LABELS[kind], active: active === kind })),
-            { href: `/member/search${query('name')}`, label: t('Members'), active: active === 'member' },
+            ...searchKinds.map((kind) => ({ href: `/search/${kind}${query('keyword')}`, draftParam: 'keyword', label: SEARCH_KIND_LABELS[kind], active: active === kind })),
+            { href: `/member/search${query('name')}`, draftParam: 'name', label: t('Members'), active: active === 'member' },
         ],
     };
 };

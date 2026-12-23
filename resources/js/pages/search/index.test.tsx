@@ -57,8 +57,7 @@ test('nothing in the whole kind is said as such, with nothing to press', () => {
 });
 
 test('nothing so far says how far back it looked and offers to go on', () => {
-    // 23:30 UTC is the next day on the site.
-    arrive({ entries: { data: [], searchedTo: '2025-12-16T23:30:00+00:00' } }, true);
+    arrive({ entries: { data: [], searchedTo: '2025-12-17' } }, true);
 
     expect(screen.getByRole('status').textContent).toContain('December 17, 2025');
     expect(screen.queryByText('Nothing matched "tea".')).toBeNull();

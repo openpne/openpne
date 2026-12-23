@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { List, ListRow, Panel, stretchedLink } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import { useSearchDraft } from '@/lib/search-draft';
 import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
 import type { AgeRange, MemberRow, MonthDayRange, SearchCriteria, SearchFormField } from './types';
@@ -28,6 +29,7 @@ export default function MemberSearch() {
     const { profiles, members, criteria, showAge } = usePage<SearchProps>().props;
 
     const [name, setName] = useState(criteria.name ?? '');
+    useSearchDraft(name);
     const [profile, setProfile] = useState<Record<string, string | string[]>>(criteria.profile ?? {});
     const [date, setDate] = useState<Record<string, { from?: string; to?: string }>>(criteria.date ?? {});
     const [monthday, setMonthday] = useState<Record<string, MonthDayRange>>(criteria.monthday ?? {});

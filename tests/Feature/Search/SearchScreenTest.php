@@ -211,6 +211,25 @@ class SearchScreenTest extends TestCase
             ->assertInertia(fn ($page) => $page->has('entries.data', 1)->where('entries.data.0.body', 'tea 1')->where('headUrl', route('search.show', ['kind' => 'timeline', 'keyword' => 'tea'])));
     }
 
+    /** A window can end at a row the reader may not see (docs/internals/search.md, "One window per request"). */
+    public function test_a_cursor_tells_nothing_of_its_row_and_an_unreadable_one_is_the_head(): void
+    {
+        TimelinePost::factory()->count(21)->create(['body' => 'tea', 'visibility' => Visibility::Members, 'created_at' => '2026-06-01 09:00:00']);
+
+        $next = $this->search('timeline', 'tea')->viewData('page')['scrollProps']['entries']['nextPage'];
+        $this->assertStringNotContainsString('2026-06-01', $next.base64_decode($next));
+
+        foreach (['2026-06-01T09:00:00+00:00|1', 'x', ['x']] as $before) {
+            $this->get('/search/timeline?'.http_build_query(['keyword' => 'tea', 'before' => $before]))
+                ->assertInertia(fn ($page) => $page->has('entries.data', 20)->where('headUrl', null));
+        }
+    }
+
+    public function test_a_row_read_twice_replaces_the_one_already_listed(): void
+    {
+        $this->assertContains('entries.data.id', $this->search('topic', 'tea')->viewData('page')['matchPropsOn']);
+    }
+
     /** Rows sharing a second straddle the windows' edges, and the reader may see only some of the rows a window counts. */
     #[DataProvider('kinds')]
     public function test_windows_meet_without_a_gap_or_a_repeat(string $kind): void

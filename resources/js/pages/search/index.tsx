@@ -9,6 +9,7 @@ import { List, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import type { SearchKind } from '@/lib/member-chrome';
 import { useReactions } from '@/lib/reactions/use-reactions';
+import { useSearchDraft } from '@/lib/search-draft';
 import { useDateFormat } from '@/lib/use-date-format';
 import type { PageProps } from '@/types';
 import { ActivityRow, type CommunityActivityEntry } from '../community/activity-row';
@@ -20,7 +21,7 @@ import { TimelineFeedList } from '../timeline/feed-list';
 import { timelineReactionEndpoints } from '../timeline/reactions';
 import type { TimelinePostEntry } from '../timeline/types';
 
-/** `searchedTo` is how far back the last request read when it stopped short of a full page; null at a full page or the end. */
+/** `searchedTo` is the site's day the last request read when it stopped short of a full page; null at a full page or the end. */
 interface Entries<Row> {
     data: Row[];
     searchedTo: string | null;
@@ -51,8 +52,8 @@ export default function SearchIndex() {
     return (
         <>
             <Head title={hasKeyword ? t('Search results for :keyword', { keyword }) : t('Search')} />
-            {/* Keyed so a tab, a back or a fresh search shows the keyword its results answer. */}
-            <SearchForm key={`${kind}:${keyword}`} kind={kind} keyword={keyword} />
+            {/* Not keyed: a submit keeps the page's state, so the box keeps its focus and what is typed meanwhile. */}
+            <SearchForm kind={kind} keyword={keyword} />
             {hasKeyword && <SearchResults />}
         </>
     );
@@ -62,6 +63,7 @@ function SearchForm({ kind, keyword }: { kind: SearchKind; keyword: string }) {
     const t = useT();
     const [input, setInput] = useState(keyword);
     const [searching, setSearching] = useState(false);
+    useSearchDraft(input);
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -99,7 +101,6 @@ function SearchResults() {
     const { props } = usePage<SearchProps>();
     const { keyword, entries, streamGeneration, headUrl } = props;
     const { searchedTo } = entries;
-    const searchedDay = searchedTo === null ? null : date.siteDay(searchedTo);
     const found = entries.data.length > 0;
 
     return (
@@ -124,10 +125,10 @@ function SearchResults() {
                 )}
                 {/* Always mounted, so a reader who presses for older entries and gets none hears how far the search has come. */}
                 <p role="status" className={searchedTo === null ? 'sr-only' : 'pt-4 text-center text-sm text-muted-foreground'}>
-                    {searchedDay !== null &&
+                    {searchedTo !== null &&
                         (found
-                            ? t('Searched back to :date.', { date: date.civilDate(searchedDay) })
-                            : t('Nothing found back to :date.', { date: date.civilDate(searchedDay) }))}
+                            ? t('Searched back to :date.', { date: date.civilDate(searchedTo) })
+                            : t('Nothing found back to :date.', { date: date.civilDate(searchedTo) }))}
                 </p>
             </LoadOlder>
         </>

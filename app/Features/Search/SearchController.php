@@ -17,10 +17,12 @@ use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamProps;
 use App\Support\Stream\StreamRequest;
 use App\Support\SurfaceResolver;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 use Inertia\ScrollMetadata;
@@ -40,7 +42,7 @@ class SearchController extends Controller
         }
 
         $viewer = $this->viewer();
-        $before = StreamRequest::before($request);
+        $before = $this->openCursor($request->query(StreamRequest::PARAM));
         $terms = SearchDiaries::terms($keyword);
         $page = $terms === [] ? new SearchPage(new Collection, null, null) : $query($viewer, $kind, $terms, $before);
 
@@ -73,6 +75,7 @@ class SearchController extends Controller
 
     /**
      * `searchedTo` rides inside the prop the client loads more of: a "load more" asks for nothing else.
+     * It is a day and no more, since the row it comes from may be one the reader may not see.
      *
      * @param  SearchPage<Model>  $page
      */
@@ -80,12 +83,29 @@ class SearchController extends Controller
     {
         $chips = $kind === SearchKind::Timeline ? $reactions($viewer, TimelinePost::class, $page->rows->modelKeys()) : [];
 
+        // Matched by id: a topic whose newest comment is deleted between two loads moves back behind the cursor and is read again.
         return Inertia::scroll(
             fn (): array => [
                 'data' => $page->rows->map(fn ($row): array => SearchSerializer::row($row, $viewer, $chips[$row->getKey()] ?? []))->all(),
-                'searchedTo' => $page->searchedTo?->toIso8601String(),
+                'searchedTo' => $page->searchedTo?->toDateString(),
             ],
-            metadata: new ScrollMetadata(StreamRequest::PARAM, null, $page->next?->__toString(), $before?->__toString()),
-        );
+            metadata: new ScrollMetadata(StreamRequest::PARAM, null, $this->sealCursor($page->next), $this->sealCursor($before)),
+        )->matchOn('data.id');
+    }
+
+    /** A window can end at a row the reader may not see, whose id and time the cursor must not tell. */
+    private function sealCursor(?StreamCursor $cursor): ?string
+    {
+        return $cursor === null ? null : Crypt::encryptString((string) $cursor);
+    }
+
+    /** Like any stream's, a cursor that does not read is the head. */
+    private function openCursor(mixed $sealed): ?StreamCursor
+    {
+        try {
+            return is_string($sealed) ? StreamCursor::tryParse(Crypt::decryptString($sealed)) : null;
+        } catch (DecryptException) {
+            return null;
+        }
     }
 }
