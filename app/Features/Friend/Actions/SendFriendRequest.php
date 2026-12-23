@@ -60,7 +60,7 @@ class SendFriendRequest
             }
 
             FriendRequested::dispatch($requester, $target);
-        });
+        }, attempts: FriendRequestLock::ATTEMPTS);
     }
 
     private function autoAccept(Member $requester, Member $originalRequester): void

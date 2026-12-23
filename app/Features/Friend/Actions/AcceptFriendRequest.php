@@ -45,7 +45,7 @@ class AcceptFriendRequest
             ]);
 
             FriendRequestAccepted::dispatch($requester, $accepter);
-        });
+        }, attempts: FriendRequestLock::ATTEMPTS);
 
         ViewerRelations::flush();
     }

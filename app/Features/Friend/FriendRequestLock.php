@@ -3,28 +3,33 @@
 namespace App\Features\Friend;
 
 use App\Models\Member;
-use Illuminate\Support\Facades\DB;
 
 /**
- * The pair is locked as (low id, high id) whichever way the caller passes it, so two writers never
- * wait on each other in opposite order.
+ * Holds the members' own rows until the transaction ends, so changes between the same two members run one
+ * after the other. Not the pair's `friend_requests` rows: locking a row that does not exist yet locks only the
+ * gap it would go in, which two requests can hold at once, and each insert then waits for the other (a deadlock).
+ *
+ * Pass every member the transaction is about in one call: rows are taken in id order, so two callers never wait
+ * on each other in opposite order.
  */
 class FriendRequestLock
 {
-    public static function acquire(Member $a, Member $b): void
-    {
-        $aId = $a->getKey();
-        $bId = $b->getKey();
-        [$lo, $hi] = $aId < $bId ? [$aId, $bId] : [$bId, $aId];
+    /**
+     * For the caller's DB::transaction(). A message or a mention between the two holds their rows shared, sender
+     * first, so it can meet this lock in the opposite order. This side has written nothing when it takes the
+     * lock, so it is the one MySQL ends, and the next attempt waits for the other to commit.
+     */
+    public const ATTEMPTS = 3;
 
-        DB::table('friend_requests')
-            ->where(function ($q) use ($lo, $hi) {
-                $q->where('requester_id', $lo)->where('target_id', $hi);
-            })
-            ->orWhere(function ($q) use ($lo, $hi) {
-                $q->where('requester_id', $hi)->where('target_id', $lo);
-            })
-            ->lockForUpdate()
-            ->get();
+    /** Throws ModelNotFoundException for a member who has withdrawn meanwhile. */
+    public static function acquire(Member ...$members): void
+    {
+        $ids = array_unique(array_map(fn (Member $member): int => (int) $member->getKey(), $members));
+        sort($ids);
+
+        // One row a query: with an IN list InnoDB may scan, and lock, the whole of a small table.
+        foreach ($ids as $id) {
+            Member::query()->select('id')->whereKey($id)->lockForUpdate()->firstOrFail();
+        }
     }
 }
