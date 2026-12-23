@@ -24,11 +24,11 @@ class DiaryCommentsTable
                 TextColumn::make('diary.title')
                     ->label(__('%Diary%'))
                     ->state(fn (DiaryComment $record): string => $record->diary === null ? '' : DiaryTitle::label($record->diary))
-                    ->searchable(query: CollatedSearch::on('diary.title'))
+                    ->searchable(query: CollatedSearch::onEither('diary.title', 'diary.body'))
                     ->limit(30)
-                    // Jump to the parent diary in the diary list, searched by its title, or by id when it has none.
+                    // Jump to the parent diary in the diary list, searched by the name shown here.
                     ->url(fn (DiaryComment $record): string => DiaryResource::getUrl('index', [
-                        'tableSearch' => $record->diary === null ? '' : (DiaryTitle::own($record->diary) ?: (string) $record->diary->getKey()),
+                        'search' => $record->diary === null ? '' : DiaryTitle::label($record->diary),
                     ])),
 
                 TextColumn::make('member.name')

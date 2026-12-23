@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Diary;
 
+use App\Features\Diary\DiaryAccess;
 use App\Features\Diary\DiaryTitle;
 use App\Features\Member\MemberDisplayName;
 use App\Mail\Template\MailTemplate;
@@ -21,7 +22,9 @@ use Illuminate\Notifications\Notification;
 
 class DiaryCommentedNotification extends Notification implements FeatureNotification, ShouldQueue
 {
-    use GatedByFeature;
+    use GatedByFeature {
+        shouldSend as private featureShouldSend;
+    }
     use Queueable;
     use RendersMailTemplate;
 
@@ -35,6 +38,12 @@ class DiaryCommentedNotification extends Notification implements FeatureNotifica
     public static function feature(): Feature
     {
         return Feature::Diary;
+    }
+
+    /** Asked again when it is sent, since the mail quotes the entry as it reads then: one narrowed while this was queued is not. */
+    public function shouldSend(Member $notifiable, string $channel): bool
+    {
+        return $this->featureShouldSend($notifiable, $channel) && DiaryAccess::canView($notifiable, $this->diary);
     }
 
     /** @return list<string> */

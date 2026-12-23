@@ -27,7 +27,8 @@ final class DiaryTitle
             return $title;
         }
 
-        $opening = Str::trim(BodyRenderer::excerpt($diary->body, $diary->format));
+        // Trimmed before the cut as well: a body opening on a run of blanks would spend the width on them.
+        $opening = Str::trim(BodyRenderer::excerpt(Str::trim((string) $diary->body), $diary->format));
 
         return $opening === '' ? __('Untitled') : $opening;
     }

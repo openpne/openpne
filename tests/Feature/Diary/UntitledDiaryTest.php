@@ -87,6 +87,9 @@ class UntitledDiaryTest extends TestCase
         $migrated = Diary::factory()->create(['title' => "\u{3000}", 'body' => '<op:b>Old</op:b> words', 'format' => BodyFormat::Op3]);
         $this->assertSame('Old words', DiaryTitle::label($migrated));
         $this->assertSame('', DiaryTitle::own($migrated));
+
+        $migrated->body = str_repeat("\u{3000}", 60).'Late words';
+        $this->assertSame('Late words', DiaryTitle::label($migrated));
     }
 
     public function test_modern_rows_carry_the_opening_once(): void
@@ -127,6 +130,22 @@ class UntitledDiaryTest extends TestCase
         }
     }
 
+    public function test_a_queued_comment_mail_is_dropped_for_a_reader_the_entry_was_closed_to(): void
+    {
+        [$author, $reader] = Member::factory()->count(2)->create()->all();
+        $diary = $this->write($author);
+        $comment = DiaryComment::factory()->create(['diary_id' => $diary->getKey()]);
+        $related = new DiaryCommentedNotification($comment->member, $diary, $comment, CommentReason::Related);
+
+        $this->assertTrue($related->shouldSend($reader, 'mail'));
+
+        $this->post("/diary/update/{$diary->getKey()}", ['title' => '', 'body' => 'Only for me', 'visibility' => '3'])->assertSessionHasNoErrors();
+        $queued = unserialize(serialize($related));
+
+        $this->assertFalse($queued->shouldSend($reader, 'mail'));
+        $this->assertTrue($queued->shouldSend($author, 'mail'));
+    }
+
     public function test_the_notification_row_shows_the_opening_on_one_line(): void
     {
         [$author, $reader] = Member::factory()->count(2)->create()->all();
@@ -164,9 +183,17 @@ class UntitledDiaryTest extends TestCase
         $this->actingAsAdmin();
 
         Livewire::test(ListDiaries::class)->assertTableColumnStateSet('title', self::OPENING, $diary);
+        // Newer entries, enough to push it off the first page of an unfiltered list.
+        Diary::factory()->count(11)->create(['title' => 'Bread', 'body' => 'Nothing else']);
+
         Livewire::test(ListDiaryComments::class)
             ->assertTableColumnStateSet('diary.title', self::OPENING, $comment)
-            ->assertSee(DiaryResource::getUrl('index', ['tableSearch' => (string) $diary->getKey()]));
-        Livewire::test(ListDiaries::class)->searchTable((string) $diary->getKey())->assertCanSeeTableRecords([$diary]);
+            ->searchTable('Soup')
+            ->assertCanSeeTableRecords([$comment])
+            ->assertSee($url = DiaryResource::getUrl('index', ['search' => self::OPENING]));
+
+        $this->get($url)->assertOk()->assertSee(self::OPENING);
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        Livewire::withQueryParams($query)->test(ListDiaries::class)->assertCanSeeTableRecords([$diary])->assertCountTableRecords(1);
     }
 }
