@@ -49,6 +49,7 @@ class HomeFeed
     private function query(Member $viewer): Builder
     {
         $query = TimelinePost::query()
+            ->forceIndex(TimelinePost::TIME_AXIS_INDEX)
             ->whereNull('in_reply_to_id')
             ->with(['member.avatar.file', 'images.file', 'linkCard.image', 'mentions', 'tags'])
             ->withCount('replies');
