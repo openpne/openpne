@@ -159,7 +159,7 @@ other files only.
 
 ## Cache reads
 
-Site settings, terms, navigation rows and gadget rows are cached under one key each, and a request
+Site settings, terms, navigation rows, gadget rows and mail templates are cached under one key each, and a request
 asks for them many times over: every feature-unit check is a settings read. Those services read
 through Laravel's memoized store (`Cache::memo()`), so **a key is fetched from the cache store once
 per request, queued job or console command** and answered from memory after that
@@ -259,6 +259,15 @@ is not covered); a proxy that strips the header, or a compressing module that re
 that wait back. A web request that
 runs an artisan command in-process drops the jobs queued before it, and `max_execution_time` counts
 the deferred work with the request: a timeout there is fatal and takes the remaining jobs with it.
+
+**A notification queued by a deferred job is sent there and then**
+([`DeferredQueue`](../../app/Queue/DeferredQueue.php)). The framework would hold it until that job
+ends, and a broadcast queues one per recipient and channel: at about 10,000 recipients they filled a
+128 MB process before the first was sent, and nobody heard of the post. Each of them renews
+`max_execution_time`, so the limit bounds one delivery and not the whole audience; where the host
+disables `set_time_limit()`, or stops a long process itself, the recipients not yet reached stay
+unnotified. A broadcast still holds one PHP process until its last recipient, which takes minutes on
+a site of thousands of members, so such a site is better served by a worker or by cron.
 
 A delayed job runs at once on `deferred` as on `sync`, so only a worker waits a delay. `sync` itself
 — every job inside the request, a failing job failing the request — is kept for tests. A host with
