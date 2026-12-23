@@ -89,16 +89,30 @@ class BlockLookup
      *
      * The ids are read first: these queries walk the whole membership, and a condition asked of each
      * member took seconds for someone hundreds of members block (docs/internals/feature-modules.md,
-     * "Authorization and visibility"). A block made after this call is not in the query, so what sends
-     * later asks again.
+     * "Authorization and visibility"). A block made after this call is not in the query, so a caller
+     * that goes on for longer asks again.
      *
      * @param  string  $memberColumn  qualified member-id column on the query's table (e.g. `members.id`), never NULL
      */
     public static function excludeBlockedBetween(Builder $query, Member $other, string $memberColumn): void
     {
+        $ids = self::idsBlockedBetween($other);
+
+        if ($ids !== []) {
+            $query->whereIntegerNotInRaw($memberColumn, $ids);
+        }
+    }
+
+    /**
+     * Everyone {@see hasAnyBlockBetween()} answers true for with $other.
+     *
+     * @return list<int>
+     */
+    public static function idsBlockedBetween(Member $other): array
+    {
         $otherId = $other->getKey();
 
-        $ids = DB::table('member_blocks')->whereIn('blocked_id', self::idsBlockedAs($other))->select('blocker_id as id')
+        return DB::table('member_blocks')->whereIn('blocked_id', self::idsBlockedAs($other))->select('blocker_id as id')
             ->union(DB::table('member_blocks')->where('blocker_id', $otherId)->select('blocked_id'))
             // The AI accounts of those $other blocks.
             ->union(DB::table('members')
@@ -106,10 +120,7 @@ class BlockLookup
                 ->where('member_blocks.blocker_id', $otherId)
                 ->select('members.id'))
             ->pluck('id')
+            ->map(fn (mixed $id): int => (int) $id)
             ->all();
-
-        if ($ids !== []) {
-            $query->whereIntegerNotInRaw($memberColumn, $ids);
-        }
     }
 }

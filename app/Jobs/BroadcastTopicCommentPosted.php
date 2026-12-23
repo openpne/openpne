@@ -58,6 +58,7 @@ class BroadcastTopicCommentPosted implements ShouldQueue
 
         $fanout->run(
             $audience,
+            $commenter,
             NotificationKind::GroupTopicCommentNewPost,
             $mailEnabled,
             fn (array $channels) => new TopicCommentBroadcastNotification($topic->group, $topic, $comment, $commenter, $channels),
