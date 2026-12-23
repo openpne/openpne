@@ -25,6 +25,12 @@ a room. That talk carries cards and direct messages do not is deliberate rather 
 The card is the body's first URL, extracted per format by `BodyRenderer::urls` alongside rendering, so
 what gets a card is what the reader sees linked: a Markdown code span yields none.
 
+An OpenPNE 3 body may hold a query's ampersands as `&amp;`. The card is for the address with them
+decoded (`SyncLinkCard`), as the video in it is (`YoutubeVideo`): asked for as stored, `?a=1&amp;v=2`
+names a field `amp;v`, and the site answers with some other page. The body's own link keeps the stored
+text, as OpenPNE 3's did. A bare URL typed here with a literal `&amp;` is read the same way, the
+column not saying where a plain body came from.
+
 ## When a card is fetched
 
 Records from before link cards existed, or imported from OpenPNE 3, have never been examined, a

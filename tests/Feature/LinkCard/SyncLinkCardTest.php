@@ -16,6 +16,7 @@ use App\Support\LinkCardStatus;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class SyncLinkCardTest extends TestCase
@@ -67,6 +68,31 @@ class SyncLinkCardTest extends TestCase
         (new SyncLinkCard(Diary::class, $diary->id))->handle($this->settings());
 
         $this->assertNull($diary->fresh()?->link_card_id);
+    }
+
+    #[DataProvider('bodiesKeepingAnEntity')]
+    public function test_the_card_is_for_the_address_an_entity_in_the_url_stands_for(BodyFormat $format, string $body, string $expected): void
+    {
+        Queue::fake();
+        $diary = $this->diary($body);
+        $diary->forceFill(['format' => $format])->save();
+
+        (new SyncLinkCard(Diary::class, $diary->id))->handle($this->settings());
+
+        $this->assertSame($expected, $diary->fresh()?->linkCard?->url);
+    }
+
+    /** @return array<string, array{BodyFormat, string, string}> */
+    public static function bodiesKeepingAnEntity(): array
+    {
+        return [
+            'op3' => [BodyFormat::Op3, 'https://example.com/watch?feature=x&amp;v=1&amp;t=2', 'https://example.com/watch?feature=x&v=1&t=2'],
+            'plain' => [BodyFormat::Plain, 'https://example.com/watch?feature=x&amp;v=1', 'https://example.com/watch?feature=x&v=1'],
+            'an entity the match cut short' => [BodyFormat::Op3, 'https://example.com/?a=1&amp;を見て', 'https://example.com/?a=1&'],
+            'a field named amp' => [BodyFormat::Plain, 'https://example.com/?a=1&ampere=2', 'https://example.com/?a=1&ampere=2'],
+            'a plain ampersand' => [BodyFormat::Plain, 'https://example.com/?a=1&b=2', 'https://example.com/?a=1&b=2'],
+            'markdown, decoded once by its parser' => [BodyFormat::Markdown, 'https://example.com/?a=1&amp;amp;b=2', 'https://example.com/?a=1&amp;b=2'],
+        ];
     }
 
     public function test_two_bodies_sharing_a_url_share_one_card(): void
