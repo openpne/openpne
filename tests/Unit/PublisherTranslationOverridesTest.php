@@ -32,6 +32,8 @@ class PublisherTranslationOverridesTest extends TestCase
             ['ja/validation.php', 'active_url', ':attributeは、有効なURLではありません。'],
             ['ja/validation.php', 'not_regex', ':attributeの形式が正しくありません。'],
             ['ja/validation.php', 'attributes.name', '名前'],
+            ['ja/validation.php', 'attributes.email', 'メールアドレス'],
+            ['ja/validation.php', 'attributes.subject', '件名'],
             ['ja/validation.php', 'confirmed', ':attribute項目の入力と確認用の入力が一致しません。'],
             ['ja/validation.php', 'extensions', ':attributeには、次のいずれかの拡張子が必要です: :values'],
             ['ja/validation.php', 'list', ':attributeフィールドはリストでなければなりません。'],
