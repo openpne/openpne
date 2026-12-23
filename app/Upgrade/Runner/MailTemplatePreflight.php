@@ -33,12 +33,12 @@ final class MailTemplatePreflight
     /** The locales MailTemplateService resolves a recipient to; a row folded to anything else is never read. */
     private const READ_LOCALES = ['ja', 'en'];
 
-    public function inspect(string $sourcePrefix, ?string $sourceDatabase): MailTemplatePreflightReport
+    public function inspect(string $sourcePrefix, ?string $sourceDatabase): PreflightReport
     {
         $templates = $this->importableTemplates($sourcePrefix, $sourceDatabase);
 
         if ($templates === []) {
-            return new MailTemplatePreflightReport([], []);
+            return new PreflightReport([], []);
         }
 
         $errors = [];
@@ -85,7 +85,7 @@ final class MailTemplatePreflight
             }
         }
 
-        return new MailTemplatePreflightReport($errors, $warnings);
+        return new PreflightReport($errors, $warnings);
     }
 
     /**
