@@ -14,7 +14,7 @@
                 @foreach ($members as $membership)
                     @php($rowMember = $membership->member)
                     <tr>
-                        <td class="member"><a href="{{ route('member.profile.show', $rowMember) }}">{{ $rowMember->name }}</a></td>
+                        <td class="member"><a href="{{ route('member.profile.show', $rowMember) }}">{{ $rowMember->name }}</a><x-classic.ai-mark :is-ai="$rowMember->isAiAccount()" /></td>
 
                         {{-- Drop cell (admin and sub-admin viewers): only plain-member rows are droppable
                              (admin/sub-admin rows, and therefore self, are never dropped — OpenPNE 3 parity). --}}

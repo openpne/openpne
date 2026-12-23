@@ -112,8 +112,8 @@ export function Masthead({ days, prev, next, calendar }: Props) {
                         {t('Show the later day')}
                     </BandLink>
                 ) : (
-                    // The hour is HomeIssueDay::HOUR's; the two change together.
-                    <span className="text-right text-xs break-keep text-muted-foreground">{t('Next update at 06:00')}</span>
+                    // With no issue yet the page is live, so there is no hour to wait for. The hour is HomeIssueDay::HOUR's; the two change together.
+                    days && <span className="text-right text-xs break-keep text-muted-foreground">{t('Next update at 06:00')}</span>
                 )
             }
         >

@@ -8,8 +8,8 @@
      that OpenPNE 3 lets drift apart.
 
      `items` entries: url, name (required); file (a File for <x-classic.image>, null falls back to
-     no_image), count (rendered as "name (count)", omitted when null), crown (bool), action
-     (['url', 'label'] appended bare in the name cell). `paginator` may be null for an unpaged grid. --}}
+     no_image), count (rendered as "name (count)", omitted when null), crown (bool), isAi (marks
+     the name as an AI account's), action (['url', 'label'] appended bare in the name cell). `paginator` may be null for an unpaged grid. --}}
 @props(['items' => [], 'col' => 5, 'paginator' => null])
 @php($list = collect($items)->values())
 @php($col = max(1, (int) $col))
@@ -28,7 +28,7 @@
             <tr class="text">
                 @for ($j = ($i * $col) - $col; $j < $i * $col; $j++)
                     @php($item = $list[$j] ?? null)
-                    <td>@if ($item)<a href="{{ $item['url'] }}">{{ $item['name'] }}@isset($item['count']) ({{ $item['count'] }})@endisset</a>@isset($item['action']) <a href="{{ $item['action']['url'] }}">{{ $item['action']['label'] }}</a>@endisset@endif</td>
+                    <td>@if ($item)<a href="{{ $item['url'] }}">{{ $item['name'] }}@isset($item['count']) ({{ $item['count'] }})@endisset</a><x-classic.ai-mark :is-ai="$item['isAi'] ?? false" />@isset($item['action']) <a href="{{ $item['action']['url'] }}">{{ $item['action']['label'] }}</a>@endisset@endif</td>
                 @endfor
             </tr>
         @endfor

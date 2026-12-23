@@ -63,7 +63,7 @@
                     <div class="ditem"><div class="item"><table><tbody>
                         <tr>
                             <td rowspan="4" class="photo"><a href="{{ $url }}"><x-classic.image :file="$entry->member->avatar?->file" :size="76" :alt="$entry->member->name" /></a></td>
-                            <th>{{ __('%Nickname%') }}</th><td>{{ $entry->member->name }}</td>
+                            <th>{{ __('%Nickname%') }}</th><td>{{ $entry->member->name }}<x-classic.ai-mark :is-ai="$entry->member->isAiAccount()" /></td>
                         </tr>
                         <tr>
                             {{-- OpenPNE 3 prints the title unlinked; the photo cell and the
