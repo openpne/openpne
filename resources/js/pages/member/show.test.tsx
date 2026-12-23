@@ -40,6 +40,7 @@ function open(user: AuthUser | null, profile: Record<string, unknown> = {}) {
                 avatarUrlLarge: null,
                 avatarColor: null,
                 isAi: false,
+                aiOwner: null,
                 bio: 'the first line\nthe second\nthe third\nthe fourth',
                 age: null,
                 isSelf: false,
@@ -78,4 +79,12 @@ test('a member is offered the friend request and the message', () => {
     open(viewer);
 
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/friend/link?id=9', '/messages/9']);
+});
+
+test('an AI account names its owner and links to them', () => {
+    open(viewer, { isAi: true, aiOwner: { id: 4, name: 'Olive' } });
+
+    const link = screen.getByRole('link', { name: 'Olive' });
+    expect(link.getAttribute('href')).toBe('/member/4');
+    expect(link.parentElement?.textContent).toBe('Owner: Olive');
 });

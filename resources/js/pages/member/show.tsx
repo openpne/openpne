@@ -15,6 +15,8 @@ import { ProfileHeader, type HeaderProfile } from '@/components/sections/profile
 
 export interface MemberPageProfile extends HeaderProfile, MemberActionsProfile {
     age: number | null;
+    /** Whose account an AI account is; null for a person, and where the viewer is not told. */
+    aiOwner: { id: number; name: string } | null;
 }
 
 interface MemberShowProps extends PageProps {
@@ -39,7 +41,22 @@ export default function MemberShow() {
             <Head title={profile.name} />
 
             {/* The fields below leave the self-introduction out, so clamped here it could be read nowhere. */}
-            <ProfileHeader profile={profile} as="h1" clampBio={false} actions={<MemberActions profile={profile} />} />
+            <ProfileHeader
+                profile={profile}
+                as="h1"
+                clampBio={false}
+                actions={<MemberActions profile={profile} />}
+                meta={
+                    profile.aiOwner && (
+                        <p className="mt-0.5 break-words text-sm text-muted-foreground">
+                            {t('Owner')}:{' '}
+                            <Link href={`/member/${profile.aiOwner.id}`} className="text-link hover:underline">
+                                {profile.aiOwner.name}
+                            </Link>
+                        </p>
+                    )
+                }
+            />
 
             {/* Identity before activity. */}
             {fields.length > 0 && (

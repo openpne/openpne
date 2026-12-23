@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\AiAccount\Serializers;
 
 use App\Features\AiAccount\AiAccountSettings;
+use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Mcp\McpAbilities;
 use App\Mcp\OAuth\Connections;
@@ -23,7 +24,7 @@ class AiAccountSerializer
      * Shared so the Modern page and the Classic category cannot disagree about whether the create
      * form is offered.
      *
-     * @return array{accounts: list<array<string, mixed>>, used: int, limit: int, enabled: bool, siteFull: bool, canCreate: bool}
+     * @return array{accounts: list<array<string, mixed>>, used: int, limit: int, enabled: bool, siteFull: bool, canCreate: bool, ownerShownFrom: string|null}
      */
     public static function list(Member $viewer, AiAccountSettings $settings): array
     {
@@ -37,6 +38,7 @@ class AiAccountSerializer
             'siteFull' => $settings->capacityReached(),
             // Advisory only: the creation re-reads everything under the locks.
             'canCreate' => $settings->canCreate($accounts->count()),
+            'ownerShownFrom' => OwnerDisclosure::pendingFrom()?->toDateString(),
         ];
     }
 

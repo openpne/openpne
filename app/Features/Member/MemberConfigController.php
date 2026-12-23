@@ -20,6 +20,8 @@ use App\Features\Member\Serializers\MemberDeviceSerializer;
 use App\Features\Member\Serializers\MemberMfaSerializer;
 use App\Features\Member\Serializers\MemberPasskeySerializer;
 use App\Features\Member\Serializers\MemberRecoveryCodesSerializer;
+use App\Features\Notifications\ConsumeNotificationRows;
+use App\Features\Notifications\NotificationTarget;
 use App\Features\Notifications\Serializers\NotificationSettingsSerializer;
 use App\Features\Profile\AgeVisibility;
 use App\Features\Profile\ProfilePageVisibility;
@@ -64,7 +66,7 @@ class MemberConfigController extends Controller
 
     public function __construct(private readonly AiAccountSettings $aiSettings) {}
 
-    public function show(Request $request, BirthdayFieldExists $birthdayExists, MutedTalkRooms $mutedTalkRooms): View|InertiaResponse|RedirectResponse|Response
+    public function show(Request $request, BirthdayFieldExists $birthdayExists, MutedTalkRooms $mutedTalkRooms, ConsumeNotificationRows $feedRows): View|InertiaResponse|RedirectResponse|Response
     {
         // OpenPNE 3's access-block URL (docs/internals/classic-compatibility.md, "URLs are canonical,
         // not Classic-only").
@@ -89,7 +91,7 @@ class MemberConfigController extends Controller
 
         $response = $this->respondWith($request, 'member', [
             // An absent or unrecognized `?category=` is the landing, never a 404.
-            SurfaceResolver::CLASSIC => function () use ($viewer, $currentSurface, $request, $birthdayExists, $mutedTalkRooms) {
+            SurfaceResolver::CLASSIC => function () use ($viewer, $currentSurface, $request, $birthdayExists, $mutedTalkRooms, $feedRows) {
                 $raw = $request->query('category');
                 $category = is_string($raw) ? MemberConfigCategory::tryFrom($raw) : null;
 
@@ -119,6 +121,10 @@ class MemberConfigController extends Controller
                 $aiAvailable = $this->aiSettings->availableTo($viewer) || $connections !== [];
                 if ($category === MemberConfigCategory::Ai && ! $aiAvailable) {
                     $category = null;
+                }
+
+                if ($category === MemberConfigCategory::Ai) {
+                    $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::aiAccounts());
                 }
 
                 return view('member.config', [

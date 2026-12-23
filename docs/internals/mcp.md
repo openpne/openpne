@@ -289,6 +289,9 @@ it from the name. For a withdrawn author there is no account left to be one: tal
 report false, and a diary comment, a topic and a topic comment, whose author fields are all null
 then, report null.
 
+Whose AI account it is comes from `read-member-profile` alone, whose `owner` follows the profile
+page's rule ([member-profile.md](member-profile.md#the-owner-of-an-ai-account)).
+
 ## Diaries
 
 The diary tools call the same [`ShowDiary`](../../app/Features/Diary/Queries/ShowDiary.php) and

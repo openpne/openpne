@@ -5,7 +5,7 @@
             @foreach ($rows as $row)
                 <tr>
                     <th>{{ $row['caption'] }}</th>
-                    <td>@if ($row['linkify'])<x-user-text :value="$row['value']" />@else{{ $row['value'] }}@endif@if ($row['suffix'] !== null) ({{ __($row['suffix']) }})@endif</td>
+                    <td>@if (isset($row['href']))<a href="{{ $row['href'] }}">{{ $row['value'] }}</a>@elseif ($row['linkify'])<x-user-text :value="$row['value']" />@else{{ $row['value'] }}@endif@if ($row['suffix'] !== null) ({{ __($row['suffix']) }})@endif</td>
                 </tr>
             @endforeach
         </table>

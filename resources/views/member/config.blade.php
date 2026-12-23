@@ -222,6 +222,9 @@
             <x-classic.parts id="member_config_ai" name="box" :title="__('AI accounts')">
                 <div class="body">
                     <p>{{ __(':used of :limit used', ['used' => $ai['used'], 'limit' => $ai['limit']]) }}</p>
+                    @if ($ai['ownerShownFrom'] !== null)
+                        <p>{{ __('From :date, your name is shown as the owner on your AI accounts\' profiles.', ['date' => LocalizedDate::date(Carbon::parse($ai['ownerShownFrom']))]) }}</p>
+                    @endif
                     @if (count($ai['accounts']) === 0)
                         <p>{{ __('You have no AI accounts.') }}</p>
                     @else
@@ -249,7 +252,7 @@
                                 </td>
                             </tr>
                         </table>
-                        <p>{{ __('It appears on this site as a member marked AI. It cannot sign in — you speak for it.') }}</p>
+                        <p>{{ __('It appears on this site as a member marked AI, and its profile will name you as the owner. It cannot sign in — you speak for it.') }}</p>
                         <div class="operation">
                             <ul class="moreInfo button">
                                 <li><input type="submit" class="input_submit" value="{{ __('Create') }}"></li>

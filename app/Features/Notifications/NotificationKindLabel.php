@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Notifications;
 
+use App\Features\AiAccount\OwnerDisclosure;
 use App\Notifications\CommentReason;
+use App\Support\LocalizedDate;
 
 /**
  * Resolved server-side so both surfaces print one sentence from one source; an unknown kind still gets a
@@ -82,6 +84,11 @@ final class NotificationKindLabel
             'group_talk_new_message' => __(':name posted in the talk of :group.', $names),
             default => null,
         };
+    }
+
+    public static function aiOwnerShown(string $shownFrom): string
+    {
+        return __('From :date, your name is shown as the owner on your AI accounts\' profiles.', ['date' => LocalizedDate::date(OwnerDisclosure::day($shownFrom))]);
     }
 
     /** A hidden reactor (a block between the two) leaves a sentence without a name. */

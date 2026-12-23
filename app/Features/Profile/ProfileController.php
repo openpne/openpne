@@ -2,6 +2,7 @@
 
 namespace App\Features\Profile;
 
+use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\Block\BlockLookup;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
@@ -73,6 +74,7 @@ class ProfileController extends Controller
         return $this->respondWith($request, 'member', [
             SurfaceResolver::CLASSIC => fn () => view('member.show', [
                 'owner' => $member,
+                'aiOwner' => OwnerDisclosure::ownerFor($viewer, $member),
                 'fields' => $fields,
                 'age' => $age,
                 'isSelf' => $isSelf,
