@@ -8,6 +8,7 @@ use App\Jobs\SyncLinkCard;
 use App\Models\LinkCard;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Notifications\Timeline\TimelineMentionedNotification;
 use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -121,6 +122,19 @@ class EditTimelinePostTest extends TestCase
         // Text alone never makes a mention, and one the edit left out is gone.
         $this->edit($post, 'hello @Alice @Bob')->assertOk()->assertJsonPath('post.mentions', []);
         Notification::assertNothingSent();
+    }
+
+    public function test_a_mention_edited_out_while_its_notification_waited_is_not_delivered(): void
+    {
+        $alice = Member::factory()->create(['name' => 'Alice']);
+        $post = $this->posted('hi @Alice');
+        $post->mentions()->create(['member_id' => $alice->getKey(), 'offset' => 3, 'length' => 6]);
+        $waiting = new TimelineMentionedNotification($this->author, $post);
+        $this->assertTrue($waiting->shouldSend($alice, 'mail'));
+
+        $this->edit($post, 'hi everyone')->assertOk();
+
+        $this->assertFalse($waiting->shouldSend($alice, 'mail'));
     }
 
     public function test_the_card_goes_with_the_words_it_was_read_from(): void

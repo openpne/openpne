@@ -169,7 +169,8 @@ visibility and the thread stay as they are.
   sends back, so losing those alone is not an edit
   ([`EditedBody`](../../app/Support/EditedBody.php), which group talk shares).
 - **Nobody is notified**, a member the edit newly mentions included: an edit that could notify would let
-  one post call people again and again.
+  one post call people again and again. A notification still queued for a mention the edit took out is
+  not delivered.
 - **Mentions:** one that was stored stays while the picker still sends it and its text is unchanged, even
   if the member has since been renamed: it was checked when it was written. A new one meets
   [the usual rules](#two-layers-of-failure)
@@ -178,7 +179,8 @@ visibility and the thread stay as they are.
 - **Locks:** the mentioned members first, then the thread, the order [reactions](#reactions) explain.
 
 Modern edits in a dialog over the row, and `timeline.edit` leads there to the thread; Classic edits on that
-page. A screen already open keeps the old words until it is loaded again.
+page. A screen already open keeps the old words until it is loaded again, and an edit made from it starts from
+those and replaces a newer one.
 
 ## Automatic posts
 

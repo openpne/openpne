@@ -12,6 +12,7 @@ use App\Models\GroupMessage;
 use App\Models\GroupMessageImage;
 use App\Models\LinkCard;
 use App\Models\Member;
+use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
 use App\Support\SnsSettingKey;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -145,6 +146,19 @@ class EditGroupMessageTest extends TalkReactionTestCase
         ])->assertOk()->assertJsonCount(2, 'message.mentions');
 
         Notification::assertNothingSent();
+    }
+
+    public function test_a_mention_edited_out_while_its_notification_waited_is_not_delivered(): void
+    {
+        $this->reader->update(['name' => 'Alice']);
+        $message = $this->said('hi @Alice');
+        $message->mentions()->create(['member_id' => $this->reader->getKey(), 'offset' => 3, 'length' => 6]);
+        $waiting = new GroupTalkMentionedNotification($this->author, $message);
+        $this->assertTrue($waiting->shouldSend($this->reader, 'mail'));
+
+        $this->edit($message, 'hi everyone')->assertOk();
+
+        $this->assertFalse($waiting->shouldSend($this->reader, 'mail'));
     }
 
     public function test_a_new_mention_meets_the_rules_of_today(): void

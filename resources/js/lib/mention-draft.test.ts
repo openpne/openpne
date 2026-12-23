@@ -247,3 +247,7 @@ test('a stored mention comes back to a draft that sends the same row', () => {
         { member_id: 9, offset: 10, length: 4 },
     ]);
 });
+
+test('what leads the body is not counted, as the server trims it before it reads the rows', () => {
+    assert.deepEqual(toPayload([picked(3)], ' \n\u3000@Alice hi'), [{ member_id: 7, offset: 0, length: 6 }]);
+});

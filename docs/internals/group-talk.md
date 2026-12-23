@@ -328,7 +328,8 @@ attachments and the reply reference untouched. What is talk's own
 - **An open Modern screen is told.** The edit bumps [the version](#the-version-is-the-second-watermark)
   of the message and of the answers quoting it, since an answer draws the words it quotes. Only answers
   among the room's newest `QUOTES_REACH` messages are looked for: no index leads from a message to its
-  answers. An older one shows the new words on the next load, and so does a Classic screen.
+  answers. An older one shows the new words on the next load, and so do a Classic screen and the history
+  window, which does not poll.
 - **The editor's own screen** folds the answer in unless a poll has already passed its version, so an
   answer that arrives late cannot put earlier words back.
 

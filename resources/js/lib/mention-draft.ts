@@ -208,13 +208,17 @@ function carry(mentions: DraftMention[], start: number, end: number, inserted: n
  * The rows to submit with `value`, ascending by offset. Each is re-read off the body first: a draft
  * entry survives only while the text it covers still reads as the handle the picker wrote, the same
  * shape the server re-checks against the member's current name (ResolveMentions).
+ *
+ * The server trims the body before it reads the rows, so what leads it is not counted.
  */
 export function toPayload(mentions: DraftMention[], value: string): MentionPayloadRow[] {
+    const trimmed = codePointLength(value) - codePointLength(value.trimStart());
+
     return mentions
         .filter((mention) => value.slice(mention.start, mention.start + 1 + mention.label.length) === `@${mention.label}`)
         .map((mention) => ({
             member_id: mention.memberId,
-            offset: utf16ToCodePoint(value, mention.start),
+            offset: utf16ToCodePoint(value, mention.start) - trimmed,
             length: 1 + codePointLength(mention.label),
         }))
         .sort((a, b) => a.offset - b.offset);
