@@ -12,9 +12,10 @@ use App\Upgrade\UpgradeStep;
  * Imports every kind's source key but the direct-message mail ones, an unwired kind included since
  * the upgrade is one-shot. '0' is the only opt-out (the source's fail-open default); the filter
  * keeps the latest row per (member_id, name), as member_config has no such unique.
- * OpenPNE 3 kept a switch per address, and MemberUpgrade falls back to the mobile one: for a member
- * with no PC address the friend-accepted mail follows the mobile switch alone (on when
- * never saved, whatever the PC one says), the only stock mobile switch of a kind here.
+ * OpenPNE 3 kept a switch per address: for a member whose mobile address becomes the email
+ * (MemberUpgrade) the friend-accepted mail follows the mobile switch alone (on when never saved,
+ * whatever the PC one says), the only stock mobile switch of a kind here. Everyone else keeps the
+ * PC one, a member with no address at all included.
  */
 class MemberNotificationSettingUpgrade extends UpgradeStep
 {
@@ -47,11 +48,12 @@ class MemberNotificationSettingUpgrade extends UpgradeStep
         // Latest row per (member_id, name): collapse any KV duplicates to the most recently
         // written one so the (member_id, kind, channel) unique target never sees two rows.
         $config = SourceRef::table('member_config');
-        $noPcAddress = "COALESCE((SELECT `a`.`value` FROM {$config} `a` WHERE `a`.`member_id` = `member_config`.`member_id` AND `a`.`name` = 'pc_address' ORDER BY `a`.`id` DESC LIMIT 1), '') = ''";
+        $address = static fn (string $name): string => "COALESCE((SELECT `a`.`value` FROM {$config} `a` WHERE `a`.`member_id` = `member_config`.`member_id` AND `a`.`name` = '{$name}' ORDER BY `a`.`id` DESC LIMIT 1), '')";
+        $mobileIsEmail = "{$address('pc_address')} = '' AND {$address('mobile_address')} <> ''";
         $pcName = NotificationKind::FriendLinkComplete->op3ConfigName(NotificationChannel::Mail);
 
-        return "((`name` IN ({$names}) AND NOT (`name` = '{$pcName}' AND {$noPcAddress}))"
-            ." OR (`name` = '".self::MOBILE_FRIEND_LINK_COMPLETE."' AND {$noPcAddress}))"
+        return "((`name` IN ({$names}) AND NOT (`name` = '{$pcName}' AND {$mobileIsEmail}))"
+            ." OR (`name` = '".self::MOBILE_FRIEND_LINK_COMPLETE."' AND {$mobileIsEmail}))"
             .' AND `id` = (SELECT MAX(`m2`.`id`) FROM '.SourceRef::table('member_config').' `m2`'
             .' WHERE `m2`.`member_id` = `member_config`.`member_id` AND `m2`.`name` = `member_config`.`name`)';
     }
