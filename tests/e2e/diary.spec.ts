@@ -66,3 +66,25 @@ test('an entry for friends opens once the two are friends', async ({ newMember }
     await finn.page.getByRole('link', { name: 'Only for friends' }).click();
     await expect(finn.page.getByText('A quiet word.')).toBeVisible();
 });
+
+test('the tags a link preview is drawn from name an entry open to the web, and no other page', async ({ newMember, newVisitor }) => {
+    const { page } = await newMember('Gail');
+    const named = page.locator('meta[property="og:title"]');
+
+    await page.goto('/diary/new');
+    const site = (await named.getAttribute('content')) ?? '';
+    await page.getByLabel('Title').fill('Open to everyone');
+    await page.getByRole('textbox', { name: 'Body' }).pressSequentially('Come and see.');
+    await page.getByLabel('Visibility').selectOption('Anyone on the web');
+    await page.getByRole('button', { name: 'Post' }).click();
+    await expect(named).toHaveAttribute('content', 'Open to everyone');
+    const entry = page.url();
+
+    await page.getByRole('link', { name: 'Timeline' }).click();
+    await expect(page).toHaveURL(/\/timeline$/);
+    await expect(named).toHaveAttribute('content', site);
+
+    const visitor = await newVisitor();
+    await visitor.goto(entry);
+    await expect(visitor.locator('meta[property="og:title"]')).toHaveAttribute('content', 'Open to everyone');
+});
