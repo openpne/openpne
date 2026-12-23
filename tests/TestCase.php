@@ -12,19 +12,63 @@ use App\Services\SnsSettingService;
 use App\Support\SnsSettingKey;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Bootstrap\LoadConfiguration;
+use Illuminate\Foundation\Support\Providers\RouteServiceProvider;
+use Illuminate\Foundation\Testing\CachedState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Foundation\Testing\WithCachedConfig;
+use Illuminate\Foundation\Testing\WithCachedRoutes;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Env;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Passport\Passport;
 use Tests\Concerns\ActsAsAdmin;
 use Tests\Support\PassportTestKeys;
 
 abstract class TestCase extends BaseTestCase
 {
     use ActsAsAdmin;
+    use WithCachedConfig;
+    use WithCachedRoutes;
+
+    /** What the cached configuration and routes were built from. */
+    private static ?string $cachedFor = null;
+
+    /**
+     * Reading the configuration and registering the routes was over half of each test's setup, so a
+     * process does both once. A test that changes what they are built from and builds the application
+     * again gets them built again, and so does the test after it.
+     */
+    public function createApplication(): Application
+    {
+        if ($this->bootInputs() !== self::$cachedFor) {
+            $this->forgetCachedConfigAndRoutes();
+        }
+
+        $app = parent::createApplication();
+        // Read after the boot, which puts .env into the environment.
+        self::$cachedFor = $this->bootInputs();
+
+        return $app;
+    }
+
+    private function bootInputs(): string
+    {
+        return hash('xxh128', serialize([$_ENV, $_SERVER, getenv(), Passport::$keyPath]));
+    }
+
+    protected function forgetCachedConfigAndRoutes(): void
+    {
+        CachedState::$cachedConfig = null;
+        CachedState::$cachedRoutes = null;
+        LoadConfiguration::alwaysUse(null);
+        RouteServiceProvider::loadCachedRoutesUsing(null);
+    }
 
     protected function setUp(): void
     {
@@ -146,6 +190,19 @@ abstract class TestCase extends BaseTestCase
     private function usesRefreshDatabase(): bool
     {
         return in_array(RefreshDatabase::class, class_uses_recursive(static::class), true);
+    }
+
+    /**
+     * Called before parent::setUp(), so that a test this database does not run costs no application
+     * and no migration. tearDown() still runs, with $this->app null.
+     *
+     * @param  list<string>  $drivers
+     */
+    protected function skipBeforeBootUnlessOn(array $drivers, string $reason): void
+    {
+        if (! in_array(Env::get('DB_CONNECTION'), $drivers, true)) {
+            $this->markTestSkipped($reason);
+        }
     }
 
     /** A read-only directory is only read-only for a non-root user. */

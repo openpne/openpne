@@ -31,18 +31,16 @@ class VerifierFileBinTest extends TestCase
 
     protected function setUp(): void
     {
-        parent::setUp();
+        $this->skipBeforeBootUnlessOn(['mysql'], 'file_bin integrity uses LENGTH(bin) on MySQL.');
 
-        if (DB::connection()->getDriverName() !== 'mysql') {
-            $this->markTestSkipped('file_bin integrity uses LENGTH(bin) on MySQL.');
-        }
+        parent::setUp();
 
         DB::statement('DROP TABLE IF EXISTS `file`');
     }
 
     protected function tearDown(): void
     {
-        if (DB::connection()->getDriverName() === 'mysql') {
+        if ($this->app !== null) {
             DB::statement('DROP TABLE IF EXISTS `file`');
         }
 
