@@ -38,7 +38,7 @@ const reply: TimelinePostEntry = {
     linkCard: null, videos: [],
     createdAt: '2026-08-21T10:00:00+09:00',
     reactions: [],
-    canDelete: false,
+    editedAt: null, canEdit: false, canDelete: false,
 };
 
 const reactions = { chips: [], vocabulary: ['\u{1F44D}'], onToggle: vi.fn(), onShowReactors: vi.fn() };

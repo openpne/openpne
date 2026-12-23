@@ -323,9 +323,9 @@ class AdminOperationHistoryTest extends TestCase
     public function test_every_settings_page_records_its_save(): void
     {
         $unrecorded = [];
-        foreach (glob(app_path('Filament/Pages/*.php')) as $file) {
+        foreach ([...glob(app_path('Filament/Pages/*.php')), app_path('Filament/Support/SettingGroupPage.php')] as $file) {
             $source = file_get_contents($file);
-            if (str_contains($source, 'function save(') && ! str_contains($source, '$before->record(self::class, PanelActor::current());')) {
+            if (str_contains($source, 'function save(') && preg_match('/\$before->record\((self|static)::class, PanelActor::current\(\)\);/', $source) !== 1) {
                 $unrecorded[] = basename($file);
             }
         }

@@ -116,6 +116,11 @@ Work an `INSERT ... SELECT` cannot express runs after the walk, in the order `Up
 calls the passes. `ActivityTemplateTransform` runs before `EmojiTransform`, because
 the parameters carry carrier codes `Announcement` converts.
 
+[`IdSequenceCarryover`](../../app/Upgrade/Runner/IdSequenceCarryover.php) starts the tables whose ids
+are in OpenPNE 3 URLs at the source's `AUTO_INCREMENT`. Without it the first new diary takes the id of
+a diary deleted last in OpenPNE 3, and an old link, such as the timeline line that announced the
+deleted one, opens the new one.
+
 ## OpenPNE 3 upload files
 
 opUploadFilePlugin let a member upload any file and paste its `/f/show/{id}.{ext}` link into a body,
@@ -160,8 +165,8 @@ file public) and Check C (password schemes).
 `RowMatchCheck` compares the rows of each step that declares a `rowMatch()` with what its mapping gives
 the live source. It sees what a row count cannot: a setting edited, or one row replaced by another,
 on either side since the run. Like `AudienceCheck` it takes the mapping as given. `FriendPairCheck`
-fails on a friendship held from one side, even one OpenPNE 3 held that way, because `Unfriend` refuses
-a pair that is not two rows; `FriendPairPreflight` warns of it before the run.
+fails on a friendship held from one side: `FriendshipUpgrade` leaves such a half behind, and
+`FriendPairPreflight` counts it before the run.
 
 `TalkReadCursorCheck` tells a migrated message by the routing's own predicate, not an id match,
 since a native message can reuse the id of an activity that landed elsewhere.

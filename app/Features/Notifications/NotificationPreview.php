@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Notifications;
 
 use App\Features\Diary\DiaryAccess;
+use App\Features\Diary\DiaryTitle;
 use App\Features\GroupEvent\EventArrangementChange;
 use App\Features\GroupEvent\EventArrangements;
 use App\Features\GroupEvent\GroupEventAccess;
@@ -24,6 +25,7 @@ use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
+use App\Notifications\GroupEvent\EventParticipationNotification;
 use App\Notifications\Reactions\ReactionReceivedNotification;
 use App\Support\BodyRenderer;
 use App\Support\BodyText;
@@ -137,7 +139,7 @@ final readonly class NotificationPreview
             'direct_message_received' => [DirectMessage::class, 'direct_message_id'],
             'group_talk_mention', 'group_talk_new_message' => [GroupMessage::class, 'message_id'],
             'group_topic_posted' => [GroupTopic::class, 'topic_id'],
-            'group_event_posted', EventArrangementsChangedNotification::KIND => [GroupEvent::class, 'event_id'],
+            'group_event_posted', EventArrangementsChangedNotification::KIND, EventParticipationNotification::KIND => [GroupEvent::class, 'event_id'],
             'group_topic_commented' => [GroupTopicComment::class, 'comment_id'],
             'group_event_commented' => [GroupEventComment::class, 'comment_id'],
             'timeline_posted', 'timeline_mentioned', 'timeline_replied' => [TimelinePost::class, 'post_id'],
@@ -270,7 +272,7 @@ final readonly class NotificationPreview
     private static function excerptOf(Model $record): ?string
     {
         return match (true) {
-            $record instanceof Diary => self::titled($record->title, BodyRenderer::excerpt($record->body, $record->format)),
+            $record instanceof Diary => self::titled(DiaryTitle::own($record), BodyRenderer::excerpt($record->body, $record->format)),
             $record instanceof GroupTopic, $record instanceof GroupEvent => self::titled($record->name, BodyRenderer::excerpt($record->body, $record->format)),
             $record instanceof DirectMessage => self::plain($record->body, $record->pictures_exists, $record->files_exists, $record->subject),
             default => self::plain($record->body, $record->pictures_exists, $record->images_exists),

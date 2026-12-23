@@ -15,6 +15,8 @@ import { installDragSelect } from '@/lib/drag-select';
 import { conversationVisitOptions } from '@/lib/chat/opening-scroll';
 import { installHistoryRestore } from '@/lib/history-restore';
 import { installHttpExceptionHandling } from '@/lib/http-exception';
+import { installKeepFocus } from '@/lib/keep-focus';
+import { installLinkPreview } from '@/lib/link-preview';
 import { installNotificationOpen } from '@/lib/notification-open';
 import { trackPageLanding } from '@/lib/page-landing';
 import { pageModules, pagePath } from '@/lib/page-modules';
@@ -64,10 +66,12 @@ void createInertiaApp({
         installBackNav(router);
         installHttpExceptionHandling();
         installDragSelect();
+        installKeepFocus();
         // Before the app mounts likewise: a page that revalidates on a restore has to find the
         // record already there when it arrives.
         installHistoryRestore();
         installRevalidateOnRestore(router);
+        installLinkPreview(router);
         const locale = (props.initialPage.props as PageProps).locale;
         createRoot(el).render(
             <LaravelReactI18nProvider

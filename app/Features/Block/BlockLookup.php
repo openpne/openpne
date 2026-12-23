@@ -3,6 +3,7 @@
 namespace App\Features\Block;
 
 use App\Models\Member;
+use App\Support\Feature;
 use App\Support\ViewerRelations;
 use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +39,13 @@ class BlockLookup
             ->where('blocker_id', $blocker->getKey())
             ->where('blocked_id', $target->getKey())
             ->exists();
+    }
+
+    /** Whether the settings lead to $member's block list: with the unit off, only while there is a block to lift. */
+    public static function listOfferedTo(Member $member): bool
+    {
+        return Feature::Block->enabled()
+            || DB::table('member_blocks')->where('blocker_id', $member->getKey())->exists();
     }
 
     public static function hasAnyBlockBetween(Member $a, Member $b): bool
@@ -87,31 +95,40 @@ class BlockLookup
     /**
      * Must answer as {@see hasAnyBlockBetween()} does, or a fan-out reaches a blocked pair.
      *
-     * @param  string  $memberColumn  qualified member-id column on the query's table (e.g. `members.id`)
+     * The ids are read first: these queries walk the whole membership, and a condition asked of each
+     * member took seconds for someone hundreds of members block (docs/internals/feature-modules.md,
+     * "Authorization and visibility"). A block made after this call is not in the query, so a caller
+     * that goes on for longer asks again.
+     *
+     * @param  string  $memberColumn  qualified member-id column on the query's table (e.g. `members.id`), never NULL
      */
     public static function excludeBlockedBetween(Builder $query, Member $other, string $memberColumn): void
     {
+        $ids = self::idsBlockedBetween($other);
+
+        if ($ids !== []) {
+            $query->whereIntegerNotInRaw($memberColumn, $ids);
+        }
+    }
+
+    /**
+     * Everyone {@see hasAnyBlockBetween()} answers true for with $other.
+     *
+     * @return list<int>
+     */
+    public static function idsBlockedBetween(Member $other): array
+    {
         $otherId = $other->getKey();
-        $otherIds = self::idsBlockedAs($other);
 
-        $query->whereNotExists(function (Builder $sub) use ($otherId, $otherIds, $memberColumn) {
-            $sub->select(DB::raw(1))
-                ->from('member_blocks')
-                ->where(function (Builder $q) use ($otherIds, $memberColumn) {
-                    $q->whereColumn('member_blocks.blocker_id', $memberColumn)->whereIn('member_blocks.blocked_id', $otherIds);
-                })
-                ->orWhere(function (Builder $q) use ($otherId, $memberColumn) {
-                    $q->where('member_blocks.blocker_id', $otherId)->whereColumn('member_blocks.blocked_id', $memberColumn);
-                });
-        });
-
-        // An AI account whose owner $other blocks.
-        $query->whereNotExists(function (Builder $sub) use ($otherId, $memberColumn) {
-            $sub->select(DB::raw(1))
-                ->from('members as ai_accounts')
-                ->join('member_blocks', 'member_blocks.blocked_id', '=', 'ai_accounts.owner_member_id')
-                ->whereColumn('ai_accounts.id', $memberColumn)
-                ->where('member_blocks.blocker_id', $otherId);
-        });
+        return DB::table('member_blocks')->whereIn('blocked_id', self::idsBlockedAs($other))->select('blocker_id as id')
+            ->union(DB::table('member_blocks')->where('blocker_id', $otherId)->select('blocked_id'))
+            // The AI accounts of those $other blocks.
+            ->union(DB::table('members')
+                ->join('member_blocks', 'member_blocks.blocked_id', '=', 'members.owner_member_id')
+                ->where('member_blocks.blocker_id', $otherId)
+                ->select('members.id'))
+            ->pluck('id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all();
     }
 }

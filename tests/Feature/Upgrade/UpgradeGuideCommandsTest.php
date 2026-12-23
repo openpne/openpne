@@ -41,11 +41,9 @@ class UpgradeGuideCommandsTest extends TestCase
 
     protected function setUp(): void
     {
-        parent::setUp();
+        $this->skipBeforeBootUnlessOn(['mysql'], 'The upgrade runs on MySQL only.');
 
-        if (DB::connection()->getDriverName() !== 'mysql') {
-            $this->markTestSkipped('The upgrade runs on MySQL only.');
-        }
+        parent::setUp();
 
         $this->dropSource();
         $this->restoreSource();
@@ -53,7 +51,7 @@ class UpgradeGuideCommandsTest extends TestCase
 
     protected function tearDown(): void
     {
-        if (DB::connection()->getDriverName() === 'mysql') {
+        if ($this->app !== null) {
             $this->dropSource();
         }
 

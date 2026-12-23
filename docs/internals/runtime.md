@@ -159,7 +159,7 @@ other files only.
 
 ## Cache reads
 
-Site settings, terms, navigation rows and gadget rows are cached under one key each, and a request
+Site settings, terms, navigation rows, gadget rows and mail templates are cached under one key each, and a request
 asks for them many times over: every feature-unit check is a settings read. Those services read
 through Laravel's memoized store (`Cache::memo()`), so **a key is fetched from the cache store once
 per request, queued job or console command** and answered from memory after that
@@ -260,6 +260,17 @@ that wait back. A web request that
 runs an artisan command in-process drops the jobs queued before it, and `max_execution_time` counts
 the deferred work with the request: a timeout there is fatal and takes the remaining jobs with it.
 
+**A notification queued by a deferred job is sent there and then**
+([`DeferredQueue`](../../app/Queue/DeferredQueue.php)). The framework would hold it until that job
+ends, and a broadcast queues one per recipient and channel: at about 10,000 recipients they filled a
+128 MB process before the first was sent, and nobody heard of the post. A job that announces to an
+audience ([`Broadcast`](../../app/Queue/Broadcast.php)) runs behind the request's other jobs, so that
+the member a post names and its link card do not wait for the last recipient. Each delivery renews
+`max_execution_time`, so the limit is not spent by the size of the audience; where the host disables
+`set_time_limit()`, fixes the limit (`php_admin_value`), or stops a long process itself, the
+recipients not yet reached stay unnotified. A broadcast still holds one PHP process until its last recipient, which takes minutes on
+a site of thousands of members, so such a site is better served by a worker or by cron.
+
 A delayed job runs at once on `deferred` as on `sync`, so only a worker waits a delay. `sync` itself
 — every job inside the request, a failing job failing the request — is kept for tests. A host with
 cron but no worker keeps the delays by running `php artisan queue:work --stop-when-empty` from cron
@@ -276,7 +287,10 @@ anything does; a warning or a line it could not check does not count. `--only=be
 The admin dashboard lists what is not yet done of the settings an operator can put right
 ([`FirstStepsWidget`](../../app/Filament/Widgets/FirstStepsWidget.php)), in the check's own lines:
 [`SettingsCheck`](../../app/SiteCheck/SettingsCheck.php) judges both. The dashboard leaves out what
-needs a program, a file or the web, and adds the invitation of the first members. It keeps quiet about
+needs a program, a file or the web. While the administrator is the only member it adds the invitation
+of the first ones and, ahead of it, a group that everyone joins on registering
+([home-issues.md](home-issues.md) on `is_default`), which it creates on the spot: a site that wants
+none is no longer asked once a second member is there. It keeps quiet about
 the production settings on a `local` copy opened at `localhost`, and about `http://` in `APP_URL`
 on a production site whose `OPENPNE_FORCE_HTTPS` is off.
 

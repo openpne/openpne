@@ -3,10 +3,9 @@
 namespace App\Features\Member\Serializers;
 
 use App\Features\Member\LastLoginLabel;
+use App\Features\Profile\Serializers\ProfileOptionLists;
 use App\Models\Member;
 use App\Models\Profile;
-use App\Services\CountryListService;
-use App\Services\RegionListService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -47,8 +46,8 @@ class MemberSearchSerializer
             'caption' => $profile->getCaption($lang),
             'formType' => $profile->name === $birthdayName ? 'birthday' : $profile->form_type,
             'options' => $profile->choices($lang),
-            'countries' => $profile->form_type === 'country_select' ? self::countries($lang) : null,
-            'regions' => $profile->form_type === 'region_select' ? self::regions($profile, $lang) : null,
+            'countries' => ProfileOptionLists::countries($profile, $lang),
+            'regions' => ProfileOptionLists::regions($profile, $lang),
         ])->values()->all();
     }
 
@@ -60,47 +59,5 @@ class MemberSearchSerializer
             'selfIntroduction' => $selfIntroduction,
             'lastLogin' => LastLoginLabel::for($member),
         ];
-    }
-
-    // Country/region option shapes mirror Profile's edit-form serializer; the small amount of
-    // duplication keeps the search feature self-contained.
-
-    /** @return list<array{value: string, label: string}> */
-    private static function countries(string $lang): array
-    {
-        return self::pairs(app(CountryListService::class)->getOptions($lang));
-    }
-
-    /** @return list<array{country: string, options: list<array{value: string, label: string}>}> */
-    private static function regions(Profile $profile, string $lang): array
-    {
-        $options = app(RegionListService::class)->getOptions($profile->value_type, $lang);
-        $valueType = ($profile->value_type === '' || $profile->value_type === null) ? 'string' : $profile->value_type;
-
-        if ($valueType !== 'string') {
-            /** @var array<string, string> $options */
-            return [['country' => '', 'options' => self::pairs($options)]];
-        }
-
-        $groups = [];
-        foreach ($options as $countryName => $regions) {
-            $groups[] = ['country' => (string) $countryName, 'options' => self::pairs($regions)];
-        }
-
-        return $groups;
-    }
-
-    /**
-     * @param  array<string, string>  $map
-     * @return list<array{value: string, label: string}>
-     */
-    private static function pairs(array $map): array
-    {
-        $out = [];
-        foreach ($map as $value => $label) {
-            $out[] = ['value' => (string) $value, 'label' => (string) $label];
-        }
-
-        return $out;
     }
 }

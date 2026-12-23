@@ -17,6 +17,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['member_id', 'in_reply_to_id', 'body', 'visibility'])]
 class TimelinePost extends Model
 {
+    /**
+     * The site-wide time axis. A feed read along it names it, because MariaDB otherwise walks from the
+     * newest post down to a cursor (docs/internals/ordering.md, "A window of the axis").
+     */
+    public const TIME_AXIS_INDEX = 'timeline_posts_in_reply_to_id_created_at_id_index';
+
     /** @use HasFactory<TimelinePostFactory> */
     use HasFactory;
 
@@ -27,6 +33,7 @@ class TimelinePost extends Model
     {
         return [
             'link_card_synced_at' => 'datetime',
+            'edited_at' => 'datetime',
             'visibility' => Visibility::class,
         ];
     }

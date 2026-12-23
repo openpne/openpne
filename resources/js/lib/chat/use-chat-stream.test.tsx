@@ -318,6 +318,22 @@ test('send posts multipart with the images in pick order and folds the row answe
     expect(bodies(result)).toEqual(['m1', 'hi']);
 });
 
+test('what others wrote just before a send is asked for at once, from before the message sent', async () => {
+    const net = wire();
+    const { result } = renderHook(() => useChatStream(endpoints, page([row(1, 0)])));
+
+    let sent!: Promise<void>;
+    act(() => {
+        sent = result.current.send('mine');
+    });
+    await net.settle(0, answer(row(3, 2, 'mine')));
+    await sent;
+    expect(net.url(1)).toBe(`/talk?after=${encodeURIComponent(row(1, 0).cursor)}`);
+
+    await net.settle(1, answer(page([row(2, 1, 'theirs'), row(3, 2, 'mine')])));
+    expect(bodies(result)).toEqual(['m1', 'theirs', 'mine']);
+});
+
 test('a 422 surfaces the first message per field; any other refusal surfaces none', async () => {
     const net = wire();
     const { result } = renderHook(() => useChatStream(endpoints, page([])));
@@ -457,4 +473,26 @@ test('a reaction answered after the poll moved the watermark is left to the poll
 
     await expect(reacted).resolves.toBe(true);
     expect(result.current.messages[0]?.reactions).toBeUndefined();
+});
+
+test("a reaction on the reader's own new message outlives the read that was already on its way", async () => {
+    const net = wire();
+    const mine = { ...row(3, 2, 'mine'), reactions: [] };
+    const { result } = renderHook(() => useChatStream(endpoints, page([row(1, 0)]), reactions));
+
+    let sent!: Promise<void>;
+    act(() => {
+        sent = result.current.send('mine');
+    });
+    await net.settle(0, answer(mine));
+    await sent;
+    let reacted!: Promise<boolean>;
+    act(() => {
+        reacted = result.current.react(3, '👍', 'add');
+    });
+    await net.settle(2, answer(null));
+    await reacted;
+    await net.settle(1, answer({ ...page([mine]), touched: [], reactionsVersion: 4 }));
+
+    expect(result.current.messages.at(-1)?.reactions).toHaveLength(1);
 });

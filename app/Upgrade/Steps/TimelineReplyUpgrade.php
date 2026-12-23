@@ -54,7 +54,7 @@ class TimelineReplyUpgrade extends UpgradeStep
 
     public function targetDefaults(): array
     {
-        return ['link_card_id', 'link_card_synced_at'];
+        return ['link_card_id', 'link_card_synced_at', 'edited_at'];
     }
 
     public function gaps(): array

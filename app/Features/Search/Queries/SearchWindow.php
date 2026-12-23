@@ -6,6 +6,7 @@ namespace App\Features\Search\Queries;
 
 use App\Features\Search\Data\SearchPage;
 use App\Support\Stream\StreamCursor;
+use App\Support\Stream\StreamWindow;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -37,13 +38,9 @@ final class SearchWindow
             : $rows->where($column, '<=', $before->at)
                 ->where(fn (Builder $q) => $q->where($column, '<', $before->at)->orWhere('id', '<', $before->id));
 
-        // The last row the window holds, or null when it holds everything left.
-        $last = (clone $rows)->offset($window - 1)->limit(2)->get();
-        $edge = $last->count() === 2 ? StreamCursor::of($last->first(), $column) : null;
-
+        $edge = StreamWindow::edge($rows, $window, $column);
         if ($edge !== null) {
-            $rows->where($column, '>=', $edge->at)
-                ->where(fn (Builder $q) => $q->where($column, '>', $edge->at)->orWhere('id', '>=', $edge->id));
+            StreamWindow::from($rows, $edge, $column);
         }
         $match($rows);
 

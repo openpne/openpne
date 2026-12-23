@@ -32,6 +32,14 @@ class MailTemplateTest extends TestCase
         }
     }
 
+    public function test_the_email_change_mail_names_the_button_its_link_leads_to(): void
+    {
+        $ja = json_decode((string) file_get_contents(dirname(__DIR__, 3).'/lang/ja.json'), true);
+
+        $this->assertStringContainsString('"Confirm email change"', MailTemplate::EmailChangeConfirm->defaultBody('en'));
+        $this->assertStringContainsString("「{$ja['Confirm email change']}」", MailTemplate::EmailChangeConfirm->defaultBody('ja'));
+    }
+
     public function test_op3_source_names_are_unique_and_round_trip(): void
     {
         $names = [];
@@ -56,7 +64,7 @@ class MailTemplateTest extends TestCase
         ));
 
         $this->assertSame(
-            [MailTemplate::FriendRequested, MailTemplate::FriendAccepted, MailTemplate::DirectMessageReceived, MailTemplate::TimelineMentionNotified, MailTemplate::GroupTalkMentionNotified, MailTemplate::GroupTalkMessageNotified, MailTemplate::TimelinePostingNotified, MailTemplate::GroupPostingNotified, MailTemplate::GroupEventArrangementsChanged, MailTemplate::GroupJoinNotice, MailTemplate::GroupJoinRequestNotice],
+            [MailTemplate::FriendRequested, MailTemplate::FriendAccepted, MailTemplate::DirectMessageReceived, MailTemplate::TimelineMentionNotified, MailTemplate::GroupTalkMentionNotified, MailTemplate::GroupTalkMessageNotified, MailTemplate::TimelinePostingNotified, MailTemplate::GroupPostingNotified, MailTemplate::GroupEventArrangementsChanged, MailTemplate::GroupEventParticipation, MailTemplate::GroupJoinNotice, MailTemplate::GroupJoinRequestNotice],
             $configurable,
         );
     }
@@ -69,7 +77,7 @@ class MailTemplateTest extends TestCase
         ));
 
         $this->assertSame(
-            [MailTemplate::FriendRequested, MailTemplate::FriendAccepted, MailTemplate::DirectMessageReceived, MailTemplate::DiaryCommentReceived, MailTemplate::DiaryPostedNotified, MailTemplate::TimelineMentionNotified, MailTemplate::GroupTalkMentionNotified, MailTemplate::GroupTalkMessageNotified, MailTemplate::TimelinePostingNotified, MailTemplate::GroupPostingNotified, MailTemplate::GroupEventArrangementsChanged],
+            [MailTemplate::FriendRequested, MailTemplate::FriendAccepted, MailTemplate::DirectMessageReceived, MailTemplate::DiaryCommentReceived, MailTemplate::DiaryPostedNotified, MailTemplate::TimelineMentionNotified, MailTemplate::GroupTalkMentionNotified, MailTemplate::GroupTalkMessageNotified, MailTemplate::TimelinePostingNotified, MailTemplate::GroupPostingNotified, MailTemplate::GroupEventArrangementsChanged, MailTemplate::GroupEventParticipation],
             $linking,
         );
 

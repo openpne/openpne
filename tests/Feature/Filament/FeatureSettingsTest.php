@@ -107,6 +107,18 @@ class FeatureSettingsTest extends TestCase
         }
     }
 
+    public function test_a_page_opened_before_a_unit_existed_saves_without_touching_it(): void
+    {
+        $page = Livewire::test(FeatureSettings::class);
+        $page->instance()->data = array_diff_key($page->instance()->data, ['feature_block_enabled' => true]);
+        $page->instance()->data['feature_mcp_enabled'] = false;
+        $page->instance()->save();
+
+        $this->assertDatabaseHas('sns_settings', ['key' => 'feature_mcp_enabled', 'value' => '0']);
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'feature_block_enabled']);
+        $this->assertTrue(Feature::Block->enabled());
+    }
+
     public function test_every_unit_saved_off_stores_zero_and_reads_disabled(): void
     {
         // The encode / coerce arms have a default arm, so a key missing from them would save '' and read enabled.

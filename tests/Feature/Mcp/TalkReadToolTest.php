@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Mcp;
 
+use App\Features\GroupTalk\Actions\UpdateGroupMessage;
 use App\Features\GroupTalk\Queries\GroupTalkMessages;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Mcp\Servers\OpenPneServer;
@@ -245,6 +246,25 @@ class TalkReadToolTest extends TalkToolsTestCase
                 ->where('messages.1.inReplyTo', ['id' => $question->getKey(), 'authorId' => $asker->getKey()])
                 ->where('messages.3.inReplyTo', ['id' => $withdrawn->getKey(), 'authorId' => null])
                 ->where('messages.4.inReplyTo', ['id' => $retractedId, 'authorId' => null])
+                ->etc());
+    }
+
+    public function test_a_message_changed_by_its_author_reads_as_it_stands_and_says_when(): void
+    {
+        $group = $this->group();
+        $author = $this->memberOf($group);
+        $message = $this->say($group, $author, 'first words');
+        $this->say($group, $author, 'left alone');
+
+        app(UpdateGroupMessage::class)($author, $message, 'second words');
+
+        $this->acting($this->memberOf($group));
+        OpenPneServer::tool(ReadTalkMessagesTool::class, ['group_id' => $group->getKey()])
+            ->assertOk()->assertDontSee('first words')
+            ->assertStructuredContent(fn ($json) => $json
+                ->where('messages.0.body', 'second words')
+                ->whereType('messages.0.editedAt', 'string')
+                ->where('messages.1.editedAt', null)
                 ->etc());
     }
 }

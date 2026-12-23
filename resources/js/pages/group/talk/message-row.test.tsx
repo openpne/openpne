@@ -40,7 +40,7 @@ const message: TalkMessage = {
     linkCard: null, videos: [],
     createdAt: '2026-08-16T10:00:00+09:00',
     isOwn: true,
-    canDelete: true,
+    editedAt: null, canEdit: false, canDelete: true,
 };
 
 function renderRow(
@@ -51,6 +51,7 @@ function renderRow(
         <ul>
             <TalkMessageRow
                 message={{ ...message, ...over }}
+                onEdit={vi.fn()}
                 onDelete={vi.fn()}
                 onOpenActions={props.onOpenActions ?? vi.fn()}
                 onReply={props.onReply ?? vi.fn()}
@@ -68,6 +69,7 @@ function renderInertRow(onOpenActions: (row: HTMLElement) => void = vi.fn()) {
         <ul>
             <TalkMessageRow
                 message={{ ...message, body: '', canDelete: false }}
+                onEdit={vi.fn()}
                 onDelete={vi.fn()}
                 onOpenActions={onOpenActions}
                 onReply={vi.fn()}
@@ -139,6 +141,7 @@ test.each([false, true])('a row (grouped: %s) offers reacting, replying and dele
         <ul>
             <TalkMessageRow
                 message={message}
+                onEdit={vi.fn()}
                 onDelete={vi.fn()}
                 onOpenActions={vi.fn()}
                 onReply={vi.fn()}
@@ -162,6 +165,7 @@ test('an empty vocabulary (reactions switched off) takes the reaction controls o
         <ul>
             <TalkMessageRow
                 message={message}
+                onEdit={vi.fn()}
                 onDelete={vi.fn()}
                 onOpenActions={vi.fn()}
                 onReply={vi.fn()}
@@ -240,6 +244,7 @@ test('a folded row keeps its time in the gutter, spoken as well as drawn', () =>
         <ul>
             <TalkMessageRow
                 message={message}
+                onEdit={vi.fn()}
                 onDelete={vi.fn()}
                 onOpenActions={vi.fn()}
                 onReply={vi.fn()}
@@ -412,4 +417,26 @@ test('a tap that follows a press whose release the sheet took keeps its own clic
     fireEvent.pointerUp(link, { pointerId: 8 });
     expect(fireEvent.click(link, { detail: 1 })).toBe(true);
     clock.mockRestore();
+});
+
+test('an edited message says so, one without words included', () => {
+    const { unmount } = renderRow();
+    expect(screen.queryByText('(Edited)')).toBeNull();
+    unmount();
+
+    const edited = renderRow({ editedAt: '2026-08-16T11:00:00+09:00' });
+    expect(screen.getByText('(Edited)')).toBeTruthy();
+    edited.unmount();
+
+    renderRow({ body: '', editedAt: '2026-08-16T11:00:00+09:00' });
+    expect(screen.getByText('(Edited)')).toBeTruthy();
+});
+
+test('the bar offers editing only where the server allows it', () => {
+    renderRow();
+    expect(screen.queryByRole('button', { name: 'Edit message' })).toBeNull();
+    cleanup();
+
+    renderRow({ canEdit: true });
+    expect(screen.getByRole('button', { name: 'Edit message' })).toBeTruthy();
 });

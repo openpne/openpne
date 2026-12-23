@@ -90,8 +90,8 @@ class RegistrationSettingsTest extends TestCase
         app()->setLocale('en');
 
         Livewire::test(RegistrationSettings::class)
-            ->assertSee('Anyone may sign up at the registration page (behind the CAPTCHA); members can also send invitations.')
+            ->assertSee('Anyone may sign up at the registration page; members can also send invitations.')
             ->assertSee('Only people an admin invites can register; members cannot send invitations.')
-            ->assertSee('Registration is suspended; even already-issued invitations cannot be completed.');
+            ->assertSee('Registration is suspended; even already-issued invitations cannot be completed, except those to become an administrator.');
     }
 }

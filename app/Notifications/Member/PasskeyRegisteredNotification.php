@@ -5,16 +5,18 @@ namespace App\Notifications\Member;
 use App\Mail\Template\MailTemplate;
 use App\Notifications\Concerns\RendersMailTemplate;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class PasskeyRegisteredNotification extends Notification implements ShouldQueue
+/** Sent to the address read with the registration, as an on-demand notifiable: the link speaks for that mailbox. */
+class PasskeyRegisteredNotification extends Notification implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
     use RendersMailTemplate;
 
-    public function __construct(string $locale)
+    public function __construct(public readonly string $rawUndoToken, string $locale)
     {
         $this->locale($locale);
     }
@@ -27,6 +29,9 @@ class PasskeyRegisteredNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        return $this->mailFromTemplate(MailTemplate::PasskeyRegistered);
+        return $this->mailFromTemplate(MailTemplate::PasskeyRegistered, [
+            // Unset in a job queued before it existed.
+            'undo_url' => isset($this->rawUndoToken) ? route('member.second-factor.undo', ['token' => $this->rawUndoToken]) : null,
+        ]);
     }
 }

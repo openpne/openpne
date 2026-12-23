@@ -33,32 +33,37 @@ final class SettledFeed
         $cutoff = self::cutoff($visible->getModel());
         $key = $visible->getModel()->getQualifiedKeyName();
         $wrappedKey = $visible->getQuery()->getGrammar()->wrap($key);
-        $rows = (clone $visible)->with($with)->withCount($withCount);
+        // The ids first and the rows after: a count in the projection can run for every candidate (docs/internals/ordering.md, "Counts after the cut").
+        $rows = fn (Collection $ids): Collection => $ids->isEmpty()
+            ? $visible->getModel()->newCollection()
+            : (clone $visible)->with($with)->withCount($withCount)->whereIn($key, $ids)->orderBy($key)->get();
 
         if ($after !== null) {
-            // The ids first and the rows after: a count in the projection can run for every candidate (docs/internals/ordering.md, "Counts after the cut").
             $kept = (clone $visible)->toBase()->select([$key, $visible->qualifyColumn('created_at')])
                 ->where($key, '>', $after)->orderBy($key)->limit(self::SIZE + 1)->get()
                 ->takeWhile(fn (object $row): bool => strcmp($row->created_at, $cutoff) <= 0);
-            $ids = $kept->take(self::SIZE)->pluck($visible->getModel()->getKeyName());
-            $page = $ids->isEmpty() ? $visible->getModel()->newCollection() : $rows->whereIn($key, $ids)->orderBy($key)->get();
 
-            return ['rows' => $page, 'hasMore' => $kept->count() > self::SIZE];
+            return [
+                'rows' => $rows($kept->take(self::SIZE)->pluck($visible->getModel()->getKeyName())),
+                'hasMore' => $kept->count() > self::SIZE,
+            ];
         }
 
-        // One statement, so the lookback, the first unsettled id and the page share a snapshot.
-        $lookback = (clone $visible)->toBase()
-            ->select($key)->where('created_at', '<=', $visible->getModel()->fromDateTime(now()->subSeconds(self::SETTLE_SECONDS + self::LOOKBACK_SECONDS)))
-            ->orderByDesc($key)->limit(1);
+        // Read on its own and handed on as a value: MariaDB does not start a range at a subquery's answer and
+        // reads the whole table. A floor older than the statement below only makes it look further down.
+        $floor = (clone $visible)->toBase()
+            ->where('created_at', '<=', $visible->getModel()->fromDateTime(now()->subSeconds(self::SETTLE_SECONDS + self::LOOKBACK_SECONDS)))
+            ->orderByDesc($key)->value($key) ?? 0;
+        // One statement, so the first unsettled id and the page share a snapshot.
         $firstUnsettled = (clone $visible)->toBase()
             ->selectRaw("min({$wrappedKey})")
-            ->whereRaw("{$wrappedKey} > coalesce((".$lookback->toSql().'), 0)', $lookback->getBindings())
+            ->where($key, '>', $floor)
             ->where('created_at', '>', $cutoff);
-        $newest = $rows
+        $newest = (clone $visible)->toBase()
             ->whereRaw("{$wrappedKey} < coalesce((".$firstUnsettled->toSql().'), ?)', [...$firstUnsettled->getBindings(), PHP_INT_MAX])
-            ->orderByDesc($key)->limit(self::SIZE)->get();
+            ->orderByDesc($key)->limit(self::SIZE)->pluck($key);
 
-        return ['rows' => $newest->reverse()->values(), 'hasMore' => false];
+        return ['rows' => $rows($newest), 'hasMore' => false];
     }
 
     /** Compared as the stored wall-clock text, so a clock set back stalls a feed rather than lifting the wait. */

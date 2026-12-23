@@ -3,12 +3,16 @@
 namespace App\Features\Member;
 
 use App\Compat\RouteParityRegistry;
+use App\Features\Auth\Actions\CreateInviteLink;
 use App\Features\Auth\Actions\IssueRegistrationToken;
 use App\Features\Auth\Actions\IssueResult;
+use App\Features\Auth\Actions\StopInviteLink;
 use App\Features\Auth\MemberCapacity;
 use App\Features\Auth\RegistrationTokenSource;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Member\CreateInviteLinkRequest;
 use App\Http\Requests\Member\InviteRequest;
+use App\Models\InviteLink;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,13 +31,25 @@ class InviteController extends Controller
     public function show(Request $request): View|InertiaResponse
     {
         $paused = $this->capacity->isFull();
+        $links = InviteLink::open()->where('member_id', $this->viewer()->getKey())->orderByDesc('id')->get();
 
         if (SurfaceResolver::resolve($request, 'member') === SurfaceResolver::CLASSIC) {
-            return view('member.invite', ['paused' => $paused])
+            return view('member.invite', ['paused' => $paused, 'links' => $links])
                 ->with('pageId', RouteParityRegistry::bodyId('member.invite'));
         }
 
-        return Inertia::render('member/invite', ['paused' => $paused]);
+        return Inertia::render('member/invite', [
+            'paused' => $paused,
+            'dayOptions' => InviteLink::DAYS,
+            'maxUsesOptions' => InviteLink::MAX_USES,
+            'links' => $links->map(static fn (InviteLink $link): array => [
+                'id' => $link->id,
+                'url' => $link->url(),
+                'uses' => $link->uses,
+                'maxUses' => $link->max_uses,
+                'expiresAt' => $link->expires_at->toIso8601String(),
+            ])->all(),
+        ]);
     }
 
     public function submit(InviteRequest $request, IssueRegistrationToken $issue): RedirectResponse
@@ -54,5 +70,25 @@ class InviteController extends Controller
         };
 
         return redirect()->route('member.invite')->with('status', $status);
+    }
+
+    public function createLink(CreateInviteLinkRequest $request, CreateInviteLink $create): RedirectResponse
+    {
+        if (! $this->capacity->isFull()) {
+            $create($this->viewer(), $request->days(), $request->maxUses());
+        }
+
+        return redirect()->route('member.invite');
+    }
+
+    /** Another member's link answers as one already gone. */
+    public function stopLink(int $inviteLink, StopInviteLink $stop): RedirectResponse
+    {
+        $link = InviteLink::whereKey($inviteLink)->where('member_id', $this->viewer()->getKey())->first();
+        if ($link !== null) {
+            $stop($link, $this->viewer());
+        }
+
+        return redirect()->route('member.invite')->with('status', __('The invite link was stopped.'));
     }
 }

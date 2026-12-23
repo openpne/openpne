@@ -13,6 +13,7 @@ use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 
@@ -35,6 +36,12 @@ final class KnownBrowsers
 
     /** The value for a browser that sent none, between beginLogin() and recordLogin(). */
     private const SESSION_OFFER = 'known_browser.offer';
+
+    /** The member who has just reset their password here, and the generation the reset left. */
+    private const SESSION_RESET = 'known_browser.reset';
+
+    /** How long a mail about a reset may take to fail and still be made up for. */
+    private const RESET_MAIL_SECONDS = 7 * 86400;
 
     public static function cookieName(): string
     {
@@ -62,12 +69,47 @@ final class KnownBrowsers
     }
 
     /**
-     * Records the sign-in the session has just begun: the browser's row, or null when the member had signed in from it before.
+     * Once the member has been mailed that their password was reset: the sign-in that follows here needs no
+     * mail of its own. The browser is not known until then, so a failed second step is still told.
+     */
+    public static function expectAfterReset(Session $session, Member $member): void
+    {
+        $session->put(self::SESSION_RESET, [(int) $member->getKey(), (int) $member->session_generation]);
+    }
+
+    /** When that mail failed after all: the sign-in after the reset is owed, whether or not it has been made. */
+    public static function resetUntold(int $member, int $generation): void
+    {
+        // Before the browser is read, as vouched() does the two the other way round: one of them sees the other.
+        Cache::put(self::resetKey('untold', $member, $generation), true, self::RESET_MAIL_SECONDS);
+        $browser = Cache::get(self::resetKey('browser', $member, $generation));
+        if (is_string($browser)) {
+            self::delete(KnownBrowser::where('member_id', $member)->where('token_hash', $browser)->pluck('id')->all());
+        }
+    }
+
+    /** Whether the mail about the reset stands for the sign-in just recorded; not where that cannot be told. */
+    private static function vouched(int $member, int $generation, string $browser): bool
+    {
+        return rescue(fn (): bool => Cache::put(self::resetKey('browser', $member, $generation), $browser, self::RESET_MAIL_SECONDS)
+            && ! Cache::has(self::resetKey('untold', $member, $generation)), false);
+    }
+
+    private static function resetKey(string $what, int $member, int $generation): string
+    {
+        return "password-reset-{$what}|{$member}|{$generation}";
+    }
+
+    /**
+     * Records the sign-in the session has just begun: the browser's row, or null when the member had signed in
+     * from it before or has just reset their password in it.
      */
     public static function recordLogin(Request $request, Session $session, Member $member): ?KnownBrowser
     {
         // Taken out here: the value itself is not to be stored.
         $offer = $session->pull(self::SESSION_OFFER);
+        $login = [(int) $member->getKey(), (int) $session->get(self::guard()->generationKey(), 0)];
+        $afterReset = $session->pull(self::SESSION_RESET) === $login;
         // Before anything that can fail, or keep() would later pass the browser off as one from before this record.
         $session->put(self::SESSION_DAY, now()->toDateString());
 
@@ -76,7 +118,8 @@ final class KnownBrowsers
         $new = self::touch($member, $token) ? null : self::add($session, $member, $token);
         self::queue($token);
 
-        return $new;
+        // Unsaved when a revocation has ended this sign-in, and the reset vouches for nothing past one.
+        return $afterReset && $new?->exists && self::vouched(...[...$login, self::hash($token)]) ? null : $new;
     }
 
     /**

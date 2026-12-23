@@ -29,6 +29,7 @@ enum MailTemplate: string
     case TimelinePostingNotified = 'timeline-posting';
     case GroupPostingNotified = 'group-posting';
     case GroupEventArrangementsChanged = 'group-event-arrangements-changed';
+    case GroupEventParticipation = 'group-event-participation';
     case GroupJoinNotice = 'group-join';
     case GroupJoinRequestNotice = 'group-join-request';
     case RegistrationCompleted = 'registration-complete';
@@ -39,6 +40,7 @@ enum MailTemplate: string
     case MfaDisabled = 'mfa-disabled';
     case PasskeyRegistered = 'passkey-registered';
     case PasskeyRemoved = 'passkey-removed';
+    case SecondFactorUndone = 'second-factor-undone';
     case MfaCodesPaused = 'mfa-codes-paused';
     case MfaLoginCodesPaused = 'mfa-login-codes-paused';
     case NewBrowserLogin = 'new-browser-login';
@@ -141,7 +143,7 @@ enum MailTemplate: string
                 caption: '%Diary% Comment',
                 variables: [
                     'member_name' => ['help' => 'The commenter’s name.', 'sample' => 'Example'],
-                    'diary_title' => ['help' => 'The %diary% title.', 'sample' => 'Example title'],
+                    'diary_title' => ['help' => 'The %diary% title, or the opening of its text when it has none.', 'sample' => 'Example title'],
                     'body' => ['help' => 'The comment body.', 'sample' => 'Example body'],
                     'url' => ['help' => 'The %diary% URL.', 'sample' => 'https://example.test'],
                     ...self::NOTIFICATION_SETTINGS_URL,
@@ -155,7 +157,8 @@ enum MailTemplate: string
                 caption: 'New %Diary%',
                 variables: [
                     'member_name' => ['help' => 'The author’s name.', 'sample' => 'Example'],
-                    'diary_title' => ['help' => 'The %diary% title.', 'sample' => 'Example title'],
+                    'diary_title' => ['help' => 'The %diary% title, or the opening of its text when it has none.', 'sample' => 'Example title'],
+                    'diary_has_title' => ['help' => 'Whether the %diary% was given a title.', 'sample' => true],
                     'body' => ['help' => 'The posted content.', 'sample' => 'Example body'],
                     'url' => ['help' => 'The %diary% URL.', 'sample' => 'https://example.test'],
                     ...self::NOTIFICATION_SETTINGS_URL,
@@ -246,6 +249,21 @@ enum MailTemplate: string
                     ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
+            self::GroupEventParticipation => new MailTemplateDefinition(
+                // An OpenPNE 3 RSVP was told of by its comment's mail, so there is no source wording to import.
+                op3SourceName: null,
+                isConfigurable: true,
+                caption: 'Someone joined an event or canceled',
+                variables: [
+                    'community_name' => ['help' => 'The %community% name.', 'sample' => 'Example community'],
+                    'event_name' => ['help' => 'The event title.', 'sample' => 'Example title'],
+                    'member_name' => ['help' => 'The name of the member who joined or canceled.', 'sample' => 'Example member'],
+                    'joined' => ['help' => 'True when the member joined, false when they canceled; for use in an if.', 'sample' => '1'],
+                    'participant_count' => ['help' => 'The number of participants now.', 'sample' => '5'],
+                    'url' => ['help' => 'The event URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
+                ],
+            ),
             self::GroupJoinNotice => new MailTemplateDefinition(
                 op3SourceName: 'pc_joinCommunity',
                 isConfigurable: true,
@@ -305,13 +323,19 @@ enum MailTemplate: string
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Password changed',
-                variables: [],
+                variables: [
+                    'change.at' => ['help' => 'The date and time of the change.', 'sample' => '2026-01-01 12:00 (Asia/Tokyo)'],
+                    'change.device' => ['help' => 'The browser and the system it says it runs on.', 'sample' => 'Chrome (Windows)'],
+                    'reset_url' => ['help' => 'The URL for resetting a forgotten password.', 'sample' => 'https://example.test/reset'],
+                ],
             ),
             self::MfaEnabled => new MailTemplateDefinition(
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Authenticator app set up',
-                variables: [],
+                variables: [
+                    'undo_url' => ['help' => 'The link that cancels the registration.', 'sample' => 'https://example.test/member/config/second-factor/undo/token'],
+                ],
             ),
             self::MfaDisabled => new MailTemplateDefinition(
                 op3SourceName: null,
@@ -323,13 +347,23 @@ enum MailTemplate: string
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Passkey registered',
-                variables: [],
+                variables: [
+                    'undo_url' => ['help' => 'The link that cancels the registration.', 'sample' => 'https://example.test/member/config/second-factor/undo/token'],
+                ],
             ),
             self::PasskeyRemoved => new MailTemplateDefinition(
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Passkey removed',
                 variables: [],
+            ),
+            self::SecondFactorUndone => new MailTemplateDefinition(
+                op3SourceName: null,
+                isConfigurable: false,
+                caption: 'Registration cancelled from a mailed link',
+                variables: [
+                    'reset_url' => ['help' => 'The URL for resetting a forgotten password.', 'sample' => 'https://example.test/reset'],
+                ],
             ),
             self::MfaCodesPaused => new MailTemplateDefinition(
                 op3SourceName: null,
@@ -346,7 +380,7 @@ enum MailTemplate: string
             self::NewBrowserLogin => new MailTemplateDefinition(
                 op3SourceName: null,
                 isConfigurable: false,
-                caption: 'Login from a new browser',
+                caption: 'Login notice',
                 variables: [
                     'login.at' => ['help' => 'The date and time of the sign-in.', 'sample' => '2026-01-01 12:00 (Asia/Tokyo)'],
                     'login.device' => ['help' => 'The browser and the system it says it runs on.', 'sample' => 'Chrome (Windows)'],

@@ -61,12 +61,12 @@ export type ModernHomeId = 'issue' | 'whats_new';
 export type ModernGroupListId = 'talk' | 'group';
 
 /** The feature units an administrator can switch off — the cases of App\Support\Feature. */
-export type FeatureKey = 'diary' | 'directMessage' | 'timeline' | 'group' | 'groupTopic' | 'groupEvent' | 'groupTalk' | 'friend' | 'mcp' | 'reactions' | 'uploadFile';
+export type FeatureKey = 'diary' | 'directMessage' | 'timeline' | 'group' | 'groupTopic' | 'groupEvent' | 'groupTalk' | 'friend' | 'mcp' | 'reactions' | 'block' | 'uploadFile';
 
 /** The server's upload contract for the Modern pickers; `shrink` is null while the site has switched the browser-side shrink off. */
 export interface ImageUploadPolicy {
     accept: string;
-    shrink: { maxEdge: number; passthroughBytes: number; maxBytes: number; quality: number; keepsFrames: boolean } | null;
+    shrink: { maxEdge: number; elongated: { shortEdge: number; longEdge: number }; passthroughBytes: number; maxBytes: number; quality: number; keepsFrames: boolean } | null;
     /** The area picker writes its crop whatever the shrink switch says. */
     crop: { maxBytes: number; quality: number };
     /** The per-file cap on an attachment that is not a picture (AttachmentLimit). */

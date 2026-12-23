@@ -14,8 +14,9 @@ in as any member does, so everything below about members holds for them.
   leaves a way in that outlives the session.
 - **Two-factor is not required.** The dashboard reminds an administrator holding no second factor
   to set up a second factor, and one holding a factor but no usable recovery code to
-  make some. Without a factor, whoever reads the administrator's mailbox can reset the password and
-  open the panel. This deviates from NIST SP 800-63B-4's AAL2-for-administrators SHOULD: a
+  make some. Without a factor, or with one registered in the last seven days
+  ([Taking back a registration](#taking-back-a-registration)), whoever reads the administrator's mailbox can reset the
+  password and open the panel. This deviates from NIST SP 800-63B-4's AAL2-for-administrators SHOULD: a
   blanket requirement is impractical for the operator population.
 - **The login page and the entry screen are member pages.** On a site with
   `OPENPNE_OPERATOR_RAW_HTML`, their Classic slots and the Modern inserts print an administrator's HTML, so one
@@ -86,17 +87,17 @@ without this app's re-authentication and revocation contract:
   revoke nothing (the factor is unchanged). The management POSTs share one per-member budget
   (`mfa-manage`), keyed by member for the same reason as the challenge.
 
-**Lockout recovery** escalates in three layers: the recovery codes; an administrator removing the
+**Lockout recovery** escalates in three layers, beside [the link that takes back a recent registration](#taking-back-a-registration): the recovery codes; an administrator removing the
 member's second factors in the panel (`DisableMemberMfaByAdministrator`); and, for an administrator
 with nobody else to ask, `openpne:member:disable-mfa`, with server access as the trust boundary. The
 panel is the delegable path: member support is the administrator's job, and the command line is not
-offered to administrators. The self-service password reset cannot remove a lost second factor; a
+offered to administrators. The self-service password reset removes no second factor; a
 member who lost the password too has the factors removed first, then resets it.
 
 **A lost mailbox** is the command line's alone. The password reset goes to the registered address, so
 a member who can use neither it nor the password is let back in by `openpne:member:change-email`, which
 sets an address the operator vouches for; the member then resets the password there. As with a change
-the member confirms, their sessions, a reset link and a pending address change end, and second factors
+the member confirms, their sessions, a reset link, a pending address change and the links that take back a registration end, and second factors
 stay. The old address is told, without the new one, since a lost mailbox may be someone else's by
 now, and the security log records both (`email.changed`, `via` `cli`). The panel names the command
 nowhere and has no counterpart, for the reason below.
@@ -173,7 +174,8 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
 - **Removing one revokes** the member's other sessions (a lost device is the usual reason). Adding
   the first one, for a member with no confirmed TOTP factor, revokes too: it changes what a password
   sign-in must prove, so a session opened on the password alone must not outlive it. Any other
-  addition revokes nothing. Every registration and removal is mailed to the registered address.
+  addition revokes nothing. Every registration and removal is mailed to the registered address, a registration with
+  [a link that takes it back](#taking-back-a-registration).
 - **The last passkey may be removed**: the password remains, so there is no lockout and no new
   recovery path.
 - **Relying party = `APP_URL`'s host.** Moving a site to another domain orphans its passkeys:
@@ -188,6 +190,29 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
   shorter ones. Synced passkeys report a zero signature counter, so clone detection is nominal for
   them, and their security is that of the platform account they sync through, which is accepted;
   sign-in does not tell a synced passkey from a device-bound one.
+
+### Taking back a registration
+
+The mail about a newly registered passkey or authenticator app carries a link to cancel the
+registration if the member does not recognize it. Start at
+[`UndoableRegistrations`](../../app/Features/Member/UndoableRegistrations.php).
+
+- **It works for seven days, once, without signing in**, and only the POST of its page changes anything, so a
+  mail scanner's prefetch does not. The link and the factor commit together; the table holds a hash of the token.
+- **It takes back that registration and every later one**, and never an earlier one. The page lists each with its time and
+  the browser it was made from, since the member may have added one of them. The later ones' links lie in
+  the same mailbox, so this gives whoever reads it nothing more. The link therefore still works
+  when its own factor is already gone and a later one is held. An earlier one whose own link still works is named as staying.
+- **What the account is left with is the mailbox**: every session is revoked, the recovery codes, the password,
+  the OAuth grants and the owned AI accounts' tokens go, and the member sets a new password through a
+  reset link. The undo link itself signs nobody in and sets no password. An earlier second factor is still asked for after the reset.
+- **It ends with the address it was sent to.** `ReplaceMemberEmail` deletes the member's links, and the
+  mail goes to the address read under the lock, not the one a queue would read later. A password reset leaves them.
+- **The member is mailed that it was used** (`second-factor-undone`), and the security log records each removal with `via`
+  `mail_link`.
+- **An edited mail template keeps its wording**, so it carries the link only once `undo_url` is added to it.
+- **Accepted:** for its seven days a new factor does not hold against whoever reads the member's mail, who can cancel it
+  and then reset the password. An administrator's is no exception.
 
 ## Member re-authentication
 
@@ -386,7 +411,8 @@ an administrator.
 Two mails tell a member that someone else holds their password, so that they can put that person out:
 
 - **A sign-in from a browser they had not signed in from** (`new-browser-login`), whichever way it was
-  proved. The sign-in that completes a registration is not told.
+  proved. The sign-in that completes a registration is not told, nor the one that follows a password reset
+  in the same browser.
 - **The right password and then a failed second step**, from such a browser (`second-step-failed`), at
   most once in 24 hours for a member. A failed code says more than a new browser does, since
   only the password's holder gets that far. Someone who stops at the second step without trying
@@ -399,12 +425,21 @@ change, which signs every other device out and makes each of their browsers unkn
 
 - **A member cannot turn them off**, since an intruder would do so first. A browser that drops its cookies is
   told of at every sign-in.
-- **After an upgrade from OpenPNE 3** each member's first sign-in is told, as no browser is known yet.
-  Skipping it would leave an account whose password had already leaked open without a word.
+- **After an upgrade from OpenPNE 3**, or from a version without the record, a member's first sign-in is
+  told, as no browser is known yet. Skipping it would leave an account whose password had already leaked open without
+  a word. So the mails say only that no record of an earlier sign-in was found, not that there was none, and that
+  this also happens with the browser a member always uses.
+- **A password reset** is mailed itself, with the time and device, so the sign-in after it is not. That
+  counts for the one member and session, until the next revocation, and not when that mail failed. The browser is
+  not known before the sign-in, so a failed second step in between is still told.
 - **The language is the member's, or the site's**, never the signing-in browser's, which may be an intruder's.
 - **Nothing here stops a sign-in** ([`RecordKnownBrowser`](../../app/Listeners/Auth/RecordKnownBrowser.php)).
-  When the record cannot be read the member is told, and when the mail cannot be handed over the browser
-  stays unknown, so the next sign-in from it is told.
+  When the record cannot be read the member is told, and when the mail cannot be handed over, or fails for good later, the browser
+  is unknown again, so the next sign-in from it is told.
+- **At most ten mails a day** go to a member about new browsers, or whoever holds the password could fill
+  their mailbox; a new password starts the count anew. A browser past the limit stays unknown and so still owed; the security log has every sign-in.
+- **The mails go to the address held at the time**, not the one a queue would read later, as does the one
+  about a changed password.
 - **Accepted:** whoever also reads the member's mail can hide the notice, and a sign-in by someone else
   on a computer the member has used is not told.
 
@@ -451,6 +486,36 @@ token also passes through [the queue](#mailed-links-in-the-queue). Which source 
   the account over unless a second factor guards it. Changing the address (`RequestEmailChange`)
   repairs it unless someone reading the wrong mailbox cancels first: the change waits for the new
   address to confirm, and until then a link mailed to the current one cancels it.
+- **Who invited a member** is `members.inviter_id`, written for a member's mailed invitation and an
+  invite link, and shown to administrators only. It is no foreign key, so it outlives the inviter.
+
+### Invite links
+
+A member may make a link (`/invite/{token}`, `invite_links`) and pass it on themselves, to a group
+chat for instance. It is not a registration link: it opens the same address form as open
+registration, behind the same bot filter, CAPTCHA and `register-email` limiter, and the registration
+link still goes by mail to the address given.
+
+- **While a link works, the site is open to whoever holds it.** The member chooses how long it lasts
+  and how many may register through it. It lasts a week and has no limit on people unless they choose
+  otherwise: a link is mostly for a group that already exists, and the expiry, the stop button and
+  the administrators' list bound one that leaks.
+- **No friendship follows**, unlike a mailed invitation. The member picked an address there; a link
+  can be passed on to anyone, who would then read the member's friends-only posts.
+- **The member who made it is named neither on the page nor in the mail**, since a stranger may have
+  found it.
+- **The token is stored as it is**, so that the member can copy the link again. What it gives away is
+  the address form, and only while `registration_mode` lets members invite.
+- **A personal invitation is kept.** Whoever holds a link can enter any address on it. If a member, an
+  administrator or an operator has a live invitation out to that address, it is mailed again with a new
+  token and stays theirs, so it ends neither with the link nor with its limit.
+- **When it stops.** Stopping one deletes the row, and the registrations begun through it go along. A
+  link whose maker is banned or withdrawing admits nobody, mailed registrations included. Expiry only
+  closes the form: a registration link mailed before it keeps its own lifetime, so the row is pruned
+  that much later.
+- **People are counted at completion**, under the link's row lock, in the transaction that creates the
+  member. Asking for a mail uses nothing up, so more people than the limit may be mailed, and the
+  later ones are told the link is no longer valid.
 
 ## Password reset links
 
@@ -462,8 +527,8 @@ follows the commit (the alert mail, the security log) can fail without giving th
 
 ## Mailed links in the queue
 
-A notification that carries a link's raw token (registration, password reset, and an email change's
-confirm and cancel links) implements `ShouldBeEncrypted`, so `jobs` and `failed_jobs` hold it encrypted
+A notification that carries a link's raw token (registration, password reset, an email change's
+confirm and cancel links, and the one that takes back a second factor) implements `ShouldBeEncrypted`, so `jobs` and `failed_jobs` hold it encrypted
 under `APP_KEY` (`QueuedLinkNotificationTest`). A job still waiting when `APP_KEY` is replaced, with the
 old one not in `APP_PREVIOUS_KEYS`, fails, and the link has to be requested again. The mailer keeps
 what it is given: under `MAIL_MAILER=log` the link is in the application log.
@@ -552,12 +617,12 @@ and the implicit-binding 404. `SetLocale` needs the session, so it sits right af
 `PreventRequestForgery` joined to the priority list as that anchor (`bootstrap/app.php`).
 
 A screen whose URL or form carries a secret (the login and registration flows, password reset, the
-email-change landings) carries `NoReferrer`: the baseline already withholds the path
+email-change and registration-undo landings) carries `NoReferrer`: the baseline already withholds the path
 cross-origin, so what `no-referrer` closes is the same-origin channel, the landing's own subresources
 and follow-up requests, and `document.referrer`. It and `NoStore` are joined to the priority list
 ahead of `PreventRequestForgery`, so the 419, the guest redirect and the throttle's 429 at such a URL
 carry them too. The screens whose URL holds a mailed link's token (registration completion, password
-reset, the email-change landings) carry `NoStore`, which also keeps that URL from becoming the
+reset, the email-change and registration-undo landings) carry `NoStore`, which also keeps that URL from becoming the
 session's previous URL ([sessions.md](sessions.md#the-previous-url)). `no-referrer` leaves
 `redirect()->back()` nothing else to follow, so a refused submission names its form
 (`RegistrationController::register()`, `ResetPasswordController`), and a form that can stand on any

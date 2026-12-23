@@ -15,6 +15,7 @@
                 'url' => route('member.profile.show', $member),
                 'file' => $member->avatar?->file,
                 'name' => $member->name,
+                'isAi' => $member->isAiAccount(),
                 'count' => \App\Support\Feature::Friend->enabled() ? $member->friendships_count : null,
             ])->all();
         @endphp

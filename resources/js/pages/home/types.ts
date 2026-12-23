@@ -103,6 +103,9 @@ export interface Issue extends IssueRef {
 export interface IssuePageProps extends PageProps {
     /** Null only while no issue has ever been published. */
     issue: Issue | null;
+    /** The front page's alone, and there only while `issue` is null: read live, newest first, each key
+     *  absent when it is empty as an issue's are. */
+    recent?: Pick<Issue, 'stories' | 'talkBursts'>;
     prev: IssueRef | null;
     /** Always null on the current issue — there is nothing after it yet. */
     next: IssueRef | null;

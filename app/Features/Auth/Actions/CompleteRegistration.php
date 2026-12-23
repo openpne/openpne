@@ -13,6 +13,7 @@ use App\Features\Auth\RegistrationMode;
 use App\Features\Auth\RegistrationTokenSource;
 use App\Features\Group\Actions\JoinDefaultGroups;
 use App\Models\AdminRoleInvite;
+use App\Models\InviteLink;
 use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Support\Feature;
@@ -46,6 +47,9 @@ class CompleteRegistration
         $passwordHash = $this->create->hashPassword($input);
 
         $member = $this->capacity->reserveMember(fn (): Member => DB::transaction(function () use ($pending, $input, $passwordHash): Member {
+            // Ahead of the token, the order StopInviteLink locks them in.
+            $inviteLink = $this->lockInviteLink($pending);
+
             // Re-read under the lock admin:invite and every other link writer take, so the link and the invite are judged as they stand at the insert (docs/internals/administrators.md, "Inviting an administrator").
             $link = RegistrationToken::whereKey($pending->getKey())->where('token', $pending->token)->lockForUpdate()->first();
             if ($link === null || ! $link->isLive()) {
@@ -58,10 +62,16 @@ class CompleteRegistration
                 throw new RegistrationLinkUnusable(refused: true);
             }
 
+            // Counted here, not when the mail is asked for, so an address that never completes uses nothing up.
+            $inviteLink?->increment('uses');
+
             $member = $this->create->create(['email' => $link->email] + $input, $passwordHash);
             if ($inviteLive) {
                 $member->forceFill(['admin_granted_at' => now(), 'admin_generation' => 1])->save();
                 $invite->delete();
+            }
+            if ($link->inviter_id !== null) {
+                $member->forceFill(['inviter_id' => $link->inviter_id])->save();
             }
             $this->autoFriendInviter($link, $member);
             ($this->joinDefaultGroups)($member);
@@ -82,7 +92,22 @@ class CompleteRegistration
         return $member;
     }
 
+    private function lockInviteLink(RegistrationToken $pending): ?InviteLink
+    {
+        if ($pending->source !== RegistrationTokenSource::InviteLink) {
+            return null;
+        }
+
+        $link = InviteLink::whereKey($pending->invite_link_id)->admitting()->lockForUpdate()->first();
+        if ($link === null) {
+            throw new RegistrationLinkUnusable(refused: false);
+        }
+
+        return $link;
+    }
+
     /**
+     * Not for an invite link: whoever it is passed on to would read the maker's %friend%-only posts.
      * Friended at completion rather than at invite time as OpenPNE 3 did, since no member exists to
      * reference until now. The existence check covers a store with FK enforcement off, so a deleted
      * inviter never leaves a friendship pointing at no one.

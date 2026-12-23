@@ -6,7 +6,7 @@ use App\Upgrade\Column;
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Steps\DiaryUpgrade;
 use App\Upgrade\Steps\FileUpgrade;
-use App\Upgrade\Steps\FriendshipUpgrade;
+use App\Upgrade\Steps\FriendRequestUpgrade;
 use App\Upgrade\Steps\MemberPreferenceUpgrade;
 use App\Upgrade\Steps\MemberUpgrade;
 use App\Upgrade\Steps\UploadFileFeatureUpgrade;
@@ -64,11 +64,11 @@ class InsertSelectCompilerTest extends TestCase
 
     public function test_filter_becomes_a_where_clause(): void
     {
-        $sql = (new InsertSelectCompiler)->compile(new FriendshipUpgrade);
+        $sql = (new InsertSelectCompiler)->compile(new FriendRequestUpgrade);
 
         $this->assertStringContainsString('FROM `member_relationship`', $sql);
         // The step's own filter, parenthesised, AND the active-member guard on each end.
-        $this->assertStringContainsString('WHERE (is_friend = 1) AND', $sql);
+        $this->assertStringContainsString('WHERE (is_friend_pre = 1) AND', $sql);
         $this->assertStringContainsString('`member_relationship`.`member_id_from` IS NULL OR EXISTS', $sql);
         $this->assertStringContainsString('`member_relationship`.`member_id_to` IS NULL OR EXISTS', $sql);
     }

@@ -594,7 +594,7 @@ export default function AiAccountShow() {
             <Panel tone="destructive" title={t('Delete this AI account')}>
                 <div className="space-y-4">
                     <p className="text-sm text-muted-foreground">
-                        {t('Deleting is permanent. What it posted stays on the site, shown as by "%Withdrawn_member%".')}
+                        {t('Deleting is permanent. Its %diaries% and its %activity% posts and replies are deleted too, and so is any %community% it is the only member of. What it wrote in other %communities%, its comments on other members\' %diaries% and its messages stay, shown as by "%Withdrawn_member%".')}
                     </p>
                     <FormActions>
                         <Button variant="destructive" onClick={() => setDeleting(true)}>

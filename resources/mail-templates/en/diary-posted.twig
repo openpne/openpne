@@ -1,7 +1,9 @@
 {{ member_name }} posted a new diary.
 
+{% if diary_has_title %}
 {{ diary_title }}
 
+{% endif %}
 {{ body }}
 
 {{ url }}

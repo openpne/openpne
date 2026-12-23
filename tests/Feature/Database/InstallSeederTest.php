@@ -3,7 +3,10 @@
 namespace Tests\Feature\Database;
 
 use App\Models\Banner;
+use App\Models\Member;
 use App\Models\Navigation;
+use App\Support\Feature;
+use App\Support\SnsSettingKey;
 use Database\Seeders\GadgetSeeder;
 use Database\Seeders\InstallSeeder;
 use Illuminate\Database\Seeder;
@@ -62,6 +65,39 @@ class InstallSeederTest extends TestCase
             $this->assertTrue(DB::table($table)->exists(), "{$table} is seeded");
         }
         $this->assertSame(4, Banner::count());
+    }
+
+    public function test_a_new_site_starts_with_blocking_off_and_every_other_unit_as_with_no_rows(): void
+    {
+        $before = Feature::enabledMap();
+
+        $this->seed(InstallSeeder::class);
+
+        $this->assertSame([...$before, 'block' => false], Feature::enabledMap());
+    }
+
+    public function test_a_second_run_keeps_blocking_as_the_administrator_set_it(): void
+    {
+        $this->seed(InstallSeeder::class);
+        $this->setSnsSetting(SnsSettingKey::FeatureBlockEnabled, true);
+        DB::table('navigations')->delete();
+        DB::table('gadgets')->delete();
+        DB::table('profiles')->delete();
+
+        $this->seed(InstallSeeder::class);
+
+        $this->assertTrue(Feature::Block->enabled());
+    }
+
+    public function test_a_site_that_already_has_members_keeps_blocking_on(): void
+    {
+        // Migrated without openpne:install and in use since, then installed over.
+        Member::factory()->create();
+
+        $this->seed(InstallSeeder::class);
+
+        $this->assertTrue(DB::table('navigations')->exists());
+        $this->assertTrue(Feature::Block->enabled());
     }
 
     public function test_a_failing_seeder_leaves_no_partial_state(): void

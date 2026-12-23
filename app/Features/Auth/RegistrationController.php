@@ -12,6 +12,7 @@ use App\Features\Profile\Serializers\ProfileFormSerializer;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\RegisterEmailRequest;
 use App\Models\AdminRoleInvite;
+use App\Models\InviteLink;
 use App\Models\Member;
 use App\Models\Profile;
 use App\Models\RegistrationToken;
@@ -37,6 +38,11 @@ class RegistrationController extends Controller
 
     public function requestForm(Request $request, SpamTrap $trap, Captcha $captcha): View|InertiaResponse
     {
+        return $this->emailForm($request, $trap, $captcha, route('register.request'));
+    }
+
+    private function emailForm(Request $request, SpamTrap $trap, Captcha $captcha, string $action): View|InertiaResponse
+    {
         if ($this->capacity->isFull()) {
             return $this->paused($request);
         }
@@ -46,6 +52,7 @@ class RegistrationController extends Controller
         // Render the widget iff the resolved driver actually enforces a challenge, so the UI can never
         // show a captcha the server is ignoring (e.g. enabled but a non-altcha driver → NullCaptcha).
         return $this->screen($request, 'auth.register-email', 'auth/register-email', [
+            'action' => $action,
             'honeypot' => SpamTrap::HONEYPOT,
             'captcha' => $captcha->enabled(),
             'challengeUrl' => route('altcha.challenge'),
@@ -65,6 +72,49 @@ class RegistrationController extends Controller
         }
 
         return redirect()->route('register.sent');
+    }
+
+    /** The invite link itself. Whose link it is stays unsaid: whoever finds it posted somewhere can open it. */
+    public function inviteForm(Request $request, string $token, SpamTrap $trap, Captcha $captcha): View|InertiaResponse|RedirectResponse
+    {
+        if (Auth::check()) {
+            return redirect()->route('home')->with('status', __('You are already a member. Send this link to the person you want to invite.'));
+        }
+
+        if ($this->openInviteLink($token) === null) {
+            return $this->expired();
+        }
+
+        return $this->emailForm($request, $trap, $captcha, route('invite_link.request', ['token' => $token]));
+    }
+
+    /** As request(), bot filter and neutral answer included, for the one the link lets in. */
+    public function inviteRequest(RegisterEmailRequest $request, string $token, IssueRegistrationToken $issue, SpamTrap $trap): RedirectResponse
+    {
+        $link = $this->openInviteLink($token);
+        if ($link === null) {
+            return $this->expired();
+        }
+
+        $form = redirect()->route('invite_link.show', ['token' => $token]);
+        if ($this->capacity->isFull()) {
+            return $form;
+        }
+
+        try {
+            if ($trap->passes($request) && $issue($request->validated()['email'], RegistrationTokenSource::InviteLink, $link->member, link: $link) === IssueResult::CapacityFull) {
+                return $form;
+            }
+        } catch (RegistrationLinkUnusable) {
+            return $this->expired(); // stopped since it was read above
+        }
+
+        return redirect()->route('invite_link.sent');
+    }
+
+    private function openInviteLink(string $token): ?InviteLink
+    {
+        return InviteLink::open()->where('token', $token)->with('member')->first();
     }
 
     /**
@@ -194,6 +244,10 @@ class RegistrationController extends Controller
         }
 
         abort_unless(RegistrationMode::current()->allows($pending->source, $inviteLive), 404);
+
+        if ($pending->source === RegistrationTokenSource::InviteLink && ! InviteLink::whereKey($pending->invite_link_id)->admitting()->exists()) {
+            return $this->expired();
+        }
 
         return $pending;
     }

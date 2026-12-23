@@ -52,6 +52,7 @@ abstract class DiaryListBox extends Component
             'url' => DiaryTitle::showUrl($diary),
             'title' => DiaryTitle::withCount($diary),
             'author' => $diary->member->name,
+            'authorIsAi' => $diary->member->isAiAccount(),
             'hasImages' => ($diary->pictures_count ?? 0) > 0,
         ])->all();
     }

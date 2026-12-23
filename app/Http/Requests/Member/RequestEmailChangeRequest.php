@@ -34,6 +34,12 @@ class RequestEmailChangeRequest extends FormRequest
         return ['new_email' => NewEmailAddress::rules(), 'reauth_grant' => ['nullable', 'string', 'max:64']];
     }
 
+    /** @return array<string, string> */
+    public function attributes(): array
+    {
+        return ['new_email' => __('New email address')];
+    }
+
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {

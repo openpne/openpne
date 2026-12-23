@@ -48,7 +48,7 @@ const comment = { id: 21, number: 1, body: 'a comment', images: [], files: [], l
 
 const thread: TopicThread = { comments: [], total: 0, page: 1, lastPage: 1, ascending: true, hasOlder: false, hasNewer: false, olderPage: null, newerPage: null };
 
-function renderShow(canComment: boolean, reactions = topic.reactions, comments: TopicThread['comments'] = [], hint: 'shown' | 'dismissed' = 'dismissed', canEdit = false, canDelete = canEdit) {
+function renderShow(canComment: boolean, reactions = topic.reactions, comments: TopicThread['comments'] = [], hint: 'shown' | 'dismissed' = 'dismissed', canEdit = false, canDelete = canEdit, joinPending = false) {
     inertia.page = {
         component: 'group/topic/show',
         url: '/topics/11',
@@ -57,6 +57,7 @@ function renderShow(canComment: boolean, reactions = topic.reactions, comments: 
             topic: { ...topic, reactions },
             thread: { ...thread, comments, total: comments.length },
             canComment,
+            joinPending,
             canEdit,
             canDelete,
             reactionVocabulary: ['\u{1F44D}'],
@@ -163,4 +164,18 @@ test('an editor edits and deletes the topic from the kebab in its header; a memb
     cleanup();
     renderShow(true);
     expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+});
+
+test('a reader outside the group is led to its page where the comment form would be', () => {
+    renderShow(false);
+    expect(screen.getByRole('link', { name: 'Open the %community% page' }).getAttribute('href')).toBe('/groups/2');
+
+    cleanup();
+    renderShow(true);
+    expect(screen.queryByRole('link', { name: 'Open the %community% page' })).toBeNull();
+});
+
+test('a reader whose join request is waiting is told so', () => {
+    renderShow(false, topic.reactions, [], 'dismissed', false, false, true);
+    expect(screen.getByText('Your join request is awaiting approval.')).toBeTruthy();
 });

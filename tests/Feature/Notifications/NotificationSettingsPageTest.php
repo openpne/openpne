@@ -54,7 +54,7 @@ class NotificationSettingsPageTest extends TestCase
                 ->where('form.groups.2.kinds.0.kind', 'group_topic_new_post')
                 ->where('form.groups.2.kinds.1.kind', 'group_topic_comment_new_post')
                 ->where('form.groups.3.key', 'group_event')
-                ->has('form.groups.3.kinds', 5)
+                ->has('form.groups.3.kinds', 6)
                 ->where('form.groups.3.kinds.0.kind', 'group_event_new_post')
                 ->where('form.groups.3.kinds.4.kind', 'group_event_arrangements_changed')
                 ->where('form.groups.4.key', 'group_talk')

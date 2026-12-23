@@ -36,7 +36,7 @@ class ZeroDatePreflightTest extends UpgradeSqlTestCase
 
     protected function tearDown(): void
     {
-        if (DB::connection()->getDriverName() === 'mysql') {
+        if ($this->app !== null) {
             DB::statement('DROP TABLE IF EXISTS `op_member`');
             DB::statement('DROP TABLE IF EXISTS `op_member_config`');
         }

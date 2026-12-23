@@ -18,7 +18,7 @@ export function AvatarMenu({ user }: { user: AuthUser }) {
         <DropdownMenu>
             <DropdownMenuTrigger
                 aria-label={t('Account menu')}
-                className="flex min-h-11 w-full items-center gap-3 rounded-full px-2 outline-none transition hover:bg-accent focus-visible:bg-accent"
+                className="flex min-h-11 w-full items-center gap-3 rounded-full px-2 outline-none transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
             >
                 <Avatar id={user.id} name={user.name} src={user.imageUrl} color={user.avatarColor} isAi={user.isAi} size="sm" decorative />
                 <span className="flex-1 truncate text-left text-sm">{user.name}</span>

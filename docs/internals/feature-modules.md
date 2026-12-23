@@ -292,6 +292,14 @@ Authorization is part of the feature contract, not a view concern.
   [`DiaryVisibilityScope`](../../app/Features/Diary/DiaryVisibilityScope.php), which
   short-circuits when the owner blocks the viewer, then constrains
   `visibility <= clearanceFor(viewer, owner)`.
+- **Who asks about blocks row by row.** A list that stops at a page keeps the block as a `NOT EXISTS`
+  (`BlockLookup::excludeOwnersBlockingViewer`): it is asked of the few rows read, and dropping it for a
+  viewer nobody blocks measured no faster at 1M posts. A query that walks the membership (a broadcast's
+  audience, the mention and recipient pickers) reads the blocked ids first
+  (`excludeBlockedBetween`): for an author 300 members block, 0.7 s → 15 ms on MySQL 8.4 and 8 s →
+  11 ms on MariaDB 10.11 at 20,000 members. A broadcast runs for longer than that read stays true, so
+  the block is asked again later: by the notification's own `shouldSend`, or for a group's posts chunk
+  by chunk in `GroupNewPostFanout`.
 - **A guest is a viewer too.** Where a feature has a guest-reachable screen, `?Member`
   runs the whole way through the Query and its row-level twin, and the guest threshold is
   `Visibility::Open` **and** the feature's web-public switch — `DiaryVisibility`

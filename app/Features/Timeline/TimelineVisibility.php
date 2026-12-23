@@ -10,8 +10,8 @@ use Illuminate\Validation\Rules\Enum;
 
 /**
  * Single source for the form options and the request validation rule so the two cannot drift; both
- * honour SnsSettingKey::TimelineAllowWebPublic and the friend unit. A post is never edited, so no
- * form here re-posts a stored audience and the sticky current its siblings take has no call site.
+ * honour SnsSettingKey::TimelineAllowWebPublic and the friend unit. An edit changes only a post's words, so
+ * no form here re-posts a stored audience and the sticky current its siblings take has no call site.
  */
 final class TimelineVisibility
 {

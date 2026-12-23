@@ -49,11 +49,6 @@ class Navigation extends Model
      * OpenPNE 3's `op_url_to_id` over the original uri, plus `:` for the `:id` placeholder OpenPNE 4
      * introduces.
      */
-    public function domSlug(): string
-    {
-        return self::slug($this->source_uri ?? $this->uri);
-    }
-
     public static function slug(string $uri): string
     {
         return str_replace(

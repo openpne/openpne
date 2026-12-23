@@ -27,11 +27,9 @@ abstract class UpgradeSqlTestCase extends TestCase
 
     protected function setUp(): void
     {
-        parent::setUp();
+        $this->skipBeforeBootUnlessOn(['mysql'], 'Upgrade SQL tests run on MySQL.');
 
-        if (DB::connection()->getDriverName() !== 'mysql') {
-            $this->markTestSkipped('Upgrade SQL tests run on MySQL.');
-        }
+        parent::setUp();
 
         $this->dropSourceTables();
         $this->createSourceTables();
@@ -39,7 +37,7 @@ abstract class UpgradeSqlTestCase extends TestCase
 
     protected function tearDown(): void
     {
-        if (DB::connection()->getDriverName() === 'mysql') {
+        if ($this->app !== null) {
             $this->dropSourceTables();
         }
 

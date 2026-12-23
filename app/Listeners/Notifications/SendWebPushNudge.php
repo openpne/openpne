@@ -25,8 +25,13 @@ final class SendWebPushNudge
             return;
         }
 
-        $member = $event->notifiable;
+        $row = $event->response;
+        assert($row instanceof DatabaseNotification);
+        $this->push($event->notifiable, $row);
+    }
 
+    public function push(Member $member, DatabaseNotification $row): void
+    {
         try {
             if (! WebPushConfig::configured() || ! $member->pushSubscriptions()->exists()) {
                 return;
@@ -35,9 +40,6 @@ final class SendWebPushNudge
             if ($member->pushDelivery() !== PushDelivery::Enabled) {
                 return;
             }
-
-            $row = $event->response;
-            assert($row instanceof DatabaseNotification);
 
             $member->notify(
                 (new WebPushNudge($row->data, NotificationFeedSerializer::actorId($row)))->locale($member->locale ?? app()->getLocale()),
