@@ -140,6 +140,11 @@ link something the member did not write: inside the userinfo, after anything but
 and before a port with a path, query or fragment after it. A refused URL leaves its authority as
 text.
 
+A plain or OpenPNE 3 body refuses fewer cuts: with no path in the URL, one straight after a `.`, `-`,
+`_` or `@` that a host label goes on from (`https://www.例え.jp/`, `https://user@日本.jp`). A mail address or a time later in an
+unspaced sentence (`https://example.comの窓口はinfo@example.jp`) looks like userinfo or a port, so a
+cut after a letter or digit still links.
+
 ### Emphasis beside Japanese
 
 CommonMark tells an opening mark from a closing one by the spaces around a word, which Japanese does

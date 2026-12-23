@@ -82,6 +82,22 @@ const urlCutCases: [string, string, string[]][] = [
     ['apostrophe kept', "https://en.wikipedia.org/wiki/Schindler's_List", ["https://en.wikipedia.org/wiki/Schindler's_List"]],
     ['brackets and pipe kept', 'https://example.com/s?f[t]=1|2', ['https://example.com/s?f[t]=1|2']],
     ['upper-case scheme', 'HTTPS://EXAMPLE.COM/A', ['HTTPS://EXAMPLE.COM/A']],
+    ['host label in japanese after www', 'https://www.例え.jp/', []],
+    ['japanese host after a user name', 'https://user@日本.jp', []],
+    ['japanese host after a user name and password', 'https://user:pass@日本.jp/a', []],
+    ['japanese after a hyphen in the host', 'https://my-例え.jp/a', []],
+    ['japanese after an underscore in the host', 'https://a_例え.jp', []],
+    ['japanese top-level domain', 'https://example.みんな/', []],
+    ['emoji host label', 'https://www.☕.jp/', []],
+    ['a url after a japanese host', 'https://www.例え.jp/ https://example.com/a', ['https://example.com/a']],
+    ['dot then a full-width space', 'https://example.com.　次', ['https://example.com']],
+    ['dot then a corner bracket', '「https://example.com.」', ['https://example.com']],
+    ['dot then a sign', 'https://example.com.★', ['https://example.com']],
+    ['dot then a tag', '<https://example.com.>a.b', ['https://example.com']],
+    ['dots then japanese', 'https://example.com...続き', ['https://example.com']],
+    ['dot then japanese in the path', 'https://example.com/a.例え', ['https://example.com/a']],
+    ['hyphen then japanese in the query', 'https://example.com?a-例え', ['https://example.com?a-']],
+    ['a mail address later in the sentence', 'https://example.comの窓口はinfo@example.jp', ['https://example.com']],
 ];
 
 for (const [name, text, expected] of urlCutCases) {
