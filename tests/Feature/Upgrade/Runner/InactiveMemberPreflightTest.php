@@ -6,6 +6,7 @@ use App\Models\Group;
 use App\Models\Member;
 use App\Models\UpgradeState;
 use App\Upgrade\InsertSelectCompiler;
+use App\Upgrade\Runner\FriendPairPreflight;
 use App\Upgrade\Runner\RunOptions;
 use App\Upgrade\Runner\SourcePreflight;
 use App\Upgrade\Runner\UpgradeRunner;
@@ -453,6 +454,7 @@ class InactiveMemberPreflightTest extends TestCase
         $this->createSources('member', 'member_relationship');
         $this->seedMember(1, isActive: 1);
         $this->seedRelationship(1, 999); // no member 999
+        $this->seedRelationship(999, 1);
 
         [$ok, $output] = $this->runSteps([new FriendshipUpgrade]);
 
@@ -461,6 +463,19 @@ class InactiveMemberPreflightTest extends TestCase
             SourcePreflight::danglingMemberReferenceMessage('member_relationship.member_id_to', 1),
             $output,
         );
+        $this->assertDatabaseCount('friendships', 0);
+    }
+
+    public function test_half_a_friendship_with_a_member_missing_from_the_source_is_warned_of(): void
+    {
+        $this->createSources('member', 'member_relationship');
+        $this->seedMember(1, isActive: 1);
+        $this->seedRelationship(1, 999); // no member 999
+
+        [$ok, $output] = $this->runSteps([new FriendshipUpgrade]);
+
+        $this->assertTrue($ok, $output);
+        $this->assertStringContainsString('W-FRIEND-ONE-WAY: '.FriendPairPreflight::message(1, ['1→999']), $output);
         $this->assertDatabaseCount('friendships', 0);
     }
 
