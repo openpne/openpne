@@ -642,7 +642,7 @@
     "Deleted files (files: :count)": "ファイルを削除(:count件)",
     "Deleted message": "削除されたメッセージ",
     "Deleted the conversation.": "会話を削除しました。",
-    "Deleting is permanent. Its %diaries% and %activity% posts are deleted too. What it wrote in %communities%, its comments on other members' %diaries% and its messages stay, shown as by \"%Withdrawn_member%\".": "削除すると元に戻せません。このアカウントの%diary%と%activity%の投稿も消えます。%community%に書いたもの、ほかのメンバーの%diary%へのコメント、送ったメッセージは残り、「%withdrawn_member%」が書いたものとして表示されます。",
+    "Deleting is permanent. Its %diaries% and its %activity% posts and replies are deleted too, and so is any %community% it is the only member of. What it wrote in other %communities%, its comments on other members' %diaries% and its messages stay, shown as by \"%Withdrawn_member%\".": "削除すると元に戻せません。このアカウントの%diary%、%activity%の投稿と返信、このアカウントだけが参加している%community%も消えます。ほかの%community%に書いたもの、ほかのメンバーの%diary%へのコメント、送ったメッセージは残り、「%withdrawn_member%」が書いたものとして表示されます。",
     "Demote": "降格",
     "Demote :name from this %community%'s sub-administrator?": ":nameさんを%community%の副管理者から降格しますか？",
     "Demote this member from this %community%'s sub-administrator": "副管理者から降格",
