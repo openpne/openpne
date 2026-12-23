@@ -381,6 +381,32 @@ Accepted cost: whoever knows the password can keep the codes paused until it is 
 with no recovery code, passkey or signed-in session then waits up to a day after changing it, or asks
 an administrator.
 
+## Sign-in notices
+
+Two mails tell a member that someone else holds their password, so that they can put that person out:
+
+- **A sign-in from a browser they had not signed in from** (`new-browser-login`), whichever way it was
+  proved. The sign-in that completes a registration is not told.
+- **The right password and then a failed second step**, from such a browser (`second-step-failed`), at
+  most once in 24 hours for a member. A failed code says more than a new browser does, since
+  only the password's holder gets that far. Someone who stops at the second step without trying
+  anything is not told of: nothing marks the end of that attempt.
+
+This is OWASP ASVS 5.0's 6.3.5. A browser is told by a cookie ([sessions.md](sessions.md#known-browsers)),
+not by its user agent, which anyone can copy, nor by address or place, which change on a phone. The
+mail names the time and the device, as the user agent gives it, and asks for one thing first: a password
+change, which signs every other device out and makes each of their browsers unknown again.
+
+- **A member cannot turn them off**, since an intruder would do so first. A browser that drops its cookies is
+  told of at every sign-in.
+- **After an upgrade from OpenPNE 3** each member's first sign-in is told, as no browser is known yet.
+  Skipping it would leave an account whose password had already leaked open without a word.
+- **Nothing here stops a sign-in** ([`RecordKnownBrowser`](../../app/Listeners/Auth/RecordKnownBrowser.php)).
+  When the record cannot be read the member is told, and when the mail cannot be handed over the browser
+  stays unknown, so the next sign-in from it is told.
+- **Accepted:** whoever also reads the member's mail can hide the notice, and a sign-in by someone else
+  on a computer the member has used is not told.
+
 ## AI account access tokens
 
 Issuing an AI account's MCP token ([mcp.md](mcp.md)) spends a grant whose subject is that account
@@ -620,7 +646,8 @@ session instead:
   without a TOTP factor end the member's other sessions, and a ban ends all of them
   ([sessions.md](sessions.md#revocation));
 - a member sees their signed-in devices and ends any of them
-  ([sessions.md](sessions.md#the-device-list));
+  ([sessions.md](sessions.md#the-device-list)), and is mailed of a sign-in from a new browser
+  ([Sign-in notices](#sign-in-notices));
 - the long lifetime exists only on the `database` session driver, the one whose rows keep their own
   idle lifetime.
 
@@ -636,6 +663,9 @@ nothing. It is always host-only and is not encrypted: the check that reads it ru
 framework, and its value is itself the secret. That value comes from the member's session, never from
 the request, so a cookie planted under the unprefixed name signs nothing
 ([images.md](images.md), "The fast path").
+
+The `openpne-browser` cookie decides only whether a sign-in is mailed to the member
+([sessions.md](sessions.md#known-browsers)).
 
 ## Administrator content
 

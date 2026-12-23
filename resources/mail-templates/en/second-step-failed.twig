@@ -1,0 +1,19 @@
+Hello! This is information from {{ op_config.sns_name }}.
+
+Someone entered the right password for your account in a browser it had not been signed in to from before, and then failed two-factor authentication. They had not signed in at that point.
+
+Time: {{ login.at }}
+Device: {{ login.device }}
+
+If this was you:
+There is nothing you need to do. This mail is also sent when you mistype a code.
+
+If this was not you:
+Someone else knows your password. Change it now, and on any other service where you use the same one.
+{{ password_url }}
+
+If you cannot sign in, reset your password:
+{{ reset_url }}
+
+This mail is sent at most once in 24 hours, however many attempts fail. If you need help, please contact us:
+{{ op_config.admin_mail_address }}

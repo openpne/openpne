@@ -20,7 +20,9 @@ final class SessionRevocation
         $generation = self::raiseGeneration($locked);
 
         self::purgeMemberSessions((int) $locked->getKey(), $keep?->getId());
-        self::dropPushDevices($locked, keepLogin: $keep === null ? null : MemberSessions::currentKey($keep));
+        $keepLogin = $keep === null ? null : MemberSessions::currentKey($keep);
+        self::dropPushDevices($locked, $keepLogin);
+        KnownBrowsers::forgetAllBut($locked, $keepLogin);
 
         if ($keep !== null) {
             DB::afterCommit(fn () => $keep->put(Auth::guard('member')->generationKey(), $generation));
@@ -54,9 +56,12 @@ final class SessionRevocation
 
         DB::transaction(function () use ($member, $session, $key): void {
             // Before the devices are read, or one could register itself again in between and still be deleted.
-            Member::whereKey($member->getKey())->lockForUpdate()->first();
+            $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
             ReauthLogin::endKey((int) $member->getKey(), $session->key, $session->signedInAt);
             self::deletePushDevices(self::pushDevicesOf($member, $key), $member);
+            if ($locked !== null) {
+                KnownBrowsers::forgetLogin($locked, $key);
+            }
         });
 
         // After the ending commits, so an identity check that would move the session to a new id is refused by then.

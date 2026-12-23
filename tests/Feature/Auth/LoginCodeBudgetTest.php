@@ -87,7 +87,7 @@ class LoginCodeBudgetTest extends TestCase
             $this->post('/two-factor-challenge', ['code' => '000000'])
                 ->assertSessionHasErrors(['code' => __('The provided two factor authentication code was invalid.')]);
         }
-        Notification::assertNothingSent();
+        Notification::assertNotSentTo($this->member, MfaLoginCodesPausedNotification::class);
 
         for ($i = 0; $i < 2; $i++) {
             $this->post('/two-factor-challenge', ['code' => $this->otp()])

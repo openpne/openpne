@@ -36,6 +36,7 @@ class TextCollationTest extends TestCase
         'home_issue_items(home_issue_id,section,rank)' => 'constant',
         'home_issue_items(home_issue_id,section,source_type,source_id)' => 'constant',
         'job_batches(id)' => 'machine',
+        'known_browsers(member_id,token_hash)' => 'machine',
         'link_cards(url_hash)' => 'machine',
         'mail_template_translations(mail_template_id,locale)' => 'constant',
         'mail_templates(key)' => 'constant',

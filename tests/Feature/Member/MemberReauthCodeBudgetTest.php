@@ -139,7 +139,7 @@ class MemberReauthCodeBudgetTest extends TestCase
     public function test_codes_are_paused_after_the_consecutive_limit_and_the_member_is_told_once(): void
     {
         $this->wrongCodes(ReauthCodeBudget::MAX_CONSECUTIVE, secondsApart: 13);
-        Notification::assertNothingSent();
+        Notification::assertNotSentTo($this->member, MfaCodesPausedNotification::class);
 
         $paused = __('Authenticator app codes are paused for your account after too many wrong ones. Confirm another way, or try again tomorrow.');
         $this->travel(61)->seconds();
