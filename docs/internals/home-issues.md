@@ -270,6 +270,10 @@ member who blocks the viewer is left out, the year is never sent, and February 2
 in a common year, as in the Classic birthday box. The list is capped with friends of the viewer
 first, and says how many more there are.
 
+It reads `value_datetime` alone, as the Classic birthday box and the member search do, so a birthday
+imported with its year withheld ([member-profile.md](member-profile.md#storage-model)) shows on the
+profile and is not listed.
+
 ## The month page
 
 `/home/{y}/{m}` draws one month of issues, newest first: each day as its date and the first few
