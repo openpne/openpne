@@ -28,6 +28,6 @@ class RejectFriendRequest
             }
 
             $this->feedRows->markAnswered((int) $rejecter->getKey(), (int) $requester->getKey());
-        });
+        }, attempts: FriendRequestLock::ATTEMPTS);
     }
 }

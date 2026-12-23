@@ -29,6 +29,7 @@ enum MailTemplate: string
     case TimelinePostingNotified = 'timeline-posting';
     case GroupPostingNotified = 'group-posting';
     case GroupEventArrangementsChanged = 'group-event-arrangements-changed';
+    case GroupEventParticipation = 'group-event-participation';
     case GroupJoinNotice = 'group-join';
     case GroupJoinRequestNotice = 'group-join-request';
     case RegistrationCompleted = 'registration-complete';
@@ -39,6 +40,7 @@ enum MailTemplate: string
     case MfaDisabled = 'mfa-disabled';
     case PasskeyRegistered = 'passkey-registered';
     case PasskeyRemoved = 'passkey-removed';
+    case SecondFactorUndone = 'second-factor-undone';
     case MfaCodesPaused = 'mfa-codes-paused';
     case MfaLoginCodesPaused = 'mfa-login-codes-paused';
     case NewBrowserLogin = 'new-browser-login';
@@ -46,6 +48,11 @@ enum MailTemplate: string
     case MemberCapacityRequest = 'member-capacity-request';
 
     case Signature = 'signature';
+
+    /** Declared by the mails a member can turn off in the notification settings, and by no other. */
+    private const NOTIFICATION_SETTINGS_URL = [
+        'notification_settings_url' => ['help' => 'The URL of the member’s notification settings.', 'sample' => 'https://example.test/member/config?category=notification'],
+    ];
 
     public function definition(): MailTemplateDefinition
     {
@@ -101,6 +108,7 @@ enum MailTemplate: string
                 variables: [
                     'member.name' => ['help' => 'The requester’s name.', 'sample' => 'Example'],
                     'url' => ['help' => 'The %friend% management URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::FriendAccepted => new MailTemplateDefinition(
@@ -109,6 +117,7 @@ enum MailTemplate: string
                 caption: '%Friend% request accepted',
                 variables: [
                     'member.name' => ['help' => 'The name of the member who accepted.', 'sample' => 'Example'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::DirectMessageReceived => new MailTemplateDefinition(
@@ -123,6 +132,7 @@ enum MailTemplate: string
                     'message_subject' => ['help' => 'The message subject.', 'sample' => 'Example subject'],
                     'message_body' => ['help' => 'The message body.', 'sample' => 'Example body'],
                     'url' => ['help' => 'The message URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::DiaryCommentReceived => new MailTemplateDefinition(
@@ -133,9 +143,10 @@ enum MailTemplate: string
                 caption: '%Diary% Comment',
                 variables: [
                     'member_name' => ['help' => 'The commenter’s name.', 'sample' => 'Example'],
-                    'diary_title' => ['help' => 'The %diary% title.', 'sample' => 'Example title'],
+                    'diary_title' => ['help' => 'The %diary% title, or the opening of its text when it has none.', 'sample' => 'Example title'],
                     'body' => ['help' => 'The comment body.', 'sample' => 'Example body'],
                     'url' => ['help' => 'The %diary% URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::DiaryPostedNotified => new MailTemplateDefinition(
@@ -146,9 +157,11 @@ enum MailTemplate: string
                 caption: 'New %Diary%',
                 variables: [
                     'member_name' => ['help' => 'The author’s name.', 'sample' => 'Example'],
-                    'diary_title' => ['help' => 'The %diary% title.', 'sample' => 'Example title'],
+                    'diary_title' => ['help' => 'The %diary% title, or the opening of its text when it has none.', 'sample' => 'Example title'],
+                    'diary_has_title' => ['help' => 'Whether the %diary% was given a title.', 'sample' => true],
                     'body' => ['help' => 'The posted content.', 'sample' => 'Example body'],
                     'url' => ['help' => 'The %diary% URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::TimelineMentionNotified => new MailTemplateDefinition(
@@ -160,6 +173,7 @@ enum MailTemplate: string
                     'member_name' => ['help' => 'The author’s name.', 'sample' => 'Example'],
                     'body' => ['help' => 'The posted content.', 'sample' => 'Example body'],
                     'url' => ['help' => 'The %activity% post URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::GroupTalkMentionNotified => new MailTemplateDefinition(
@@ -173,6 +187,7 @@ enum MailTemplate: string
                     'body' => ['help' => 'The posted content.', 'sample' => 'Example body'],
                     // Talk has no per-message screen, so the link opens the conversation at the message.
                     'url' => ['help' => 'The %community% talk URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::GroupTalkMessageNotified => new MailTemplateDefinition(
@@ -184,6 +199,7 @@ enum MailTemplate: string
                     'community_name' => ['help' => 'The %community% the message was posted in.', 'sample' => 'Example %community%'],
                     'body' => ['help' => 'The posted content.', 'sample' => 'Example body'],
                     'url' => ['help' => 'The %community% talk URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::TimelinePostingNotified => new MailTemplateDefinition(
@@ -198,6 +214,7 @@ enum MailTemplate: string
                     'author' => ['help' => 'The author’s name.', 'sample' => 'Example'],
                     'body' => ['help' => 'The posted content.', 'sample' => 'Example body'],
                     'url' => ['help' => 'The %activity% post URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::GroupPostingNotified => new MailTemplateDefinition(
@@ -213,6 +230,7 @@ enum MailTemplate: string
                     'nickname' => ['help' => 'The poster’s name.', 'sample' => 'Example'],
                     'body' => ['help' => 'The posted content.', 'sample' => 'Example body'],
                     'url' => ['help' => 'The %topic% or event URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::GroupEventArrangementsChanged => new MailTemplateDefinition(
@@ -228,6 +246,22 @@ enum MailTemplate: string
                     'previous_open_date' => ['help' => 'The date and its note before the change.', 'sample' => '2025-12-31 19:00-'],
                     'previous_area' => ['help' => 'The place before the change.', 'sample' => 'Example place'],
                     'url' => ['help' => 'The event URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
+                ],
+            ),
+            self::GroupEventParticipation => new MailTemplateDefinition(
+                // An OpenPNE 3 RSVP was told of by its comment's mail, so there is no source wording to import.
+                op3SourceName: null,
+                isConfigurable: true,
+                caption: 'Someone joined an event or canceled',
+                variables: [
+                    'community_name' => ['help' => 'The %community% name.', 'sample' => 'Example community'],
+                    'event_name' => ['help' => 'The event title.', 'sample' => 'Example title'],
+                    'member_name' => ['help' => 'The name of the member who joined or canceled.', 'sample' => 'Example member'],
+                    'joined' => ['help' => 'True when the member joined, false when they canceled; for use in an if.', 'sample' => '1'],
+                    'participant_count' => ['help' => 'The number of participants now.', 'sample' => '5'],
+                    'url' => ['help' => 'The event URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::GroupJoinNotice => new MailTemplateDefinition(
@@ -289,13 +323,19 @@ enum MailTemplate: string
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Password changed',
-                variables: [],
+                variables: [
+                    'change.at' => ['help' => 'The date and time of the change.', 'sample' => '2026-01-01 12:00 (Asia/Tokyo)'],
+                    'change.device' => ['help' => 'The browser and the system it says it runs on.', 'sample' => 'Chrome (Windows)'],
+                    'reset_url' => ['help' => 'The URL for resetting a forgotten password.', 'sample' => 'https://example.test/reset'],
+                ],
             ),
             self::MfaEnabled => new MailTemplateDefinition(
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Authenticator app set up',
-                variables: [],
+                variables: [
+                    'undo_url' => ['help' => 'The link that cancels the registration.', 'sample' => 'https://example.test/member/config/second-factor/undo/token'],
+                ],
             ),
             self::MfaDisabled => new MailTemplateDefinition(
                 op3SourceName: null,
@@ -307,13 +347,23 @@ enum MailTemplate: string
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Passkey registered',
-                variables: [],
+                variables: [
+                    'undo_url' => ['help' => 'The link that cancels the registration.', 'sample' => 'https://example.test/member/config/second-factor/undo/token'],
+                ],
             ),
             self::PasskeyRemoved => new MailTemplateDefinition(
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Passkey removed',
                 variables: [],
+            ),
+            self::SecondFactorUndone => new MailTemplateDefinition(
+                op3SourceName: null,
+                isConfigurable: false,
+                caption: 'Registration cancelled from a mailed link',
+                variables: [
+                    'reset_url' => ['help' => 'The URL for resetting a forgotten password.', 'sample' => 'https://example.test/reset'],
+                ],
             ),
             self::MfaCodesPaused => new MailTemplateDefinition(
                 op3SourceName: null,
@@ -330,7 +380,7 @@ enum MailTemplate: string
             self::NewBrowserLogin => new MailTemplateDefinition(
                 op3SourceName: null,
                 isConfigurable: false,
-                caption: 'Login from a new browser',
+                caption: 'Login notice',
                 variables: [
                     'login.at' => ['help' => 'The date and time of the sign-in.', 'sample' => '2026-01-01 12:00 (Asia/Tokyo)'],
                     'login.device' => ['help' => 'The browser and the system it says it runs on.', 'sample' => 'Chrome (Windows)'],
@@ -376,6 +426,11 @@ enum MailTemplate: string
     public function isConfigurable(): bool
     {
         return $this->definition()->isConfigurable;
+    }
+
+    public function linksNotificationSettings(): bool
+    {
+        return array_key_exists('notification_settings_url', $this->definition()->variables);
     }
 
     public function isSendable(): bool

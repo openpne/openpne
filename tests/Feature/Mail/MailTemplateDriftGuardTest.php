@@ -28,6 +28,7 @@ use App\Notifications\Friend\FriendRequestedNotification;
 use App\Notifications\Group\GroupJoinedNotification;
 use App\Notifications\Group\GroupJoinRequestedNotification;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
+use App\Notifications\GroupEvent\EventParticipationNotification;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
 use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
 use App\Notifications\GroupTopic\TopicCommentedNotification;
@@ -43,6 +44,7 @@ use App\Notifications\Member\PasskeyRegisteredNotification;
 use App\Notifications\Member\PasskeyRemovedNotification;
 use App\Notifications\Member\PasswordChangedNotification;
 use App\Notifications\Member\RegistrationCompletedNotification;
+use App\Notifications\Member\SecondFactorUndoneNotification;
 use App\Notifications\Member\SecondStepFailedNotification;
 use App\Notifications\Member\WithdrawalAdminNotification;
 use App\Notifications\Member\WithdrawalCompletedNotification;
@@ -115,6 +117,7 @@ class MailTemplateDriftGuardTest extends TestCase
             [new DiaryPostedNotification($diary, $sender, ['mail']), $recipient],
             [new TopicCommentedNotification($sender, $topic, $topicComment, CommentReason::Reply), $recipient],
             [new EventArrangementsChangedNotification($event, (int) $sender->getKey(), EventArrangements::of($event), ['mail']), $recipient],
+            [new EventParticipationNotification((int) $event->getKey(), (int) $sender->getKey(), true), $recipient],
             [new GroupJoinedNotification($group, $sender), $recipient],
             [new GroupJoinRequestedNotification($group, $sender), $recipient],
             [new RegistrationCompletedNotification('en'), $recipient],
@@ -122,10 +125,11 @@ class MailTemplateDriftGuardTest extends TestCase
             [new WithdrawalAdminNotification('Sender', 'sender@example.test', (int) $sender->getKey(), 'en'), new AnonymousNotifiable],
             [new MemberCapacityRequestNotification('sns.example.test', 'en'), new AnonymousNotifiable],
             [new PasswordChangedNotification('en'), $recipient],
-            [new MfaEnabledNotification('en'), $recipient],
+            [new MfaEnabledNotification('the-token', 'en'), $recipient],
             [new MfaDisabledNotification('en'), $recipient],
-            [new PasskeyRegisteredNotification('en'), $recipient],
+            [new PasskeyRegisteredNotification('the-token', 'en'), $recipient],
             [new PasskeyRemovedNotification('en'), $recipient],
+            [new SecondFactorUndoneNotification('en'), $recipient],
             [new MfaCodesPausedNotification('en'), $recipient],
             [new MfaLoginCodesPausedNotification('en'), $recipient],
             [new NewBrowserLoginNotification(0, null, 'en'), $recipient],

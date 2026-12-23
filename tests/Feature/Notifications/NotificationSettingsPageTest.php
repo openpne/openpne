@@ -8,11 +8,14 @@ use App\Http\Requests\Member\UpdateNotificationSettingsRequest;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\Member;
+use App\Notifications\Friend\FriendRequestAcceptedNotification;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\Feature;
 use App\Support\PushDelivery;
+use App\Support\Surface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\FakesWebPushTransport;
 use Tests\TestCase;
@@ -51,7 +54,7 @@ class NotificationSettingsPageTest extends TestCase
                 ->where('form.groups.2.kinds.0.kind', 'group_topic_new_post')
                 ->where('form.groups.2.kinds.1.kind', 'group_topic_comment_new_post')
                 ->where('form.groups.3.key', 'group_event')
-                ->has('form.groups.3.kinds', 5)
+                ->has('form.groups.3.kinds', 6)
                 ->where('form.groups.3.kinds.0.kind', 'group_event_new_post')
                 ->where('form.groups.3.kinds.4.kind', 'group_event_arrangements_changed')
                 ->where('form.groups.4.key', 'group_talk')
@@ -315,5 +318,27 @@ class NotificationSettingsPageTest extends TestCase
     {
         $this->get('/member/configNotification')
             ->assertRedirect(route('member.config', ['category' => 'notification']));
+    }
+
+    public function test_the_link_in_a_notification_mail_opens_the_settings_of_the_members_surface(): void
+    {
+        $mail = (new FriendRequestAcceptedNotification(Member::factory()->create()))->locale('en')->toMail(Member::factory()->create());
+        $this->assertStringContainsString("Change or turn off these mails:\n".url('/member/config?category=notification'), $mail->viewData['body']);
+
+        $member = Member::factory()->create();
+        config(['openpne.surface_mode' => 'classic_only']);
+        $this->actingAs($member)->get('/member/config?category=notification')->assertOk()->assertViewIs('member.config');
+
+        config(['openpne.surface_mode' => 'modern_default']);
+        $this->actingAs($member)->get('/member/config?category=notification')->assertRedirect('/member/config/notifications');
+
+        // After Modern's login page, the visit that follows is an Inertia one.
+        $visit = ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) Inertia::getVersion()];
+        $this->actingAs($member)->get('/member/config?category=notification', $visit)->assertRedirect('/member/config/notifications');
+        $member->setPreferredSurface(Surface::Classic);
+        $this->actingAs($member)->get('/member/config?category=notification', $visit)
+            ->assertStatus(409)
+            ->assertHeader('X-Inertia-Location', url('/member/config?category=notification'));
+        $this->actingAs($member)->get('/member/config?category=notification')->assertOk()->assertViewIs('member.config');
     }
 }

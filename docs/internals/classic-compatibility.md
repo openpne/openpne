@@ -151,8 +151,9 @@ opting a kind out of the web channel would leave a badge standing over rows the 
 third badge would re-count the first two.
 The cautions keep asking layer 1 and the two are not reconciled — OpenPNE 3's diverged the same way.
 The home cautions are OpenPNE 3's `information` parts customizations on `member/homeSuccess`,
-[one box holding the set](../../resources/views/home/partials/cautions.blade.php) in the order
-OpenPNE 3 sorted the customize attribute names into.
+[one set](../../resources/views/home/partials/caution-lines.blade.php) in the order OpenPNE 3 sorted the
+customize attribute names into, at the end of the first information box on the page; a home without one
+draws a box of its own.
 
 `/friend/manage` is OpenPNE 3's screen: the member's own roster with the unlink column. The
 pending-request queues — a page OpenPNE 3 never had — live on the OpenPNE 4-native
@@ -229,6 +230,11 @@ non-primary one stays the browser's, as on Modern), lists arrive as HTML fragmen
 answer JSON, and a fragment carries no script. Who reacted is the exception
 ([reactions](reactions.md#classic)). The timeline's contracts are in
 [timeline](timeline.md#classic-inline-replies).
+
+A form of the app that posts a page posts once per press:
+[`classic-submit-once.js`](../../public/js/classic-submit-once.js), loaded by the layout, swallows a
+second press of the same button for a few seconds, or until the member changes a field. A form in an
+administrator's HTML carries no `_token` and is left alone, and the script disables and marks nothing.
 
 ## Design-customization compatibility
 

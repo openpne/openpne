@@ -255,6 +255,25 @@ class GroupManageRoutesTest extends TestCase
         $response->assertSee($this->href('group.members.transfer.show', $group, $sub), false);
     }
 
+    public function test_the_take_over_link_and_its_form_read_as_a_handover_and_a_request_in_japanese(): void
+    {
+        $group = Group::factory()->create();
+        $admin = $this->join($group, GroupRole::Admin);
+        $admin->forceFill(['locale' => 'ja'])->save();
+        $member = $this->join($group, GroupRole::Member);
+
+        $this->actingAs($admin)->get(route('group.members.manage', $group))->assertOk()
+            ->assertSee('">管理権を渡す</a>', false);
+        $this->actingAs($admin)
+            ->get(route('group.members.transfer.show', ['group' => $group->getKey(), 'member_id' => $member->getKey()]))
+            ->assertOk()
+            ->assertSee('<h3>管理者交代の依頼</h3>', false)
+            ->assertSee('value="送信"', false);
+
+        $group->forceFill(['pending_admin_member_id' => $member->getKey()])->save();
+        $this->get(route('group.members.manage', $group))->assertOk()->assertSee('管理権交代依頼中');
+    }
+
     public function test_sub_admin_viewer_sees_no_take_over_column(): void
     {
         $group = Group::factory()->create();

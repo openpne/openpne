@@ -13,7 +13,9 @@ use App\Features\Member\Actions\RemoveAvatar;
 use App\Features\Member\Actions\SetAvatar;
 use App\Files\FileStorage;
 use App\Files\ImageCache;
+use App\Files\ImageProcessor;
 use App\Files\PostImages;
+use App\Models\Diary;
 use App\Models\File;
 use App\Models\Group;
 use App\Models\GroupMember;
@@ -23,6 +25,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
 use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 use Tests\TestCase;
@@ -52,6 +55,37 @@ class PostImagesTest extends TestCase
         $this->assertDatabaseHas('files', ['id' => $file->getKey()]);
         $this->assertTrue(app(FileStorage::class)->exists($file));
         $this->assertTrue(app(ImageCache::class)->hasCanonical($file));
+    }
+
+    public function test_the_pictures_are_processed_before_the_transaction_opens(): void
+    {
+        $author = Member::factory()->create();
+        $outside = DB::transactionLevel();
+        $levels = [];
+        $processor = app(ImageProcessor::class);
+        $spy = Mockery::mock(ImageProcessor::class);
+        $spy->shouldReceive('intake')->andReturnUsing(fn () => $processor->intake());
+        $spy->shouldReceive('process')->andReturnUsing(function (...$arguments) use ($processor, &$levels) {
+            $levels[] = DB::transactionLevel();
+
+            return $processor->process(...$arguments);
+        });
+        $this->app->instance(ImageProcessor::class, $spy);
+
+        $diary = app(PostImages::class)->attach(
+            'diary',
+            [$this->image(), $this->image()],
+            persist: fn (): Diary => Diary::factory()->for($author)->create(),
+            relation: fn (Diary $diary) => $diary->images(),
+        );
+
+        $this->assertSame([$outside, $outside], $levels);
+        $files = $diary->images()->with('file')->orderBy('number')->get()->pluck('file');
+        $this->assertSame([$diary->id, $diary->id], $files->pluck('related_entity_id')->all());
+        foreach ($files as $file) {
+            $this->assertTrue(app(FileStorage::class)->exists($file));
+            $this->assertTrue(app(ImageCache::class)->hasCanonical($file));
+        }
     }
 
     public function test_a_failure_in_the_work_undoes_what_it_stored(): void

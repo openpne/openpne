@@ -18,9 +18,11 @@ class ResolveMentions
      * @param  list<array{member_id: int, offset: int, length: int}>  $payload
      * @param  ?Group  $group  the group the message belongs to, if any — mentionability narrows
      *                         to its members there (group talk; the timeline itself is SNS-wide)
+     * @param  array<int, list<string>>  $standing  handles accepted as they read, by member id: those an
+     *                                              edited body already held ({@see ResolveEditedMentions})
      * @return list<array{member_id: int, offset: int, length: int}> ascending by offset, non-overlapping
      */
-    public function __invoke(Member $author, string $body, array $payload, ?Group $group = null): array
+    public function __invoke(Member $author, string $body, array $payload, ?Group $group = null, array $standing = []): array
     {
         if ($payload === []) {
             return [];
@@ -44,7 +46,8 @@ class ResolveMentions
             // The one check that enforces mentionability too: a member the query above excluded —
             // gone, banned, blocked, the author — has no name here to match against.
             $name = $names[$mention['member_id']] ?? null;
-            if ($name === null || mb_substr($body, $mention['offset'], $mention['length']) !== '@'.$name) {
+            $text = mb_substr($body, $mention['offset'], $mention['length']);
+            if (($name === null || $text !== '@'.$name) && ! in_array($text, $standing[$mention['member_id']] ?? [], true)) {
                 continue;
             }
 

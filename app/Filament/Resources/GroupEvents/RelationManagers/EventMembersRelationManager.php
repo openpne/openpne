@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\GroupEvents\RelationManagers;
 
+use App\Features\GroupEvent\Actions\RemoveParticipant;
+use App\Models\GroupEventMember;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
@@ -42,8 +44,12 @@ class EventMembersRelationManager extends RelationManager
                     ->dateTime(),
             ])
             ->recordActions([
-                // Plain row delete: removes the group_event_members RSVP row (no images, no nesting).
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->using(function (GroupEventMember $record): bool {
+                        app(RemoveParticipant::class)($record);
+
+                        return true;
+                    }),
             ])
             ->modelLabel(__('Participant'))
             ->emptyStateHeading(__('No participants yet'))

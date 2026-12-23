@@ -3,6 +3,7 @@
 namespace App\Features\Member\Serializers;
 
 use App\Features\AiAccount\AiAccountSettings;
+use App\Features\Block\BlockLookup;
 use App\Features\Diary\DiaryVisibility;
 use App\Features\Profile\ProfilePageVisibility;
 use App\Files\ImageProcessor;
@@ -34,6 +35,7 @@ class MemberConfigSerializer
             'passkeys' => [
                 'count' => $member->passkeys()->count(),
             ],
+            'blockList' => BlockLookup::listOfferedTo($member),
             'locale' => [
                 'value' => app()->getLocale(),
                 'options' => [

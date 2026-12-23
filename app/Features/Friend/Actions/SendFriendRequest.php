@@ -42,6 +42,11 @@ class SendFriendRequest
                 throw new FriendActionException(FriendActionFailure::DuplicateRequest);
             }
 
+            // Nothing signs in as an AI account to accept or reject, so the request would wait forever.
+            if ($target->isAiAccount()) {
+                throw new FriendActionException(FriendActionFailure::AiAccount);
+            }
+
             DB::table('friend_requests')->insert([
                 'requester_id' => $requester->getKey(),
                 'target_id' => $target->getKey(),
@@ -55,7 +60,7 @@ class SendFriendRequest
             }
 
             FriendRequested::dispatch($requester, $target);
-        });
+        }, attempts: FriendRequestLock::ATTEMPTS);
     }
 
     private function autoAccept(Member $requester, Member $originalRequester): void

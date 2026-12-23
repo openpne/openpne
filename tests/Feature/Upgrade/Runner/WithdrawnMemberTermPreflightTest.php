@@ -9,25 +9,23 @@ use App\Upgrade\Runner\WithdrawnMemberTermPreflight;
 use App\Upgrade\SourceSchema;
 use App\Upgrade\Steps\WithdrawnMemberTermJaUpgrade;
 use App\Upgrade\Steps\WithdrawnMemberTermUpgrade;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\MigratesUpgradeTargetsOnce;
 use Tests\TestCase;
 
 /** A withdrawn-member nickname wider than the term column aborts before any write. */
 class WithdrawnMemberTermPreflightTest extends TestCase
 {
-    use DatabaseMigrations;
+    use MigratesUpgradeTargetsOnce;
 
     /** `plugin` is read beside `sns_config` by the theme pass, so the structural preflight requires it. */
     private const SOURCE_TABLES = ['sns_config', 'plugin'];
 
     protected function setUp(): void
     {
-        parent::setUp();
+        $this->skipBeforeBootUnlessOn(['mysql'], 'The preflight reads a qualified source table and the runner executes on MySQL.');
 
-        if (DB::connection()->getDriverName() !== 'mysql') {
-            $this->markTestSkipped('The preflight reads a qualified source table and the runner executes on MySQL.');
-        }
+        parent::setUp();
 
         $this->dropSourceTables();
         foreach (self::SOURCE_TABLES as $table) {
@@ -37,7 +35,7 @@ class WithdrawnMemberTermPreflightTest extends TestCase
 
     protected function tearDown(): void
     {
-        if (DB::connection()->getDriverName() === 'mysql') {
+        if ($this->app !== null) {
             $this->dropSourceTables();
         }
 

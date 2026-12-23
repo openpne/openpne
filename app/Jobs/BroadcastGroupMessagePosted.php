@@ -9,6 +9,7 @@ use App\Models\GroupMessage;
 use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
+use App\Queue\Broadcast;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\DB;
  * Why this fan-out reads the kind's rows in both polarities, and how it stays cheap on a site where
  * nobody opted in, are in docs/internals/notifications.md, "Broadcast fan-out".
  */
-class BroadcastGroupMessagePosted implements ShouldQueue
+class BroadcastGroupMessagePosted implements Broadcast, ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;

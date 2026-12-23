@@ -76,7 +76,7 @@ final class EmojiTransform implements Phase
 
             $key = 'emoji_'.$table;
 
-            if ($this->isCompleted($key)) {
+            if (Checkpoint::isCompleted($key)) {
                 $report->skipped($key, 'already completed');
 
                 continue;
@@ -121,13 +121,7 @@ final class EmojiTransform implements Phase
             $metadata = UpgradeState::query()->where('step_key', $key)->value('metadata');
             $cursor = is_array($metadata) ? (int) ($metadata['last_id'] ?? 0) : 0;
 
-            UpgradeState::updateOrCreate(['step_key' => $key], [
-                'status' => UpgradeState::STATUS_RUNNING,
-                'started_at' => now(),
-                'finished_at' => null,
-                'rows_affected' => null,
-                'error' => null,
-            ]);
+            Checkpoint::running($key);
 
             $changed = 0;
 
@@ -156,24 +150,13 @@ final class EmojiTransform implements Phase
                 UpgradeState::updateOrCreate(['step_key' => $key], ['metadata' => ['last_id' => $cursor]]);
             }
 
-            UpgradeState::updateOrCreate(['step_key' => $key], [
-                'status' => UpgradeState::STATUS_COMPLETED,
-                'rows_affected' => $changed,
-                'finished_at' => now(),
-            ]);
+            Checkpoint::completed($key, $changed);
 
             $report->done($key, "{$changed} rows", $changed);
 
             return true;
         } catch (Throwable $e) {
-            rescue(static fn () => UpgradeState::updateOrCreate(['step_key' => $key], [
-                'status' => UpgradeState::STATUS_FAILED,
-                'error' => RunReport::failureMessage($e),
-                'finished_at' => now(),
-            ]));
-            report($e);
-
-            $report->failed($key, RunReport::failureMessage($e), $e);
+            Checkpoint::failed($key, $e, $report);
 
             return false;
         }
@@ -215,13 +198,5 @@ final class EmojiTransform implements Phase
         }
 
         return $changed;
-    }
-
-    private function isCompleted(string $key): bool
-    {
-        return UpgradeState::query()
-            ->where('step_key', $key)
-            ->where('status', UpgradeState::STATUS_COMPLETED)
-            ->exists();
     }
 }

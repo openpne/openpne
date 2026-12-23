@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { TalkComposer } from './composer';
 import { SendFailed } from '@/lib/chat/use-chat-stream';
@@ -13,7 +13,10 @@ vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 // The composer reads the upload accept list from the page's shared props.
 vi.mock('@inertiajs/react', () => ({ usePage: () => ({ props: { imageUpload: { accept: 'image/jpeg,image/png,image/gif,image/webp', shrink: null, attachmentMaxBytes: 1024 } } }) }));
 
-afterEach(cleanup);
+afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+});
 
 const image: GridImage = {
     id: 1,
@@ -39,7 +42,7 @@ const parent = (over: Partial<TalkMessage> = {}): TalkMessage => ({
     inReplyTo: null,
     createdAt: '2026-08-16T10:00:00+09:00',
     isOwn: false,
-    canDelete: false,
+    editedAt: null, canEdit: false, canDelete: false,
     ...over,
 });
 
@@ -169,4 +172,55 @@ test('a message too large for the server keeps its text and says so', async () =
 
     expect((await screen.findByRole('alert')).textContent).toBe('Too large to send. Shorten the text or reduce the attachments.');
     expect(field.value).toBe('on my way');
+});
+
+test('a picture the browser cannot decode falls back to its name', () => {
+    withObjectUrls();
+    mount();
+    const form = screen.getByLabelText('Message').closest('form') as HTMLFormElement;
+    fireEvent.drop(form, { dataTransfer: filesDrag([picture('undecodable.png')]) });
+
+    fireEvent.error(form.querySelector('img') as HTMLImageElement);
+
+    expect(form.querySelector('img')).toBeNull();
+    expect(screen.getByText('undecodable.png')).toBeTruthy();
+    expect(screen.getAllByLabelText(/Remove attachment/)).toHaveLength(1);
+});
+
+test('mentions leave with their message and come back with it, before one typed since', async () => {
+    let answer!: { sent: () => void; refused: (failure: Error) => void };
+    const onSend = vi.fn(() => new Promise<void>((sent, refused) => { answer = { sent, refused }; }));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ candidates: [{ id: 9, name: 'Aoi', imageUrl: null, avatarColor: null, isAi: false }] }))));
+    mount({ onSend });
+    const field = screen.getByLabelText<HTMLTextAreaElement>('Message');
+    const type = (value: string) => fireEvent.change(field, { target: { value, selectionStart: value.length, selectionEnd: value.length } });
+    const pick = async () => {
+        await screen.findByRole('option');
+        fireEvent.keyDown(field, { key: 'Enter' });
+    };
+
+    type('ask @ao');
+    await pick();
+    fireEvent.submit(field.closest('form')!);
+    expect(field.value).toBe('');
+
+    type('or @ao');
+    await pick();
+    type('or @Aoi and @ao');
+    await screen.findByRole('option');
+    await act(async () => answer.refused(new Error()));
+    expect(field.value).toBe('ask @Aoi \nor @Aoi and @ao');
+    // The list was open over the last one, which has moved.
+    await pick();
+    expect(field.value).toBe('ask @Aoi \nor @Aoi and @Aoi ');
+
+    fireEvent.submit(field.closest('form')!);
+    await act(async () => answer.sent());
+    type('bye');
+    fireEvent.submit(field.closest('form')!);
+    expect(onSend.mock.calls).toEqual([
+        ['ask @Aoi ', [{ member_id: 9, offset: 4, length: 4 }], []],
+        ['ask @Aoi \nor @Aoi and @Aoi ', [{ member_id: 9, offset: 4, length: 4 }, { member_id: 9, offset: 13, length: 4 }, { member_id: 9, offset: 22, length: 4 }], []],
+        ['bye', [], []],
+    ]);
 });

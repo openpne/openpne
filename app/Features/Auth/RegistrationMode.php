@@ -76,7 +76,7 @@ enum RegistrationMode: string
     {
         return match ($source) {
             RegistrationTokenSource::Selfservice => $this->allowsOpenRegistration(),
-            RegistrationTokenSource::MemberInvite => $this->allowsMemberInvite(),
+            RegistrationTokenSource::MemberInvite, RegistrationTokenSource::InviteLink => $this->allowsMemberInvite(),
             RegistrationTokenSource::AdminInvite => $this->allowsAdminInvite(),
             RegistrationTokenSource::AdminRoleInvite => $adminRoleInviteLive,
         };

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Upgrade\Runner;
 
-use App\Models\UpgradeState;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -43,7 +42,7 @@ final class TalkReadCursorBackfill implements Phase
             return true;
         }
 
-        if ($this->isCompleted()) {
+        if (Checkpoint::isCompleted(self::KEY)) {
             $report->skipped(self::KEY, 'already completed');
 
             return true;
@@ -52,34 +51,17 @@ final class TalkReadCursorBackfill implements Phase
         $report->started(self::KEY);
 
         try {
-            UpgradeState::updateOrCreate(['step_key' => self::KEY], [
-                'status' => UpgradeState::STATUS_RUNNING,
-                'started_at' => now(),
-                'finished_at' => null,
-                'rows_affected' => null,
-                'error' => null,
-            ]);
+            Checkpoint::running(self::KEY);
 
             $updated = DB::transaction(function (): int {
                 $updated = $this->backfill();
 
-                UpgradeState::updateOrCreate(['step_key' => self::KEY], [
-                    'status' => UpgradeState::STATUS_COMPLETED,
-                    'rows_affected' => $updated,
-                    'finished_at' => now(),
-                ]);
+                Checkpoint::completed(self::KEY, $updated);
 
                 return $updated;
             });
         } catch (Throwable $e) {
-            rescue(static fn () => UpgradeState::updateOrCreate(['step_key' => self::KEY], [
-                'status' => UpgradeState::STATUS_FAILED,
-                'error' => RunReport::failureMessage($e),
-                'finished_at' => now(),
-            ]));
-            report($e);
-
-            $report->failed(self::KEY, RunReport::failureMessage($e), $e);
+            Checkpoint::failed(self::KEY, $e, $report);
 
             return false;
         }
@@ -105,13 +87,5 @@ final class TalkReadCursorBackfill implements Phase
             'UPDATE `group_members` SET `talk_read_at` = '.$latest('created_at').', `talk_read_message_id` = '.$latest('id')
             .' WHERE EXISTS (SELECT 1 FROM `group_messages` AS `m` WHERE `m`.`group_id` = `group_members`.`group_id`)'
         );
-    }
-
-    private function isCompleted(): bool
-    {
-        return UpgradeState::query()
-            ->where('step_key', self::KEY)
-            ->where('status', UpgradeState::STATUS_COMPLETED)
-            ->exists();
     }
 }

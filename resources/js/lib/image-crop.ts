@@ -61,6 +61,7 @@ export async function exportCrop(file: File, area: Area, target: CropTarget, pol
                 context.fillStyle = '#fff';
                 context.fillRect(0, 0, canvas.width, canvas.height);
             }
+            context.imageSmoothingQuality = 'high';
             context.drawImage(bitmap, x, y, width, height, 0, 0, canvas.width, canvas.height);
         };
         let type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';

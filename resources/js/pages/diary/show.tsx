@@ -1,4 +1,5 @@
 import { PostByline } from '@/components/post-byline';
+import { CommentPager } from '@/components/comment-pager';
 import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
@@ -23,6 +24,7 @@ import { List, Panel } from '@/components/ui/surface';
 import { Textarea } from '@/components/ui/textarea';
 import { commentsPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
+import { focusAfterSend } from '@/lib/keep-focus';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
@@ -61,12 +63,15 @@ export default function DiaryShow() {
         e.preventDefault();
         form.post(`/diary/${diary.id}/comment/create`, {
             forceFormData: true,
-            onSuccess: () => form.reset('body', 'images'),
+            onSuccess: () => {
+                form.reset('body', 'images');
+                focusAfterSend(document.getElementById('comment_body'));
+            },
         });
     };
 
     const deleteDiary = async () => {
-        if (await confirm({ title: t('Delete this %diary%?'), description: diary.title, confirmLabel: t('Delete'), danger: true })) {
+        if (await confirm({ title: t('Delete this %diary%?'), description: diary.label, confirmLabel: t('Delete'), danger: true })) {
             router.post(`/diary/delete/${diary.id}`);
         }
     };
@@ -79,8 +84,8 @@ export default function DiaryShow() {
 
     return (
         <>
-            <Head title={diary.title} />
-            <Heading variant="page">{diary.title}</Heading>
+            <Head title={diary.label} />
+            {diary.title === '' ? <h1 className="sr-only">{diary.label}</h1> : <Heading variant="page">{diary.title}</Heading>}
 
             <Panel bodyClassName="space-y-4">
                 {/* A guest's way to the author is the author's entries, open to them whenever this one is (docs/internals/modern-frame.md, "Signed-out visitors"). */}
@@ -106,7 +111,7 @@ export default function DiaryShow() {
                             <ChevronLeft className="size-4 shrink-0 text-link" aria-hidden />
                             <span className="min-w-0">
                                 <span className="block text-xs text-muted-foreground">{t('Older %Diary%')}</span>
-                                <span className="block truncate text-sm text-link group-hover:underline">{older.title}</span>
+                                <span className="block truncate text-sm text-link group-hover:underline">{older.label}</span>
                             </span>
                         </Link>
                     ) : (
@@ -116,7 +121,7 @@ export default function DiaryShow() {
                         <Link href={`/diary/${newer.id}`} className="group flex min-h-11 min-w-0 flex-1 items-center justify-end gap-1.5 text-right">
                             <span className="min-w-0">
                                 <span className="block text-xs text-muted-foreground">{t('Newer %Diary%')}</span>
-                                <span className="block truncate text-sm text-link group-hover:underline">{newer.title}</span>
+                                <span className="block truncate text-sm text-link group-hover:underline">{newer.label}</span>
                             </span>
                             <ChevronRight className="size-4 shrink-0 text-link" aria-hidden />
                         </Link>
@@ -130,27 +135,7 @@ export default function DiaryShow() {
                 <>
                 {thread.comments.length > 0 && <FirstUseHint visible={hint.visible && reactionVocabulary.length > 0} onDismiss={hint.dismiss} />}
                 <Panel title={commentsPhrase(t, thread.total)} flush>
-                    {thread.lastPage > 1 && (
-                        <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5 text-sm sm:px-5">
-                            {thread.hasOlder && thread.olderPage !== null ? (
-                                <Link href={threadLink(thread.olderPage, thread.ascending)} preserveScroll className="text-link hover:underline">
-                                    {t('Older')}
-                                </Link>
-                            ) : (
-                                <span />
-                            )}
-                            <Link href={threadLink(1, !thread.ascending)} preserveScroll className="text-link hover:underline">
-                                {thread.ascending ? t('View Latest') : t('View Oldest First')}
-                            </Link>
-                            {thread.hasNewer && thread.newerPage !== null ? (
-                                <Link href={threadLink(thread.newerPage, thread.ascending)} preserveScroll className="text-link hover:underline">
-                                    {t('Newer')}
-                                </Link>
-                            ) : (
-                                <span />
-                            )}
-                        </div>
-                    )}
+                    <CommentPager pages={thread} link={threadLink} />
                     <List>
                         {thread.comments.map((comment) => (
                             <DiaryCommentRow

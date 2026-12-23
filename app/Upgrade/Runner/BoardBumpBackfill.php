@@ -7,7 +7,6 @@ namespace App\Upgrade\Runner;
 use App\Features\Group\BoardBumpedAt;
 use App\Models\GroupEvent;
 use App\Models\GroupTopic;
-use App\Models\UpgradeState;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -60,7 +59,7 @@ final class BoardBumpBackfill implements Phase
             return true;
         }
 
-        if ($this->isCompleted()) {
+        if (Checkpoint::isCompleted(self::KEY)) {
             $report->skipped(self::KEY, 'already completed');
 
             return true;
@@ -69,13 +68,7 @@ final class BoardBumpBackfill implements Phase
         $report->started(self::KEY);
 
         try {
-            UpgradeState::updateOrCreate(['step_key' => self::KEY], [
-                'status' => UpgradeState::STATUS_RUNNING,
-                'started_at' => now(),
-                'finished_at' => null,
-                'rows_affected' => null,
-                'error' => null,
-            ]);
+            Checkpoint::running(self::KEY);
 
             $updated = DB::transaction(function () use ($boards): int {
                 $updated = 0;
@@ -83,23 +76,12 @@ final class BoardBumpBackfill implements Phase
                     $updated += BoardBumpedAt::settleAll($model);
                 }
 
-                UpgradeState::updateOrCreate(['step_key' => self::KEY], [
-                    'status' => UpgradeState::STATUS_COMPLETED,
-                    'rows_affected' => $updated,
-                    'finished_at' => now(),
-                ]);
+                Checkpoint::completed(self::KEY, $updated);
 
                 return $updated;
             });
         } catch (Throwable $e) {
-            rescue(static fn () => UpgradeState::updateOrCreate(['step_key' => self::KEY], [
-                'status' => UpgradeState::STATUS_FAILED,
-                'error' => RunReport::failureMessage($e),
-                'finished_at' => now(),
-            ]));
-            report($e);
-
-            $report->failed(self::KEY, RunReport::failureMessage($e), $e);
+            Checkpoint::failed(self::KEY, $e, $report);
 
             return false;
         }
@@ -107,13 +89,5 @@ final class BoardBumpBackfill implements Phase
         $report->done(self::KEY, "{$updated} threads settled", $updated);
 
         return true;
-    }
-
-    private function isCompleted(): bool
-    {
-        return UpgradeState::query()
-            ->where('step_key', self::KEY)
-            ->where('status', UpgradeState::STATUS_COMPLETED)
-            ->exists();
     }
 }

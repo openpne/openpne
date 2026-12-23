@@ -14,6 +14,10 @@ export function unreadMessagesPhrase(t: Translate, count: number): string {
     return count === 1 ? t('1 unread message') : t(':count unread messages', { count });
 }
 
+export function newMessagesPhrase(t: Translate, count: number): string {
+    return count === 1 ? t('1 new message') : t(':count new messages', { count });
+}
+
 export function jumpToUnreadPhrase(t: Translate, count: number): string {
     return count === 1 ? t('Jump to 1 unread message') : t('Jump to :count unread messages', { count });
 }

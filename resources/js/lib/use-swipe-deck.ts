@@ -47,6 +47,9 @@ const SYNTHETIC_CLICK_MS = 700;
 /** 4 decimals: enough for a smooth ramp, few enough that equal inputs give byte-equal strings. */
 const round = (n: number) => Math.round(n * 10000) / 10000;
 
+/** While the page is pinched in, a finger moves about it: the browser's pan, not a gesture of ours. */
+export const isPinched = () => (window.visualViewport?.scale ?? 1) > 1.01;
+
 /**
  * Which axis a drag has committed to, or null while it is still too small to tell. A diagonal
  * resolves to 'y': turning the page is the more disruptive reading, so it has to be asked for
@@ -285,7 +288,7 @@ interface Gesture {
 /**
  * Nothing here calls setState: React owns the resting index and this owns the offset from it, as two
  * separate CSS custom properties, so neither writes a DOM property the other also writes. Gesture
- * ownership rests on `touch-action: pinch-zoom` alone — React registers touch listeners as passive,
+ * ownership rests on `touch-action: pinch-zoom` alone, lifted while the page is pinched in — React registers touch listeners as passive,
  * so preventDefault is not available.
  */
 export function useSwipeDeck({
@@ -489,6 +492,9 @@ export function useSwipeDeck({
                 return;
             }
             if (gesture.current?.aborted) {
+                return;
+            }
+            if (isPinched()) {
                 return;
             }
             const point = e.touches[0]!;

@@ -8,6 +8,7 @@ use App\Mail\Template\MailTemplate;
 use App\Mail\Template\MailTemplateService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class MailTemplateServiceTest extends TestCase
@@ -145,7 +146,7 @@ class MailTemplateServiceTest extends TestCase
 
         $rendered = $this->service()->render(MailTemplate::FriendAccepted, 'en', ['member' => ['name' => 'Bob']]);
 
-        $this->assertStringEndsWith('Bob accepted your friend link request.', $rendered->body);
+        $this->assertStringEndsWith("Change or turn off these mails:\n", $rendered->body);
         $this->assertStringNotContainsString('ops@example.test', $rendered->body);
     }
 
@@ -188,5 +189,16 @@ class MailTemplateServiceTest extends TestCase
 
         $second = $service->render(MailTemplate::FriendAccepted, 'en', ['member' => ['name' => 'Bob']]);
         $this->assertStringContainsString('After clear', $second->body);
+    }
+
+    public function test_an_answer_given_before_the_table_exists_is_not_kept(): void
+    {
+        Schema::rename('mail_templates', 'mail_templates_away');
+        $this->assertTrue($this->service()->isEnabled(MailTemplate::FriendAccepted));
+
+        Schema::rename('mail_templates_away', 'mail_templates');
+        DB::table('mail_templates')->insert(['key' => MailTemplate::FriendAccepted->value, 'is_enabled' => false]);
+
+        $this->assertFalse($this->service()->isEnabled(MailTemplate::FriendAccepted));
     }
 }

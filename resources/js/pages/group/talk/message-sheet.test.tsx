@@ -29,7 +29,7 @@ const message = (over: Partial<TalkMessage> = {}): TalkMessage => ({
     inReplyTo: null,
     createdAt: '2026-08-16T10:00:00+09:00',
     isOwn: false,
-    canDelete: false,
+    editedAt: null, canEdit: false, canDelete: false,
     ...over,
 });
 
@@ -43,6 +43,7 @@ function open({ chips = [], canReact = true, canReply = true, vocabulary = VOCAB
         onToggle: vi.fn(),
         onShowReactors: vi.fn(),
         onReply: vi.fn(),
+        onEdit: vi.fn(),
         onDelete: vi.fn(),
         onSelectText: vi.fn(),
         onClose: vi.fn(),
@@ -58,6 +59,7 @@ function open({ chips = [], canReact = true, canReply = true, vocabulary = VOCAB
             onToggle={spies.onToggle}
             onShowReactors={spies.onShowReactors}
             onReply={spies.onReply}
+            onEdit={spies.onEdit}
             onDelete={spies.onDelete}
             returnFocusTo={null}
             onSelectText={spies.onSelectText}
@@ -235,4 +237,13 @@ test('selecting text closes the sheet and hands the body on, and a message of pi
     cleanup();
     open({ body: '   ' });
     expect(screen.queryByRole('button', { name: 'Select text' })).toBeNull();
+});
+
+test('editing from the sheet names the row for focus to come back to', () => {
+    const spies = open({ canEdit: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+    expect(spies.onEdit).toHaveBeenCalledTimes(1);
+    expect(spies.onClose).toHaveBeenCalled();
 });

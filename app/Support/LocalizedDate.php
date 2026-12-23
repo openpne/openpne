@@ -52,6 +52,16 @@ final class LocalizedDate
         return $date->locale($locale)->isoFormat('LL');
     }
 
+    /** op_format_date XCalendarMonth: "2026年6月" for ja, month name and year otherwise. */
+    public static function month(CarbonInterface $date): string
+    {
+        if (App::getLocale() === 'ja') {
+            return $date->format('Y年n月');
+        }
+
+        return $date->locale(App::getLocale())->isoFormat('MMMM YYYY');
+    }
+
     /**
      * op_format_date XShortDateJa: "06月04日" for ja (year stripped), a localized month+day
      * otherwise. The locale is passed in (not read from App) so a profile rendered for an

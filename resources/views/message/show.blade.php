@@ -37,7 +37,7 @@
                     <td>
                         <ul>
                             @forelse ($view->counterparties as $member)
-                                <li><a href="{{ route('member.profile.show', $member) }}">{{ $member->name }}</a></li>
+                                <li><a href="{{ route('member.profile.show', $member) }}">{{ $member->name }}</a><x-classic.ai-mark :is-ai="$member->isAiAccount()" /></li>
                             @empty
                                 <li>{{ __('%Withdrawn_member%') }}</li>
                             @endforelse
@@ -63,7 +63,7 @@
                                 @continue($image->file === null)
                                 <li>
                                     <a href="{{ $image->file->url() }}" target="_blank" rel="noopener">
-                                        <img src="{{ $image->file->thumbnailUrl(120, 120, square: true) }}" alt="">
+                                        <img src="{{ $image->file->thumbnailUrl(120, 120) }}" alt="">
                                     </a>
                                 </li>
                             @endforeach

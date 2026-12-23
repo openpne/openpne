@@ -40,6 +40,17 @@ class UnfriendTest extends TestCase
         $this->assertDatabaseCount('friendships', 0);
     }
 
+    public function test_a_friendship_held_from_one_side_ends_from_either(): void
+    {
+        [$alice, $bob] = Member::factory()->count(2)->create()->all();
+
+        foreach ([[$alice, $bob], [$bob, $alice]] as [$member, $other]) {
+            DB::table('friendships')->insert(['member_id' => $alice->getKey(), 'friend_id' => $bob->getKey(), 'created_at' => now()]);
+            (new Unfriend)($member, $other);
+            $this->assertDatabaseCount('friendships', 0);
+        }
+    }
+
     public function test_rejects_when_not_friends(): void
     {
         [$alice, $bob] = Member::factory()->count(2)->create()->all();

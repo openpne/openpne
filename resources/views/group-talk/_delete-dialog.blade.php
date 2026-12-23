@@ -8,7 +8,7 @@
         <div class="timeline-post-delete-confirm-content">
             <div class="timeline-post-member-image"><x-classic.image :file="$author?->avatar?->file" :size="48" :alt="$author?->name ?? __('%Withdrawn_member%')" /></div>
             <div class="timeline-post-content">
-                <div class="timeline-member-name"><span class="screen-name">{{ $author?->name ?? __('%Withdrawn_member%') }}</span></div>
+                <div class="timeline-member-name"><span class="screen-name">{{ $author?->name ?? __('%Withdrawn_member%') }}</span><x-classic.ai-mark :is-ai="$author?->isAiAccount() ?? false" /></div>
                 <div class="timeline-post-body"><x-group-talk-body :message="$message" /></div>
                 @include('group-talk._picture', ['message' => $message])
             </div>

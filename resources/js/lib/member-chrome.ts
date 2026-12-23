@@ -429,8 +429,8 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
         return { scope: memberScope(diary.author, 'diary') };
     },
     'diary/edit': (props) => {
-        const { diary } = props as unknown as { diary: { id: number; title: string } };
-        return { form: true, compose: true, context: [{ href: `/diary/${diary.id}`, label: diary.title }] };
+        const { diary } = props as unknown as { diary: { id: number; label: string } };
+        return { form: true, compose: true, context: [{ href: `/diary/${diary.id}`, label: diary.label }] };
     },
     'community/search': (props) => ({
         mode: 'section',

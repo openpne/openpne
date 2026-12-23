@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Diaries\Tables;
 
 use App\Features\Diary\Actions\DeleteDiary;
+use App\Features\Diary\DiaryTitle;
 use App\Filament\Support\CollatedSearch;
 use App\Filament\Support\IdSearch;
 use App\Models\Diary;
@@ -28,6 +29,7 @@ class DiariesTable
 
                 TextColumn::make('title')
                     ->label(__('Title'))
+                    ->state(fn (Diary $record): string => DiaryTitle::label($record))
                     // The body is searched through this column rather than shown as one of its own.
                     ->searchable(query: CollatedSearch::onEither('title', 'body'))
                     ->limit(40),

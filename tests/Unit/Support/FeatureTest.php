@@ -62,7 +62,7 @@ class FeatureTest extends TestCase
 
         $this->assertNull(Feature::owningRouteName('member.profile.show'));
         $this->assertNull(Feature::owningRouteName('community'));
-        $this->assertNull(Feature::owningRouteName('block.list'));
+        $this->assertSame(Feature::Block, Feature::owningRouteName('block.add'));
     }
 
     public function test_a_stored_flag_disables_only_on_an_explicit_zero(): void

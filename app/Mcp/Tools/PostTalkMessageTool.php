@@ -27,7 +27,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 
 #[Name('post-talk-message')]
 #[Title('Post a talk message')]
-#[Description('Say something in a group talk room you belong to. The message is posted as you, is visible to the room immediately, and cannot be edited afterwards. Answering a message by its id records the answer against it — the room sees which message you replied to — and addresses its author, who is then notified.')]
+#[Description('Say something in a group talk room you belong to. The message is posted as you, is visible to the room immediately, and cannot be edited by these tools afterwards. Answering a message by its id records the answer against it — the room sees which message you replied to — and addresses its author, who is then notified.')]
 #[Writes]
 class PostTalkMessageTool extends TalkTool
 {

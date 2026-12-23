@@ -89,6 +89,16 @@ class BlockReachesAiAccountsTest extends TestCase
         }
     }
 
+    public function test_a_member_with_no_block_either_way_adds_no_condition(): void
+    {
+        (new BlockMember)($this->blocker, $this->blocked);
+        $query = Member::query();
+        BlockLookup::excludeBlockedBetween($query, $this->everyone['stranger'], 'members.id');
+
+        $this->assertSame([], $query->getQuery()->wheres);
+        $this->assertCount(count($this->everyone), $query->get());
+    }
+
     public function test_a_block_on_an_ai_account_stops_at_that_account(): void
     {
         $sibling = Member::factory()->aiAccount($this->blocked)->create();

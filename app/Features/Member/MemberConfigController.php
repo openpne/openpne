@@ -44,8 +44,10 @@ use App\Support\Feature;
 use App\Support\PreferenceKey;
 use App\Support\PushDelivery;
 use App\Support\SecurityLog;
+use App\Support\SiteLocale;
 use App\Support\Surface;
 use App\Support\SurfaceResolver;
+use App\Support\UserAgentLabel;
 use App\Support\Visibility;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\RedirectResponse;
@@ -70,13 +72,24 @@ class MemberConfigController extends Controller
     {
         // OpenPNE 3's access-block URL (docs/internals/classic-compatibility.md, "URLs are canonical,
         // not Classic-only").
-        if ($request->query('category') === 'accessBlock') {
+        if ($request->query('category') === MemberConfigCategory::AccessBlock->value) {
             return redirect()->route('block.list');
         }
 
         // OpenPNE 3 split this into pcAddress/mobileAddress; OpenPNE 4 has one email category.
         if ($request->query('category') === 'pcAddress') {
             return redirect()->route('member.config', ['category' => MemberConfigCategory::Email->value]);
+        }
+
+        // Notification mails link here for either surface. Modern's settings page has no categories, and a
+        // member who chose Classic arrives as an Inertia visit when the login page before it was Modern.
+        if ($request->query('category') === MemberConfigCategory::Notification->value) {
+            if (SurfaceResolver::canonicalSurface($request, 'member') === SurfaceResolver::MODERN) {
+                return redirect()->route('member.config.notifications.edit');
+            }
+            if ($request->hasHeader('X-Inertia')) {
+                return Inertia::location($request->fullUrl());
+            }
         }
 
         $viewer = $this->viewer();
@@ -291,7 +304,9 @@ class MemberConfigController extends Controller
         // Logged before the fallible enqueue, which must not suppress the audit record.
         SecurityLog::event('password.changed', ['guard' => 'member', 'member_id' => $viewer->getKey()]);
 
-        $viewer->notify(new PasswordChangedNotification($viewer->locale ?? app()->getLocale()));
+        $viewer->notify((new PasswordChangedNotification(
+            $viewer->locale ?? SiteLocale::default(), now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()),
+        ))->sentTo($viewer->email));
 
         return $this->savedRedirect($request, MemberConfigCategory::Password);
     }

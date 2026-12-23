@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Features\Home\Queries;
 
+use App\Features\Block\BlockLookup;
 use App\Features\Home\Data\HomeIssueWindow;
 use App\Features\Home\Data\PlannedItem;
 use App\Features\Home\HomeIssueLedger;
 use App\Features\Home\HomeIssueSection;
 use App\Models\Diary;
+use App\Models\Member;
 use App\Support\Visibility;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,6 +31,19 @@ final class DiaryStoryCandidates implements StoryCandidates
 
         return $query
             ->orderByDesc('comments_count')
+            ->orderByDesc('diaries.created_at')
+            ->orderByDesc('diaries.id')
+            ->limit($limit)
+            ->get()
+            ->map($this->item(...));
+    }
+
+    public function recent(Member $viewer, int $limit): Collection
+    {
+        $query = $this->readableByEveryMember();
+        BlockLookup::excludeOwnersBlockingViewer($query, $viewer, 'diaries.member_id');
+
+        return $query
             ->orderByDesc('diaries.created_at')
             ->orderByDesc('diaries.id')
             ->limit($limit)

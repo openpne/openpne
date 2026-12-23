@@ -1,9 +1,10 @@
 import { Link } from '@inertiajs/react';
-import { Check, Link as LinkIcon, Reply, Trash2, X } from 'lucide-react';
+import { Check, Link as LinkIcon, Pencil, Reply, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { Avatar } from '@/components/avatar';
 import { Timestamp } from '@/components/timestamp';
+import { EditedMark } from '@/components/edited-mark';
 import { EntityText } from '@/components/entity-text';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
@@ -12,6 +13,7 @@ import { YoutubeVideos } from '@/components/youtube-videos';
 import { Tip } from '@/components/ui/tooltip';
 import type { ChatReactionChip } from '@/lib/chat/types';
 import { useT } from '@/lib/i18n';
+import { markedName } from '@/lib/identity-mark';
 import { useLongPress } from '@/lib/use-long-press';
 import { cn } from '@/lib/utils';
 import { messageLink } from './message-sheet';
@@ -55,14 +57,16 @@ function ReplyHeader({ reference, onJump }: { reference: TalkReplyReference; onJ
             onClick={() => onJump({ id: reference.id, cursor: reference.cursor })}
             className="group/reply mb-1 flex w-full cursor-pointer items-stretch gap-2 rounded text-left text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
         >
-            <span className="sr-only">{t('Go to the replied message')}: </span>
+            <span className="sr-only select-none">{t('Go to the replied message')}: </span>
             {elbow}
             <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                <span className="shrink-0">{reference.author?.name ?? t('%Withdrawn_member%')}</span>
+                {/* The excerpt gives way before the name does. */}
+                <span className="min-w-0 truncate">{reference.author?.name ?? t('%Withdrawn_member%')}</span>
+                <AiChip isAi={reference.author?.isAi ?? false} />
                 {reference.thumbnailUrl !== null && (
                     <img src={reference.thumbnailUrl} alt="" className="size-5 shrink-0 rounded object-cover" />
                 )}
-                <span className="min-w-0 truncate">{reference.excerpt}</span>
+                <span className="min-w-0 shrink-[999] truncate">{reference.excerpt}</span>
             </span>
         </button>
     );
@@ -156,6 +160,7 @@ function CopyLinkButton({ messageId }: { messageId: number }) {
 
 export function TalkMessageRow({
     message,
+    onEdit,
     onDelete,
     onOpenActions,
     onReply,
@@ -167,6 +172,7 @@ export function TalkMessageRow({
     reactions,
 }: {
     message: TalkMessage;
+    onEdit: () => void;
     onDelete: (id: number) => void;
     onOpenActions: (row: HTMLElement) => void;
     onReply: () => void;
@@ -205,6 +211,12 @@ export function TalkMessageRow({
             {hasBody && (
                 <p className={cn('whitespace-pre-wrap break-words', !grouped && 'mt-1')}>
                     <EntityText text={message.body} mentions={message.mentions} />
+                    <EditedMark at={message.editedAt} className="ml-1" />
+                </p>
+            )}
+            {!hasBody && message.editedAt !== null && (
+                <p>
+                    <EditedMark at={message.editedAt} />
                 </p>
             )}
             <LinkCard card={message.linkCard} className="mt-2" />
@@ -244,6 +256,13 @@ export function TalkMessageRow({
                 <Tip label={t('Reply')}>
                     <button type="button" onClick={onReply} className={ICON_BUTTON}>
                         <Reply className="size-4" aria-hidden />
+                    </button>
+                </Tip>
+            )}
+            {message.canEdit && (
+                <Tip label={t('Edit message')}>
+                    <button type="button" onClick={onEdit} className={ICON_BUTTON}>
+                        <Pencil className="size-4" aria-hidden />
                     </button>
                 </Tip>
             )}
@@ -313,12 +332,13 @@ export function TalkMessageRow({
                 <div className="col-start-1 row-start-2">
                     {grouped ? (
                         // `aria-hidden`, because a screen reader is told rather than shown: a folded
-                        // row speaks its author and its time below.
+                        // row speaks its author and its time below. Neither is in a copy
+                        // across rows, which carries only what the reader sees.
                         <span
                             aria-hidden
                             className="block text-right text-xs leading-6 text-muted-foreground tabular-nums opacity-0 transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 motion-reduce:transition-none"
                         >
-                            <Timestamp at={message.createdAt} preset="clockTime" />
+                            <Timestamp at={message.createdAt} preset="clockTime" outOfCopy />
                         </span>
                     ) : (
                         <Avatar
@@ -335,8 +355,8 @@ export function TalkMessageRow({
                 <div className="col-start-2 row-start-2 min-w-0">
                     {grouped ? (
                         <>
-                            <span className="sr-only">
-                                {author?.name ?? t('%Withdrawn_member%')}, <Timestamp at={message.createdAt} preset="clockTime" />
+                            <span className="sr-only select-none">
+                                {author ? markedName(author.name, author.isAi, t) : t('%Withdrawn_member%')}, <Timestamp at={message.createdAt} preset="clockTime" />
                             </span>
                             {content}
                         </>

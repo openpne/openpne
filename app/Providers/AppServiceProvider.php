@@ -41,6 +41,7 @@ use App\Models\TimelinePost;
 use App\Observers\MemberObserver;
 use App\Policies\FilePolicy;
 use App\Policies\MemberPolicy;
+use App\Queue\DeferredConnector;
 use App\Rules\MaxBytes;
 use App\Rules\NotCommonPassword;
 use App\Rules\NotContextWord;
@@ -62,6 +63,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Queue\QueueManager;
 use Illuminate\Session\Middleware\StartSession as FrameworkStartSession;
 use Illuminate\Session\SessionManager;
 use Illuminate\Support\Facades\Auth;
@@ -163,6 +165,12 @@ class AppServiceProvider extends ServiceProvider
 
         // Extended, not bound: the framework's deferred provider would bind its own over ours.
         $this->app->extend('mail.manager', MailManager::replacing(...));
+
+        $this->app->extend('queue', function (QueueManager $queues): QueueManager {
+            $queues->addConnector('deferred', fn (): DeferredConnector => new DeferredConnector);
+
+            return $queues;
+        });
 
         $this->app->extend('translator', function (Translator $base, $app) {
             $wrapped = new TermTranslator(

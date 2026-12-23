@@ -4,45 +4,24 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
-use App\Features\AdminOperations\SettingsSnapshot;
-use App\Filament\Support\PanelActor;
-use App\Services\SnsSettingService;
+use App\Filament\Support\SettingGroupPage;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
 use BackedEnum;
 use Closure;
-use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
-use Filament\Notifications\Notification;
-use Filament\Pages\Concerns\HasUnsavedDataChangesAlert;
-use Filament\Pages\Page;
-use Filament\Schemas\Components\Actions;
-use Filament\Schemas\Components\Component;
-use Filament\Schemas\Components\EmbeddedSchema;
-use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Section;
-use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Edit the terms of service and privacy policy shown on the public policy pages. The Markdown is
  * stored verbatim and rendered through the member-body sanitizer, so — like the login screen
  * message and unlike the Classic design slots — this is not an operator-HTML seam.
- *
- * @property-read Schema $form
  */
-class SitePolicySettings extends Page
+class SitePolicySettings extends SettingGroupPage
 {
-    use HasUnsavedDataChangesAlert;
-
     protected static ?int $navigationSort = 5;
-
-    /**
-     * @var array<string, mixed>|null
-     */
-    public ?array $data = [];
 
     public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
     {
@@ -64,82 +43,21 @@ class SitePolicySettings extends Page
         return __('Site policy settings');
     }
 
-    public function mount(): void
+    protected function settingGroup(): SettingGroup
     {
-        $this->form->fill($this->currentValues());
+        return SettingGroup::SitePolicy;
     }
 
-    public function form(Schema $schema): Schema
+    protected function formComponents(): array
     {
-        // One unheaded section: with a field per policy, a heading per policy would only repeat the
-        // field's own label (docs/internals/admin-navigation.md).
-        return $schema
-            ->components([
-                Section::make()
-                    ->description(__('Markdown is available. Both pages are public — a signed-out visitor can read them.'))
-                    ->schema(array_map(
-                        fn (SnsSettingKey $key): Textarea => $this->buildField($key),
-                        SnsSettingKey::inGroup(SettingGroup::SitePolicy),
-                    )),
-            ])
-            ->statePath('data');
-    }
-
-    public function content(Schema $schema): Schema
-    {
-        return $schema->components([$this->getFormContentComponent()]);
-    }
-
-    public function getFormContentComponent(): Component
-    {
-        return Form::make([EmbeddedSchema::make('form')])
-            ->id('form')
-            ->livewireSubmitHandler('save')
-            ->footer([
-                Actions::make([
-                    Action::make('save')
-                        ->label(__('Save'))
-                        ->submit('save')
-                        ->keyBindings(['mod+s']),
-                ]),
-            ]);
-    }
-
-    public function save(): void
-    {
-        $data = $this->form->getState();
-        $before = SettingsSnapshot::ofSettings(SnsSettingKey::inGroup(SettingGroup::SitePolicy));
-
-        DB::transaction(function () use ($data): void {
-            foreach (SnsSettingKey::inGroup(SettingGroup::SitePolicy) as $key) {
-                DB::table('sns_settings')->upsert([['key' => $key->value, 'value' => $key->encode($key->coerce($data[$key->value] ?? ''))]], ['key'], ['value']);
-            }
-        });
-
-        app(SnsSettingService::class)->clearCache();
-
-        $before->record(self::class, PanelActor::current());
-
-        Notification::make()
-            ->success()
-            ->title(__('Saved'))
-            ->send();
-
-        $this->form->fill($this->currentValues());
-        $this->rememberData();
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function currentValues(): array
-    {
-        $values = [];
-        foreach (SnsSettingKey::inGroup(SettingGroup::SitePolicy) as $key) {
-            $values[$key->value] = (string) app(SnsSettingService::class)->get($key);
-        }
-
-        return $values;
+        return [
+            Section::make()
+                ->description(__('Markdown is available. Both pages are public — a signed-out visitor can read them.'))
+                ->schema(array_map(
+                    fn (SnsSettingKey $key): Textarea => $this->buildField($key),
+                    SnsSettingKey::inGroup(SettingGroup::SitePolicy),
+                )),
+        ];
     }
 
     private function buildField(SnsSettingKey $key): Textarea

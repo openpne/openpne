@@ -46,10 +46,6 @@ export function Card({
     );
 }
 
-export function CardHeader({ children, className }: Props) {
-    return <div className={cn('border-b border-border px-4 py-3 sm:px-5', className)}>{children}</div>;
-}
-
 export function CardBody({ children, className }: Props) {
     return <div className={cn('px-4 py-5 sm:px-6', className)}>{children}</div>;
 }

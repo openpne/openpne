@@ -58,8 +58,8 @@ class DiaryCalendarTest extends TestCase
         $this->assertSame(['year' => 2027, 'month' => 1], DiaryCalendar::forMonth(2026, 12)->nextMonth());
     }
 
-    public function test_label_is_the_locale_neutral_year_month(): void
+    public function test_first_day_opens_the_month(): void
     {
-        $this->assertSame('2026-06', DiaryCalendar::forMonth(2026, 6)->label());
+        $this->assertSame('2026-06-01 00:00:00', DiaryCalendar::forMonth(2026, 6)->firstDay()->format('Y-m-d H:i:s'));
     }
 }

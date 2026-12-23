@@ -11,6 +11,7 @@ use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Notifications\GroupTopic\TopicCommentBroadcastNotification;
 use App\Notifications\Settings\NotificationKind;
+use App\Queue\Broadcast;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -22,7 +23,7 @@ use Illuminate\Queue\SerializesModels;
  * audience excludes the topic author and everyone who already commented — they get the Reply / Related
  * notification instead — so precedence is Reply > Related > Group with one notification per member.
  */
-class BroadcastTopicCommentPosted implements ShouldQueue
+class BroadcastTopicCommentPosted implements Broadcast, ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;
@@ -58,6 +59,7 @@ class BroadcastTopicCommentPosted implements ShouldQueue
 
         $fanout->run(
             $audience,
+            $commenter,
             NotificationKind::GroupTopicCommentNewPost,
             $mailEnabled,
             fn (array $channels) => new TopicCommentBroadcastNotification($topic->group, $topic, $comment, $commenter, $channels),

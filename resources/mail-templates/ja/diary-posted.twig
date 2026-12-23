@@ -1,7 +1,12 @@
 {{ member_name }}さんが新しい日記を投稿しました。
 
+{% if diary_has_title %}
 {{ diary_title }}
 
+{% endif %}
 {{ body }}
 
 {{ url }}
+
+◆通知メールの設定・停止はこちらから
+{{ notification_settings_url }}

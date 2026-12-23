@@ -14,11 +14,11 @@
             <span class="content">
                 @if ($images->isNotEmpty())
                     @foreach ($images as $image)
-                        <img src="{{ $image->file->thumbnailUrl(48, 48, square: true) }}" alt="">
+                        <img src="{{ $image->file->thumbnailUrl(48, 48) }}" alt="">
                     @endforeach
                     <br>
                 @endif
-                <strong class="name"><a href="{{ route('member.profile.show', $author) }}">{{ $author->name }}</a></strong>
+                <strong class="name"><a href="{{ route('member.profile.show', $author) }}">{{ $author->name }}</a><x-classic.ai-mark :is-ai="$author->isAiAccount()" /></strong>
                 <span class="bodyText"><x-timeline-body :post="$post" /></span>
             </span>
             <span class="info">

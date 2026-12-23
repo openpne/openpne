@@ -17,6 +17,15 @@ final class PreflightReport
         public readonly array $warnings,
     ) {}
 
+    /** @param  list<self>  $reports */
+    public static function merge(array $reports): self
+    {
+        return new self(
+            array_merge(...array_column($reports, 'errors')),
+            array_merge(...array_column($reports, 'warnings')),
+        );
+    }
+
     public function hasErrors(): bool
     {
         return $this->errors !== [];

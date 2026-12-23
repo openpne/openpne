@@ -2,7 +2,6 @@
 
 namespace App\Features\Diary;
 
-use App\Compat\RouteParityRegistry;
 use App\Features\Diary\Actions\CreateDiary;
 use App\Features\Diary\Actions\DeleteDiary;
 use App\Features\Diary\Actions\UpdateDiary;
@@ -32,6 +31,7 @@ use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\Member;
 use App\Support\GuestLoginRedirect;
+use App\Support\LocalizedDate;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamProps;
@@ -95,8 +95,6 @@ class DiaryController extends Controller
             return GuestLoginRedirect::response();
         }
 
-        // Read the date off the route by name: a positional scalar would collide with the
-        // `surface` default on the /m/* route.
         $day = $request->route('day');
         $period = ArchivePeriod::fromYearMonthDay(
             (int) $request->route('year'),
@@ -112,7 +110,7 @@ class DiaryController extends Controller
             SurfaceResolver::CLASSIC => fn () => $this->classicScreen('diary.list', [
                 'owner' => $member,
                 'diaries' => $query($viewer, $member, period: $period),
-                'period' => $period->label,
+                'period' => $day !== null ? LocalizedDate::date($period->start) : LocalizedDate::month($period->start),
                 'archiveStart' => $period->start,
             ]),
             SurfaceResolver::MODERN => function () use ($request, $query, $member, $viewer, $period, $keyword) {
@@ -312,6 +310,8 @@ class DiaryController extends Controller
                     'newer' => DiarySerializer::neighbor($newer),
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
+                    // Asked for a guest whoever is reading: the tag it fills leaves the site with the link.
+                    'linkTitle' => DiaryAccess::canView(null, $found) ? DiaryTitle::label($found) : null,
                 ]);
             },
         ]);
@@ -397,7 +397,7 @@ class DiaryController extends Controller
             return redirect()->route('diary.show', $diary);
         }
 
-        return $this->classic('diary.delete', ['diary' => $diary]);
+        return $this->classicPage('diary.delete', ['diary' => $diary]);
     }
 
     public function delete(Request $request, Diary $diary, DeleteDiary $action): RedirectResponse
@@ -442,18 +442,5 @@ class DiaryController extends Controller
     private function classicScreen(string $view, array $data): View
     {
         return view($view, $data)->with('pageClass', auth()->check() ? 'secure_page' : 'insecure_page');
-    }
-
-    /** Render a Classic-only confirm view with the OpenPNE 3 page_{module}_{action} body id. */
-    private function classic(string $view, array $data = []): View
-    {
-        return view($view, $data)->with('pageId', RouteParityRegistry::bodyId($this->routeName()));
-    }
-
-    private function routeName(): string
-    {
-        $route = request()->route();
-
-        return $route !== null ? (string) $route->getName() : '';
     }
 }

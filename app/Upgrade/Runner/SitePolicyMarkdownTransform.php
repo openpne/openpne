@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Upgrade\Runner;
 
-use App\Models\UpgradeState;
 use App\Support\SnsSettingKey;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -49,7 +48,7 @@ final class SitePolicyMarkdownTransform implements Phase
             return true;
         }
 
-        if ($this->isCompleted(self::KEY)) {
+        if (Checkpoint::isCompleted(self::KEY)) {
             $report->skipped(self::KEY, 'already completed');
 
             return true;
@@ -60,36 +59,19 @@ final class SitePolicyMarkdownTransform implements Phase
         $report->started(self::KEY);
 
         try {
-            UpgradeState::updateOrCreate(['step_key' => self::KEY], [
-                'status' => UpgradeState::STATUS_RUNNING,
-                'started_at' => now(),
-                'finished_at' => null,
-                'rows_affected' => null,
-                'error' => null,
-            ]);
+            Checkpoint::running(self::KEY);
 
             // The rewrite and its COMPLETED checkpoint commit together, so a crash cannot leave
             // converted rows without a checkpoint for the non-idempotent resume to convert again.
             $converted = DB::transaction(function (): int {
                 $converted = $this->rewrite();
 
-                UpgradeState::updateOrCreate(['step_key' => self::KEY], [
-                    'status' => UpgradeState::STATUS_COMPLETED,
-                    'rows_affected' => $converted,
-                    'finished_at' => now(),
-                ]);
+                Checkpoint::completed(self::KEY, $converted);
 
                 return $converted;
             });
         } catch (Throwable $e) {
-            rescue(static fn () => UpgradeState::updateOrCreate(['step_key' => self::KEY], [
-                'status' => UpgradeState::STATUS_FAILED,
-                'error' => RunReport::failureMessage($e),
-                'finished_at' => now(),
-            ]));
-            report($e);
-
-            $report->failed(self::KEY, RunReport::failureMessage($e), $e);
+            Checkpoint::failed(self::KEY, $e, $report);
 
             return false;
         }
@@ -137,13 +119,5 @@ final class SitePolicyMarkdownTransform implements Phase
         }
 
         return $converted;
-    }
-
-    private function isCompleted(string $key): bool
-    {
-        return UpgradeState::query()
-            ->where('step_key', $key)
-            ->where('status', UpgradeState::STATUS_COMPLETED)
-            ->exists();
     }
 }

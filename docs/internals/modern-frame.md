@@ -55,6 +55,10 @@ A conversation holds its chrome still. The composer pins the screen's foot, so a
 scroll frees no space, and the header is what names the room, which matters most mid-scroll. The tabs
 stand while the room is *read*; only focusing the composer takes them away, over the same 200ms the
 composer takes to descend, and the bar stays mounted through that so it slides rather than blinks.
+Both change the composer's height, and the list ends behind it, so a reader at the foot is brought back
+to it (`useFootKept`): without that, the message just sent would lie under the composer. It waits until
+the bar and the pointer are at rest, because the press that leaves the field also brings the tabs back,
+and a list moving under that press would take its click.
 
 ## The menu drawer
 
@@ -96,8 +100,8 @@ the bar all the same, since the talk opens at its foot, away from the h1.
 The bar is one height on every screen that has one, and the shell publishes it there as
 `--modern-place-bar`. Whatever sticks below the bar adds it to its own offset (`top-below-place-*`),
 an anchor adds it to its scroll margin (`scroll-mt-below-place-*`), and a focused control in
-`<main>` outside a sticky element takes it as part of its scroll margin. A screen with no place bar
-leaves the variable unset.
+`<main>` outside a sticky element takes it, with the phone's header and bottom tabs, as its scroll
+margin. A screen with no place bar leaves the variable unset.
 
 ## Content kinds
 
@@ -125,6 +129,25 @@ A guest gets the same frame with the member-only parts left out:
   commenter's name is text.
 - A web-public profile is the member page with the heading and the profile fields alone
   (`MemberPageSerializer::guestPage()`).
+
+## A link pasted elsewhere
+
+A chat or a social network that is given a link fetches the page signed out and draws a preview from
+its Open Graph tags. [`app.blade.php`](../../resources/views/app.blade.php) prints the same ones on
+every page: the site's name, its title and its 512px icon. Only a page that sends a `linkTitle` prop
+is named by it, and only a diary does, while a guest may read it.
+
+- **The prop is decided for a guest, whoever is reading.** A browser's own share sheet may read the
+  tags of the page the member has open, so a title only members may see must not be in them for a
+  member either.
+- **An entry behind the login wall says the same as one that does not exist.** Both send the guest to
+  the login page, whose tags are the site's. No page carries `og:url`, which there would name the login
+  page in place of the link.
+- **The tag follows the visits.** Inertia changes pages without loading a document, so
+  [`link-preview.ts`](../../resources/js/lib/link-preview.ts) rewrites `og:title` on each one, a refused form included.
+- **A site that writes its own gets only its own.** Where the administrator's HTML for `<head>` holds
+  an `og:` or `twitter:` title, image or description, none of these are printed: a reader that prefers
+  Open Graph would otherwise pass over a site's `twitter:` tags for ours.
 
 ## What the member and group pages may not do
 

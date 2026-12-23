@@ -40,7 +40,7 @@ const message: TalkMessage = {
     linkCard: null, videos: [],
     createdAt: '2026-08-16T10:00:00+09:00',
     isOwn: true,
-    canDelete: true,
+    editedAt: null, canEdit: false, canDelete: true,
 };
 
 function renderRow(
@@ -51,6 +51,7 @@ function renderRow(
         <ul>
             <TalkMessageRow
                 message={{ ...message, ...over }}
+                onEdit={vi.fn()}
                 onDelete={vi.fn()}
                 onOpenActions={props.onOpenActions ?? vi.fn()}
                 onReply={props.onReply ?? vi.fn()}
@@ -68,6 +69,7 @@ function renderInertRow(onOpenActions: (row: HTMLElement) => void = vi.fn()) {
         <ul>
             <TalkMessageRow
                 message={{ ...message, body: '', canDelete: false }}
+                onEdit={vi.fn()}
                 onDelete={vi.fn()}
                 onOpenActions={onOpenActions}
                 onReply={vi.fn()}
@@ -139,6 +141,7 @@ test.each([false, true])('a row (grouped: %s) offers reacting, replying and dele
         <ul>
             <TalkMessageRow
                 message={message}
+                onEdit={vi.fn()}
                 onDelete={vi.fn()}
                 onOpenActions={vi.fn()}
                 onReply={vi.fn()}
@@ -162,6 +165,7 @@ test('an empty vocabulary (reactions switched off) takes the reaction controls o
         <ul>
             <TalkMessageRow
                 message={message}
+                onEdit={vi.fn()}
                 onDelete={vi.fn()}
                 onOpenActions={vi.fn()}
                 onReply={vi.fn()}
@@ -240,6 +244,7 @@ test('a folded row keeps its time in the gutter, spoken as well as drawn', () =>
         <ul>
             <TalkMessageRow
                 message={message}
+                onEdit={vi.fn()}
                 onDelete={vi.fn()}
                 onOpenActions={vi.fn()}
                 onReply={vi.fn()}
@@ -255,7 +260,9 @@ test('a folded row keeps its time in the gutter, spoken as well as drawn', () =>
     // today's order of children, and the companion test below asserts an absence.
     const stamps = [...container.querySelectorAll('time')];
     // Two lanes, one minute: what a cursor reveals, and what a screen reader is told instead.
-    expect(stamps.map((stamp) => stamp.textContent)).toEqual(['10:00', '10:00']);
+    // The drawn one is generated content, which a copy across rows leaves out.
+    expect(stamps.map((stamp) => stamp.textContent)).toEqual(['', '10:00']);
+    expect(stamps[0]?.dataset.text).toBe('10:00');
     // Whether the drawn one is visible is the hover rule, which a component test never loads; that it
     // is hidden from the spoken lane is here.
     expect(stamps.filter((stamp) => stamp.closest('[aria-hidden]') !== null)).toHaveLength(1);
@@ -412,4 +419,54 @@ test('a tap that follows a press whose release the sheet took keeps its own clic
     fireEvent.pointerUp(link, { pointerId: 8 });
     expect(fireEvent.click(link, { detail: 1 })).toBe(true);
     clock.mockRestore();
+});
+
+test('an edited message says so, one without words included', () => {
+    const { unmount } = renderRow();
+    expect(screen.queryByText('(Edited)')).toBeNull();
+    unmount();
+
+    const edited = renderRow({ editedAt: '2026-08-16T11:00:00+09:00' });
+    expect(screen.getByText('(Edited)')).toBeTruthy();
+    edited.unmount();
+
+    renderRow({ body: '', editedAt: '2026-08-16T11:00:00+09:00' });
+    expect(screen.getByText('(Edited)')).toBeTruthy();
+});
+
+test('the bar offers editing only where the server allows it', () => {
+    renderRow();
+    expect(screen.queryByRole('button', { name: 'Edit message' })).toBeNull();
+    cleanup();
+
+    renderRow({ canEdit: true });
+    expect(screen.getByRole('button', { name: 'Edit message' })).toBeTruthy();
+});
+
+test('a folded row by an AI account speaks the AI mark, in words no copy picks up', () => {
+    const { container } = renderWithProviders(
+        <ul>
+            <TalkMessageRow
+                message={{ ...message, author: { ...message.author!, isAi: true } }}
+                onEdit={vi.fn()}
+                onDelete={vi.fn()}
+                onOpenActions={vi.fn()}
+                onReply={vi.fn()}
+                onJumpToReply={vi.fn()}
+                canReply={true}
+                grouped
+                reactions={{ chips: [], vocabulary: ['👍'], canReact: true, onToggle: vi.fn(), onShowReactors: vi.fn(), reactorsUrl: '/groups/1/talk/messages/7/reactions' }}
+            />
+        </ul>,
+    );
+
+    const stamps = [...container.querySelectorAll('time')];
+    expect(stamps[1]?.parentElement?.textContent).toBe('Rin (AI), 10:00');
+    expect(stamps[1]?.closest('.sr-only.select-none')).not.toBeNull();
+});
+
+test('a reply to an AI account marks the name it quotes', () => {
+    renderRow({ inReplyTo: { deleted: false, id: 5, cursor: '5', author: { ...message.author!, isAi: true }, excerpt: 'Which rope?', thumbnailUrl: null } });
+
+    expect(screen.getByRole('button', { name: 'Go to the replied message: Rin AI Which rope?' })).toBeTruthy();
 });

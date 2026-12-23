@@ -63,7 +63,7 @@ class DiaryImagesTest extends TestCase
 
         $this->actingAs($author)->get(route('diary.show', $diary))
             ->assertOk()
-            ->assertSee($file->thumbnailUrl(120, 120, square: true), escape: false);
+            ->assertSee($file->thumbnailUrl(120, 120), escape: false);
     }
 
     public function test_a_members_diary_image_is_visible_to_any_member_but_not_a_blocked_one(): void

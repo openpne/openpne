@@ -62,7 +62,7 @@ final class ActivityTemplateTransform implements Phase
 
             $key = 'activity_template_'.$table;
 
-            if ($this->isCompleted($key)) {
+            if (Checkpoint::isCompleted($key)) {
                 $report->skipped($key, 'already completed');
 
                 continue;
@@ -95,14 +95,7 @@ final class ActivityTemplateTransform implements Phase
             $locale = (string) ($metadata['locale'] ?? SiteLocale::default());
             $rootUrl = (string) ($metadata['root_url'] ?? $liveRootUrl);
 
-            UpgradeState::updateOrCreate(['step_key' => $key], [
-                'status' => UpgradeState::STATUS_RUNNING,
-                'started_at' => now(),
-                'finished_at' => null,
-                'rows_affected' => null,
-                'error' => null,
-                'metadata' => ['last_id' => $cursor, 'kept' => $kept, 'rendered' => $rendered, 'locale' => $locale, 'root_url' => $rootUrl],
-            ]);
+            Checkpoint::running($key, ['metadata' => ['last_id' => $cursor, 'kept' => $kept, 'rendered' => $rendered, 'locale' => $locale, 'root_url' => $rootUrl]]);
             URL::forceRootUrl($rootUrl);
             URL::forceScheme(parse_url($rootUrl, PHP_URL_SCHEME) ?: null); // forceRootUrl pins the host only; the scheme follows the live request
 
@@ -146,11 +139,7 @@ final class ActivityTemplateTransform implements Phase
                 $warnings[] = self::keptWarning($table, (string) $reason, (int) $count);
             }
 
-            UpgradeState::updateOrCreate(['step_key' => $key], [
-                'status' => UpgradeState::STATUS_COMPLETED,
-                'rows_affected' => $rendered,
-                'finished_at' => now(),
-            ]);
+            Checkpoint::completed($key, $rendered);
 
             $report->done($key, "{$rendered} rows", $rendered);
             foreach ($warnings as $warning) {
@@ -159,14 +148,7 @@ final class ActivityTemplateTransform implements Phase
 
             return true;
         } catch (Throwable $e) {
-            rescue(static fn () => UpgradeState::updateOrCreate(['step_key' => $key], [
-                'status' => UpgradeState::STATUS_FAILED,
-                'error' => RunReport::failureMessage($e),
-                'finished_at' => now(),
-            ]));
-            report($e);
-
-            $report->failed($key, RunReport::failureMessage($e), $e);
+            Checkpoint::failed($key, $e, $report);
 
             return false;
         } finally {
@@ -199,13 +181,5 @@ final class ActivityTemplateTransform implements Phase
         };
 
         return "{$rows} template row(s) in `{$table}` keep their stored body: {$why}.";
-    }
-
-    private function isCompleted(string $key): bool
-    {
-        return UpgradeState::query()
-            ->where('step_key', $key)
-            ->where('status', UpgradeState::STATUS_COMPLETED)
-            ->exists();
     }
 }

@@ -6,14 +6,14 @@
 <x-classic.parts name="memberImageBox" :hand-written="true">
     @php($avatar = $member->avatar?->file)
     <p class="photo"><a href="{{ route('member.profile.show', $member) }}"><x-classic.image :file="$avatar" :size="120" :alt="$member->name" /></a></p>
-    <p class="text"><a href="{{ route('member.profile.show', $member) }}">{{ $member->name }}</a></p>
+    <p class="text"><a href="{{ route('member.profile.show', $member) }}">{{ $member->name }}</a><x-classic.ai-mark :is-ai="$member->isAiAccount()" /></p>
 </x-classic.parts>
 
 <x-classic.parts name="calendar" :single="true" :hand-written="true">
     <x-slot:heading>
         <h3>
             <a href="{{ route('diary.list_member.archive', ['member' => $member, ...$calendar->previousMonth()]) }}">&lt;&lt;</a>
-            {{ $calendar->label() }}
+            {{ \App\Support\LocalizedDate::month($calendar->firstDay()) }}
             <a href="{{ route('diary.list_member.archive', ['member' => $member, ...$calendar->nextMonth()]) }}">&gt;&gt;</a>
         </h3>
     </x-slot:heading>

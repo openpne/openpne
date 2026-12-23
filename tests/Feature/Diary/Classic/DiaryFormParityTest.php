@@ -76,7 +76,7 @@ class DiaryFormParityTest extends TestCase
         $response->assertDontSee('<select', false);
     }
 
-    public function test_the_form_marks_title_body_and_visibility_required_and_prints_the_notice(): void
+    public function test_the_form_marks_body_and_visibility_required_but_not_the_title_and_prints_the_notice(): void
     {
         $member = Member::factory()->create();
 
@@ -84,7 +84,7 @@ class DiaryFormParityTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('<strong>*</strong> is required field.', false);
-        $response->assertSee('<label for="diary_title">Title <strong>*</strong>', false);
+        $response->assertSee('<label for="diary_title">Title</label>', false);
         $response->assertSee('<label for="diary_body">Body <strong>*</strong>', false);
         $response->assertSee('<label>Visibility <strong>*</strong>', false);
     }
@@ -117,7 +117,7 @@ class DiaryFormParityTest extends TestCase
         $response->assertOk();
         $response->assertSeeInOrder([
             '<ul id="diary_photo_1">',
-            $image->file->thumbnailUrl(120, 120, square: true),
+            $image->file->thumbnailUrl(120, 120),
             '<input type="checkbox" name="remove_images[]" value="'.$image->id.'" id="diary_photo_1_photo"',
             '<ul id="diary_photo_2">',
             '<input type="file" name="images[]" id="diary_photo_2_photo"',

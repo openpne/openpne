@@ -78,6 +78,7 @@ class FriendRouteParity extends RouteParity
             // The friend category of OpenPNE 3's confirmation center; the group categories are
             // resolved per viewer by the route itself.
             '/confirmation' => 'friend.requests',
+            '/friend/link/id/:id' => 'friend.link.show',
         ];
     }
 

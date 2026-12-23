@@ -26,11 +26,6 @@ class DirectMessageRecipientFactory extends Factory
         return $this->state(['read_at' => now()]);
     }
 
-    public function trashedByRecipient(): static
-    {
-        return $this->state(['recipient_deleted_at' => now()]);
-    }
-
     public function purgedByRecipient(): static
     {
         return $this->state(['recipient_deleted_at' => now(), 'recipient_purged_at' => now()]);

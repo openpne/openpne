@@ -239,17 +239,18 @@ class FriendRoutesTest extends TestCase
         $this->actingAs($alice)->get("/friend/link?id={$bob->getKey()}")->assertNotFound();
     }
 
-    public function test_link_show_page_redirects_to_list_when_already_friends(): void
+    public function test_link_show_page_returns_to_the_profile_when_already_friends(): void
     {
         $alice = Member::factory()->create();
         $bob = Member::factory()->create();
         $this->makeFriends($alice, $bob);
 
         $this->actingAs($alice)->get("/friend/link?id={$bob->getKey()}")
-            ->assertRedirect(route('friend.list'));
+            ->assertRedirect(route('member.profile.show', $bob))
+            ->assertSessionHas('error', __('You are already %friends%.'));
     }
 
-    public function test_link_show_page_redirects_to_requests_when_request_already_pending(): void
+    public function test_link_show_page_returns_to_the_profile_when_a_request_is_pending(): void
     {
         $alice = Member::factory()->create();
         $bob = Member::factory()->create();
@@ -260,7 +261,8 @@ class FriendRoutesTest extends TestCase
         ]);
 
         $this->actingAs($alice)->get("/friend/link?id={$bob->getKey()}")
-            ->assertRedirect(route('friend.requests'));
+            ->assertRedirect(route('member.profile.show', $bob))
+            ->assertSessionHas('error', __('A pending request already exists.'));
     }
 
     public function test_unlink_show_page_renders(): void
@@ -321,6 +323,16 @@ class FriendRoutesTest extends TestCase
         $this->actingAs($alice)->post('/friend/unlink/abc')->assertStatus(405);
     }
 
+    public function test_sending_a_second_time_from_an_open_form_returns_to_the_profile(): void
+    {
+        [$alice, $bob] = Member::factory()->count(2)->create()->all();
+
+        $this->actingAs($alice)->post('/friend/link', ['target_id' => $bob->getKey()]);
+        $this->actingAs($alice)->post('/friend/link', ['target_id' => $bob->getKey()])
+            ->assertRedirect(route('member.profile.show', $bob))
+            ->assertSessionHas('error', __('A pending request already exists.'));
+    }
+
     public function test_submitting_link_creates_a_pending_request_and_redirects_with_flash(): void
     {
         Event::fake([FriendRequested::class]);
@@ -329,7 +341,7 @@ class FriendRoutesTest extends TestCase
 
         $response = $this->actingAs($alice)->post('/friend/link', ['target_id' => $bob->getKey()]);
 
-        $response->assertRedirect(route('friend.list'));
+        $response->assertRedirect(route('member.profile.show', $bob));
         $response->assertSessionHas('status');
         $this->assertDatabaseHas('friend_requests', [
             'requester_id' => $alice->getKey(),
@@ -357,7 +369,7 @@ class FriendRoutesTest extends TestCase
 
         $response = $this->actingAs($alice)->post('/friend/link', ['target_id' => $bob->getKey()]);
 
-        $response->assertRedirect(route('friend.list'));
+        $response->assertRedirect(route('member.profile.show', $bob));
         $response->assertSessionHas('error');
     }
 

@@ -212,7 +212,7 @@ class MemberRecoveryCodesTest extends TestCase
         // Once the codes were shown, the same form leads to the set-up page.
         $this->post('/member/config/mfa/confirm', $form)->assertRedirect($this->mfaPage($surface));
         $this->assertShowsNoCodes($this->get($this->recoveryPage($surface)), $codes);
-        Notification::assertSentToTimes($member, MfaEnabledNotification::class, 1);
+        Notification::assertSentOnDemandTimes(MfaEnabledNotification::class, 1);
     }
 
     #[DataProvider('surfaces')]

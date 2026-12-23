@@ -3,6 +3,7 @@
 namespace Tests\Feature\GroupEvent\Modern;
 
 use App\Features\Group\GroupRole;
+use App\Features\Group\JoinPolicy;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Models\Group;
 use App\Models\GroupEvent;
@@ -11,6 +12,7 @@ use App\Models\GroupMember;
 use App\Models\Member;
 use App\Support\BodyFormat;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class GroupEventRoutesTest extends TestCase
@@ -79,7 +81,8 @@ class GroupEventRoutesTest extends TestCase
                 ->where('thread.total', 1)
                 ->has('thread.comments', 1)
                 ->where('isParticipant', false)
-                ->where('rosterOpen', true)
+                ->where('roster', 'open')
+                ->where('joinPending', false)
                 ->where('isFull', false)
                 ->where('canComment', true)
                 ->where('canEdit', true)
@@ -94,6 +97,40 @@ class GroupEventRoutesTest extends TestCase
         $stranger = Member::factory()->create();
 
         $this->actingAs($stranger)->get(route('group.events.show', $event))->assertNotFound();
+    }
+
+    public function test_a_reader_outside_the_group_is_told_of_the_request_they_have_waiting(): void
+    {
+        $group = Group::factory()->create(['register_policy' => JoinPolicy::Approval]);
+        $event = GroupEvent::factory()->create(['group_id' => $group->getKey()]);
+        $stranger = Member::factory()->create();
+
+        $this->actingAs($stranger)->get(route('group.events.show', $event))
+            ->assertInertia(fn ($page) => $page->where('canComment', false)->where('joinPending', false));
+
+        $this->post(route('group.join', $group));
+
+        $this->get(route('group.events.show', $event))
+            ->assertInertia(fn ($page) => $page->where('canComment', false)->where('joinPending', true));
+    }
+
+    /** @param array<string, string> $dates */
+    #[DataProvider('shutRosters')]
+    public function test_modern_show_says_why_the_roster_is_shut(array $dates, string $roster): void
+    {
+        $this->travelTo('2026-10-10 12:00:00');
+        $group = Group::factory()->create();
+        $event = GroupEvent::factory()->create(['group_id' => $group->getKey(), ...$dates]);
+
+        $this->actingAs($this->joined($group))->get(route('group.events.show', $event))
+            ->assertInertia(fn ($page) => $page->where('roster', $roster));
+    }
+
+    /** @return iterable<string, array{array<string, string>, string}> */
+    public static function shutRosters(): iterable
+    {
+        yield 'over' => [['open_date' => '2026-10-08'], 'closed'];
+        yield 'past the deadline' => [['open_date' => '2026-10-20', 'application_deadline' => '2026-10-08'], 'expired'];
     }
 
     public function test_modern_new_renders_the_form_for_a_member(): void

@@ -199,7 +199,7 @@ message, a member who has left the room, a block in either direction, a frozen a
 still posts, as written; the posted message's `mentions` is what says whether anyone was named, and no
 separate signal is invented for it. A body carrying a handle that names nobody is never stored
 ([`CreateGroupMessage`](../../app/Features/GroupTalk/Actions/CreateGroupMessage.php) rolls the write
-back and the tool posts again), which is what matters in a surface with no edit.
+back and the tool posts again), which matters because these tools edit nothing.
 
 **A refusal names nothing.** An id that matches no room, a room the caller may not read, a message
 from another room, a cursor that does not parse — all four answer with one message that distinguishes
@@ -222,7 +222,8 @@ a second one ([`TalkReactionTool`](../../app/Mcp/Tools/TalkReactionTool.php)). T
 the reason the web has two URLs: a retried call settles where the caller pointed instead of flipping
 back.
 
-**A reaction moves no cursor** and counts toward no unread ([group-talk.md](group-talk.md#reactions)),
+**Neither a reaction nor an [edit](group-talk.md#editing-a-message) moves a cursor**; a message its author
+changed says when in `editedAt`. A reaction counts toward no unread ([group-talk.md](group-talk.md#reactions)),
 so `unread`, `unreadMentions` and `mode=after` never surface one: an agent that waits for its owner's
 thumbs-up re-reads the page the message is on, where every message carries its chip row.
 
@@ -385,12 +386,14 @@ slower than the wait, or a stamp from a server whose clock lags, can still be st
 clock set back (the end of daylight saving in the site timezone, [runtime.md](runtime.md#site-timezone))
 stalls the feed instead, apart from the wait's own seconds right after the change, for the cut-off is
 compared with `created_at` as stored wall-clock text, read from PHP's clock rather than the database's.
-Without a position, the first unsettled comment is sought only above the newest visible comment
-stamped `LOOKBACK_SECONDS` before the cut-off, as there is no `created_at` index to find it across the
-table; that walk goes no deeper than the page's own unless the newest visible comments are all that
-young. A young comment committed below one that waited longer than that for its id can be passed over
-there too. A comment stamped in the future stops every walk below it until its time; a call without a
-position steps past it.
+Without a position, the first unsettled comment is sought only above the newest visible comment stamped
+`LOOKBACK_SECONDS` before the cut-off, as there is no `created_at` index to find it across the table.
+That comment is read in a statement of its own, since MariaDB does not start a range at a subquery's
+answer; the first unsettled id and the page share one, or a comment committed between them would be
+stepped past. The walk goes no deeper than the page's own unless the newest visible comments are all
+that young. A young comment committed below one that waited longer than that for its id can be passed
+over there too. A comment stamped in the future stops every walk below it until its time; a call without
+a position steps past it.
 
 **Only visible comments decide a page.** Visibility is applied in SQL before the limit, and an id past
 the newest is an empty answer rather than a refusal, so no answer differs by a comment the caller

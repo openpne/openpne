@@ -28,6 +28,11 @@ export interface ChatStreamState<M extends ChatStreamRow> {
      * worthless cannot move it past changes the list never saw.
      */
     reactionsVersion?: number;
+    /**
+     * The newest row the server's reads have reached, which is what the next one asks after. The
+     * reader's own send does not move it: what others wrote just before it has not been read yet.
+     */
+    readThrough?: ChatStreamRow;
 }
 
 /**
@@ -103,13 +108,18 @@ function windowAfter<M extends ChatStreamRow>(page: ChatPage<M>): ChatWindow {
     return page.hasNewer ? { kind: 'history', hasNewer: true } : { kind: 'latest' };
 }
 
-/** `hasOlder` is decided by the caller, since only it knows which end it read from. */
+function newestOf<M extends ChatStreamRow>(held: ChatStreamRow | undefined, arriving: readonly M[]): ChatStreamRow | undefined {
+    return arriving.reduce<ChatStreamRow | undefined>((newest, row) => (newest === undefined || byTuple(newest, row) < 0 ? row : newest), held);
+}
+
+/** `hasOlder` is decided by the caller, since only it knows which end it read from; so is `read`, false for rows that say nothing of how far. */
 function merge<M extends ChatStreamRow>(
     state: ChatStreamState<M>,
     arriving: readonly M[],
     hasOlder: boolean,
     window = state.window,
     generation = state.generation,
+    read = true,
 ): ChatStreamState<M> {
     // Returning the same value matters: a new `messages` reference re-runs the page's pin effect,
     // and a scroll re-issued every tick fights iOS's keyboard pan.
@@ -123,7 +133,15 @@ function merge<M extends ChatStreamRow>(
 
     const messages = [...held.values()].filter((message) => !state.deleted.has(message.id)).sort(byTuple);
 
-    return { messages, hasOlder, deleted: state.deleted, window, generation, reactionsVersion: state.reactionsVersion };
+    return {
+        messages,
+        hasOlder,
+        deleted: state.deleted,
+        window,
+        generation,
+        reactionsVersion: state.reactionsVersion,
+        readThrough: read ? newestOf(state.readThrough, arriving) : state.readThrough,
+    };
 }
 
 /**
@@ -142,6 +160,7 @@ function replace<M extends ChatStreamRow>(state: ChatStreamState<M>, page: ChatP
         // Carried across the change: how far the reactions have been read is a fact about the
         // conversation, not about the stretch of it on screen.
         reactionsVersion: state.reactionsVersion,
+        readThrough: newestOf(undefined, page.messages),
     };
 }
 
@@ -162,17 +181,31 @@ export function initial<M extends ChatStreamRow>(page: ChatPage<M>, reactionsVer
     return merge(empty, page.messages, page.hasOlder, windowAfter(page));
 }
 
+/**
+ * The reader's own message, held since the send, comes again with the next read. When that read
+ * knows of no change the list does not, a chip or an edit made meanwhile is newer than the read.
+ */
+function keepHeld<M extends ChatStreamRow>(state: ChatStreamState<M>, page: ChatPage<M>): M[] {
+    if (state.reactionsVersion === undefined || page.reactionsVersion !== state.reactionsVersion) {
+        return page.messages;
+    }
+    const held = new Map(state.messages.map((message) => [message.id, message]));
+
+    return page.messages.map((message) => held.get(message.id) ?? message);
+}
+
 /** It reads forward only, so it learns nothing about the far end and leaves `hasOlder` alone. */
 export function mergeAfter<M extends ChatStreamRow>(state: ChatStreamState<M>, page: ChatPage<M>): ChatStreamState<M> {
-    return merge(state, page.messages, state.hasOlder);
+    return merge(state, keepHeld(state, page), state.hasOlder);
 }
 
 /**
  * The poll's answer when there was no watermark to ask after and it asked for the newest page
- * instead. Its `hasOlder` is adopted only while the list is empty, since it covers that page alone.
+ * instead. Its `hasOlder` is adopted until a read has brought a row: whatever is on screen by then is
+ * the reader's own, sent since.
  */
 export function mergeLatest<M extends ChatStreamRow>(state: ChatStreamState<M>, page: ChatPage<M>): ChatStreamState<M> {
-    return merge(state, page.messages, state.messages.length === 0 ? page.hasOlder : state.hasOlder);
+    return merge(state, keepHeld(state, page), state.readThrough === undefined ? page.hasOlder : state.hasOlder);
 }
 
 /** "Load older": the response is the authority on whether anything remains behind it. */
@@ -194,7 +227,7 @@ export function mergeSent<M extends ChatStreamRow>(state: ChatStreamState<M>, me
         return state;
     }
 
-    return merge(state, [message], state.hasOlder);
+    return merge(state, [message], state.hasOlder, state.window, state.generation, false);
 }
 
 /**
@@ -234,6 +267,7 @@ export function markDeleted<M extends ChatStreamRow>(state: ChatStreamState<M>, 
         window: state.window,
         generation: state.generation,
         reactionsVersion: state.reactionsVersion,
+        readThrough: state.readThrough,
     };
 }
 
@@ -249,13 +283,26 @@ export function mergeTouched<M extends ChatStreamRow>(
 ): ChatStreamState<M> {
     const held = new Set(state.messages.map((message) => message.id));
     const applicable = rows.filter((row) => held.has(row.id));
-    const merged = applicable.length === 0 ? state : merge(state, applicable, state.hasOlder);
+    const merged = applicable.length === 0 ? state : merge(state, applicable, state.hasOlder, state.window, state.generation, false);
 
     if (reactionsVersion === undefined || reactionsVersion === merged.reactionsVersion) {
         return merged;
     }
 
     return { ...merged, reactionsVersion };
+}
+
+/**
+ * The answer to an edit of a row already held. A watermark at or past `version` means a poll has
+ * delivered this edit, or a later one, already. The answer carries no reactions, so the row keeps its own.
+ */
+export function mergeEdited<M extends ChatStreamRow>(state: ChatStreamState<M>, edited: M, version: number): ChatStreamState<M> {
+    const held = state.messages.find((message) => message.id === edited.id);
+    if (held === undefined || (state.reactionsVersion !== undefined && state.reactionsVersion >= version)) {
+        return state;
+    }
+
+    return merge(state, [{ ...edited, reactions: held.reactions }], state.hasOlder, state.window, state.generation, false);
 }
 
 /**
@@ -287,9 +334,9 @@ export function applyReaction<M extends ChatStreamRow>(
     };
 }
 
-/** The newest message's cursor — what the poll asks after. Undefined while the list is empty. */
+/** What the poll asks after. Undefined until a read has brought a row. */
 export function watermark<M extends ChatStreamRow>(state: ChatStreamState<M>): string | undefined {
-    return state.messages[state.messages.length - 1]?.cursor;
+    return state.readThrough?.cursor;
 }
 
 /** The oldest message's cursor — what "load older" asks before. Undefined while the list is empty. */

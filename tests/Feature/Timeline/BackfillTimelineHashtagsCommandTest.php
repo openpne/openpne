@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Timeline;
 
+use App\Features\Timeline\Actions\UpdateTimelinePost;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Models\TimelinePostMention;
@@ -88,5 +89,22 @@ class BackfillTimelineHashtagsCommandTest extends TestCase
             ->all();
 
         $this->assertSame($expected, $stored);
+    }
+
+    public function test_a_post_edited_after_its_chunk_was_read_is_indexed_by_its_new_words(): void
+    {
+        $post = TimelinePost::factory()->create(['body' => 'shipped #old today']);
+        $edited = false;
+        TimelinePost::retrieved(function () use (&$edited, $post): void {
+            if (! $edited) {
+                $edited = true;
+                app(UpdateTimelinePost::class)($post->member, $post, 'now #new');
+            }
+        });
+
+        $this->artisan('openpne:timeline-backfill-hashtags')->assertSuccessful();
+
+        $this->assertTrue($edited);
+        $this->assertSame(['new'], $post->tags()->pluck('tag')->all());
     }
 }

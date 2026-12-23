@@ -64,7 +64,7 @@ class GroupTopicEditImagesTest extends TestCase
 
         $this->actingAs($author)->get(route('group.topics.edit', $topic))
             ->assertOk()
-            ->assertSee($image->file->thumbnailUrl(120, 120, square: true), escape: false)
+            ->assertSee($image->file->thumbnailUrl(120, 120), escape: false)
             ->assertSee('name="remove_images[]"', escape: false)
             ->assertSee('value="'.$image->id.'"', escape: false);
     }

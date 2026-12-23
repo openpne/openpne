@@ -4,6 +4,7 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
 import { HttpErrorDialog } from '@/components/http-error-dialog';
 import { MemberLayout } from '@/components/member-layout';
+import { PageAnnouncer } from '@/components/page-announcer';
 import { SyncLocaleWithServer } from '@/components/sync-locale';
 import { TooltipProvider } from '@/components/ui/tooltip';
 // Imported here, not from the settings page's `useColorMode`, so the color-mode listener installs
@@ -15,6 +16,8 @@ import { installDragSelect } from '@/lib/drag-select';
 import { conversationVisitOptions } from '@/lib/chat/opening-scroll';
 import { installHistoryRestore } from '@/lib/history-restore';
 import { installHttpExceptionHandling } from '@/lib/http-exception';
+import { installKeepFocus } from '@/lib/keep-focus';
+import { installLinkPreview } from '@/lib/link-preview';
 import { installNotificationOpen } from '@/lib/notification-open';
 import { trackPageLanding } from '@/lib/page-landing';
 import { pageModules, pagePath } from '@/lib/page-modules';
@@ -64,10 +67,12 @@ void createInertiaApp({
         installBackNav(router);
         installHttpExceptionHandling();
         installDragSelect();
+        installKeepFocus();
         // Before the app mounts likewise: a page that revalidates on a restore has to find the
         // record already there when it arrives.
         installHistoryRestore();
         installRevalidateOnRestore(router);
+        installLinkPreview(router);
         const locale = (props.initialPage.props as PageProps).locale;
         createRoot(el).render(
             <LaravelReactI18nProvider
@@ -87,6 +92,7 @@ void createInertiaApp({
                 <TooltipProvider delayDuration={500} skipDelayDuration={300} disableHoverableContent>
                     <App {...props} />
                     <HttpErrorDialog />
+                    <PageAnnouncer />
                 </TooltipProvider>
             </LaravelReactI18nProvider>,
         );

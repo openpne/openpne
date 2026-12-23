@@ -10,8 +10,9 @@ use Illuminate\Notifications\DatabaseNotification;
 
 /**
  * The rows themselves are never touched: mark-all-read runs through this too, so a hidden row is still
- * unread when its unit comes back. Two kinds delete their own rows outside this filter: the talk broadcast
- * (App\Features\GroupTalk\GroupTalkRoomNotificationRows) and reactions (ReactionNotificationChannel).
+ * unread when its unit comes back. Three kinds delete their own rows outside this filter: the talk broadcast
+ * (App\Features\GroupTalk\GroupTalkRoomNotificationRows), reactions
+ * (ReactionNotificationChannel) and event participation (EventParticipationRow).
  */
 final class VisibleNotifications
 {

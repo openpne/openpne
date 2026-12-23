@@ -12,8 +12,12 @@
             <table>
                 @if ($recipient)
                     <tr>
+                        <th><label>{{ __('Photo') }}</label></th>
+                        <td><a href="{{ route('member.profile.show', $recipient) }}"><x-classic.image :file="$recipient->avatar?->file" :size="76" :alt="$recipient->name" /></a></td>
+                    </tr>
+                    <tr>
                         <th><label>{{ __('Recipient') }}</label></th>
-                        <td><a href="{{ route('member.profile.show', $recipient) }}">{{ $recipient->name }}</a></td>
+                        <td><a href="{{ route('member.profile.show', $recipient) }}">{{ $recipient->name }}</a><x-classic.ai-mark :is-ai="$recipient->isAiAccount()" /></td>
                     </tr>
                 @endif
                 @include('message._fields', ['subject' => $draft->subject, 'body' => $draft->body])
@@ -26,7 +30,7 @@
                                     @continue($image->file === null)
                                     <li>
                                         @if (\App\Files\FileResponse::isRaster($image->file))
-                                            <img src="{{ $image->file->thumbnailUrl(120, 120, square: true) }}" alt="">
+                                            <img src="{{ $image->file->thumbnailUrl(120, 120) }}" alt="">
                                         @else
                                             <a href="{{ $image->file->url() }}">{{ $image->file->original_filename ?? __('File') }}</a>
                                         @endif

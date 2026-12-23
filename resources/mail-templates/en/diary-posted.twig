@@ -1,7 +1,12 @@
 {{ member_name }} posted a new diary.
 
+{% if diary_has_title %}
 {{ diary_title }}
 
+{% endif %}
 {{ body }}
 
 {{ url }}
+
+Change or turn off these mails:
+{{ notification_settings_url }}

@@ -32,6 +32,14 @@ class MailTemplateTest extends TestCase
         }
     }
 
+    public function test_the_email_change_mail_names_the_button_its_link_leads_to(): void
+    {
+        $ja = json_decode((string) file_get_contents(dirname(__DIR__, 3).'/lang/ja.json'), true);
+
+        $this->assertStringContainsString('"Confirm email change"', MailTemplate::EmailChangeConfirm->defaultBody('en'));
+        $this->assertStringContainsString("「{$ja['Confirm email change']}」", MailTemplate::EmailChangeConfirm->defaultBody('ja'));
+    }
+
     public function test_op3_source_names_are_unique_and_round_trip(): void
     {
         $names = [];
@@ -56,9 +64,32 @@ class MailTemplateTest extends TestCase
         ));
 
         $this->assertSame(
-            [MailTemplate::FriendRequested, MailTemplate::FriendAccepted, MailTemplate::DirectMessageReceived, MailTemplate::TimelineMentionNotified, MailTemplate::GroupTalkMentionNotified, MailTemplate::GroupTalkMessageNotified, MailTemplate::TimelinePostingNotified, MailTemplate::GroupPostingNotified, MailTemplate::GroupEventArrangementsChanged, MailTemplate::GroupJoinNotice, MailTemplate::GroupJoinRequestNotice],
+            [MailTemplate::FriendRequested, MailTemplate::FriendAccepted, MailTemplate::DirectMessageReceived, MailTemplate::TimelineMentionNotified, MailTemplate::GroupTalkMentionNotified, MailTemplate::GroupTalkMessageNotified, MailTemplate::TimelinePostingNotified, MailTemplate::GroupPostingNotified, MailTemplate::GroupEventArrangementsChanged, MailTemplate::GroupEventParticipation, MailTemplate::GroupJoinNotice, MailTemplate::GroupJoinRequestNotice],
             $configurable,
         );
+    }
+
+    public function test_only_the_mails_a_member_can_turn_off_link_to_the_notification_settings(): void
+    {
+        $linking = array_values(array_filter(
+            MailTemplate::cases(),
+            static fn (MailTemplate $t): bool => $t->linksNotificationSettings(),
+        ));
+
+        $this->assertSame(
+            [MailTemplate::FriendRequested, MailTemplate::FriendAccepted, MailTemplate::DirectMessageReceived, MailTemplate::DiaryCommentReceived, MailTemplate::DiaryPostedNotified, MailTemplate::TimelineMentionNotified, MailTemplate::GroupTalkMentionNotified, MailTemplate::GroupTalkMessageNotified, MailTemplate::TimelinePostingNotified, MailTemplate::GroupPostingNotified, MailTemplate::GroupEventArrangementsChanged, MailTemplate::GroupEventParticipation],
+            $linking,
+        );
+
+        foreach (MailTemplate::cases() as $template) {
+            foreach (['ja', 'en'] as $locale) {
+                $this->assertSame(
+                    $template->linksNotificationSettings(),
+                    str_contains($template->defaultBody($locale), '{{ notification_settings_url }}'),
+                    "{$template->value}/{$locale}",
+                );
+            }
+        }
     }
 
     public function test_signature_is_the_only_non_sendable_template(): void

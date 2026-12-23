@@ -464,12 +464,40 @@ test('a site with nothing published yet offers the way to fill it', () => {
     arrive({ issue: null });
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('What happened');
-    expect(screen.getByText('Next update at 06:00')).toBeTruthy();
+    expect(screen.queryByText('Next update at 06:00')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Recent posts' })).toBeNull();
     expect(screen.getByText('Welcome, Viewer.')).toBeTruthy();
-    expect(screen.getByText('The first post will appear here the next morning.')).toBeTruthy();
+    expect(screen.getByText('The first post will appear here as soon as it is written.')).toBeTruthy();
     // Nothing has been put together, so there is no stretch to state and nothing to page through.
     expect(screen.queryByText(/^Posts from /)).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Day navigation' })).toBeNull();
+});
+
+test('before the first issue the newest posts are rows above the welcome, none of them a lead', () => {
+    const { container } = arrive({
+        issue: null,
+        recent: {
+            stories: [
+                story(),
+                story({ kind: 'timeline', id: 12, href: '/timeline/12', headline: 'Good morning', dek: '' }),
+            ],
+        },
+    });
+
+    const list = screen.getByRole('heading', { name: 'Recent posts' });
+    expect(linksIn(container).slice(0, 2)).toEqual(['Morning walk -> /diary/11', 'Good morning -> /timeline/12']);
+    expect(screen.queryByRole('heading', { name: 'Morning walk' })).toBeNull();
+    expect(list.compareDocumentPosition(screen.getByText('Welcome, Viewer.')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('From the next morning, what happened is gathered here once a day.')).toBeTruthy();
+    expect(screen.queryByText('The first post will appear here as soon as it is written.')).toBeNull();
+});
+
+test('a site where members have only talked shows the room before the first issue', () => {
+    arrive({ issue: null, recent: { talkBursts: [burst(5)] } });
+
+    expect(screen.queryByRole('heading', { name: 'Recent posts' })).toBeNull();
+    expect(screen.getByText('Room 5')).toBeTruthy();
+    expect(screen.queryByText('The first post will appear here as soon as it is written.')).toBeNull();
 });
 
 test('the site notice opens the page with an issue and without one', () => {

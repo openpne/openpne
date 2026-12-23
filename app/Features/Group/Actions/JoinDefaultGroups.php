@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * A plain Member row in every default group, whatever its join policy and with no join notification,
  * as OpenPNE 3 opAuthRegisterForm::save() joined the is_default communities.
- * Only for a member created in the caller's transaction: it neither checks nor clears a join request.
+ * Only for a member or a group created in the caller's transaction: it neither checks nor clears a join request.
  */
 class JoinDefaultGroups
 {

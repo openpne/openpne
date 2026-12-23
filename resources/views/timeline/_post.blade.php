@@ -10,6 +10,7 @@
      tail of the thread, an inline form, and — past the tail — a link to fetch the rest. --}}
 @php($thread ??= false)
 @php($canDelete = \App\Features\Timeline\TimelineAccess::offersDelete(auth()->user(), $post))
+@php($canEdit = \App\Features\Timeline\TimelineAccess::offersEdit(auth()->user(), $post))
 <div class="timeline-post" data-timeline-id="{{ $post->getKey() }}">
     <a name="timeline-{{ $post->getKey() }}"></a>
     @if ($canDelete)
@@ -20,14 +21,14 @@
     </div>
     <div class="timeline-post-content">
         <div class="timeline-member-name">
-            <a class="screen-name" href="{{ route('member.profile.show', $post->member) }}">{{ $post->member->name }}</a>
+            <a class="screen-name" href="{{ route('member.profile.show', $post->member) }}">{{ $post->member->name }}</a><x-classic.ai-mark :is-ai="$post->member->isAiAccount()" />
         </div>
         <div class="timeline-post-body" id="timeline-post-body-{{ $post->getKey() }}"><x-timeline-body :post="$post" /></div>
         <x-link-card :record="$post" />
         @foreach (\App\Files\PostAttachments::partition($post->images)['images'] as $image)
             @if ($image->file)
                 {{-- OpenPNE 3's lightbox link around the thumbnail; the href is the full-size file. --}}
-                <a href="{{ $image->file->url() }}" rel="lightbox"><div><img class="timeline-post-image" src="{{ $image->file->thumbnailUrl(120, 120, square: true) }}" alt=""></div></a>
+                <a href="{{ $image->file->url() }}" rel="lightbox"><div><img class="timeline-post-image" src="{{ $image->file->thumbnailUrl(600, 600) }}" alt=""></div></a>
             @endif
         @endforeach
         @include('group-topic._files', ['images' => $post->images])
@@ -44,10 +45,13 @@
             @if ($canPost)
                 <a class="timeline-comment-link" href="{{ route('timeline.show', $post) }}#timeline-reply-form">{{ __('Post comment') }}</a>
             @endif
+            @if ($canEdit)
+                @if ($canPost) | @endif<a href="{{ route('timeline.edit', $post) }}">{{ __('Edit') }}</a>
+            @endif
             @if ($canDelete)
                 @if ($canPost) | @endif<a class="timeline-post-delete-confirm-link" href="{{ route('timeline.delete.show', $post) }}" data-dialog="timeline-post-delete-confirm-{{ $post->getKey() }}">{{ __('Delete') }}</a>
             @endif
-            @if ($canPost || $canDelete) | @endif<a href="{{ route('timeline.show', $post) }}"><x-timeline-timestamp :date="$post->created_at" /></a>
+            @if ($canPost || $canDelete) | @endif<a href="{{ route('timeline.show', $post) }}"><x-timeline-timestamp :date="$post->created_at" /></a>@if ($post->edited_at) ({{ __('Edited') }})@endif
             <x-classic.reactions :item="$post" :chips="$timelineReactions[$post->getKey()] ?? []" :friends="$timelineFriendReactors[$post->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="timeline.reactions" :params="$post" :can-react="true" :can-list="true" />
 
             @if (! $thread && $post->replies_count > \App\Features\Timeline\Queries\RecentReplies::LIMIT)

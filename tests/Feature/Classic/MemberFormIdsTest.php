@@ -73,7 +73,7 @@ class MemberFormIdsTest extends TestCase
             '<label for="profile_hobby_value_'.$a->getKey().'">',
             'id="profile_hobby_value_'.$b->getKey().'" class="input_checkbox"',
             '<div class="publicFlag">',
-            '<select id="profile_hobby_public_flag" name="visibility['.$profile->getKey().']" class="input_checkbox">',
+            '<select id="profile_hobby_public_flag" name="visibility['.$profile->getKey().']" class="input_checkbox" aria-label="Hobby Visibility">',
             '<div class="help">Pick any.</div>',
         ], false);
         $response->assertDontSee('<p class="help">', false);
@@ -94,9 +94,9 @@ class MemberFormIdsTest extends TestCase
         $response->assertSeeInOrder([
             '<ul class="radio_list">',
             '<input type="radio" name="profile['.$radio->getKey().']" value="'.$option->getKey().'" id="profile_blood_value_'.$option->getKey().'" class="input_radio"',
-            '<select id="profile_blood_public_flag" name="visibility['.$radio->getKey().']" class="input_radio">',
+            '<select id="profile_blood_public_flag" name="visibility['.$radio->getKey().']" class="input_radio" aria-label="Blood Visibility">',
             '<input type="text" class="input_text" id="profile_book_value"',
-            '<select id="profile_book_public_flag" name="visibility['.$text->getKey().']" class="input_text">',
+            '<select id="profile_book_public_flag" name="visibility['.$text->getKey().']" class="input_text" aria-label="Book Visibility">',
         ], false);
     }
 
@@ -109,7 +109,7 @@ class MemberFormIdsTest extends TestCase
         $response = $this->actingAs(Member::factory()->create())->get(route('member.profile.edit'));
 
         $response->assertOk();
-        $response->assertSee('<select id="profile_blood_type_public_flag" name="visibility['.$select->getKey().']">', false);
+        $response->assertSee('<select id="profile_blood_type_public_flag" name="visibility['.$select->getKey().']" aria-label="Blood type Visibility">', false);
     }
 
     public function test_the_member_search_form_keeps_the_member_ids(): void
@@ -129,6 +129,28 @@ class MemberFormIdsTest extends TestCase
             '<select id="member_profile_op_preset_sex" name="profile['.$sex->getKey().']">',
             '<label for="member_profile_op_preset_self_introduction">',
             '<input type="text" class="input_text" id="member_profile_op_preset_self_introduction" name="profile['.$intro->getKey().']"',
+        ], false);
+    }
+
+    public function test_each_end_of_a_range_in_the_member_search_is_named(): void
+    {
+        $birthday = Profile::factory()->preset('birthday')->create(['form_type' => 'date']);
+        $birthday->setTranslation('en', 'Birthday');
+        $since = Profile::factory()->create(['name' => 'since', 'form_type' => 'date', 'sort_order' => 99]);
+        $since->setTranslation('en', 'Since');
+
+        $response = $this->actingAs(Member::factory()->create())->get(route('member.search'));
+
+        $response->assertOk();
+        $response->assertSeeInOrder([
+            'name="monthday['.$birthday->getKey().'][from_month]" aria-label="Birthday Start Month"',
+            'name="monthday['.$birthday->getKey().'][from_day]" aria-label="Birthday Start Day"',
+            'name="monthday['.$birthday->getKey().'][to_month]" aria-label="Birthday End Month"',
+            'name="monthday['.$birthday->getKey().'][to_day]" aria-label="Birthday End Day"',
+            'name="date['.$since->getKey().'][from]" aria-label="Since Start"',
+            'name="date['.$since->getKey().'][to]" aria-label="Since End"',
+            'name="age[min]" aria-label="Age Start"',
+            'name="age[max]" aria-label="Age End"',
         ], false);
     }
 }

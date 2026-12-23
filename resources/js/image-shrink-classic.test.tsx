@@ -5,7 +5,7 @@ const policy = (shrink: object | null) => ({
     shrink,
     attachmentMaxBytes: 10 * 1024 * 1024,
 });
-const on = { maxEdge: 1000, passthroughBytes: 1024, maxBytes: 5 * 1024 * 1024, quality: 0.5, keepsFrames: false };
+const on = { maxEdge: 1000, elongated: { shortEdge: 500, longEdge: 1000 }, passthroughBytes: 1024, maxBytes: 5 * 1024 * 1024, quality: 0.5, keepsFrames: false };
 
 afterEach(() => {
     document.body.innerHTML = '';
@@ -23,7 +23,7 @@ function shrinkable() {
     const toBlob = vi.fn((resolve: (blob: Blob | null) => void, type: string) => {
         releases.push(() => resolve(new Blob([new Uint8Array(8)], { type })));
     });
-    const canvas = { width: 0, height: 0, getContext: () => ({ drawImage: () => {} }), toBlob };
+    const canvas = { width: 0, height: 0, getContext: () => ({ drawImage: () => {}, fillRect: () => {} }), toBlob };
     const original = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation((tag: string) => (tag === 'canvas' ? (canvas as unknown as HTMLElement) : original(tag)));
 
@@ -187,4 +187,20 @@ test('a submit while two inputs shrink waits for both and sends both shrunk', as
     expect(submits).toEqual([button]);
     expect(form.style.cursor).toBe('');
     expect([first.files?.[0]?.name, second.files?.[0]?.name]).toEqual(['one.jpg', 'two.jpg']);
+});
+
+test('a picture that comes back without its bytes is taken out of its input, once the page is shown again', async () => {
+    const { first, second } = await page(on);
+    choose(first, new File([], 'scan.png', { type: 'image/png' }));
+    choose(second, new File(['abc'], 'kept.png', { type: 'image/png' }));
+    const changes = vi.fn();
+    first.addEventListener('change', changes);
+
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+    expect(first.files).toHaveLength(1);
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }));
+
+    expect(first.files).toHaveLength(0);
+    expect(changes).toHaveBeenCalledTimes(1);
+    expect(second.files?.[0]?.name).toBe('kept.png');
 });

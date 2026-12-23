@@ -2,7 +2,6 @@
 
 namespace App\Features\Group;
 
-use App\Compat\RouteParityRegistry;
 use App\Features\Group\Actions\AcceptAdminTransfer;
 use App\Features\Group\Actions\AppointSubAdmin;
 use App\Features\Group\Actions\CancelAdminTransfer;
@@ -145,9 +144,9 @@ class GroupMemberManageController extends Controller
             fn (Group $c, Member $t) => ($role = $this->targetRole($c, $t)) !== null
                 && $role !== GroupRole::Admin
                 && (int) $c->pending_admin_member_id !== (int) $t->getKey(),
-            title: __("Take over this %community%'s administrator to this member"),
+            title: __('Admin transfer request'),
             messageKey: "Ask :name to take over this %community%'s administration?",
-            submitLabel: __("Take over this %community%'s administrator to this member"),
+            submitLabel: __('Send'),
             actionRoute: 'group.members.transfer',
             boxKind: 'form',
             boxId: 'communityAdminRequest',
@@ -288,14 +287,7 @@ class GroupMemberManageController extends Controller
     {
         $this->markLocalNavGroup($data['group']);
 
-        return view($view, $data)->with('pageId', RouteParityRegistry::bodyId($this->routeName()));
-    }
-
-    private function routeName(): string
-    {
-        $route = request()->route();
-
-        return $route !== null ? (string) $route->getName() : '';
+        return $this->classicPage($view, $data);
     }
 
     private function messageFor(GroupActionFailure $reason, int $retryAfter = 0): string
