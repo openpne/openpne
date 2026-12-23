@@ -7,6 +7,7 @@ namespace App\Filament\Widgets;
 use App\Features\AdminOperations\Actions\RecordAdminOperation;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Auth\Actions\StopInviteLink;
+use App\Filament\Pages\InviteMembers;
 use App\Filament\Support\PanelActor;
 use App\Models\InviteLink;
 use Filament\Actions\Action;
@@ -16,17 +17,14 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
 
-/** On the invite page, and only while a member's invite link works. */
+/** Whether the invite page shows it is InviteMembers::getFooterWidgets(): a canView() turning false would answer the action that stopped the last link with a 403. */
 class InviteLinksWidget extends TableWidget
 {
     protected static bool $isDiscovered = false;
 
     protected int|string|array $columnSpan = 'full';
 
-    public static function canView(): bool
-    {
-        return InviteLink::open()->exists();
-    }
+    public const STOPPED = 'invite-link-stopped';
 
     public function table(Table $table): Table
     {
@@ -66,6 +64,7 @@ class InviteLinksWidget extends TableWidget
         }
 
         app(RecordAdminOperation::class)(AdminOperationType::InviteLinkStopped, $actor, (int) $link->member_id);
+        $this->dispatch(self::STOPPED)->to(InviteMembers::class);
         Notification::make()->success()->title(__('The invite link was stopped.'))->send();
     }
 }

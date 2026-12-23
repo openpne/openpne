@@ -47,6 +47,9 @@ class CompleteRegistration
         $passwordHash = $this->create->hashPassword($input);
 
         $member = $this->capacity->reserveMember(fn (): Member => DB::transaction(function () use ($pending, $input, $passwordHash): Member {
+            // Ahead of the token, the order StopInviteLink locks them in.
+            $inviteLink = $this->lockInviteLink($pending);
+
             // Re-read under the lock admin:invite and every other link writer take, so the link and the invite are judged as they stand at the insert (docs/internals/administrators.md, "Inviting an administrator").
             $link = RegistrationToken::whereKey($pending->getKey())->where('token', $pending->token)->lockForUpdate()->first();
             if ($link === null || ! $link->isLive()) {
@@ -59,7 +62,8 @@ class CompleteRegistration
                 throw new RegistrationLinkUnusable(refused: true);
             }
 
-            $this->takeInviteLinkUse($link);
+            // Counted here, not when the mail is asked for, so an address that never completes uses nothing up.
+            $inviteLink?->increment('uses');
 
             $member = $this->create->create(['email' => $link->email] + $input, $passwordHash);
             if ($inviteLive) {
@@ -88,11 +92,10 @@ class CompleteRegistration
         return $member;
     }
 
-    /** Counted here, not when the mail is asked for, so an address that never completes uses nothing up. */
-    private function takeInviteLinkUse(RegistrationToken $pending): void
+    private function lockInviteLink(RegistrationToken $pending): ?InviteLink
     {
         if ($pending->source !== RegistrationTokenSource::InviteLink) {
-            return;
+            return null;
         }
 
         $link = InviteLink::whereKey($pending->invite_link_id)->admitting()->lockForUpdate()->first();
@@ -100,7 +103,7 @@ class CompleteRegistration
             throw new RegistrationLinkUnusable(refused: false);
         }
 
-        $link->increment('uses');
+        return $link;
     }
 
     /**

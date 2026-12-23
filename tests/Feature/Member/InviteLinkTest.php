@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Member;
 
 use App\Features\Auth\Actions\CompleteRegistration;
+use App\Features\Auth\Actions\IssueRegistrationToken;
 use App\Features\Auth\RegistrationLinkUnusable;
 use App\Features\Auth\RegistrationTokenSource;
 use App\Features\Member\Actions\RejectMemberLogin;
@@ -174,6 +175,24 @@ class InviteLinkTest extends TestCase
         $this->complete($raw)->assertRedirect(route('login'));
         $this->assertDatabaseMissing('members', ['email' => 'pending@example.com']);
         $this->assertDatabaseCount('registration_tokens', 0);
+    }
+
+    public function test_asking_through_a_link_keeps_a_personal_invitation_to_the_address(): void
+    {
+        $bob = Member::factory()->create();
+        $this->actingAs($bob)->post('/invite', ['email' => 'friend@example.com']);
+        app(IssueRegistrationToken::class)->unmailedLink('boss@example.com', RegistrationTokenSource::AdminRoleInvite);
+        $link = $this->makeLink(maxUses: 1);
+
+        $this->submitAddress($link, 'boss@example.com')->assertRedirect(route('invite_link.sent'));
+        $this->submitAddress($link, 'friend@example.com')->assertRedirect(route('invite_link.sent'));
+        $friend = $this->lastRawToken();
+        $this->actingAs($this->maker)->post("/invite/links/{$link->id}/delete");
+
+        $this->assertDatabaseHas('registration_tokens', ['email' => 'boss@example.com', 'source' => 'admin_role_invite', 'invite_link_id' => null]);
+        $this->complete($friend)->assertRedirect('/');
+        $this->assertDatabaseHas('members', ['email' => 'friend@example.com', 'inviter_id' => $bob->id]);
+        $this->assertDatabaseCount('friendships', 2);
     }
 
     public function test_another_member_cannot_stop_a_link(): void

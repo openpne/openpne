@@ -17,7 +17,10 @@ class StopInviteLink
     public function __invoke(InviteLink $link, Member $actor): bool
     {
         $stopped = DB::transaction(function () use ($link): bool {
-            // Ahead of the link, the order CompleteRegistration locks them in.
+            // First the link, so no registration through it is under way while its tokens go.
+            if (InviteLink::whereKey($link->getKey())->lockForUpdate()->first() === null) {
+                return false;
+            }
             RegistrationToken::where('invite_link_id', $link->getKey())->delete();
 
             return InviteLink::whereKey($link->getKey())->delete() > 0;

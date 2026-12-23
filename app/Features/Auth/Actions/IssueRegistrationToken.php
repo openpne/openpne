@@ -5,6 +5,7 @@ namespace App\Features\Auth\Actions;
 use App\Features\Auth\AddressRegisteredMeanwhile;
 use App\Features\Auth\MemberCapacity;
 use App\Features\Auth\MemberCapacityReached;
+use App\Features\Auth\RegistrationLinkUnusable;
 use App\Features\Auth\RegistrationTokenSource;
 use App\Mail\Template\MailUrlMapper;
 use App\Models\InviteLink;
@@ -85,6 +86,18 @@ class IssueRegistrationToken
         // inherits a prior invite's provenance.
         $raw = Str::random(40);
         $write = static function () use ($email, $raw, $source, $inviter, $alongside, $link): void {
+            if ($link !== null) {
+                // The link ahead of the token, the order CompleteRegistration and StopInviteLink lock them in.
+                if (InviteLink::whereKey($link->getKey())->sharedLock()->first() === null) {
+                    throw new RegistrationLinkUnusable(refused: false);
+                }
+
+                // Whoever holds the link can enter any address, so a personal invitation to it is mailed again rather than replaced by one that ends with the link.
+                if (RegistrationToken::where('email', $email)->live()->whereIn('source', RegistrationTokenSource::PERSONAL)->update(['token' => hash('sha256', $raw)]) > 0) {
+                    return;
+                }
+            }
+
             $createdAt = now();
             RegistrationToken::upsert(
                 [[

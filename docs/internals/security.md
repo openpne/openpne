@@ -471,6 +471,9 @@ link still goes by mail to the address given.
   found it.
 - **The token is stored as it is**, so that the member can copy the link again. What it gives away is
   the address form, and only while `registration_mode` lets members invite.
+- **A personal invitation is kept.** Whoever holds a link can enter any address on it. If a member, an
+  administrator or an operator has a live invitation out to that address, it is mailed again with a new
+  token and stays theirs, so it ends neither with the link nor with its limit.
 - **When it stops.** Stopping one deletes the row, and the registrations begun through it go along. A
   link whose maker is banned or withdrawing admits nobody, mailed registrations included. Expiry only
   closes the form: a registration link mailed before it keeps its own lifetime, so the row is pruned

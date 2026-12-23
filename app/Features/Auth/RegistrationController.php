@@ -105,13 +105,8 @@ class RegistrationController extends Controller
             if ($trap->passes($request) && $issue($request->validated()['email'], RegistrationTokenSource::InviteLink, $link->member, link: $link) === IssueResult::CapacityFull) {
                 return $form;
             }
-        } catch (QueryException $e) {
-            // Stopped since it was read above, so the row to point at is gone.
-            if ($this->openInviteLink($token) === null) {
-                return $this->expired();
-            }
-
-            throw $e;
+        } catch (RegistrationLinkUnusable) {
+            return $this->expired(); // stopped since it was read above
         }
 
         return redirect()->route('invite_link.sent');

@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -32,6 +33,9 @@ return new class extends Migration
 
     public function down(): void
     {
+        // The release before does not know their source and could not read the rows.
+        DB::table('registration_tokens')->where('source', 'invite_link')->delete();
+
         Schema::table('members', function (Blueprint $table) {
             $table->dropColumn('inviter_id');
         });

@@ -15,6 +15,9 @@ enum RegistrationTokenSource: string
     case AdminInvite = 'admin_invite';   // An administrator invited the address, or an operator did with openpne:member:invite.
     case AdminRoleInvite = 'admin_role_invite'; // An operator invited the address to be an administrator, with openpne:admin:invite.
 
+    /** Sent to an address someone chose to invite. */
+    public const PERSONAL = [self::MemberInvite, self::AdminInvite, self::AdminRoleInvite];
+
     public function label(): string
     {
         return match ($this) {
