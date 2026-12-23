@@ -738,7 +738,7 @@ class KnownBrowserTest extends TestCase
         $this->resetPassword($another);
         $this->member->forceFill(['email' => 'later@example.com'])->save();
 
-        Artisan::call('queue:work', ['--stop-when-empty' => true, '--memory' => 4096]);
+        Artisan::call('queue:work', ['--stop-when-empty' => true, '--memory' => 4096, '--sleep' => 0]);
 
         $this->assertSame([$held, $held, $held], array_map(fn (Email $mail): string => $mail->getTo()[0]->getAddress(), $this->mails()));
     }
@@ -769,7 +769,7 @@ class KnownBrowserTest extends TestCase
     {
         Exceptions::fake();
         $jar = [];
-        $work = fn () => Artisan::call('queue:work', ['--stop-when-empty' => true, '--memory' => 4096]);
+        $work = fn () => Artisan::call('queue:work', ['--stop-when-empty' => true, '--memory' => 4096, '--sleep' => 0]);
         $this->realMail('smtp', $queue);
         $this->resetPassword($jar);
         if ($signedInBefore) {
@@ -802,7 +802,7 @@ class KnownBrowserTest extends TestCase
         $this->assertSame(2, KnownBrowser::count());
 
         config(['queue.default' => 'database', 'mail.default' => 'smtp']);
-        Artisan::call('queue:work', ['--stop-when-empty' => true, '--memory' => 4096]);
+        Artisan::call('queue:work', ['--stop-when-empty' => true, '--memory' => 4096, '--sleep' => 0]);
 
         $this->assertSame(hash('sha256', $phone[self::COOKIE]), KnownBrowser::sole()->token_hash);
     }
@@ -842,7 +842,7 @@ class KnownBrowserTest extends TestCase
             $this->signIn($jar);
         }
         DB::transaction(fn () => SessionRevocation::revokeMember(Member::whereKey($this->member->getKey())->lockForUpdate()->sole()));
-        Artisan::call('queue:work', ['--stop-when-empty' => true, '--memory' => 4096]);
+        Artisan::call('queue:work', ['--stop-when-empty' => true, '--memory' => 4096, '--sleep' => 0]);
 
         $this->realMail('array', 'sync');
         for ($i = 0; $i < 3; $i++) {
