@@ -11,6 +11,7 @@ import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/ui/tooltip';
 import { SendFailed } from '@/lib/chat/use-chat-stream';
+import { useFootKept } from '@/lib/chat/use-foot-kept';
 import { useComposerHeight } from '@/lib/chat/use-composer-height';
 import { useT } from '@/lib/i18n';
 import { focusAfterSend } from '@/lib/keep-focus';
@@ -57,6 +58,7 @@ export function TalkComposer({
     const t = useT();
     const upload = useImageUpload();
     const form = useComposerEngaged();
+    useFootKept(form);
     const [body, setBody] = useState('');
     const [mentions, setMentions] = useState<DraftMention[]>([]);
     const [images, setImages] = useState<File[]>([]);

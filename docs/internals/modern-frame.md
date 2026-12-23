@@ -55,6 +55,10 @@ A conversation holds its chrome still. The composer pins the screen's foot, so a
 scroll frees no space, and the header is what names the room, which matters most mid-scroll. The tabs
 stand while the room is *read*; only focusing the composer takes them away, over the same 200ms the
 composer takes to descend, and the bar stays mounted through that so it slides rather than blinks.
+Both change the composer's height, and the list ends behind it, so a reader at the foot is brought back
+to it (`useFootKept`): without that, the message just sent would lie under the composer. It waits until
+the bar and the pointer are at rest, because the press that leaves the field also brings the tabs back,
+and a list moving under that press would take its click.
 
 ## The menu drawer
 
