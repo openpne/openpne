@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Features\AiAccount\Actions\IssueMcpToken;
 use App\Features\AiAccount\Actions\RevokeMcpTokens;
 use App\Features\AiAccount\Exceptions\AiAccountActionException;
@@ -57,6 +59,7 @@ class McpTokenCommand extends Command
             'abilities' => implode(' ', $token->accessToken->abilities),
             'via' => 'cli',
         ]);
+        app(RecordAdminOperation::class)(AdminOperationType::TokenIssued, null, (int) $member->getKey());
 
         // The only moment the credential is legible: the row keeps a SHA-256 of it and no log carries it.
         $this->info("Token issued for member [{$this->label($member)}]. Copy it now — it is not shown again.");
@@ -82,6 +85,7 @@ class McpTokenCommand extends Command
             'count' => $deleted,
             'via' => 'cli',
         ]);
+        app(RecordAdminOperation::class)(AdminOperationType::TokenRevoked, null, (int) $member->getKey());
 
         $this->info("Revoked {$deleted} MCP token(s) for member [{$this->label($member)}].");
 

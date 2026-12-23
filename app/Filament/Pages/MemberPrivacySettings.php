@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Features\AdminOperations\SettingsSnapshot;
 use App\Features\Profile\ProfileVisibilityPolicy;
+use App\Filament\Support\PanelActor;
 use App\Services\SnsSettingService;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
@@ -98,6 +100,7 @@ class MemberPrivacySettings extends Page
     public function save(): void
     {
         $data = $this->form->getState();
+        $before = SettingsSnapshot::ofSettings(SnsSettingKey::inGroup(SettingGroup::Privacy));
 
         DB::transaction(function () use ($data): void {
             foreach (SnsSettingKey::inGroup(SettingGroup::Privacy) as $key) {
@@ -106,6 +109,8 @@ class MemberPrivacySettings extends Page
         });
 
         app(SnsSettingService::class)->clearCache();
+
+        $before->record(self::class, PanelActor::current());
 
         Notification::make()
             ->success()

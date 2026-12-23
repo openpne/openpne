@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Features\AdminOperations\SettingsSnapshot;
+use App\Filament\Support\PanelActor;
 use App\Http\Middleware\SetLocale;
 use App\Services\TermService;
 use BackedEnum;
@@ -93,9 +95,18 @@ class TermSettings extends Page
             ]);
     }
 
+    /** @return array<string, string> */
+    private function storedValues(): array
+    {
+        return DB::table('term_overrides')->get(['name', 'locale', 'value'])
+            ->mapWithKeys(fn (object $row): array => [$row->name.':'.$row->locale => (string) $row->value])
+            ->all();
+    }
+
     public function save(): void
     {
         $data = $this->form->getState();
+        $before = SettingsSnapshot::of(fn (): array => $this->storedValues());
 
         DB::transaction(function () use ($data): void {
             foreach (SetLocale::SUPPORTED_LOCALES as $locale) {
@@ -125,6 +136,8 @@ class TermSettings extends Page
         });
 
         app(TermService::class)->clearCache();
+
+        $before->record(self::class, PanelActor::current());
 
         Notification::make()
             ->success()

@@ -2,6 +2,8 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Member\AdministratorLock;
 use App\Models\Member;
 use App\Support\SecurityLog;
@@ -47,6 +49,7 @@ class RevokeAdministrator
 
         if ($result === AdministratorRoleResult::Revoked) {
             SecurityLog::event('admin.revoked', ['member_id' => (int) $member->getKey(), 'actor' => $actor === null ? 'cli' : (int) $actor->getKey()]);
+            app(RecordAdminOperation::class)(AdminOperationType::AdministratorRevoked, $actor, (int) $member->getKey());
         }
 
         return $result;

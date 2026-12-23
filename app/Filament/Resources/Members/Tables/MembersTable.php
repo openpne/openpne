@@ -17,13 +17,13 @@ use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Support\CollatedSearch;
 use App\Filament\Support\FreshAdminEntry;
 use App\Filament\Support\IdSearch;
+use App\Filament\Support\PanelActor;
 use App\Models\Member;
 use App\Support\Database\SearchCollation;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
-use Filament\Facades\Filament;
 use Filament\Forms\Components\Hidden;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
@@ -121,7 +121,7 @@ class MembersTable
                     ->failureNotificationTitle(__('An administrator cannot be withdrawn'))
                     ->using(function (Member $record): bool {
                         try {
-                            app(WithdrawMember::class)($record, self::actor());
+                            app(WithdrawMember::class)($record, PanelActor::current());
                         } catch (AdministratorRoleHeld) {
                             return false; // granted since the row was drawn
                         }
@@ -186,7 +186,7 @@ class MembersTable
             ->visible(fn (Member $record): bool => ! $record->isAdministrator() && ! $record->isAiAccount() && ! $record->is_login_rejected)
             ->mountUsing(fn (Action $action, Component $livewire) => FreshAdminEntry::require($action, $livewire))
             ->before(fn (Action $action, Component $livewire) => FreshAdminEntry::require($action, $livewire))
-            ->action(fn (Member $record) => self::notifyRole(app(GrantAdministrator::class)($record, self::actor())));
+            ->action(fn (Member $record) => self::notifyRole(app(GrantAdministrator::class)($record, PanelActor::current())));
     }
 
     private static function revokeAdministratorAction(): Action
@@ -197,8 +197,8 @@ class MembersTable
             ->color('danger')
             ->requiresConfirmation()
             ->modalDescription(fn (Member $record): string => __(':name will no longer be able to open this admin panel. Their member account stays as it is.', ['name' => (string) $record->name]))
-            ->visible(fn (Member $record): bool => $record->isAdministrator() && (int) $record->getKey() !== (int) self::actor()->getKey())
-            ->action(fn (Member $record) => self::notifyRole(app(RevokeAdministrator::class)($record, self::actor())));
+            ->visible(fn (Member $record): bool => $record->isAdministrator() && (int) $record->getKey() !== (int) PanelActor::current()->getKey())
+            ->action(fn (Member $record) => self::notifyRole(app(RevokeAdministrator::class)($record, PanelActor::current())));
     }
 
     private static function notifyRole(AdministratorRoleResult $result): void
@@ -220,13 +220,6 @@ class MembersTable
     }
 
     /** The administrator signed in to the panel, whom the panel's gate has already let in. */
-    private static function actor(): Member
-    {
-        $actor = Filament::auth()->user();
-        assert($actor instanceof Member);
-
-        return $actor;
-    }
 
     /** Freeze a member's login (is_login_rejected). Never offered for the primary member. */
     private static function banAction(): Action
@@ -246,7 +239,7 @@ class MembersTable
             })
             ->action(function (Member $record): void {
                 try {
-                    app(RejectMemberLogin::class)($record, self::actor());
+                    app(RejectMemberLogin::class)($record, PanelActor::current());
                 } catch (AdministratorRoleHeld) {
                     Notification::make()
                         ->title(__('An administrator cannot have login rejected'))
@@ -271,7 +264,7 @@ class MembersTable
             ->requiresConfirmation()
             ->visible(fn (Member $record): bool => (bool) $record->is_login_rejected)
             ->action(function (Member $record): void {
-                app(AllowMemberLogin::class)($record, self::actor());
+                app(AllowMemberLogin::class)($record, PanelActor::current());
                 Notification::make()
                     ->title(__('The member can log in again'))
                     ->success()
@@ -289,11 +282,11 @@ class MembersTable
             ->modalHeading(__('Remove two-factor authentication'))
             ->modalDescription(fn (Member $record): HtmlString => self::disableMfaDescription($record))
             ->modalSubmitActionLabel(__('Remove two-factor authentication'))
-            ->visible(fn (Member $record): bool => ListedSecondFactor::held($record) && (int) $record->getKey() !== (int) self::actor()->getKey())
+            ->visible(fn (Member $record): bool => ListedSecondFactor::held($record) && (int) $record->getKey() !== (int) PanelActor::current()->getKey())
             ->mountUsing(fn (Action $action, Component $livewire) => FreshAdminEntry::require($action, $livewire))
             ->before(fn (Action $action, Component $livewire) => FreshAdminEntry::require($action, $livewire))
             ->action(function (Member $record): void {
-                $result = app(DisableMemberMfaByAdministrator::class)($record, self::actor());
+                $result = app(DisableMemberMfaByAdministrator::class)($record, PanelActor::current());
 
                 $notification = Notification::make()->title(match ($result) {
                     AdministratorMfaResult::Disabled => __("The member's two-factor authentication was removed"),

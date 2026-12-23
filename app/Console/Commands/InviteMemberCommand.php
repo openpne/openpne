@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Auth\Actions\IssueRegistrationToken;
 use App\Features\Auth\Actions\IssueResult;
 use App\Features\Auth\RegistrationMode;
@@ -51,6 +53,7 @@ class InviteMemberCommand extends Command
         }
 
         SecurityLog::event('registration.link_printed', ['email' => $email, 'via' => 'cli']);
+        app(RecordAdminOperation::class)(AdminOperationType::InvitationLinkPrinted, null);
 
         $lifetime = CarbonInterval::minutes((int) config('openpne.registration.token_ttl_minutes'))->cascade()->locale('en')->forHumans();
         $this->line($link);

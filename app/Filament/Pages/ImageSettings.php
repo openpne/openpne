@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Features\AdminOperations\SettingsSnapshot;
+use App\Filament\Support\PanelActor;
 use App\Files\ImageUploadPolicy;
 use App\Services\SnsSettingService;
 use App\Support\SettingGroup;
@@ -93,6 +95,7 @@ class ImageSettings extends Page
     public function save(): void
     {
         $data = $this->form->getState();
+        $before = SettingsSnapshot::ofSettings(SnsSettingKey::inGroup(SettingGroup::Images));
 
         DB::transaction(function () use ($data): void {
             foreach (SnsSettingKey::inGroup(SettingGroup::Images) as $key) {
@@ -101,6 +104,8 @@ class ImageSettings extends Page
         });
 
         app(SnsSettingService::class)->clearCache();
+
+        $before->record(self::class, PanelActor::current());
 
         Notification::make()
             ->success()

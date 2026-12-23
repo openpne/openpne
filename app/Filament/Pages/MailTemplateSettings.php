@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Features\AdminOperations\SettingsSnapshot;
+use App\Filament\Support\PanelActor;
 use App\Http\Middleware\SetLocale;
 use App\Mail\Template\MailTemplate;
 use App\Mail\Template\MailTemplateService;
@@ -254,7 +256,9 @@ class MailTemplateSettings extends Page implements HasTable
 
     private function persist(MailTemplate $template, array $data): void
     {
+        $before = SettingsSnapshot::of(fn (): array => [$template->value => json_encode($this->editFormData($template), JSON_THROW_ON_ERROR)]);
         DB::transaction(fn () => $this->saveTemplate($template, $data));
+        $before->record(self::class, PanelActor::current());
 
         app(MailTemplateService::class)->clearCache();
 

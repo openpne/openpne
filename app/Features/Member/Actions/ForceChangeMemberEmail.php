@@ -2,6 +2,8 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Models\Member;
 use App\Notifications\Member\EmailChangedByOperatorNotification;
 use App\Rules\NewEmailAddress;
@@ -68,6 +70,7 @@ class ForceChangeMemberEmail
             'new_email' => $newEmail,
             'via' => 'cli',
         ]);
+        app(RecordAdminOperation::class)(AdminOperationType::MemberEmailChanged, null, (int) $member->getKey());
 
         // A stored address that differed only in case or outer whitespace reaches the mailbox that is still theirs.
         if (! in_array(Str::lower(Str::trim($oldEmail)), ['', $newEmail], true)) {

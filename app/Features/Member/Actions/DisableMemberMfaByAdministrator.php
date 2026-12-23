@@ -2,6 +2,8 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Member\AdministratorLock;
 use App\Models\Member;
 use App\Notifications\Member\MfaDisabledNotification;
@@ -50,6 +52,7 @@ class DisableMemberMfaByAdministrator
             'via' => 'admin',
             'admin_member_id' => $actor->getKey(),
         ]);
+        app(RecordAdminOperation::class)(AdminOperationType::MemberMfaDisabled, $actor, (int) $member->getKey());
         $member->notify(new MfaDisabledNotification($member->locale ?? app()->getLocale()));
 
         return AdministratorMfaResult::Disabled;

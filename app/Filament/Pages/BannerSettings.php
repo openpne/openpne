@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Features\AdminOperations\SettingsSnapshot;
 use App\Filament\Concerns\HiddenWhenModernOnly;
 use App\Filament\Concerns\PhoneSurfaceSubheading;
 use App\Filament\Forms\Components\BannerImagePicker;
 use App\Filament\Resources\BannerImages\BannerImageResource;
+use App\Filament\Support\PanelActor;
 use App\Models\Banner;
 use App\Models\BannerImage;
 use App\Rules\MaxBytes;
@@ -119,9 +121,20 @@ class BannerSettings extends Page
             ]);
     }
 
+    /** @return array<string, string> */
+    private function storedValues(): array
+    {
+        return Banner::whereIn('name', self::PLACEMENTS)->with('images')->get()
+            ->mapWithKeys(fn (Banner $banner): array => [$banner->name => json_encode([
+                (bool) $banner->is_use_html, $banner->html, $banner->markdown, $banner->images->modelKeys(),
+            ], JSON_THROW_ON_ERROR)])
+            ->all();
+    }
+
     public function save(): void
     {
         $data = $this->form->getState();
+        $before = SettingsSnapshot::of(fn (): array => $this->storedValues());
 
         foreach (self::PLACEMENTS as $name) {
             $mode = $data[$name.'_mode'] ?? 'images';
@@ -148,6 +161,8 @@ class BannerSettings extends Page
                 $banner->images()->sync($selected);
             }
         }
+
+        $before->record(self::class, PanelActor::current());
 
         Notification::make()
             ->success()

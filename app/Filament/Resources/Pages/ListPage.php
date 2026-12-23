@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Pages;
 
+use App\Filament\Support\PanelOperationRecorder;
 use Filament\Resources\Pages\ListRecords;
 
 /**
@@ -16,5 +17,13 @@ abstract class ListPage extends ListRecords
     public function getBreadcrumbs(): array
     {
         return [];
+    }
+
+    public function reorderTable(array $order, int|string|null $draggedRecordKey = null): void
+    {
+        parent::reorderTable($order, $draggedRecordKey);
+        if ($this->getTable()->isReorderable()) {
+            app(PanelOperationRecorder::class)->reordered(static::getResource()::getModel());
+        }
     }
 }

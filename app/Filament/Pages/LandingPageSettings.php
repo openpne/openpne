@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Features\AdminOperations\SettingsSnapshot;
 use App\Filament\Concerns\HiddenWhenClassicOnly;
+use App\Filament\Support\PanelActor;
 use App\Filament\Support\ScreenLink;
 use App\Services\SnsSettingService;
 use App\Support\ModernGroupList;
@@ -116,6 +118,7 @@ class LandingPageSettings extends Page
     public function save(): void
     {
         $data = $this->form->getState();
+        $before = SettingsSnapshot::ofSettings(SnsSettingKey::inGroup(SettingGroup::LandingPage));
 
         DB::transaction(function () use ($data): void {
             foreach (SnsSettingKey::inGroup(SettingGroup::LandingPage) as $key) {
@@ -124,6 +127,8 @@ class LandingPageSettings extends Page
         });
 
         app(SnsSettingService::class)->clearCache();
+
+        $before->record(self::class, PanelActor::current());
 
         Notification::make()->success()->title(__('Saved'))->send();
 

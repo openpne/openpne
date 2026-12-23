@@ -2,6 +2,8 @@
 
 namespace App\Features\Member\Actions;
 
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Models\Member;
 use App\Support\SecurityLog;
 
@@ -18,5 +20,6 @@ class AllowMemberLogin
             'member_id' => $member->getKey(),
             'admin_member_id' => $actor->getKey(),
         ]);
+        app(RecordAdminOperation::class)(AdminOperationType::MemberUnbanned, $actor, (int) $member->getKey());
     }
 }

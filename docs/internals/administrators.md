@@ -178,6 +178,32 @@ session holds too. Every completion screen shows the address in a read-only fiel
 `autocomplete="username"`, so a password manager files the new password under it, and the route
 carries `no-store` ([security.md](security.md), "Response headers").
 
+## Operation history
+
+`admin_operations` holds one row per operation an administrator carries out: on a member, on what
+another member wrote, or on the site's settings. The panel lists it under System to every
+administrator, since there is one tier, and offers no way to change or remove a row; whoever can
+write to the database still can. A row goes after a year (`AdminOperation::KEPT_YEARS`), with the
+rest of the [scheduled cleanup](runtime.md#scheduled-tasks).
+
+- **What a row leaves out.** Never the title or text of what was deleted, which would outlive its
+  deletion there; never a setting's value, only which items changed; never an email address. Members
+  are named by id alone, with no foreign key, so a withdrawn member leaves no name behind and the row
+  outlives them. Group names and the names of items administrators set up are kept.
+- **What is not recorded.** Looking at something, except that a member list export is recorded; a
+  settings save that changes nothing; and what an administrator does as any member can, such as
+  deleting their own post.
+- **Where it is written.** Filament's create, edit and delete actions and pages are recorded in one place,
+  `PanelOperationRecorder`, from Filament's events, so a new resource needs only a case in
+  `AdminOperationSubject` for its name. A settings page takes a `SettingsSnapshot` before its save and
+  records the difference after it. Any other operation calls `RecordAdminOperation` where it is done:
+  the member actions, the panel's own actions, the timeline's delete on the member pages and the
+  `openpne:*` commands that act on a member or a setting, which have no administrator to name.
+- **After the operation, never instead of it.** The row is written once the operation is durable, and
+  a row that cannot be written is reported to the application log while the operation stands. The same
+  operation goes to the [security log](logging.md#security-events), as `admin.operation` unless it has
+  an event of its own there, so shipping that file off the host keeps a copy no one on the site can reach.
+
 ## Command line
 
 `openpne:admin:list --json` prints one line, a contract hosting automation reads:

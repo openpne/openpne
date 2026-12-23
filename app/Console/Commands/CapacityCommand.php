@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Features\AdminOperations\SettingsSnapshot;
 use App\Features\AiAccount\AiAccountSettings;
 use App\Features\Auth\MemberCapacity;
 use App\Services\SnsSettingService;
@@ -50,8 +51,10 @@ class CapacityCommand extends Command
             return self::FAILURE;
         }
 
+        $before = SettingsSnapshot::ofSettings([$key]);
         DB::table('sns_settings')->upsert([['key' => $key->value, 'value' => $key->encode($capacity)]], ['key'], ['value']);
         $settings->clearCache();
+        $before->record(null, null);
 
         $this->info(ucfirst($which).' capacity set to '.($capacity ?? 'unlimited').'.');
 

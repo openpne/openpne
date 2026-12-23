@@ -3,6 +3,8 @@
 namespace App\Features\Auth\Actions;
 
 use App\Actions\Fortify\CreateNewMember;
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Auth\Events\MemberRegistered;
 use App\Features\Auth\MemberCapacity;
 use App\Features\Auth\MemberCapacityReached;
@@ -74,6 +76,7 @@ class CompleteRegistration
 
         if ($member->isAdministrator()) {
             SecurityLog::event('admin.granted', ['member_id' => (int) $member->getKey(), 'actor' => 'cli', 'via' => 'invite']);
+            app(RecordAdminOperation::class)(AdminOperationType::AdministratorGranted, null, (int) $member->getKey());
         }
 
         return $member;

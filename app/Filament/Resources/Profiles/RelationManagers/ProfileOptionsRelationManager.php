@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Profiles\RelationManagers;
 
 use App\Features\Profile\Actions\DeleteProfileOption;
 use App\Filament\Resources\Profiles\Schemas\ProfileForm;
+use App\Filament\Support\PanelOperationRecorder;
 use App\Models\ProfileOption;
 use App\Services\PresetProfileService;
 use Filament\Actions\CreateAction;
@@ -97,6 +98,14 @@ class ProfileOptionsRelationManager extends RelationManager
             ->emptyStateDescription($this->emptyStateDescription($editable))
             ->reorderable('sort_order')
             ->defaultSort('sort_order');
+    }
+
+    public function reorderTable(array $order, int|string|null $draggedRecordKey = null): void
+    {
+        parent::reorderTable($order, $draggedRecordKey);
+        if ($this->getTable()->isReorderable()) {
+            app(PanelOperationRecorder::class)->reordered(ProfileOption::class);
+        }
     }
 
     /** @param array<string, mixed> $data */

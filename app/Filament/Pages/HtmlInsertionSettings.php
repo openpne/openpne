@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Features\AdminOperations\SettingsSnapshot;
+use App\Filament\Support\PanelActor;
 use App\Filament\Support\ScreenLink;
 use App\Services\SnsSettingService;
 use App\Support\OperatorContent;
@@ -115,6 +117,7 @@ class HtmlInsertionSettings extends Page
     public function save(): void
     {
         $data = $this->form->getState();
+        $before = SettingsSnapshot::ofSettings(SnsSettingKey::inGroup(SettingGroup::ModernInsert));
 
         DB::table('sns_settings')->upsert(
             array_map(
@@ -126,6 +129,8 @@ class HtmlInsertionSettings extends Page
         );
 
         app(SnsSettingService::class)->clearCache();
+
+        $before->record(self::class, PanelActor::current());
 
         Notification::make()
             ->success()

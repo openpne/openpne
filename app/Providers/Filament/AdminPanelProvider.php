@@ -5,11 +5,15 @@ namespace App\Providers\Filament;
 use App\Filament\Auth\LogoutResponse;
 use App\Filament\Pages\BrandingSettings;
 use App\Filament\Support\InitialsAvatarProvider;
+use App\Filament\Support\PanelOperationRecorder;
 use App\Files\SiteIcon;
 use App\Http\Middleware\EnsureAdministrator;
 use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
+use Filament\Actions\Action;
+use Filament\Actions\Events\ActionCalled;
+use Filament\Actions\Events\ActionCalling;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse as LogoutResponseContract;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -19,6 +23,8 @@ use Filament\Navigation\NavigationItem;
 use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\Resources\Events\RecordCreated;
+use Filament\Resources\Events\RecordUpdated;
 use Filament\Schemas\Schema;
 use Filament\Support\Colors\Color;
 use Filament\Support\Icons\Heroicon;
@@ -27,8 +33,10 @@ use Filament\View\PanelsRenderHook;
 use Illuminate\Contracts\View\View;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Event;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
@@ -36,6 +44,9 @@ class AdminPanelProvider extends PanelProvider
     public function register(): void
     {
         parent::register();
+
+        // One per request: it holds what a delete is about to remove until the delete has run.
+        $this->app->scoped(PanelOperationRecorder::class);
 
         $this->app->bind(LogoutResponseContract::class, LogoutResponse::class);
     }
@@ -136,6 +147,12 @@ class AdminPanelProvider extends PanelProvider
      */
     public function boot(): void
     {
+        // Filament dispatches these by name, with the action itself or the event's fields as the payload.
+        Event::listen(ActionCalling::class, fn (Action $action) => app(PanelOperationRecorder::class)->calling($action));
+        Event::listen(ActionCalled::class, fn (Action $action) => app(PanelOperationRecorder::class)->called($action));
+        Event::listen(RecordCreated::class, fn (Model $record) => app(PanelOperationRecorder::class)->saved($record, created: true));
+        Event::listen(RecordUpdated::class, fn (Model $record) => app(PanelOperationRecorder::class)->saved($record, created: false));
+
         Table::configureUsing(function (Table $table): void {
             $table
                 ->defaultDateDisplayFormat('Y-m-d')

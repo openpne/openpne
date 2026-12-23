@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Auth\Actions\IssueRegistrationToken;
 use App\Features\Auth\Actions\IssueResult;
 use App\Features\Auth\RegistrationTokenSource;
@@ -80,6 +82,7 @@ class InviteAdministratorCommand extends Command
 
         $expires = $expiresAt->toIso8601ZuluString();
         SecurityLog::event('registration.link_printed', ['email' => $email, 'via' => 'cli', 'role' => 'admin', 'expires_at' => $expires]);
+        app(RecordAdminOperation::class)(AdminOperationType::InvitationLinkPrinted, null, details: ['administrator' => true]);
 
         $this->output->writeln($this->option('json')
             ? json_encode(['email' => $email, 'url' => $link, 'expires_at' => $expires], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)

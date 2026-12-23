@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Auth\AdminEntry;
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Auth\AdminEntryController;
 use App\Features\Member\Export\MemberCsv;
 use App\Filament\Resources\Members\MemberResource;
@@ -50,9 +52,11 @@ class MemberExportController extends Controller
         }
 
         $exportId = Str::random(16);
+        $count = (clone $members)->count();
         SecurityLog::event('member.export_started', [
-            'export_id' => $exportId, 'actor' => (int) $actor->getKey(), 'scope' => $scope, 'count' => (clone $members)->count(),
+            'export_id' => $exportId, 'actor' => (int) $actor->getKey(), 'scope' => $scope, 'count' => $count,
         ]);
+        app(RecordAdminOperation::class)(AdminOperationType::MembersExported, $actor, details: ['count' => $count]);
 
         $csv = app(MemberCsv::class, ['lang' => app()->getLocale() === 'ja' ? 'ja_JP' : 'en']);
 

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Features\AdminOperations\SettingsSnapshot;
 use App\Features\Branding\Actions\SaveBrandingSettings;
+use App\Filament\Support\PanelActor;
 use App\Filament\Support\ScreenLink;
 use App\Files\FormUpload;
 use App\Files\ImageProcessingException;
@@ -14,6 +16,7 @@ use App\Files\UploadLimit;
 use App\Services\SnsSettingService;
 use App\Support\BrandColor;
 use App\Support\FaviconFallback;
+use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceResolver;
 use BackedEnum;
@@ -193,6 +196,7 @@ class BrandingSettings extends Page
     public function save(): void
     {
         $data = $this->form->getState();
+        $before = SettingsSnapshot::ofSettings(SnsSettingKey::inGroup(SettingGroup::Branding));
         $brandColor = $data[SnsSettingKey::BrandColor->value] ?? '';
 
         try {
@@ -207,6 +211,8 @@ class BrandingSettings extends Page
 
             return;
         }
+
+        $before->record(self::class, PanelActor::current());
 
         Notification::make()
             ->success()

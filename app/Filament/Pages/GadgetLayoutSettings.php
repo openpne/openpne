@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Features\AdminOperations\SettingsSnapshot;
 use App\Filament\Concerns\HiddenWhenModernOnly;
 use App\Filament\Concerns\PhoneSurfaceSubheading;
 use App\Filament\Forms\Components\GadgetLayoutPicker;
+use App\Filament\Support\PanelActor;
 use App\Services\GadgetService;
 use App\Services\SnsSettingService;
 use App\Support\SettingGroup;
@@ -99,6 +101,7 @@ class GadgetLayoutSettings extends Page
     public function save(): void
     {
         $data = $this->form->getState();
+        $before = SettingsSnapshot::ofSettings(SnsSettingKey::inGroup(SettingGroup::GadgetLayout));
 
         DB::transaction(function () use ($data): void {
             foreach (SnsSettingKey::inGroup(SettingGroup::GadgetLayout) as $key) {
@@ -108,6 +111,8 @@ class GadgetLayoutSettings extends Page
 
         app(SnsSettingService::class)->clearCache();
         app(GadgetService::class)->clearCache();
+
+        $before->record(self::class, PanelActor::current());
 
         Notification::make()
             ->success()
