@@ -136,6 +136,28 @@ class SaveBrandingSettings
             $this->write($key, $tokens[$key->value]);
         }
 
+        // Judged on the stored rows: another save may have added the dark logo, or removed its
+        // counterpart, after this form was drawn. A dark logo left alone would return under the next one.
+        foreach ([
+            [SnsSettingKey::BrandLogoFile, SnsSettingKey::BrandLogoDarkFile],
+            [SnsSettingKey::BrandLogoWideFile, SnsSettingKey::BrandLogoWideDarkFile],
+        ] as [$logo, $dark]) {
+            if (array_intersect_key($tokens, [$logo->value => true, $dark->value => true]) === []) {
+                continue;
+            }
+
+            $stored = DB::table('sns_settings')
+                ->whereIn('key', [$logo->value, $dark->value])
+                ->lockForUpdate()
+                ->pluck('value', 'key');
+            $darkToken = (string) ($stored[$dark->value] ?? '');
+
+            if ((string) ($stored[$logo->value] ?? '') === '' && $darkToken !== '') {
+                $superseded[] = $darkToken;
+                $this->write($dark, '');
+            }
+        }
+
         return $superseded;
     }
 

@@ -10,4 +10,6 @@
     [data-preview-ground] .filepond--file { color: var(--preview-ink); }
     [data-preview-ground] .filepond--file-info,
     [data-preview-ground] [data-filepond-item-state='processing-complete'] .filepond--file-status { visibility: hidden; }
+    /* FilePond keeps the prompt over a file dropped on a filled field, where it takes the remove button's click. */
+    [data-preview-ground] .filepond--root:has(.filepond--item) .filepond--drop-label { visibility: hidden; }
 </style>

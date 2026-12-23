@@ -228,8 +228,7 @@ class BrandingSettings extends Page
     {
         $keys = [SnsSettingKey::BrandFaviconFile->value];
 
-        // A hidden section is absent from the data and must not read as emptied. A dark logo alone is
-        // absent when its counterpart was removed, and goes with it.
+        // A hidden section is absent from the data and must not read as emptied.
         if (array_key_exists(SnsSettingKey::BrandLogoFile->value, $data)) {
             $keys = [
                 SnsSettingKey::BrandLogoFile->value,
@@ -304,6 +303,9 @@ class BrandingSettings extends Page
             ->image()
             ->imagePreviewHeight('96')
             ->extraAttributes(['data-preview-ground' => $ground])
+            // FilePond leaves the field invalid after a refused file is dismissed, and the browser then
+            // stops every save without a word.
+            ->extraAlpineAttributes(['x-init' => "\$el.addEventListener('FilePond:removefile', () => \$el.querySelector('.filepond--browser')?.setCustomValidity(''))"])
             ->storeFiles(false)
             // The state is a files.name token, not a path on a disk.
             ->fetchFileInformation(false)
