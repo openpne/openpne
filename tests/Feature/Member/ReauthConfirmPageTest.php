@@ -82,7 +82,7 @@ class ReauthConfirmPageTest extends TestCase
         $this->logInMember($make($this));
 
         $this->get('/member/reauth/email-change?method='.$method)->assertOk()
-            ->assertSeeInOrder(['<input type="email" id="reauth_username" autocomplete="username" value="me@example.com" hidden>', 'id="reauth_password"'], false);
+            ->assertSeeInOrder(['<input type="email" id="reauth_username" autocomplete="username" value="me@example.com" readonly hidden>', 'id="reauth_password"'], false);
     }
 
     /** @return array<string, array{\Closure(self): Member, string}> */
