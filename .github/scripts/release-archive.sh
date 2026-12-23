@@ -469,7 +469,8 @@ if db == 'mysql':
 expect(r'Mail'); send('\r')
 expect(r'Background work'); send('\r')
 # One key at a time: the prompt takes what one read returns as one key, and "n\r" is none.
-expect(r'Check again\?', 300); send('n'); send('\r')
+expect(r'Check again\?', 300); send('n')
+expect(r'● Stop for now'); send('\r')
 expect(r'Stopped\. Run this same command')
 end = time.time() + 30
 while (left := os.waitpid(pid, os.WNOHANG) == (0, 0)) and time.time() < end:
