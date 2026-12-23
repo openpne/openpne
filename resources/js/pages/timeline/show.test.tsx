@@ -49,6 +49,7 @@ const post: TimelinePostEntry = {
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     createdAt: '2026-09-05T12:00:00+09:00',
     reactions: [],
+    canDelete: false,
 };
 
 function renderShow(canPost: boolean, over: Record<string, unknown> = {}) {
@@ -111,7 +112,7 @@ test('a reaction on the post itself is not the hint followed; one on a reply is'
 });
 
 test('the author deletes the post from the kebab in its header, with nothing to edit; a reader has no kebab', () => {
-    renderShow(true, { viewerId: post.author.id });
+    renderShow(true, { viewerId: post.author.id, post: { ...post, canDelete: true } });
     fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
     expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull();

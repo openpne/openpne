@@ -93,6 +93,14 @@ panel is the delegable path: member support is the administrator's job, and the 
 offered to administrators. The self-service password reset cannot remove a lost second factor; a
 member who lost the password too has the factors removed first, then resets it.
 
+**A lost mailbox** is the command line's alone. The password reset goes to the registered address, so
+a member who can use neither it nor the password is let back in by `openpne:member:change-email`, which
+sets an address the operator vouches for; the member then resets the password there. As with a change
+the member confirms, their sessions, a reset link and a pending address change end, and second factors
+stay. The old address is told, without the new one, since a lost mailbox may be someone else's by
+now, and the security log records both (`email.changed`, `via` `cli`). The panel names the command
+nowhere and has no counterpart, for the reason below.
+
 **Removal by an administrator** asks nothing of the member: whether the request comes from them is
 the administrator's judgement, which puts administrators inside the boundary a member's two-factor
 authentication guards. It takes every second factor, recovery codes included
@@ -105,7 +113,7 @@ members are valid targets, since removing their factors gives the panel no power
 is enforced on every request.
 
 **Removal alone opens no account to the panel**, because nothing in the panel sets a member's
-password or address or signs in as them: the member resource has only its list page and the
+password or address or signs in as them (`MemberEmailWritersTest` for the address): the member resource has only its list page and the
 actions `MemberResourceTest` pins. Adding any of those would make removal a direct takeover, as
 would delivering a second factor or a one-time access code to the administrator.
 

@@ -29,6 +29,7 @@ use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
 use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
 use App\Notifications\GroupTopic\TopicCommentedNotification;
 use App\Notifications\Member\EmailChangeConfirmationNotification;
+use App\Notifications\Member\EmailChangedByOperatorNotification;
 use App\Notifications\Member\EmailChangeNoticeNotification;
 use App\Notifications\Member\MfaCodesPausedNotification;
 use App\Notifications\Member\MfaDisabledNotification;
@@ -100,6 +101,7 @@ class MailTemplateDriftGuardTest extends TestCase
             [new ResetPasswordNotification('the-token', 'en'), $recipient],
             [new EmailChangeConfirmationNotification('the-token', (int) $recipient->getKey(), 'en'), new AnonymousNotifiable],
             [new EmailChangeNoticeNotification('new@example.test', 'cancel-token', 'en'), $recipient],
+            [new EmailChangedByOperatorNotification('en'), new AnonymousNotifiable],
             [new FriendRequestedNotification($sender), $recipient],
             [new FriendRequestAcceptedNotification($sender), $recipient],
             [new DirectMessageReceivedNotification($sender, $message), $recipient],

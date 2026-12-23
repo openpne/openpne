@@ -52,6 +52,8 @@ use App\Features\Notifications\NotificationFeedController;
 use App\Features\Notifications\NotificationSettingsController;
 use App\Features\Notifications\PushSubscriptionController;
 use App\Features\Profile\ProfileController;
+use App\Features\Search\SearchController;
+use App\Features\Search\SearchKind;
 use App\Features\Timeline\TimelineController;
 use App\Features\Timeline\TimelineReactionController;
 use App\Features\UploadFile\UploadFileController;
@@ -809,6 +811,15 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         $term = $request->query('search_query');
         $term = is_string($term) ? $term : '';
 
+        // Asked for nothing, as OpenPNE 3's form never does, this is the way into Modern's search screen.
+        if (! $request->query->has('search_module') && ! $request->query->has('search_query')) {
+            $kind = SearchKind::availableValues()[0] ?? null;
+
+            return $kind !== null && SurfaceResolver::resolve($request, 'search') === SurfaceResolver::MODERN
+                ? redirect()->route('search.show', ['kind' => $kind])
+                : redirect()->route('member.search');
+        }
+
         return match ($request->query('search_module')) {
             'member' => redirect()->route('member.search', $term === '' ? [] : ['name' => $term]),
             'community' => Feature::Group->enabled()
@@ -817,6 +828,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             default => abort(404),
         };
     })->name('search.dispatch');
+    Route::get('/search/{kind}', [SearchController::class, 'show'])->middleware('throttle:search')->name('search.show');
 
     // OpenPNE 3 member/editProfile.
     Route::get('/member/edit/profile', [ProfileController::class, 'edit'])->name('member.profile.edit');

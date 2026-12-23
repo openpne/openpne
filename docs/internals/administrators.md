@@ -3,7 +3,8 @@
 An administrator is a member holding the administrator role: they sign in as a member, and the
 role opens the admin panel at `/admin` in that same session ([sessions.md](sessions.md)). On the
 member pages an administrator is a member like any other, except that they can be neither withdrawn
-nor have login rejected ([Who can hold the role](#who-can-hold-the-role)), and that the pages they see
+nor have login rejected ([Who can hold the role](#who-can-hold-the-role)), that they may delete any
+timeline post they can read ([timeline.md](timeline.md#who-may-delete)), and that the pages they see
 link them to the panel ([Links between the realms](#links-between-the-realms)).
 The threats the panel's entry answers are in [security.md](security.md), "Administrators".
 
@@ -46,6 +47,8 @@ The member pages link an administrator to the panel: Modern below the sidebar's 
 in the phone menu's nav list (`AdminPanelRow`, from the shared `auth.user.canAccessAdmin` prop), Classic
 in a bar above every page drawn for a GET and in the settings side menu (read in Blade). The administrator may hide the
 bar for themselves (the `ClassicAdminBar` preference); the side menu then also offers to show it again.
+Another member's profile also links to that member's row, the panel's member list narrowed to them
+(`MemberResource::urlFor()`), and offers no operation itself.
 All of them ask `Member::canAccessPanel()` of the viewer, so no member page tells one member that
 another is an administrator. The panel's sidebar opens with the way back to the site
 ([Admin navigation](admin-navigation.md)). The links are display only: the panel's gate and entry
@@ -186,6 +189,6 @@ seven days later, whether or not housekeeping has run.
 
 A locked-out administrator recovers as a member does, with a password reset by mail, a recovery
 code, another administrator removing their second factors in the panel, or
-`openpne:member:disable-mfa`. When no member who can open the panel is left,
+`openpne:member:disable-mfa`; one who lost the mailbox needs `openpne:member:change-email`. When no member who can open the panel is left,
 `openpne:admin:grant` gives the role to one, and `openpne:admin:invite` to an address that is not
 a member yet.

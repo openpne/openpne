@@ -5,9 +5,11 @@ namespace App\Http\Middleware;
 use App\Session\GuestFlashLimit;
 use App\Session\MemberSessionLifetime;
 use Closure;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Session\Middleware\StartSession as FrameworkStartSession;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Symfony\Component\HttpFoundation\Response;
@@ -23,6 +25,11 @@ class StartSession extends FrameworkStartSession
     private const RESPONSE = 'app.start_session.response';
 
     private const UNRECORDED = 'app.start_session.unrecorded';
+
+    private const UNSAVED = 'app.start_session.unsaved';
+
+    /** What a request that stored nothing leaves: the token, and the address Filament gives a session's notifications. */
+    private const IN_EVERY_SESSION = ['_token', '_flash.old', '_flash.new', 'filament.notifications.mailbox'];
 
     private ?Request $request = null;
 
@@ -84,13 +91,51 @@ class StartSession extends FrameworkStartSession
         return $minutes === null ? parent::getCookieExpirationDate() : Date::instance(now()->addMinutes($minutes));
     }
 
+    protected function addCookieToResponse(Response $response, Session $session)
+    {
+        if ($this->request !== null && $this->isStrangersNotFound($this->request, $response, $session)) {
+            $this->request->attributes->set(self::UNSAVED, true);
+            $config = $this->manager->getSessionConfig();
+            $response->headers->removeCookie(PreventRequestForgery::cookieName(), $config['path'] ?: '/', $config['domain']);
+
+            return;
+        }
+
+        parent::addCookieToResponse($response, $session);
+    }
+
     protected function saveSession($request)
     {
+        if ($request->attributes->get(self::UNSAVED) === true) {
+            return;
+        }
+
         if (! Auth::guard('member')->check()) {
             GuestFlashLimit::apply($request->session());
         }
 
         parent::saveSession($request);
+    }
+
+    /**
+     * A 404 for a visitor who sent no session cookie, with nothing in the session or on the page that a
+     * later request needs (docs/internals/sessions.md, "A 404 for a new visitor").
+     */
+    private function isStrangersNotFound(Request $request, Response $response, Session $session): bool
+    {
+        if ($response->getStatusCode() !== Response::HTTP_NOT_FOUND
+            || $request->cookies->has($session->getName())
+            || Auth::guard('member')->check()
+            || array_diff(array_keys(Arr::dot($session->all())), self::IN_EVERY_SESSION) !== []) {
+            return false;
+        }
+
+        // The language switch is let through by its Origin instead (PreventRequestForgery), which a browser
+        // sends as `null` from a no-referrer page.
+        $html = (string) $response->getContent();
+        $switches = $response->headers->get('Referrer-Policy') === 'no-referrer' ? 0 : substr_count($html, ' data-language-switch>');
+
+        return substr_count($html, 'name="_token"') <= $switches;
     }
 
     public static function isPageNavigation(Request $request): bool

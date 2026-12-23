@@ -1,16 +1,13 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Users } from 'lucide-react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import { CommunityImage } from '@/components/community-image';
-import { CountBadge } from '@/components/entry-row';
 import { Pagination } from '@/components/pagination';
 import { SearchSubmitButton } from '@/components/search-submit-button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { List, ListRow, Panel, stretchedLink } from '@/components/ui/surface';
-import { membersPhrase } from '@/lib/count-phrase';
+import { List, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import type { PageProps } from '@/types';
+import { CommunityRow } from './community-row';
 import type { CommunityCategory, PaginatedCommunities } from './types';
 
 interface SearchProps extends PageProps {
@@ -88,32 +85,7 @@ export default function CommunitySearch() {
                     <Panel flush>
                         <List>
                             {groups.data.map((group) => (
-                                <ListRow key={group.id} rowLink chevron>
-                                    <CommunityImage name={group.name} src={group.imageUrl} className="size-12" decorative />
-                                    <div className="min-w-0 flex-1">
-                                        <p className="text-foreground">
-                                            <Link href={`/groups/${group.id}`} className={stretchedLink}>
-                                                {group.name}
-                                            </Link>
-                                        </p>
-                                        <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                                            {group.category && (
-                                                <>
-                                                    <span className="truncate">{group.category.name}</span>
-                                                    <span aria-hidden>·</span>
-                                                </>
-                                            )}
-                                            <CountBadge
-                                                icon={Users}
-                                                count={group.memberCount}
-                                                srLabel={membersPhrase(t, group.memberCount)}
-                                            />
-                                        </p>
-                                        {group.description && (
-                                            <p className="line-clamp-2 text-sm text-muted-foreground">{group.description}</p>
-                                        )}
-                                    </div>
-                                </ListRow>
+                                <CommunityRow key={group.id} group={group} />
                             ))}
                         </List>
                     </Panel>

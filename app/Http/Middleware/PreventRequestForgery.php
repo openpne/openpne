@@ -14,6 +14,18 @@ class PreventRequestForgery extends BasePreventRequestForgery
         return CookiePrefix::apply('XSRF-TOKEN');
     }
 
+    /**
+     * The language switch also stands on a page drawn for a visitor who was given no session, so it goes by
+     * the Origin header where the browser sends no Sec-Fetch-Site (docs/internals/sessions.md, "A 404 for a new visitor").
+     */
+    protected function hasValidOrigin($request)
+    {
+        return parent::hasValidOrigin($request)
+            || ($request->routeIs('locale.switch')
+                && ! $request->headers->has('Sec-Fetch-Site')
+                && preg_replace('~^https?://~', '', (string) $request->headers->get('Origin')) === $request->headers->get('Host'));
+    }
+
     /** Lives as long as the session cookie it accompanies (docs/internals/sessions.md, "Lifetimes"). */
     protected function newCookie($request, $config)
     {
