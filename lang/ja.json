@@ -1868,6 +1868,7 @@
     "This member is unavailable.": "このメンバーは利用できません。",
     "This page is loaded again: changes not yet saved in the form above are discarded.": "このページを読み込み直します。上の欄で保存していない変更は消えます。",
     "This page is not written yet.": "このページはまだ作成されていません。",
+    "This passkey can no longer be used. Please remove it from your account and register a new one.": "このパスキーは使えなくなりました。アカウントから削除して、新しいパスキーを登録してください。",
     "This password is very commonly used, so it would be easily guessed. Choose a longer password, such as several unrelated words.": "このパスワードは非常によく使われているため、推測されやすくなっています。複数の単語を組み合わせるなど、より長いパスワードにしてください。",
     "This password reset link will expire in :count minutes.": "このパスワード再設定リンクの有効期限は:count分です。",
     "This preset field takes its choices from the preset configuration.": "このプリセット項目の選択肢はプリセット設定から取得されます。",
