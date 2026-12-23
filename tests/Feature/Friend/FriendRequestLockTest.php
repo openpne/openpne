@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Friend;
 
+use App\Features\Block\Actions\BlockMember;
 use App\Features\Friend\Actions\SendFriendRequest;
 use App\Features\Friend\FriendRequestLock;
 use App\Models\Member;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use PDOException;
 use Tests\Concerns\MigratesUpgradeTargetsOnce;
 use Tests\Concerns\OpensSecondConnection;
 use Tests\TestCase;
@@ -70,5 +73,40 @@ class FriendRequestLockTest extends TestCase
 
         $this->assertTrue($b->hasPendingRequestFrom($a));
         $this->assertTrue($d->hasPendingRequestFrom($c));
+    }
+
+    /** A message between the two can hold their rows in the opposite order; MySQL then ends this side. */
+    public function test_a_deadlock_while_taking_the_lock_is_tried_again(): void
+    {
+        [$a, $b] = Member::factory()->count(2)->create()->all();
+
+        $this->endNextLockAsDeadlock();
+        app(SendFriendRequest::class)($a, $b);
+        $this->assertTrue($b->hasPendingRequestFrom($a));
+
+        $this->endNextLockAsDeadlock();
+        app(BlockMember::class)($a, $b);
+        $this->assertDatabaseHas('member_blocks', ['blocker_id' => $a->id, 'blocked_id' => $b->id]);
+        $this->assertDatabaseMissing('friend_requests', ['requester_id' => $a->id]);
+    }
+
+    public function test_a_member_who_withdrew_meanwhile_is_not_found(): void
+    {
+        [$a, $b] = Member::factory()->count(2)->create()->all();
+        DB::table('members')->where('id', $b->id)->delete();
+
+        $this->expectException(ModelNotFoundException::class);
+        app(SendFriendRequest::class)($a, $b);
+    }
+
+    private function endNextLockAsDeadlock(): void
+    {
+        $ended = false;
+        DB::connection()->beforeExecuting(function (string $query) use (&$ended): void {
+            if (! $ended && str_ends_with($query, 'for update')) {
+                $ended = true;
+                throw new PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock; try restarting transaction');
+            }
+        });
     }
 }

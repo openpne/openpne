@@ -3,7 +3,6 @@
 namespace App\Features\Friend;
 
 use App\Models\Member;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Holds the members' own rows until the transaction ends, so changes between the same two members run one
@@ -15,6 +14,14 @@ use Illuminate\Support\Facades\DB;
  */
 class FriendRequestLock
 {
+    /**
+     * For the caller's DB::transaction(). A message or a mention between the two holds their rows shared, sender
+     * first, so it can meet this lock in the opposite order. This side has written nothing when it takes the
+     * lock, so it is the one MySQL ends, and the next attempt waits for the other to commit.
+     */
+    public const ATTEMPTS = 3;
+
+    /** Throws ModelNotFoundException for a member who has withdrawn meanwhile. */
     public static function acquire(Member ...$members): void
     {
         $ids = array_unique(array_map(fn (Member $member): int => (int) $member->getKey(), $members));
@@ -22,7 +29,7 @@ class FriendRequestLock
 
         // One row a query: with an IN list InnoDB may scan, and lock, the whole of a small table.
         foreach ($ids as $id) {
-            DB::table('members')->where('id', $id)->lockForUpdate()->value('id');
+            Member::query()->select('id')->whereKey($id)->lockForUpdate()->firstOrFail();
         }
     }
 }

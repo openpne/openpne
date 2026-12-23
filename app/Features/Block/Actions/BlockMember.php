@@ -40,7 +40,7 @@ class BlockMember
             foreach ($reached as $member) {
                 $this->severFriendGraph($blocker, $member);
             }
-        });
+        }, attempts: FriendRequestLock::ATTEMPTS);
 
         ViewerRelations::flush();
     }

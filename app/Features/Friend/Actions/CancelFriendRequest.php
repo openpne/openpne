@@ -27,6 +27,6 @@ class CancelFriendRequest
             if ($deleted === 0) {
                 throw new FriendActionException(FriendActionFailure::RequestNotFound);
             }
-        });
+        }, attempts: FriendRequestLock::ATTEMPTS);
     }
 }

@@ -36,7 +36,7 @@ class Unfriend
             if ($deleted === 0) {
                 throw new FriendActionException(FriendActionFailure::NotFriends);
             }
-        });
+        }, attempts: FriendRequestLock::ATTEMPTS);
 
         ViewerRelations::flush();
     }
