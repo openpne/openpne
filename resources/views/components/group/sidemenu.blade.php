@@ -33,7 +33,7 @@
             <ul class="moreInfo">
                 <li><a href="{{ route('group.members', ['group' => $group->getKey()]) }}">{{ __('Show all') }}({{ $group->members_count }})</a></li>
                 @if ($canManageMembers)
-                    <li><a href="{{ route('group.members.manage', $group) }}">{{ __('Management member') }}</a></li>
+                    <li><a href="{{ route('group.members.manage', $group) }}">{{ __('Manage members') }}</a></li>
                 @endif
             </ul>
         </div>

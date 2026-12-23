@@ -74,7 +74,7 @@ class GroupsTable
                     ->formatStateUsing(fn (JoinPolicy $state): string => __($state->label())),
 
                 IconColumn::make('is_default')
-                    ->label(__('Default'))
+                    ->label(__('New members join'))
                     ->boolean()
                     ->sortable(),
 
@@ -89,13 +89,13 @@ class GroupsTable
                     ->relationship('category', 'name', fn (Builder $query): Builder => $query->orderBy('sort_order')->tap(fn ($q) => SearchCollation::orderBy($q, 'name'))->orderBy('id')),
 
                 TernaryFilter::make('is_default')
-                    ->label(__('Default')),
+                    ->label(__('New members join')),
             ])
             ->recordActions([
                 EditAction::make(),
 
                 Action::make('toggleDefault')
-                    ->label(fn (Group $record): string => $record->is_default ? __('Unset as default') : __('Set as default'))
+                    ->label(fn (Group $record): string => $record->is_default ? __('Stop having new members join') : __('Have new members join'))
                     ->icon(Heroicon::OutlinedStar)
                     ->requiresConfirmation()
                     ->modalDescription(fn (Group $record): string => $record->is_default

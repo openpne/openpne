@@ -85,7 +85,7 @@ class GroupEventCommentRoutesTest extends TestCase
 
         $this->actingAs($member)->post(route('group.events.comment.store', $event), [
             'body' => 'Sorry, can\'t make it.',
-            'cancel' => 'Cancel to join',
+            'cancel' => 'Cancel participation',
         ])->assertRedirect(route('group.events.show', $event));
 
         $this->assertFalse($event->fresh()->isParticipant($member));

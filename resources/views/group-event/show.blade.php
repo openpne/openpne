@@ -57,7 +57,7 @@
                 <td>{{ $event->capacity ?? '' }}</td>
             </tr>
             <tr>
-                <th>{{ __('Count of Member') }}</th>
+                <th>{{ __('Number of participants') }}</th>
                 <td>
                     {{ $event->participantCount() }}
                     @if ($event->participantCount() > 0)
@@ -165,7 +165,7 @@
                              viewer is already in or the event is full. --}}
                         @if (! $isClosed && ! $isExpired)
                             @if ($isParticipant)
-                                <li><input type="submit" name="cancel" class="input_submit" value="{{ __('Cancel to join') }}"></li>
+                                <li><input type="submit" name="cancel" class="input_submit" value="{{ __('Cancel participation') }}"></li>
                             @elseif (! $isFull)
                                 <li><input type="submit" name="participate" class="input_submit" value="{{ __('Participate in this event') }}"></li>
                             @endif

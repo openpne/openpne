@@ -535,8 +535,8 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
             : { form: true, context: [{ href: '/groups', label: COMMUNITIES }] };
     },
     'community/members': (props) => ({ mode: 'contextual', title: t('Members'), scope: groupScope(props, 'members') }),
-    'community/manage': (props) => ({ mode: 'contextual', title: t('Management member'), scope: groupScope(props, 'members') }),
-    'group/event/members': (props) => ({ mode: 'contextual', title: t('Count of Member'), scope: groupScope(props, 'event') }),
+    'community/manage': (props) => ({ mode: 'contextual', title: t('Manage members'), scope: groupScope(props, 'members') }),
+    'group/event/members': (props) => ({ mode: 'contextual', title: t('Participants'), scope: groupScope(props, 'event') }),
     'timeline/index': (props) => ({
         mode: 'section',
         title: ACTIVITY,

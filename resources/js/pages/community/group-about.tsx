@@ -38,7 +38,7 @@ export function GroupAbout({ about }: { about: GroupAboutData }) {
                     </dd>
                 </>
             )}
-            <dt className={term}>{t('Register policy')}</dt>
+            <dt className={term}>{t('Join policy')}</dt>
             <dd>{t(about.registerPolicy)}</dd>
             <dt className={term}>{t('Date Created')}</dt>
             <dd>

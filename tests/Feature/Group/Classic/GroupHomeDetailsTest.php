@@ -77,7 +77,7 @@ class GroupHomeDetailsTest extends TestCase
             '<th>Count of Members</th>',
             '<th>Authority to Read Topic</th>',
             '<th>Authority to Create Topic</th>',
-            '<th>Register policy</th>',
+            '<th>Join policy</th>',
             '<th>Group Description</th>',
         ], false);
 

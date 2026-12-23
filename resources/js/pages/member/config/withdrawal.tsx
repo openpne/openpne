@@ -90,7 +90,7 @@ export default function ConfigWithdrawal({ reauth, withdrawable, withdrawalStart
     return (
         <SettingsSubpage title={t('Account withdrawal')} danger>
             <div className="space-y-4">
-                <p className="text-sm text-muted-foreground">{t('Withdrawing permanently deletes your account and cannot be undone.')}</p>
+                <p className="text-sm text-muted-foreground">{t("Withdrawing permanently deletes your account and cannot be undone. Your %diaries% and your %activity% posts and replies are deleted too, and so is any %community% you are the only member of. What you wrote in other %communities%, your comments on other members' %diaries% and the messages you sent stay.")}</p>
                 {action}
             </div>
             <ReauthDialog

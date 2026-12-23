@@ -83,7 +83,7 @@ class GroupEventBoardMarkupTest extends TestCase
             '<th>Writer</th>', '<th>Name</th>', '<td>Picnic</td>',
             '<th>Open date</th>', '<th>Area</th>',
             '<th>Body</th>', 'Bring lunch.',
-            '<th>Application deadline</th>', '<th>Capacity</th>', '<th>Count of Member</th>',
+            '<th>Application deadline</th>', '<th>Capacity</th>', '<th>Number of participants</th>',
             '</table>',
         ], false);
         $response->assertDontSee('eventBody', false);

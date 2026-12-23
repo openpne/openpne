@@ -131,7 +131,7 @@
                 <td>{{ __($group->topic_post_authority->label()) }}</td>
             </tr>
             <tr>
-                <th>{{ __('Register policy') }}</th>
+                <th>{{ __('Join policy') }}</th>
                 <td>{{ __($group->register_policy->label()) }}</td>
             </tr>
             {{-- OpenPNE 3 renders the description row even when empty. --}}

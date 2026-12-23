@@ -17,7 +17,7 @@ export default function GroupEventMembers() {
 
     return (
         <>
-            <Head title={`${t('Count of Member')} - ${event.name}`} />
+            <Head title={`${t('Participants')} - ${event.name}`} />
 
             <p>
                 <Link href={`/events/${event.id}`} className="text-link hover:underline">

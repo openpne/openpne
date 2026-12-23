@@ -54,7 +54,7 @@ export default function CommunityManage() {
 
     return (
         <>
-            <Head title={`${t('Management member')} - ${group.name}`} />
+            <Head title={`${t('Manage members')} - ${group.name}`} />
             <Panel flush>
                 <List>
                     {members.data.map((member) => {

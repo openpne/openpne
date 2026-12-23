@@ -316,7 +316,7 @@ class GroupTalkController extends Controller
 
         // The Classic form: back to the head of the conversation, where the message now leads.
         if (! $request->wantsJson()) {
-            return redirect()->route('group.talk.show', $group)->with('status', __('Posted.'));
+            return redirect()->route('group.talk.show', $group)->with('status', __('Message posted.'));
         }
 
         $message->setRelation('author', $viewer->loadMissing('avatar.file'));

@@ -633,7 +633,7 @@
 
         @case(MemberConfigCategory::Withdrawal)
             <x-classic.parts id="member_config_withdrawal" name="form" :title="__('Account withdrawal')">
-                <p>{{ __('Withdrawing permanently deletes your account and cannot be undone.') }}</p>
+                <p>{{ __("Withdrawing permanently deletes your account and cannot be undone. Your %diaries% and your %activity% posts and replies are deleted too, and so is any %community% you are the only member of. What you wrote in other %communities%, your comments on other members' %diaries% and the messages you sent stay.") }}</p>
                 @if ($withdrawalStarted)
                     <p>{{ __('The withdrawal of this account has already started. If it does not finish, ask the site administrator.') }}</p>
                 @elseif (! $withdrawable)
