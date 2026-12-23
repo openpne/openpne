@@ -133,6 +133,26 @@ class BodyTextTest extends TestCase
             'apostrophe kept' => ["https://en.wikipedia.org/wiki/Schindler's_List", ["https://en.wikipedia.org/wiki/Schindler's_List"]],
             'brackets and pipe kept' => ['https://example.com/s?f[t]=1|2', ['https://example.com/s?f[t]=1|2']],
             'upper-case scheme' => ['HTTPS://EXAMPLE.COM/A', ['HTTPS://EXAMPLE.COM/A']],
+            'host label in japanese after www' => ['https://www.例え.jp/', []],
+            'japanese host after a user name' => ['https://user@日本.jp', []],
+            'japanese host after a user name and password' => ['https://user:pass@日本.jp/a', []],
+            'japanese after a hyphen in the host' => ['https://my-例え.jp/a', []],
+            'japanese after an underscore in the host' => ['https://a_例え.jp', []],
+            'japanese top-level domain' => ['https://example.みんな/', []],
+            'emoji host label' => ['https://www.☕.jp/', []],
+            'two emoji host labels' => ['https://www.☕.☕.jp/', []],
+            'a url after a japanese host' => ['https://www.例え.jp/ https://example.com/a', ['https://example.com/a']],
+            'dot then a full-width space' => ['https://example.com.　次', ['https://example.com']],
+            'dot then a corner bracket' => ['「https://example.com.」', ['https://example.com']],
+            'dot then a sign' => ['https://example.com.★', ['https://example.com']],
+            'dot then a tag' => ['<https://example.com.>a.b', ['https://example.com']],
+            'dots then japanese' => ['https://example.com...続き', ['https://example.com']],
+            'dot then japanese in the path' => ['https://example.com/a.例え', ['https://example.com/a']],
+            'hyphen then japanese in the query' => ['https://example.com?a-例え', ['https://example.com?a-']],
+            'a mail address later in the sentence' => ['https://example.comの窓口はinfo@example.jp', ['https://example.com']],
+            'dot after a port' => ['http://localhost:8080.次に', ['http://localhost:8080']],
+            'dot, a sign and dots' => ['https://example.com.★...', ['https://example.com']],
+            'japanese host after a numeric password' => ['https://user:80@日本.jp', []],
         ];
     }
 
@@ -155,9 +175,31 @@ class BodyTextTest extends TestCase
         );
     }
 
+    #[DataProvider('hostPatterns')]
+    public function test_the_modern_client_reads_a_host_with_the_same_patterns(string $name): void
+    {
+        $pattern = (new ReflectionClassConstant(BodyText::class, $name))->getValue();
+
+        $this->assertStringContainsString(
+            "const {$name} = /".substr($pattern, 1, strrpos($pattern, '%') - 1).'/'.substr($pattern, strrpos($pattern, '%') + 1).';',
+            (string) file_get_contents(base_path('resources/js/lib/linkify.ts')),
+        );
+    }
+
+    /** @return list<array{string}> */
+    public static function hostPatterns(): array
+    {
+        return [['OPEN_AUTHORITY'], ['HOST_GOES_ON']];
+    }
+
+    public function test_a_body_that_is_not_valid_utf8_still_renders(): void
+    {
+        $this->assertStringContainsString('href="https://example.com/a"', (string) BodyText::render("https://example.com/a \xE4 https://b.example.\xE4"));
+    }
+
     public function test_a_body_at_the_column_cap_matches_without_a_pcre_error(): void
     {
-        $bodies = ['https://'.str_repeat('a.', 32000), str_repeat('http://日', 7000), 'https://a'.str_repeat('.', 64000), 'https://'.str_repeat('a日', 20000)];
+        $bodies = ['https://'.str_repeat('a.', 32000), str_repeat('http://日', 7000), 'https://a'.str_repeat('.', 64000), 'https://'.str_repeat('a日', 20000), str_repeat('https://ab.日', 4500)];
 
         foreach ($bodies as $body) {
             BodyText::render($body);
