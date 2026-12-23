@@ -133,7 +133,7 @@ class LoginCodeBudgetTest extends TestCase
         Notification::assertSentToTimes($this->member, MfaLoginCodesPausedNotification::class, 1);
     }
 
-    public function test_a_mail_that_fails_as_the_pause_begins_keeps_the_refusal_and_is_sent_at_the_next_code(): void
+    public function test_a_mail_that_fails_as_the_pause_begins_keeps_the_refusal_and_is_sent_at_a_later_code(): void
     {
         $this->countFailures(ReauthCodeBudget::MAX_CONSECUTIVE);
         $this->startChallenge();
@@ -147,7 +147,7 @@ class LoginCodeBudgetTest extends TestCase
 
             public function send($notifiables, $notification)
             {
-                throw_if(++$this->calls === 1, new RuntimeException('the mail server is down'));
+                throw_if(++$this->calls <= 2, new RuntimeException('the mail server is down'));
                 $this->sent++;
             }
 
@@ -157,14 +157,16 @@ class LoginCodeBudgetTest extends TestCase
             }
         });
 
-        foreach ([0, 1, 1] as $sentSoFar) {
+        // The first fails; the second code retries it and fails too, so the third waits its minute.
+        foreach ([[0, 0], [0, 0], [0, 0], [61, 1], [61, 1]] as [$secondsLater, $sentSoFar]) {
+            $this->travel($secondsLater)->seconds();
             $this->post('/two-factor-challenge', ['code' => '000000'])
                 ->assertRedirect('/two-factor-challenge')
                 ->assertSessionHasErrors(['code' => __(self::PAUSED)]);
             $this->assertSame($sentSoFar, $sent);
         }
 
-        Exceptions::assertReportedCount(1);
+        Exceptions::assertReportedCount(2);
         $this->assertOneSecurityEvent('mfa.login_codes_paused');
     }
 

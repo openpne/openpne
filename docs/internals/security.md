@@ -355,7 +355,7 @@ neither a passkey nor a recovery code then waits it out.
 figures and the same counter as the step-ups' [code budget](#the-code-budget): after a hundred wrong
 codes with no right one between them, the challenge refuses every TOTP code unseen until a day after
 the first of them, mails the member once and logs `mfa.login_codes_paused`. A mail that cannot be handed over
-changes nothing about the refusal and is tried again at the next refused code. Codes refused after that are not logged one
+changes nothing about the refusal and is tried again at a later one, at most once a minute. Codes refused after that are not logged one
 by one.
 
 - **A pause never leaves a member without a way in for good.** A recovery code and a passkey sign in

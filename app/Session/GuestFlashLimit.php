@@ -30,8 +30,12 @@ final class GuestFlashLimit
             if ($over || count($kept) < count($errors->getBags())) {
                 $left = self::MAX_BYTES;
                 $bags = new ViewErrorBag;
-                foreach ($kept as $name => $bag) {
-                    $bags->put((string) $name, $over ? new MessageBag(array_filter(self::fitting($messages[$name], $left))) : $bag);
+                foreach ($over ? self::fitting($messages, $left) : $messages as $name => $fields) {
+                    // Reindexed, since a page reads a field's first message by its index.
+                    $fields = array_map(array_values(...), array_filter($fields));
+                    if ($fields !== []) {
+                        $bags->put((string) $name, new MessageBag($fields));
+                    }
                 }
                 $session->put('errors', $bags);
             }

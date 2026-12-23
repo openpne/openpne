@@ -9,7 +9,6 @@ use App\Features\Group\GroupMembership;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
-use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
@@ -44,10 +43,7 @@ class DeleteGroup
     /** `purge()` for a group its only member is leaving: one somebody has joined by now stays, and so does the leaver's seat. */
     public function purgeUnlessJoined(Group $group, Member $leaving): void
     {
-        $this->sweep($group, fn (Group $locked): bool => ! GroupMember::query()
-            ->where('group_id', $locked->getKey())
-            ->where('member_id', '!=', $leaving->getKey())
-            ->exists());
+        $this->sweep($group, fn (Group $locked): bool => ! $locked->members()->where('member_id', '!=', $leaving->getKey())->exists());
     }
 
     /** @param (Closure(Group): bool)|null $proceeds asked under the locks; false leaves the group as it is */

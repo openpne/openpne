@@ -62,13 +62,26 @@ class GuestFlashLimitTest extends TestCase
     public function test_a_guests_error_messages_are_bounded_together(): void
     {
         Route::middleware('web')->post('/__errors', fn () => back()->withErrors(
-            ['name' => 'Too short.', str_repeat('k', 200_000) => 'x', 'long' => str_repeat('m', 200_000), 'email' => 'Not an address.'],
+            ['name' => 'Too short.', str_repeat('k', 200_000) => 'x', 'long' => [str_repeat('m', 200_000), 'Too long.'], 'email' => 'Not an address.'],
         ));
 
         $this->post('/__errors')->assertRedirect();
 
-        $this->assertSame(['name' => ['Too short.'], 'email' => ['Not an address.']], session('errors')['default']['messages']);
+        $this->assertSame(['name' => ['Too short.'], 'long' => ['Too long.'], 'email' => ['Not an address.']], session('errors')['default']['messages']);
         $this->assertStoredBelow(10_000);
+    }
+
+    public function test_error_bags_left_by_earlier_forms_are_bounded_too(): void
+    {
+        Route::middleware('web')->post('/__bags', function () {
+            foreach (range(1, 1000) as $i) {
+                back()->withErrors(['email' => 'Not an address.'], str_pad((string) $i, 100, 'b'));
+            }
+        });
+
+        $this->post('/__bags')->assertOk();
+
+        $this->assertStoredBelow(2 * GuestFlashLimit::MAX_BYTES);
     }
 
     public function test_an_error_bag_named_at_length_is_not_kept(): void
