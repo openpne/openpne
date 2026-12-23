@@ -1,5 +1,6 @@
 import { Paperclip, Reply, SendHorizontal, X } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react';
+import { AiChip } from '@/components/ai-chip';
 import { BLEED_EDGES } from '@/components/card';
 import { AttachmentPreview } from '@/components/compose/attachment-preview';
 import { useComposerEngaged } from '@/components/compose/compose-sheet-action';
@@ -13,7 +14,6 @@ import { SendFailed } from '@/lib/chat/use-chat-stream';
 import { useComposerHeight } from '@/lib/chat/use-composer-height';
 import { useT } from '@/lib/i18n';
 import { focusAfterSend } from '@/lib/keep-focus';
-import { markedName } from '@/lib/identity-mark';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { acceptPicks, isPicture, MAX_POST_IMAGES, sizeLabel, withinAttachmentCap } from '@/lib/image-picks';
 import { safeUrl } from '@/lib/safe-url';
@@ -181,7 +181,7 @@ export function TalkComposer({
     // The server's verdict first: it explains why the message was refused, which a cap note does not.
     const attachmentNote = imageError || capNote;
 
-    const replyName = replyTo === null ? '' : replyTo.author ? markedName(replyTo.author.name, replyTo.author.isAi, t) : t('%Withdrawn_member%');
+    const replyName = replyTo === null ? '' : (replyTo.author?.name ?? t('%Withdrawn_member%'));
     const replyLine = replyTo === null ? '' : replyPreview(replyTo, t('Image'), t('File'));
 
     return (
@@ -210,8 +210,10 @@ export function TalkComposer({
             {replyTo !== null && (
                 <div className="mb-2 flex items-center gap-2 rounded-lg border border-border bg-muted/40 py-1.5 pr-1.5 pl-3 text-sm">
                     <Reply className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                    <span className="shrink-0">{t('Replying to :name', { name: replyName })}</span>
-                    {replyLine !== '' && <span className="min-w-0 truncate text-muted-foreground">{replyLine}</span>}
+                    {/* The excerpt gives way before the name does, and both before the button that cancels. */}
+                    <span className="min-w-0 truncate">{t('Replying to :name', { name: replyName })}</span>
+                    <AiChip isAi={replyTo.author?.isAi ?? false} />
+                    {replyLine !== '' && <span className="min-w-0 shrink-[999] truncate text-muted-foreground">{replyLine}</span>}
                     <Tip label={t('Cancel reply')}>
                         <button
                             type="button"

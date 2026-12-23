@@ -57,11 +57,12 @@ test('a folded row drops the header but still speaks its author and its time', (
     expect(queryByRole('link', { name: 'Rin' })).toBeNull();
     // Two lanes, one minute: what a cursor reveals in the gutter, and what a screen reader is told.
     const stamps = [...container.querySelectorAll('time')];
-    expect(stamps.map((stamp) => stamp.textContent)).toEqual(['10:00', '10:00']);
+    // The drawn one is generated content, which a copy across rows leaves out.
+    expect(stamps.map((stamp) => stamp.textContent)).toEqual(['', '10:00']);
+    expect(stamps[0]?.dataset.text).toBe('10:00');
     expect(stamps.filter((stamp) => stamp.closest('[aria-hidden]') !== null)).toHaveLength(1);
     expect(container.querySelector('.sr-only')?.textContent).toBe('Rin, 10:00');
-    // Neither is on screen as words, so a copy across rows leaves both out.
-    expect(stamps.every((stamp) => stamp.closest('.select-none') !== null)).toBe(true);
+    expect(stamps[1]?.closest('.sr-only.select-none')).not.toBeNull();
 });
 
 test('a folded row by an AI account speaks the AI mark the hidden header drew', () => {

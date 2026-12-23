@@ -260,7 +260,9 @@ test('a folded row keeps its time in the gutter, spoken as well as drawn', () =>
     // today's order of children, and the companion test below asserts an absence.
     const stamps = [...container.querySelectorAll('time')];
     // Two lanes, one minute: what a cursor reveals, and what a screen reader is told instead.
-    expect(stamps.map((stamp) => stamp.textContent)).toEqual(['10:00', '10:00']);
+    // The drawn one is generated content, which a copy across rows leaves out.
+    expect(stamps.map((stamp) => stamp.textContent)).toEqual(['', '10:00']);
+    expect(stamps[0]?.dataset.text).toBe('10:00');
     // Whether the drawn one is visible is the hover rule, which a component test never loads; that it
     // is hidden from the spoken lane is here.
     expect(stamps.filter((stamp) => stamp.closest('[aria-hidden]') !== null)).toHaveLength(1);
@@ -441,7 +443,7 @@ test('the bar offers editing only where the server allows it', () => {
     expect(screen.getByRole('button', { name: 'Edit message' })).toBeTruthy();
 });
 
-test('a folded row by an AI account speaks the AI mark, and neither of its times is copied with the words', () => {
+test('a folded row by an AI account speaks the AI mark, in words no copy picks up', () => {
     const { container } = renderWithProviders(
         <ul>
             <TalkMessageRow
@@ -460,11 +462,11 @@ test('a folded row by an AI account speaks the AI mark, and neither of its times
 
     const stamps = [...container.querySelectorAll('time')];
     expect(stamps[1]?.parentElement?.textContent).toBe('Rin (AI), 10:00');
-    expect(stamps.map((stamp) => stamp.closest('.select-none') !== null)).toEqual([true, true]);
+    expect(stamps[1]?.closest('.sr-only.select-none')).not.toBeNull();
 });
 
 test('a reply to an AI account marks the name it quotes', () => {
     renderRow({ inReplyTo: { deleted: false, id: 5, cursor: '5', author: { ...message.author!, isAi: true }, excerpt: 'Which rope?', thumbnailUrl: null } });
 
-    expect(screen.getByRole('button', { name: /Rin \(AI\)/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Go to the replied message: Rin AI Which rope?' })).toBeTruthy();
 });

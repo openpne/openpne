@@ -60,11 +60,13 @@ function ReplyHeader({ reference, onJump }: { reference: TalkReplyReference; onJ
             <span className="sr-only select-none">{t('Go to the replied message')}: </span>
             {elbow}
             <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                <span className="shrink-0">{reference.author ? markedName(reference.author.name, reference.author.isAi, t) : t('%Withdrawn_member%')}</span>
+                {/* The excerpt gives way before the name does. */}
+                <span className="min-w-0 truncate">{reference.author?.name ?? t('%Withdrawn_member%')}</span>
+                <AiChip isAi={reference.author?.isAi ?? false} />
                 {reference.thumbnailUrl !== null && (
                     <img src={reference.thumbnailUrl} alt="" className="size-5 shrink-0 rounded object-cover" />
                 )}
-                <span className="min-w-0 truncate">{reference.excerpt}</span>
+                <span className="min-w-0 shrink-[999] truncate">{reference.excerpt}</span>
             </span>
         </button>
     );
@@ -330,13 +332,13 @@ export function TalkMessageRow({
                 <div className="col-start-1 row-start-2">
                     {grouped ? (
                         // `aria-hidden`, because a screen reader is told rather than shown: a folded
-                        // row speaks its author and its time below. Neither is selectable, so
-                        // a copy across rows carries only what the reader sees.
+                        // row speaks its author and its time below. Neither is in a copy
+                        // across rows, which carries only what the reader sees.
                         <span
                             aria-hidden
-                            className="block select-none text-right text-xs leading-6 text-muted-foreground tabular-nums opacity-0 transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 motion-reduce:transition-none"
+                            className="block text-right text-xs leading-6 text-muted-foreground tabular-nums opacity-0 transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 motion-reduce:transition-none"
                         >
-                            <Timestamp at={message.createdAt} preset="clockTime" />
+                            <Timestamp at={message.createdAt} preset="clockTime" outOfCopy />
                         </span>
                     ) : (
                         <Avatar
