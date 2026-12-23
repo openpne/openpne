@@ -14,4 +14,15 @@ enum GroupEventActionFailure: string
     case EventExpired = 'event_expired';
     case EventAtCapacity = 'event_at_capacity';
     case TooManyImages = 'too_many_images';
+
+    /** What the member is told when the roster refuses them; null for every other failure. */
+    public function rosterMessage(): ?string
+    {
+        return match ($this) {
+            self::EventClosed => __('This event has closed.'),
+            self::EventExpired => __('The application deadline has passed.'),
+            self::EventAtCapacity => __('This event is full.'),
+            default => null,
+        };
+    }
 }

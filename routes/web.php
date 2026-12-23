@@ -23,6 +23,7 @@ use App\Features\Group\GroupCoverController;
 use App\Features\Group\GroupMemberManageController;
 use App\Features\GroupEvent\GroupEventCommentController;
 use App\Features\GroupEvent\GroupEventController;
+use App\Features\GroupEvent\GroupEventParticipationController;
 use App\Features\GroupEvent\GroupEventReactionController;
 use App\Features\GroupTalk\GroupTalkController;
 use App\Features\GroupTalk\GroupTalkReactionController;
@@ -1036,6 +1037,11 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/events/{event}/delete', 'delete')->whereNumber('event')->name('group.events.delete');
         Route::get('/events/{event}/members', 'memberList')->whereNumber('event')->name('group.events.member_list');
         Route::get('/events/{event}', 'show')->whereNumber('event')->name('group.events.show');
+    });
+
+    Route::middleware(EnsureFeatureEnabled::class.':groupEvent')->controller(GroupEventParticipationController::class)->group(function () {
+        Route::post('/events/{event}/participation', 'store')->whereNumber('event')->middleware('throttle:posting')->name('group.events.participation.store');
+        Route::post('/events/{event}/participation/delete', 'delete')->whereNumber('event')->middleware('throttle:posting')->name('group.events.participation.delete');
     });
 
     // OpenPNE 3 communityEventComment; the post carries the merged RSVP form.

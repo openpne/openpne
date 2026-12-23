@@ -114,6 +114,21 @@ labels are what keep them from reading as one.
 The migration that introduced the column backfills it from the comments and must run with no old
 code writing: the old comment path bumped `updated_at` only, and the new one needs the column.
 
+## Taking part in an event
+
+OpenPNE 3 took an RSVP only through the comment form, with a comment required, and Classic keeps
+that: its button posts to the comment endpoint, which flips the member's participation. Modern has
+one button beside the event's facts and no comment to write
+([`GroupEventParticipationController`](../../app/Features/GroupEvent/GroupEventParticipationController.php)).
+It asks for a state, joined or not, rather than a flip, so a page left open or a second press cannot
+undo what the member meant. Both ways end in
+[`SetParticipation`](../../app/Features/GroupEvent/Actions/SetParticipation.php), under the same
+limits.
+
+Without a comment the event does not rise on the board and nobody is notified: both follow comments,
+not the roster. A reader outside the group is told that only members can join or comment, with a
+link to the group's page.
+
 ## Reactions
 
 A topic, an event and each of their comments take the emoji reactions of [reactions.md](reactions.md)

@@ -3,6 +3,7 @@
 namespace App\Features\GroupTopic;
 
 use App\Compat\RouteParityRegistry;
+use App\Features\Group\GroupMembership;
 use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupTopic\Actions\CreateTopic;
@@ -130,12 +131,14 @@ class GroupTopicController extends Controller
                 $found->loadMissing('member.avatar.file');
                 $thread = GroupTopicCommentThread::paginate($found, $request->query('order'), $request->query('page'));
                 $linkCards->ensureAll($thread->comments);
+                $canComment = GroupTopicAccess::canComment($found, $viewer);
 
                 return Inertia::render('group/topic/show', [
                     'group' => GroupSerializer::summary($found->group),
                     'topic' => GroupTopicSerializer::detail($found, $viewer, $reactions->of($viewer, $found)),
                     'thread' => GroupTopicSerializer::thread($thread, $viewer, $reactions($viewer, GroupTopicComment::class, $thread->comments->modelKeys())),
-                    'canComment' => GroupTopicAccess::canComment($found, $viewer),
+                    'canComment' => $canComment,
+                    'joinPending' => ! $canComment && GroupMembership::isPending($found->group, $viewer),
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
                     'canEdit' => GroupTopicAccess::canEditTopic($found, $viewer),
