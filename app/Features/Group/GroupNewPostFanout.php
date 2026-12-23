@@ -5,11 +5,10 @@ namespace App\Features\Group;
 use App\Features\Block\BlockLookup;
 use App\Models\Member;
 use App\Notifications\Settings\NotificationKind;
+use App\Notifications\Settings\OptedOutMembers;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Notifications\Notification;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /** See docs/internals/notifications.md, "Broadcast fan-out". */
 class GroupNewPostFanout
@@ -30,19 +29,10 @@ class GroupNewPostFanout
                 if ($author !== null) {
                     $members = $members->except(BlockLookup::idsBlockedBetween($author));
                 }
-                $optedOut = $this->optedOut($kind, $members->pluck('id'));
+                $optedOut = OptedOutMembers::among($members->pluck('id'), [$kind]);
 
                 foreach ($members as $member) {
-                    $wants = fn (string $channel): bool => ! isset($optedOut[$channel][(int) $member->getKey()]);
-
-                    $channels = [];
-                    // A login-impossible member (no address) still gets the in-app feed row, but no mail.
-                    if ($mailTemplateEnabled && $member->email !== null && $wants('mail')) {
-                        $channels[] = 'mail';
-                    }
-                    if ($wants('web')) {
-                        $channels[] = 'database';
-                    }
+                    $channels = $optedOut->channelsFor((int) $member->getKey(), [$kind], canMail: $mailTemplateEnabled && $member->email !== null);
                     if ($channels === []) {
                         continue;
                     }
@@ -52,27 +42,5 @@ class GroupNewPostFanout
                     );
                 }
             });
-    }
-
-    /**
-     * Everyone absent from the result defaults to on.
-     *
-     * @param  Collection<int, int>  $ids
-     * @return array<string, array<int, true>>
-     */
-    private function optedOut(NotificationKind $kind, Collection $ids): array
-    {
-        $out = [];
-
-        DB::table('member_notification_settings')
-            ->where('kind', $kind->value)
-            ->where('is_enabled', false)
-            ->whereIntegerInRaw('member_id', $ids)
-            ->get(['member_id', 'channel'])
-            ->each(function (object $row) use (&$out): void {
-                $out[$row->channel][(int) $row->member_id] = true;
-            });
-
-        return $out;
     }
 }

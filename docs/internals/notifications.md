@@ -215,7 +215,8 @@ row is never duplicated per channel.
 
 `BroadcastDiaryPosted`, [`BroadcastTimelinePosted`](../../app/Jobs/BroadcastTimelinePosted.php) and
 [`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php) load only the opted-out set
-(`optedOut`), which is correct **because their kinds default to true on both channels**.
+([`OptedOutMembers`](../../app/Notifications/Settings/OptedOutMembers.php)), which is correct
+**because their kinds default to true on both channels**.
 
 New community topic/event postings broadcast the same way ([`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php)),
 but to the community's confirmed members (minus the author / banned / blocked) and gated by a single
