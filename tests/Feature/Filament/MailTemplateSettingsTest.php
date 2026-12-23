@@ -86,6 +86,32 @@ class MailTemplateSettingsTest extends TestCase
         $this->assertDatabaseHas('mail_template_translations', ['locale' => 'ja', 'subject' => null, 'body' => 'カスタム本文 {{ member.name }}']);
     }
 
+    public function test_editing_only_the_subject_leaves_the_body_tracking_the_default(): void
+    {
+        Livewire::test(MailTemplateSettings::class)
+            ->callAction(
+                TestAction::make('edit')->table('friend-accepted'),
+                data: ['ja__subject' => '件名だけ'],
+            )
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseCount('mail_template_translations', 1);
+        $this->assertDatabaseHas('mail_template_translations', ['locale' => 'ja', 'subject' => '件名だけ', 'body' => null]);
+
+        $rendered = app(MailTemplateService::class)->render(
+            MailTemplate::FriendAccepted, 'ja', ['member' => ['name' => 'Bob']],
+        );
+        $this->assertSame('件名だけ', $rendered->subject);
+        $this->assertStringContainsString('承諾', $rendered->body);
+
+        Livewire::test(MailTemplateSettings::class)
+            ->mountAction(TestAction::make('edit')->table('friend-accepted'))
+            ->assertSchemaStateSet([
+                'ja__subject' => '件名だけ',
+                'ja__body' => MailTemplate::FriendAccepted->defaultBody('ja'),
+            ]);
+    }
+
     public function test_a_blank_subject_over_the_default_body_writes_no_row(): void
     {
         Livewire::test(MailTemplateSettings::class)

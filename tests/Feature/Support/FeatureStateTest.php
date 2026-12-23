@@ -18,16 +18,16 @@ class FeatureStateTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_a_fresh_install_runs_every_unit_but_the_upload_box(): void
+    public function test_with_no_rows_every_unit_but_the_upload_box_runs(): void
     {
-        // A fresh migration writes no feature rows at all; every unit resolves to its default.
+        // Migrations write no feature rows, on a running site or for the OpenPNE 3 upgrade; only openpne:install does.
         $this->assertSame(
             [],
             DB::table('sns_settings')->where('key', 'like', 'feature_%')->pluck('key')->all(),
         );
 
         foreach (Feature::cases() as $feature) {
-            $this->assertSame($feature !== Feature::UploadFile, $feature->enabled(), "{$feature->value} on a fresh install");
+            $this->assertSame($feature !== Feature::UploadFile, $feature->enabled(), "{$feature->value} with no row");
         }
     }
 
@@ -91,6 +91,7 @@ class FeatureStateTest extends TestCase
             'friend' => true,
             'mcp' => true,
             'reactions' => true,
+            'block' => true,
             'uploadFile' => false,
         ], Feature::enabledMap());
     }

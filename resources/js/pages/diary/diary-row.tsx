@@ -13,7 +13,8 @@ export function DiaryRow({ diary, rich = false, actions }: { diary: DiarySummary
             href={`/diary/${diary.id}`}
             author={diary.author}
             date={<Timestamp at={diary.createdAt} preset="listStamp" />}
-            content={diary.title}
+            content={diary.label}
+            contentLines={diary.title === '' ? 2 : 1}
             commentCount={diary.commentCount}
             hasImages={diary.hasImages}
             excerpt={rich ? diary.excerpt : undefined}

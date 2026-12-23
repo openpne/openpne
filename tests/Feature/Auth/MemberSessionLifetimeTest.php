@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
+use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Tests\TestCase;
 
 class MemberSessionLifetimeTest extends TestCase
@@ -104,6 +105,64 @@ class MemberSessionLifetimeTest extends TestCase
         $this->assertSame(2, $this->handler('sessions')->gc(self::GUEST_MINUTES * 60));
 
         $this->assertSame(['guest-live', 'member-live'], DB::table('sessions')->orderBy('id')->pluck('id')->all());
+    }
+
+    public function test_a_session_read_as_expired_is_kept_when_its_row_is_swept_before_the_write(): void
+    {
+        foreach ([null, 7] as $userId) {
+            $this->seedRow('sessions', 'returning', $userId, self::MEMBER_MINUTES + 1);
+            $handler = $this->handler('sessions');
+
+            $this->assertSame('', $handler->read('returning'));
+            $this->assertSame(1, $handler->gc(self::GUEST_MINUTES * 60));
+            $handler->write('returning', 'new');
+
+            $this->assertSame('new', $this->handler('sessions')->read('returning'));
+            DB::table('sessions')->delete();
+        }
+    }
+
+    public function test_a_session_read_as_expired_takes_over_its_row_when_nothing_sweeps_it(): void
+    {
+        $this->seedRow('sessions', 'returning', null, self::GUEST_MINUTES + 1);
+        $handler = $this->handler('sessions');
+
+        $handler->read('returning');
+        $handler->write('returning', 'new');
+
+        $this->assertSame('new', $this->handler('sessions')->read('returning'));
+        $this->assertSame(1, DB::table('sessions')->count());
+    }
+
+    /** What a revocation or a logout elsewhere deletes during a request stays deleted. */
+    public function test_a_live_session_whose_row_is_deleted_before_the_write_is_not_brought_back(): void
+    {
+        $this->seedRow('sessions', 'revoked', 7, 1);
+        $handler = $this->handler('sessions');
+
+        $this->assertSame('payload', $handler->read('revoked'));
+        DB::table('sessions')->where('id', 'revoked')->delete();
+        $handler->write('revoked', 'payload');
+
+        $this->assertDatabaseMissing('sessions', ['id' => 'revoked']);
+    }
+
+    /** The garbage collection runs on every request here, before the page is answered. */
+    public function test_a_two_factor_sign_in_with_an_expired_cookie_reaches_its_second_step(): void
+    {
+        config(['session.lottery' => [1, 1]]);
+        $member = Member::factory()->create();
+        app(EnableTwoFactorAuthentication::class)($member, force: true);
+        $member->forceFill(['two_factor_confirmed_at' => now()])->save();
+        $id = str_repeat('a', 40);
+        $this->seedRow('sessions', $id, null, self::GUEST_MINUTES + 1);
+
+        $this->withCookie(app('session.store')->getName(), $id)
+            ->post('/login', ['email' => $member->email, 'password' => 'password'])
+            ->assertRedirect('/two-factor-challenge');
+
+        $payload = (string) DB::table('sessions')->where('id', $id)->value('payload');
+        $this->assertSame($member->getKey(), data_get(json_decode(base64_decode($payload), true), 'login.id'));
     }
 
     public function test_one_gc_removes_a_bounded_number_of_rows_oldest_first(): void

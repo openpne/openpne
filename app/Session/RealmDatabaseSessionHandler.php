@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
 
 /**
  * A row that names a user idles for $memberMinutes, any other row for the framework's minutes
- * (docs/internals/sessions.md, "Lifetimes"). Null $memberMinutes is the framework's handler.
+ * (docs/internals/sessions.md, "Lifetimes"). Null $memberMinutes keeps the framework's lifetimes.
  */
 class RealmDatabaseSessionHandler extends DatabaseSessionHandler
 {
@@ -29,6 +29,21 @@ class RealmDatabaseSessionHandler extends DatabaseSessionHandler
         private readonly ?int $memberMinutes = null,
     ) {
         parent::__construct($connection, $table, $minutes, $container);
+    }
+
+    /**
+     * The framework counts an expired row as there to update, but a gc before the write, this request's own
+     * included, may delete it. Counted as absent, it is looked up again by write(), which inserts if it is gone.
+     */
+    public function read($sessionId): string|false
+    {
+        $data = parent::read($sessionId);
+
+        if ($data === '') {
+            $this->exists = false;
+        }
+
+        return $data;
     }
 
     protected function expired($session)

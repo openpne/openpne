@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { Passkeys, ServerError } from '@laravel/passkeys';
 import { ChevronRight, CircleAlert, KeyRound, Lock, Smartphone, Ticket } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MutableRefObject, type ReactNode, type RefObject } from 'react';
@@ -14,6 +14,7 @@ import { useT } from '@/lib/i18n';
 import { wipeOnPageCache } from '@/lib/page-cache-wipe';
 import { PASSKEY_ROUTES, passkeyErrorKey, withConsentToken } from '@/lib/passkeys';
 import { noMethodReason, usableMethods, type ReauthMethod, type ReauthPurpose, type ReauthState } from '@/lib/reauth-methods';
+import type { PageProps } from '@/types';
 
 /** A grant the server issued; `expiresAt` is this browser's clock, so a form can ask again before it sends. */
 export interface ReauthGrant {
@@ -80,6 +81,7 @@ const RELOGIN_URL = '/login';
 /** One method at a time, the strongest this device can use first (docs/internals/security.md, "Grants"). */
 export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed, onStale, action, codeHelp, opening, onGone, onClose, initialMethod, initialErrors }: PanelProps) {
     const t = useT();
+    const email = usePage<PageProps>().props.auth.user?.email;
     const supported = useMemo(() => Passkeys.isSupported(), []);
     const usable = usableMethods(state, supported, purpose);
     // New recovery codes take an authenticator code whichever way the member proves themselves.
@@ -466,6 +468,8 @@ export function ReauthPanel({ purpose, subject, consentToken, state, onConfirmed
                 {view === 'recovery' && state.passkey && !supported && (
                     <p className="text-sm text-foreground">{t('This device cannot use passkeys, so confirm with your password and a recovery code.')}</p>
                 )}
+                {/* Not sent: it tells a password manager which account the password belongs to. */}
+                <input type="email" id="reauth_username" autoComplete="username" value={email ?? ''} readOnly hidden />
                 {password}
                 {view === 'totp' && code}
                 {view === 'recovery' && (

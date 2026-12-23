@@ -11,7 +11,7 @@ const CODES = ['aaaaa-11111', 'bbbbb-22222'];
 
 const page = vi.hoisted(() => ({ flash: {} as Record<string, unknown> }));
 vi.mock('@inertiajs/react', () => ({
-    usePage: () => ({ flash: page.flash, props: {} }),
+    usePage: () => ({ flash: page.flash, props: { auth: { user: { email: 'me@example.com' } } } }),
     useForm: <T extends object>(data: T) => ({
         data,
         errors: {},

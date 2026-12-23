@@ -89,6 +89,7 @@ class WriteThrottleRoutesTest extends TestCase
             'group.board_search.form' => ['group.board_search.form', 'throttle:search'],
             'group.topics.search' => ['group.topics.search', 'throttle:search'],
             'group.events.search' => ['group.events.search', 'throttle:search'],
+            'group.talk.search' => ['group.talk.search', 'throttle:search'],
         ];
     }
 

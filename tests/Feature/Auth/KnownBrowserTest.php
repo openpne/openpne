@@ -67,8 +67,7 @@ class KnownBrowserTest extends TestCase
     {
         parent::setUp();
 
-        // No lottery: these jars, unlike a browser, send a cookie past its expiry, and a session collected as it is read is not saved.
-        config(['session.driver' => 'database', 'session.lottery' => [0, 1], 'openpne.surface_mode' => 'modern_default']);
+        config(['session.driver' => 'database', 'openpne.surface_mode' => 'modern_default']);
         Notification::fake();
         $this->withoutMiddleware(ThrottleRequests::class);
         Route::middleware('web')->get('/_probe/me', fn () => (string) (Auth::guard('member')->id() ?? 'guest'));

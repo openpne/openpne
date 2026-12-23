@@ -20,6 +20,7 @@ use App\Upgrade\SourceSchema;
 use App\Upgrade\StepRegistry;
 use App\Upgrade\Steps\DirectMessageMailSettingUpgrade;
 use App\Upgrade\Steps\FileUpgrade;
+use App\Upgrade\Steps\FriendshipUpgrade;
 use App\Upgrade\Steps\GadgetConfigUpgrade;
 use App\Upgrade\Steps\GadgetUpgrade;
 use App\Upgrade\Steps\GroupUpgrade;
@@ -63,6 +64,9 @@ final class UpgradeRunner
 
     /** The `step_key` of the completion marker, written once on the first full success; not a step either. */
     public const RUN_KEY = 'upgrade_completed';
+
+    /** The `step_key` a reset holds while it empties the targets; one left behind is a restart that stopped partway. */
+    public const RESET_KEY = 'reset_running';
 
     /** Ends every refusal to resume. A site completed before the completion marker existed can be refused too, so it names who may restart. */
     private const RESTART_ADVICE = 'finish it with the build that started it, or, on a site nobody uses yet, start over with --force-restart, which empties the OpenPNE 4 tables. If that run stops on `file` and `file_bin`, start again from a fresh database (docs/upgrading-from-openpne3.md, stages 1 and 2).';
@@ -199,6 +203,9 @@ final class UpgradeRunner
         $adminRequestReport = ! $source->hasErrors() && $this->hasStep(GroupUpgrade::class)
             ? (new AdminRequestPreflight)->inspect($options->sourcePrefix, $options->sourceDatabase)
             : new PreflightReport([], []);
+        $friendReport = ! $source->hasErrors() && $this->hasStep(FriendshipUpgrade::class)
+            ? (new FriendPairPreflight)->inspect($options->sourcePrefix, $options->sourceDatabase)
+            : new PreflightReport([], []);
         $timelineReport = ! $source->hasErrors() && $this->hasStep(PluginFeatureUpgrade::class) && $this->hasStep(GadgetUpgrade::class) && $this->hasStep(TimelinePostUpgrade::class)
             ? (new TimelinePluginPreflight)->inspect($options->sourcePrefix, $options->sourceDatabase)
             : new PreflightReport([], []);
@@ -219,7 +226,7 @@ final class UpgradeRunner
 
         // Before the abort, not after: these are already known, and an operator preparing a cutover
         // should see everything the source needs fixed in one run rather than one abort at a time.
-        foreach (array_merge($mailReport->warnings, $activityReport->warnings, $niceReport->warnings, $uploadReport->warnings, $adminRequestReport->warnings, $timelineReport->warnings, $phoneAreaReport->warnings, $loginReport->warnings) as $warning) {
+        foreach (array_merge($mailReport->warnings, $activityReport->warnings, $niceReport->warnings, $uploadReport->warnings, $adminRequestReport->warnings, $friendReport->warnings, $timelineReport->warnings, $phoneAreaReport->warnings, $loginReport->warnings) as $warning) {
             $report->warning($warning);
         }
 
@@ -526,6 +533,11 @@ final class UpgradeRunner
      */
     public function resumeVerdict(): ResumeVerdict
     {
+        // Before the completion: nothing the other rows say holds once their tables are being emptied.
+        if (UpgradeState::query()->where('step_key', self::RESET_KEY)->exists()) {
+            return new ResumeVerdict(ResumeVerdict::BLOCKED, 'a --force-restart stopped while it was emptying the OpenPNE 4 tables; run it again with --force-restart');
+        }
+
         $completed = UpgradeState::query()->where('step_key', self::RUN_KEY)->first();
         if ($completed !== null) {
             $at = $completed->metadata['completed_at'] ?? $completed->finished_at?->toIso8601String() ?? 'an earlier run';
@@ -745,6 +757,8 @@ final class UpgradeRunner
 
         // Before the targets, so a store it cannot reach stops it with only sessions gone; again after them, for a sign-in between.
         $this->emptySessionStore();
+
+        UpgradeState::updateOrCreate(['step_key' => self::RESET_KEY], ['status' => UpgradeState::STATUS_RUNNING, 'started_at' => now()]);
 
         if ($mysql && in_array('files', $this->targetTables(), true)) {
             (new FileBinMigration)->dropForeignKey();

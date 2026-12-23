@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+// Rows for the browser tests, made through the real actions. Prints JSON.
+//   seed.php member <name>    one member, who can sign in
+//   seed.php long-names       a member with long names on every screen, and those screens
+
+use App\Features\Diary\Actions\CreateComment;
+use App\Features\Diary\Actions\CreateDiary;
+use App\Features\Diary\Data\DiaryFormData;
+use App\Features\DirectMessage\Actions\SendDirectMessage;
+use App\Features\DirectMessage\DirectMessageComposeData;
+use App\Features\Friend\Actions\AcceptFriendRequest;
+use App\Features\Friend\Actions\SendFriendRequest;
+use App\Features\Group\Actions\CreateGroup;
+use App\Features\Group\Actions\JoinGroup;
+use App\Features\Group\Data\GroupFormData;
+use App\Features\Group\JoinPolicy;
+use App\Features\GroupEvent\Actions\CreateEvent;
+use App\Features\GroupEvent\Actions\CreateEventComment;
+use App\Features\GroupEvent\Data\GroupEventFormData;
+use App\Features\GroupTalk\Actions\CreateGroupMessage;
+use App\Features\GroupTopic\Actions\CreateTopic;
+use App\Features\GroupTopic\Actions\CreateTopicComment;
+use App\Features\GroupTopic\Data\GroupTopicFormData;
+use App\Features\GroupTopic\TopicPostAuthority;
+use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Timeline\Actions\CreateReply;
+use App\Features\Timeline\Actions\CreateTimelinePost;
+use App\Features\Timeline\Data\TimelinePostFormData;
+use App\Models\Group;
+use App\Models\Member;
+use App\Support\Visibility;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\Date;
+
+$root = dirname(__DIR__, 3);
+require "$root/vendor/autoload.php";
+$app = require "$root/bootstrap/app.php";
+$app->make(Kernel::class)->bootstrap();
+
+const PASSWORD = 'correct-horse-battery-1';
+
+$member = static fn (string $name): Member => Member::factory()->create([
+    'name' => $name,
+    'email' => bin2hex(random_bytes(8)).'@example.com',
+    'password' => PASSWORD,
+]);
+$signIn = static fn (Member $who): array => ['id' => $who->id, 'name' => $who->name, 'email' => $who->email, 'password' => PASSWORD];
+
+if (($argv[1] ?? '') === 'member') {
+    echo json_encode($signIn($member($argv[2])));
+    exit(0);
+}
+
+$run = static fn (string $action, mixed ...$arguments): mixed => app($action)(...$arguments);
+
+$reader = $member('山田花子');
+// Without a space to break at, and with a word longer than a phone is wide.
+$friends = array_map($member, [
+    '週末だけ山に登っている会社員の佐藤さん',
+    'Maximilian-Alexander_Featherstonehaugh',
+    '鈴木',
+]);
+foreach ($friends as $friend) {
+    $run(SendFriendRequest::class, $friend, $reader);
+    $run(AcceptFriendRequest::class, $reader, $friend);
+}
+$run(SendFriendRequest::class, $member('はじめましてよろしくお願いします田中です'), $reader, 'はじめまして。同じ山の会にいる田中です。');
+
+$long = '写真とカメラと旅の思い出をゆっくり語り合うための大人の集まり';
+$url = 'https://example.com/a/very/long/address/that/has/no/place/to/break/at/all.html';
+$groups = array_map(static function (string $name) use ($run, $friends): Group {
+    return $run(CreateGroup::class, $friends[0], new GroupFormData($name, "{$name}です。", JoinPolicy::Open, null, true, TopicReadAccess::Everyone, TopicPostAuthority::Members));
+}, [$long, 'International_Photography_and_Travel_Enthusiasts_Association', '読書会']);
+
+// A date of another year is the longest one a row carries.
+$lastYear = now()->setDate(now()->year - 1, 12, 28);
+foreach ($groups as $n => $group) {
+    Date::setTestNow($n === 0 ? null : $lastYear);
+    foreach ([$reader, $friends[1], $friends[2]] as $joining) {
+        $run(JoinGroup::class, $joining, $group);
+    }
+
+    $topic = $run(CreateTopic::class, $friends[$n], $group, new GroupTopicFormData("次に集まる場所と持ち物についてみんなで決めるためのトピック{$n}", "意見をください。\n{$url}"));
+    $event = $run(CreateEvent::class, $friends[$n], $group, new GroupEventFormData("秋の紅葉を見ながらゆっくり歩いて写真を撮る日帰りの集まり{$n}", "駅に集合です。\n{$url}", now()->addMonth()->toDateString(), '9時30分に改札の前へ', '高尾山口駅の改札を出てすぐ右の広場', null, 20));
+    foreach ($friends as $friend) {
+        $run(CreateTopicComment::class, $friend, $topic, "賛成です。{$url}");
+        $run(CreateEventComment::class, $friend, $event, "参加します。{$url}");
+        $run(CreateGroupMessage::class, $friend, $group, "写真を送りました。{$url}");
+    }
+}
+
+foreach ([$reader, ...$friends] as $n => $author) {
+    Date::setTestNow($n % 2 === 0 ? null : $lastYear);
+    $diary = $run(CreateDiary::class, $author, new DiaryFormData('朝早く起きて山に登り、下りてから温泉に入ってきた長い一日のこと', "よく晴れました。\n{$url}", Visibility::Members));
+    $post = $run(CreateTimelinePost::class, $author, new TimelinePostFormData("山頂に着きました {$url}", Visibility::Members));
+    foreach ($friends as $friend) {
+        $run(CreateComment::class, $friend, $diary, "いいですね。{$url}");
+        $run(CreateReply::class, $friend, $post, "おつかれさま {$url}");
+    }
+}
+Date::setTestNow();
+foreach ($friends as $friend) {
+    $message = $run(SendDirectMessage::class, $friend, new DirectMessageComposeData($reader->id, '来月の集まりの場所と時間についての相談です', "都合を教えてください。\n{$url}"), false);
+}
+
+echo json_encode($signIn($reader) + ['records' => [
+    'friend' => $friends[0]->id,
+    'group' => $groups[0]->id,
+    'topic' => $groups[0]->topics()->value('id'),
+    'event' => $groups[0]->events()->value('id'),
+    'diary' => $diary->id,
+    'post' => $post->id,
+    'message' => $message->id,
+]]);

@@ -54,6 +54,7 @@ final class Warning
         NicePreflight::W_UNKNOWN_TABLE => self::UNKNOWN,
         UploadFileOwnerPreflight::W_OWNERLESS => self::REVIEW,
         AdminRequestPreflight::W_EARLIER_ADMIN => self::DROPPED,
+        FriendPairPreflight::W_ONE_WAY => self::REVIEW,
         TimelinePluginPreflight::W_OFF_WITH_POSTS => self::REVIEW,
         TimelinePluginPreflight::W_PLUGIN_GADGET => self::DROPPED,
         SmartphoneAreaPreflight::W_FREE_AREA => self::DROPPED,

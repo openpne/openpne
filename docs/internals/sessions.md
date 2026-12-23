@@ -83,7 +83,12 @@ are is in [security.md](security.md#session-lifetime).
 
 - **Expired rows go a few thousand at a time.** The framework collects garbage before a page is
   answered, on 2 requests in 100, so the handler's `gc()` bounds what one run deletes, oldest first,
-  and a larger backlog takes several runs.
+  and a larger backlog takes several runs. That run can delete the very row the request came with: a
+  browser returning with an expired cookie keeps its session id, so the row read as expired counts as
+  absent, and what the request puts in the session (the first step of a two-factor sign-in, a form's
+  token) is inserted if the row is gone. The insert brings back nothing of the old session, which was
+  read as empty; a row that was read live is still only updated, so one a revocation deletes meanwhile
+  stays deleted.
 
 ## What a guest's form leaves
 

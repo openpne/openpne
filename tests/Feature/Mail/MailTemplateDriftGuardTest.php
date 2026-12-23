@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Mail;
 
+use App\Features\GroupEvent\EventArrangements;
 use App\Mail\Template\MailTemplate;
 use App\Mail\Template\MailTemplateRenderer;
 use App\Mail\Template\MailTemplateService;
 use App\Models\Diary;
 use App\Models\DirectMessage;
 use App\Models\Group;
+use App\Models\GroupEvent;
 use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\Member;
@@ -25,6 +27,7 @@ use App\Notifications\Friend\FriendRequestAcceptedNotification;
 use App\Notifications\Friend\FriendRequestedNotification;
 use App\Notifications\Group\GroupJoinedNotification;
 use App\Notifications\Group\GroupJoinRequestedNotification;
+use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
 use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
 use App\Notifications\GroupTopic\TopicCommentedNotification;
@@ -93,6 +96,7 @@ class MailTemplateDriftGuardTest extends TestCase
         $topic = GroupTopic::factory()->create(['member_id' => $recipient->getKey()]);
         $topicComment = $topic->comments()->create(['member_id' => $sender->getKey(), 'number' => 1, 'body' => 'a comment']);
         $group = Group::factory()->create();
+        $event = GroupEvent::factory()->create(['group_id' => $group->getKey()]);
         $post = TimelinePost::factory()->create(['member_id' => $sender->getKey()]);
         $talkMessage = GroupMessage::factory()->create(['group_id' => $group->getKey(), 'member_id' => $sender->getKey()]);
 
@@ -110,6 +114,7 @@ class MailTemplateDriftGuardTest extends TestCase
             [new DiaryCommentedNotification($sender, $diary, $comment, CommentReason::Reply), $recipient],
             [new DiaryPostedNotification($diary, $sender, ['mail']), $recipient],
             [new TopicCommentedNotification($sender, $topic, $topicComment, CommentReason::Reply), $recipient],
+            [new EventArrangementsChangedNotification($event, (int) $sender->getKey(), EventArrangements::of($event), ['mail']), $recipient],
             [new GroupJoinedNotification($group, $sender), $recipient],
             [new GroupJoinRequestedNotification($group, $sender), $recipient],
             [new RegistrationCompletedNotification('en'), $recipient],

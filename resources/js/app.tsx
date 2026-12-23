@@ -16,6 +16,7 @@ import { conversationVisitOptions } from '@/lib/chat/opening-scroll';
 import { installHistoryRestore } from '@/lib/history-restore';
 import { installHttpExceptionHandling } from '@/lib/http-exception';
 import { installNotificationOpen } from '@/lib/notification-open';
+import { trackPageLanding } from '@/lib/page-landing';
 import { pageModules, pagePath } from '@/lib/page-modules';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { withUnreadPrefix } from '@/lib/unread-title';
@@ -52,7 +53,7 @@ void createInertiaApp({
         // being scrolled.
         visitOptions: (_href: string, options: { preserveScroll?: unknown }) => conversationVisitOptions(options),
     },
-    resolve: (name) => resolvePageComponent<ResolvedComponent>(pagePath(name), pageModules),
+    resolve: (name) => trackPageLanding(resolvePageComponent<ResolvedComponent>(pagePath(name), pageModules)),
     // A page overrides its frame by returning an object from `Page.layout` (Inertia merges it into
     // this layout's props); returning a component instead replaces the layout entirely.
     layout: (name: string) => (name.startsWith('auth/') ? undefined : MemberLayout),

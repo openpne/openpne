@@ -55,12 +55,12 @@ class FeatureRouteMiddlewarePinTest extends TestCase
     private const MIN_REACTION_ROUTES = 24;
 
     /**
-     * Feature-owned routes deliberately left ungated; empty is a valid state, and a new exemption is a
-     * conscious entry here.
+     * Feature-owned routes deliberately left ungated; a new exemption is a conscious entry here. A
+     * member still sees and lifts their blocks while the unit is off.
      *
      * @var list<string>
      */
-    private const UNGATED = [];
+    private const UNGATED = ['block.list', 'block.remove.show', 'block.remove.submit'];
 
     public function test_every_route_carries_its_owners_gate_and_its_dependencies(): void
     {

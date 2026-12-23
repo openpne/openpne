@@ -6,6 +6,7 @@ import type { MemberRef } from '../community/types';
 import type { HomeGroup } from '@/components/sections/group-grid';
 import type { IssueMonth } from './issue-months';
 import type { SiteNoticeBody } from './site-notice';
+import type { TodaysBirthdays } from './birthdays';
 
 export interface IssueRef {
     /** The site's calendar day the issue covers, `Y-m-d` — a civil date, never an instant. */
@@ -105,6 +106,8 @@ export interface IssuePageProps extends PageProps {
     prev: IssueRef | null;
     /** Always null on the current issue — there is nothing after it yet. */
     next: IssueRef | null;
+    /** The front page's alone, and null there on a day with none; not part of the issue. */
+    birthdays?: TodaysBirthdays | null;
     /** Null unless this page is the one `/` serves; a past day's page sends null too. */
     notice: SiteNoticeBody | null;
     /** A past day's page alone: the issues of its month, for the band's calendar. */
