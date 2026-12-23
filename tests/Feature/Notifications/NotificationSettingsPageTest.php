@@ -8,6 +8,7 @@ use App\Http\Requests\Member\UpdateNotificationSettingsRequest;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\Member;
+use App\Notifications\Friend\FriendRequestAcceptedNotification;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\Feature;
@@ -315,5 +316,18 @@ class NotificationSettingsPageTest extends TestCase
     {
         $this->get('/member/configNotification')
             ->assertRedirect(route('member.config', ['category' => 'notification']));
+    }
+
+    public function test_the_link_in_a_notification_mail_opens_the_settings_of_the_members_surface(): void
+    {
+        $mail = (new FriendRequestAcceptedNotification(Member::factory()->create()))->locale('en')->toMail(Member::factory()->create());
+        $this->assertStringContainsString("Change or turn off these mails:\n".url('/member/config?category=notification'), $mail->viewData['body']);
+
+        $member = Member::factory()->create();
+        config(['openpne.surface_mode' => 'classic_only']);
+        $this->actingAs($member)->get('/member/config?category=notification')->assertOk()->assertViewIs('member.config');
+
+        config(['openpne.surface_mode' => 'modern_default']);
+        $this->actingAs($member)->get('/member/config?category=notification')->assertRedirect('/member/config/notifications');
     }
 }

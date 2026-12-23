@@ -47,6 +47,11 @@ enum MailTemplate: string
 
     case Signature = 'signature';
 
+    /** Declared by the mails a member can turn off in the notification settings, and by no other. */
+    private const NOTIFICATION_SETTINGS_URL = [
+        'notification_settings_url' => ['help' => 'The URL of the member’s notification settings.', 'sample' => 'https://example.test/member/config?category=notification'],
+    ];
+
     public function definition(): MailTemplateDefinition
     {
         return match ($this) {
@@ -101,6 +106,7 @@ enum MailTemplate: string
                 variables: [
                     'member.name' => ['help' => 'The requester’s name.', 'sample' => 'Example'],
                     'url' => ['help' => 'The %friend% management URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::FriendAccepted => new MailTemplateDefinition(
@@ -109,6 +115,7 @@ enum MailTemplate: string
                 caption: '%Friend% request accepted',
                 variables: [
                     'member.name' => ['help' => 'The name of the member who accepted.', 'sample' => 'Example'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::DirectMessageReceived => new MailTemplateDefinition(
@@ -123,6 +130,7 @@ enum MailTemplate: string
                     'message_subject' => ['help' => 'The message subject.', 'sample' => 'Example subject'],
                     'message_body' => ['help' => 'The message body.', 'sample' => 'Example body'],
                     'url' => ['help' => 'The message URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::DiaryCommentReceived => new MailTemplateDefinition(
@@ -136,6 +144,7 @@ enum MailTemplate: string
                     'diary_title' => ['help' => 'The %diary% title.', 'sample' => 'Example title'],
                     'body' => ['help' => 'The comment body.', 'sample' => 'Example body'],
                     'url' => ['help' => 'The %diary% URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::DiaryPostedNotified => new MailTemplateDefinition(
@@ -149,6 +158,7 @@ enum MailTemplate: string
                     'diary_title' => ['help' => 'The %diary% title.', 'sample' => 'Example title'],
                     'body' => ['help' => 'The posted content.', 'sample' => 'Example body'],
                     'url' => ['help' => 'The %diary% URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::TimelineMentionNotified => new MailTemplateDefinition(
@@ -160,6 +170,7 @@ enum MailTemplate: string
                     'member_name' => ['help' => 'The author’s name.', 'sample' => 'Example'],
                     'body' => ['help' => 'The posted content.', 'sample' => 'Example body'],
                     'url' => ['help' => 'The %activity% post URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::GroupTalkMentionNotified => new MailTemplateDefinition(
@@ -173,6 +184,7 @@ enum MailTemplate: string
                     'body' => ['help' => 'The posted content.', 'sample' => 'Example body'],
                     // Talk has no per-message screen, so the link opens the conversation at the message.
                     'url' => ['help' => 'The %community% talk URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::GroupTalkMessageNotified => new MailTemplateDefinition(
@@ -184,6 +196,7 @@ enum MailTemplate: string
                     'community_name' => ['help' => 'The %community% the message was posted in.', 'sample' => 'Example %community%'],
                     'body' => ['help' => 'The posted content.', 'sample' => 'Example body'],
                     'url' => ['help' => 'The %community% talk URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::TimelinePostingNotified => new MailTemplateDefinition(
@@ -198,6 +211,7 @@ enum MailTemplate: string
                     'author' => ['help' => 'The author’s name.', 'sample' => 'Example'],
                     'body' => ['help' => 'The posted content.', 'sample' => 'Example body'],
                     'url' => ['help' => 'The %activity% post URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::GroupPostingNotified => new MailTemplateDefinition(
@@ -213,6 +227,7 @@ enum MailTemplate: string
                     'nickname' => ['help' => 'The poster’s name.', 'sample' => 'Example'],
                     'body' => ['help' => 'The posted content.', 'sample' => 'Example body'],
                     'url' => ['help' => 'The %topic% or event URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::GroupEventArrangementsChanged => new MailTemplateDefinition(
@@ -228,6 +243,7 @@ enum MailTemplate: string
                     'previous_open_date' => ['help' => 'The date and its note before the change.', 'sample' => '2025-12-31 19:00-'],
                     'previous_area' => ['help' => 'The place before the change.', 'sample' => 'Example place'],
                     'url' => ['help' => 'The event URL.', 'sample' => 'https://example.test'],
+                    ...self::NOTIFICATION_SETTINGS_URL,
                 ],
             ),
             self::GroupJoinNotice => new MailTemplateDefinition(
@@ -376,6 +392,11 @@ enum MailTemplate: string
     public function isConfigurable(): bool
     {
         return $this->definition()->isConfigurable;
+    }
+
+    public function linksNotificationSettings(): bool
+    {
+        return array_key_exists('notification_settings_url', $this->definition()->variables);
     }
 
     public function isSendable(): bool

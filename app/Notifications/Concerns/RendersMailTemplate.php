@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications\Concerns;
 
+use App\Features\Member\MemberConfigCategory;
 use App\Mail\Template\MailTemplate;
 use App\Mail\Template\MailTemplateService;
 use App\Models\Member;
@@ -60,6 +61,9 @@ trait RendersMailTemplate
         // withLocale($this->locale) so the two already agree, but a direct toMail() (tests, preview) is
         // not wrapped — reading $this->locale keeps the rendered language deterministic either way.
         $locale = $this->locale ?? app()->getLocale();
+        if ($template->linksNotificationSettings()) {
+            $context['notification_settings_url'] = route('member.config', ['category' => MemberConfigCategory::Notification->value]);
+        }
         $rendered = app(MailTemplateService::class)->render($template, $locale, $context);
 
         // The mailer's address unless unconfigured, not OpenPNE 3's admin_mail_address (docs/internals/notifications.md, "Mail headers").

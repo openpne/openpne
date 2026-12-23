@@ -79,6 +79,12 @@ class MemberConfigController extends Controller
             return redirect()->route('member.config', ['category' => MemberConfigCategory::Email->value]);
         }
 
+        // Modern's settings page has no categories; the notification mails link here for either surface.
+        if ($request->query('category') === MemberConfigCategory::Notification->value
+            && SurfaceResolver::resolve($request, 'member') === SurfaceResolver::MODERN) {
+            return redirect()->route('member.config.notifications.edit');
+        }
+
         $viewer = $this->viewer();
         $currentSurface = Surface::from(SurfaceResolver::desktopSurface($request, 'member'));
 

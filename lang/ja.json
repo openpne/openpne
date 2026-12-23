@@ -1881,6 +1881,7 @@
     "The URL could not be copied.": "URLをコピーできませんでした。",
     "The URL for resetting a forgotten password.": "忘れたパスワードを再設定する画面のURL。",
     "The URL of the %community%’s pending requests.": "%community%の参加申請の一覧のURL。",
+    "The URL of the member’s notification settings.": "会員の通知設定画面のURL。",
     "The URL of the member’s settings.": "会員の設定画面のURL。",
     "The URL of the page for changing the password.": "パスワード変更画面のURL。",
     "The withdrawal of this account has already started. If it does not finish, ask the site administrator.": "このアカウントの退会はすでに始まっています。終わらない場合は、サイトの管理者に連絡してください。",
