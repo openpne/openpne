@@ -159,78 +159,23 @@ final class UpgradeRunner
         $preflight = new SourcePreflight($this->steps(), SourceSchema::default());
         $source = $preflight->inspect($options->sourcePrefix, $options->sourceDatabase);
 
-        // The file_bin bytes-complete check runs only on a clean structural verdict (it COUNTs the
-        // source `file` that verdict guards) and only when this run migrates files.
         $fileBin = new FileBinMigration;
         $migratesFiles = in_array('files', $this->targetTables(), true);
-        $fileBinErrors = $migratesFiles && ! $source->hasErrors()
-            ? $fileBin->preflight($options->sourcePrefix, $options->sourceDatabase)
-            : [];
 
-        // Same shape for the mail templates: it reads the source rows the structural check guards, and
-        // its errors are source states the translation step cannot survive, so they join this abort.
-        $mailReport = ! $source->hasErrors() && in_array('mail_template_translations', $this->targetTables(), true)
-            ? (new MailTemplatePreflight)->inspect($options->sourcePrefix, $options->sourceDatabase)
-            : new MailTemplatePreflightReport([], []);
+        // Only on a clean structural verdict: every row check reads the tables and columns it guards.
+        $rows = $source->hasErrors() ? new PreflightReport([], []) : $this->inspectRows($options, $preflight, $source);
 
-        // Also only on a clean structural verdict, since it counts rows in the guarded columns; an
-        // unresolvable inactive-member reference or a member missing from the source is a state no
-        // step can migrate correctly.
-        $memberErrors = ! $source->hasErrors()
-            ? self::memberReferenceErrors($preflight->inactiveMemberReferences($options->sourcePrefix, $options->sourceDatabase, $source->absentOptional))
-            : [];
-
-        // The activity routing's counts and the one-owner-per-file count, both reading rows the
-        // structural verdict guards; their errors are rows a step would fail on mid-run.
-        $activityReport = ! $source->hasErrors() && $this->readsSourceTable('activity_data')
-            ? (new ActivityPreflight)->inspect($options->sourcePrefix, $options->sourceDatabase)
-            : new PreflightReport([], []);
-        $niceReport = ! $source->hasErrors()
-            ? (new NicePreflight)->inspect($options->sourcePrefix, $options->sourceDatabase, array_values(array_diff($this->readSourceTables(), $source->absentOptional)))
-            : new PreflightReport([], []);
-        $sharedFileError = $migratesFiles && ! $source->hasErrors()
-            ? (new FileOwnerPreflight)->inspect($options->sourcePrefix, $options->sourceDatabase, array_values(array_diff($this->readSourceTables(), $source->absentOptional)))
-            : null;
-        $termErrors = ! $source->hasErrors() && $this->hasStep(TermOverrideUpgrade::class)
-            ? (new TermOverridePreflight)->inspect($options->sourcePrefix, $options->sourceDatabase)
-            : [];
-        $withdrawnTermErrors = ! $source->hasErrors() && $this->hasStep(WithdrawnMemberTermUpgrade::class)
-            ? (new WithdrawnMemberTermPreflight)->inspect($options->sourcePrefix, $options->sourceDatabase)
-            : [];
-        $uploadReport = ! $source->hasErrors() && $this->hasStep(FileUpgrade::class)
-            ? (new UploadFileOwnerPreflight)->inspect($options->sourcePrefix, $options->sourceDatabase, array_values(array_diff($this->readSourceTables(), $source->absentOptional)))
-            : new PreflightReport([], []);
-        $adminRequestReport = ! $source->hasErrors() && $this->hasStep(GroupUpgrade::class)
-            ? (new AdminRequestPreflight)->inspect($options->sourcePrefix, $options->sourceDatabase)
-            : new PreflightReport([], []);
-        $friendReport = ! $source->hasErrors() && $this->hasStep(FriendshipUpgrade::class)
-            ? (new FriendPairPreflight)->inspect($options->sourcePrefix, $options->sourceDatabase)
-            : new PreflightReport([], []);
-        $timelineReport = ! $source->hasErrors() && $this->hasStep(PluginFeatureUpgrade::class) && $this->hasStep(GadgetUpgrade::class) && $this->hasStep(TimelinePostUpgrade::class)
-            ? (new TimelinePluginPreflight)->inspect($options->sourcePrefix, $options->sourceDatabase)
-            : new PreflightReport([], []);
-        $phoneAreaReport = ! $source->hasErrors() && $this->hasStep(GadgetConfigUpgrade::class)
-            ? (new SmartphoneAreaPreflight)->inspect($options->sourcePrefix, $options->sourceDatabase)
-            : new PreflightReport([], []);
-        $loginReport = ! $source->hasErrors()
-            ? (new LoginPreflight)->inspect($this->steps(), $options->sourcePrefix, $options->sourceDatabase)
-            : new PreflightReport([], []);
-        // Evaluates every step's SELECT, so it needs the structural verdict the SELECTs assume.
-        $zeroDateErrors = ! $source->hasErrors()
-            ? (new ZeroDatePreflight($this->steps(), SourceSchema::default(), $this->compiler))->inspect($options->sourcePrefix, $options->sourceDatabase, $source->absentOptional)
-            : [];
-
-        foreach (array_merge($source->tableErrors, $source->columnErrors, $fileBinErrors, $mailReport->errors, $memberErrors, $activityReport->errors, $niceReport->errors, $sharedFileError !== null ? [$sharedFileError] : [], $termErrors, $withdrawnTermErrors, $zeroDateErrors) as $error) {
+        foreach ([...$source->tableErrors, ...$source->columnErrors, ...$rows->errors] as $error) {
             $report->error($error);
         }
 
         // Before the abort, not after: these are already known, and an operator preparing a cutover
         // should see everything the source needs fixed in one run rather than one abort at a time.
-        foreach (array_merge($mailReport->warnings, $activityReport->warnings, $niceReport->warnings, $uploadReport->warnings, $adminRequestReport->warnings, $friendReport->warnings, $timelineReport->warnings, $phoneAreaReport->warnings, $loginReport->warnings) as $warning) {
+        foreach ($rows->warnings as $warning) {
             $report->warning($warning);
         }
 
-        if ($source->hasErrors() || $fileBinErrors !== [] || $mailReport->hasErrors() || $memberErrors !== [] || $activityReport->hasErrors() || $niceReport->hasErrors() || $sharedFileError !== null || $termErrors !== [] || $withdrawnTermErrors !== [] || $zeroDateErrors !== []) {
+        if ($source->hasErrors() || $rows->hasErrors()) {
             $report->abort('the OpenPNE 3 source did not pass preflight; nothing was migrated.');
 
             return false;
@@ -408,6 +353,59 @@ final class UpgradeRunner
             // Reported, not thrown: a cache store that is down must not replace the run's own outcome.
             rescue(fn () => $this->forgetCachedMaps());
         }
+    }
+
+    /**
+     * The checks that read source rows, each run only when this run has the steps it speaks for, in
+     * the order their findings are reported. An error is a row no step can migrate correctly.
+     */
+    private function inspectRows(RunOptions $options, SourcePreflight $preflight, SourcePreflightReport $source): PreflightReport
+    {
+        $from = [$options->sourcePrefix, $options->sourceDatabase];
+        $readTables = array_values(array_diff($this->readSourceTables(), $source->absentOptional));
+        $migratesFiles = in_array('files', $this->targetTables(), true);
+        $reports = [];
+
+        if ($migratesFiles) {
+            $reports[] = new PreflightReport((new FileBinMigration)->preflight(...$from), []);
+        }
+        if (in_array('mail_template_translations', $this->targetTables(), true)) {
+            $reports[] = (new MailTemplatePreflight)->inspect(...$from);
+        }
+        $reports[] = new PreflightReport(self::memberReferenceErrors($preflight->inactiveMemberReferences(...$from, absentOptional: $source->absentOptional)), []);
+        if ($this->readsSourceTable('activity_data')) {
+            $reports[] = (new ActivityPreflight)->inspect(...$from);
+        }
+        $reports[] = (new NicePreflight)->inspect(...$from, readTables: $readTables);
+        if ($migratesFiles) {
+            $sharedFileError = (new FileOwnerPreflight)->inspect(...$from, readTables: $readTables);
+            $reports[] = new PreflightReport($sharedFileError === null ? [] : [$sharedFileError], []);
+        }
+        if ($this->hasStep(TermOverrideUpgrade::class)) {
+            $reports[] = new PreflightReport((new TermOverridePreflight)->inspect(...$from), []);
+        }
+        if ($this->hasStep(WithdrawnMemberTermUpgrade::class)) {
+            $reports[] = new PreflightReport((new WithdrawnMemberTermPreflight)->inspect(...$from), []);
+        }
+        if ($this->hasStep(FileUpgrade::class)) {
+            $reports[] = (new UploadFileOwnerPreflight)->inspect(...$from, readTables: $readTables);
+        }
+        if ($this->hasStep(GroupUpgrade::class)) {
+            $reports[] = (new AdminRequestPreflight)->inspect(...$from);
+        }
+        if ($this->hasStep(FriendshipUpgrade::class)) {
+            $reports[] = (new FriendPairPreflight)->inspect(...$from);
+        }
+        if ($this->hasStep(PluginFeatureUpgrade::class) && $this->hasStep(GadgetUpgrade::class) && $this->hasStep(TimelinePostUpgrade::class)) {
+            $reports[] = (new TimelinePluginPreflight)->inspect(...$from);
+        }
+        if ($this->hasStep(GadgetConfigUpgrade::class)) {
+            $reports[] = (new SmartphoneAreaPreflight)->inspect(...$from);
+        }
+        $reports[] = (new LoginPreflight)->inspect($this->steps(), ...$from);
+        $reports[] = new PreflightReport((new ZeroDatePreflight($this->steps(), SourceSchema::default(), $this->compiler))->inspect(...$from, absentOptional: $source->absentOptional), []);
+
+        return PreflightReport::merge($reports);
     }
 
     /**
