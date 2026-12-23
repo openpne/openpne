@@ -15,6 +15,7 @@ use App\Features\Home\Queries\JoinedGroupActivity;
 use App\Features\Home\Queries\ShowHomeIssue;
 use App\Features\Home\Serializers\HomeIssueSerializer;
 use App\Features\Home\Serializers\HomeSerializer;
+use App\Features\Profile\Queries\BirthdaysOn;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Timeline\Queries\HomeFeed;
 use App\Http\Controllers\Controller;
@@ -54,6 +55,7 @@ class HomeController extends Controller
         PublishDueHomeIssue $latest,
         ShowHomeIssue $show,
         AdjacentHomeIssues $adjacent,
+        BirthdaysOn $birthdays,
         SnsSettingService $settings,
     ): View|RedirectResponse|Response {
         /** @var Member|null $viewer */
@@ -65,7 +67,7 @@ class HomeController extends Controller
         if (SurfaceResolver::resolve($request, 'home') === SurfaceResolver::MODERN) {
             return $settings->get(SnsSettingKey::ModernHome) === ModernHome::WhatsNew
                 ? app()->call([$this, 'dashboard'])
-                : $this->latest($request, $latest, $show, $adjacent);
+                : $this->latest($request, $latest, $show, $adjacent, $birthdays);
         }
 
         return view('home.index', [
@@ -89,8 +91,13 @@ class HomeController extends Controller
     }
 
     /** The latest issue, publishing the due one on the way (docs/internals/home-issues.md, "Publish on read"). */
-    public function latest(Request $request, PublishDueHomeIssue $latest, ShowHomeIssue $show, AdjacentHomeIssues $adjacent): Response
-    {
+    public function latest(
+        Request $request,
+        PublishDueHomeIssue $latest,
+        ShowHomeIssue $show,
+        AdjacentHomeIssues $adjacent,
+        BirthdaysOn $birthdays,
+    ): Response {
         /** @var Member $viewer */
         $viewer = $request->user();
         $now = CarbonImmutable::now();
@@ -112,7 +119,11 @@ class HomeController extends Controller
                 $now,
             );
 
-        return Inertia::render('home/issue', [...$page, 'notice' => $notice]);
+        return Inertia::render('home/issue', [
+            ...$page,
+            'birthdays' => HomeSerializer::birthdays($birthdays($viewer, $now), $now),
+            'notice' => $notice,
+        ]);
     }
 
     public function dashboard(
