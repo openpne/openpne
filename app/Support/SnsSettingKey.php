@@ -156,6 +156,14 @@ enum SnsSettingKey: string
     /** Logo and favicon are `files.name` tokens, not paths. */
     case BrandLogoFile = 'brand_logo_file';
 
+    /** A dark logo stands in for its counterpart in dark mode and is never read without it. */
+    case BrandLogoDarkFile = 'brand_logo_dark_file';
+
+    /** Takes the place of the square logo and the site name where the two stand together. */
+    case BrandLogoWideFile = 'brand_logo_wide_file';
+
+    case BrandLogoWideDarkFile = 'brand_logo_wide_dark_file';
+
     /** The Classic header's logo, kept apart from the Modern one on purpose: one image rarely suits both surfaces' backgrounds. */
     case ClassicLogoFile = 'classic_logo_file';
 
@@ -230,7 +238,8 @@ enum SnsSettingKey: string
             self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureUploadFileEnabled => SettingGroup::Features,
             self::LinkCardEnabled, self::YoutubeEmbedEnabled => SettingGroup::LinkCard,
             self::AiAccountsEnabled, self::AiAccountLimit => SettingGroup::Ai,
-            self::BrandColor, self::BrandLogoFile, self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback => SettingGroup::Branding,
+            self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
+            self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback => SettingGroup::Branding,
             self::LoginMessage => SettingGroup::LoginScreen,
             self::UserAgreement, self::PrivacyPolicy => SettingGroup::SitePolicy,
             self::ModernHome, self::ModernGroupList, self::HomeNotice => SettingGroup::LandingPage,
@@ -297,7 +306,8 @@ enum SnsSettingKey: string
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled,
             self::FeatureMcpEnabled, self::FeatureReactionsEnabled, self::FeatureUploadFileEnabled => null,
             self::AiAccountsEnabled, self::AiAccountLimit => null,
-            self::BrandColor, self::BrandLogoFile, self::ClassicLogoFile, self::BrandFaviconFile => null,
+            self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
+            self::ClassicLogoFile, self::BrandFaviconFile => null,
             // Not a copied value: the upgrade stamps `none` for a migrated site (App\Upgrade\Runner\UpgradeRunner).
             self::BrandFaviconFallback => null,
             // OpenPNE 4-native: OpenPNE 3 put this kind of copy on the login page through the login
@@ -443,7 +453,8 @@ enum SnsSettingKey: string
             self::FeatureUploadFileEnabled => false,
             // Unbranded until an administrator sets it: the Modern shell keeps its built-in color and
             // both surfaces show the generated icon.
-            self::BrandColor, self::BrandLogoFile, self::ClassicLogoFile, self::BrandFaviconFile => '',
+            self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
+            self::ClassicLogoFile, self::BrandFaviconFile => '',
             self::BrandFaviconFallback => FaviconFallback::Generated,
             // No message until an administrator writes one; the login screen then shows nothing extra.
             self::LoginMessage => '',
@@ -622,7 +633,9 @@ enum SnsSettingKey: string
             self::FeatureReactionsEnabled => __('Reactions'),
             self::FeatureUploadFileEnabled => __('File upload'),
             self::BrandColor => __('Brand color'),
-            self::BrandLogoFile => __('Logo'),
+            self::BrandLogoFile => __('Square logo'),
+            self::BrandLogoWideFile => __('Wide logo'),
+            self::BrandLogoDarkFile, self::BrandLogoWideDarkFile => __('For dark screens (optional)'),
             self::ClassicLogoFile => __('Logo'),
             self::BrandFaviconFile => __('Favicon'),
             self::BrandFaviconFallback => __('Browser-tab icon when no favicon is uploaded'),
@@ -662,7 +675,8 @@ enum SnsSettingKey: string
             self::FeatureGroupEnabled, self::FeatureGroupTopicEnabled, self::FeatureGroupEventEnabled,
             self::FeatureGroupTalkEnabled, self::FeatureFriendEnabled, self::FeatureMcpEnabled,
             self::FeatureReactionsEnabled, self::FeatureUploadFileEnabled,
-            self::BrandColor, self::BrandLogoFile, self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback,
+            self::BrandColor, self::BrandLogoFile, self::BrandLogoDarkFile, self::BrandLogoWideFile, self::BrandLogoWideDarkFile,
+            self::ClassicLogoFile, self::BrandFaviconFile, self::BrandFaviconFallback,
             self::LoginMessage, self::UserAgreement, self::PrivacyPolicy, self::HomeNotice,
             self::GroupTalkNotifyDefault, self::GroupTopicCommentReply, self::GroupEventCommentReply,
             self::ImageUploadBrowserShrink, self::ClassicTheme,

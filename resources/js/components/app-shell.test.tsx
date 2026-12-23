@@ -47,7 +47,7 @@ function arrive(component: string, url: string, props: Record<string, unknown> =
         url,
         props: {
             name: 'Test SNS',
-            snsLogo: { color: '#336699', url: null },
+            snsLogo: { color: '#336699', square: null, wide: null },
             auth: { user },
             enabledFeatures: allOn,
             unread: { friendRequests: 0, unreadMessages: 0, notifications: 0, groupTalks: 0 },

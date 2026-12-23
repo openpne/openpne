@@ -41,7 +41,14 @@ class SaveBrandingSettings
     {
         // Reject unknown keys before storing anything: persist() would silently drop them and the
         // uploaded file would outlive the save as an orphan.
-        $known = [SnsSettingKey::BrandLogoFile->value, SnsSettingKey::ClassicLogoFile->value, SnsSettingKey::BrandFaviconFile->value];
+        $known = [
+            SnsSettingKey::BrandLogoFile->value,
+            SnsSettingKey::BrandLogoDarkFile->value,
+            SnsSettingKey::BrandLogoWideFile->value,
+            SnsSettingKey::BrandLogoWideDarkFile->value,
+            SnsSettingKey::ClassicLogoFile->value,
+            SnsSettingKey::BrandFaviconFile->value,
+        ];
         if ($unknown = array_diff(array_keys($files), $known)) {
             throw new InvalidArgumentException('Not a branding file setting: '.implode(', ', $unknown));
         }
@@ -127,6 +134,28 @@ class SaveBrandingSettings
             }
 
             $this->write($key, $tokens[$key->value]);
+        }
+
+        // Judged on the stored rows: another save may have added the dark logo, or removed its
+        // counterpart, after this form was drawn. A dark logo left alone would return under the next one.
+        foreach ([
+            [SnsSettingKey::BrandLogoFile, SnsSettingKey::BrandLogoDarkFile],
+            [SnsSettingKey::BrandLogoWideFile, SnsSettingKey::BrandLogoWideDarkFile],
+        ] as [$logo, $dark]) {
+            if (array_intersect_key($tokens, [$logo->value => true, $dark->value => true]) === []) {
+                continue;
+            }
+
+            $stored = DB::table('sns_settings')
+                ->whereIn('key', [$logo->value, $dark->value])
+                ->lockForUpdate()
+                ->pluck('value', 'key');
+            $darkToken = (string) ($stored[$dark->value] ?? '');
+
+            if ((string) ($stored[$logo->value] ?? '') === '' && $darkToken !== '') {
+                $superseded[] = $darkToken;
+                $this->write($dark, '');
+            }
         }
 
         return $superseded;

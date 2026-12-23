@@ -59,7 +59,10 @@ class SnsSettingWiringTest extends TestCase
         ]);
 
         $this->assertSame('#0088aa', brand_color());
-        $this->assertSame(route('file.public', ['file' => 'logo-token']), brand_logo_url());
+        $this->assertSame(
+            ['url' => route('file.public', ['file' => 'logo-token']), 'darkUrl' => null],
+            brand_logo(SnsSettingKey::BrandLogoFile, SnsSettingKey::BrandLogoDarkFile),
+        );
         $this->assertSame(route('file.public', ['file' => 'favicon-token']), brand_favicon_url());
     }
 
@@ -67,7 +70,7 @@ class SnsSettingWiringTest extends TestCase
     {
         // Absent (fresh install).
         $this->assertNull(brand_color());
-        $this->assertNull(brand_logo_url());
+        $this->assertNull(brand_logo(SnsSettingKey::BrandLogoFile, SnsSettingKey::BrandLogoDarkFile));
         $this->assertNull(brand_favicon_url());
 
         // Stored, but empty or not a hex color: the value is inlined into a style attribute and a
@@ -80,7 +83,7 @@ class SnsSettingWiringTest extends TestCase
         app(SnsSettingService::class)->clearCache();
 
         $this->assertNull(brand_color());
-        $this->assertNull(brand_logo_url());
+        $this->assertNull(brand_logo(SnsSettingKey::BrandLogoFile, SnsSettingKey::BrandLogoDarkFile));
         $this->assertNull(brand_favicon_url());
     }
 

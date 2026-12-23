@@ -257,7 +257,7 @@ A link target an administrator typed outside those content fields — a banner i
 accepts it, and the two admin forms accept nothing else; any other value, which the upgrade still
 carries over, shows the image or the text without a link.
 
-Modern does not apply the same CSS/HTML. It offers its own settings: the logo (Classic's is set on
+Modern does not apply the same CSS/HTML. It offers its own settings: the logos (Classic's is set on
 the Theme page), the header image,
 the login-screen message, which Classic instead carries in its login gadgets, and the home notice,
 which Classic carries in the home's `informationBox` gadgets; the Gadgets list names where the Modern

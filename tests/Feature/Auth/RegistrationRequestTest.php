@@ -132,6 +132,8 @@ class RegistrationRequestTest extends TestCase
     public function test_a_submission_faster_than_a_human_is_silently_dropped(): void
     {
         // Form opened, but submitted with no delay — too fast to be a person.
+        // Frozen: on a stalled runner the two requests can be far enough apart to pass.
+        $this->freezeTime();
         Notification::fake();
         $this->get('/register');
 

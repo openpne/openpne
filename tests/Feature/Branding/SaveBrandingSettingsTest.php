@@ -56,6 +56,26 @@ class SaveBrandingSettingsTest extends TestCase
         $this->assertDatabaseMissing('sns_settings', ['key' => SnsSettingKey::BrandLogoFile->value]);
     }
 
+    public function test_a_removed_logo_takes_a_dark_version_another_save_added(): void
+    {
+        $this->storeCurrent(SnsSettingKey::BrandLogoFile);
+        $this->storeCurrent(SnsSettingKey::BrandLogoDarkFile);
+        $wideDark = $this->storeCurrent(SnsSettingKey::BrandLogoWideDarkFile);
+
+        app(SaveBrandingSettings::class)('', [SnsSettingKey::BrandLogoFile->value => null]);
+
+        $this->assertSame('', $this->storedValue(SnsSettingKey::BrandLogoDarkFile));
+        $this->assertSame([$wideDark->name], File::pluck('name')->all());
+    }
+
+    public function test_a_dark_logo_is_not_kept_when_another_save_removed_its_counterpart(): void
+    {
+        app(SaveBrandingSettings::class)('', [SnsSettingKey::BrandLogoWideDarkFile->value => $this->png()]);
+
+        $this->assertSame('', $this->storedValue(SnsSettingKey::BrandLogoWideDarkFile));
+        $this->assertSame(0, File::count());
+    }
+
     public function test_a_replacement_stores_the_new_token_and_purges_the_old_file(): void
     {
         $old = $this->storeCurrent(SnsSettingKey::BrandLogoFile);

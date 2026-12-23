@@ -35,7 +35,7 @@ function arrive(auth: { user: AuthUser | null }) {
         url: '/dashboard',
         props: {
             name: 'Test SNS',
-            snsLogo: { color: '#336699', url: null },
+            snsLogo: { color: '#336699', square: null, wide: null },
             auth,
             enabledFeatures: allOn,
             unread: { friendRequests: 0, unreadMessages: 0, notifications: 0, groupTalks: 0 },

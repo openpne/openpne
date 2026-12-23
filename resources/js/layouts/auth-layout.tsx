@@ -1,7 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
-import { BrandMark } from '@/components/brand-mark';
-import { BrandName } from '@/components/brand-name';
+import { BrandLockup } from '@/components/brand-lockup';
 import { LayoutHook } from '@/components/layout-hook';
 import { Heading } from '@/components/ui/heading';
 import { useT } from '@/lib/i18n';
@@ -47,8 +46,7 @@ export function AuthLayout({ title, intro, width = 'standard', children }: AuthL
         <div className="flex min-h-dvh flex-col items-center justify-center bg-muted pt-safe-6 pr-safe-4 pb-safe-6 pl-safe-4 sm:pt-safe-12 sm:pb-safe-12">
             <LayoutHook name="modern.auth_start" landmark />
             <header className={cn('mb-6 flex w-full flex-col items-center gap-3', column)}>
-                <BrandMark size="lg" />
-                <BrandName size="lg" className="max-w-full text-center break-words" />
+                <BrandLockup size="lg" nameClassName="max-w-full text-center break-words" />
             </header>
             {/* An aside, not a div: every node needs a landmark (axe region), and site copy is complementary to the sign-in task. */}
             {intro && <aside className={cn('mb-6 w-full', column)}>{intro}</aside>}

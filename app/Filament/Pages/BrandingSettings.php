@@ -22,7 +22,6 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Radio;
-use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Concerns\HasUnsavedDataChangesAlert;
 use Filament\Pages\Page;
@@ -30,12 +29,14 @@ use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
-use Filament\Schemas\Components\Image;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Http\UploadedFile;
+use Livewire\Attributes\Locked;
 
 /**
  * The stored file tokens are not existence-checked on render (hot path): deleting the referenced
@@ -53,6 +54,15 @@ class BrandingSettings extends Page
      * @var array<string, mixed>|null
      */
     public ?array $data = [];
+
+    /**
+     * The file settings this page showed an image for. Only these can be cleared: an empty field on a
+     * page that showed none says nothing about an image stored since.
+     *
+     * @var list<string>
+     */
+    #[Locked]
+    public array $filledFiles = [];
 
     public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
     {
@@ -76,7 +86,7 @@ class BrandingSettings extends Page
 
     public function mount(): void
     {
-        $this->form->fill($this->currentValues());
+        $this->fillFromSettings();
     }
 
     public function form(Schema $schema): Schema
@@ -105,50 +115,45 @@ class BrandingSettings extends Page
                             ]),
                     ]),
 
-                $this->fileSection(
-                    SnsSettingKey::BrandLogoFile,
-                    brand_logo_url(...),
-                    self::surfaceScoped(
-                        __('Shown as the brand mark in the Modern member screens, which every phone visitor gets. A square image is recommended: it renders in a square slot and is cropped to fill. The Classic header takes its logo from Appearance (Classic) > Theme.'),
-                        __('Shown as the brand mark in the member screens. A square image is recommended: it renders in a square slot and is cropped to fill.'),
-                    ),
-                    FileUpload::make(SnsSettingKey::BrandLogoFile->value)
-                        ->label(__('Upload a new logo'))
-                        ->image()
-                        ->acceptedFileTypes(SniffedType::withRawNames(['image/jpeg', 'image/png', 'image/gif', 'image/webp']))
-                        ->maxSize(UploadLimit::kilobytes())
-                        ->rules(['dimensions:max_width='.self::maxDimension().',max_height='.self::maxDimension()])
-                        ->storeFiles(false),
-                    'remove_brand_logo',
-                    __('Remove the current logo'),
-                )
+                Section::make(__('Logo'))
+                    ->description(self::surfaceScoped(
+                        __('Shown on the Modern member screens and the login page. Once a logo is chosen, a version for dark screens can be added.').' '.__('The Classic header takes its logo from Appearance (Classic) > Theme.'),
+                        __('Shown on the member screens and the login page. Once a logo is chosen, a version for dark screens can be added.'),
+                    ))
                     ->headerActions([ScreenLink::to(ThemeSettings::class)])
-                    ->hidden(static fn (): bool => ! SurfaceResolver::modernAvailable()),
+                    ->hidden(static fn (): bool => ! SurfaceResolver::modernAvailable())
+                    ->columns(['md' => 2])
+                    ->schema([
+                        Group::make([
+                            $this->logoField(SnsSettingKey::BrandLogoFile)
+                                ->helperText(__('Used where space is narrow, such as the top of a phone. Cropped to a square.')),
+                            $this->darkLogoField(SnsSettingKey::BrandLogoDarkFile, SnsSettingKey::BrandLogoFile),
+                        ]),
+                        Group::make([
+                            $this->logoField(SnsSettingKey::BrandLogoWideFile)
+                                ->helperText(__('Shown in the menu and on the login page in place of the site name.')),
+                            $this->darkLogoField(SnsSettingKey::BrandLogoWideDarkFile, SnsSettingKey::BrandLogoWideFile),
+                        ]),
+                    ]),
 
-                Section::make(SnsSettingKey::BrandLogoFile->label())
+                Section::make(__('Logo'))
                     ->description(__('The header logo is set on the Theme page.'))
                     ->headerActions([ScreenLink::to(ThemeSettings::class)])
                     ->visible(static fn (): bool => ! SurfaceResolver::modernAvailable()),
 
-                $this->fileSection(
-                    SnsSettingKey::BrandFaviconFile,
-                    brand_favicon_url(...),
-                    self::surfaceScoped(
+                Section::make(SnsSettingKey::BrandFaviconFile->label())
+                    ->description(self::surfaceScoped(
                         __('Shown in the browser tab on both surfaces and in the admin panel. PNG only, square.'),
                         __('Shown in the browser tab and in the admin panel. PNG only, square.'),
-                    ).' '.__('It is the home-screen icon too: upload at least 512×512, or the generated icon is used at the sizes it cannot fill. Transparent areas are filled with white.'),
-                    FileUpload::make(SnsSettingKey::BrandFaviconFile->value)
-                        ->label(__('Upload a new favicon'))
-                        ->image()
-                        // PNG only: App\Http\Controllers\PublicFileController serves .ico / .svg as an
-                        // attachment, which a <link rel="icon"> cannot use.
-                        ->acceptedFileTypes(SniffedType::withRawNames(['image/png']))
-                        ->maxSize(min(1024, UploadLimit::kilobytes()))
-                        ->rules(['dimensions:ratio=1,max_width='.self::maxDimension().',max_height='.self::maxDimension()])
-                        ->storeFiles(false),
-                    'remove_brand_favicon',
-                    __('Remove the current favicon'),
-                    [
+                    ).' '.__('It is the home-screen icon too: upload at least 512×512, or the generated icon is used at the sizes it cannot fill. Transparent areas are filled with white.'))
+                    ->schema([
+                        $this->imageField(SnsSettingKey::BrandFaviconFile)
+                            ->hiddenLabel()
+                            // PNG only: App\Http\Controllers\PublicFileController serves .ico / .svg as an
+                            // attachment, which a <link rel="icon"> cannot use.
+                            ->acceptedFileTypes(SniffedType::withRawNames(['image/png']))
+                            ->maxSize(min(1024, UploadLimit::kilobytes()))
+                            ->rules(['dimensions:ratio=1,max_width='.UploadLimit::dimension().',max_height='.UploadLimit::dimension()]),
                         Radio::make(SnsSettingKey::BrandFaviconFallback->value)
                             ->label(SnsSettingKey::BrandFaviconFallback->label())
                             ->options([
@@ -160,8 +165,7 @@ class BrandingSettings extends Page
                                 FaviconFallback::None->value => __('The browser shows its own default, as OpenPNE 3 did. The home-screen icon stays the generated one.'),
                             ])
                             ->required(),
-                    ],
-                ),
+                    ]),
             ])
             ->statePath('data');
     }
@@ -209,30 +213,40 @@ class BrandingSettings extends Page
             ->title(__('Saved'))
             ->send();
 
-        $this->form->fill($this->currentValues());
+        $this->fillFromSettings();
         $this->rememberData();
     }
 
     /**
      * Per file setting: the upload that replaces it, null to clear it, or no entry at all to keep the
-     * stored file — the upload field is empty on a plain save, which must not wipe the current image.
+     * stored file.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, UploadedFile|null>
      */
     private function fileIntents(array $data): array
     {
+        $keys = [SnsSettingKey::BrandFaviconFile->value];
+
+        // A hidden section is absent from the data and must not read as emptied.
+        if (array_key_exists(SnsSettingKey::BrandLogoFile->value, $data)) {
+            $keys = [
+                SnsSettingKey::BrandLogoFile->value,
+                SnsSettingKey::BrandLogoDarkFile->value,
+                SnsSettingKey::BrandLogoWideFile->value,
+                SnsSettingKey::BrandLogoWideDarkFile->value,
+                ...$keys,
+            ];
+        }
+
         $intents = [];
 
-        foreach ([
-            SnsSettingKey::BrandLogoFile->value => 'remove_brand_logo',
-            SnsSettingKey::BrandFaviconFile->value => 'remove_brand_favicon',
-        ] as $key => $removeField) {
+        foreach ($keys as $key) {
             $upload = FormUpload::single($data[$key] ?? null);
 
             if ($upload !== null) {
                 $intents[$key] = $upload;
-            } elseif ($data[$removeField] ?? false) {
+            } elseif (blank($data[$key] ?? null) && in_array($key, $this->filledFiles, true)) {
                 $intents[$key] = null;
             }
         }
@@ -240,51 +254,67 @@ class BrandingSettings extends Page
         return $intents;
     }
 
-    /**
-     * The upload fields are deliberately absent: they never reload the stored bytes, and a filled
-     * field would read as "this is what will be saved" when leaving it blank is what keeps the file.
-     *
-     * @return array<string, mixed>
-     */
-    private function currentValues(): array
+    private function fillFromSettings(): void
     {
-        return [
-            SnsSettingKey::BrandColor->value => (string) app(SnsSettingService::class)->get(SnsSettingKey::BrandColor),
-            SnsSettingKey::BrandFaviconFallback->value => app(SnsSettingService::class)->get(SnsSettingKey::BrandFaviconFallback)->value,
-            'remove_brand_logo' => false,
-            'remove_brand_favicon' => false,
-        ];
+        $settings = app(SnsSettingService::class);
+        $files = [];
+
+        foreach ([
+            SnsSettingKey::BrandLogoFile,
+            SnsSettingKey::BrandLogoDarkFile,
+            SnsSettingKey::BrandLogoWideFile,
+            SnsSettingKey::BrandLogoWideDarkFile,
+            SnsSettingKey::BrandFaviconFile,
+        ] as $key) {
+            $files[$key->value] = (string) $settings->get($key);
+        }
+
+        $this->filledFiles = array_keys(array_filter($files, filled(...)));
+
+        $this->form->fill([
+            SnsSettingKey::BrandColor->value => (string) $settings->get(SnsSettingKey::BrandColor),
+            SnsSettingKey::BrandFaviconFallback->value => $settings->get(SnsSettingKey::BrandFaviconFallback)->value,
+            ...$files,
+        ]);
     }
 
-    /**
-     * $currentUrl is resolved at render, not at build: the request that saves has already built this
-     * schema, and the preview must show what was just stored.
-     *
-     * @param  Closure(): ?string  $currentUrl
-     * @param  list<Component>  $after  fields that follow the upload controls
-     */
-    private function fileSection(SnsSettingKey $key, Closure $currentUrl, string $description, FileUpload $upload, string $removeField, string $removeLabel, array $after = []): Section
+    private function logoField(SnsSettingKey $key, string $ground = 'light'): FileUpload
     {
-        return Section::make($key->label())
-            ->description($description)
-            ->schema([
-                Image::make(fn (): string => $currentUrl() ?? '', $key->label())
-                    ->imageHeight('96px')
-                    ->visible(fn (): bool => $currentUrl() !== null),
+        return $this->imageField($key, $ground)
+            ->acceptedFileTypes(SniffedType::withRawNames(['image/jpeg', 'image/png', 'image/gif', 'image/webp']))
+            ->maxSize(UploadLimit::kilobytes())
+            ->rules(['dimensions:max_width='.UploadLimit::dimension().',max_height='.UploadLimit::dimension()])
+            ->live()
+            // Filament's remove button skips the re-render that hides the dark version.
+            ->afterStateUpdated(fn () => $this->forceRender());
+    }
 
-                $upload->helperText(fn (): ?string => $currentUrl() === null ? null : __('Upload a new image to replace the current one.')),
+    private function darkLogoField(SnsSettingKey $key, SnsSettingKey $counterpart): FileUpload
+    {
+        return $this->logoField($key, ground: 'dark')
+            ->visible(static fn (Get $get): bool => filled($get($counterpart->value)));
+    }
 
-                Toggle::make($removeField)
-                    ->label($removeLabel)
-                    ->visible(fn (): bool => $currentUrl() !== null),
-
-                ...$after,
+    /** Holds the stored file's token, so the field shows the current image and its own remove button clears it. */
+    private function imageField(SnsSettingKey $key, string $ground = 'light'): FileUpload
+    {
+        return FileUpload::make($key->value)
+            ->label($key->label())
+            ->image()
+            ->imagePreviewHeight('96')
+            ->extraAttributes(['data-preview-ground' => $ground])
+            // FilePond leaves the field invalid after a refused file is dismissed, and the browser then
+            // stops every save without a word.
+            ->extraAlpineAttributes(['x-init' => "\$el.addEventListener('FilePond:removefile', () => \$el.querySelector('.filepond--browser')?.setCustomValidity(''))"])
+            ->storeFiles(false)
+            // The state is a files.name token, not a path on a disk.
+            ->fetchFileInformation(false)
+            ->getUploadedFileUsing(static fn (string $file): array => [
+                'name' => $file,
+                'size' => 0,
+                'type' => null,
+                'url' => route('file.public', ['file' => $file]),
             ]);
-    }
-
-    private static function maxDimension(): int
-    {
-        return UploadLimit::dimension();
     }
 
     /**

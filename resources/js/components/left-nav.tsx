@@ -1,8 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import { LogIn, Pencil } from 'lucide-react';
 import { AvatarMenu } from '@/components/avatar-menu';
-import { BrandMark } from '@/components/brand-mark';
-import { BrandName } from '@/components/brand-name';
+import { BrandLockup } from '@/components/brand-lockup';
 import { LayoutHook } from '@/components/layout-hook';
 import { AdminPanelRow, NavItems } from '@/components/nav-items';
 import { ActionLink } from '@/components/ui/action-link';
@@ -23,8 +22,7 @@ export function LeftNav() {
                 {...pressPrefetch('/')}
                 className="flex min-h-11 items-center gap-3 rounded-full px-2 transition hover:bg-accent"
             >
-                <BrandMark size="md" />
-                <BrandName size="lg" className="truncate" />
+                <BrandLockup size="md" nameClassName="truncate" />
             </Link>
             {auth.user ? (
                 <>

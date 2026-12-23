@@ -18,7 +18,7 @@ vi.mock('@inertiajs/react', () => ({
         reset: vi.fn(),
     }),
     usePage: () => ({
-        props: { token: 'x'.repeat(40), email: 'newcomer@example.com', fields: [], flash: {}, locale: 'en', name: 'OpenPNE', snsLogo: { url: null, color: '#1d4ed8' }, terms: {} },
+        props: { token: 'x'.repeat(40), email: 'newcomer@example.com', fields: [], flash: {}, locale: 'en', name: 'OpenPNE', snsLogo: { color: '#1d4ed8', square: null, wide: null }, terms: {} },
     }),
 }));
 
