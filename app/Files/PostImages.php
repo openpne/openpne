@@ -35,20 +35,17 @@ class PostImages
     /**
      * @template T
      *
-     * @param  callable(callable(UploadedFile, string, int): File): T  $work
+     * @param  callable(callable(UploadedFile|PreparedUpload, string, int): File): T  $work
      * @param  string|null  $field  the form field a refused picture is reported on, in place of the related type's
      * @return T
      */
     public function compensating(callable $work, ?string $field = null): mixed
     {
         $stored = [];
-        $store = function (UploadedFile $upload, string $relatedType, int $relatedId) use (&$stored, $field): File {
-            try {
-                // count($stored) is this upload's 0-based slot (nothing tracked yet for it).
-                $file = $this->uploader->store($upload, $relatedType, $relatedId);
-            } catch (ImageProcessingException|ImageProcessorUnavailableException $e) {
-                throw $this->processingFailed($relatedType, count($stored), $e, $field);
-            }
+        $store = function (UploadedFile|PreparedUpload $upload, string $relatedType, int $relatedId) use (&$stored, $field): File {
+            // count($stored) is this upload's 0-based slot (nothing tracked yet for it).
+            $prepared = $upload instanceof PreparedUpload ? $upload : $this->prepare($upload, $relatedType, count($stored), $field);
+            $file = $this->uploader->save($prepared, $relatedType, $relatedId);
             $stored[] = $file;
 
             if (in_array($relatedType, self::LADDER_TYPES, true)) {
@@ -82,6 +79,10 @@ class PostImages
      * Run $persist (which creates and returns the post) and attach $uploads to it as numbered
      * images (slot 1..N), all in one transaction. Returns the persisted post.
      *
+     * The pictures are processed before it opens. The post takes its id at the insert, and an open
+     * conversation that reads a later id before the commit never asks for an earlier one, so as little
+     * as can be stands between the two.
+     *
      * @template TPost of Model
      *
      * @param  array<int, UploadedFile>  $uploads
@@ -91,16 +92,30 @@ class PostImages
      */
     public function attach(string $relatedType, array $uploads, callable $persist, callable $relation): Model
     {
-        return $this->compensating(function (callable $store) use ($relatedType, $uploads, $persist, $relation): Model {
+        $prepared = [];
+        foreach (array_values($uploads) as $slot => $upload) {
+            $prepared[] = $this->prepare($upload, $relatedType, $slot, null);
+        }
+
+        return $this->compensating(function (callable $store) use ($relatedType, $prepared, $persist, $relation): Model {
             $post = $persist();
 
-            foreach (array_values($uploads) as $index => $upload) {
+            foreach ($prepared as $index => $upload) {
                 $file = $store($upload, $relatedType, (int) $post->getKey());
                 $relation($post)->create(['file_id' => $file->getKey(), 'number' => $index + 1]);
             }
 
             return $post;
         });
+    }
+
+    private function prepare(UploadedFile $upload, string $relatedType, int $slot, ?string $field): PreparedUpload
+    {
+        try {
+            return $this->uploader->prepare($upload);
+        } catch (ImageProcessingException|ImageProcessorUnavailableException $e) {
+            throw $this->processingFailed($relatedType, $slot, $e, $field);
+        }
     }
 
     /**

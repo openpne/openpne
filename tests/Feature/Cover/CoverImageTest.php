@@ -229,7 +229,7 @@ class CoverImageTest extends TestCase
     public function test_a_picture_the_processor_refuses_is_reported_on_the_header_field(): void
     {
         [$group, $admin] = $this->groupWithAdmin();
-        $this->mock(FileUploader::class)->shouldReceive('store')->andThrow(new ImageProcessingException('bad'));
+        $this->mock(FileUploader::class)->shouldReceive('prepare')->andThrow(new ImageProcessingException('bad'));
 
         $this->actingAs($admin)->post(route('group.cover.update', $group), ['cover_image' => $this->image()])
             ->assertSessionHasErrors('cover_image')
@@ -372,7 +372,7 @@ class CoverImageTest extends TestCase
     public function test_a_picture_the_processor_refuses_is_reported_on_the_member_header_field(): void
     {
         $member = Member::factory()->create();
-        $this->mock(FileUploader::class)->shouldReceive('store')->andThrow(new ImageProcessingException('bad'));
+        $this->mock(FileUploader::class)->shouldReceive('prepare')->andThrow(new ImageProcessingException('bad'));
 
         $this->actingAs($member)->post(route('member.cover.update'), ['cover_image' => $this->image()])
             ->assertSessionHasErrors('cover_image');

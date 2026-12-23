@@ -314,6 +314,10 @@ the schema's slots go further because the upgrade may carry content with more.
 the bytes it stored. So `CreateGroupMessage` puts the insert, mention resolution, the cursor advance and
 the posted event inside `attach`'s persist callback, not around it.
 
+`attach` processes the pictures before that transaction opens. Processing takes long enough for others to
+post, and a poll that has read a later id never asks for an earlier one that commits after it. Storing the
+pictures still follows the insert, so a message committed out of id order in that time can be stepped over.
+
 A refused file is a 422 that takes the whole message down, and the composer keeps the whole draft (body,
 mention rows, every picked file) until a message is actually written.
 
