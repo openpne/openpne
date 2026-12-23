@@ -3,6 +3,8 @@
 namespace App\Features\Home\Serializers;
 
 use App\Features\Diary\Serializers\DiarySerializer;
+use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Profile\Data\BirthdayMembers;
 use App\Features\Timeline\Serializers\TimelinePostSerializer;
 use App\Models\Diary;
 use App\Models\Group;
@@ -10,6 +12,7 @@ use App\Models\GroupEvent;
 use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -113,6 +116,27 @@ class HomeSerializer
                 'perPage' => $paginator->perPage(),
                 'total' => $paginator->total(),
             ],
+        ];
+    }
+
+    /**
+     * Null when nobody's birthday is today, so the page draws no panel for it.
+     *
+     * @return array{date: string, people: list<array>, more: int}|null
+     */
+    public static function birthdays(BirthdayMembers $birthdays, CarbonImmutable $today): ?array
+    {
+        if ($birthdays->members->isEmpty()) {
+            return null;
+        }
+
+        return [
+            'date' => $today->toDateString(),
+            'people' => $birthdays->members->map(fn (Member $member): array => [
+                ...MemberRefSerializer::ref($member),
+                'href' => "/member/{$member->getKey()}",
+            ])->all(),
+            'more' => $birthdays->more,
         ];
     }
 }

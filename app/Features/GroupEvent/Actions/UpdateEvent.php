@@ -3,6 +3,8 @@
 namespace App\Features\GroupEvent\Actions;
 
 use App\Features\GroupEvent\Data\GroupEventFormData;
+use App\Features\GroupEvent\EventArrangements;
+use App\Features\GroupEvent\Events\EventArrangementsChanged;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupEvent\GroupEventAccess;
@@ -27,11 +29,12 @@ class UpdateEvent
             throw new GroupEventActionException(GroupEventActionFailure::CannotEdit);
         }
 
-        $removedFiles = $this->images->compensating(function (callable $store) use ($event, $data, $images): array {
+        $previous = null;
+        $removedFiles = $this->images->compensating(function (callable $store) use ($event, $data, $images, &$previous): array {
             // Serialize concurrent edits of this event: the free-slot read below and the inserts must
             // not interleave with another edit, or both could claim the same slot (number is not
             // unique) or push past the image cap.
-            GroupEvent::whereKey($event->getKey())->lockForUpdate()->first();
+            $locked = GroupEvent::whereKey($event->getKey())->lockForUpdate()->first();
 
             // edited_at marks a name or body change; an edit never lifts the event on the board.
             $contentChanged = $event->name !== $data->name || $event->body !== $data->body;
@@ -56,6 +59,7 @@ class UpdateEvent
             // never sees the new text under the old card.
             $event->clearLinkCardIfBodyChanged();
             $event->save();
+            $previous = $locked === null ? null : $this->announcedFrom($locked, $event);
 
             // This event's images only — an id from another event is ignored — and their Files are
             // purged after commit.
@@ -83,6 +87,27 @@ class UpdateEvent
 
         SyncLinkCard::for($event);
 
+        // Last: on the sync queue a mail server that is down throws from here, with the edit already saved.
+        if ($previous !== null) {
+            EventArrangementsChanged::dispatch($event, $actor, $previous);
+        }
+
         return $event;
+    }
+
+    /**
+     * The arrangements the participants are to be told have changed, or null. Read from the row as it
+     * was under the lock, not from the model the request loaded: a second press of the same save then
+     * finds nothing changed. Correcting the record of an event that is over, and still is, tells nobody.
+     */
+    private function announcedFrom(GroupEvent $before, GroupEvent $event): ?EventArrangements
+    {
+        if ($before->isClosed() && $event->isClosed()) {
+            return null;
+        }
+
+        $previous = EventArrangements::of($before);
+
+        return $previous->changeTo(EventArrangements::of($event)) === null ? null : $previous;
     }
 }

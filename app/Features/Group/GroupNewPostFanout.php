@@ -17,17 +17,19 @@ class GroupNewPostFanout
     public function __construct(private readonly int $chunk = 1000) {}
 
     /**
-     * @param  Builder<Member>  $audience  the members to reach, already excluding the author and anyone the caller notified inline
-     * @param  Member  $author  who wrote it; a block with them made while this runs still holds for the chunks to come
-     * @param  bool  $mailTemplateEnabled  the group-posting template's admin toggle, resolved once by the caller
+     * @param  Builder<Member>  $audience  the members to reach, already excluding the actor and anyone the caller notified inline
+     * @param  Member|null  $author  whose blocks keep a member out, for the chunks to come even when made while this runs; null where a block does not count
+     * @param  bool  $mailTemplateEnabled  the mail template's admin toggle, resolved once by the caller
      * @param  callable(list<string>): Notification  $makeNotification
      */
-    public function run(Builder $audience, Member $author, NotificationKind $kind, bool $mailTemplateEnabled, callable $makeNotification): void
+    public function run(Builder $audience, ?Member $author, NotificationKind $kind, bool $mailTemplateEnabled, callable $makeNotification): void
     {
         $audience
             ->select('id', 'email', 'locale', 'owner_member_id')
             ->chunkById($this->chunk, function (EloquentCollection $members) use ($author, $kind, $mailTemplateEnabled, $makeNotification): void {
-                $members = $members->except(BlockLookup::idsBlockedBetween($author));
+                if ($author !== null) {
+                    $members = $members->except(BlockLookup::idsBlockedBetween($author));
+                }
                 $optedOut = $this->optedOut($kind, $members->pluck('id'));
 
                 foreach ($members as $member) {

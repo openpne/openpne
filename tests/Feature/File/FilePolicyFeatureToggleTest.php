@@ -124,7 +124,7 @@ class FilePolicyFeatureToggleTest extends TestCase
         $this->switchOff(Feature::Diary);
         $this->actingAsAdmin();
 
-        $response = $this->get(route('admin.file.raw', ['file' => $file->name]))->assertOk();
+        $response = $this->get(route('admin.file.raw', ['file' => $file->getKey()]))->assertOk();
         $this->assertSame('diary-bytes', $response->streamedContent());
     }
 

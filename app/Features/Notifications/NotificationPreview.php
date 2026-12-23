@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Features\Notifications;
 
 use App\Features\Diary\DiaryAccess;
+use App\Features\GroupEvent\EventArrangementChange;
+use App\Features\GroupEvent\EventArrangements;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTopic\GroupTopicAccess;
@@ -21,6 +23,7 @@ use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\Reactions\ReactionReceivedNotification;
 use App\Support\BodyRenderer;
 use App\Support\BodyText;
@@ -28,6 +31,7 @@ use App\Support\ChatPreview;
 use App\Support\ViewerRelations;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\App;
 
 /**
  * What a row is about, read from its ids whenever it is shown or sent, so content the recipient can no
@@ -36,17 +40,26 @@ use Illuminate\Support\Collection;
  */
 final readonly class NotificationPreview
 {
+    /** Display columns that fit one line of a feed row on a narrow phone. */
+    private const PHONE_LINE_WIDTH = 28;
+
     private function __construct(
         /** Null when the row is about no group, or about one that is gone. */
         public ?string $groupName,
         /** Held only where the recipient may read it. */
         private ?Model $content,
+        /** Set on a row about when or where the event is held, which quotes that in place of its text. */
+        private ?EventArrangementChange $change,
     ) {}
 
     /** One line, or a title and a line below it. Drawn on demand: a Markdown body is parsed for it. */
     public function excerpt(): ?string
     {
-        return $this->content === null ? null : self::excerptOf($this->content);
+        return match (true) {
+            $this->content === null => null,
+            $this->change !== null && $this->content instanceof GroupEvent => self::arrangementsOf($this->content, $this->change),
+            default => self::excerptOf($this->content),
+        };
     }
 
     /** @param array<string, mixed> $data */
@@ -105,6 +118,7 @@ final readonly class NotificationPreview
                 // Any member may read a group's own page, so its name needs no check a board's content does.
                 groupName: $group?->name,
                 content: $record !== null && self::canView($record, $recipient) ? $record : null,
+                change: self::changeOf($data),
             );
         }
 
@@ -123,7 +137,7 @@ final readonly class NotificationPreview
             'direct_message_received' => [DirectMessage::class, 'direct_message_id'],
             'group_talk_mention', 'group_talk_new_message' => [GroupMessage::class, 'message_id'],
             'group_topic_posted' => [GroupTopic::class, 'topic_id'],
-            'group_event_posted' => [GroupEvent::class, 'event_id'],
+            'group_event_posted', EventArrangementsChangedNotification::KIND => [GroupEvent::class, 'event_id'],
             'group_topic_commented' => [GroupTopicComment::class, 'comment_id'],
             'group_event_commented' => [GroupEventComment::class, 'comment_id'],
             'timeline_posted', 'timeline_mentioned', 'timeline_replied' => [TimelinePost::class, 'post_id'],
@@ -261,6 +275,32 @@ final readonly class NotificationPreview
             $record instanceof DirectMessage => self::plain($record->body, $record->pictures_exists, $record->files_exists, $record->subject),
             default => self::plain($record->body, $record->pictures_exists, $record->images_exists),
         };
+    }
+
+    /** @param array<string, mixed> $data */
+    private static function changeOf(array $data): ?EventArrangementChange
+    {
+        if (($data['kind'] ?? null) !== EventArrangementsChangedNotification::KIND) {
+            return null;
+        }
+
+        $reason = $data['reason'] ?? null;
+
+        return (is_string($reason) ? EventArrangementChange::tryFrom($reason) : null) ?? EventArrangementChange::DateAndPlace;
+    }
+
+    /** What changed goes last, so each line above it is cut to one line on a phone and cannot push it out. */
+    private static function arrangementsOf(GroupEvent $event, EventArrangementChange $change): string
+    {
+        $arrangements = EventArrangements::of($event);
+        $date = $arrangements->dateLine(App::getLocale());
+        $oneLine = static fn (string $text): string => mb_strimwidth($text, 0, self::PHONE_LINE_WIDTH, '…');
+
+        return implode("\n", [$oneLine(BodyText::truncateToRows($event->name)), ...match ($change) {
+            EventArrangementChange::Date => [BodyText::truncateToRows($date)],
+            EventArrangementChange::Place => [BodyText::truncateToRows($arrangements->area)],
+            EventArrangementChange::DateAndPlace => [$oneLine($date), BodyText::truncateToRows($arrangements->area)],
+        }]);
     }
 
     private static function titled(?string $title, string $excerpt): ?string

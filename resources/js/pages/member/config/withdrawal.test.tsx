@@ -25,6 +25,7 @@ vi.mock('@laravel/passkeys', async (original) => ({
 }));
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
+    usePage: () => ({ props: { auth: { user: { email: 'me@example.com' } } } }),
     useForm: <T extends Record<string, string | boolean>>(initial: T) => {
         const [data, setAll] = useState(initial);
         const transform = useRef<(d: T) => Record<string, string | boolean>>((d) => d);
