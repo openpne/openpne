@@ -50,15 +50,31 @@ class LetASavedMailTextFollowTheDefaultBodyTest extends TestCase
         $this->assertSame($default, $this->body($copy));
     }
 
+    public function test_a_row_with_no_subject_of_its_own_goes_when_its_body_is_a_shipped_one(): void
+    {
+        $this->migration()->down();
+
+        $accepted = $this->template('friend-accepted');
+        $shipped = str_replace("\n", "\r\n", MailTemplate::FriendAccepted->defaultBody('en'));
+        $this->translation($accepted, 'en', $shipped, null);
+        $this->translation($accepted, 'ja', self::OLDER_DEFAULT, '');
+        $off = $this->translation($this->template('signature'), 'ja', '', null);
+
+        $this->migration()->up();
+
+        $this->assertSame([$off], DB::table('mail_template_translations')->pluck('id')->all());
+        $this->assertSame('', $this->body($off));
+    }
+
     private function template(string $key): int
     {
         return DB::table('mail_templates')->insertGetId(['key' => $key, 'is_enabled' => true]);
     }
 
-    private function translation(int $template, string $locale, string $body): int
+    private function translation(int $template, string $locale, string $body, ?string $subject = 'Mine'): int
     {
         return DB::table('mail_template_translations')->insertGetId(
-            ['mail_template_id' => $template, 'locale' => $locale, 'subject' => 'Mine', 'body' => $body],
+            ['mail_template_id' => $template, 'locale' => $locale, 'subject' => $subject, 'body' => $body],
         );
     }
 

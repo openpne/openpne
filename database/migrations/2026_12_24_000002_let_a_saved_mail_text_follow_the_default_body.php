@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Schema;
 
 /*
  * Saving only a subject used to store a copy of the default body with it. A stored body that is word for
- * word one a release shipped is taken as such a copy, and becomes NULL, which follows the default.
+ * word one a release shipped is taken as such a copy, and becomes NULL, which follows the default. A row
+ * with no subject of its own either goes, as the edit screen keeps none for a mail left at its default.
  */
 return new class extends Migration
 {
@@ -139,9 +140,14 @@ return new class extends Migration
         });
 
         foreach ($this->translations()->whereNotNull('t.body')->get() as $row) {
-            if (in_array(md5($row->body), self::RELEASED_BODIES[$row->key][$row->locale] ?? [], true)) {
-                DB::table('mail_template_translations')->where('id', $row->id)->update(['body' => null]);
+            // A body imported from OpenPNE 3 may hold the line endings a browser posts.
+            $hash = md5(str_replace("\r\n", "\n", $row->body));
+            if (! in_array($hash, self::RELEASED_BODIES[$row->key][$row->locale] ?? [], true)) {
+                continue;
             }
+
+            $stored = DB::table('mail_template_translations')->where('id', $row->id);
+            (string) $row->subject === '' ? $stored->delete() : $stored->update(['body' => null]);
         }
 
         app(MailTemplateService::class)->clearCache();
@@ -163,6 +169,6 @@ return new class extends Migration
     {
         return DB::table('mail_template_translations as t')
             ->join('mail_templates as m', 'm.id', '=', 't.mail_template_id')
-            ->select(['t.id', 'm.key', 't.locale', 't.body']);
+            ->select(['t.id', 'm.key', 't.locale', 't.subject', 't.body']);
     }
 };
