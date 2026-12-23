@@ -413,7 +413,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2]
     env:
       # Pinned by digest as MYSQL_IMAGE is, from `docker buildx imagetools inspect mariadb:10.11`, here
       # and in release-compat.yml.
@@ -636,7 +636,7 @@ jobs:
           php-version: '8.5'
           coverage: none
       - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
-      - run: vendor/bin/pint --test
+      - run: vendor/bin/pint --test --parallel
 
   frontend:
     # This name is a required status check context in branch protection — keep it stable when

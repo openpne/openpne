@@ -468,12 +468,17 @@ if db == 'mysql':
     expect(r'Password'); send(password + '\r')
 expect(r'Mail'); send('\r')
 expect(r'Background work'); send('\r')
-expect(r'Check again\?', 300); send('n\r')
-end = time.time() + 120
-while pump(1) is not None and time.time() < end:
-    pass
+# One key at a time: the prompt takes what one read returns as one key, and "n\r" is none.
+expect(r'Check again\?', 300); send('n'); send('\r')
+expect(r'Stopped\. Run this same command')
+end = time.time() + 30
+while (left := os.waitpid(pid, os.WNOHANG) == (0, 0)) and time.time() < end:
+    if pump(0.2) is None:
+        time.sleep(0.2)
 sys.stdout.write(screen())
-os.kill(pid, 9) if os.waitpid(pid, os.WNOHANG) == (0, 0) else None
+if left:
+    os.kill(pid, 9)
+    sys.exit('::error::openpne:setup said it stopped and did not')
 PY
 }
 
