@@ -11,7 +11,7 @@ use Webauthn\CredentialRecord;
 use Webauthn\PublicKeyCredentialRequestOptions;
 
 /**
- * The package's check without its catches, which turn a `WebauthnException` into an untranslated
+ * The package's check without its catches, which turn a `WebauthnException` into a
  * validation error and drop it, so the exception reaches the caller unchanged.
  */
 class VerifyPasskeyAssertion extends VerifyPasskey
