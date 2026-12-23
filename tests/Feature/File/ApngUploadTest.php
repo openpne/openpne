@@ -108,7 +108,7 @@ class ApngUploadTest extends TestCase
         app(FileStorage::class)->writeStream($file, $stream);
         fclose($stream);
 
-        $response = $this->get(route('admin.file.raw', ['file' => $file->name]));
+        $response = $this->get(route('admin.file.raw', ['file' => $file->getKey()]));
 
         $response->assertOk();
         $response->assertHeader('Content-Type', 'image/png');

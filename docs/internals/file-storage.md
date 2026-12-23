@@ -68,14 +68,29 @@ What can remain on the cache disk after a delete:
 
 ## Ownerless files
 
-A `files` row with no `related_entity_type` and no `explicit_visibility` is readable by nobody:
-`FilePolicy` fails closed on it. Such rows come from an upgrade: an upload-plugin file whose owner the
-upgrade does not carry, and the remains of a deleted diary, activity or banner
-([upgrade.md](upgrade.md#openpne-3-upload-files)); `FileUploader::store`'s callers pass an owner or
-`public`. `php artisan openpne:prune-ownerless-files` deletes them. It leaves a file with no owner but
-marked `public` (an operator asset: branding, custom-HTML images) and a file named `admin_*`, which
-the upgrade marks public. Deleting a member deletes every file the member
-owns once the delete commits. A file that outlives its member (the purge failed and was reported, the
-process stopped before it ran, or the member left before this version) keeps its owner type and is
-not an ownerless file; the sweep leaves it. The sweep is not scheduled: it is a decision an operator
-takes, typically once after a cutover.
+A file is readable by nobody (`FilePolicy` fails closed on it) when it is not marked `public` and
+either no owner is recorded or the owner's row is gone.
+`php artisan openpne:prune-ownerless-files` deletes both kinds; `--dry-run` counts them by the kind
+of owner.
+
+- No `related_entity_type`: rows from an upgrade, an upload-plugin file whose owner the upgrade does
+  not carry and the remains of a deleted diary, activity or banner
+  ([upgrade.md](upgrade.md#openpne-3-upload-files)). `FileUploader::store`'s callers pass an owner or
+  `public`.
+- The owner's row is gone. Deleting a member deletes every file the member owns once the delete
+  commits, but a file outlives its member when that purge failed (reported), when the process
+  stopped before it ran, or when the member left before this version. A post made while its author
+  withdraws, and an upload-plugin file of a deleted group, leave files the same way.
+
+The sweep keeps, whatever the owner columns say:
+
+- a file marked `public` (an operator asset: branding, custom-HTML images) and one named `admin_*`,
+  which the upgrade marks public;
+- a file some row still points at (`PruneOwnerlessFilesCommand::REFERENCES`; a test holds the list to
+  the schema's foreign keys);
+- a file whose owner type is not in the morph map, a link card's picture included:
+  `openpne:prune-link-cards` sweeps those.
+
+It refuses to run while an upgrade is unfinished, because the upgrade writes `files` before the
+tables of their owners. It is not scheduled: it is a decision an operator takes, typically once after
+a cutover.

@@ -130,7 +130,7 @@ class AdminEntryTest extends TestCase
         return [
             'a livewire upload' => ['POST', 'upload', self::FETCH],
             'a livewire preview' => ['GET', 'preview', ['Sec-Fetch-Dest' => 'image']],
-            'an uploaded file' => ['GET', '/admin/file/x/raw', ['Sec-Fetch-Dest' => 'image']],
+            'an uploaded file' => ['GET', '/admin/file/1/raw', ['Sec-Fetch-Dest' => 'image']],
             'the panel language' => ['POST', '/admin/locale/session', self::FETCH],
             'the site icon' => ['POST', '/admin/site-icon/raster', self::FETCH],
             // Such a browser's upload XHR would otherwise pass for a page visit.

@@ -4,10 +4,30 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Console;
 
+use App\Console\Commands\PruneOwnerlessFilesCommand;
+use App\LinkCard\LinkCardImage;
+use App\Models\BannerImage;
+use App\Models\Diary;
+use App\Models\DiaryComment;
+use App\Models\DirectMessage;
 use App\Models\File;
+use App\Models\Group;
+use App\Models\GroupEvent;
+use App\Models\GroupEventComment;
+use App\Models\GroupMessage;
+use App\Models\GroupTopic;
+use App\Models\GroupTopicComment;
 use App\Models\Member;
+use App\Models\MemberImage;
+use App\Models\TimelinePost;
+use App\Models\UpgradeState;
+use App\Upgrade\Runner\UpgradeRunner;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class PruneOwnerlessFilesCommandTest extends TestCase
@@ -53,5 +73,144 @@ class PruneOwnerlessFilesCommandTest extends TestCase
             ->assertSuccessful();
 
         $this->assertSame(2, File::count());
+    }
+
+    /** @return array<string, array{class-string<Model>}> */
+    public static function owners(): array
+    {
+        return [
+            'member' => [Member::class],
+            'diary' => [Diary::class],
+            'diary comment' => [DiaryComment::class],
+            'group' => [Group::class],
+            'topic' => [GroupTopic::class],
+            'topic comment' => [GroupTopicComment::class],
+            'event' => [GroupEvent::class],
+            'event comment' => [GroupEventComment::class],
+            'banner image' => [BannerImage::class],
+            'direct message' => [DirectMessage::class],
+            'timeline post' => [TimelinePost::class],
+            'talk message' => [GroupMessage::class],
+        ];
+    }
+
+    /** @param  class-string<Model>  $class */
+    #[DataProvider('owners')]
+    public function test_a_file_goes_only_once_its_owner_row_is_gone(string $class): void
+    {
+        $owner = $class::factory()->create();
+        $aliases = array_keys(Relation::morphMap(), $class, true);
+        $this->assertNotEmpty($aliases);
+        $files = array_map(fn (string $alias): File => $this->ownedBy($alias, (int) $owner->getKey()), $aliases);
+
+        $this->artisan('openpne:prune-ownerless-files')->assertSuccessful();
+        foreach ($files as $file) {
+            $this->assertModelExists($file);
+        }
+
+        // Past the model, so no observer deletes the files first.
+        DB::table($owner->getTable())->where($owner->getKeyName(), $owner->getKey())->delete();
+
+        $this->artisan('openpne:prune-ownerless-files')->assertSuccessful();
+        foreach ($files as $file) {
+            $this->assertModelMissing($file);
+        }
+    }
+
+    public function test_every_owner_type_of_the_morph_map_is_covered_above(): void
+    {
+        $this->assertEqualsCanonicalizing(
+            array_values(array_unique(Relation::morphMap())),
+            array_column(array_values(self::owners()), 0),
+        );
+    }
+
+    public function test_a_gone_owner_does_not_release_a_public_an_admin_or_a_still_referenced_file(): void
+    {
+        $gone = 999_999;
+        $public = $this->ownedBy('member', $gone, ['explicit_visibility' => File::VISIBILITY_PUBLIC]);
+        $adminImage = $this->ownedBy('member', $gone, ['name' => 'admin_logo_1300000000']);
+        $avatar = $this->ownedBy('diary', $gone);
+        MemberImage::create(['member_id' => Member::factory()->create()->getKey(), 'file_id' => $avatar->getKey()]);
+        $unowned = File::factory()->create();
+        Group::factory()->create(['file_id' => $unowned->getKey()]);
+
+        $this->artisan('openpne:prune-ownerless-files')
+            ->expectsOutputToContain('No ownerless files to prune.')
+            ->assertSuccessful();
+
+        foreach ([$public, $adminImage, $avatar, $unowned] as $kept) {
+            $this->assertModelExists($kept);
+        }
+    }
+
+    public function test_a_link_card_picture_and_an_unknown_owner_type_are_kept(): void
+    {
+        $card = $this->ownedBy(LinkCardImage::RELATED_TYPE, 999_999);
+        $unknown = $this->ownedBy('somethingNewer', 999_999);
+
+        $this->artisan('openpne:prune-ownerless-files')->assertSuccessful();
+
+        $this->assertModelExists($card);
+        $this->assertModelExists($unknown);
+    }
+
+    public function test_the_references_are_every_foreign_key_onto_files(): void
+    {
+        $schema = in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true) ? DB::connection()->getDatabaseName() : null;
+        $found = [];
+        foreach (Schema::getTables($schema) as $table) {
+            foreach (Schema::getForeignKeys($table['name']) as $key) {
+                if ($key['foreign_table'] === 'files' && $table['name'] !== 'file_bin') {
+                    $found[] = $table['name'].'.'.implode(',', $key['columns']);
+                }
+            }
+        }
+
+        $listed = array_map(
+            fn (string $table, string $column): string => "{$table}.{$column}",
+            array_keys(PruneOwnerlessFilesCommand::REFERENCES),
+            array_values(PruneOwnerlessFilesCommand::REFERENCES),
+        );
+        $this->assertEqualsCanonicalizing($found, $listed);
+    }
+
+    public function test_an_unfinished_upgrade_refuses_the_sweep_and_a_finished_one_does_not(): void
+    {
+        $file = $this->ownedBy('diary', 999_999);
+        UpgradeState::create(['step_key' => 'FileUpgrade', 'status' => UpgradeState::STATUS_COMPLETED]);
+
+        foreach ([[], ['--dry-run' => true]] as $options) {
+            $this->artisan('openpne:prune-ownerless-files', $options)
+                ->expectsOutputToContain('Nothing was deleted.')
+                ->assertFailed();
+        }
+        $this->assertModelExists($file);
+
+        UpgradeState::create(['step_key' => UpgradeRunner::RUN_KEY, 'status' => UpgradeState::STATUS_COMPLETED]);
+
+        $this->artisan('openpne:prune-ownerless-files')->assertSuccessful();
+        $this->assertModelMissing($file);
+    }
+
+    public function test_a_dry_run_counts_by_the_kind_of_owner(): void
+    {
+        File::factory()->create(['byte_size' => 5]);
+        $this->ownedBy('member', 999_999, ['byte_size' => 7]);
+        $this->ownedBy('member', 999_998, ['byte_size' => 8]);
+
+        $this->artisan('openpne:prune-ownerless-files', ['--dry-run' => true])
+            ->expectsOutputToContain('3 ownerless file(s), 20 bytes, would be pruned.')
+            ->expectsOutputToContain('no owner recorded: 1 file(s), 5 bytes')
+            ->expectsOutputToContain('member that no longer exists: 2 file(s), 15 bytes')
+            ->assertSuccessful();
+
+        $this->assertSame(3, File::count());
+    }
+
+    /** @param  array<string, mixed>  $attributes */
+    private function ownedBy(string $type, int $id, array $attributes = []): File
+    {
+        return File::factory()->create($attributes + ['related_entity_type' => $type, 'related_entity_id' => $id]);
     }
 }

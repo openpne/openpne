@@ -108,7 +108,7 @@ class ImageCanonicalDeliveryTest extends TestCase
         $file = $this->stored('image/jpeg', $this->fixture('jpeg-gps-orientation.jpg'), ['related_entity_type' => 'member', 'related_entity_id' => Member::factory()->create()->getKey()]);
 
         $response = $this->actingAsAdmin()
-            ->get(route('admin.file.raw', ['file' => $file->name]))
+            ->get(route('admin.file.raw', ['file' => $file->getKey()]))
             ->assertOk();
 
         $this->assertStringContainsString(self::GPS_SENTINEL, $response->streamedContent());
@@ -151,10 +151,10 @@ class ImageCanonicalDeliveryTest extends TestCase
         // A row typed as a picture whose bytes are a document: never inline, whatever `type` says.
         $html = $this->stored('image/jpeg', '<html><script>alert(1)</script></html>', ['related_entity_type' => 'member', 'related_entity_id' => Member::factory()->create()->getKey()]);
 
-        $this->actingAsAdmin($admin)->get(route('admin.file.raw', ['file' => $heic->name]))
+        $this->actingAsAdmin($admin)->get(route('admin.file.raw', ['file' => $heic->getKey()]))
             ->assertOk()->assertHeader('Content-Type', 'image/heic')->assertHeader('Content-Disposition', 'inline; filename=file-'.$heic->id);
 
-        $response = $this->actingAsAdmin($admin)->get(route('admin.file.raw', ['file' => $html->name]))->assertOk()
+        $response = $this->actingAsAdmin($admin)->get(route('admin.file.raw', ['file' => $html->getKey()]))->assertOk()
             ->assertHeader('Content-Type', 'application/octet-stream');
         $this->assertStringStartsWith('attachment', (string) $response->headers->get('Content-Disposition'));
         $this->assertSame('<html><script>alert(1)</script></html>', $response->streamedContent());
@@ -166,7 +166,7 @@ class ImageCanonicalDeliveryTest extends TestCase
         $bytes = '%PDF-1.4 '.random_bytes(20_000);
         $file = $this->stored('application/pdf', $bytes, ['related_entity_type' => 'member', 'related_entity_id' => Member::factory()->create()->getKey()]);
 
-        $response = $this->actingAsAdmin()->get(route('admin.file.raw', ['file' => $file->name]))->assertOk();
+        $response = $this->actingAsAdmin()->get(route('admin.file.raw', ['file' => $file->getKey()]))->assertOk();
 
         $this->assertSame($bytes, $response->streamedContent());
         $this->assertSame((string) strlen($bytes), $response->headers->get('Content-Length'));
