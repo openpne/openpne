@@ -299,6 +299,18 @@ Where `openpne-data/` exists beside the release
 stay unserved even where a host serves the release's parent, and requires it closed to other users
 with the release's top `.htaccess` in it.
 
+### Test mail
+
+"Send a test mail" on the mail template settings sends one to the administrator who presses it, through
+[`MailTest`](../../app/SiteCheck/MailTest.php). It takes no other address, and is sent in the request
+rather than queued, so that the answer is the mail server's; a queue that has stopped is reported beside
+it from `SettingsCheck`. The mailers behind a `failover` or `roundrobin` are tried one by one, leaving
+out `log` and `array`: a failover ending in the log succeeds whatever happens. A failure is shown with the
+server's reply, where every value of the mailer's settings is replaced with its name, since the reply and
+the library's message quote the user name, and a server may quote anything it was sent. Each answer is waited
+for 20 seconds at most, so a server that hangs twice takes 40; a sendmail command has no limit. The application
+log gets the message as it came.
+
 ## Site setup
 
 `php artisan openpne:setup` is the questions-and-answers way in for a shared host: it writes a new
