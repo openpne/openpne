@@ -9,6 +9,7 @@ use App\Features\Home\Data\HomeIssueWindow;
 use App\Features\Home\Data\PlannedItem;
 use App\Features\Home\HomeIssueLedger;
 use App\Features\Home\HomeIssueSection;
+use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\Member;
 use Carbon\CarbonImmutable;
@@ -66,7 +67,12 @@ final class EventStoryCandidates implements StoryCandidates
     private function readableByEveryMember(): Builder
     {
         return GroupEvent::query()
-            ->whereHas('group', fn (Builder $group) => $group->where('topic_read_access', TopicReadAccess::Everyone))
+            // A scalar read, not whereHas: MySQL flattens that into a join led by `groups`, and recent()
+            // then sorts and counts every board entry on the site (docs/internals/ordering.md, "Counts after the cut").
+            ->where(
+                Group::query()->select('topic_read_access')->whereColumn('groups.id', 'group_events.group_id'),
+                TopicReadAccess::Everyone->value,
+            )
             ->withCount(['comments', 'participants']);
     }
 
