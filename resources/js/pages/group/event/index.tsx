@@ -48,6 +48,7 @@ export default function GroupEventIndex() {
                                     }
                                     commentCount={event.commentCount}
                                     participantCount={event.participantCount}
+                                    metaBelowOnPhone
                                 />
                             ))}
                         </List>

@@ -23,8 +23,8 @@ export function ActivityRow({ entry }: { entry: CommunityActivityEntry }) {
             href={entry.kind === 'topic' ? `/topics/${entry.id}` : `/events/${entry.id}`}
             group={entry.group}
             content={entry.name}
-            // An event's open date names its kind; a note and a weekday beside it would push the
-            // group name out of a phone-wide byline.
+            // An event's open date names its kind. A phone leaves the note out: there only a topic's
+            // date is labelled as a comment or a post.
             bylineNote={entry.kind === 'topic' ? t('%Topic%') : undefined}
             date={
                 entry.openDate === null ? (
@@ -38,6 +38,7 @@ export function ActivityRow({ entry }: { entry: CommunityActivityEntry }) {
             }
             commentCount={entry.commentCount}
             participantCount={entry.participantCount ?? 0}
+            metaBelowOnPhone
         />
     );
 }
