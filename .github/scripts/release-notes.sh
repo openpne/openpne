@@ -10,7 +10,7 @@
 # the repository secret RELEASE_NOTES_KEY the private one. Nothing here may print the notes.
 set -euo pipefail
 
-cert="$(cd "$(dirname "$0")" && pwd)/../release-notes.pem"
+cert="$(dirname "$0")/../release-notes.pem"
 
 die() { printf '::error::%s\n' "$*" >&2; exit 1; }
 
@@ -22,7 +22,8 @@ usable() { # usable <notes file>
 }
 
 seal() {
-  [ -r "$1" ] || die "cannot read $1"
+  # A pipe would be empty by the time it is encrypted.
+  [ -f "$1" ] && [ -r "$1" ] || die "$1 is not a file that can be read"
   usable "$1"
   openssl cms -encrypt -binary -aes-256-gcm -in "$1" -outform DER -recip "$cert" -keyopt rsa_padding_mode:oaep | base64 | tr -d '\n'
   echo
@@ -32,7 +33,7 @@ unseal() {
   [ -n "${NOTES_KEY:-}" ] || die "the repository secret RELEASE_NOTES_KEY is not set, so the notes cannot be opened (RELEASE.md, \"The key of the notes\")"
   printf '%s' "${NOTES:-}" | base64 -d 2> /dev/null \
     | openssl cms -decrypt -binary -inform DER -inkey <(printf '%s\n' "$NOTES_KEY") -out "$1" 2> /dev/null \
-    || die "the notes do not open: they are not the whole output of \"release-notes.sh seal\", or RELEASE_NOTES_KEY is not the key of .github/release-notes.pem"
+    || die "the notes do not open: they are not the whole output of \"release-notes.sh seal\", they were sealed for another key (seal them again from an up-to-date main), or RELEASE_NOTES_KEY is not the key of .github/release-notes.pem"
   usable "$1"
 }
 

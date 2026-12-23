@@ -290,14 +290,19 @@ prints "what is sealed is one line of base64" 1 bash -c 'grep -cxE "[A-Za-z0-9+/
 NOTES_KEY="" refuses "no key" "RELEASE_NOTES_KEY is not set" opened
 NOTES_KEY=$(cat other.pem) refuses "the key of another certificate" "the notes do not open" opened
 NOTES=${NOTES:0:-8} refuses "sealed notes cut short" "the notes do not open" opened
-flipped=${NOTES:0:-20}$(printf '%s' "${NOTES: -20:1}" | tr 'A-Za-z0-9+/' 'B-ZA-Ab-za-a1-90/+')${NOTES: -19}
+for i in $(seq 300); do echo "line $i"; done > long.md
+flipped=$(notes seal long.md | base64 -d | perl -0777 -pe 'substr($_, length($_) / 2, 1) ^= "\x01"' | base64 -w0)
 NOTES=$flipped refuses "sealed notes changed on the way" "the notes do not open" opened
 NOTES="#### Security fixes" refuses "notes given as plain text" "the notes do not open" opened
 printf ' \n\n' > empty.md
 refuses "empty notes" "the release notes are empty" notes seal empty.md
 printf '<!-- release: tag=v1 -->\nNotes.\n' > whole.md
 refuses "the whole body of a draft" 'hold a "<!-- release: … -->" line' notes seal whole.md
-refuses "a file that is not there" "cannot read nowhere.md" notes seal nowhere.md
+refuses "a file that is not there" "nowhere.md is not a file that can be read" notes seal nowhere.md
+refuses "a pipe" "is not a file that can be read" bash -c 'sealing/scripts/release-notes.sh seal <(cat notes.md)'
+encrypt() { openssl cms -encrypt -binary -aes-256-gcm -in "$1" -outform DER -recip sealing/release-notes.pem | base64 -w0; }
+NOTES=$(encrypt empty.md) refuses "empty notes, encrypted without seal" "the release notes are empty" opened
+NOTES=$(encrypt whole.md) refuses "the whole body, encrypted without seal" 'hold a "<!-- release: … -->" line' opened
 unset NOTES NOTES_KEY
 accepts "the certificate in the repository seals" "" "$scripts/release-notes.sh" seal notes.md
 

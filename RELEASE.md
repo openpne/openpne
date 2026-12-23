@@ -61,26 +61,30 @@ prints is public here, as is a file on the release branch. So the workflow takes
 encrypted, and they become readable when the draft is published. Never give it the plain text.
 
 Write the notes to a file outside the repository, without the `<!-- release: … -->` line and
-without the list of changes, which the workflow adds. Then, with OpenSSL 3:
+without the list of changes, which the workflow adds. Up to about 48 KB fit. Then, from an
+up-to-date `main` and with OpenSSL 3:
 
 ```bash
-gh workflow run release.yml --ref main -f version=<version> -f sha=<sha> \
-  -f notes="$(.github/scripts/release-notes.sh seal <file>)"
+sealed=$(.github/scripts/release-notes.sh seal <file>) \
+  && gh workflow run release.yml --ref main -f version=<version> -f sha=<sha> -f notes="$sealed"
 ```
 
-In the form on the Actions page, paste what `release-notes.sh seal <file>` prints. The run stops
-within minutes when it cannot open the notes. To change them later, edit the draft.
+The two are one command so that nothing starts when the notes are refused: an empty `notes` is a
+run without notes. In the form on the Actions page, paste what `release-notes.sh seal <file>`
+prints. The run stops within minutes when it cannot open the notes. To change them later, edit the
+draft.
 
 ### The key of the notes
 
 `.github/release-notes.pem` is the public half, which encrypts. The private half is the repository
 secret `RELEASE_NOTES_KEY`, and nothing else needs it: when it is lost, or may have been seen,
 replace both. Commit the new `release-notes.pem`, put the content of `key.pem` in the secret
-(Settings, "Secrets and variables", "Actions"), and delete `key.pem`:
+(Settings, "Secrets and variables", "Actions"), and delete `key.pem`, which is written outside the
+repository so that it cannot be committed:
 
 ```bash
 openssl req -x509 -newkey rsa:3072 -nodes -days 36500 -subj "/CN=OpenPNE release notes" \
-  -keyout key.pem -out .github/release-notes.pem
+  -keyout ../key.pem -out .github/release-notes.pem
 ```
 
 ## After publishing
