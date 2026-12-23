@@ -26,7 +26,7 @@ function arrive({
     memberId = 1,
 }: {
     unread?: UnreadCounts | null;
-    push?: { vapidPublicKey: string } | null;
+    push?: { vapidPublicKey: string; login: string } | null;
     memberId?: number | null;
 } = {}) {
     inertia.page.props = { unread, push, auth: { user: memberId === null ? null : { id: memberId } } };
@@ -69,10 +69,10 @@ test('the badge follows the shared count while signed in, and is left alone for 
 });
 
 test('a push-configured page resumes registration and reconciles the subscription for the member', () => {
-    arrive({ push: { vapidPublicKey: 'k' }, memberId: 42 });
+    arrive({ push: { vapidPublicKey: 'k', login: 'l' }, memberId: 42 });
     render(<UnreadSync />);
     expect(pushLib.resumeRegistration).toHaveBeenCalledTimes(1);
-    expect(pushLib.reconcileSubscription).toHaveBeenCalledWith(42, 'k');
+    expect(pushLib.reconcileSubscription).toHaveBeenCalledWith(42, 'l', 'k');
 
     cleanup();
     vi.clearAllMocks();

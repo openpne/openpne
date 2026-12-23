@@ -22,7 +22,7 @@ class ListNotificationCenterRows
     {
         $rows = $this->window->for($viewer);
 
-        return NotificationFeedSerializer::centerRows($rows, $this->awaitingDecision($viewer, $rows));
+        return NotificationFeedSerializer::centerRows($rows, $this->awaitingDecision($viewer, $rows), $viewer);
     }
 
     /**

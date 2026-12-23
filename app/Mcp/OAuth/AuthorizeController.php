@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Mcp\OAuth;
 
+use App\Http\Middleware\StartSession;
 use App\Support\GuestLoginRedirect;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -28,6 +29,9 @@ class AuthorizeController extends AuthorizationController
         ResponseInterface $psrResponse,
         AuthorizationViewResponse $viewResponse
     ): Response|AuthorizationViewResponse {
+        // Before the login redirect too, which would keep this URL as where to go afterwards.
+        abort_unless(self::isOpenedAsPage($request), 403);
+
         // As the `auth` middleware would, before Passport reads the request: a guest meets no OAuth error and no redirect to a client.
         if (! Auth::guard()->check()) {
             throw new AuthenticationException('Unauthenticated.', [], GuestLoginRedirect::target());
@@ -38,6 +42,17 @@ class AuthorizeController extends AuthorizationController
         $request->merge(['prompt' => '']);
 
         return parent::authorize($psrRequest, $request, $psrResponse, $viewResponse);
+    }
+
+    private static function isOpenedAsPage(Request $request): bool
+    {
+        if ($request->headers->has('Sec-Fetch-Dest')) {
+            return StartSession::isPageNavigation($request);
+        }
+        // Over plain HTTP, and in older browsers, only Accept tells: opening a page names text/html, as an Inertia visit does.
+        $accept = (string) $request->headers->get('Accept');
+
+        return $accept === '' || str_contains(strtolower($accept), 'text/html');
     }
 
     protected function hasGrantedScopes(Authenticatable $user, Client $client, array $scopes): bool

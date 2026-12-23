@@ -16,6 +16,7 @@ use App\Features\Member\Actions\RequestEmailChange;
 use App\Features\Member\Actions\WithdrawalStarted;
 use App\Features\Member\Actions\WithdrawMember;
 use App\Features\Member\Serializers\MemberConfigSerializer;
+use App\Features\Member\Serializers\MemberDeviceSerializer;
 use App\Features\Member\Serializers\MemberMfaSerializer;
 use App\Features\Member\Serializers\MemberPasskeySerializer;
 use App\Features\Member\Serializers\MemberRecoveryCodesSerializer;
@@ -162,6 +163,9 @@ class MemberConfigController extends Controller
                     'recoveryCodes' => $category === MemberConfigCategory::RecoveryCodes
                         ? MemberRecoveryCodesSerializer::state($viewer, $request->session())
                             + ['codes' => RecoveryCodesPage::revealedCodes($viewer, $request->session())]
+                        : null,
+                    'devices' => $category === MemberConfigCategory::Devices
+                        ? MemberDeviceSerializer::state($viewer, $request->session())['devices']
                         : null,
                     'notificationGroups' => $category === MemberConfigCategory::Notification
                         ? NotificationSettingsSerializer::form($viewer)['groups']
@@ -331,7 +335,7 @@ class MemberConfigController extends Controller
             // Also the resend of the grant that started it, whose purge has not finished while this row is here.
             Auth::guard('member')->logout();
 
-            return $this->signedOutTo($request, __('The withdrawal of this account has already started. If it does not finish, ask the site administrator.'));
+            return $this->signedOutTo($request, WithdrawalStarted::notice());
         } catch (ReauthGrantRefused) {
             throw $request->reauthAgain();
         }

@@ -25,6 +25,7 @@ use Laravel\Passkeys\Actions\StorePasskey;
 use Laravel\Passkeys\Support\WebAuthn;
 use Laravel\Passport\Passport;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\Support\FakeAuthenticator;
 use Webauthn\PublicKeyCredential;
@@ -97,6 +98,39 @@ class ConsentRequestTest extends OAuthTestCase
             ->assertInertia(fn ($page) => $page->where('consentRequest', $second['request'])->where('authToken', $second['auth_token']));
         $this->assertEndedPage($this->show($first['request']), self::STALE);
         $this->check($first)->assertStatus(409);
+    }
+
+    /** @param array<string, string> $headers */
+    #[TestWith([['Sec-Fetch-Dest' => 'image', 'Accept' => 'text/html']])]
+    #[TestWith([['Sec-Fetch-Dest' => 'style']])]
+    #[TestWith([['Sec-Fetch-Dest' => 'font']])]
+    #[TestWith([['Sec-Fetch-Dest' => 'iframe']])]
+    #[TestWith([['Sec-Fetch-Dest' => 'empty']])]
+    #[TestWith([['Accept' => 'image/avif,image/webp,*/*;q=0.8']])]
+    #[TestWith([['Accept' => 'text/css,*/*;q=0.1']])]
+    #[TestWith([['Accept' => '*/*']])]
+    public function test_a_part_of_a_page_opens_no_request(array $headers): void
+    {
+        $this->withHeaders($headers)->get($this->url)->assertForbidden()->assertSessionMissing('url.intended');
+
+        $this->actingAs(Member::factory()->create(), 'member');
+        foreach ([$this->url, str_replace('mcp%3Ause', 'unknown', $this->url)] as $url) {
+            $this->withHeaders($headers)->get($url)->assertForbidden();
+        }
+        $this->assertDatabaseCount('oauth_consent_requests', 0);
+    }
+
+    /** @param array<string, string> $headers */
+    #[TestWith([['Sec-Fetch-Dest' => 'document', 'Accept' => '*/*']])]
+    #[TestWith([['Sec-Fetch-Dest' => 'empty', 'X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest']])]
+    #[TestWith([['Accept' => 'text/html, application/xhtml+xml', 'X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest']])]
+    #[TestWith([['Accept' => 'text/html, application/xhtml+xml, image/jxr, */*']])]
+    #[TestWith([['Accept' => '']])]
+    public function test_a_page_a_person_opens_is_answered_with_or_without_fetch_metadata(array $headers): void
+    {
+        $this->actingAs(Member::factory()->create(), 'member')->withHeaders($headers)
+            ->get(str_replace('mcp%3Ause', 'unknown', $this->url))
+            ->assertRedirectContains('error=invalid_scope');
     }
 
     public function test_a_session_written_back_after_a_newer_authorize_reopens_nothing(): void

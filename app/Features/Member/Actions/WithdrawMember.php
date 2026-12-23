@@ -69,6 +69,10 @@ class WithdrawMember
 
         DB::transaction(function () use ($member, $session, $grant): void {
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
+            // Ahead of the credential, which a start committed since this request passed the door has ended.
+            if ($session !== null && $locked?->withdrawal_started_at !== null) {
+                throw new WithdrawalStarted;
+            }
             if ($session !== null && ($locked === null || ! SessionCredential::stillHolds($session, $locked))) {
                 throw new AuthenticationException;
             }
@@ -80,10 +84,6 @@ class WithdrawMember
                 throw new AdministratorRoleHeld;
             }
 
-            if ($session !== null && $locked->withdrawal_started_at !== null) {
-                throw new WithdrawalStarted;
-            }
-
             if ($session !== null) {
                 ReauthGrants::claim($session, $locked, ReauthPurpose::Withdrawal, null, $grant);
             }
@@ -92,7 +92,7 @@ class WithdrawMember
                 $locked->forceFill(['withdrawal_started_at' => now()])->save();
             }
 
-            SessionRevocation::revokeMember($locked);
+            SessionRevocation::revokeWithdrawing($locked);
             MemberTokens::deleteAll($locked);
             AiAccountTokens::revokeOwnedBy($locked);
         }, attempts: 3);
@@ -139,7 +139,7 @@ class WithdrawMember
             return;
         }
 
-        // `sessions.user_id` carries no foreign key; a sign-in since the start left a row.
+        // `sessions.user_id` carries no foreign key; the start left every device's row, and a sign-in since adds one.
         rescue(fn () => SessionRevocation::purgeDeletedMemberSessions($memberId));
 
         // Before the dispatch: enqueueing listeners is fallible and must not suppress the audit record.

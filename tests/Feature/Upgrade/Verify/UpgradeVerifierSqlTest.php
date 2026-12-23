@@ -52,11 +52,13 @@ class UpgradeVerifierSqlTest extends UpgradeSqlTestCase
     public function test_a_deleted_target_row_fails(): void
     {
         DB::table('friendships')->limit(1)->delete(); // a target row vanished after the run
+        UpgradeState::query()->where('step_key', 'FriendshipUpgrade')->first()->update(['metadata' => ['definition' => 'an older build']]);
 
         [$report, $out] = $this->verify();
 
         $this->assertTrue($report->failed());
-        $this->assertStringContainsString('FAIL FriendshipUpgrade', $out);
+        $this->assertStringContainsString('FAIL FriendshipUpgrade: target mismatch', $out);
+        $this->assertStringNotContainsString('changed the step', $out);
     }
 
     public function test_source_drift_fails(): void
@@ -65,9 +67,27 @@ class UpgradeVerifierSqlTest extends UpgradeSqlTestCase
         [$a, $b] = $this->activeMembers(2);
         $this->seedRelationship($a, $b, ['is_friend' => 1]);
 
-        [$report] = $this->verify();
+        [$report, $out] = $this->verify();
 
         $this->assertTrue($report->failed());
+        $this->assertStringNotContainsString('changed the step', $out);
+
+        // The same drift after another build ran the step may be that build's filter instead.
+        UpgradeState::query()->where('step_key', 'FriendshipUpgrade')->first()->update(['metadata' => ['definition' => 'an older build']]);
+
+        [$report, $out] = $this->verify();
+
+        $this->assertTrue($report->failed());
+        $this->assertMatchesRegularExpression('/^FAIL FriendshipUpgrade: source drift: .* — this version changed the step since it ran/m', $out);
+
+        // Rows gone from the target may be lost, so the line offers no excuse.
+        DB::table('friendships')->limit(1)->delete();
+
+        [$report, $out] = $this->verify();
+
+        $this->assertTrue($report->failed());
+        $this->assertStringContainsString('FAIL FriendshipUpgrade: source drift + target mismatch', $out);
+        $this->assertStringNotContainsString('changed the step', $out);
     }
 
     public function test_a_step_without_a_completed_state_row_fails(): void

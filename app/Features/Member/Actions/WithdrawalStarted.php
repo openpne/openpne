@@ -11,4 +11,9 @@ class WithdrawalStarted extends RuntimeException
     {
         parent::__construct('This member\'s withdrawal has already started.');
     }
+
+    public static function notice(): string
+    {
+        return __('The withdrawal of this account has already started. If it does not finish, ask the site administrator.');
+    }
 }

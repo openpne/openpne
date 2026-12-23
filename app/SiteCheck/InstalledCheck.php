@@ -7,6 +7,7 @@ namespace App\SiteCheck;
 use App\Console\ScheduleOffset;
 use App\Database\DatabaseServer;
 use App\Database\DatabaseServerProbe;
+use App\Models\Member;
 use Database\Seeders\InstallSeeder;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\DB;
@@ -19,14 +20,13 @@ use Throwable;
 /** What the command line can tell about a site whose `.env` exists; never prints a secret's value. */
 final class InstalledCheck
 {
-    public const STALE_JOB_SECONDS = 600;
-
     public function __construct(
         private readonly SiteLayout $layout,
         private readonly Migrator $migrator,
         private readonly DatabaseServerProbe $servers,
         private readonly SqliteSupport $sqlite,
         private readonly PhpCommand $php,
+        private readonly SettingsCheck $settings,
     ) {}
 
     /** @return list<Finding> */
@@ -34,24 +34,20 @@ final class InstalledCheck
     {
         return array_values(array_filter([
             $this->envFile(),
-            config('app.env') === 'production'
-                ? Finding::ok('app.env', 'app_env')
-                : Finding::fail('app.env', 'app_env_other', ['value' => (string) config('app.env')]),
-            config('app.debug')
-                ? Finding::fail('app.debug', 'app_debug_on')
-                : Finding::ok('app.debug', 'app_debug'),
+            $this->settings->environment(),
+            $this->settings->debug(),
             filled(config('app.key'))
                 ? Finding::ok('app.key', 'app_key')
                 : Finding::fail('app.key', 'app_key_missing', ['php' => $this->php->word()]),
-            $this->appUrl(),
+            $this->settings->appUrl(),
             ...$this->database(),
             file_exists($this->layout->base.'/.htaccess')
                 ? Finding::ok('tree.htaccess', 'tree_htaccess')
                 : Finding::fail('tree.htaccess', 'tree_htaccess_missing', ['path' => $this->layout->base]),
             ...$this->dataDirectory(),
-            $this->queue(),
+            $this->settings->queue(),
             $this->scheduleOffset(),
-            $this->mail(),
+            $this->settings->mail(),
         ]));
     }
 
@@ -89,16 +85,6 @@ final class InstalledCheck
             : Finding::fail('env.mode', 'env_mode_open', ['mode' => sprintf('%o', $mode), 'path' => $this->layout->envFile]);
     }
 
-    private function appUrl(): Finding
-    {
-        $url = (string) config('app.url');
-        if (self::usableAppUrl(rtrim($url, '/'))) {
-            return Finding::ok('app.url', 'app_url', ['url' => $url]);
-        }
-
-        return Finding::fail('app.url', self::subpathAppUrl(rtrim($url, '/')) ? 'app_url_subpath' : 'app_url_unusable', ['url' => self::shownUrl($url)]);
-    }
-
     /** A URL with a user in it may carry a password, so only a URL without one is repeated. */
     public static function shownUrl(string $url): string
     {
@@ -121,14 +107,15 @@ final class InstalledCheck
             ];
         }
 
-        $server = null;
+        $server = $live = null;
         try {
+            $live = DB::connection($name)->getDriverName();
             $server = $this->servers->behind($name);
             DB::connection()->getPdo();
         } catch (Throwable $e) {
-            return [Finding::fail('db.connect', 'db_connect_failed', ['reason' => self::reason($e)]), ...self::server($server, $driver), ...$findings];
+            return [Finding::fail('db.connect', 'db_connect_failed', ['reason' => self::reason($e)]), ...self::server($server, $driver, $live), ...$findings];
         }
-        $findings = [Finding::ok('db.connect', 'db_connect', ['connection' => $name]), ...self::server($server, $driver), ...$findings];
+        $findings = [Finding::ok('db.connect', 'db_connect', ['connection' => $name]), ...self::server($server, $driver, $live), ...$findings];
 
         try {
             if (! $this->migrator->repositoryExists()) {
@@ -147,11 +134,28 @@ final class InstalledCheck
             $findings[] = $seeded
                 ? Finding::ok('db.initial', 'db_initial')
                 : Finding::fail('db.initial', 'db_initial_missing', ['php' => $this->php->word()]);
+            // The tables these read are whole only then.
+            if ($seeded && $pending === 0) {
+                $findings = [...$findings, $this->settings->siteName(), $this->settings->administratorAddress(), $this->administrator()];
+            }
         } catch (Throwable $e) {
             $findings[] = Finding::unknown('db.migrations', 'db_unreadable', ['reason' => self::reason($e)]);
         }
 
         return $findings;
+    }
+
+    private function administrator(): Finding
+    {
+        $exists = Member::query()
+            ->whereNotNull('admin_granted_at')
+            ->whereNull('owner_member_id')
+            ->where('is_login_rejected', false)
+            ->exists();
+
+        return $exists
+            ? Finding::ok('site.administrator', 'site_administrator')
+            : Finding::warn('site.administrator', 'site_administrator_missing', ['php' => $this->php->word()]);
     }
 
     /**
@@ -174,13 +178,16 @@ final class InstalledCheck
         return $findings;
     }
 
-    /** @return list<Finding> */
-    private static function server(?DatabaseServer $server, string $driver): array
+    /**
+     * @param  string|null  $live  the driver the connection runs on, which a DB_URL scheme sets over DB_CONNECTION's
+     * @return list<Finding>
+     */
+    private static function server(?DatabaseServer $server, string $driver, ?string $live): array
     {
         return match (true) {
-            $server === null => [],
-            ! $server->supported() => [Finding::fail('db.server', 'db_server_old', ['server' => $server->name(), 'minimum' => $server->minimum()])],
-            $server->driver() !== $driver => [Finding::fail('db.server', 'db_server_driver', ['server' => $server->name(), 'driver' => $server->driver(), 'current' => $driver])],
+            $server?->supported() === false => [Finding::fail('db.server', 'db_server_old', ['server' => $server->name(), 'minimum' => $server->minimum()])],
+            $server !== null && $server->driver() !== $driver => [Finding::fail('db.server', 'db_server_driver', ['server' => $server->name(), 'driver' => $server->driver(), 'current' => $driver])],
+            $live !== null && $live !== $driver => [Finding::fail('db.url', 'db_url_driver', ['live' => $live, 'current' => $driver])],
             default => [],
         };
     }
@@ -240,29 +247,6 @@ final class InstalledCheck
             : Finding::fail('data.mysql_options', 'data_mysql_options_refused', ['reason' => self::firstLine($result->errorOutput())]);
     }
 
-    private function queue(): ?Finding
-    {
-        $name = (string) config('queue.default');
-        $driver = (string) config("queue.connections.{$name}.driver");
-        if ($driver !== 'database') {
-            return Finding::ok('queue', 'queue_driver', ['driver' => $driver]);
-        }
-
-        try {
-            $stale = DB::connection(config("queue.connections.{$name}.connection"))
-                ->table((string) config("queue.connections.{$name}.table", 'jobs'))
-                ->whereNull('reserved_at')
-                ->where('available_at', '<=', now()->getTimestamp() - self::STALE_JOB_SECONDS)
-                ->count();
-        } catch (Throwable) {
-            return null;
-        }
-
-        return $stale === 0
-            ? Finding::ok('queue', 'queue_database')
-            : Finding::fail('queue', 'queue_stale', ['count' => $stale]);
-    }
-
     private function scheduleOffset(): ?Finding
     {
         try {
@@ -275,40 +259,6 @@ final class InstalledCheck
         }
 
         return $minutes === 0 ? null : Finding::ok('schedule.offset', 'schedule_offset', ['minutes' => $minutes]);
-    }
-
-    private function mail(): Finding
-    {
-        $mailer = (string) config('mail.default');
-        $transport = (string) config("mail.mailers.{$mailer}.transport");
-
-        return match ($transport) {
-            'log' => $this->logKeepsDebug((string) (config("mail.mailers.{$mailer}.channel") ?? config('logging.default')))
-                ? Finding::warn('mail', 'mail_log')
-                : Finding::warn('mail', 'mail_log_discarded'),
-            'array' => Finding::warn('mail', 'mail_array'),
-            default => Finding::ok('mail', 'mail', ['transport' => $transport]),
-        };
-    }
-
-    /** The log transport writes at debug, so a channel set above it keeps nothing of a mail. */
-    private function logKeepsDebug(string $channel, int $depth = 0): bool
-    {
-        $config = config("logging.channels.{$channel}");
-        if (! is_array($config) || $depth > 3) {
-            return true;
-        }
-        if (($config['driver'] ?? null) === 'stack') {
-            foreach ((array) ($config['channels'] ?? []) as $inner) {
-                if ($this->logKeepsDebug(trim((string) $inner), $depth + 1)) {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        return ($config['driver'] ?? null) !== 'null' && strtolower((string) ($config['level'] ?? 'debug')) === 'debug';
     }
 
     /** An exception's first line, with the database password taken out wherever a driver repeated it. */

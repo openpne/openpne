@@ -18,9 +18,12 @@ use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Support\ViewerRelations;
 use App\Support\Visibility;
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -82,9 +85,45 @@ class NotificationPreviewTest extends TestCase
                 ['kind' => 'timeline_posted', 'post_id' => TimelinePost::factory()->create(['body' => 'Out now'])->getKey()],
                 'Out now',
             ]],
+            'timeline_mentioned' => [fn (Member $recipient): array => [
+                ['kind' => 'timeline_mentioned', 'post_id' => TimelinePost::factory()->create(['body' => 'Hi you'])->getKey()],
+                'Hi you',
+            ]],
             'timeline_replied' => [fn (Member $recipient): array => [
                 ['kind' => 'timeline_replied', 'post_id' => TimelinePost::factory()->replyTo(TimelinePost::factory()->create())->create(['body' => 'Same here'])->getKey()],
                 'Same here',
+            ]],
+            'reaction on a timeline post' => [fn (Member $recipient): array => [
+                self::reactionOn('timelinePost', TimelinePost::factory()->create(['member_id' => $recipient->getKey(), 'body' => 'My post'])),
+                'My post',
+            ]],
+            'reaction on a diary' => [fn (Member $recipient): array => [
+                self::reactionOn('diary', Diary::factory()->private()->create(['member_id' => $recipient->getKey(), 'title' => 'Mine', 'body' => 'Own words'])),
+                "Mine\nOwn words",
+            ]],
+            'reaction on a diary comment' => [fn (Member $recipient): array => [
+                self::reactionOn('diaryComment', DiaryComment::factory()->create(['member_id' => $recipient->getKey(), 'body' => 'My comment'])),
+                'My comment',
+            ]],
+            'reaction on a topic' => [fn (Member $recipient): array => [
+                self::reactionOn('groupTopic', GroupTopic::factory()->create(['group_id' => self::joinedGroup($recipient)->getKey(), 'name' => 'Agenda', 'body' => 'Items'])),
+                "Agenda\nItems",
+            ]],
+            'reaction on a topic comment' => [fn (Member $recipient): array => [
+                self::reactionOn('groupTopicComment', GroupTopicComment::factory()->create(['group_topic_id' => GroupTopic::factory()->create(['group_id' => self::joinedGroup($recipient)->getKey()])->getKey(), 'body' => 'Agreed'])),
+                'Agreed',
+            ]],
+            'reaction on an event' => [fn (Member $recipient): array => [
+                self::reactionOn('groupEvent', GroupEvent::factory()->create(['group_id' => self::joinedGroup($recipient)->getKey(), 'name' => 'Meetup', 'body' => 'At noon'])),
+                "Meetup\nAt noon",
+            ]],
+            'reaction on an event comment' => [fn (Member $recipient): array => [
+                self::reactionOn('groupEventComment', GroupEventComment::factory()->create(['group_event_id' => GroupEvent::factory()->create(['group_id' => self::joinedGroup($recipient)->getKey()])->getKey(), 'body' => 'Coming'])),
+                'Coming',
+            ]],
+            'reaction on a talk message' => [fn (Member $recipient): array => [
+                self::reactionOn('groupMessage', GroupMessage::factory()->create(['group_id' => self::joinedGroup($recipient)->getKey(), 'body' => 'Hello room'])),
+                'Hello room',
             ]],
         ];
     }
@@ -96,7 +135,7 @@ class NotificationPreviewTest extends TestCase
         $recipient = Member::factory()->create();
         [$data, $expected] = $scenario($recipient);
 
-        $this->assertSame($expected, NotificationPreview::for($data['kind'], $data, $recipient));
+        $this->assertSame($expected, NotificationPreview::for($data, $recipient)->excerpt());
     }
 
     /** @return array<string, array{0: Closure(Member): array<string, mixed>}> */
@@ -137,6 +176,48 @@ class NotificationPreviewTest extends TestCase
                 'kind' => 'timeline_posted',
                 'post_id' => TimelinePost::factory()->create(['visibility' => Visibility::Private])->getKey(),
             ]],
+            'timeline_mentioned privately' => [fn (Member $recipient): array => [
+                'kind' => 'timeline_mentioned',
+                'post_id' => TimelinePost::factory()->create(['visibility' => Visibility::Private])->getKey(),
+            ]],
+            'diary_posted for friends of someone who is none' => [fn (Member $recipient): array => [
+                'kind' => 'diary_posted',
+                'diary_id' => Diary::factory()->create(['visibility' => Visibility::Friends])->getKey(),
+            ]],
+            'diary_posted by an author who has blocked the recipient since' => [function (Member $recipient): array {
+                $diary = Diary::factory()->create();
+                DB::table('member_blocks')->insert(['blocker_id' => $diary->member_id, 'blocked_id' => $recipient->getKey(), 'created_at' => now()]);
+
+                return ['kind' => 'diary_posted', 'diary_id' => $diary->getKey()];
+            }],
+            'direct_message_received that the recipient has thrown away' => [function (Member $recipient): array {
+                $message = DirectMessage::factory()->create(['body' => 'Thrown away']);
+                $message->recipients()->create(['recipient_id' => $recipient->getKey()])->forceFill(['recipient_deleted_at' => now()])->save();
+
+                return ['kind' => 'direct_message_received', 'direct_message_id' => $message->getKey()];
+            }],
+            'group_talk_mention in a members-only room' => [fn (Member $recipient): array => [
+                'kind' => 'group_talk_mention',
+                'message_id' => GroupMessage::factory()->create(['group_id' => self::closedGroup()->getKey()])->getKey(),
+            ]],
+            'reaction on a topic comment in a members-only group the author has left' => [fn (Member $recipient): array => self::reactionOn(
+                'groupTopicComment',
+                GroupTopicComment::factory()->create([
+                    'member_id' => $recipient->getKey(),
+                    'group_topic_id' => GroupTopic::factory()->create(['group_id' => self::closedGroup()->getKey()])->getKey(),
+                ]),
+            )],
+            'reaction on a comment under a diary made private since' => [fn (Member $recipient): array => self::reactionOn(
+                'diaryComment',
+                DiaryComment::factory()->create(['member_id' => $recipient->getKey(), 'diary_id' => Diary::factory()->private()->create()->getKey()]),
+            )],
+            'timeline_replied by the recipient under a root whose author has blocked them since' => [function (Member $recipient): array {
+                $root = TimelinePost::factory()->create();
+                $reply = TimelinePost::factory()->replyTo($root)->create(['member_id' => $recipient->getKey()]);
+                DB::table('member_blocks')->insert(['blocker_id' => $root->member_id, 'blocked_id' => $recipient->getKey(), 'created_at' => now()]);
+
+                return ['kind' => 'timeline_replied', 'post_id' => $reply->getKey()];
+            }],
             'timeline_replied under a private root' => [fn (Member $recipient): array => [
                 'kind' => 'timeline_replied',
                 'post_id' => TimelinePost::factory()->replyTo(TimelinePost::factory()->create(['visibility' => Visibility::Private]))->create()->getKey(),
@@ -151,15 +232,93 @@ class NotificationPreviewTest extends TestCase
         $recipient = Member::factory()->create();
         $data = $scenario($recipient);
 
-        $this->assertNull(NotificationPreview::for($data['kind'], $data, $recipient));
+        $this->assertNull(NotificationPreview::for($data, $recipient)->excerpt());
+    }
+
+    /** A page's rows are judged together, and each has to come out as it does on its own. */
+    public function test_rows_read_together_keep_what_each_may_and_may_not_quote(): void
+    {
+        $recipient = Member::factory()->create();
+        $rows = [];
+        $expected = [];
+        foreach (self::kinds() as $name => [$scenario]) {
+            [$rows[$name], $expected[$name]] = $scenario($recipient);
+        }
+        foreach (self::hiddenKinds() as $name => [$scenario]) {
+            $rows[$name] = $scenario($recipient);
+            $expected[$name] = null;
+        }
+
+        $this->assertSame($expected, array_map(
+            static fn (NotificationPreview $preview): ?string => $preview->excerpt(),
+            NotificationPreview::forMany($rows, $recipient),
+        ));
+    }
+
+    public function test_a_row_about_a_group_names_it_until_the_group_is_gone(): void
+    {
+        $recipient = Member::factory()->create();
+        $group = self::closedGroup();
+        $group->update(['name' => 'Book club']);
+        $topic = GroupTopic::factory()->create(['group_id' => $group->getKey()]);
+        $comment = GroupTopicComment::factory()->create(['group_topic_id' => $topic->getKey()]);
+        $rows = [
+            'comment, whose data carries no group' => ['kind' => 'group_topic_commented', 'topic_id' => $topic->getKey(), 'comment_id' => $comment->getKey()],
+            'a talk message deleted since' => ['kind' => 'group_talk_new_message', 'group_id' => $group->getKey(), 'message_id' => 999],
+            'the group itself' => ['kind' => 'group_joined', 'group_id' => $group->getKey(), 'new_member_id' => 1],
+            'no group' => ['kind' => 'friend_requested', 'requester_id' => 1],
+        ];
+        $names = static fn (): array => array_map(
+            static fn (NotificationPreview $preview): ?string => $preview->groupName,
+            array_values(NotificationPreview::forMany($rows, $recipient)),
+        );
+
+        $this->assertSame(['Book club', 'Book club', 'Book club', null], $names());
+
+        $group->delete();
+
+        $this->assertSame([null, null, null, null], $names());
+    }
+
+    public function test_the_queries_do_not_grow_with_the_rows(): void
+    {
+        $recipient = Member::factory()->create();
+        $page = static function (int $times) use ($recipient): array {
+            $rows = [];
+            foreach (range(1, $times) as $ignored) {
+                foreach ([...self::kinds(), ...self::hiddenKinds()] as [$scenario]) {
+                    $made = $scenario($recipient);
+                    $rows[] = $made[0] ?? $made;
+                }
+            }
+
+            return $rows;
+        };
+        $queriesFor = function (array $rows) use ($recipient): int {
+            ViewerRelations::flush();
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            NotificationPreview::forMany($rows, $recipient);
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+
+        $this->assertSame($queriesFor($page(1)), $queriesFor($page(3)));
     }
 
     public function test_a_missing_or_malformed_id_previews_nothing(): void
     {
         $recipient = Member::factory()->create();
 
-        $this->assertNull(NotificationPreview::for('diary_posted', ['kind' => 'diary_posted'], $recipient));
-        $this->assertNull(NotificationPreview::for('diary_posted', ['kind' => 'diary_posted', 'diary_id' => 'abc'], $recipient));
+        $this->assertNull(NotificationPreview::for(['kind' => 'diary_posted'], $recipient)->excerpt());
+        $this->assertNull(NotificationPreview::for(['kind' => 'diary_posted', 'diary_id' => 'abc'], $recipient)->excerpt());
+    }
+
+    /** @return array<string, mixed> */
+    private static function reactionOn(string $type, Model $content): array
+    {
+        return ['kind' => 'reaction_received', 'reactable_type' => $type, 'reactable_id' => $content->getKey()];
     }
 
     private static function closedGroup(): Group

@@ -11,12 +11,14 @@ use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
 use App\Models\Group;
 use App\Models\GroupEvent;
+use App\Models\GroupMember;
 use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
 use App\Notifications\Friend\FriendRequestedNotification;
 use App\Support\Stream\StreamCursor;
+use App\Support\ViewerRelations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +52,58 @@ class NotificationFeedTest extends TestCase
                 ->has('feed.data', 2)
                 ->missing('feed.meta'),
             );
+    }
+
+    public function test_a_row_names_the_group_and_quotes_the_post_only_while_the_reader_may_open_it(): void
+    {
+        [$viewer, $author] = Member::factory()->count(2)->create()->all();
+        $group = Group::factory()->create(['name' => 'Book club', 'topic_read_access' => TopicReadAccess::MembersOnly]);
+        GroupMember::factory()->create(['group_id' => $group->getKey(), 'member_id' => $viewer->getKey()]);
+        $topic = GroupTopic::factory()->create(['group_id' => $group->getKey(), 'name' => 'Agenda', 'body' => 'Members only words']);
+        $this->seedRow($viewer, 'group_topic_posted', ['author_id' => $author->getKey(), 'topic_id' => $topic->getKey(), 'group_id' => $group->getKey()]);
+        $label = static fn (): string => __(':name posted a new %topic% in :group.', ['name' => $author->name, 'group' => 'Book club']);
+
+        $this->actingOnModern($viewer)->get('/notifications')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('feed.data.0.label', $label())
+            ->where('feed.data.0.excerpt', "Agenda\nMembers only words"));
+
+        GroupMember::query()->where('group_id', $group->getKey())->delete();
+        ViewerRelations::flush();
+
+        $this->actingOnModern($viewer)->get('/notifications')
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('feed.data.0.label', $label())
+                ->where('feed.data.0.excerpt', null))
+            ->assertDontSee('Members only words')
+            ->assertDontSee('Agenda');
+    }
+
+    public function test_a_row_whose_data_is_no_object_leaves_the_page_standing(): void
+    {
+        $viewer = Member::factory()->create();
+        $row = $this->seedRow($viewer, 'friend_requested', ['requester_id' => 1]);
+        DB::table('notifications')->where('id', $row->getKey())->update(['data' => 'null']);
+
+        $this->actingOnModern($viewer)->get('/notifications')->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('feed.data.0.label', __('New notification'))
+                ->where('feed.data.0.excerpt', null));
+    }
+
+    public function test_a_deleted_post_is_not_quoted(): void
+    {
+        [$viewer, $author] = Member::factory()->count(2)->create()->all();
+        $diary = Diary::factory()->create(['member_id' => $author->getKey(), 'title' => 'Lunch', 'body' => 'Curry']);
+        $this->seedRow($viewer, 'diary_posted', ['author_id' => $author->getKey(), 'diary_id' => $diary->getKey()]);
+
+        $this->actingOnModern($viewer)->get('/notifications')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('feed.data.0.excerpt', "Lunch\nCurry"));
+
+        $diary->delete();
+
+        $this->actingOnModern($viewer)->get('/notifications')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('feed.data.0.excerpt', null))
+            ->assertDontSee('Curry');
     }
 
     public function test_each_row_names_the_kind_of_what_it_points_at_and_an_unknown_row_none(): void

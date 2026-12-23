@@ -10,6 +10,7 @@ use App\SiteCheck\BeforeInstallCheck;
 use App\SiteCheck\Finding;
 use App\SiteCheck\InstalledCheck;
 use App\SiteCheck\PhpCommand;
+use App\SiteCheck\SettingsCheck;
 use App\SiteCheck\SiteLayout;
 use App\SiteCheck\SqliteSupport;
 use App\SiteCheck\Verdict;
@@ -63,7 +64,7 @@ class CheckCommand extends Command
             }
         } else {
             if ($only === null || $only === 'installed') {
-                $check = new InstalledCheck($layout, $this->laravel->make('migrator'), $this->laravel->make(DatabaseServerProbe::class), $this->laravel->make(SqliteSupport::class), $this->laravel->make(PhpCommand::class));
+                $check = new InstalledCheck($layout, $this->laravel->make('migrator'), $this->laravel->make(DatabaseServerProbe::class), $this->laravel->make(SqliteSupport::class), $this->laravel->make(PhpCommand::class), $this->laravel->make(SettingsCheck::class));
                 $findings = [...$findings, ...$this->part('heading_installed', [], $check->run(...))];
             }
             if ($only === null || $only === 'web') {

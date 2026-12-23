@@ -213,6 +213,39 @@ class CopyDatabaseTest extends TestCase
         $this->assertFalse(DB::connection('copy_target')->getSchemaBuilder()->hasTable('migrations'));
     }
 
+    public function test_it_refuses_to_copy_onto_a_mysql_server_below_the_floor_before_writing(): void
+    {
+        $this->temporaryConnection('copy_target');
+        $this->fakeDatabaseServer('8.0.16', 'copy_target');
+
+        $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])
+            ->expectsOutputToContain('[copy_target] is MySQL 8.0.16, and OpenPNE runs on MySQL 8.0.17 or later only.')
+            ->assertFailed();
+        $this->assertFalse(DB::connection('copy_target')->getSchemaBuilder()->hasTable('migrations'));
+    }
+
+    public function test_a_site_whose_settings_open_a_mysql_server_below_the_floor_can_be_copied_off_it(): void
+    {
+        $this->temporaryConnection('copy_target');
+        $member = Member::factory()->create();
+        $this->fakeDatabaseServer('8.0.16', (string) config('database.default'));
+
+        $this->artisan('openpne:copy-database', ['--to' => 'copy_target'])->assertSuccessful();
+
+        $this->assertTrue(DB::connection('copy_target')->table('members')->where('id', $member->getKey())->exists());
+    }
+
+    public function test_a_source_below_the_floor_that_refuses_the_connection_is_named(): void
+    {
+        $this->temporaryConnection('copy_target');
+        config(['database.connections.copy_source' => [...config('database.connections.mysql'), 'url' => null, 'host' => '127.0.0.1', 'port' => 1]]);
+        $this->fakeDatabaseServer('8.0.16', 'copy_source');
+
+        $this->artisan('openpne:copy-database', ['--from' => 'copy_source', '--to' => 'copy_target'])
+            ->expectsOutputToContain('[copy_source] is MySQL 8.0.16, and OpenPNE runs on MySQL 8.0.17 or later only.')
+            ->assertFailed();
+    }
+
     public function test_a_mariadb_site_is_refused_as_the_source(): void
     {
         if (DB::connection()->getDriverName() !== 'mariadb') {

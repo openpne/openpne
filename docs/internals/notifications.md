@@ -49,12 +49,27 @@ document covers the delivery model around it.
    reports the unread-row count (via `UnreadCounts`, alongside the layer-1 numbers) in the nav badge
    and the phone bottom bar's notifications tab, both from the shared `unread` prop.
 
-   Classic lists each row as a POST to the open route, which keeps target resolution — and its
-   access checks — on that request rather than on every listed row. Classic also reaches these rows
+   Classic lists each row as a POST to the open route, which keeps target resolution on that request
+   rather than on every listed row. Classic also reaches these rows
    from the header notification center, whose panel lists one capped window
    ([`NotificationCenterWindow`](../../app/Features/Notifications/NotificationCenterWindow.php))
    while its badges count every unread row, as the Modern bell does. See
    [classic-compatibility.md](classic-compatibility.md).
+
+### What a row quotes
+
+A row's sentence names the group it is about, and the feed shows an excerpt of the content under it.
+[`NotificationPreview`](../../app/Features/Notifications/NotificationPreview.php) reads both from the
+row's ids when the feed renders or the push is sent, never from the stored `data`, so an edit shows as
+it reads now. The excerpt passes the access check opening the row applies: once the content is deleted
+or the recipient may no longer read it, the row keeps its sentence and quotes nothing. The group's name
+needs no such check, because any member may open any group's page; the sentence falls back to one
+without a name when the group is gone, or when the row reaches it only through content that is.
+
+A page's rows are read together, and what they quote must cost the same number of queries however many
+there are. In a push the body is cut to the room the title leaves under the push library's size limit. The
+Classic header's panel takes the sentence alone, keeping the shape OpenPNE 3's had; the Classic feed,
+which has no OpenPNE 3 screen behind it, shows the excerpt as Modern does.
 
 ### Liveness
 
@@ -276,8 +291,7 @@ keeps a member-wide fan-out at one query per recipient.
 The payload ([`WebPushNudge`](../../app/Notifications/Push/WebPushNudge.php)) carries as its title
 the same sentence the feed row renders (`NotificationKindLabel`), as its body a preview of what the
 row is about ([`NotificationPreview`](../../app/Features/Notifications/NotificationPreview.php),
-resolved from the row's ids at send time under the access checks the feed applies when a row is
-opened, so content gone or hidden from the recipient by then leaves the sentence alone), a fixed tag so a new nudge collapses the previous one on the device, and the unread count
+the excerpt the feed shows, [What a row quotes](#what-a-row-quotes)), a fixed tag so a new nudge collapses the previous one on the device, and the unread count
 read at send time for the app badge. The site's name is not in the title: the device prints its own
 attribution line — the manifest name on an installed web app, the origin in a plain browser. It is
 built from scalars, not models: an actor who withdraws between the row and the send degrades to the
@@ -303,7 +317,7 @@ Three switches, at three scopes:
 - **The member**: `PreferenceKey::PushDelivery`, one global pause switch.
 - **The device**: a row in `push_subscriptions`, written by `POST /push/subscriptions`. The endpoint
   is the subscription's identity and is unique globally, so re-registering it under another member
-  moves the row. The store is capped per member (`PushSubscriptionController::MAX_DEVICES`), oldest
+  moves the row. The store is capped per member (`RegisterPushDevice::MAX_DEVICES`), oldest
   pruned. An endpoint the push service reports as 404/410 is deleted by the package's report
   handler, so expiry needs no wiring. Any other failed send is not retried;
   [`LogWebPushFailure`](../../app/Listeners/Notifications/LogWebPushFailure.php) logs it with the
@@ -316,11 +330,20 @@ The subscribe UI is Modern-only (so under `surface_mode=classic_only` no one sub
 subscription to reclaim the row for whoever is signed in now (this also heals a cap-pruned row), so
 a shared browser cannot keep delivering the previous member's pushes whichever surface the next
 member signs in on, once a re-POST succeeds. They re-POST only on an ownership transition: a
-per-browser marker skips a binding already confirmed for the same member, since a POST on every load
+per-browser marker skips a binding already confirmed for the same member and sign-in, since a POST on every load
 would trip the store route's `throttle:30,1`. A re-POST that fails sheds a subscription the marker
 shows is another member's on any non-2xx or a dropped request; our own or an ownership-unknown one is shed only on a
 definitive refusal, so a 408/425/429/5xx or a dropped request keeps it until the next navigation
 retries (not a timer), which extends the window the payload paragraph accepts.
+
+The row names the sign-in it was registered from (`login_key`), and goes when that sign-in is ended
+from the device list or by a revocation ([sessions.md](sessions.md#revocation)); a logout on the
+device itself leaves it. The marker names the sign-in too, so a browser that signs in again
+registers again under the new one. A row no sign-in is known for, from before the column, goes with
+the next revocation, or when a sign-in that has no row of its own is ended from the list, since it may
+be that device's; a browser still signed in registers again on its next page, and gets no push until then.
+[`RegisterPushDevice`](../../app/Features/Notifications/Actions/RegisterPushDevice.php) asks under the
+member lock whether the sign-in still stands, so a request that crosses the sign-out adds nothing.
 
 The same reconcile replaces a subscription made with a public key other than the site's current one,
 which a push service no longer accepts sends for: it unsubscribes, subscribes under the current key

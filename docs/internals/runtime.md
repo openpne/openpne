@@ -267,6 +267,13 @@ anything does; a warning or a line it could not check does not count. `--only=be
 ([`WebCheck`](../../app/SiteCheck/WebCheck.php)) fetches the site from `APP_URL` through
 [`SiteFetcher`](../../app/SiteCheck/SiteFetcher.php) ([outbound-http.md](outbound-http.md)).
 
+The admin dashboard lists what is not yet done of the settings an operator can put right
+([`FirstStepsWidget`](../../app/Filament/Widgets/FirstStepsWidget.php)), in the check's own lines:
+[`SettingsCheck`](../../app/SiteCheck/SettingsCheck.php) judges both. The dashboard leaves out what
+needs a program, a file or the web, and adds the invitation of the first members. It keeps quiet about
+the production settings on a `local` copy opened at `localhost`, and about `http://` in `APP_URL`
+on a production site whose `OPENPNE_FORCE_HTTPS` is off.
+
 Where `openpne-data/` exists beside the release
 ([`SiteLayout`](../../app/SiteCheck/SiteLayout.php)), the check takes it for a directory that must
 stay unserved even where a host serves the release's parent, and requires it closed to other users
@@ -281,6 +288,9 @@ goes on from the first step not yet done. A database **holds a site** when `memb
 `admin_users` while that table remains, has a row, or when `sns_settings` holds
 `admin_users_rows_dropped_at`, which the migration dropping `admin_users` writes where it deleted
 administrators. The link is asked for only where neither table has a row.
+
+Setup refuses a MySQL or MariaDB database with tables in it, unless its `migrations` holds OpenPNE's
+first one, as a stopped install leaves: a backup and its restore take the whole database.
 
 1. **A new `.env` is written only where none exists**, and not for a database that holds a site. An
    `APP_URL` other than `https://` and a host with nothing after it is refused, as the Modern pages

@@ -7,7 +7,7 @@
  * Classic is not an SPA, so this runs on every full-page load. It must not re-POST an already-confirmed
  * same-member binding: the store route carries throttle:30,1, and a per-load POST would 429 within a
  * minute of browsing and, failing closed on that 429, unsubscribe the member's own device. So the POST
- * fires only on an ownership transition (no marker, a different member/endpoint, or a stale marker),
+ * fires only on an ownership transition (no marker, a different member/sign-in/endpoint, or a stale marker),
  * mirroring shouldReconcile in resources/js/lib/push.ts — push.test.ts is the reference for this
  * predicate and for reconcileOutcome; keep the two identical.
  *
@@ -52,6 +52,7 @@
         return; // no member id emitted (guest / unconfigured): nothing to reconcile ownership to
     }
 
+    var login = scriptTag.getAttribute('data-push-login');
     var siteKey = scriptTag.getAttribute('data-push-key') || '';
 
     // Mirrors urlBase64ToUint8Array in resources/js/lib/push.ts.
@@ -111,7 +112,7 @@
         if (!marker) {
             return true;
         }
-        return !(marker.endpoint === endpoint && marker.memberId === memberId && now - marker.at < TTL_MS);
+        return !(marker.endpoint === endpoint && marker.memberId === memberId && marker.login === login && now - marker.at < TTL_MS);
     }
 
     // Mirrors reconcileOutcome in resources/js/lib/push.ts (push.test.ts pins the cases).
@@ -185,7 +186,7 @@
                     .then(function (res) {
                         var outcome = reconcileOutcome(res.status, knownForeign);
                         if (outcome === 'confirm') {
-                            writeBinding({ endpoint: sub.endpoint, memberId: memberId, at: Date.now() });
+                            writeBinding({ endpoint: sub.endpoint, memberId: memberId, login: login, at: Date.now() });
                             return;
                         }
                         if (outcome === 'keep') {

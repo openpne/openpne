@@ -13,6 +13,7 @@ use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
+use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\GroupMessage;
@@ -20,32 +21,116 @@ use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Notifications\Reactions\ReactionReceivedNotification;
 use App\Support\BodyRenderer;
 use App\Support\BodyText;
 use App\Support\ChatPreview;
+use App\Support\ViewerRelations;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 /**
- * Resolved at send time from the row's ids, so content the recipient can no longer read — deleted,
- * or hidden from them since the row was written — yields null rather than a stale copy
- * (docs/internals/notifications.md, "Web push").
+ * What a row is about, read from its ids whenever it is shown or sent, so content the recipient can no
+ * longer read — deleted, or hidden from them since the row was written — has no excerpt rather than a
+ * stale copy (docs/internals/notifications.md, "What a row quotes").
  */
-final class NotificationPreview
+final readonly class NotificationPreview
 {
-    /** @param array<string, mixed> $data */
-    public static function for(?string $kind, array $data, Member $recipient): ?string
+    private function __construct(
+        /** Null when the row is about no group, or about one that is gone. */
+        public ?string $groupName,
+        /** Held only where the recipient may read it. */
+        private ?Model $content,
+    ) {}
+
+    /** One line, or a title and a line below it. Drawn on demand: a Markdown body is parsed for it. */
+    public function excerpt(): ?string
     {
-        return match ($kind) {
-            'diary_posted' => self::diary(self::id($data, 'diary_id'), $recipient),
-            'diary_commented' => self::diaryComment(self::id($data, 'comment_id'), $recipient),
-            'direct_message_received' => self::directMessage(self::id($data, 'direct_message_id'), $recipient),
-            'group_talk_mention', 'group_talk_new_message' => self::talkMessage(self::id($data, 'message_id'), $recipient),
-            'group_topic_posted' => self::topic(self::id($data, 'topic_id'), $recipient),
-            'group_event_posted' => self::event(self::id($data, 'event_id'), $recipient),
-            'group_topic_commented' => self::topicComment(self::id($data, 'comment_id'), $recipient),
-            'group_event_commented' => self::eventComment(self::id($data, 'comment_id'), $recipient),
-            'timeline_posted', 'timeline_mentioned', 'timeline_replied' => self::timelinePost(self::id($data, 'post_id'), $recipient),
-            default => null,
+        return $this->content === null ? null : self::excerptOf($this->content);
+    }
+
+    /** @param array<string, mixed> $data */
+    public static function for(array $data, Member $recipient): self
+    {
+        return self::forMany([$data], $recipient)[0];
+    }
+
+    /**
+     * @template TKey of array-key
+     *
+     * @param  array<TKey, array<string, mixed>>  $rows  each row's data
+     * @return array<TKey, self> under the same keys, for a number of queries that does not grow with the rows
+     */
+    public static function forMany(array $rows, Member $recipient): array
+    {
+        $contents = array_filter(array_map(self::contentOf(...), $rows));
+        $ids = [];
+        foreach ($contents as [$class, $id]) {
+            $ids[$class][$id] = $id;
+        }
+
+        $records = [];
+        foreach ($ids as $class => $wanted) {
+            $records[$class] = self::load($class, $wanted, $recipient);
+        }
+
+        // A single row asks each rule's own query. A memo filled during a send would outlive it in the
+        // process, and the next delivery's re-check has to read afresh.
+        if (count($rows) > 1) {
+            self::warmRelations($records, $recipient);
+        }
+
+        $groupIds = array_filter(array_map(static fn (array $data): ?int => self::id($data, 'group_id'), $rows));
+        $groups = $groupIds === [] ? new Collection : Group::findMany(array_unique($groupIds))->keyBy(static fn (Group $group): int => (int) $group->getKey());
+
+        $out = [];
+        foreach ($rows as $key => $data) {
+            [$class, $id] = $contents[$key] ?? [null, null];
+            $record = $class === null ? null : $records[$class]->get($id);
+            $group = ($record === null ? null : self::groupOf($record)) ?? $groups->get(self::id($data, 'group_id'));
+
+            $out[$key] = new self(
+                // Any member may read a group's own page, so its name needs no check a board's content does.
+                groupName: $group?->name,
+                content: $record !== null && self::canView($record, $recipient) ? $record : null,
+            );
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array{class-string<Model>, int}|null
+     */
+    private static function contentOf(array $data): ?array
+    {
+        [$class, $key] = match ($data['kind'] ?? null) {
+            'diary_posted' => [Diary::class, 'diary_id'],
+            'diary_commented' => [DiaryComment::class, 'comment_id'],
+            'direct_message_received' => [DirectMessage::class, 'direct_message_id'],
+            'group_talk_mention', 'group_talk_new_message' => [GroupMessage::class, 'message_id'],
+            'group_topic_posted' => [GroupTopic::class, 'topic_id'],
+            'group_event_posted' => [GroupEvent::class, 'event_id'],
+            'group_topic_commented' => [GroupTopicComment::class, 'comment_id'],
+            'group_event_commented' => [GroupEventComment::class, 'comment_id'],
+            'timeline_posted', 'timeline_mentioned', 'timeline_replied' => [TimelinePost::class, 'post_id'],
+            ReactionReceivedNotification::KIND => [match ($data['reactable_type'] ?? null) {
+                'timelinePost' => TimelinePost::class,
+                'diary' => Diary::class,
+                'diaryComment' => DiaryComment::class,
+                'groupTopic' => GroupTopic::class,
+                'groupTopicComment' => GroupTopicComment::class,
+                'groupEvent' => GroupEvent::class,
+                'groupEventComment' => GroupEventComment::class,
+                'groupMessage' => GroupMessage::class,
+                default => null,
+            }, 'reactable_id'],
+            default => [null, ''],
         };
+        $id = self::id($data, $key);
+
+        return $class === null || $id === null ? null : [$class, $id];
     }
 
     /** @param array<string, mixed> $data */
@@ -56,103 +141,100 @@ final class NotificationPreview
         return is_int($value) || (is_string($value) && ctype_digit($value)) ? (int) $value : null;
     }
 
-    private static function diary(?int $id, Member $recipient): ?string
+    /**
+     * @param  class-string<Model>  $class
+     * @param  array<int, int>  $ids
+     * @return Collection<int, Model> keyed by id
+     */
+    private static function load(string $class, array $ids, Member $recipient): Collection
     {
-        $diary = $id === null ? null : Diary::find($id);
-        if ($diary === null || ! DiaryAccess::canView($recipient, $diary)) {
-            return null;
-        }
+        $query = match ($class) {
+            Diary::class => Diary::with('member'),
+            DiaryComment::class => DiaryComment::with('diary.member')->withExists(['pictures', 'images']),
+            // The receipt is the access rule here, so a message without one is never read.
+            DirectMessage::class => DirectMessage::query()
+                ->whereIn('id', DirectMessageRecipient::query()->ofDelivered()->recipientLive()
+                    ->where('recipient_id', $recipient->getKey())->select('direct_message_id'))
+                ->withExists(['pictures', 'files']),
+            GroupMessage::class => GroupMessage::with('group')->withExists(['pictures', 'images']),
+            GroupTopic::class => GroupTopic::with('group'),
+            GroupEvent::class => GroupEvent::with('group'),
+            GroupTopicComment::class => GroupTopicComment::with('topic.group')->withExists(['pictures', 'images']),
+            GroupEventComment::class => GroupEventComment::with('event.group')->withExists(['pictures', 'images']),
+            TimelinePost::class => TimelinePost::with(['member', 'parent.member'])->withExists(['pictures', 'images']),
+        };
 
-        return self::titled($diary->title, BodyRenderer::excerpt($diary->body, $diary->format));
+        return $query->findMany($ids)->keyBy(static fn (Model $record): int => (int) $record->getKey());
     }
 
-    private static function diaryComment(?int $id, Member $recipient): ?string
+    /** @param array<class-string<Model>, Collection<int, Model>> $records */
+    private static function warmRelations(array $records, Member $recipient): void
     {
-        $comment = $id === null ? null : DiaryComment::with('diary')->find($id);
-        if ($comment === null || $comment->diary === null || ! DiaryAccess::canView($recipient, $comment->diary)) {
-            return null;
+        $owners = [];
+        $groups = [];
+        foreach ($records as $ofClass) {
+            foreach ($ofClass as $record) {
+                $owners[] = self::audienceOf($record)?->member_id;
+                $groups[] = self::groupOf($record)?->getKey();
+            }
         }
 
-        return self::plain($comment->body, $comment->pictures()->exists(), $comment->images()->exists());
+        $relations = app(ViewerRelations::class);
+        $relations->warmBlocks($recipient, $owners);
+        $relations->warmFriends($recipient, $owners);
+        $relations->warmRoles($recipient, $groups);
     }
 
-    private static function directMessage(?int $id, Member $recipient): ?string
+    /** The diary or post whose author decides who reads this, a comment and a reply being read under theirs. */
+    private static function audienceOf(Model $record): Diary|TimelinePost|null
     {
-        $message = $id === null ? null : DirectMessage::find($id);
-        if ($message === null) {
-            return null;
-        }
-
-        $stillInInbox = DirectMessageRecipient::query()->ofDelivered()->recipientLive()
-            ->where('recipient_id', $recipient->getKey())
-            ->where('direct_message_id', $message->getKey())
-            ->exists();
-        if (! $stillInInbox) {
-            return null;
-        }
-
-        return self::plain($message->body, $message->pictures()->exists(), $message->files()->exists(), $message->subject);
+        return match (true) {
+            $record instanceof Diary => $record,
+            $record instanceof DiaryComment => $record->diary,
+            $record instanceof TimelinePost => $record->in_reply_to_id === null ? $record : $record->parent,
+            default => null,
+        };
     }
 
-    private static function talkMessage(?int $id, Member $recipient): ?string
+    private static function groupOf(Model $record): ?Group
     {
-        $message = $id === null ? null : GroupMessage::with('group')->find($id);
-        if ($message === null || $message->group === null || ! GroupTalkAccess::canView($message->group, $recipient)) {
-            return null;
-        }
-
-        return self::plain($message->body, $message->pictures()->exists(), $message->images()->exists());
+        return match (true) {
+            $record instanceof GroupMessage, $record instanceof GroupTopic, $record instanceof GroupEvent => $record->group,
+            $record instanceof GroupTopicComment => $record->topic?->group,
+            $record instanceof GroupEventComment => $record->event?->group,
+            default => null,
+        };
     }
 
-    private static function topic(?int $id, Member $recipient): ?string
+    private static function canView(Model $record, Member $recipient): bool
     {
-        $topic = $id === null ? null : GroupTopic::find($id);
-        if ($topic === null || ! GroupTopicAccess::canViewTopic($topic, $recipient)) {
-            return null;
+        if ($record instanceof DirectMessage) {
+            return true;
         }
 
-        return self::titled($topic->name, BodyRenderer::excerpt($topic->body, $topic->format));
+        $audience = self::audienceOf($record);
+        if ($audience !== null) {
+            return $audience instanceof Diary ? DiaryAccess::canView($recipient, $audience) : TimelineAccess::canView($recipient, $audience);
+        }
+
+        $group = self::groupOf($record);
+
+        return $group !== null && match (true) {
+            $record instanceof GroupMessage => GroupTalkAccess::canView($group, $recipient),
+            $record instanceof GroupTopic, $record instanceof GroupTopicComment => GroupTopicAccess::canViewBoard($group, $recipient),
+            $record instanceof GroupEvent, $record instanceof GroupEventComment => GroupEventAccess::canViewBoard($group, $recipient),
+            default => false,
+        };
     }
 
-    private static function event(?int $id, Member $recipient): ?string
+    private static function excerptOf(Model $record): ?string
     {
-        $event = $id === null ? null : GroupEvent::find($id);
-        if ($event === null || ! GroupEventAccess::canViewEvent($event, $recipient)) {
-            return null;
-        }
-
-        return self::titled($event->name, BodyRenderer::excerpt($event->body, $event->format));
-    }
-
-    private static function topicComment(?int $id, Member $recipient): ?string
-    {
-        $comment = $id === null ? null : GroupTopicComment::with('topic')->find($id);
-        if ($comment === null || $comment->topic === null || ! GroupTopicAccess::canViewTopic($comment->topic, $recipient)) {
-            return null;
-        }
-
-        return self::plain($comment->body, $comment->pictures()->exists(), $comment->images()->exists());
-    }
-
-    private static function eventComment(?int $id, Member $recipient): ?string
-    {
-        $comment = $id === null ? null : GroupEventComment::with('event')->find($id);
-        if ($comment === null || $comment->event === null || ! GroupEventAccess::canViewEvent($comment->event, $recipient)) {
-            return null;
-        }
-
-        return self::plain($comment->body, $comment->pictures()->exists(), $comment->images()->exists());
-    }
-
-    private static function timelinePost(?int $id, Member $recipient): ?string
-    {
-        $post = $id === null ? null : TimelinePost::find($id);
-        $root = $post === null || $post->in_reply_to_id === null ? $post : $post->parent;
-        if ($post === null || $root === null || ! TimelineAccess::canView($recipient, $root)) {
-            return null;
-        }
-
-        return self::plain($post->body, $post->pictures()->exists(), $post->images()->exists());
+        return match (true) {
+            $record instanceof Diary => self::titled($record->title, BodyRenderer::excerpt($record->body, $record->format)),
+            $record instanceof GroupTopic, $record instanceof GroupEvent => self::titled($record->name, BodyRenderer::excerpt($record->body, $record->format)),
+            $record instanceof DirectMessage => self::plain($record->body, $record->pictures_exists, $record->files_exists, $record->subject),
+            default => self::plain($record->body, $record->pictures_exists, $record->images_exists),
+        };
     }
 
     private static function titled(?string $title, string $excerpt): ?string

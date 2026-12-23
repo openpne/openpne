@@ -115,10 +115,15 @@ export async function unsubscribeThisDevice(): Promise<void> {
     await sub.unsubscribe();
 }
 
-/** A confirmed same-member/same-endpoint binding, stored per browser so reconcile can skip the POST. */
+/**
+ * A confirmed binding of this endpoint to a member's sign-in, stored per browser so reconcile can skip the
+ * POST. The server ends a device's pushes with its sign-in, so a new one has to be told.
+ */
 interface PushBinding {
     endpoint: string;
     memberId: number;
+    /** Absent from a marker written before sign-ins were kept. */
+    login?: string;
     at: number;
 }
 
@@ -140,13 +145,14 @@ export function shouldReconcile(
     marker: PushBinding | null,
     endpoint: string,
     memberId: number,
+    login: string,
     now: number,
     ttl: number,
 ): boolean {
     if (!marker) {
         return true;
     }
-    return !(marker.endpoint === endpoint && marker.memberId === memberId && now - marker.at < ttl);
+    return !(marker.endpoint === endpoint && marker.memberId === memberId && marker.login === login && now - marker.at < ttl);
 }
 
 /** The statuses the store route (or a proxy in front of it) returns to *refuse* a rebind outright —
@@ -225,7 +231,7 @@ function isNewestKey(vapidPublicKey: string): boolean {
  * who never subscribed a no-op, and with no existing subscription this never subscribes a fresh
  * browser. A subscription made with a key the site no longer uses is replaced first.
  */
-export async function reconcileSubscription(memberId: number, vapidPublicKey: string): Promise<void> {
+export async function reconcileSubscription(memberId: number, login: string, vapidPublicKey: string): Promise<void> {
     // Before any return, so a key met while this device has no subscription counts as seen too.
     const newestKey = isNewestKey(vapidPublicKey);
     if (!pushSupported() || Notification.permission !== 'granted') {
@@ -248,7 +254,7 @@ export async function reconcileSubscription(memberId: number, vapidPublicKey: st
         }
     }
     const marker = readBinding();
-    if (!shouldReconcile(marker, sub.endpoint, memberId, Date.now(), RECONCILE_TTL_MS)) {
+    if (!shouldReconcile(marker, sub.endpoint, memberId, login, Date.now(), RECONCILE_TTL_MS)) {
         return;
     }
     const knownForeign = marker !== null && marker.endpoint === sub.endpoint && marker.memberId !== memberId;
@@ -268,7 +274,7 @@ export async function reconcileSubscription(memberId: number, vapidPublicKey: st
         outcome = knownForeign ? 'unsubscribe' : 'keep';
     }
     if (outcome === 'confirm') {
-        writeBinding({ endpoint: sub.endpoint, memberId, at: Date.now() });
+        writeBinding({ endpoint: sub.endpoint, memberId, login, at: Date.now() });
         return;
     }
     if (outcome === 'keep') {

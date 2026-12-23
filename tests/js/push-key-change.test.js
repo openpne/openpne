@@ -11,9 +11,10 @@ const OTHER_KEY = KEY.replace(/8$/, '0');
 const classic = readFileSync(fileURLToPath(new URL('../../public/js/push-reconcile.js', import.meta.url)), 'utf8');
 
 let pageKey = KEY;
+let pageLogin = 'login-a';
 
 const surfaces = {
-    modern: (key = KEY) => reconcileSubscription(7, key).catch(() => {}),
+    modern: (key = KEY) => reconcileSubscription(7, pageLogin, key).catch(() => {}),
     classic: (key = KEY) => {
         pageKey = key;
         runInThisContext(classic);
@@ -70,7 +71,7 @@ function browser({ madeWith, refuses = false }) {
         document: {
             cookie: '',
             querySelector: (selector) => (selector.startsWith('script')
-                ? { getAttribute: (name) => ({ 'data-push-member-id': '7', 'data-push-key': pageKey })[name] ?? null }
+                ? { getAttribute: (name) => ({ 'data-push-member-id': '7', 'data-push-login': pageLogin, 'data-push-key': pageKey })[name] ?? null }
                 : { getAttribute: () => 'csrf' }),
         },
         localStorage: storage(state.storage),
@@ -85,7 +86,7 @@ function browser({ madeWith, refuses = false }) {
         Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
     }
     // The member's binding of the old endpoint was confirmed just now, which alone would skip the POST.
-    state.storage.set('openpne-push-bound', JSON.stringify({ endpoint: 'https://push.example/old', memberId: 7, at: Date.now() }));
+    state.storage.set('openpne-push-bound', JSON.stringify({ endpoint: 'https://push.example/old', memberId: 7, login: 'login-a', at: Date.now() }));
 
     return state;
 }
@@ -109,6 +110,20 @@ for (const [name, load] of Object.entries(surfaces)) {
             await settle();
             assert.deepEqual([state.calls, state.posted], [[], []]);
         }
+    });
+
+    test(`${name}: a new sign-in registers the subscription again, once`, async () => {
+        const state = browser({ madeWith: KEY });
+        pageLogin = 'login-b';
+        try {
+            for (let page = 0; page < 2; page++) {
+                await load();
+                await settle();
+            }
+        } finally {
+            pageLogin = 'login-a';
+        }
+        assert.deepEqual([state.calls, state.posted], [[], [['/push/subscriptions', 'https://push.example/old']]]);
     });
 
     test(`${name}: a page redrawn from history does not bring its earlier key back`, async () => {

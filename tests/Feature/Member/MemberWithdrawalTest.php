@@ -4,16 +4,20 @@ namespace Tests\Feature\Member;
 
 use App\Auth\Reauth\ReauthPurpose;
 use App\Events\MemberWithdrawn;
+use App\Features\Member\Actions\WithdrawalStarted;
 use App\Features\Member\Actions\WithdrawMember;
 use App\Filament\Resources\Members\MemberResource;
 use App\Models\Member;
 use App\Models\ReauthGrant;
+use App\Session\MemberSessionLifetime;
 use App\Support\Surface;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\Concerns\GrantsAdministratorMidway;
@@ -58,39 +62,116 @@ class MemberWithdrawalTest extends TestCase
         $this->assertNull($member->fresh()->withdrawal_started_at);
     }
 
-    public function test_a_resent_grant_answers_that_the_withdrawal_is_under_way(): void
+    public function test_a_second_press_during_the_purge_says_the_withdrawal_is_under_way(): void
     {
+        config(['session.driver' => 'database']);
         Event::fake([MemberWithdrawn::class]);
         Member::factory()->create(['id' => 1]);
         $member = Member::factory()->create();
-        $this->actingAs($member);
+        $id = Str::random(40);
+        $this->withCookie(config('session.cookie'), $id)->logInMember($member)->get('/member/config')->assertOk();
         $grant = $this->grantFor($member, ReauthPurpose::Withdrawal);
-        // The first press has committed its start and is still purging.
-        ReauthGrant::whereKey($grant)->update(['used_at' => now()->getTimestamp()]);
-        $member->forceFill(['withdrawal_started_at' => now()])->save();
+        session()->save();
+        $this->app['auth']->forgetGuards();
 
+        // What the second press finds: the session row as it is stored while the first is purging.
+        $stored = null;
+        $purge = function () use ($id, &$stored): never {
+            $stored = DB::table('sessions')->find($id);
+
+            throw new \RuntimeException('Purging failed.');
+        };
+        $this->mock(WithdrawMember::class, fn ($mock) => $mock->makePartial()->shouldReceive('purge')->once()->andReturnUsing($purge));
+        $this->post('/member/config/withdrawal', ['reauth_grant' => $grant, 'confirm' => '1'])->assertServerError();
+        $this->assertNotNull($stored);
+
+        // Signed out from the start on, whatever becomes of the request that purges.
+        $restore = function () use ($id, &$stored): void {
+            DB::table('sessions')->where('id', $id)->delete();
+            DB::table('sessions')->insert((array) $stored);
+            $this->app['auth']->forgetGuards();
+        };
+        $restore();
+        $this->get('/member/config')->assertRedirect(route('login'))->assertSessionHas('status', __('Please login to visit this page'));
+
+        // After that page, as another tab's request may come first, then straight from the row, and by a client-side visit.
+        foreach ([[false, []], [true, []], [true, ['X-Inertia' => 'true']]] as [$fresh, $headers]) {
+            if ($fresh) {
+                $restore();
+            }
+            $this->app['auth']->forgetGuards();
+            $response = $this->post('/member/config/withdrawal', ['reauth_grant' => $grant, 'confirm' => '1'], $headers);
+            $response->assertRedirect(route('login'))->assertSessionHas('status', __('The withdrawal of this account has already started. If it does not finish, ask the site administrator.'));
+
+            $this->assertGuest('member');
+            $this->assertNotSame($id, session()->getId()); // the first press ends that one when its purge is done
+        }
+        $this->withCookie(config('session.cookie'), session()->getId());
+        $this->app['auth']->forgetGuards();
         $this->post('/member/config/withdrawal', ['reauth_grant' => $grant, 'confirm' => '1'])
-            ->assertRedirect(route('login'))
-            ->assertSessionHas('status', __('The withdrawal of this account has already started. If it does not finish, ask the site administrator.'));
-
-        $this->assertGuest('member');
+            ->assertRedirect(route('login'))->assertSessionHas('status', WithdrawalStarted::notice());
         $this->assertModelExists($member);
         Event::assertNotDispatched(MemberWithdrawn::class);
     }
 
-    public function test_another_login_cannot_start_the_withdrawal_again(): void
+    public function test_the_withdrawal_notice_is_only_for_a_login_its_start_ended(): void
+    {
+        $press = function (): void {
+            $this->app['auth']->forgetGuards();
+            $this->post('/member/config/withdrawal', ['confirm' => '1'])->assertRedirect(route('login'))
+                ->assertSessionHas('status', __('Please login to visit this page'));
+        };
+        Member::factory()->create(['id' => 1]);
+        [$revoked, $withdrawing, $next] = Member::factory()->count(3)->create()->all();
+
+        $this->logInMember($revoked);
+        $revoked->increment('session_generation');
+        $press();
+
+        $this->logInMember($withdrawing);
+        app(WithdrawMember::class)->start($withdrawing->fresh());
+        $this->app['auth']->forgetGuards();
+        $this->get('/member/config')->assertRedirect(route('login'));
+        $this->assertTrue(session(Auth::guard('member')->withdrawalStartedKey()));
+
+        // The next person on this device, whose own login then passes its absolute lifetime.
+        $this->logInMember($next);
+        $this->travel(MemberSessionLifetime::absoluteMinutes() + 1)->minutes();
+        $press();
+    }
+
+    public function test_the_start_ends_the_members_push_devices(): void
+    {
+        Member::factory()->create(['id' => 1]);
+        $member = Member::factory()->create();
+        $member->updatePushSubscription('https://push.example/device', 'key', 'token');
+
+        app(WithdrawMember::class)->start($member);
+
+        $this->assertSame(0, $member->pushSubscriptions()->count());
+    }
+
+    public function test_a_press_past_the_door_when_another_starts_the_withdrawal_says_it_is_under_way(): void
     {
         Event::fake([MemberWithdrawn::class]);
         Member::factory()->create(['id' => 1]);
         $member = Member::factory()->create();
-        $this->actingAs($member);
+        $this->logInMember($member);
         $grant = $this->grantFor($member, ReauthPurpose::Withdrawal);
-        $member->forceFill(['withdrawal_started_at' => now()])->save();
 
+        $started = false;
+        DB::connection()->beforeStartingTransaction(function () use (&$started, $member): void {
+            if (! $started) {
+                $started = true;
+                app(WithdrawMember::class)->start($member->fresh());
+            }
+        });
         $this->post('/member/config/withdrawal', ['reauth_grant' => $grant, 'confirm' => '1'])
             ->assertRedirect(route('login'))
             ->assertSessionHas('status', __('The withdrawal of this account has already started. If it does not finish, ask the site administrator.'));
 
+        $this->assertTrue($started);
+        $this->assertGuest('member');
         $this->assertNull(ReauthGrant::findOrFail($grant)->used_at);
         $this->assertModelExists($member);
         Event::assertNotDispatched(MemberWithdrawn::class);

@@ -12,10 +12,16 @@ use App\Notifications\CommentReason;
  */
 final class NotificationKindLabel
 {
-    public static function for(?string $kind, ?string $reason, ?string $actorName): string
+    /** A row about a group names it; one whose group is gone, or about none, takes the sentence without. */
+    public static function for(?string $kind, ?string $reason, ?string $actorName, ?string $groupName = null): string
     {
         $name = $actorName ?? __('%Withdrawn_member%');
         $cause = $reason === null ? null : CommentReason::tryFrom($reason);
+
+        $inGroup = $groupName === null ? null : self::inGroup($kind, $cause, ['name' => $name, 'group' => $groupName]);
+        if ($inGroup !== null) {
+            return $inGroup;
+        }
 
         return match ($kind) {
             'friend_requested' => __(':name sent you a %friend% request.', ['name' => $name]),
@@ -52,10 +58,36 @@ final class NotificationKindLabel
         };
     }
 
-    /** A hidden reactor (a block between the two) leaves a sentence without a name. */
-    public static function reaction(?string $reactableType, ?string $actorName, int $others, bool $hidden): string
+    /** @param array{name: string, group: string} $names */
+    private static function inGroup(?string $kind, ?CommentReason $cause, array $names): ?string
     {
-        $object = match ($reactableType) {
+        return match ($kind) {
+            'group_topic_commented' => match ($cause) {
+                CommentReason::Related => __(':name commented on a %topic% you commented on in :group.', $names),
+                CommentReason::Group => __(':name commented on a %topic% in :group.', $names),
+                default => __(':name commented on your %topic% in :group.', $names),
+            },
+            'group_event_commented' => match ($cause) {
+                CommentReason::Related => __(':name commented on an event you commented on in :group.', $names),
+                CommentReason::Group => __(':name commented on an event in :group.', $names),
+                default => __(':name commented on your event in :group.', $names),
+            },
+            'group_joined' => __(':name joined :group.', $names),
+            'group_join_requested' => __(':name asked to join :group.', $names),
+            'group_admin_transfer_requested' => __(':name asked you to take over the administration of :group.', $names),
+            'group_sub_admin_appointed' => __(':name appointed you as a sub-administrator of :group.', $names),
+            'group_topic_posted' => __(':name posted a new %topic% in :group.', $names),
+            'group_event_posted' => __(':name posted a new event in :group.', $names),
+            'group_talk_mention' => __(':name mentioned you in the talk of :group.', $names),
+            'group_talk_new_message' => __(':name posted in the talk of :group.', $names),
+            default => null,
+        };
+    }
+
+    /** A hidden reactor (a block between the two) leaves a sentence without a name. */
+    public static function reaction(?string $reactableType, ?string $actorName, int $others, bool $hidden, ?string $groupName = null): string
+    {
+        $object = ($groupName === null ? null : self::objectInGroup($reactableType, $groupName)) ?? match ($reactableType) {
             'timelinePost' => __('your %activity% post'),
             'diary' => __('your %diary%'),
             'diaryComment' => __('your comment on a %diary%'),
@@ -77,6 +109,18 @@ final class NotificationKindLabel
             $others === 0 => __(':name reacted to :object.', ['name' => $name, 'object' => $object]),
             $others === 1 => __(':name and 1 other reacted to :object.', ['name' => $name, 'object' => $object]),
             default => __(':name and :count others reacted to :object.', ['name' => $name, 'count' => $others, 'object' => $object]),
+        };
+    }
+
+    private static function objectInGroup(?string $reactableType, string $groupName): ?string
+    {
+        return match ($reactableType) {
+            'groupTopic' => __('your %topic% in :group', ['group' => $groupName]),
+            'groupTopicComment' => __('your comment on a %topic% in :group', ['group' => $groupName]),
+            'groupEvent' => __('your event in :group', ['group' => $groupName]),
+            'groupEventComment' => __('your comment on an event in :group', ['group' => $groupName]),
+            'groupMessage' => __('your message in the talk of :group', ['group' => $groupName]),
+            default => null,
         };
     }
 }

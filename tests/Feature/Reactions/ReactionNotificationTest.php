@@ -446,7 +446,7 @@ class ReactionNotificationTest extends TestCase
         $stored = Member::query()->findOrFail($this->onlyRow($author)->data['reactor_id']);
         GroupMember::query()->where('member_id', $author->getKey())->delete();
 
-        $this->assertFeedRow($author, fn () => __(':name reacted to :object.', ['name' => $stored->name, 'object' => __('your message in %community% talk')]), $stored->name);
+        $this->assertFeedRow($author, fn () => __(':name reacted to :object.', ['name' => $stored->name, 'object' => __('your message in the talk of :group', ['group' => $group->name])]), $stored->name);
     }
 
     public function test_reading_the_talk_room_leaves_a_reaction_row_unread(): void
@@ -488,16 +488,21 @@ class ReactionNotificationTest extends TestCase
             return count(DB::getQueryLog());
         };
 
-        $this->react(Member::factory()->create(), $this->diary($author));
-        $count();
-        $one = $count();
         $kinds = ['timelinePost', 'timelineReply', 'diaryComment', 'groupTopicComment', 'groupEventComment', 'groupMessage', 'groupTopic', 'groupEvent'];
-        foreach ($kinds as $kind) {
-            [$content, $group] = $this->content($kind, $author);
-            $this->react($this->reactorFor($group), $content);
-        }
+        $reactToEach = function () use ($author, $kinds): void {
+            foreach ($kinds as $kind) {
+                [$content, $group] = $this->content($kind, $author);
+                $this->react($this->reactorFor($group), $content);
+            }
+        };
 
-        $this->assertLessThanOrEqual($one + self::QUERIES_PER_ROW * count($kinds), $count());
+        // One row of each kind first: a kind's own reads are asked once a page however many rows it has.
+        $reactToEach();
+        $count();
+        $oneOfEach = $count();
+        $reactToEach();
+
+        $this->assertLessThanOrEqual($oneOfEach + self::QUERIES_PER_ROW * count($kinds), $count());
     }
 
     public function test_a_reaction_is_never_pushed(): void

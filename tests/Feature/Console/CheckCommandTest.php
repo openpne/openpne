@@ -6,13 +6,15 @@ namespace Tests\Feature\Console;
 
 use App\Console\Commands\CheckCommand;
 use App\Database\DatabaseServer;
+use App\Models\Member;
 use App\SiteCheck\BackupTools;
 use App\SiteCheck\BeforeInstallCheck;
-use App\SiteCheck\InstalledCheck;
 use App\SiteCheck\PhpCommand;
+use App\SiteCheck\SettingsCheck;
 use App\SiteCheck\SiteLayout;
 use App\SiteCheck\SqliteSupport;
 use App\SiteCheck\WebCheck;
+use App\Support\SnsSettingKey;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Filesystem\LockableFile;
@@ -451,7 +453,7 @@ class CheckCommandTest extends TestCase
             ->expectsOutputToContain('No job has waited in the queue longer than ten minutes.')
             ->assertSuccessful();
 
-        DB::table('jobs')->insert([...$job, 'available_at' => time() - InstalledCheck::STALE_JOB_SECONDS - 60]);
+        DB::table('jobs')->insert([...$job, 'available_at' => time() - SettingsCheck::STALE_JOB_SECONDS - 60]);
         $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en'])
             ->expectsOutputToContain('waited in the queue longer than ten minutes: 1.')
             ->assertFailed();
@@ -488,6 +490,45 @@ class CheckCommandTest extends TestCase
         $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en'])
             ->expectsOutputToContain('[WARN] Mail is neither sent nor kept')
             ->assertSuccessful();
+    }
+
+    public function test_a_new_site_is_told_what_nobody_has_set_yet_without_failing(): void
+    {
+        $this->installEnv();
+        Artisan::call('openpne:install');
+        config(['app.name' => 'OpenPNE', 'mail.from.address' => 'hello@example.com']);
+
+        $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en'])
+            ->expectsOutputToContain('[WARN] The site still has its initial name, OpenPNE')
+            ->expectsOutputToContain("[WARN] Mail has no sender address of the site's own")
+            ->expectsOutputToContain('[WARN] Nobody can open the admin panel')
+            ->assertSuccessful();
+
+        config(['mail.from.address' => 'sns@site.test']);
+        $this->setSnsSetting(SnsSettingKey::SnsName, 'OpenPNE');
+        $this->setSnsSetting(SnsSettingKey::AdminMailAddress, 'hello@example.com');
+        Member::factory()->administrator()->create();
+        $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en'])
+            ->expectsOutputToContain('[ OK ] The site has a name of its own.')
+            ->expectsOutputToContain("[WARN] The administrator's email address is not set or is still an example")
+            ->expectsOutputToContain('[ OK ] The site has an administrator.')
+            ->assertSuccessful();
+
+        $this->setSnsSetting(SnsSettingKey::AdminMailAddress, 'owner@site.test');
+        $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en'])
+            ->expectsOutputToContain("[ OK ] The administrator's email address is set.")
+            ->doesntExpectOutputToContain('[WARN]')
+            ->assertSuccessful();
+    }
+
+    public function test_an_administrator_who_cannot_sign_in_is_not_counted(): void
+    {
+        $this->installEnv();
+        Artisan::call('openpne:install');
+        Member::factory()->administrator()->create(['is_login_rejected' => true]);
+
+        $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en'])
+            ->expectsOutputToContain('[WARN] Nobody can open the admin panel');
     }
 
     public function test_a_database_that_does_not_answer_is_named_without_its_password(): void
@@ -534,6 +575,29 @@ class CheckCommandTest extends TestCase
         $this->artisan('openpne:check', ['--only' => 'installed', '--lang' => 'en'])
             ->expectsOutputToContain('[FAIL] The database server is '.($driver === 'mariadb' ? 'MySQL 8.4.11, but DB_CONNECTION is mariadb' : "MariaDB 10.11.19, but DB_CONNECTION is {$driver}"))
             ->assertFailed();
+    }
+
+    public function test_a_db_url_that_sets_another_driver_than_db_connection_fails(): void
+    {
+        $this->installEnv();
+        $this->useUnreachableMysql('sentinel-Pa55word');
+        config(['database.connections.check_mysql.driver' => 'mariadb', 'database.connections.check_mysql.url' => 'mysql://site:sentinel-Pa55word@127.0.0.1:1/site_db']);
+        $this->fakeDatabaseServer('10.11.19-MariaDB-ubu2204');
+
+        $output = $this->runCheck(['--only' => 'installed']);
+
+        $this->assertStringContainsString('[FAIL] DB_CONNECTION is mariadb, but DB_URL in .env names the mysql driver', $output);
+        $this->assertStringContainsString('Make both name the driver of your database', $output);
+        $this->assertStringNotContainsString('sentinel-Pa55word', $output);
+    }
+
+    public function test_a_db_url_naming_sqlite_under_a_mysql_connection_fails(): void
+    {
+        $this->installEnv();
+        $this->useUnreachableMysql('');
+        config(['database.connections.check_mysql.url' => 'sqlite:///:memory:']);
+
+        $this->assertStringContainsString('[FAIL] DB_CONNECTION is mysql, but DB_URL in .env names the sqlite driver', $this->runCheck(['--only' => 'installed']));
     }
 
     public function test_a_mariadb_server_refusing_the_connection_is_named_beside_the_refusal(): void
