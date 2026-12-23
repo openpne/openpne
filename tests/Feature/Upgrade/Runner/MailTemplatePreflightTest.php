@@ -10,8 +10,8 @@ use App\Upgrade\Runner\UpgradeRunner;
 use App\Upgrade\SourceSchema;
 use App\Upgrade\Steps\MailTemplateTranslationUpgrade;
 use App\Upgrade\Steps\MailTemplateUpgrade;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\MigratesUpgradeTargetsOnce;
 use Tests\TestCase;
 
 /**
@@ -22,7 +22,7 @@ use Tests\TestCase;
  */
 class MailTemplatePreflightTest extends TestCase
 {
-    use DatabaseMigrations;
+    use MigratesUpgradeTargetsOnce;
 
     private const SOURCE_TABLES = ['notification_mail_translation', 'notification_mail'];
 
@@ -31,11 +31,9 @@ class MailTemplatePreflightTest extends TestCase
 
     protected function setUp(): void
     {
-        parent::setUp();
+        $this->skipBeforeBootUnlessOn(['mysql'], 'The preflight reads a qualified source table and the runner executes on MySQL.');
 
-        if (DB::connection()->getDriverName() !== 'mysql') {
-            $this->markTestSkipped('The preflight reads a qualified source table and the runner executes on MySQL.');
-        }
+        parent::setUp();
 
         $this->dropSourceTables();
         $this->createSourceTables();
@@ -43,7 +41,7 @@ class MailTemplatePreflightTest extends TestCase
 
     protected function tearDown(): void
     {
-        if (DB::connection()->getDriverName() === 'mysql') {
+        if ($this->app !== null) {
             $this->dropSourceTables();
         }
 

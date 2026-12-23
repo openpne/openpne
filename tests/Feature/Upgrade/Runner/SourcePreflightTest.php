@@ -24,32 +24,30 @@ use App\Upgrade\Steps\MemberUpgrade;
 use App\Upgrade\Steps\PluginFeatureUpgrade;
 use App\Upgrade\Steps\SnsSettingUpgrade;
 use App\Upgrade\UpgradeStep;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\MigratesUpgradeTargetsOnce;
 use Tests\TestCase;
 
 /** The source preflight's verdicts, driven through UpgradeRunner::run() on MySQL. */
 class SourcePreflightTest extends TestCase
 {
-    use DatabaseMigrations;
+    use MigratesUpgradeTargetsOnce;
 
     private const SOURCE_TABLES = ['diary', 'diary_image', 'community_member', 'community_member_position', 'member_relationship',
         'member_config', 'community', 'community_config', 'community_category', 'member', 'sns_config', 'plugin', 'gadget', 'navigation', 'notification_mail'];
 
     protected function setUp(): void
     {
-        parent::setUp();
+        $this->skipBeforeBootUnlessOn(['mysql'], 'The preflight introspects information_schema and the runner executes on MySQL.');
 
-        if (DB::connection()->getDriverName() !== 'mysql') {
-            $this->markTestSkipped('The preflight introspects information_schema and the runner executes on MySQL.');
-        }
+        parent::setUp();
 
         $this->dropSourceTables();
     }
 
     protected function tearDown(): void
     {
-        if (DB::connection()->getDriverName() === 'mysql') {
+        if ($this->app !== null) {
             $this->dropSourceTables();
         }
 

@@ -28,18 +28,16 @@ class FileBinMigrationTest extends TestCase
 
     protected function setUp(): void
     {
-        parent::setUp();
+        $this->skipBeforeBootUnlessOn(['mysql'], 'file_bin migration is a MySQL ALTER/RENAME over information_schema.');
 
-        if (DB::connection()->getDriverName() !== 'mysql') {
-            $this->markTestSkipped('file_bin migration is a MySQL ALTER/RENAME over information_schema.');
-        }
+        parent::setUp();
 
         $this->cleanup();
     }
 
     protected function tearDown(): void
     {
-        if (DB::connection()->getDriverName() === 'mysql') {
+        if ($this->app !== null) {
             $this->cleanup();
         }
 
