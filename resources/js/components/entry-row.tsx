@@ -64,6 +64,11 @@ type EntryRowProps = EntrySubject & {
     excerpt?: string;
     /** Suppresses the has-photos camera marker: the photos themselves are the indicator. */
     thumbnails?: string[];
+    /**
+     * Below `sm`, the name has the byline to itself and the date and counts follow under the content,
+     * without the note. For a row whose labelled date would leave a phone no room for the name.
+     */
+    metaBelowOnPhone?: boolean;
     /** The chevron is dropped when these are present — the actions hold the right edge. */
     actions?: ReactNode;
 };
@@ -72,7 +77,7 @@ type EntryRowProps = EntrySubject & {
  * The content-entry list row (diary / topic / event / timeline / activity digests). Person and action
  * rows — friend, block, message boxes — keep their own layouts and are not this.
  */
-export function EntryRow({ href, author, group, content, contentLines = 1, bylineNote, date, commentCount = 0, replyCount = 0, participantCount = 0, hasImages = false, excerpt, thumbnails, actions }: EntryRowProps) {
+export function EntryRow({ href, author, group, content, contentLines = 1, bylineNote, date, commentCount = 0, replyCount = 0, participantCount = 0, hasImages = false, excerpt, thumbnails, metaBelowOnPhone = false, actions }: EntryRowProps) {
     const t = useT();
 
     // The photo strip already shows there are photos, so the camera marker only appears without it.
@@ -116,24 +121,36 @@ export function EntryRow({ href, author, group, content, contentLines = 1, bylin
     // The image is decorative here — the name is right beside it.
     const bylineMeta: ReactNode[] = [];
     if (bylineNote) {
-        bylineMeta.push(<span key="note">{bylineNote}</span>);
+        bylineMeta.push(<span key="note" className={metaBelowOnPhone ? 'max-sm:hidden' : undefined}>{bylineNote}</span>);
     }
     if (date) {
         bylineMeta.push(<span key="date">{date}</span>);
     }
     bylineMeta.push(...counts);
 
+    // What a phone leaves out when the meta stands on its own line: the note, and every separator
+    // that would then lead the line.
+    const firstOnPhone = bylineNote ? 1 : 0;
+
     // The byline holds a line's height whatever it carries, and the row aligns to its top, so the
     // content line sits the same distance from the row top in every row of a list.
     const textColumn = (
-        <div className="min-w-0 flex-1">
-            <div className="flex min-h-5 min-w-0 items-center gap-1.5">
-                <span className="truncate text-sm text-foreground">{subjectName}</span>
-                <AiChip isAi={author?.isAi ?? false} />
+        <div className={cn('min-w-0 flex-1', metaBelowOnPhone && 'max-sm:flex max-sm:flex-col')}>
+            {/* `contents` makes the name and the meta items of the column, so the meta can be ordered last. */}
+            <div className={cn('flex min-h-5 min-w-0 items-center gap-1.5', metaBelowOnPhone && 'max-sm:contents')}>
+                <span className={cn('flex min-w-0 items-center gap-1.5', metaBelowOnPhone && 'max-sm:min-h-5')}>
+                    <span className="truncate text-sm text-foreground">{subjectName}</span>
+                    <AiChip isAi={author?.isAi ?? false} />
+                </span>
                 {bylineMeta.length > 0 && (
-                    <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                    <span
+                        className={cn(
+                            'flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground',
+                            metaBelowOnPhone && 'max-sm:order-last max-sm:mt-0.5 max-sm:flex-wrap',
+                        )}
+                    >
                         {bylineMeta.flatMap((item, index) => [
-                            <span key={`sep-${index}`} aria-hidden>
+                            <span key={`sep-${index}`} aria-hidden className={metaBelowOnPhone && index <= firstOnPhone ? 'max-sm:hidden' : undefined}>
                                 ·
                             </span>,
                             item,

@@ -1,4 +1,4 @@
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { EntryRow } from './entry-row';
@@ -84,4 +84,25 @@ test('the byline holds a line whether or not it carries a marker', () => {
     const { column } = row('marker');
 
     expect(column.children[0]?.className).toContain('min-h-5');
+});
+
+test('with the meta below on a phone, the note and the separators that would lead the line are left out', () => {
+    const { container } = render(
+        <ul>
+            <EntryRow href="/topics/1" group={{ name: 'Book club', imageUrl: null }} content="A title" bylineNote="Topic" date="Aug 27" commentCount={2} metaBelowOnPhone />
+        </ul>,
+    );
+
+    const meta = container.querySelector('.max-sm\\:order-last');
+    const onPhone = Array.from(meta?.children ?? []).filter((child) => !child.className.includes('max-sm:hidden'));
+
+    expect(meta?.textContent).toContain('Topic');
+    expect(onPhone.map((child) => child.textContent)).toEqual(['Aug 27', '·', expect.stringContaining('2')]);
+    expect(screen.getByText('Book club').closest('.max-sm\\:order-last')).toBeNull();
+});
+
+test('a row that does not ask for it keeps its meta in the byline at every width', () => {
+    const { column } = row('marker');
+
+    expect(column.outerHTML).not.toContain('max-sm:');
 });
