@@ -334,6 +334,40 @@ class SetupCommandTest extends TestCase
         });
     }
 
+    /** @return array<string, array{Closure(Blueprint): mixed, string}> */
+    public static function emptyLogs(): array
+    {
+        return [
+            'its own' => [function (Blueprint $t): void {
+                $t->string('migration');
+                $t->integer('batch');
+            }, 'Creating the tables'],
+            'another tool\'s' => [fn (Blueprint $t) => $t->string('name'), 'already holds tables (1, such as migrations)'],
+        ];
+    }
+
+    /** @param Closure(Blueprint): mixed $columns */
+    #[DataProvider('emptyLogs')]
+    public function test_a_mysql_database_holding_only_an_empty_migration_log_goes_on_if_it_is_its_own(Closure $columns, string $said): void
+    {
+        $this->withAnotherApplicationsDatabase(function (string $database, array $settings) use ($columns, $said): void {
+            $this->withEnv();
+            config([
+                'database.connections.setup_shared' => [...$settings, 'url' => null, 'database' => $database],
+                'database.default' => 'setup_shared',
+            ]);
+            Schema::drop('wp_posts');
+            Schema::drop('migrations');
+            Schema::create('migrations', function (Blueprint $t) use ($columns): void {
+                $t->id();
+                $columns($t);
+            });
+            $this->migration("throw new RuntimeException('stopped');");
+
+            $this->runSetup()->expectsOutputToContain($said)->assertFailed()->run();
+        });
+    }
+
     /** @param Closure(string, array<string, mixed>): void $use */
     private function withAnotherApplicationsDatabase(Closure $use): void
     {

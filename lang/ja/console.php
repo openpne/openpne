@@ -44,7 +44,7 @@ return [
         'db_backup_tool_mysql' => 'mysqldump も mariadb-dump も PATH にありません。MySQL のデータベースのバックアップ(docs/updating.md)に要ります。',
         'db_connect' => 'データベース(:connection)に接続できます。',
         'db_connect_failed' => 'データベースに接続できません: :reason',
-        'db_server_old' => 'データベースのサーバーは :server です。OpenPNE が動くのは :minimum 以上です。サイトが動いているように見えても、動かない所があります。使えるデータベースは docs/installing.md にあります。',
+        'db_server_old' => 'データベースのサーバーは :server です。OpenPNE が動くのは :minimum 以上です。サイトが動いているように見えても、動かない所があります。使えるデータベースは docs/installing.md にあります。.env を変えるだけでは、サイトのデータはこのサーバーに残ります。先にデータを移してください。MySQL から SQLite への移し方は docs/changing-database-engine.md にあります。',
         'db_server_driver' => 'データベースのサーバーは :server ですが、DB_CONNECTION が :current です。サイトが動いているように見えても、動かない所があります。.env の DB_CONNECTION を :driver にしてください。',
         'db_url_driver' => 'DB_CONNECTION は :current ですが、.env の DB_URL は :live で接続する指定で、こちらが優先されます。サイトが動いているように見えても、動かない所があります。両方を、使うデータベースの driver(mysql、mariadb、sqlite のどれか)にそろえてください。',
         'db_not_installed' => 'データベースにテーブルがまだありません: :php artisan openpne:install',
