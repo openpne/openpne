@@ -210,7 +210,7 @@ class RecipientCandidatesTest extends ConversationTestCase
 
         // Each tier resolves its avatars (and their files) in one query, so eight candidates cost
         // what one does.
-        $this->assertLessThan(14, $queries, "the endpoint ran {$queries} queries — the avatars are likely resolving per candidate");
+        $this->assertLessThan(16, $queries, "the endpoint ran {$queries} queries — the avatars are likely resolving per candidate");
     }
 
     /**

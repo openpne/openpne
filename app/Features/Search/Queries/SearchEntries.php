@@ -19,6 +19,7 @@ use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Support\Database\SearchCollation;
 use App\Support\Stream\StreamCursor;
+use App\Support\Stream\StreamWindow;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -39,12 +40,11 @@ class SearchEntries
     {
         $column = self::timeColumn($kind);
         $read = $this->axis($kind, $column, $before);
-        $edge = $this->edge($read, $column, $window ?? $kind->window());
+        $edge = StreamWindow::edge($read, $window ?? $kind->window(), $column);
 
         $query = clone $read;
         if ($edge !== null) {
-            $query->where($column, '>=', $edge->at)
-                ->where(fn (Builder $q) => $q->where($column, '>', $edge->at)->orWhere('id', '>=', $edge->id));
+            StreamWindow::from($query, $edge, $column);
         }
         $this->readable($query, $kind, $viewer);
         $this->match($query, $kind, $terms);
@@ -94,18 +94,6 @@ class SearchEntries
             ? $query->whereNotNull($column)
             : $query->where($column, '<=', $before->at)
                 ->where(fn (Builder $q) => $q->where($column, '<', $before->at)->orWhere('id', '<', $before->id));
-    }
-
-    /**
-     * The last row the window holds, or null when it holds everything left.
-     *
-     * @param  Builder<covariant Model>  $read
-     */
-    private function edge(Builder $read, string $column, int $window): ?StreamCursor
-    {
-        $rows = (clone $read)->offset($window - 1)->limit(2)->get();
-
-        return $rows->count() === 2 ? StreamCursor::of($rows->first(), $column) : null;
     }
 
     /** @param  Builder<covariant Model>  $query */

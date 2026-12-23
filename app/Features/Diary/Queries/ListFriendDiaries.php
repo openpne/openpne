@@ -8,6 +8,7 @@ use App\Models\Member;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamQuery;
+use App\Support\Stream\StreamWindow;
 use App\Support\Visibility;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -21,10 +22,16 @@ class ListFriendDiaries
 {
     public const PER_PAGE = 20;
 
+    public function __construct(
+        private readonly int $manyFriends = Member::MANY_FRIENDS,
+        private readonly int $window = 5_000,
+    ) {}
+
     /** @return StreamPage<Diary> */
     public function __invoke(Member $viewer, ?StreamCursor $before = null, int $perPage = self::PER_PAGE): StreamPage
     {
-        return StreamQuery::older($this->query($viewer), $before, $perPage);
+        return $this->pageInWindow($viewer, $before, $perPage)
+            ?? StreamQuery::older($this->query($viewer), $before, $perPage);
     }
 
     /**
@@ -34,7 +41,40 @@ class ListFriendDiaries
      */
     public function take(Member $viewer, int $limit): Collection
     {
-        return $this->query($viewer)->limit($limit)->get();
+        return $this->pageInWindow($viewer, null, $limit)->rows
+            ?? $this->query($viewer)->limit($limit)->get();
+    }
+
+    /**
+     * The page read along the site's time axis, which a member with many friends soon fills, or null for
+     * a member with few and when the window ends first. Asked by author, every diary of those friends is
+     * read and sorted.
+     *
+     * @return StreamPage<Diary>|null
+     */
+    private function pageInWindow(Member $viewer, ?StreamCursor $before, int $perPage): ?StreamPage
+    {
+        if (! $viewer->hasAtLeastFriends($this->manyFriends)) {
+            return null;
+        }
+
+        $axis = Diary::query()
+            ->forceIndex('diaries_created_at_id_index')
+            ->when($before !== null && is_int($before->id), fn (Builder $q) => $q
+                ->where('created_at', '<=', $before->at)
+                ->where(fn (Builder $q) => $q->where('created_at', '<', $before->at)->orWhere('id', '<', $before->id)))
+            ->whereNotNull('created_at')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+        $edge = StreamWindow::edge($axis, $this->window);
+
+        $query = $this->query($viewer)->forceIndex('diaries_created_at_id_index');
+        if ($edge !== null) {
+            StreamWindow::from($query, $edge);
+        }
+        $page = StreamQuery::older($query, $before, $perPage);
+
+        return $edge === null || $page->hasOlder ? $page : null;
     }
 
     /** @return Builder<Diary> */

@@ -45,6 +45,9 @@ use NotificationChannels\WebPush\HasPushSubscriptions;
 #[Hidden(['password', 'password_scheme', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'last_login_at', 'tokens'])]
 class Member extends Authenticatable implements FilamentUser, PasskeyUser
 {
+    /** From this many on, a list of friends' posts is first looked for among the site's newest (docs/internals/ordering.md, "A window of the axis"). */
+    public const MANY_FRIENDS = 200;
+
     /** @use HasFactory<MemberFactory> */
     use ClearsPasswordScheme, HasApiTokens, HasFactory, HasPushSubscriptions, Notifiable, PasskeyAuthenticatable;
 
@@ -213,6 +216,12 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
     {
         return app(ViewerRelations::class)->isFriend($this, $other)
             ?? $this->friendships()->whereKey($other->getKey())->exists();
+    }
+
+    /** Reads $count index entries at most, however many friends there are. */
+    public function hasAtLeastFriends(int $count): bool
+    {
+        return DB::table('friendships')->where('member_id', $this->getKey())->offset($count - 1)->limit(1)->get(['friend_id'])->isNotEmpty();
     }
 
     public function hasPendingRequestFrom(self $other): bool
