@@ -37,8 +37,18 @@
          the app's later import() of the same URL reuses the instance. --}}
     @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
     @inertiaHead
-    {!! \App\Support\OperatorContent::modernHead() !!}
+    @php($siteHead = \App\Support\OperatorContent::modernHead())
+    {!! $siteHead !!}
     {!! layout_hook(\App\Support\LayoutHook::ModernHead) !!}
+    {{-- What a link to the page shows where it is pasted (docs/internals/modern-frame.md, "A link pasted elsewhere"). --}}
+    @if (preg_match('/\b(og|twitter):(title|image|description)\b/i', $siteHead) !== 1)
+    @php($siteTitle = sns_title() ?: sns_name())
+    <meta property="og:site_name" content="{{ sns_name() }}">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="{{ $page['props']['linkTitle'] ?? $siteTitle }}" data-site-title="{{ $siteTitle }}">
+    <meta property="og:image" content="{{ app_icon_url(512) }}">
+    <meta name="twitter:card" content="summary">
+    @endif
 </head>
 {{-- dvh, not vh: 100vh would keep the document taller than the visible viewport on mobile. --}}
 <body class="min-h-dvh bg-background font-sans text-foreground antialiased">

@@ -69,9 +69,9 @@ class LayoutHooksTest extends TestCase
 
         $this->assertBetween($html, '<head>', $this->marker(LayoutHook::ClassicHead), '</head>');
         $this->assertBetween($html, '<div id="HeaderContainer">', $this->marker(LayoutHook::ClassicHeaderEnd), '</div><!-- HeaderContainer -->');
-        $this->assertBetween($html, 'class="Layout">', $this->marker(LayoutHook::ClassicLayoutStart), '<div id="Center">');
+        $this->assertBetween($html, 'class="Layout">', $this->marker(LayoutHook::ClassicLayoutStart), '<div id="Center" role="main">');
         $this->assertBetween($html, '<div id="Left">', $this->marker(LayoutHook::ClassicLeftEnd), '</div><!-- Left -->');
-        $this->assertBetween($html, '<div id="Center">', $this->marker(LayoutHook::ClassicCenterEnd), '</div><!-- Center -->');
+        $this->assertBetween($html, '<div id="Center" role="main">', $this->marker(LayoutHook::ClassicCenterEnd), '</div><!-- Center -->');
         $this->assertBetween($html, '</div><!-- Center -->', $this->marker(LayoutHook::ClassicLayoutEnd), '</div><!-- Layout -->');
         $this->assertBetween($html, '<div id="sideBanner">', $this->marker(LayoutHook::ClassicSideBannerEnd), '</div><!-- sideBanner -->');
         $this->assertBetween($html, '<div id="FooterContainer">', $this->marker(LayoutHook::ClassicFooterEnd), '</div><!-- Footer -->');

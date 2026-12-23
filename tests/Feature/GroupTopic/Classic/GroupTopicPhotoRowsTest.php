@@ -63,7 +63,7 @@ class GroupTopicPhotoRowsTest extends TestCase
         $response->assertOk();
         $response->assertSeeInOrder([
             '<ul id="community_topic_photo_1">',
-            $image->file->thumbnailUrl(120, 120, square: true),
+            $image->file->thumbnailUrl(120, 120),
             '<input type="checkbox" name="remove_images[]" value="'.$image->id.'"',
             '<ul id="community_topic_photo_2">',
             '<input type="file" name="images[]" id="community_topic_photo_2_photo"',

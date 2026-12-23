@@ -238,7 +238,7 @@ class TimelineRowParityTest extends TestCase
         $image = TimelinePostImage::factory()->create(['timeline_post_id' => $post->getKey()]);
 
         $this->actingAs($viewer)->get(route('timeline.index'))->assertOk()
-            ->assertSee('<a href="'.$image->file->url().'" rel="lightbox"><div><img class="timeline-post-image" src="'.$image->file->thumbnailUrl(120, 120, square: true).'" alt=""></div></a>', false);
+            ->assertSee('<a href="'.$image->file->url().'" rel="lightbox"><div><img class="timeline-post-image" src="'.$image->file->thumbnailUrl(600, 600).'" alt=""></div></a>', false);
     }
 
     public function test_the_profile_gadget_pushes_css_only_when_it_renders(): void

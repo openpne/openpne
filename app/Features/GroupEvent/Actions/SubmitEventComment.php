@@ -5,6 +5,7 @@ namespace App\Features\GroupEvent\Actions;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\GroupEvent\Notifications\EventParticipationRow;
 use App\Files\PostImages;
 use App\Models\GroupEvent;
 use App\Models\Member;
@@ -21,6 +22,7 @@ class SubmitEventComment
         private readonly PostImages $images,
         private readonly SetParticipation $participation,
         private readonly CreateEventComment $comment,
+        private readonly EventParticipationRow $row,
     ) {}
 
     /**
@@ -43,6 +45,7 @@ class SubmitEventComment
             if ($toggleRoster) {
                 $joined = ! $locked->isParticipant($member);
                 $this->participation->apply($member, $locked, $joined);
+                $this->row->forget($locked, $member);
             }
             $this->comment->persist($store, $member, $locked, $body, $images);
 

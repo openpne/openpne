@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tip } from '@/components/ui/tooltip';
 import { useAutoGrow } from '@/lib/auto-grow';
 import { SendFailed } from '@/lib/chat/use-chat-stream';
+import { useFootKept } from '@/lib/chat/use-foot-kept';
 import { useComposerHeight } from '@/lib/chat/use-composer-height';
 import { useT } from '@/lib/i18n';
 import { focusAfterSend } from '@/lib/keep-focus';
@@ -37,6 +38,7 @@ export function ConversationComposer({ counterpartName, onSend }: { counterpartN
     const t = useT();
     const upload = useImageUpload();
     const form = useComposerEngaged();
+    useFootKept(form);
     const [body, setBody] = useState('');
     const [images, setImages] = useState<File[]>([]);
     const [previews, setPreviews] = useState<string[]>([]);

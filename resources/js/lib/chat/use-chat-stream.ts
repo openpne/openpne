@@ -66,6 +66,8 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
     const [state, setState] = useState<ChatStreamState<M>>(() => initial(page, reactions?.initialVersion));
     const [loadingOlder, setLoadingOlder] = useState(false);
     const [loadingNewer, setLoadingNewer] = useState(false);
+    // False from a restore out of the browser's history until a poll has brought what the page held when it was left.
+    const [caughtUp, setCaughtUp] = useState(true);
 
     // Reading state in the interval would capture the value the tick was created with.
     const stateRef = useRef(state);
@@ -76,6 +78,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
     // The poll's read, held where a window change can reach it: moving the page somewhere else makes
     // the answer already on the wire worthless, and there is no reason to wait for it.
     const polling = useRef<AbortController | null>(null);
+    const pollNow = useRef<() => void>(() => {});
     // The last intent wins — see ChatIntents.
     const intents = useRef(newIntents());
     const navigating = useRef<AbortController | null>(null);
@@ -120,8 +123,8 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
 
             const at = stateRef.current.generation;
             const since = watermark(stateRef.current);
-            // Nothing on screen means there is no position to ask after — the conversation was empty
-            // when the page loaded, so ask for the newest page instead.
+            // No position to ask after: the conversation was empty when the page loaded, and at most
+            // the reader's own message has joined since, so ask for the newest page instead.
             const asked: string[] = [];
             if (since !== undefined) {
                 asked.push(`after=${encodeURIComponent(since)}`);
@@ -139,6 +142,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
                     if (arrived === null) {
                         return;
                     }
+                    setCaughtUp(true);
                     // The touched rows and the watermark ride the same fold, so a discarded response
                     // moves neither: a watermark moved alone would mark changes as read into a list
                     // that never saw them.
@@ -154,6 +158,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
                 });
         };
 
+        pollNow.current = poll;
         const timer = setInterval(poll, POLL_MS);
         // Returning to the tab is when a stale conversation is seen, so refresh then too; a bfcache
         // return remounts nothing, so this listener is also what answers it.
@@ -161,10 +166,12 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         // This list is seeded once at mount, so the app-wide reload that answers a restore does not
         // refresh it and a restore that remounts the page has to poll here.
         if (consumeHistoryRestore()) {
+            setCaughtUp(false);
             poll();
         }
 
         return () => {
+            pollNow.current = () => {};
             clearInterval(timer);
             document.removeEventListener('visibilitychange', poll);
             polling.current?.abort();
@@ -287,6 +294,9 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
             }
 
             setState((current) => mergeSent(current, message));
+            // What was written just before this one is not on screen yet, and the row now below it is
+            // about to be reported as read.
+            pollNow.current();
         },
         [endpoints, fold, returnToLatest],
     );
@@ -356,6 +366,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         // It moves only when a window change lands, so a caller can tell its own jump's render from
         // the polls and merges around it.
         generation: state.generation,
+        caughtUp,
         loadingOlder,
         loadingNewer,
         loadOlder,

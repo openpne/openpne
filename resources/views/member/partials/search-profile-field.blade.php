@@ -19,9 +19,9 @@
         @break
 
     @case('date')
-        <input type="date" class="input_text" name="date[{{ $id }}][from]" value="{{ $range['from'] ?? '' }}">
+        <input type="date" class="input_text" name="date[{{ $id }}][from]" aria-label="{{ $profile->getCaption($lang) }} {{ __('Start') }}" value="{{ $range['from'] ?? '' }}">
         <span>–</span>
-        <input type="date" class="input_text" name="date[{{ $id }}][to]" value="{{ $range['to'] ?? '' }}">
+        <input type="date" class="input_text" name="date[{{ $id }}][to]" aria-label="{{ $profile->getCaption($lang) }} {{ __('End') }}" value="{{ $range['to'] ?? '' }}">
         @break
 
     @case('country_select')

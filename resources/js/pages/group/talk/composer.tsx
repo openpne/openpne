@@ -1,5 +1,6 @@
 import { Paperclip, Reply, SendHorizontal, X } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react';
+import { AiChip } from '@/components/ai-chip';
 import { BLEED_EDGES } from '@/components/card';
 import { AttachmentPreview } from '@/components/compose/attachment-preview';
 import { useComposerEngaged } from '@/components/compose/compose-sheet-action';
@@ -10,6 +11,7 @@ import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/ui/tooltip';
 import { SendFailed } from '@/lib/chat/use-chat-stream';
+import { useFootKept } from '@/lib/chat/use-foot-kept';
 import { useComposerHeight } from '@/lib/chat/use-composer-height';
 import { useT } from '@/lib/i18n';
 import { focusAfterSend } from '@/lib/keep-focus';
@@ -56,6 +58,7 @@ export function TalkComposer({
     const t = useT();
     const upload = useImageUpload();
     const form = useComposerEngaged();
+    useFootKept(form);
     const [body, setBody] = useState('');
     const [mentions, setMentions] = useState<DraftMention[]>([]);
     const [images, setImages] = useState<File[]>([]);
@@ -209,8 +212,10 @@ export function TalkComposer({
             {replyTo !== null && (
                 <div className="mb-2 flex items-center gap-2 rounded-lg border border-border bg-muted/40 py-1.5 pr-1.5 pl-3 text-sm">
                     <Reply className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                    <span className="shrink-0">{t('Replying to :name', { name: replyName })}</span>
-                    {replyLine !== '' && <span className="min-w-0 truncate text-muted-foreground">{replyLine}</span>}
+                    {/* The excerpt gives way before the name does, and both before the button that cancels. */}
+                    <span className="min-w-0 truncate">{t('Replying to :name', { name: replyName })}</span>
+                    <AiChip isAi={replyTo.author?.isAi ?? false} />
+                    {replyLine !== '' && <span className="min-w-0 shrink-[999] truncate text-muted-foreground">{replyLine}</span>}
                     <Tip label={t('Cancel reply')}>
                         <button
                             type="button"

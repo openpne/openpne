@@ -25,14 +25,15 @@
                             @if ($profile->name === $birthdayName)
                                 @php($md = $monthDayRanges[$id] ?? [])
                                 {{-- Month/day only: the birth year (= age) is searched via the Age field below. --}}
-                                @foreach (['from', 'to'] as $bound)
-                                    <select name="monthday[{{ $id }}][{{ $bound }}_month]">
+                                @foreach (['from' => __('Start'), 'to' => __('End')] as $bound => $boundName)
+                                    @php($boundLabel = $profile->getCaption($lang).' '.$boundName)
+                                    <select name="monthday[{{ $id }}][{{ $bound }}_month]" aria-label="{{ $boundLabel }} {{ __('Month') }}">
                                         <option value="">{{ __('Month') }}</option>
                                         @for ($m = 1; $m <= 12; $m++)
                                             <option value="{{ $m }}" @selected((string) ($md[$bound.'_month'] ?? '') === (string) $m)>{{ $m }}</option>
                                         @endfor
                                     </select>
-                                    <select name="monthday[{{ $id }}][{{ $bound }}_day]">
+                                    <select name="monthday[{{ $id }}][{{ $bound }}_day]" aria-label="{{ $boundLabel }} {{ __('Day') }}">
                                         <option value="">{{ __('Day') }}</option>
                                         @for ($d = 1; $d <= 31; $d++)
                                             <option value="{{ $d }}" @selected((string) ($md[$bound.'_day'] ?? '') === (string) $d)>{{ $d }}</option>
@@ -52,9 +53,9 @@
                     <tr>
                         <th><label for="age_min">{{ __('Age') }}</label></th>
                         <td>
-                            <input type="number" min="0" class="input_text" id="age_min" name="age[min]" value="{{ $ageRange['min'] ?? '' }}">
+                            <input type="number" min="0" class="input_text" id="age_min" name="age[min]" aria-label="{{ __('Age') }} {{ __('Start') }}" value="{{ $ageRange['min'] ?? '' }}">
                             <span>–</span>
-                            <input type="number" min="0" class="input_text" name="age[max]" value="{{ $ageRange['max'] ?? '' }}">
+                            <input type="number" min="0" class="input_text" name="age[max]" aria-label="{{ __('Age') }} {{ __('End') }}" value="{{ $ageRange['max'] ?? '' }}">
                         </td>
                     </tr>
                 @endif

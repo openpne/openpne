@@ -71,7 +71,8 @@ test('a response completing out of order still lands in tuple order', () => {
     state = mergeAfter(state, page([message(2, '2026-08-13T09:01:00+00:00')]));
 
     assert.deepEqual(bodies(state), ['m1', 'm2', 'm3']);
-    assert.equal(watermark(state), '2026-08-13T09:02:00+00:00|3');
+    // Asked after what a read brought, not after the send: another message could still lie between.
+    assert.equal(watermark(state), '2026-08-13T09:01:00+00:00|2');
 });
 
 test('same-second messages are ordered by id, not by arrival', () => {
@@ -522,6 +523,17 @@ test('a send answered after the poll that brought its row leaves the later copy,
     assert.equal(mergeSent(polled, message(2, '2026-08-13T09:01:00+00:00')), polled);
 });
 
+test('a conversation no read has reached yet stays unread by the reader\'s own message', () => {
+    const mine = message(9, '2026-08-13T09:09:00+00:00');
+    let state = mergeSent(initial(page([])), mine);
+    assert.equal(watermark(state), undefined);
+
+    state = mergeLatest(state, page([message(8, '2026-08-13T09:08:00+00:00'), mine], true));
+    assert.deepEqual(bodies(state), ['m8', 'm9']);
+    assert.equal(state.hasOlder, true, 'more was written than one page holds');
+    assert.equal(watermark(state), mine.cursor);
+});
+
 test('an edit replaces the words and keeps the chips the row was drawn with', () => {
     const chips = [{ emoji: '\u{1F44D}', count: 1, mine: true }];
     const state = initial(page([{ ...message(1, '2026-08-13T09:00:00+00:00'), reactions: chips }, message(2, '2026-08-13T09:01:00+00:00')]), 4);
@@ -543,4 +555,15 @@ test('an edit to a row no longer held adds none', () => {
     const state = markDeleted(initial(page([message(1, '2026-08-13T09:00:00+00:00')])), 1);
 
     assert.equal(mergeEdited(state, message(1, '2026-08-13T09:00:00+00:00'), 5), state);
+});
+
+test("an edit to the reader's own message sent since the last read does not count as read, nor yields to a read already out", () => {
+    const sent = message(9, '2026-08-13T09:09:00+00:00', 'tpyo');
+    const first = message(1, '2026-08-13T09:00:00+00:00');
+    let state = mergeSent(initial(page([first]), 4), sent);
+    state = mergeEdited(state, { ...sent, body: 'typo' }, 5);
+    assert.equal(watermark(state), first.cursor);
+
+    state = mergeAfter(state, { ...page([message(8, '2026-08-13T09:08:00+00:00'), sent]), reactionsVersion: 4 });
+    assert.deepEqual(bodies(state), ['m1', 'm8', 'typo']);
 });

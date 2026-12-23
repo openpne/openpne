@@ -18,7 +18,7 @@
     <div class="timeline-post-content">
         <div class="timeline-member-name">
             @if ($author)
-                <a class="screen-name" href="{{ route('member.profile.show', $author) }}">{{ $author->name }}</a>
+                <a class="screen-name" href="{{ route('member.profile.show', $author) }}">{{ $author->name }}</a><x-classic.ai-mark :is-ai="$author->isAiAccount()" />
             @else
                 <span class="screen-name">{{ __('%Withdrawn_member%') }}</span>
             @endif
@@ -27,7 +27,7 @@
         <x-link-card :record="$message" />
         @foreach (\App\Files\PostAttachments::partition($message->images)['images'] as $image)
             @if ($image->file)
-                <a href="{{ $image->file->url() }}" rel="lightbox" aria-label="{{ __('Image') }}"><div><img class="timeline-post-image" src="{{ $image->file->thumbnailUrl(120, 120, square: true) }}" alt=""></div></a>
+                <a href="{{ $image->file->url() }}" rel="lightbox" aria-label="{{ __('Image') }}"><div><img class="timeline-post-image" src="{{ $image->file->thumbnailUrl(600, 600) }}" alt=""></div></a>
             @endif
         @endforeach
         @include('group-topic._files', ['images' => $message->images])
@@ -35,7 +35,7 @@
             @php($parent = $parents[(int) $message->in_reply_to_id] ?? null)
             <div class="timeline-post-control timeline-post-reply-to">
                 @if ($parent)
-                    &gt; <a href="{{ route('group.talk.show', ['group' => $message->group_id, 'm' => $parent->getKey()]) }}#timeline-{{ $parent->getKey() }}">{{ $parent->author?->name ?? __('%Withdrawn_member%') }}: {{ \Illuminate\Support\Str::limit($parent->body, 40) }}</a>
+                    &gt; <a href="{{ route('group.talk.show', ['group' => $message->group_id, 'm' => $parent->getKey()]) }}#timeline-{{ $parent->getKey() }}">{{ \App\Features\Member\MemberDisplayName::of($parent->author) ?? __('%Withdrawn_member%') }}: {{ \Illuminate\Support\Str::limit($parent->body, 40) }}</a>
                 @else
                     &gt; {{ __('Deleted message') }}
                 @endif

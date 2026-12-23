@@ -287,7 +287,10 @@ anything does; a warning or a line it could not check does not count. `--only=be
 The admin dashboard lists what is not yet done of the settings an operator can put right
 ([`FirstStepsWidget`](../../app/Filament/Widgets/FirstStepsWidget.php)), in the check's own lines:
 [`SettingsCheck`](../../app/SiteCheck/SettingsCheck.php) judges both. The dashboard leaves out what
-needs a program, a file or the web, and adds the invitation of the first members. It keeps quiet about
+needs a program, a file or the web. While the administrator is the only member it adds the invitation
+of the first ones and, ahead of it, a group that everyone joins on registering
+([home-issues.md](home-issues.md) on `is_default`), which it creates on the spot: a site that wants
+none is no longer asked once a second member is there. It keeps quiet about
 the production settings on a `local` copy opened at `localhost`, and about `http://` in `APP_URL`
 on a production site whose `OPENPNE_FORCE_HTTPS` is off.
 

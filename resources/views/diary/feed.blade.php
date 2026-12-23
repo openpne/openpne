@@ -15,7 +15,7 @@
         <x-classic.parts id="diarySearchFormLine" name="searchFormLine">
             <form method="GET" action="{{ route('diary.search') }}">
                 <p class="form">
-                    <input id="keyword" type="text" class="input_text" name="keyword" size="30" value="{{ $keyword }}">
+                    <input id="keyword" type="text" class="input_text" name="keyword" size="30" aria-label="{{ __('Keyword') }}" value="{{ $keyword }}">
                     <input type="submit" class="input_submit" value="{{ __('Search') }}">
                 </p>
             </form>
@@ -43,7 +43,7 @@
                 <dl>
                     <dt>{{ \App\Support\LocalizedDate::dateTime($entry->created_at) }}</dt>
                     {{-- op_diary_link_to_show with withName: the author trails the link, outside it. --}}
-                    <dd><a href="{{ \App\Features\Diary\DiaryTitle::showUrl($entry) }}">{{ \App\Features\Diary\DiaryTitle::withCount($entry) }}</a> ({{ $entry->member->name }})<x-diary.image-icon :count="$entry->pictures_count" /></dd>
+                    <dd><a href="{{ \App\Features\Diary\DiaryTitle::showUrl($entry) }}">{{ \App\Features\Diary\DiaryTitle::withCount($entry) }}</a> ({{ $entry->member->name }})@if ($entry->pictures_count > 0) <x-diary.image-icon />@endif</dd>
                 </dl>
             @endforeach
             @include('diary._feed-pager')
@@ -68,7 +68,7 @@
                         <tr>
                             {{-- OpenPNE 3 prints the title unlinked; the photo cell and the
                                  operation row carry the two links to the diary. --}}
-                            <th>{{ __('Title') }}</th><td>{{ \App\Features\Diary\DiaryTitle::withCount($entry) }}<x-diary.image-icon :count="$entry->pictures_count" /></td>
+                            <th>{{ __('Title') }}</th><td>{{ \App\Features\Diary\DiaryTitle::withCount($entry) }}@if ($entry->pictures_count > 0) <x-diary.image-icon />@endif</td>
                         </tr>
                         <tr>
                             <th>{{ __('Body') }}</th><td>{{ \App\Support\BodyRenderer::excerpt($entry->body, $entry->format) }}</td>

@@ -47,16 +47,16 @@ test('a month with a count is a link named by it, and a month without is not a l
 
     expect(september.getAttribute('href')).toBe('/somewhere/2026/9');
     expect(screen.getAllByRole('link')).toHaveLength(1);
-    expect(screen.getByLabelText('August 2026').tagName).toBe('SPAN');
+    expect(screen.getByText('August 2026').parentElement?.tagName).toBe('SPAN');
 });
 
 /** A plain space collapses to no line at all, and the label of an empty month then sits lower than its neighbours'. */
 test('an empty month still holds the line its count would stand on', () => {
     draw([{ year: 2026, month: 9, count: 3 }]);
 
-    const lines = (cell: HTMLElement): (string | null)[] => Array.from(cell.children).map((line) => line.textContent);
+    const lines = (cell: Element | null | undefined): (string | null)[] => Array.from(cell?.children ?? []).map((line) => line.textContent);
 
-    expect(lines(screen.getByLabelText('August 2026'))).toEqual(['Aug', ' ']);
+    expect(lines(screen.getByText('August 2026').nextElementSibling)).toEqual(['Aug', '\u00a0']);
     expect(lines(screen.getByRole('link', { name: 'September 2026, 3 things' }))).toEqual(['Sep', '3']);
 });
 
@@ -77,7 +77,7 @@ test('the month the reader is on is marked, linked or not', () => {
     cleanup();
 
     draw([{ year: 2026, month: 9, count: 3 }], { year: 2026, month: 7 });
-    expect(screen.getByLabelText('July 2026').getAttribute('aria-current')).toBe('true');
+    expect(screen.getByText('July 2026').parentElement?.getAttribute('aria-current')).toBe('true');
     expect(screen.getByRole('link', { name: 'September 2026, 3 things' }).getAttribute('aria-current')).toBeNull();
 });
 

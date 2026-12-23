@@ -40,6 +40,15 @@ class ProfileEditTest extends TestCase
             ->assertSee('ramen');
     }
 
+    public function test_the_classic_birthday_field_points_at_the_age_setting(): void
+    {
+        Profile::factory()->preset('birthday')->create(['form_type' => 'date']);
+
+        $this->actingAs(Member::factory()->create())->get('/member/edit/profile')
+            ->assertOk()
+            ->assertSee('You can choose who can see your age on the "Settings" page.');
+    }
+
     public function test_modern_edit_page_renders_the_form(): void
     {
         config(['openpne.surface_mode' => 'modern_default']);

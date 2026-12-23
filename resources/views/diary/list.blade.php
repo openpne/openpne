@@ -1,6 +1,6 @@
 @extends('layouts.classic')
 
-@php($title = $owner->is(auth()->user()) ? __('%Diary%') : __(":name's %diary%", ['name' => $owner->name]))
+@php($title = __(":name's %diary%", ['name' => $owner->name]))
 @php($period = $period ?? null)
 @php($archiveStart = $archiveStart ?? null)
 
@@ -24,14 +24,14 @@
         {{-- OpenPNE 3 listMemberSuccess.php swaps the archive for a plain box once the pager is empty. --}}
         <x-classic.parts id="diaryList" name="box">
             <x-slot:heading>
-                <h3>{{ $title }}@if ($period) <span class="archivePeriod">{{ $period }}</span>@endif</h3>
+                <h3>{{ $title }}@if ($period) <span class="archivePeriod">({{ $period }})</span>@endif</h3>
             </x-slot:heading>
             <div class="body">{{ __('There are no %diaries%.') }}</div>
         </x-classic.parts>
     @else
         <x-classic.parts id="diary_list" name="recentList" :hand-written="true">
             <x-slot:heading>
-                <h3>{{ $title }}@if ($period) <span class="archivePeriod">{{ $period }}</span>@endif</h3>
+                <h3>{{ $title }}@if ($period) <span class="archivePeriod">({{ $period }})</span>@endif</h3>
             </x-slot:heading>
             {{-- listMemberSuccess.php: one dl per entry, and op_diary_link_to_show without the author
                  name (every entry here is the same member's). No per-row edit / delete — OpenPNE 3
@@ -40,7 +40,7 @@
             @foreach ($diaries as $entry)
                 <dl>
                     <dt>{{ \App\Support\LocalizedDate::dateTime($entry->created_at) }}</dt>
-                    <dd><a href="{{ \App\Features\Diary\DiaryTitle::showUrl($entry) }}">{{ \App\Features\Diary\DiaryTitle::withCount($entry) }}</a><x-diary.image-icon :count="$entry->pictures_count" /></dd>
+                    <dd><a href="{{ \App\Features\Diary\DiaryTitle::showUrl($entry) }}">{{ \App\Features\Diary\DiaryTitle::withCount($entry) }}</a>@if ($entry->pictures_count > 0) <x-diary.image-icon />@endif</dd>
                 </dl>
             @endforeach
             <x-classic.pager :paginator="$diaries" />

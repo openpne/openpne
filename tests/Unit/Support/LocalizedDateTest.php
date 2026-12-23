@@ -28,4 +28,18 @@ class LocalizedDateTest extends TestCase
             LocalizedDate::dateTime(CarbonImmutable::create(2026, 6, 4, 13, 44)),
         );
     }
+
+    public function test_month_ja_uses_the_openpne3_calendar_heading(): void
+    {
+        App::setLocale('ja');
+
+        $this->assertSame('2026年6月', LocalizedDate::month(CarbonImmutable::parse('2026-06-01')));
+    }
+
+    public function test_month_other_locale_uses_the_localized_format(): void
+    {
+        App::setLocale('en');
+
+        $this->assertSame('June 2026', LocalizedDate::month(CarbonImmutable::parse('2026-06-01')));
+    }
 }
