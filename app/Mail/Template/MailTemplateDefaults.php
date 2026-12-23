@@ -75,6 +75,10 @@ final class MailTemplateDefaults
             'en' => '[{{ op_config.sns_name }}] {{ community_name }} {{ topic_name }}',
             'ja' => '【{{ op_config.sns_name }}】{{ community_name }} {{ topic_name }}',
         ],
+        'group-event-arrangements-changed' => [
+            'en' => '[{{ op_config.sns_name }}] Date or place changed: {{ event_name }}',
+            'ja' => '【{{ op_config.sns_name }}】イベントの日時・場所の変更「{{ event_name }}」',
+        ],
         'group-join' => [
             'en' => '{{ new_member.name }} registered your {{ op_term.community }}, {{ community.name }}',
             'ja' => '{{ new_member.name }}さんがあなたの{{ op_term.community }}に参加しました',

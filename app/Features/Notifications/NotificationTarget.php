@@ -15,6 +15,7 @@ use App\Notifications\Group\AdminTransferRequestedNotification;
 use App\Notifications\Group\GroupJoinedNotification;
 use App\Notifications\Group\GroupJoinRequestedNotification;
 use App\Notifications\Group\SubAdminAppointedNotification;
+use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventCommentBroadcastNotification;
 use App\Notifications\GroupEvent\EventCommentedNotification;
 use App\Notifications\GroupEvent\EventPostedNotification;
@@ -56,7 +57,7 @@ final class NotificationTarget
             'direct_message_received' => self::at(NotificationTargetType::DirectMessage, $data['direct_message_id'] ?? null),
             'diary_commented', 'diary_posted' => self::at(NotificationTargetType::Diary, $data['diary_id'] ?? null),
             'group_topic_commented', 'group_topic_posted' => self::at(NotificationTargetType::Topic, $data['topic_id'] ?? null),
-            'group_event_commented', 'group_event_posted' => self::at(NotificationTargetType::Event, $data['event_id'] ?? null),
+            'group_event_commented', 'group_event_posted', EventArrangementsChangedNotification::KIND => self::at(NotificationTargetType::Event, $data['event_id'] ?? null),
             'group_joined', 'group_admin_transfer_requested', 'group_sub_admin_appointed' => self::at(NotificationTargetType::Group, $data['group_id'] ?? null),
             'group_join_requested' => self::at(NotificationTargetType::GroupJoinRequests, $data['group_id'] ?? null),
             'group_talk_mention' => self::at(NotificationTargetType::TalkMessage, $data['message_id'] ?? null),
@@ -148,7 +149,7 @@ final class NotificationTarget
             NotificationTargetType::DirectMessage => [DirectMessageReceivedNotification::class],
             NotificationTargetType::Diary => [DiaryCommentedNotification::class, DiaryPostedNotification::class, DiaryReactedNotification::class],
             NotificationTargetType::Topic => [TopicCommentedNotification::class, TopicCommentBroadcastNotification::class, TopicPostedNotification::class, TopicReactedNotification::class],
-            NotificationTargetType::Event => [EventCommentedNotification::class, EventCommentBroadcastNotification::class, EventPostedNotification::class, EventReactedNotification::class],
+            NotificationTargetType::Event => [EventArrangementsChangedNotification::class, EventCommentedNotification::class, EventCommentBroadcastNotification::class, EventPostedNotification::class, EventReactedNotification::class],
             NotificationTargetType::Group => [GroupJoinedNotification::class, AdminTransferRequestedNotification::class, SubAdminAppointedNotification::class],
             NotificationTargetType::GroupJoinRequests => [GroupJoinRequestedNotification::class],
             NotificationTargetType::TalkMessage => [GroupTalkMentionedNotification::class],

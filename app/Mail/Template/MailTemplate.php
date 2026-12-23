@@ -28,6 +28,7 @@ enum MailTemplate: string
     case GroupTalkMessageNotified = 'group-talk-message';
     case TimelinePostingNotified = 'timeline-posting';
     case GroupPostingNotified = 'group-posting';
+    case GroupEventArrangementsChanged = 'group-event-arrangements-changed';
     case GroupJoinNotice = 'group-join';
     case GroupJoinRequestNotice = 'group-join-request';
     case RegistrationCompleted = 'registration-complete';
@@ -212,6 +213,21 @@ enum MailTemplate: string
                     'nickname' => ['help' => 'The poster’s name.', 'sample' => 'Example'],
                     'body' => ['help' => 'The posted content.', 'sample' => 'Example body'],
                     'url' => ['help' => 'The %topic% or event URL.', 'sample' => 'https://example.test'],
+                ],
+            ),
+            self::GroupEventArrangementsChanged => new MailTemplateDefinition(
+                // OpenPNE 3 told nobody of an edit, so there is no source wording to import.
+                op3SourceName: null,
+                isConfigurable: true,
+                caption: 'Date or place of an event changed',
+                variables: [
+                    'community_name' => ['help' => 'The %community% name.', 'sample' => 'Example community'],
+                    'event_name' => ['help' => 'The event title.', 'sample' => 'Example title'],
+                    'open_date' => ['help' => 'The date of the event and the note beside it.', 'sample' => '2026-01-01 19:00-'],
+                    'area' => ['help' => 'The place of the event.', 'sample' => 'Example place'],
+                    'previous_open_date' => ['help' => 'The date and its note before the change.', 'sample' => '2025-12-31 19:00-'],
+                    'previous_area' => ['help' => 'The place before the change.', 'sample' => 'Example place'],
+                    'url' => ['help' => 'The event URL.', 'sample' => 'https://example.test'],
                 ],
             ),
             self::GroupJoinNotice => new MailTemplateDefinition(
