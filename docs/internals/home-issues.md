@@ -255,6 +255,24 @@ is no separate row of faces and no picture grid — an excerpt carries both.
 Every optional section key is absent rather than empty, so nothing on the page has to decide what
 `[]` means, and an issue whose stories all dropped but one is simply an issue of one.
 
+## Before the first issue
+
+A new site has no issue until the first 06:00 after someone writes something, a quiet week being no
+issue at all. Until then the front page lists **the newest posts, live**
+([`RecentPosts`](../../app/Features/Home/Queries/RecentPosts.php)), and the first issue ends the list
+for good. Nothing about it is stored: it is no issue, features nothing the ledger would have to
+remember, and is on no archive page.
+
+What it may hold is what an issue may: the same candidates, the same per-reader gate, so a member's
+own friends-only diary is not on it either. It differs in three ways. The order is newest first,
+because a member who has just posted looks for it at the top. A story has no age limit, because a site
+moved from OpenPNE 3 may hold nothing from this week. And the authors who block the reader are left out by the
+query as well as by the gate, so that their posts cannot fill the list and then drop out of it. Rooms
+talked in are read over the days the first issue reaches back, up to now.
+
+The posts are rows with no lead, above the welcome. The band leaves out the 06:00 update, which would
+be untrue of a list that changes with every post.
+
 ## Today's birthdays
 
 Under the band the front page names the members whose birthday is today. **They are read live and are
