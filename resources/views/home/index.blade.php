@@ -1,14 +1,28 @@
 @extends('layouts.classic')
 
 @use('App\Support\Feature')
+@use('Illuminate\Support\Arr')
 
 @section('title', __('Home'))
 
-@php($zones = $zones ?? [])
-@php($hasGadgets = collect($zones)->flatten(1)->isNotEmpty())
+@php
+    $zones ??= [];
+    $hasGadgets = collect($zones)->flatten(1)->isNotEmpty();
+    $cautions = trim(view('home.partials.caution-lines', Arr::only(get_defined_vars(), ['adminTransferGroups', 'pendingJoinGroups', 'unread', 'unreadMessages']))->render());
+    $boxed = false;
+    foreach (['top', 'sideMenu', 'contents', 'bottom'] as $zone) {
+        foreach ($zones[$zone] ?? [] as $index => $item) {
+            if ($item['name'] === 'informationBox') {
+                $zones[$zone][$index]['config']['bodyBottom'] = $cautions;
+                $boxed = true;
+                break 2;
+            }
+        }
+    }
+@endphp
 
 @if ($hasGadgets)
-    @include('partials.gadget-sections', ['zones' => $zones, 'contentTop' => 'home.partials.cautions'])
+    @include('partials.gadget-sections', ['zones' => $zones, 'contentTop' => $boxed ? null : 'home.partials.cautions'])
 @else
     @section('content')
         @include('home.partials.cautions')

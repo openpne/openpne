@@ -109,6 +109,25 @@ class ClassicHomeTest extends TestCase
             ->assertSee(e(route('group.show', $group)), false);
     }
 
+    public function test_cautions_end_the_first_information_box_wherever_it_stands(): void
+    {
+        $member = Member::factory()->create();
+        $group = Group::factory()->create(['name' => 'Runners Club']);
+        GroupMember::factory()->create(['group_id' => $group->getKey(), 'member_id' => $member->getKey()]);
+        $group->forceFill(['pending_admin_member_id' => $member->getKey()])->save();
+        foreach (['contents' => 'Lower notice', 'top' => 'Upper notice'] as $zone => $text) {
+            $gadget = Gadget::create(['context' => 'home', 'zone' => $zone, 'name' => 'informationBox', 'sort_order' => 10]);
+            $gadget->configs()->create(['name' => 'value_markdown', 'value' => $text]);
+        }
+        app(GadgetService::class)->clearCache();
+
+        $response = $this->actingAs($member)->get('/')->assertOk()
+            ->assertSeeInOrder(['id="Top"', 'Upper notice', '<p class="caution">', 'id="Center"', 'Lower notice'], false);
+
+        $this->assertSame(1, substr_count((string) $response->getContent(), '<p class="caution">'));
+        $this->assertSame(2, substr_count((string) $response->getContent(), 'class="parts informationBox"'));
+    }
+
     public function test_several_cautions_share_one_information_box(): void
     {
         $member = Member::factory()->create();
