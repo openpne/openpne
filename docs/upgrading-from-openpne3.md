@@ -361,9 +361,10 @@ set those rows to the audience you mean in OpenPNE 3, then upgrade again with `-
 **A `rows:` or `registration_mode` line also fails on a change made since the upgrade ran**, in
 OpenPNE 4 or in the source. It names every setting that differs, and the first few rows of a member's
 data. If you made each of the named changes yourself in OpenPNE 4 (a setting a warning told you to look
-at, say), the line needs nothing more. Saving a settings page can also fail `SnsSettingUpgrade` or
-`PluginFeatureUpgrade` with `target mismatch`, since the page writes settings the source had no row for;
-to be sure nothing else is behind it, verify before you change settings. The text of the terms of
+at, say), the line needs nothing more. Changing a setting can also fail
+`SnsSettingUpgrade` or a feature step (`PluginFeatureUpgrade`, `FriendFeatureUpgrade` and the like) with
+`target mismatch`, where the source had no row for it or its row goes. That line counts rows and names no
+setting, so verify before you change any. The text of the terms of
 service and privacy policy is not compared, since the run rewrites it as Markdown and asks you to
 review it.
 
@@ -653,8 +654,8 @@ order; its `js/` is not loaded. What the package carries is yours to check befor
 
 ## 6. Cutover
 
-Rehearse until the dry run holds no surprises and verification passes, apart from lines that name only
-changes you made in OpenPNE 4. Set what phone visitors will
+Rehearse until the dry run holds no surprises and verification passes, apart from what [your own changes in
+OpenPNE 4](#5-verify-before-switching-over) explain. Set what phone visitors will
 see, since they get the Modern surface and none of the Classic-only customisations (custom CSS and
 HTML, gadgets, navigation, banners, the theme and its logo): the brand color and logo under
 *Logo & color settings*, the login message under *Login page settings*, and the home notice under

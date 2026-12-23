@@ -145,6 +145,11 @@ class RowMatchCheckTest extends UpgradeSqlTestCase
         $this->assertSame(1, DB::table('sns_settings')->where('key', 'timeline_posting_enabled')->update(['value' => '1']));
 
         $this->assertStringNotContainsString('FAIL', $this->verify());
+
+        // On in the source, the run asked for nothing.
+        DB::table('sns_config')->where('name', 'is_allow_post_activity')->update(['value' => '1']);
+        DB::table('sns_settings')->where('key', 'timeline_posting_enabled')->update(['value' => '0']);
+        $this->assertStringContainsString('(key=timeline_posting_enabled)', $this->verify());
     }
 
     public function test_a_value_a_settings_page_wrote_in_its_own_form_passes_and_every_changed_setting_is_named(): void
@@ -156,6 +161,12 @@ class RowMatchCheckTest extends UpgradeSqlTestCase
         $this->upgrade();
         $this->assertSame(1, DB::table('sns_settings')->where('key', 'diary_allow_web_public')->where('value', '')->update(['value' => '0']));
         $this->assertStringNotContainsString('FAIL', $this->verify());
+
+        // The site reads '2' as closed, so a stored '1' opens it.
+        DB::table('sns_config')->where('name', 'op_diary_plugin_use_open_diary')->update(['value' => '2']);
+        DB::table('sns_settings')->where('key', 'diary_allow_web_public')->update(['value' => '1']);
+        $this->assertStringContainsString('(key=diary_allow_web_public)', $this->verify());
+        DB::table('sns_settings')->where('key', 'diary_allow_web_public')->update(['value' => '0']);
 
         DB::table('sns_settings')->where('value', 'x')->update(['value' => 'y']);
         DB::table('sns_settings')->where('key', 'sns_title')->update(['value' => 'y']);

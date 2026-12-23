@@ -28,15 +28,15 @@ class SnsSettingUpgrade extends UpgradeStep
     }
 
     /**
-     * Left out: the policies, which SitePolicyMarkdownTransform rewrites, and a key whose plugin the
-     * source has no record of; the run asks the operator to review the first and choose the second. A
-     * value the settings page only wrote in its own form ('' as '0') is the same.
+     * Left out: the policies, which SitePolicyMarkdownTransform rewrites, and a switch that is off where
+     * the source has no record of its plugin; the run asks the operator to review the first and choose
+     * the second. Two values the site reads alike ('' and '0' for a switch) are the same.
      */
     public function rowMatch(): RowMatch
     {
         $chosenHere = array_map(
             static fn (string $key, string $plugin): string => sprintf(
-                "(`key` = '%s' AND NOT EXISTS (SELECT 1 FROM %s AS `op3_plugin` WHERE `op3_plugin`.`name` = '%s'))",
+                "(`key` = '%s' AND CAST(`value` AS BINARY) IN ('', '0') AND NOT EXISTS (SELECT 1 FROM %s AS `op3_plugin` WHERE `op3_plugin`.`name` = '%s'))",
                 $key,
                 SourceRef::table('plugin'),
                 $plugin,
@@ -57,7 +57,7 @@ class SnsSettingUpgrade extends UpgradeStep
             same: static function (object $source, object $target): bool {
                 $key = SnsSettingKey::from($source->key);
 
-                return $key->encode($key->coerce($source->value)) === $key->encode($key->coerce($target->value));
+                return $key->decode($source->value) === $key->decode($target->value);
             },
         );
     }
