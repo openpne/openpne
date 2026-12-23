@@ -9,6 +9,7 @@ import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/ui/tooltip';
 import { SendFailed } from '@/lib/chat/use-chat-stream';
+import { useComposerHeight } from '@/lib/chat/use-composer-height';
 import { useT } from '@/lib/i18n';
 import { focusAfterSend } from '@/lib/keep-focus';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
@@ -64,6 +65,7 @@ export function TalkComposer({
     const [capNote, setCapNote] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const fileInput = useRef<HTMLInputElement>(null);
+    useComposerHeight(form);
     // Mirrors the selection for the shrinks running over it, and written through select() rather than
     // on render, so an await resuming before the next render still reads what is held now.
     const held = useRef<File[]>([]);

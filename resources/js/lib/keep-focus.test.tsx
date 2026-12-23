@@ -1,5 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
 import { focusAfterSend, installKeepFocus } from './keep-focus';
 
 let uninstall: () => void;
@@ -11,7 +11,6 @@ beforeEach(() => {
 afterEach(() => {
     uninstall();
     cleanup();
-    vi.restoreAllMocks();
 });
 
 /** The browser drops the focus of a control that turns disabled; happy-dom leaves it. */
@@ -67,12 +66,10 @@ test('a send button left disabled hands the focus to the field, once pressed fro
     );
     const post = screen.getByRole<HTMLButtonElement>('button');
     const field = screen.getByRole('textbox');
-    const matches = post.matches.bind(post);
-    const visible = vi.spyOn(post, 'matches');
     const pressedFrom = (keyboard: boolean) => {
-        visible.mockImplementation((selector: string) => (selector === ':focus-visible' ? keyboard : matches(selector)));
         post.disabled = false;
         post.focus();
+        post.dispatchEvent(keyboard ? new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }) : new PointerEvent('pointerdown', { bubbles: true }));
         disable(post);
     };
 
@@ -83,4 +80,10 @@ test('a send button left disabled hands the focus to the field, once pressed fro
     pressedFrom(true);
     focusAfterSend(field);
     expect(document.activeElement).toBe(field);
+
+    // The same Enter pressed again is the button's; the one after some writing is the field's.
+    const typed = (key: string) => field.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    expect(typed('Enter')).toBe(false);
+    expect(typed('a')).toBe(true);
+    expect(typed('Enter')).toBe(true);
 });
