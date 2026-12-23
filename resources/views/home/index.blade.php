@@ -2,13 +2,14 @@
 
 @use('App\Support\Feature')
 @use('Illuminate\Support\Arr')
+@use('Illuminate\Support\HtmlString')
 
 @section('title', __('Home'))
 
 @php
     $zones ??= [];
     $hasGadgets = collect($zones)->flatten(1)->isNotEmpty();
-    $cautions = trim(view('home.partials.caution-lines', Arr::only(get_defined_vars(), ['adminTransferGroups', 'pendingJoinGroups', 'unread', 'unreadMessages']))->render());
+    $cautions = new HtmlString(trim(view('home.partials.caution-lines', Arr::only(get_defined_vars(), ['adminTransferGroups', 'pendingJoinGroups', 'unread', 'unreadMessages']))->render()));
     $boxed = false;
     foreach (['top', 'sideMenu', 'contents', 'bottom'] as $zone) {
         foreach ($zones[$zone] ?? [] as $index => $item) {
