@@ -132,6 +132,24 @@ class OwnerDisclosureTest extends TestCase
         $this->assertModernOwner($this->owner, null);
     }
 
+    public function test_nobody_is_named_before_the_migration_that_announces_it_has_run(): void
+    {
+        $this->assertFileExists(database_path('migrations/'.OwnerDisclosure::MIGRATION.'.php'));
+        DB::table('migrations')->where('migration', OwnerDisclosure::MIGRATION)->delete();
+
+        $this->assertModernOwner(null, $this->viewer);
+        $this->assertModernOwner(null, null);
+    }
+
+    public function test_an_owner_whose_row_goes_while_the_page_is_read_is_left_out(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::ProfileVisibilityPolicy, ProfileVisibilityPolicy::Web);
+        $this->aiAccount->setRelation('owner', null);
+
+        $this->assertNull(OwnerDisclosure::ownerFor(null, $this->aiAccount));
+        $this->assertNull(OwnerDisclosure::ownerFor($this->viewer, $this->aiAccount));
+    }
+
     public function test_nobody_is_named_until_the_announced_day(): void
     {
         $day = now()->addDays(15)->startOfDay();

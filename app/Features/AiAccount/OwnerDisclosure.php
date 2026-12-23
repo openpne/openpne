@@ -12,23 +12,31 @@ use Illuminate\Support\Facades\DB;
 /** Whose AI account a profile says it is (docs/internals/member-profile.md, "The owner of an AI account"). */
 final class OwnerDisclosure
 {
-    /** The `sns_settings` row the migration that announced it wrote; a site without one shows owners at once. */
+    /** The `sns_settings` row the migration that announced it wrote; a site that ran it without one had no AI accounts, and shows owners at once. */
     public const SHOWN_FROM_KEY = 'ai_owner_shown_from';
+
+    public const MIGRATION = '2026_12_23_000002_announce_that_ai_account_owners_are_shown';
 
     /** Both the `type` and the `data.kind` of the notification rows that migration wrote. */
     public const NOTIFICATION = 'ai_owner_shown';
 
     /**
-     * Null for a person's profile and until the announced day. A guest is told only an owner whose
+     * Null for a person's profile, until the announced day, and where the migration that announces it
+     * has yet to run. A guest is told only an owner whose
      * own page a guest may open; a block between the viewer and the owner changes nothing.
      */
     public static function ownerFor(?Member $viewer, Member $subject): ?Member
     {
-        if (! $subject->isAiAccount() || self::pendingFrom() !== null) {
+        if (! $subject->isAiAccount() || ! self::started()) {
             return null;
         }
 
         $owner = $subject->owner;
+
+        // Gone when the owner's withdrawal ends after $subject was read.
+        if ($owner === null) {
+            return null;
+        }
 
         return $viewer !== null || ProfileAccess::isWebPublic($owner) ? $owner : null;
     }
@@ -36,14 +44,25 @@ final class OwnerDisclosure
     /** The day owners start to show, in the site's zone, while it is still ahead. */
     public static function pendingFrom(): ?CarbonImmutable
     {
+        $from = self::shownFrom();
+
+        return $from !== null && $from->isFuture() ? $from : null;
+    }
+
+    private static function started(): bool
+    {
+        $from = self::shownFrom();
+
+        return $from === null
+            ? DB::table('migrations')->where('migration', self::MIGRATION)->exists()
+            : ! $from->isFuture();
+    }
+
+    private static function shownFrom(): ?CarbonImmutable
+    {
         $stored = DB::table('sns_settings')->where('key', self::SHOWN_FROM_KEY)->value('value');
-        if ($stored === null) {
-            return null;
-        }
 
-        $from = self::day((string) $stored);
-
-        return $from->isFuture() ? $from : null;
+        return $stored === null ? null : self::day((string) $stored);
     }
 
     public static function day(string $stored): CarbonImmutable

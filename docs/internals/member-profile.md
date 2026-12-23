@@ -109,7 +109,7 @@ A site that already had AI accounts when the update to this version ran starts s
 later day, at least 14 full days ahead. The migration stores that day as `ai_owner_shown_from` in
 `sns_settings` and writes each owner a notification row that names it, which opens their list of AI
 accounts, where the day is shown until it comes. It is one day for the whole site, so an account made
-in between waits for it too. The migration sends no mail or web push, so that migrating a copy of a
+in between waits for it too. New code on a database where that migration has yet to run names nobody. The migration sends no mail or web push, so that migrating a copy of a
 site reaches nobody.
 
 ## Age (derived from the birthday)
