@@ -419,6 +419,9 @@ class DiaryImageReadToolTest extends DiaryImageToolsTestCase
             ->assertHasErrors(['8 MB'])
             ->assertDontSee($this->wire($this->original($first)));
 
+        // The thumbnails are small whatever they are drawn from.
+        $this->read(['diary_id' => $diary->getKey()])->assertOk();
+
         // One at a time fits, which is what the refusal tells the caller to do.
         $this->read(['diary_id' => $diary->getKey(), 'size' => 'original', 'number' => 1])
             ->assertOk()
