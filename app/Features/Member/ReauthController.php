@@ -56,6 +56,7 @@ class ReauthController extends Controller
         return view('member.reauth', [
             'purpose' => $purpose,
             'subject' => $subject,
+            'email' => $viewer->email,
             'lead' => $purpose->confirmLead($subject),
             'method' => $method,
             'pausedNote' => ReauthMethods::pausedNote($state, $purpose),

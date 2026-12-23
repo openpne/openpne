@@ -76,6 +76,27 @@ class ReauthConfirmPageTest extends TestCase
         }
     }
 
+    #[DataProvider('passwordMethods')]
+    public function test_a_password_check_names_the_account_a_password_manager_should_save_under(\Closure $make, string $method): void
+    {
+        $this->logInMember($make($this));
+
+        $this->get('/member/reauth/email-change?method='.$method)->assertOk()
+            ->assertSeeInOrder(['<input type="email" id="reauth_username" autocomplete="username" value="me@example.com" readonly hidden>', 'id="reauth_password"'], false);
+    }
+
+    /** @return array<string, array{\Closure(self): Member, string}> */
+    public static function passwordMethods(): array
+    {
+        $member = fn () => Member::factory()->create(['email' => 'me@example.com']);
+
+        return [
+            'password only' => [fn (self $test) => $member(), 'password'],
+            'with an authenticator app code' => [fn (self $test) => $test->withTotp($member()), 'totp'],
+            'with a recovery code' => [fn (self $test) => $test->withTotp($member()), 'recovery'],
+        ];
+    }
+
     public function test_the_check_sits_under_the_settings_menu_with_its_category_current(): void
     {
         $this->logInMember(Member::factory()->create());
