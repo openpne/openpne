@@ -193,7 +193,7 @@ abstract class TestCase extends BaseTestCase
             return array_values(array_filter(
                 DB::getQueryLog(),
                 fn (array $query): bool => preg_match('/["`]cache(_locks)?["`]/', $query['query']) !== 1
-                    && preg_match('/^delete from ["`](registration_tokens|email_change_requests)["`] where ["`]created_at["`] < \?$/', $query['query']) !== 1
+                    && preg_match('/^delete from ["`](registration_tokens|email_change_requests|second_factor_undos)["`] where ["`]created_at["`] < \?$/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]admin_role_invites["`] where ["`]expires_at["`] < \?$/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]reauth_(grants|endings)["`] where ["`]expires_at["`] <= \?$/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]known_browsers["`] where ["`]last_used_at["`] <= \?$/', $query['query']) !== 1

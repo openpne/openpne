@@ -124,6 +124,10 @@ final class MailTemplateDefaults
             'en' => 'A passkey was removed from your account',
             'ja' => 'パスキーが削除されました',
         ],
+        'second-factor-undone' => [
+            'en' => 'A registration on your account was cancelled',
+            'ja' => '登録が取り消されました',
+        ],
         'mfa-codes-paused' => [
             'en' => 'Authenticator app codes are paused for your account',
             'ja' => '認証アプリのコードでの確認を一時停止しました',

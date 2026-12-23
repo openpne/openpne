@@ -3,6 +3,7 @@
 namespace App\Features\Member\Actions;
 
 use App\Auth\SessionRevocation;
+use App\Features\Member\UndoableRegistrations;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -20,6 +21,7 @@ class ReplaceMemberEmail
         $locked->forceFill(['email' => $newEmail])->save();
 
         EmailChangeRequest::where('member_id', $locked->getKey())->delete();
+        UndoableRegistrations::forget($locked);
 
         SessionRevocation::revokeMember($locked);
     }

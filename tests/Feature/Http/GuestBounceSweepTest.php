@@ -36,6 +36,7 @@ class GuestBounceSweepTest extends TestCase
         'invite_link.show', 'invite_link.request', 'invite_link.sent',
         'member.config.email.confirm', 'member.config.email.confirm.submit',
         'member.config.email.cancel', 'member.config.email.cancel.submit',
+        'member.second-factor.undo', 'member.second-factor.undo.submit',
     ];
 
     /** Site assets and pages that render without a viewer. */
