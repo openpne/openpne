@@ -92,6 +92,19 @@ function boot(): void {
     }
 }
 
+// Going back, WebKit fills an input again with a shrunk picture's name and no bytes, which would be posted as an empty file.
+window.addEventListener('pageshow', (event) => {
+    if (event.persisted) {
+        return;
+    }
+    for (const input of document.querySelectorAll<HTMLInputElement>('input[type="file"]')) {
+        if (Array.from(input.files ?? []).some((file) => file.size === 0)) {
+            input.value = '';
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    }
+});
+
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);
 } else {

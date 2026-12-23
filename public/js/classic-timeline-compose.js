@@ -89,7 +89,19 @@
       area.style.display = 'inline';
     }
 
-    textarea.addEventListener('focus', expand);
+    function showFiles() {
+      var names = Array.prototype.map.call(fileInput.files || [], function (file) {
+        return file.name;
+      });
+      if (fileName) {
+        fileName.textContent = (names.length > 1 ? '(' + names.length + ') ' : '') + names.join(', ');
+        fileName.title = names.join(', ');
+      }
+      if (photoRemove) {
+        photoRemove.style.display = names.length > 0 ? 'inline' : 'none';
+      }
+    }
+
     textarea.addEventListener('input', sync);
     if (photoButton) {
       photoButton.addEventListener('click', function () {
@@ -111,35 +123,34 @@
       } else if (uploadError) {
         uploadError.style.display = 'none';
       }
-      var names = Array.prototype.map.call(fileInput.files || [], function (file) {
-        return file.name;
-      });
-      if (fileName) {
-        fileName.textContent = (names.length > 1 ? '(' + names.length + ') ' : '') + names.join(', ');
-        fileName.title = names.join(', ');
-      }
-      if (photoRemove) {
-        photoRemove.style.display = names.length > 0 ? 'inline' : 'none';
-      }
+      showFiles();
       sync();
     });
     if (photoRemove) {
       photoRemove.addEventListener('click', function () {
         fileInput.value = '';
-        if (fileName) {
-          fileName.textContent = '';
-          fileName.title = '';
-        }
-        photoRemove.style.display = 'none';
+        showFiles();
         sync();
       });
     }
 
-    sync();
     // A failed POST reloads with the draft in place: keep the box open on what the member wrote.
-    if (textarea.value !== '') {
-      expand();
+    function takeDraft() {
+      showFiles();
+      sync();
+      if (textarea.value !== '' || hasFile()) {
+        expand();
+      }
     }
+
+    takeDraft();
+    // Going back, a browser that kept no copy of the page puts the draft in after this script has run, with no `input`.
+    window.addEventListener('pageshow', takeDraft);
+    // `pageshow` waits for every picture of the page; the member may not.
+    textarea.addEventListener('focus', function () {
+      takeDraft();
+      expand();
+    });
     form.hidden = false;
     form.classList.remove('timeline-nojs');
     return true;

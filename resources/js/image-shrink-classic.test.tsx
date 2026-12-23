@@ -188,3 +188,19 @@ test('a submit while two inputs shrink waits for both and sends both shrunk', as
     expect(form.style.cursor).toBe('');
     expect([first.files?.[0]?.name, second.files?.[0]?.name]).toEqual(['one.jpg', 'two.jpg']);
 });
+
+test('a picture that comes back without its bytes is taken out of its input, once the page is shown again', async () => {
+    const { first, second } = await page(on);
+    choose(first, new File([], 'scan.png', { type: 'image/png' }));
+    choose(second, new File(['abc'], 'kept.png', { type: 'image/png' }));
+    const changes = vi.fn();
+    first.addEventListener('change', changes);
+
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+    expect(first.files).toHaveLength(1);
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }));
+
+    expect(first.files).toHaveLength(0);
+    expect(changes).toHaveBeenCalledTimes(1);
+    expect(second.files?.[0]?.name).toBe('kept.png');
+});
