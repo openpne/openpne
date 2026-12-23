@@ -56,6 +56,8 @@ class NavigationResourceTest extends TestCase
             'secure_global' => [
                 '@homepage' => $broken,
                 '/no-such-page' => $broken,
+                '/no-such-page:80' => $broken,
+                '/member\\search' => $broken,
                 '/member/:id' => $broken,
                 '/diary/list' => $off,
                 '/member/search' => null,
@@ -105,7 +107,7 @@ class NavigationResourceTest extends TestCase
 
     public function test_uri_validation_rejects_unconverted_and_unsafe_values(): void
     {
-        foreach (['@homepage', 'diary/index', '//example.com', 'ftp://example.com'] as $bad) {
+        foreach (['@homepage', 'diary/index', '//example.com', 'ftp://example.com', '/member\\search'] as $bad) {
             Livewire::test(CreateNavigation::class)
                 ->fillForm(['type' => 'secure_global', 'uri' => $bad, 'caption_ja' => 'x'])
                 ->call('create')

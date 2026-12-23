@@ -20,7 +20,9 @@ final class NavigationUri
             return true;
         }
 
-        return str_starts_with($uri, '/') && ! str_starts_with($uri, '//');
+        // A request for a path with a backslash cannot even be built, so the renderer could not look it up.
+        return str_starts_with($uri, '/') && ! str_starts_with($uri, '//')
+            && preg_match('/^[^?#]*\\\\/', $uri) !== 1;
     }
 
     /** An http(s) URL, which the renderer links to without a route-existence check. */

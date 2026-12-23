@@ -195,7 +195,11 @@ class NavigationService
 
     private function routeFor(string $href): ?RoutingRoute
     {
-        $path = parse_url($href, PHP_URL_PATH) ?: '/';
+        $path = parse_url($href, PHP_URL_PATH);
+        // A path such as `/page:80` does not parse; it leads nowhere.
+        if (! is_string($path)) {
+            return null;
+        }
 
         if (! array_key_exists($path, $this->pathRoutes)) {
             $this->pathRoutes[$path] = $this->matchRealRoute($path);
