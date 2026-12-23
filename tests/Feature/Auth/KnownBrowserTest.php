@@ -59,11 +59,7 @@ class KnownBrowserTest extends TestCase
 
     private const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
-    private const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
-
     private Member $member;
-
-    private string $agent = self::WINDOWS;
 
     protected function setUp(): void
     {
@@ -94,7 +90,7 @@ class KnownBrowserTest extends TestCase
             $cookies[$name] = is_array($value) ? $value : $encrypt($name, $value);
         }
 
-        $response = $this->call($method, $uri, $data, $cookies, [], ['HTTP_USER_AGENT' => $this->agent]);
+        $response = $this->call($method, $uri, $data, $cookies, [], ['HTTP_USER_AGENT' => self::WINDOWS]);
 
         foreach ($response->headers->getCookies() as $cookie) {
             if ($cookie->getName() === self::COOKIE || str_ends_with($cookie->getName(), 'session')) {
@@ -175,6 +171,7 @@ class KnownBrowserTest extends TestCase
         $this->assertStringContainsString('Chrome (Windows)', $body);
         $this->assertStringContainsString(route('member.config.password.edit'), $body);
         $this->assertStringContainsString(route('password.request'), $body);
+        $this->assertStringContainsString('過去のログインの記録が見つからなかったため', $body);
         $this->assertStringContainsString('不明な端末', (new SecondStepFailedNotification(0, null, 'ja'))->toMail($this->member)->viewData['body']);
     }
 
@@ -378,141 +375,6 @@ class KnownBrowserTest extends TestCase
         $this->signOut($jar);
         $this->signIn($jar, $member, 'a-brand-new-Passw0rd');
         $this->assertTold(0, $member);
-    }
-
-    private function seen(int $daysAgo): void
-    {
-        $this->member->forceFill(['last_login_at' => now()->subDays($daysAgo)])->save();
-    }
-
-    public function test_the_first_browser_of_a_member_seen_lately_is_told_on_the_site_and_in_the_next_mail(): void
-    {
-        $this->captureSecurityLog();
-        $this->seen(89);
-        $first = $second = $third = [];
-        $this->agent = self::SAFARI;
-        $this->signIn($first);
-
-        $this->assertTold(0);
-        $this->assertOneSecurityEvent('login.new_browser');
-        $row = $this->member->notifications()->sole();
-        $this->assertSame(['kind' => 'first_browser_recorded', 'device' => 'Safari (iPhone)'], $row->data);
-        $at = now()->getTimestamp();
-
-        $this->signOut($first);
-        $this->signIn($first);
-        $this->assertTold(0);
-
-        $this->agent = self::WINDOWS;
-        $this->travel(3)->days();
-        $this->signIn($second);
-        $this->assertTold(1);
-        Notification::assertSentTo($this->member, NewBrowserLoginNotification::class, fn ($mail): bool => abs($mail->first['at'] - $at) < 5 && $mail->first['device'] === 'Safari (iPhone)' && $mail->device === 'Chrome (Windows)');
-
-        $this->signIn($third);
-        $this->assertTold(2);
-        $this->assertCount(1, Notification::sent($this->member, NewBrowserLoginNotification::class, fn ($mail): bool => $mail->first !== null));
-        $this->assertSame(1, $this->member->notifications()->count());
-    }
-
-    /** Whoever lets themselves into an account nobody uses would otherwise go untold until its owner came back. */
-    public function test_a_member_not_seen_lately_is_mailed_of_the_first_browser_too(): void
-    {
-        $this->seen(90);
-        $jar = [];
-        $this->signIn($jar);
-
-        $this->assertTold(1);
-        $this->assertSame(0, $this->member->notifications()->count());
-    }
-
-    /** No row left is not the same as none ever recorded. */
-    public function test_a_first_browser_since_forgotten_leaves_no_second_first_one(): void
-    {
-        $this->seen(1);
-        $jar = [];
-        $this->signIn($jar);
-        DB::transaction(fn () => SessionRevocation::revokeMember(Member::whereKey($this->member->getKey())->lockForUpdate()->sole()));
-        $this->assertSame(0, KnownBrowser::count());
-
-        $this->signIn($jar);
-
-        $this->assertTold(1);
-        Notification::assertSentTo($this->member, NewBrowserLoginNotification::class, fn ($mail): bool => $mail->first === null);
-    }
-
-    public function test_a_browser_adopted_from_an_older_session_is_the_first_one(): void
-    {
-        $jar = $another = [];
-        $this->signIn($jar);
-        $this->forgetTheRecord();
-        $this->member->forceFill(['browser_recorded_at' => null])->save();
-        $this->assertSignedIn($jar);
-        $this->assertSignedIn($jar);
-        $this->assertSame(1, KnownBrowser::count());
-
-        $this->signIn($another);
-
-        $this->assertTold(2);
-    }
-
-    public function test_a_first_browser_whose_notice_cannot_be_stored_is_mailed(): void
-    {
-        Exceptions::fake();
-        $this->seen(1);
-        Schema::drop('notifications');
-        $jar = [];
-        $this->signIn($jar);
-
-        $this->assertTold(1);
-        $this->assertSame(0, KnownBrowser::count());
-    }
-
-    public function test_the_first_sign_in_stays_owed_until_a_mail_is_handed_over(): void
-    {
-        Exceptions::fake();
-        $this->seen(1);
-        $first = $second = [];
-        $this->signIn($first);
-        $real = $this->app->make(Dispatcher::class);
-        $this->app->instance(Dispatcher::class, $this->brokenDispatcher());
-        $this->signIn($second);
-        $this->app->instance(Dispatcher::class, $real);
-        $this->signOut($second);
-
-        $this->signIn($second);
-
-        Notification::assertSentTo($this->member, NewBrowserLoginNotification::class, fn ($mail): bool => $mail->first !== null);
-    }
-
-    public function test_the_mail_names_the_first_sign_in_only_when_it_is_owed(): void
-    {
-        foreach (['ja', 'en'] as $locale) {
-            $this->app->setLocale($locale);
-            $body = fn (?array $first): string => (new NewBrowserLoginNotification(1767225600, 'Chrome (Windows)', $locale, first: $first))->toMail($this->member)->viewData['body'];
-            $this->assertStringContainsString('Safari (iPhone)', $body(['id' => 1, 'at' => 1766620800, 'device' => 'Safari (iPhone)']));
-            $this->assertStringNotContainsString('Safari (iPhone)', $body(null));
-        }
-    }
-
-    public function test_the_notice_opens_the_device_list_which_marks_it_read(): void
-    {
-        $this->seen(1);
-        $jar = [];
-        $this->signIn($jar);
-        $row = $this->member->notifications()->sole();
-        $sentence = 'Your account was logged in to from Chrome (Windows). If that was not you, change your password.';
-
-        foreach (['modern_default' => '/member/config/devices', 'classic_only' => '/member/config?category=devices'] as $mode => $list) {
-            config(['openpne.surface_mode' => $mode]);
-            $row->markAsUnread();
-            $this->freshRequestState();
-            $this->actingAs($this->member)->get('/notifications')->assertOk()->assertSee($sentence);
-            $this->assertNull($row->refresh()->read_at);
-            $this->get($list)->assertOk();
-            $this->assertNotNull($row->refresh()->read_at);
-            $this->post("/notifications/{$row->getKey()}/open")->assertRedirect($list);
-        }
     }
 
     /** @param array<string, mixed> $jar */
@@ -824,23 +686,18 @@ class KnownBrowserTest extends TestCase
     public function test_a_mail_that_fails_after_the_response_is_owed_at_the_next_sign_in(): void
     {
         Exceptions::fake();
-        $this->seen(1);
-        $first = $jar = [];
-        $this->agent = self::SAFARI;
-        $this->signIn($first);
-        $this->agent = self::WINDOWS;
-
+        $jar = [];
         $this->realMail('smtp', 'deferred');
-        $this->signIn($jar);
-        $this->signOut($jar);
-        $this->assertSame(1, KnownBrowser::count());
-        $this->assertNotNull(KnownBrowser::sole()->unmailed_at);
+        // More often than the daily limit, which counts only what may have arrived.
+        for ($i = 0; $i < 11; $i++) {
+            $this->signIn($jar);
+            $this->signOut($jar);
+            $this->assertSame(0, KnownBrowser::count());
+        }
 
         $this->realMail('array', 'deferred');
         $this->signIn($jar);
         $this->assertCount(1, $this->mails());
-        $this->assertStringContainsString('Safari (iPhone)', (string) $this->mails()[0]->getTextBody());
-        $this->assertNull(KnownBrowser::whereNotNull('unmailed_at')->first());
         $this->signOut($jar);
         $this->signIn($jar);
         $this->assertCount(1, $this->mails());
@@ -885,7 +742,7 @@ class KnownBrowserTest extends TestCase
     /** What an update finds in the queue. */
     public function test_a_notice_queued_before_its_later_fields_existed_is_still_sent(): void
     {
-        foreach ([[new NewBrowserLoginNotification(0, null, 'en'), ['browser', 'first']], [new SecondStepFailedNotification(0, null, 'en'), ['member']], [new PasswordChangedNotification('en'), ['at', 'device']]] as [$mail, $added]) {
+        foreach ([[new NewBrowserLoginNotification(0, null, 'en'), ['browser']], [new SecondStepFailedNotification(0, null, 'en'), ['member']], [new PasswordChangedNotification('en'), ['at', 'device']]] as [$mail, $added]) {
             $old = (new ReflectionClass($mail))->newInstanceWithoutConstructor();
             foreach ((new ReflectionClass($mail))->getProperties() as $property) {
                 if ($property->isInitialized($mail) && ! in_array($property->getName(), $added, true)) {

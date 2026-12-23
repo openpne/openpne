@@ -1,25 +1,15 @@
 Hello! This is information from {{ op_config.sns_name }}.
 
-Your account was signed in to from a browser it had not been signed in to from before.
+Your account was signed in to. We found no record of an earlier sign-in from that browser, so we are letting you know.
 
 Time: {{ login.at }}
 Device: {{ login.device }}
-{% if first %}
 
-Please check one more sign-in:
-Before this one, the sign-in below was recorded. It was the first on record, so no mail was sent about it.
-
-Time: {{ first.at }}
-Device: {{ first.device }}
-
-If you do not recognize it, someone else is in your account. Follow the steps under "If this was not you".
-{% endif %}
-
-If {% if first %}both were{% else %}this was{% endif %} you:
-There is nothing you need to do. This mail is also sent when you use a new device or browser, after you clear the browser's cookies, and when you sign in again after changing your password.
+If this was you:
+There is nothing you need to do. This mail is sent when you use a new device or browser. It can also come for the browser you always use: at your first sign-in since this site began sending these notices, after you clear its cookies, or after a password change.
 
 If this was not you:
-Someone else is in your account. Change your password now. That logs out all your other devices.
+Someone else may have signed in. Change your password now. That logs out all your other devices.
 {{ password_url }}
 
 If you cannot sign in, reset your password:

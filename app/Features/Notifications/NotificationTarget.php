@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Notifications;
 
-use App\Auth\KnownBrowsers;
 use App\Features\AiAccount\OwnerDisclosure;
 use App\Notifications\Diary\DiaryCommentedNotification;
 use App\Notifications\Diary\DiaryPostedNotification;
@@ -65,7 +64,6 @@ final class NotificationTarget
             'timeline_mentioned', 'timeline_posted', 'timeline_replied' => self::at(NotificationTargetType::TimelinePost, $data['post_id'] ?? null),
             ReactionReceivedNotification::KIND => self::reacted($data),
             OwnerDisclosure::NOTIFICATION => self::aiAccounts(),
-            KnownBrowsers::NOTIFICATION => self::devices(),
             default => null,
         };
     }
@@ -130,12 +128,6 @@ final class NotificationTarget
         return new self(NotificationTargetType::AiAccounts, 0);
     }
 
-    /** The reader's own list of logged-in devices. */
-    public static function devices(): self
-    {
-        return new self(NotificationTargetType::Devices, 0);
-    }
-
     /** Identity for equality matching — the pair is the whole value. */
     public function key(): string
     {
@@ -163,7 +155,6 @@ final class NotificationTarget
             NotificationTargetType::TalkRoom => [GroupTalkMessagePostedNotification::class],
             NotificationTargetType::TimelinePost => [TimelineMentionedNotification::class, TimelinePostedNotification::class, TimelineReactedNotification::class, TimelineRepliedNotification::class],
             NotificationTargetType::AiAccounts => [OwnerDisclosure::NOTIFICATION],
-            NotificationTargetType::Devices => [KnownBrowsers::NOTIFICATION],
         };
     }
 

@@ -44,7 +44,7 @@ use Laravel\Sanctum\HasApiTokens;
 use NotificationChannels\WebPush\HasPushSubscriptions;
 
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'password_scheme', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'last_login_at', 'browser_recorded_at', 'tokens'])]
+#[Hidden(['password', 'password_scheme', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'last_login_at', 'tokens'])]
 class Member extends Authenticatable implements FilamentUser, PasskeyUser
 {
     /** @use HasFactory<MemberFactory> */
@@ -157,7 +157,6 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
             'profile_visibility' => Visibility::class,
             'two_factor_confirmed_at' => 'datetime',
             'last_login_at' => 'datetime',
-            'browser_recorded_at' => 'datetime',
             'avatar_color' => AvatarColor::class,
             'admin_granted_at' => 'datetime',
             'admin_generation' => 'integer',

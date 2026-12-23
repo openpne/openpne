@@ -3,7 +3,6 @@
 namespace App\Features\Member;
 
 use App\Support\SurfaceResolver;
-use Illuminate\Http\Request;
 
 /**
  * Keys mirror the OpenPNE 3 `member_config.yml` category keys, which the URLs carry. `Ai`, `Passkey`,
@@ -32,14 +31,6 @@ enum MemberConfigCategory: string
         return SurfaceResolver::modernAvailable()
             ? route('member.config.password.edit')
             : route('member.config', ['category' => self::Password->value]);
-    }
-
-    /** The device list on the surface the request is answered on. */
-    public static function devicesUrl(Request $request): string
-    {
-        return SurfaceResolver::resolve($request, 'member') === SurfaceResolver::CLASSIC
-            ? route('member.config', ['category' => self::Devices->value])
-            : route('member.config.devices.edit');
     }
 
     public function caption(): string

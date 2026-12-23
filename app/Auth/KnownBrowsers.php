@@ -9,16 +9,12 @@ use App\Auth\Reauth\ReauthLogin;
 use App\Models\KnownBrowser;
 use App\Models\Member;
 use App\Support\CookiePrefix;
-use App\Support\UserAgentLabel;
-use Closure;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * Which browsers a member has signed in from, told by a cookie that outlives the sign-in. It decides
@@ -28,12 +24,6 @@ final class KnownBrowsers
 {
     /** Chrome keeps no cookie longer. */
     public const LIFETIME_DAYS = 400;
-
-    /** A member last seen longer ago than this is mailed of the first browser too. */
-    public const SEEN_WITHIN_DAYS = 90;
-
-    /** Both the `type` and the `data.kind` of the notification row about a first browser. */
-    public const NOTIFICATION = 'first_browser_recorded';
 
     private const COOKIE = 'openpne-browser';
 
@@ -45,9 +35,6 @@ final class KnownBrowsers
 
     /** The value for a browser that sent none, between beginLogin() and recordLogin(). */
     private const SESSION_OFFER = 'known_browser.offer';
-
-    /** Whether the member was seen lately before this sign-in, between beginLogin() and recordLogin(). */
-    private const SESSION_SEEN = 'known_browser.seen';
 
     /** The member who has just reset their password here, and the generation the reset left. */
     private const SESSION_RESET = 'known_browser.reset';
@@ -71,20 +58,15 @@ final class KnownBrowsers
         return $token !== null && self::row($member, $token)->exists();
     }
 
-    /**
-     * Before the sign-in replaces the session's CSRF token, which is all that a form sent twice has in common,
-     * and before the Login event, on which last_login_at is overwritten.
-     */
-    public static function beginLogin(Session $session, Authenticatable $user): void
+    /** Before the sign-in replaces the session's CSRF token, which is all that a form sent twice has in common. */
+    public static function beginLogin(Session $session): void
     {
         $session->put(self::SESSION_OFFER, self::derived($session));
-        $session->put(self::SESSION_SEEN, $user instanceof Member
-            && $user->last_login_at?->gt(now()->subDays(self::SEEN_WITHIN_DAYS)) === true);
     }
 
     /**
-     * Once the member has been mailed that their password was reset: the sign-in that follows here is theirs as
-     * much as the reset was. The browser is not known until then, so a failed second step is still told.
+     * Once the member has been mailed that their password was reset: the sign-in that follows here needs no
+     * mail of its own. The browser is not known until then, so a failed second step is still told.
      */
     public static function expectAfterReset(Session $session, Member $member): void
     {
@@ -92,45 +74,24 @@ final class KnownBrowsers
     }
 
     /**
-     * Records the sign-in the session has just begun. Null when the member had signed in from the browser before.
+     * Records the sign-in the session has just begun: the browser's row, or null when the member had signed in
+     * from it before or has just reset their password in it.
      */
-    public static function recordLogin(Request $request, Session $session, Member $member): ?NewBrowser
+    public static function recordLogin(Request $request, Session $session, Member $member): ?KnownBrowser
     {
         // Taken out here: the value itself is not to be stored.
         $offer = $session->pull(self::SESSION_OFFER);
-        $seen = $session->pull(self::SESSION_SEEN) === true;
-        $reset = $session->pull(self::SESSION_RESET);
+        $afterReset = $session->pull(self::SESSION_RESET) === [(int) $member->getKey(), (int) $session->get(self::guard()->generationKey(), 0)];
         // Before anything that can fail, or keep() would later pass the browser off as one from before this record.
         $session->put(self::SESSION_DAY, now()->toDateString());
 
         $token = self::token($request) ?? (is_string($offer) ? $offer : bin2hex(random_bytes(32)));
         $session->put(self::SESSION_BROWSER, self::hash($token));
-        $new = self::touch($member, $token) ? null : self::add($session, $member, $token, function (Member $locked, KnownBrowser $row) use ($request, $member, $seen, $reset): bool {
-            // The sign-in that completes a registration is the member's own.
-            if ($member->wasRecentlyCreated || $reset === [(int) $locked->getKey(), (int) $locked->session_generation]) {
-                return false;
-            }
-            if ($locked->browser_recorded_at !== null || ! $seen) {
-                return true;
-            }
-            $row->fill(['unmailed_at' => $row->last_used_at, 'unmailed_device' => UserAgentLabel::for($request->userAgent())]);
-            $locked->notifications()->create([
-                'id' => (string) Str::uuid(),
-                'type' => self::NOTIFICATION,
-                'data' => ['kind' => self::NOTIFICATION, 'device' => $row->unmailed_device],
-            ]);
-
-            return false;
-        });
+        $new = self::touch($member, $token) ? null : self::add($session, $member, $token);
         self::queue($token);
 
-        return $new;
-    }
-
-    /** The member's first browser, while no mail has told them of it. */
-    public static function unmailed(Member $member): ?KnownBrowser
-    {
-        return KnownBrowser::where('member_id', $member->getKey())->whereNotNull('unmailed_at')->first();
+        // Unsaved when a revocation has ended this sign-in, and the reset vouches for nothing past one.
+        return $afterReset && $new?->exists ? null : $new;
     }
 
     /**
@@ -196,12 +157,10 @@ final class KnownBrowsers
     /**
      * Under the member's lock, where a revocation deletes, so a login it ended leaves no browser known: that
      * one's row is returned unsaved. Null when a simultaneous request added the row first.
-     *
-     * @param  (Closure(Member, KnownBrowser): bool)|null  $mail  decides whether to mail, and may fill the row
      */
-    private static function add(Session $session, Member $member, string $token, ?Closure $mail = null): ?NewBrowser
+    private static function add(Session $session, Member $member, string $token): ?KnownBrowser
     {
-        return DB::transaction(function () use ($session, $member, $token, $mail): ?NewBrowser {
+        return DB::transaction(function () use ($session, $member, $token): ?KnownBrowser {
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
             if ($locked === null) {
                 return null;
@@ -214,26 +173,21 @@ final class KnownBrowsers
                 'last_used_at' => $now,
             ]);
             if (self::revoked($session, $locked)) {
-                return new NewBrowser($new, mail: true);
+                return $new;
             }
 
             // Read first, since an UPDATE or a DELETE matching no row holds the index gap, where two members' first sign-ins deadlock on MySQL.
             $held = KnownBrowser::where('member_id', $locked->getKey())->where('token_hash', $new->token_hash)->first();
-            if ($held !== null && $held->last_used_at > self::expiredAt()) {
-                $held->update(['last_used_at' => $now]);
+            if ($held === null) {
+                $new->save();
 
-                return null;
+                return $new;
             }
 
-            $row = $held?->fill(['last_used_at' => $now, 'unmailed_at' => null, 'unmailed_device' => null]) ?? $new;
-            $told = new NewBrowser($row, $mail === null || $mail($locked, $row));
-            $row->save();
-            // Never cleared, as a member with no row left has not lost their first browser but had it forgotten.
-            if ($locked->browser_recorded_at === null) {
-                Member::whereKey($locked->getKey())->toBase()->update(['browser_recorded_at' => now()]);
-            }
+            $expired = $held->last_used_at <= self::expiredAt();
+            $held->update(['last_used_at' => $now]);
 
-            return $told;
+            return $expired ? $held : null;
         });
     }
 

@@ -128,10 +128,6 @@ class MemberConfigController extends Controller
                     $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::aiAccounts());
                 }
 
-                if ($category === MemberConfigCategory::Devices) {
-                    $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::devices());
-                }
-
                 return view('member.config', [
                     'category' => $category,
                     'ageAvailable' => $ageAvailable,

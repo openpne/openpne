@@ -173,10 +173,9 @@ is the **per-group** `groups.is_join_notification_enabled`, applied by the recip
 admins the same way, but only the `group-join-request` template toggle stops its mail: the per-group
 switch is for joins, and an admin who chose approval has to hear about requests to answer them.
 
-Two rows have no notification class: `ai_owner_shown`, which a migration writes to every member who owns
-an AI account ([member-profile.md](member-profile.md#the-owner-of-an-ai-account)), and `first_browser_recorded`, written
-with the first browser a member is known by ([security.md](security.md#sign-in-notices)). They are no catalog
-kinds and belong to no feature unit, so nothing turns them off, and they are never mailed or pushed.
+One row has no notification class: `ai_owner_shown`, which a migration writes to every member who owns
+an AI account ([member-profile.md](member-profile.md#the-owner-of-an-ai-account)). It is no catalog
+kind and belongs to no feature unit, so nothing turns it off, and it is never mailed or pushed.
 
 A notification belonging to a feature unit an administrator switched off is dropped by its
 `shouldSend()`, not here — `via()` runs too early for a queued notification to see the change. That

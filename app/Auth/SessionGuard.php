@@ -120,7 +120,7 @@ class SessionGuard extends BaseSessionGuard
         $this->session->put($this->loginKeyName(), bin2hex(random_bytes(16)));
         $this->session->forget([ReauthGrants::SLOT, $this->withdrawalStartedKey()]);
         if ($this->name === 'member') {
-            KnownBrowsers::beginLogin($this->session, $user);
+            KnownBrowsers::beginLogin($this->session);
         }
 
         parent::login($user, $remember && $this->recallerEnabled);
