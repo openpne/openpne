@@ -1,6 +1,7 @@
 import { Paperclip, SendHorizontal } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react';
 import { BLEED_EDGES } from '@/components/card';
+import { AttachmentPreview } from '@/components/compose/attachment-preview';
 import { useComposerEngaged } from '@/components/compose/compose-sheet-action';
 import { useImageUpload } from '@/components/images-field';
 import { shrink } from '@/lib/image-shrink';
@@ -173,16 +174,7 @@ export function ConversationComposer({ counterpartName, onSend }: { counterpartN
                         <ul className="flex gap-2">
                             {images.map((image, index) => (
                                 <li key={`${image.name}-${index}`} className="relative w-16">
-                                    {/* Alt-less: the remove button beside it is what names the attachment. */}
-                                    {previews[index] !== undefined && previews[index] !== '' && (
-                                        <img src={previews[index]} alt="" className="size-16 rounded-lg border border-border object-cover" />
-                                    )}
-                                    {previews[index] === '' && (
-                                        <span className="flex size-16 flex-col items-center justify-center gap-1 rounded-lg border border-border bg-muted px-1 text-3xs text-muted-foreground">
-                                            <Paperclip className="size-4 shrink-0" aria-hidden />
-                                            <span className="w-full truncate text-center" title={image.name}>{image.name}</span>
-                                        </span>
-                                    )}
+                                    <AttachmentPreview src={previews[index]} name={image.name} />
                                     <Tip label={t('Remove attachment :number', { number: index + 1 })}>
                                         <button
                                             type="button"

@@ -325,6 +325,7 @@
     "An admin transfer to this member is already pending.": "このメンバーへの管理者交代は既に依頼中です。",
     "An administrator cannot be withdrawn": "管理者は退会させられません",
     "An administrator cannot have login rejected": "管理者のログインは拒否できません",
+    "An AI account cannot answer a %friend% request.": "AIアカウントは%friend%申請に答えられません。",
     "An AI account cannot be an administrator": "AIアカウントは管理者にできません",
     "An event can have at most :max attachments.": "イベントの添付ファイルは最大:max件です。",
     "An hour ago": "1時間前",

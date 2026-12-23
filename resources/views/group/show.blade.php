@@ -99,7 +99,7 @@
             @if ($adminMember)
                 <tr>
                     <th>{{ __('Administrator') }}</th>
-                    <td><a href="{{ route('member.profile.show', $adminMember) }}">{{ $adminMember->name }}</a></td>
+                    <td><a href="{{ route('member.profile.show', $adminMember) }}">{{ $adminMember->name }}</a><x-classic.ai-mark :is-ai="$adminMember->isAiAccount()" /></td>
                 </tr>
             @endif
             @if ($subAdminMembers->isNotEmpty())
@@ -108,7 +108,7 @@
                     <td>
                         <ul>
                             @foreach ($subAdminMembers as $subAdmin)
-                                <li><a href="{{ route('member.profile.show', $subAdmin) }}">{{ $subAdmin->name }}</a></li>
+                                <li><a href="{{ route('member.profile.show', $subAdmin) }}">{{ $subAdmin->name }}</a><x-classic.ai-mark :is-ai="$subAdmin->isAiAccount()" /></li>
                             @endforeach
                         </ul>
                     </td>
