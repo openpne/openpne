@@ -11,7 +11,7 @@
     </div>
     <div class="timeline-post-comment-content">
         <div class="timeline-post-comment-name-and-body">
-            <a class="screen-name" href="{{ route('member.profile.show', $reply->member) }}">{{ $reply->member->name }}</a>
+            <a class="screen-name" href="{{ route('member.profile.show', $reply->member) }}">{{ $reply->member->name }}</a><x-classic.ai-mark :is-ai="$reply->member->isAiAccount()" />
             <span class="timeline-post-comment-body"><x-timeline-body :post="$reply" /></span>
             <x-link-card :record="$reply" />
         </div>
