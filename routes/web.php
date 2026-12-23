@@ -67,6 +67,7 @@ use App\Http\Controllers\BannerImageController;
 use App\Http\Controllers\CustomizingCssController;
 use App\Http\Controllers\FileController;
 use App\Http\Controllers\ImageController;
+use App\Http\Controllers\LegacyActivityController;
 use App\Http\Controllers\LegacyUploadFileController;
 use App\Http\Controllers\LinkCardImageController;
 use App\Http\Controllers\PolicyController;
@@ -512,6 +513,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         // requests were answered from the notification center and home cautions.
         Route::get('/requests', 'requests')->name('friend.requests');
         Route::get('/link', 'showLink')->name('friend.link.show');
+        // The spelling OpenPNE 3's own pages linked: symfony 1 put the query in the path.
+        Route::get('/link/id/{id}', fn (string $id) => redirect()->route('friend.link.show', ['id' => $id]))
+            ->whereNumber('id')->name('friend.link.compat');
         Route::post('/link', 'submitLink')->middleware('throttle:friend-request')->name('friend.link');
         Route::post('/accept', 'submitAccept')->middleware('throttle:friend-request')->name('friend.accept');
         Route::post('/reject', 'submitReject')->name('friend.reject');
@@ -623,9 +627,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     });
 
     // OpenPNE 3 linked the single-post permalink at /timeline/show/id/:id (reached via the global
-    // /:module/:action fallback); preserve that URL by redirecting to the canonical timeline.show.
-    Route::get('/timeline/show/id/{timelinePost}', fn (int $timelinePost) => redirect()->route('timeline.show', ['timelinePost' => $timelinePost]))
-        ->whereNumber('timelinePost')->middleware(EnsureFeatureEnabled::class.':timeline')->name('timeline.show.compat');
+    // /:module/:action fallback); preserve that URL by redirecting to where the activity is now.
+    Route::get('/timeline/show/id/{activity}', LegacyActivityController::class)
+        ->whereNumber('activity')->name('timeline.show.compat');
 
     // OpenPNE 3 activity lists; symfony 1 put a pager's or member's parameters in the path as /key/value pairs.
     Route::middleware(EnsureFeatureEnabled::class.':timeline')->group(function () {
@@ -1085,6 +1089,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             ->whereNumber('id')->name('message.chain_compat');
         Route::get('/smtChain', fn (Request $request) => redirect()->route('message.compose', ['id' => (int) $request->query('id')]))
             ->name('message.smt_chain_compat');
+        // The spelling OpenPNE 3's own pages linked: symfony 1 put the query in the path.
+        Route::get('/sendToFriend/id/{id}', fn (string $id) => redirect()->route('message.compose', ['id' => $id]))
+            ->whereNumber('id')->name('message.compose_compat');
     });
 
     // OpenPNE 3 message.

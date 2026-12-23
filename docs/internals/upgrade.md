@@ -116,6 +116,11 @@ Work an `INSERT ... SELECT` cannot express runs after the walk, in the order `Up
 calls the passes. `ActivityTemplateTransform` runs before `EmojiTransform`, because
 the parameters carry carrier codes `Announcement` converts.
 
+[`IdSequenceCarryover`](../../app/Upgrade/Runner/IdSequenceCarryover.php) starts the tables whose ids
+are in OpenPNE 3 URLs at the source's `AUTO_INCREMENT`. Without it the first new diary takes the id of
+a diary deleted last in OpenPNE 3, and an old link, such as the timeline line that announced the
+deleted one, opens the new one.
+
 ## OpenPNE 3 upload files
 
 opUploadFilePlugin let a member upload any file and paste its `/f/show/{id}.{ext}` link into a body,

@@ -177,9 +177,11 @@ class OperatorContentRenderTest extends TestCase
         $html = $this->actingAs(Member::factory()->create())->get('/')->assertOk()->getContent();
 
         foreach (['freeArea', 'informationBox'] as $name) {
-            $this->assertStringContainsString("<div class=\"markdownBody\"><p><em>md-{$name}</em></p>", $html);
             $this->assertStringNotContainsString("raw-{$name}", $html);
         }
+        $this->assertStringContainsString('<div class="markdownBody"><p><em>md-freeArea</em></p>', $html);
+        // No div inside the body: OpenPNE 3's theme packages style the box's first inner div as its title.
+        $this->assertStringContainsString('<div class="body sortHandle markdownBody"><p><em>md-informationBox</em></p>', $html);
         $this->assertStringNotContainsString(self::SCRIPT, $html);
     }
 

@@ -58,7 +58,21 @@ DB_USERNAME=openpne
 DB_PASSWORD=your-password
 ```
 
-Set the `MAIL_*` lines in the same pass. With `MAIL_FROM_ADDRESS` set, OpenPNE 4 sends every mail
+Set two more lines in the same pass:
+
+```dotenv
+APP_URL=https://sns.example.com
+APP_TIMEZONE=Asia/Tokyo
+```
+
+- `APP_URL` is the address the site will have after the cutover, in the rehearsal too: the upgrade
+  stores links that start with it.
+- `APP_TIMEZONE` is the time zone OpenPNE 3 ran in. OpenPNE 3 stored its times in that zone and the
+  upgrade copies them as they are, so under another value (`.env.example` has `UTC`) new posts are
+  stamped hours away from the migrated ones, and a later change does not correct what is already
+  stored. The dry run shows the value as `Site timezone`.
+
+Set the `MAIL_*` lines too. With `MAIL_FROM_ADDRESS` set, OpenPNE 4 sends every mail
 from that address and puts the administrator's address in Reply-To; left at the placeholder, it sends
 from the administrator's address as OpenPNE 3 did.
 
@@ -282,6 +296,12 @@ $ php artisan openpne:admin:invite someone@example.com
 Each step is committed as it finishes, so an interrupted run picks up from the first step that did
 not complete; re-running is safe. A step that fails says so on one line (`FAIL <step>: …`) and
 the command exits 1; run it again with `-v` to see the whole exception.
+
+On a site with many members, most of the time goes to `password_wrap_members`, which hashes each
+member's password: allow 0.05 to 0.1 seconds a member, so 10,000 members take ten minutes or more. In
+a test with 10,000 members, 100,000 diaries, 300,000 diary comments, 200,000 messages and 20,000
+images, everything else took about two minutes. Note how long the rehearsal takes; the final run
+(stage 6) keeps the site closed for about as long.
 
 If `MemberProfileUpgrade` runs for minutes where the other steps take seconds, MySQL may be reading
 far more of the source's `member_profile` than it needs for each row. This has been seen when the
