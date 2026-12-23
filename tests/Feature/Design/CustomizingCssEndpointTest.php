@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Tests\Feature\Design;
 
 use App\Filament\Pages\DesignSettings;
+use App\Services\SnsSettingService;
+use App\Support\OperatorCss;
 use App\Support\SnsSettingKey;
 use Filament\Facades\Filament;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -95,10 +97,27 @@ class CustomizingCssEndpointTest extends TestCase
 
         // Changed behind the service's back, so a page that read the body again would link another URL.
         DB::table('sns_settings')->where('key', 'customizing_css')->update(['value' => 'a{color:blue}']);
-        Cache::forget('sns_settings:customizing_css');
 
         $this->app->forgetScopedInstances();
         $this->get('/login')->assertOk()->assertSee($first, false);
+    }
+
+    public function test_a_page_in_flight_during_a_save_does_not_bring_the_old_version_back(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::CustomCss, 'a{color:red}');
+        $old = OperatorCss::version('a{color:red}');
+
+        $saved = false;
+        DB::listen(function (QueryExecuted $query) use (&$saved): void {
+            if (! $saved && str_starts_with(strtr($query->sql, '`', '"'), 'select "value"') && $query->bindings === ['customizing_css']) {
+                $saved = true;
+                app(SnsSettingService::class)->put(SnsSettingKey::CustomCss, 'a{color:blue}');
+            }
+        });
+        $this->get('/login')->assertOk()->assertSee($old, false);
+
+        $this->assertTrue($saved);
+        $this->assertStringEndsWith('?v='.OperatorCss::version('a{color:blue}'), $this->linkedUrl());
     }
 
     /** The custom CSS URL the Classic login page links, checked to answer with the version it names. */
