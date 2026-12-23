@@ -11,6 +11,7 @@ import type { Chrome, ChromeLabel } from '@/lib/member-chrome';
 import { badgePhrase } from '@/lib/count-phrase';
 import { STANDARD_COLUMN } from '@/lib/member-column';
 import { useT } from '@/lib/i18n';
+import { searchHref, useCurrentSearchDraft } from '@/lib/search-draft';
 import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
 
@@ -28,6 +29,7 @@ export function MemberFrame({ chrome, children }: { chrome: Chrome; children: Re
     const t = useT();
     const { component, props, url } = usePage<PageProps>();
     const header = headerOf(chrome, { component: String(component), home: props.modernHome, guest: !props.auth.user });
+    const draft = useCurrentSearchDraft();
     const label = (l: ChromeLabel) => t(l.key, l.replacements);
     // Frame-level gate: hub actions target member-only routes, so a guest (a web-public profile is
     // reachable signed out) sees the frame without the action.
@@ -77,7 +79,7 @@ export function MemberFrame({ chrome, children }: { chrome: Chrome; children: Re
                         // Same shared counts the nav badges read; a guest has none.
                         const count = tab.badge ? (props.unread?.[tab.badge.count] ?? 0) : 0;
                         return {
-                            href: tab.href,
+                            href: tab.draftParam && draft !== null ? searchHref(tab.href, tab.draftParam, draft) : tab.href,
                             label: label(tab.label),
                             active: tab.active,
                             count,

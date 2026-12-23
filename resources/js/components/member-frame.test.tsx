@@ -1,9 +1,10 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { MemberFrame } from './member-frame';
 import { fakeT } from '@/lib/test-i18n';
 import { resolveChrome } from '@/lib/member-chrome';
+import { useSearchDraft } from '@/lib/search-draft';
 import type { AuthUser, FeatureKey } from '@/types';
 
 // useT reads the Inertia page for its term map, which a component test has no page to give it.
@@ -254,4 +255,24 @@ test('the main hooks follow the URL: a new page gets fresh nodes, the same page 
     rerender(page('/notifications?page=2'));
     expect(container.querySelector('[data-layout-hook="modern.main_start"]')).not.toBe(start);
     expect(container.querySelector('[data-layout-hook="modern.main_end"]')).not.toBe(end);
+});
+
+test('the search tabs carry what stands in the box, submitted or not', () => {
+    const Box = ({ text }: { text: string }) => {
+        useSearchDraft(text);
+        return null;
+    };
+    const href = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
+    arrive('search/index', { kind: 'diary', keyword: 'tea', searchKinds: ['diary', 'group'] });
+    expect(href('%Communities%')).toBe('/search/group?keyword=tea');
+
+    const box = render(<Box text="抹茶 &" />);
+    expect(href('%Communities%')).toBe(`/search/group?keyword=${encodeURIComponent('抹茶 &')}`);
+    expect(href('Members')).toBe(`/member/search?name=${encodeURIComponent('抹茶 &')}`);
+
+    box.rerender(<Box text="" />);
+    expect(href('%Communities%')).toBe('/search/group');
+
+    act(() => box.unmount());
+    expect(href('%Communities%')).toBe('/search/group?keyword=tea');
 });

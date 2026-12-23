@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { CountPill } from '@/components/count-pill';
 
 export type TabItem = {
@@ -14,15 +14,30 @@ export type TabItem = {
 
 /** Navigation rather than a primary action, so it never takes the action slot beside a heading or at the end of the place bar. */
 export function PageTabs({ ariaLabel, items }: { ariaLabel: string; items: TabItem[] }) {
+    const nav = useRef<HTMLElement>(null);
+    const active = items.find((item) => item.active)?.href;
+
+    // A row wider than the phone starts at its first tab, which would leave a later one unseen while it is the page.
+    useEffect(() => {
+        const row = nav.current;
+        const tab = row?.querySelector<HTMLElement>('[aria-current]');
+        if (row && tab) {
+            const [outer, inner] = [row.getBoundingClientRect(), tab.getBoundingClientRect()];
+            if (inner.left < outer.left || inner.right > outer.right) {
+                row.scrollLeft += inner.left - outer.left - (outer.width - inner.width) / 2;
+            }
+        }
+    }, [active]);
+
     return (
-        <nav className="flex gap-1 overflow-x-auto border-b border-border" aria-label={ariaLabel}>
+        <nav ref={nav} className="flex gap-1 overflow-x-auto border-b border-border" aria-label={ariaLabel}>
             {items.map((item) => (
                 <Link
                     key={item.href}
                     href={item.href}
                     aria-current={item.active ? 'page' : undefined}
                     className={
-                        'inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-4 py-2 text-sm whitespace-nowrap transition-colors ' +
+                        'inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 sm:px-4 text-sm whitespace-nowrap transition-colors ' +
                         (item.active
                             ? 'border-foreground text-foreground'
                             : 'border-transparent text-muted-foreground hover:text-foreground')

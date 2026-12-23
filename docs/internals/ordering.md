@@ -99,7 +99,8 @@ MySQL 8.4 at 50k topics: 64 ms → 2.5 ms). That is a trade: a feed page's row q
 over every visible row to a few index reads (its OFFSET count still scans the table), while a keyword
 search whose hits are sparse or absent walks the whole axis index looking for them and runs slower than
 the table scan it replaced (measured on MySQL 8.4 at 200k diaries: the feed 134 ms → 1.5 ms, a six-hit
-search 0.23 s → 0.35 s). The feed is every member's page; the sparse search is the price.
+search 0.23 s → 0.35 s). The feed is every member's page; the sparse search is the price, which
+Modern's [search screen](search.md) bounds by reading one window of the axis per request.
 
 The boards also carry a per-group posting-time axis, `(group_id, created_at, id)`, which no list pages
 along: a group's latest photos read it, and it keeps MySQL off the site-wide index for that LIMIT
