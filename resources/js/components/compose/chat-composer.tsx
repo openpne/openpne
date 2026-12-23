@@ -1,5 +1,6 @@
 import { Paperclip, SendHorizontal } from 'lucide-react';
 import { type ChangeEvent, type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { BLEED_EDGES } from '@/components/card';
 import { AttachmentPreview } from '@/components/compose/attachment-preview';
 import { useComposerEngaged } from '@/components/compose/compose-sheet-action';
@@ -27,20 +28,29 @@ function imageErrorIn(errors: Record<string, string>): string {
         .join(' ');
 }
 
+/** A task after an IME conversion ends in the form, once the field's own handlers have taken its text in. */
+function nextConversionEnd(form: HTMLFormElement): Promise<void> {
+    return new Promise((resolve) => {
+        form.addEventListener('compositionend', () => setTimeout(resolve), { once: true });
+    });
+}
+
 /**
  * The bar a conversation is written in, with its attachments; talk and direct messages differ in the
- * field they write with. The draft survives a refusal: nothing is cleared until the message is
- * written, so a retry still carries the body, the picked files and whatever the caller staged.
+ * field they write with. The text leaves the field as it is sent, so what is typed while it is on its
+ * way is the next message, and the answer, which can arrive in the middle of an IME conversion, leaves
+ * the field alone. A refusal puts the text back, on a line before what was typed since; the picked files and
+ * whatever the caller staged go only once the message is written.
  */
 export function ChatComposer({
     onSend,
-    onSent,
+    onPutBack,
     above,
     field,
 }: {
     onSend: (body: string, images: File[]) => Promise<void>;
-    /** The message is written: clear what the caller holds of the draft. */
-    onSent?: () => void;
+    /** The refused text is back in the field, and what was typed since stands `offset` further on. */
+    onPutBack?: (offset: number) => void;
     /** Between the refusal and the attachments. */
     above?: ReactNode;
     /** With no HTML maxlength: it counts UTF-16 units while the server's cap counts code points, so it would cut astral-heavy text off early. */
@@ -59,6 +69,7 @@ export function ChatComposer({
     const [capNote, setCapNote] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const fileInput = useRef<HTMLInputElement>(null);
+    const converting = useRef(false);
     useComposerHeight(form);
     // Mirrors the selection for the shrinks running over it, and written through select() rather than
     // on render, so an await resuming before the next render still reads what is held now.
@@ -125,7 +136,20 @@ export function ChatComposer({
     const dragging = useDropTarget(form, { onFiles: add, enabled: !sending && images.length < MAX_POST_IMAGES, paste: true });
 
     const nothingToSend = body.trim() === '' && images.length === 0;
-    useUnsavedGuard(!nothingToSend);
+    useUnsavedGuard(sending || !nothingToSend);
+
+    const putBack = (unsent: string) => {
+        const field = form.current?.querySelector('textarea');
+        const since = field?.value ?? '';
+        const text = unsent !== '' && since !== '' ? `${unsent}\n` : unsent;
+        const caret = [field?.selectionStart ?? 0, field?.selectionEnd ?? 0] as const;
+        // At once: a key pressed before a later render would write the field's old value over the text.
+        flushSync(() => {
+            setBody(text + since);
+            onPutBack?.(text.length);
+        });
+        field?.setSelectionRange(caret[0] + text.length, caret[1] + text.length);
+    };
 
     const submit = async (event: FormEvent) => {
         event.preventDefault();
@@ -137,15 +161,20 @@ export function ChatComposer({
         setError(null);
         setCapNote(null);
         setFieldErrors({});
+        setBody('');
         try {
             await onSend(body, images);
-            setBody('');
-            onSent?.();
             // Disowns any shrink still running for the sent files, the same way remove() does.
             select([]);
             setShrinking(false);
             focusAfterSend(form.current?.querySelector('textarea'));
         } catch (failure) {
+            // Rewriting the field during a conversion breaks it. Asked again after each, since one key
+            // can end a conversion and start the next.
+            while (converting.current && form.current !== null) {
+                await nextConversionEnd(form.current);
+            }
+            putBack(body);
             const errors = failure instanceof SendFailed ? failure.errors : {};
             const tooLarge = failure instanceof SendFailed && failure.status === 413;
             setFieldErrors(errors);
@@ -165,6 +194,12 @@ export function ChatComposer({
         <form
             ref={form}
             onSubmit={submit}
+            onCompositionStart={() => {
+                converting.current = true;
+            }}
+            onCompositionEnd={() => {
+                converting.current = false;
+            }}
             // Flush with the screen's foot, with the home-indicator strip taken as the last of its own
             // padding: stuck at that strip's height instead, the bar would have the conversation
             // scrolling through the band under it.
