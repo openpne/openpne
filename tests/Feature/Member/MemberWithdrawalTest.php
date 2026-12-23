@@ -357,4 +357,22 @@ class MemberWithdrawalTest extends TestCase
             ->assertSee('name="confirm"', false)
             ->assertDontSee($start, false);
     }
+
+    /** A group shared only with the member's own AI accounts goes too, which "you are the only member of" does not say. */
+    public function test_only_an_owner_of_ai_accounts_is_told_they_go_too(): void
+    {
+        $member = Member::factory()->create();
+        $owner = Member::factory()->create();
+        Member::factory()->aiAccount($owner)->create();
+        $told = 'Your AI accounts are deleted with you';
+
+        $this->actingAs($member)->get('/member/config/withdrawal')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('ownsAiAccounts', false));
+        $this->actingAs($owner)->get('/member/config/withdrawal')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('ownsAiAccounts', true));
+
+        config(['openpne.surface_mode' => 'classic_only']);
+        $this->actingAs($member)->get('/member/config?category=withdrawal')->assertOk()->assertDontSee($told);
+        $this->actingAs($owner)->get('/member/config?category=withdrawal')->assertOk()->assertSee($told);
+    }
 }

@@ -551,7 +551,7 @@ export default function MemberConfig() {
                 <GroupItem>
                     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                         <p className="text-sm text-muted-foreground">
-                            {t("Withdrawing permanently deletes your account and cannot be undone. Your %diaries% and your %activity% posts and replies are deleted too, and so is any %community% you are the only member of. What you wrote in other %communities%, your comments on other members' %diaries% and the messages you sent stay.")}
+                            {t('Withdrawing permanently deletes your account and cannot be undone.')}
                         </p>
                         <DangerLink href="/member/config/withdrawal">{t('Proceed to withdrawal')}</DangerLink>
                     </div>

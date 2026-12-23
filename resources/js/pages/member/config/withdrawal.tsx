@@ -9,12 +9,13 @@ import type { ReauthState } from '@/lib/reauth-methods';
 
 interface Props {
     reauth: ReauthState;
+    ownsAiAccounts: boolean;
     /** False for an administrator, the site's first member and a withdrawal already started, whom the identity check refuses. */
     withdrawable: boolean;
     withdrawalStarted: boolean;
 }
 
-export default function ConfigWithdrawal({ reauth, withdrawable, withdrawalStarted }: Props) {
+export default function ConfigWithdrawal({ reauth, ownsAiAccounts, withdrawable, withdrawalStarted }: Props) {
     const t = useT();
     const form = useForm({ confirm: false, reauth_grant: '' });
     const [grant, setGrant] = useState<ReauthGrant | null>(null);
@@ -90,7 +91,15 @@ export default function ConfigWithdrawal({ reauth, withdrawable, withdrawalStart
     return (
         <SettingsSubpage title={t('Account withdrawal')} danger>
             <div className="space-y-4">
-                <p className="text-sm text-muted-foreground">{t("Withdrawing permanently deletes your account and cannot be undone. Your %diaries% and your %activity% posts and replies are deleted too, and so is any %community% you are the only member of. What you wrote in other %communities%, your comments on other members' %diaries% and the messages you sent stay.")}</p>
+                <p className="text-sm text-muted-foreground">{t('Withdrawing permanently deletes your account and cannot be undone.')}</p>
+                <p className="text-sm text-muted-foreground">
+                    {t("Your %diaries% and your %activity% posts and replies are deleted too, and so is any %community% you are the only member of. What you wrote in other %communities%, your comments on other members' %diaries% and the messages you sent stay.")}
+                </p>
+                {ownsAiAccounts && (
+                    <p className="text-sm text-muted-foreground">
+                        {t('Your AI accounts are deleted with you, with their %diaries% and their %activity% posts and replies, and so is any %community% whose only members are you and them.')}
+                    </p>
+                )}
                 {action}
             </div>
             <ReauthDialog

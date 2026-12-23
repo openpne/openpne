@@ -23,7 +23,7 @@ class PublisherTranslationOverridesTest extends TestCase
             ['ja/actions.php', 'no', 'いいえ'],
             ['ja/actions.php', 'view', '閲覧'],
             ['ja/actions.php', 'yes', 'はい'],
-            ['ja/auth.php', 'failed', 'メールアドレスかパスワードが違います。'],
+            ['ja/auth.php', 'failed', 'ログインできませんでした。メールアドレスとパスワードを確かめてください。'],
             ['ja/auth.php', 'throttle', 'ログインの試行回数が多すぎます。:seconds秒後にお試しください。'],
             ['ja/http-statuses.php', '100', '継続'],
             ['ja/http-statuses.php', '200', '成功'],
