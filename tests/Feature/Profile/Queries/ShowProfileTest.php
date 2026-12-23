@@ -26,6 +26,20 @@ class ShowProfileTest extends TestCase
         $this->assertCount(4, $this->show($owner, $owner));
     }
 
+    public function test_fields_sharing_a_sort_order_follow_the_edit_form(): void
+    {
+        $owner = Member::factory()->create();
+        [$first, $second] = Profile::factory()->count(2)->create(['sort_order' => 130])->all();
+        foreach ([$second, $first] as $profile) {
+            MemberProfile::factory()->create(['member_id' => $owner->getKey(), 'profile_id' => $profile->getKey(), 'value' => 'x']);
+        }
+
+        $this->assertSame(
+            [$first->getKey(), $second->getKey()],
+            $this->show($owner, $owner)->map(fn (ProfileFieldValue $field) => $field->profile->getKey())->all(),
+        );
+    }
+
     public function test_friend_sees_open_members_and_friends_not_private(): void
     {
         [$owner, $friend] = Member::factory()->count(2)->create()->all();

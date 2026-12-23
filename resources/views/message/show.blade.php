@@ -63,7 +63,7 @@
                                 @continue($image->file === null)
                                 <li>
                                     <a href="{{ $image->file->url() }}" target="_blank" rel="noopener">
-                                        <img src="{{ $image->file->thumbnailUrl(120, 120, square: true) }}" alt="">
+                                        <img src="{{ $image->file->thumbnailUrl(120, 120) }}" alt="">
                                     </a>
                                 </li>
                             @endforeach

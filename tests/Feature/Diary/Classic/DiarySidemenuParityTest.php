@@ -89,7 +89,7 @@ class DiarySidemenuParityTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('class="calendar"', false);                                            // skin hook
-        $response->assertSee('2026-03');                                                             // focused month
+        $response->assertSee('March 2026');                                                            // focused month
         $dayArchive = route('diary.list_member.archive', ['member' => $owner, 'year' => 2026, 'month' => 3, 'day' => 14]);
         $response->assertSee('>14</a>', false);                                                      // the 14th is linked
         $response->assertSee($dayArchive, false);
@@ -116,6 +116,6 @@ class DiarySidemenuParityTest extends TestCase
         $this->actingAs($owner)->get('/diary/listMember')
             ->assertOk()
             ->assertSee('class="calendar"', false)
-            ->assertSee('2026-06');
+            ->assertSee('June 2026');
     }
 }

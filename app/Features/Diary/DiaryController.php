@@ -31,6 +31,7 @@ use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\Member;
 use App\Support\GuestLoginRedirect;
+use App\Support\LocalizedDate;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamProps;
@@ -109,7 +110,7 @@ class DiaryController extends Controller
             SurfaceResolver::CLASSIC => fn () => $this->classicScreen('diary.list', [
                 'owner' => $member,
                 'diaries' => $query($viewer, $member, period: $period),
-                'period' => $period->label,
+                'period' => $day !== null ? LocalizedDate::date($period->start) : LocalizedDate::month($period->start),
                 'archiveStart' => $period->start,
             ]),
             SurfaceResolver::MODERN => function () use ($request, $query, $member, $viewer, $period, $keyword) {

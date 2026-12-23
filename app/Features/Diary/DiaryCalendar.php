@@ -45,10 +45,9 @@ final class DiaryCalendar
         return self::yearMonth(CarbonImmutable::createFromDate($this->year, $this->month, 1)->addMonth());
     }
 
-    /** Locale-neutral heading, matching ArchivePeriod's `Y-m` archive label. */
-    public function label(): string
+    public function firstDay(): CarbonImmutable
     {
-        return sprintf('%04d-%02d', $this->year, $this->month);
+        return CarbonImmutable::createFromDate($this->year, $this->month, 1)->startOfDay();
     }
 
     /** @return array{year: int, month: int} */

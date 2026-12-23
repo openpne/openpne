@@ -13,7 +13,7 @@
     <x-slot:heading>
         <h3>
             <a href="{{ route('diary.list_member.archive', ['member' => $member, ...$calendar->previousMonth()]) }}">&lt;&lt;</a>
-            {{ $calendar->label() }}
+            {{ \App\Support\LocalizedDate::month($calendar->firstDay()) }}
             <a href="{{ route('diary.list_member.archive', ['member' => $member, ...$calendar->nextMonth()]) }}">&gt;&gt;</a>
         </h3>
     </x-slot:heading>

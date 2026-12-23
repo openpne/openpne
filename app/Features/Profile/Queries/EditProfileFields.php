@@ -23,6 +23,7 @@ class EditProfileFields
             ->with(['translations', 'options.translations'])
             ->where('is_disp_config', true)
             ->orderBy('sort_order')
+            ->orderBy('id')
             ->get()
             ->map(fn (Profile $profile): EditableField => new EditableField(
                 $profile,
