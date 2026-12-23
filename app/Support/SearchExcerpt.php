@@ -60,12 +60,13 @@ final class SearchExcerpt
     }
 
     /**
-     * As a reader counts them: an emoji with its skin tone is one, and is never cut in two.
+     * As a reader counts them: an emoji with its skin tone is one, and is never cut in two. Not PCRE's
+     * \X, which on an older library takes a whole run of such emoji for one.
      *
      * @return list<string>
      */
     private static function characters(string $text): array
     {
-        return preg_match_all('/\X/u', $text, $matches) > 0 ? $matches[0] : [];
+        return grapheme_str_split($text) ?: [];
     }
 }
