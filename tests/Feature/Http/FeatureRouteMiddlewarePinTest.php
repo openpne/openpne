@@ -56,11 +56,12 @@ class FeatureRouteMiddlewarePinTest extends TestCase
 
     /**
      * Feature-owned routes deliberately left ungated; a new exemption is a conscious entry here. A
-     * member still sees and lifts their blocks while the unit is off.
+     * member still sees and lifts their blocks while the unit is off. OpenPNE 3's activity address
+     * serves the timeline or the group talk, and LegacyActivityController asks each unit itself.
      *
      * @var list<string>
      */
-    private const UNGATED = ['block.list', 'block.remove.show', 'block.remove.submit'];
+    private const UNGATED = ['block.list', 'block.remove.show', 'block.remove.submit', 'timeline.show.compat'];
 
     public function test_every_route_carries_its_owners_gate_and_its_dependencies(): void
     {

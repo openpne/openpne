@@ -386,12 +386,14 @@ slower than the wait, or a stamp from a server whose clock lags, can still be st
 clock set back (the end of daylight saving in the site timezone, [runtime.md](runtime.md#site-timezone))
 stalls the feed instead, apart from the wait's own seconds right after the change, for the cut-off is
 compared with `created_at` as stored wall-clock text, read from PHP's clock rather than the database's.
-Without a position, the first unsettled comment is sought only above the newest visible comment
-stamped `LOOKBACK_SECONDS` before the cut-off, as there is no `created_at` index to find it across the
-table; that walk goes no deeper than the page's own unless the newest visible comments are all that
-young. A young comment committed below one that waited longer than that for its id can be passed over
-there too. A comment stamped in the future stops every walk below it until its time; a call without a
-position steps past it.
+Without a position, the first unsettled comment is sought only above the newest visible comment stamped
+`LOOKBACK_SECONDS` before the cut-off, as there is no `created_at` index to find it across the table.
+That comment is read in a statement of its own, since MariaDB does not start a range at a subquery's
+answer; the first unsettled id and the page share one, or a comment committed between them would be
+stepped past. The walk goes no deeper than the page's own unless the newest visible comments are all
+that young. A young comment committed below one that waited longer than that for its id can be passed
+over there too. A comment stamped in the future stops every walk below it until its time; a call without
+a position steps past it.
 
 **Only visible comments decide a page.** Visibility is applied in SQL before the limit, and an id past
 the newest is an empty answer rather than a refusal, so no answer differs by a comment the caller

@@ -23,6 +23,7 @@ use App\Features\Group\GroupCoverController;
 use App\Features\Group\GroupMemberManageController;
 use App\Features\GroupEvent\GroupEventCommentController;
 use App\Features\GroupEvent\GroupEventController;
+use App\Features\GroupEvent\GroupEventParticipationController;
 use App\Features\GroupEvent\GroupEventReactionController;
 use App\Features\GroupTalk\GroupTalkController;
 use App\Features\GroupTalk\GroupTalkReactionController;
@@ -48,6 +49,7 @@ use App\Features\Member\MemberSearchController;
 use App\Features\Member\ReauthController;
 use App\Features\Member\ReauthPasskeyController;
 use App\Features\Member\RowActionsHintController;
+use App\Features\Member\SecondFactorUndoController;
 use App\Features\Notifications\NotificationCenterController;
 use App\Features\Notifications\NotificationFeedController;
 use App\Features\Notifications\NotificationSettingsController;
@@ -67,6 +69,7 @@ use App\Http\Controllers\BannerImageController;
 use App\Http\Controllers\CustomizingCssController;
 use App\Http\Controllers\FileController;
 use App\Http\Controllers\ImageController;
+use App\Http\Controllers\LegacyActivityController;
 use App\Http\Controllers\LegacyUploadFileController;
 use App\Http\Controllers\LinkCardImageController;
 use App\Http\Controllers\PolicyController;
@@ -234,6 +237,12 @@ Route::get('/member/config/email/cancel/{token}', [EmailChangeLinkController::cl
     ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, NoStore::class, 'throttle:30,1'])->name('member.config.email.cancel');
 Route::post('/member/config/email/cancel/{token}', [EmailChangeLinkController::class, 'cancelEmail'])
     ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, NoStore::class, 'throttle:30,1'])->name('member.config.email.cancel.submit');
+
+// Same shape again, for the mail about a newly registered passkey or authenticator app.
+Route::get('/member/config/second-factor/undo/{token}', [SecondFactorUndoController::class, 'show'])
+    ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, NoStore::class, 'throttle:30,1'])->name('member.second-factor.undo');
+Route::post('/member/config/second-factor/undo/{token}', [SecondFactorUndoController::class, 'store'])
+    ->where('token', '[A-Za-z0-9]{40}')->middleware([NoReferrer::class, NoStore::class, 'throttle:30,1'])->name('member.second-factor.undo.submit');
 
 // OpenPNE 3 opAuthMailAddress: its id + token scheme cannot be honored by Fortify, so both entry
 // points restart at the request form.
@@ -522,6 +531,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         // requests were answered from the notification center and home cautions.
         Route::get('/requests', 'requests')->name('friend.requests');
         Route::get('/link', 'showLink')->name('friend.link.show');
+        // The spelling OpenPNE 3's own pages linked: symfony 1 put the query in the path.
+        Route::get('/link/id/{id}', fn (string $id) => redirect()->route('friend.link.show', ['id' => $id]))
+            ->whereNumber('id')->name('friend.link.compat');
         Route::post('/link', 'submitLink')->middleware('throttle:friend-request')->name('friend.link');
         Route::post('/accept', 'submitAccept')->middleware('throttle:friend-request')->name('friend.accept');
         Route::post('/reject', 'submitReject')->name('friend.reject');
@@ -638,9 +650,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     });
 
     // OpenPNE 3 linked the single-post permalink at /timeline/show/id/:id (reached via the global
-    // /:module/:action fallback); preserve that URL by redirecting to the canonical timeline.show.
-    Route::get('/timeline/show/id/{timelinePost}', fn (int $timelinePost) => redirect()->route('timeline.show', ['timelinePost' => $timelinePost]))
-        ->whereNumber('timelinePost')->middleware(EnsureFeatureEnabled::class.':timeline')->name('timeline.show.compat');
+    // /:module/:action fallback); preserve that URL by redirecting to where the activity is now.
+    Route::get('/timeline/show/id/{activity}', LegacyActivityController::class)
+        ->whereNumber('activity')->name('timeline.show.compat');
 
     // OpenPNE 3 activity lists; symfony 1 put a pager's or member's parameters in the path as /key/value pairs.
     Route::middleware(EnsureFeatureEnabled::class.':timeline')->group(function () {
@@ -1054,6 +1066,11 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/events/{event}', 'show')->whereNumber('event')->name('group.events.show');
     });
 
+    Route::middleware(EnsureFeatureEnabled::class.':groupEvent')->controller(GroupEventParticipationController::class)->group(function () {
+        Route::post('/events/{event}/participation', 'store')->whereNumber('event')->middleware('throttle:posting')->name('group.events.participation.store');
+        Route::post('/events/{event}/participation/delete', 'delete')->whereNumber('event')->middleware('throttle:posting')->name('group.events.participation.delete');
+    });
+
     // OpenPNE 3 communityEventComment; the post carries the merged RSVP form.
     Route::controller(GroupEventCommentController::class)->middleware(EnsureFeatureEnabled::class.':groupEvent')->group(function () {
         Route::post('/events/{event}/comments', 'store')->whereNumber('event')->middleware('throttle:posting')->name('group.events.comment.store');
@@ -1104,6 +1121,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             ->whereNumber('id')->name('message.chain_compat');
         Route::get('/smtChain', fn (Request $request) => redirect()->route('message.compose', ['id' => (int) $request->query('id')]))
             ->name('message.smt_chain_compat');
+        // The spelling OpenPNE 3's own pages linked: symfony 1 put the query in the path.
+        Route::get('/sendToFriend/id/{id}', fn (string $id) => redirect()->route('message.compose', ['id' => $id]))
+            ->whereNumber('id')->name('message.compose_compat');
     });
 
     // OpenPNE 3 message.

@@ -269,6 +269,9 @@ final class UpgradeRunner
             (new OperatorMarkdownTransform)->plan($report);
             (new TalkReadCursorBackfill)->plan($report);
             (new BoardBumpBackfill)->plan($report);
+            if ((new IdSequenceCarryover)->checkpointKeys($this->targetTables(), $this->sourceTables()) !== []) {
+                (new IdSequenceCarryover)->plan($report);
+            }
             foreach ($this->steps() as $step) {
                 if ($step instanceof UploadFileFeatureUpgrade) {
                     $step->plan($options->sourcePrefix, $options->sourceDatabase, $report);
@@ -357,6 +360,11 @@ final class UpgradeRunner
             // Only after the comments landed: the thread steps write created_at as the placeholder.
             if ($walked) {
                 $walked = (new BoardBumpBackfill)->run($this->targetTables(), $report);
+            }
+
+            // Only after the walk: InnoDB raises the counter past every id the steps insert.
+            if ($walked) {
+                $walked = (new IdSequenceCarryover)->run($this->targetTables(), $this->sourceTables(), $options->sourcePrefix, $options->sourceDatabase, $report);
             }
 
             // After the settings step: the skin is decided by two source tables at once, which no
@@ -657,7 +665,7 @@ final class UpgradeRunner
     /** @return list<Phase> the post-walk passes in run order, then the file_bin migration */
     public static function phases(): array
     {
-        return [new PasswordWrap, new ActivityTemplateTransform, new EmojiTransform, new SitePolicyMarkdownTransform, new OperatorMarkdownTransform, new TalkReadCursorBackfill, new BoardBumpBackfill, new ClassicThemeSelection, new RegistrationModeSelection, new FileBinMigration];
+        return [new PasswordWrap, new ActivityTemplateTransform, new EmojiTransform, new SitePolicyMarkdownTransform, new OperatorMarkdownTransform, new TalkReadCursorBackfill, new BoardBumpBackfill, new IdSequenceCarryover, new ClassicThemeSelection, new RegistrationModeSelection, new FileBinMigration];
     }
 
     /** Creates the epoch row with this run's manifest when the state is fresh; an existing row is this build's (the verdict said so). */

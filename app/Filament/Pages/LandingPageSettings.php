@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
-use App\Features\AdminOperations\SettingsSnapshot;
 use App\Filament\Concerns\HiddenWhenClassicOnly;
-use App\Filament\Support\PanelActor;
 use App\Filament\Support\ScreenLink;
+use App\Filament\Support\SettingGroupPage;
 use App\Services\SnsSettingService;
 use App\Support\ModernGroupList;
 use App\Support\ModernHome;
@@ -16,40 +15,22 @@ use App\Support\SnsSettingKey;
 use App\Support\SurfaceResolver;
 use BackedEnum;
 use Closure;
-use Filament\Actions\Action;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
-use Filament\Notifications\Notification;
-use Filament\Pages\Concerns\HasUnsavedDataChangesAlert;
-use Filament\Pages\Page;
-use Filament\Schemas\Components\Actions;
-use Filament\Schemas\Components\Component;
-use Filament\Schemas\Components\EmbeddedSchema;
-use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Section;
-use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Pick the page `/` serves (App\Support\ModernHome) and what a joined group's row opens
  * (App\Support\ModernGroupList). `sns_settings` is authoritative; each value is stored verbatim on
  * save and resolves to its registry default while no row exists.
- *
- * @property-read Schema $form
  */
-class LandingPageSettings extends Page
+class LandingPageSettings extends SettingGroupPage
 {
-    use HasUnsavedDataChangesAlert;
     use HiddenWhenClassicOnly;
 
     protected static ?int $navigationSort = 11;
-
-    /**
-     * @var array<string, mixed>|null
-     */
-    public ?array $data = [];
 
     public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
     {
@@ -83,63 +64,20 @@ class LandingPageSettings extends Page
             : __('What opens as home and from the %community% list, and the notice at the top of the home.');
     }
 
-    public function mount(): void
+    protected function settingGroup(): SettingGroup
     {
-        $this->form->fill($this->currentValues());
+        return SettingGroup::LandingPage;
     }
 
-    public function form(Schema $schema): Schema
+    protected function formComponents(): array
     {
-        return $schema
-            ->components([$this->buildSection(), $this->noticeSection()])
-            ->statePath('data');
-    }
-
-    public function content(Schema $schema): Schema
-    {
-        return $schema->components([$this->getFormContentComponent()]);
-    }
-
-    public function getFormContentComponent(): Component
-    {
-        return Form::make([EmbeddedSchema::make('form')])
-            ->id('form')
-            ->livewireSubmitHandler('save')
-            ->footer([
-                Actions::make([
-                    Action::make('save')
-                        ->label(__('Save'))
-                        ->submit('save')
-                        ->keyBindings(['mod+s']),
-                ]),
-            ]);
-    }
-
-    public function save(): void
-    {
-        $data = $this->form->getState();
-        $before = SettingsSnapshot::ofSettings(SnsSettingKey::inGroup(SettingGroup::LandingPage));
-
-        DB::transaction(function () use ($data): void {
-            foreach (SnsSettingKey::inGroup(SettingGroup::LandingPage) as $key) {
-                DB::table('sns_settings')->upsert([['key' => $key->value, 'value' => $key->encode($key->coerce($data[$key->value] ?? $key->default()))]], ['key'], ['value']);
-            }
-        });
-
-        app(SnsSettingService::class)->clearCache();
-
-        $before->record(self::class, PanelActor::current());
-
-        Notification::make()->success()->title(__('Saved'))->send();
-
-        $this->form->fill($this->currentValues());
-        $this->rememberData();
+        return [$this->buildSection(), $this->noticeSection()];
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function currentValues(): array
+    protected function currentValues(): array
     {
         $values = [];
         foreach (SnsSettingKey::inGroup(SettingGroup::LandingPage) as $key) {

@@ -61,6 +61,7 @@ class DirectMessageRouteParity extends RouteParity
     {
         return [
             '/message/chain/:id' => 'message.compose',
+            '/message/sendToFriend/id/:id' => 'message.compose',
             // The spelling OpenPNE 3's smartphone script linked, reached through the global fallback.
             '/message/smtChain' => 'message.compose',
         ];

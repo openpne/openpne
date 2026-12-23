@@ -12,19 +12,89 @@ use App\Services\SnsSettingService;
 use App\Support\SnsSettingKey;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Bootstrap\LoadConfiguration;
+use Illuminate\Foundation\Support\Providers\RouteServiceProvider;
+use Illuminate\Foundation\Testing\CachedState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Foundation\Testing\WithCachedConfig;
+use Illuminate\Foundation\Testing\WithCachedRoutes;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Routing\RouteCollection;
+use Illuminate\Support\ConfigurationUrlParser;
+use Illuminate\Support\Env;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Passport\Passport;
 use Tests\Concerns\ActsAsAdmin;
 use Tests\Support\PassportTestKeys;
 
 abstract class TestCase extends BaseTestCase
 {
     use ActsAsAdmin;
+    use WithCachedConfig;
+    use WithCachedRoutes;
+
+    /** What the cached configuration and routes were built from. */
+    private static ?string $cachedFor = null;
+
+    /**
+     * Reading the configuration and registering the routes was over half of each test's setup, so a
+     * process does both once. A test that changes what they are built from and builds the application
+     * again gets them built again, and so does the test after it.
+     */
+    public function createApplication(): Application
+    {
+        if ($this->bootInputs() !== self::$cachedFor) {
+            $this->forgetCachedConfigAndRoutes();
+        }
+
+        $app = parent::createApplication();
+        // Read after the boot, which puts .env into the environment.
+        self::$cachedFor = $this->bootInputs();
+        // Taken here and not in setUp, where ParallelTesting has written this process's names into the
+        // configuration of some tests and not of others.
+        CachedState::$cachedConfig ??= $app->make('config')->all();
+        CachedState::$cachedRoutes ??= $this->compiledRoutes($app);
+
+        return $app;
+    }
+
+    /** @return array{compiled: array<mixed>, attributes: array<string, array<string, mixed>>} */
+    private function compiledRoutes(Application $app): array
+    {
+        // Compiling names every unnamed route, on the route itself, so it is done on copies and undone in
+        // the result. A site that does not cache its routes has null there, and code that cannot take null
+        // has to fail here too.
+        $routes = new RouteCollection;
+        foreach ($app->make('router')->getRoutes()->getRoutes() as $route) {
+            $routes->add(clone $route);
+        }
+        $compiled = $routes->compile();
+        foreach ($compiled['attributes'] as $name => $attributes) {
+            if (str_starts_with($name, 'generated::')) {
+                unset($compiled['attributes'][$name]['action']['as']);
+            }
+        }
+
+        return $compiled;
+    }
+
+    private function bootInputs(): string
+    {
+        return hash('xxh128', serialize([$_ENV, $_SERVER, getenv(), Passport::$keyPath]));
+    }
+
+    protected function forgetCachedConfigAndRoutes(): void
+    {
+        CachedState::$cachedConfig = null;
+        CachedState::$cachedRoutes = null;
+        LoadConfiguration::alwaysUse(null);
+        RouteServiceProvider::loadCachedRoutesUsing(null);
+    }
 
     protected function setUp(): void
     {
@@ -123,7 +193,7 @@ abstract class TestCase extends BaseTestCase
             return array_values(array_filter(
                 DB::getQueryLog(),
                 fn (array $query): bool => preg_match('/["`]cache(_locks)?["`]/', $query['query']) !== 1
-                    && preg_match('/^delete from ["`](registration_tokens|email_change_requests)["`] where ["`]created_at["`] < \?$/', $query['query']) !== 1
+                    && preg_match('/^delete from ["`](registration_tokens|email_change_requests|second_factor_undos)["`] where ["`]created_at["`] < \?$/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]admin_role_invites["`] where ["`]expires_at["`] < \?$/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]reauth_(grants|endings)["`] where ["`]expires_at["`] <= \?$/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]known_browsers["`] where ["`]last_used_at["`] <= \?$/', $query['query']) !== 1
@@ -146,6 +216,24 @@ abstract class TestCase extends BaseTestCase
     private function usesRefreshDatabase(): bool
     {
         return in_array(RefreshDatabase::class, class_uses_recursive(static::class), true);
+    }
+
+    /**
+     * Called before parent::setUp(), so that a test this database does not run costs no application
+     * and no migration. tearDown() still runs, with $this->app null.
+     *
+     * @param  list<string>  $drivers
+     */
+    protected function skipBeforeBootUnlessOn(array $drivers, string $reason): void
+    {
+        // A DB_URL names the driver over DB_CONNECTION, as it does for the connection itself.
+        $connection = (new ConfigurationUrlParser)->parseConfiguration([
+            'driver' => Env::get('DB_CONNECTION'),
+            'url' => Env::get('DB_URL'),
+        ]);
+        if (! in_array($connection['driver'], $drivers, true)) {
+            $this->markTestSkipped($reason);
+        }
     }
 
     /** A read-only directory is only read-only for a non-root user. */

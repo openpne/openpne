@@ -2,6 +2,7 @@
 
 namespace App\Features\GroupEvent;
 
+use App\Features\Group\GroupMembership;
 use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupEvent\Actions\CreateEvent;
@@ -44,7 +45,7 @@ use Inertia\Response as InertiaResponse;
 
 /**
  * Board-level gates key on Group and call GroupEventAccess directly; event-level gates go through
- * GroupEventPolicy via Gate. Every failure is a 404, and RSVP is posted through the comment endpoint.
+ * GroupEventPolicy via Gate. Every failure is a 404.
  */
 class GroupEventController extends Controller
 {
@@ -135,20 +136,24 @@ class GroupEventController extends Controller
                 $found->loadMissing('member.avatar.file');
                 $thread = GroupEventCommentThread::paginate($found, $request->query('order'), $request->query('page'));
                 $linkCards->ensureAll($thread->comments);
+                $canComment = GroupEventAccess::canComment($found, $viewer);
 
                 return Inertia::render('group/event/show', [
                     'group' => GroupSerializer::summary($found->group),
                     'event' => GroupEventSerializer::detail($found, $viewer, $reactions->of($viewer, $found)),
                     'thread' => GroupEventSerializer::thread($thread, $viewer, $reactions($viewer, GroupEventComment::class, $thread->comments->modelKeys())),
-                    'canComment' => GroupEventAccess::canComment($found, $viewer),
+                    'canComment' => $canComment,
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
                     'canEdit' => GroupEventAccess::canEditEvent($found, $viewer),
                     'canDelete' => GroupEventAccess::canDeleteEvent($found, $viewer),
-                    // RSVP button state: OpenPNE 3 shows participate/cancel only while the roster is
-                    // open, keyed on the viewer's membership and the capacity/time guards.
+                    'joinPending' => ! $canComment && GroupMembership::isPending($found->group, $viewer),
                     'isParticipant' => $found->isParticipant($viewer),
-                    'rosterOpen' => ! $found->isClosed() && ! $found->isExpired(),
+                    'roster' => match (true) {
+                        $found->isClosed() => 'closed',
+                        $found->isExpired() => 'expired',
+                        default => 'open',
+                    },
                     'isFull' => $found->isFull(),
                     'openSections' => GroupPlace::openSections($found->group, $viewer),
                 ]);

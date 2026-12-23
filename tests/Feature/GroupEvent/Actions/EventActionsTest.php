@@ -7,7 +7,7 @@ use App\Features\GroupEvent\Actions\CreateEvent;
 use App\Features\GroupEvent\Actions\CreateEventComment;
 use App\Features\GroupEvent\Actions\DeleteEvent;
 use App\Features\GroupEvent\Actions\DeleteEventComment;
-use App\Features\GroupEvent\Actions\ToggleParticipation;
+use App\Features\GroupEvent\Actions\SetParticipation;
 use App\Features\GroupEvent\Actions\UpdateEvent;
 use App\Features\GroupEvent\Data\GroupEventFormData;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
@@ -212,7 +212,7 @@ class EventActionsTest extends TestCase
         $event = GroupEvent::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey()]);
         DB::table('group_events')->where('id', $event->getKey())->update(['bumped_at' => now()->subDay()]);
 
-        app(ToggleParticipation::class)($this->joined($group, GroupRole::Member), $event);
+        app(SetParticipation::class)($this->joined($group, GroupRole::Member), $event, joining: true);
 
         $this->assertTrue($event->fresh()->bumped_at->lessThan(now()->subHour()));
     }
@@ -266,50 +266,57 @@ class EventActionsTest extends TestCase
         $this->assertDatabaseMissing('group_event_comments', ['id' => $comment->getKey()]);
     }
 
-    public function test_toggle_participation_joins_then_leaves(): void
+    public function test_joining_and_leaving_each_settle_when_repeated(): void
     {
         $group = Group::factory()->create();
-        $event = GroupEvent::factory()->create(['group_id' => $group->getKey()]);
+        $event = GroupEvent::factory()->create(['group_id' => $group->getKey(), 'capacity' => 1]);
         $member = $this->joined($group, GroupRole::Member);
 
-        $this->assertTrue(app(ToggleParticipation::class)($member, $event));
+        app(SetParticipation::class)($member, $event, joining: true);
+        app(SetParticipation::class)($member, $event, joining: true);
         $this->assertSame(1, $event->fresh()->participantCount());
 
-        $this->assertFalse(app(ToggleParticipation::class)($member, $event));
+        app(SetParticipation::class)($member, $event, joining: false);
+        app(SetParticipation::class)($member, $event, joining: false);
         $this->assertSame(0, $event->fresh()->participantCount());
     }
 
-    public function test_toggle_join_is_blocked_at_capacity(): void
+    public function test_joining_is_blocked_at_capacity(): void
     {
         $group = Group::factory()->create();
         $event = GroupEvent::factory()->create(['group_id' => $group->getKey(), 'capacity' => 1]);
         $first = $this->joined($group, GroupRole::Member);
         $second = $this->joined($group, GroupRole::Member);
 
-        app(ToggleParticipation::class)($first, $event);
+        app(SetParticipation::class)($first, $event, joining: true);
 
         $this->assertFails(
-            fn () => app(ToggleParticipation::class)($second, $event),
+            fn () => app(SetParticipation::class)($second, $event, joining: true),
             GroupEventActionFailure::EventAtCapacity,
         );
         // A member already on the roster can still leave a full event.
-        $this->assertFalse(app(ToggleParticipation::class)($first, $event));
+        app(SetParticipation::class)($first, $event, joining: false);
+        $this->assertSame(0, $event->fresh()->participantCount());
     }
 
-    public function test_toggle_is_blocked_in_both_directions_when_closed(): void
+    public function test_a_closed_event_takes_no_change_in_either_direction(): void
     {
         $group = Group::factory()->create();
         $event = GroupEvent::factory()->create(['group_id' => $group->getKey(), 'open_date' => now()->subDays(2)]);
         $member = $this->joined($group, GroupRole::Member);
 
-        $this->assertFails(fn () => app(ToggleParticipation::class)($member, $event), GroupEventActionFailure::EventClosed);
+        $this->assertFails(fn () => app(SetParticipation::class)($member, $event, joining: true), GroupEventActionFailure::EventClosed);
 
         // Even an existing participant cannot cancel once the event has closed.
         $event->participants()->attach($member);
-        $this->assertFails(fn () => app(ToggleParticipation::class)($member, $event), GroupEventActionFailure::EventClosed);
+        $this->assertFails(fn () => app(SetParticipation::class)($member, $event, joining: false), GroupEventActionFailure::EventClosed);
+
+        // Asking for what already holds is not a change.
+        app(SetParticipation::class)($member, $event, joining: true);
+        $this->assertSame(1, $event->participantCount());
     }
 
-    public function test_toggle_is_blocked_when_the_deadline_has_passed(): void
+    public function test_the_roster_takes_no_change_once_the_deadline_has_passed(): void
     {
         $group = Group::factory()->create();
         $event = GroupEvent::factory()->create([
@@ -319,17 +326,20 @@ class EventActionsTest extends TestCase
         ]);
         $member = $this->joined($group, GroupRole::Member);
 
-        $this->assertFails(fn () => app(ToggleParticipation::class)($member, $event), GroupEventActionFailure::EventExpired);
+        $this->assertFails(fn () => app(SetParticipation::class)($member, $event, joining: true), GroupEventActionFailure::EventExpired);
+
+        $event->participants()->attach($member);
+        $this->assertFails(fn () => app(SetParticipation::class)($member, $event, joining: false), GroupEventActionFailure::EventExpired);
     }
 
-    public function test_toggle_participation_requires_membership(): void
+    public function test_participation_requires_membership(): void
     {
         $group = Group::factory()->create();
         $event = GroupEvent::factory()->create(['group_id' => $group->getKey()]);
         $stranger = Member::factory()->create();
 
         $this->assertFails(
-            fn () => app(ToggleParticipation::class)($stranger, $event),
+            fn () => app(SetParticipation::class)($stranger, $event, joining: true),
             GroupEventActionFailure::NotMember,
         );
     }

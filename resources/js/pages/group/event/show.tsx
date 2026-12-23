@@ -14,6 +14,7 @@ import { RowSheetHost } from '@/components/row/row-sheet-host';
 import { useRowSheet } from '@/components/row/use-row-sheet';
 import { useRowActionsHint } from '@/lib/use-row-actions-hint';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
+import { type FormEvent, useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { RichBody } from '@/components/rich-body';
 import { CivilDate } from '@/components/timestamp';
@@ -30,6 +31,8 @@ import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
 import type { PageProps } from '@/types';
 import { BoardCommentRow } from '@/pages/group/board-comment-row';
+import { Participation, type RosterState } from '@/pages/group/event/participation';
+import { MembersOnlyNotice } from '@/pages/group/members-only-notice';
 import { eventCommentReactionEndpoints, eventReactionEndpoints } from '@/pages/group/reactions';
 import type { CommunitySummary, EventDetail, EventThread } from '@/pages/community/types';
 
@@ -40,8 +43,9 @@ interface ShowProps extends PageProps {
     canComment: boolean;
     canEdit: boolean;
     canDelete: boolean;
+    joinPending: boolean;
     isParticipant: boolean;
-    rosterOpen: boolean; // not closed and not past the deadline
+    roster: RosterState;
     isFull: boolean;
     reactionVocabulary: string[];
     /** Fresh per render: a comment posted or deleted re-renders the page under the same URL. */
@@ -51,7 +55,7 @@ interface ShowProps extends PageProps {
 export default function GroupEventShow() {
     const t = useT();
     const confirm = useConfirm();
-    const { event, thread, canComment, canEdit, canDelete, isParticipant, rosterOpen, isFull, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
+    const { group, event, thread, canComment, canEdit, canDelete, joinPending, isParticipant, roster, isFull, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
     const sheet = useRowSheet();
     const hint = useRowActionsHint();
     const eventReactions = useReactions(eventReactionEndpoints, renderGeneration);
@@ -67,12 +71,13 @@ export default function GroupEventShow() {
         return `/events/${event.id}${qs ? `?${qs}` : ''}`;
     };
 
-    // OpenPNE 3 posts RSVP through the comment endpoint: the participate/cancel buttons toggle the
-    // roster and save the (required) comment; "comment only" (comment=1) skips the toggle.
     const form = useForm({ body: '', images: [] as File[] });
     useUnsavedGuard(form.isDirty);
-    const submit = (commentOnly: boolean) => {
-        form.transform((data) => (commentOnly ? { ...data, comment: '1' } : data));
+    const [rsvpSending, setRsvpSending] = useState(false);
+    const submitComment = (e: FormEvent) => {
+        e.preventDefault();
+        // Without it the endpoint takes the post for Classic's participate button (GroupEventCommentController).
+        form.transform((data) => ({ ...data, comment: '1' }));
         form.post(`/events/${event.id}/comments`, {
             forceFormData: true,
             preserveScroll: true,
@@ -94,8 +99,6 @@ export default function GroupEventShow() {
             router.post(`/events/comments/${commentId}/delete`, {}, { preserveScroll: true });
         }
     };
-
-    const bodyEmpty = form.data.body.trim() === '';
 
     return (
         <>
@@ -136,6 +139,8 @@ export default function GroupEventShow() {
                         </Link>
                     </dd>
                 </dl>
+
+                <Participation eventId={event.id} groupId={group.id} isMember={canComment} joinPending={joinPending} isParticipant={isParticipant} roster={roster} isFull={isFull} sending={rsvpSending} onSending={setRsvpSending} commentSending={form.processing} />
 
                 <RichBody body={event.body} bodyHtml={event.bodyHtml} />
                 <LinkCard card={event.linkCard} />
@@ -190,31 +195,21 @@ export default function GroupEventShow() {
                 )}
             </Panel>
 
-            {canComment && (
+            {canComment ? (
                 <Panel title={t('Post a new event comment')}>
-                    <form onSubmit={(e) => e.preventDefault()} className="space-y-3">
+                    <form onSubmit={submitComment} className="space-y-3">
                         <Field label={t('Comment')} htmlFor="comment_body" error={form.errors.body}>
                             <Textarea id="comment_body" required rows={5} value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} />
                         </Field>
                         <ImagesField id="comment_images" label={t('Attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} />
-
-                        <div className="flex flex-wrap items-center gap-3">
-                            {rosterOpen && isParticipant && (
-                                <Button type="button" variant="secondary" onClick={() => submit(false)} disabled={form.processing || bodyEmpty}>
-                                    {t('Cancel to join')}
-                                </Button>
-                            )}
-                            {rosterOpen && !isParticipant && !isFull && (
-                                <Button type="button" onClick={() => submit(false)} disabled={form.processing || bodyEmpty}>
-                                    {t('Participate in this event')}
-                                </Button>
-                            )}
-                            {rosterOpen && !isParticipant && isFull && <p className="self-center text-sm text-destructive">{t('This event is full.')}</p>}
-                            <Button type="button" variant="outline" onClick={() => submit(true)} disabled={form.processing || bodyEmpty}>
-                                {t('Add a comment only')}
-                            </Button>
-                        </div>
+                        <Button type="submit" loading={form.processing} disabled={rsvpSending || form.data.body.trim() === ''}>
+                            {t('Post comment')}
+                        </Button>
                     </form>
+                </Panel>
+            ) : (
+                <Panel>
+                    <MembersOnlyNotice groupId={group.id} joinPending={joinPending} message={t('To comment, join this %community% first.')} />
                 </Panel>
             )}
             {eventReactions.reactorsFor !== null && <ReactorsDialog url={eventReactions.reactorsUrl(eventReactions.reactorsFor)} emoji={eventReactions.reactorsEmoji} returnFocusTo={eventReactions.reactorsOpener} onClose={eventReactions.closeReactors} />}

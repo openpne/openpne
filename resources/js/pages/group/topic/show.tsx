@@ -29,6 +29,7 @@ import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
 import type { PageProps } from '@/types';
 import { BoardCommentRow } from '@/pages/group/board-comment-row';
+import { MembersOnlyNotice } from '@/pages/group/members-only-notice';
 import { topicCommentReactionEndpoints, topicReactionEndpoints } from '@/pages/group/reactions';
 import type { CommunitySummary, TopicDetail, TopicThread } from '@/pages/community/types';
 
@@ -39,6 +40,7 @@ interface ShowProps extends PageProps {
     canComment: boolean;
     canEdit: boolean;
     canDelete: boolean;
+    joinPending: boolean;
     reactionVocabulary: string[];
     /** Fresh per render: a comment posted or deleted re-renders the page under the same URL. */
     renderGeneration: string;
@@ -47,7 +49,7 @@ interface ShowProps extends PageProps {
 export default function GroupTopicShow() {
     const t = useT();
     const confirm = useConfirm();
-    const { topic, thread, canComment, canEdit, canDelete, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
+    const { group, topic, thread, canComment, canEdit, canDelete, joinPending, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
     const sheet = useRowSheet();
     const hint = useRowActionsHint();
     const topicReactions = useReactions(topicReactionEndpoints, renderGeneration);
@@ -151,7 +153,7 @@ export default function GroupTopicShow() {
                 )}
             </Panel>
 
-            {canComment && (
+            {canComment ? (
                 <Panel title={t('Post a comment')}>
                     <form onSubmit={submitComment} className="space-y-3">
                         <Field label={t('Comment')} htmlFor="comment_body" error={form.errors.body}>
@@ -162,6 +164,10 @@ export default function GroupTopicShow() {
                             {t('Post comment')}
                         </Button>
                     </form>
+                </Panel>
+            ) : (
+                <Panel>
+                    <MembersOnlyNotice groupId={group.id} joinPending={joinPending} message={t('To comment, join this %community% first.')} />
                 </Panel>
             )}
             {topicReactions.reactorsFor !== null && <ReactorsDialog url={topicReactions.reactorsUrl(topicReactions.reactorsFor)} emoji={topicReactions.reactorsEmoji} returnFocusTo={topicReactions.reactorsOpener} onClose={topicReactions.closeReactors} />}
