@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Notifications\Push;
 
+use App\Features\GroupEvent\Notifications\EventParticipationNews;
+use App\Features\GroupEvent\Notifications\EventParticipationRow;
 use App\Features\Member\MemberDisplayName;
 use App\Features\Notifications\NotificationKindLabel;
 use App\Features\Notifications\NotificationPreview;
 use App\Features\Notifications\Queries\CountUnreadNotifications;
 use App\Models\Member;
+use App\Notifications\GroupEvent\EventParticipationNotification;
 use App\Support\PushDelivery;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -53,7 +56,9 @@ final class WebPushNudge extends Notification implements ShouldQueue
      */
     public function shouldSend(Member $notifiable, string $channel): bool
     {
-        return WebPushConfig::configured() && $notifiable->pushDelivery() === PushDelivery::Enabled;
+        return WebPushConfig::configured() && $notifiable->pushDelivery() === PushDelivery::Enabled
+            // A joining taken back by now has left the row, and the tap would find nothing.
+            && (($this->data['kind'] ?? null) !== EventParticipationNotification::KIND || EventParticipationRow::stillTells($notifiable, $this->data));
     }
 
     /**
@@ -70,7 +75,7 @@ final class WebPushNudge extends Notification implements ShouldQueue
         $actorName = $this->actorName();
 
         $message = (new WebPushPayload)
-            ->title(NotificationKindLabel::for($kind, $reason, $actorName, $preview->groupName))
+            ->title($this->label($kind, $reason, $actorName, $preview->groupName))
             ->icon(app_icon_url(192))
             ->tag(self::TAG)
             ->data([
@@ -79,12 +84,19 @@ final class WebPushNudge extends Notification implements ShouldQueue
             ]);
 
         if (! $message->isWithinLimit()) {
-            $message->title(NotificationKindLabel::for($kind, $reason, self::shortened($actorName), self::shortened($preview->groupName)));
+            $message->title($this->label($kind, $reason, self::shortened($actorName), self::shortened($preview->groupName)));
         }
 
         $excerpt = $preview->excerpt();
 
         return $excerpt === null ? $message : $message->bodyWithinLimit($excerpt);
+    }
+
+    private function label(?string $kind, ?string $reason, ?string $actorName, ?string $groupName): string
+    {
+        return $kind === EventParticipationNotification::KIND
+            ? NotificationKindLabel::eventParticipation(EventParticipationNews::fromRow($this->data), $actorName, $groupName)
+            : NotificationKindLabel::for($kind, $reason, $actorName, $groupName);
     }
 
     private static function shortened(?string $name): ?string

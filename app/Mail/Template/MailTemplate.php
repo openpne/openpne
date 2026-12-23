@@ -29,6 +29,7 @@ enum MailTemplate: string
     case TimelinePostingNotified = 'timeline-posting';
     case GroupPostingNotified = 'group-posting';
     case GroupEventArrangementsChanged = 'group-event-arrangements-changed';
+    case GroupEventParticipation = 'group-event-participation';
     case GroupJoinNotice = 'group-join';
     case GroupJoinRequestNotice = 'group-join-request';
     case RegistrationCompleted = 'registration-complete';
@@ -229,6 +230,20 @@ enum MailTemplate: string
                     'area' => ['help' => 'The place of the event.', 'sample' => 'Example place'],
                     'previous_open_date' => ['help' => 'The date and its note before the change.', 'sample' => '2025-12-31 19:00-'],
                     'previous_area' => ['help' => 'The place before the change.', 'sample' => 'Example place'],
+                    'url' => ['help' => 'The event URL.', 'sample' => 'https://example.test'],
+                ],
+            ),
+            self::GroupEventParticipation => new MailTemplateDefinition(
+                // An OpenPNE 3 RSVP was told of by its comment's mail, so there is no source wording to import.
+                op3SourceName: null,
+                isConfigurable: true,
+                caption: 'Someone joined an event or canceled',
+                variables: [
+                    'community_name' => ['help' => 'The %community% name.', 'sample' => 'Example community'],
+                    'event_name' => ['help' => 'The event title.', 'sample' => 'Example title'],
+                    'member_name' => ['help' => 'The name of the member who joined or canceled.', 'sample' => 'Example member'],
+                    'joined' => ['help' => 'True when the member joined, false when they canceled; for use in an if.', 'sample' => '1'],
+                    'participant_count' => ['help' => 'The number of participants now.', 'sample' => '5'],
                     'url' => ['help' => 'The event URL.', 'sample' => 'https://example.test'],
                 ],
             ),

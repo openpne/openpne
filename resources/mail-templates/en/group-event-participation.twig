@@ -1,0 +1,9 @@
+{% if joined %}
+{{ member_name }} joined your event "{{ event_name }}" in {{ community_name }}.
+{% else %}
+{{ member_name }} canceled their participation in your event "{{ event_name }}" in {{ community_name }}.
+{% endif %}
+
+Participants: {{ participant_count }}
+
+{{ url }}

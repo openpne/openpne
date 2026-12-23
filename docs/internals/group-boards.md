@@ -125,8 +125,8 @@ undo what the member meant. Both ways end in
 [`SetParticipation`](../../app/Features/GroupEvent/Actions/SetParticipation.php), under the same
 limits.
 
-Without a comment the event does not rise on the board and nobody is notified: both follow comments,
-not the roster. A reader outside the group is told that only members can join or comment, with a
+Without a comment the event does not rise on the board, which follows comments, and only its author is
+notified ([notifications.md](notifications.md#event-participation-rows)). A reader outside the group is told that only members can join or comment, with a
 link to the group's page.
 
 ## Reactions

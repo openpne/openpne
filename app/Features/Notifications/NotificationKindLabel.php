@@ -6,6 +6,7 @@ namespace App\Features\Notifications;
 
 use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\GroupEvent\EventArrangementChange;
+use App\Features\GroupEvent\Notifications\EventParticipationNews;
 use App\Notifications\CommentReason;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Support\LocalizedDate;
@@ -108,6 +109,36 @@ final class NotificationKindLabel
             EventArrangementChange::Place => __('The place of an event you joined in :group has changed.', ['group' => $groupName]),
             default => __('The date and place of an event you joined in :group have changed.', ['group' => $groupName]),
         };
+    }
+
+    /** Never empty: EventParticipationRow removes a row that would be. */
+    public static function eventParticipation(EventParticipationNews $news, ?string $actorName, ?string $groupName): string
+    {
+        $joined = count($news->joined);
+        $canceled = count($news->canceled);
+        $event = $groupName === null ? __('your event') : __('your event in :group', ['group' => $groupName]);
+
+        if ($joined > 0 && $canceled > 0) {
+            return __('Participants of :object: :joined joined, :canceled canceled.', ['object' => $event, 'joined' => $joined, 'canceled' => $canceled]);
+        }
+
+        $others = max($joined, $canceled) - 1;
+        $names = ['name' => $actorName ?? __('%Withdrawn_member%'), 'object' => $event, 'count' => $others];
+        if ($others === 0) {
+            return $joined > 0
+                ? __(':name joined :object.', $names)
+                : __(':name canceled their participation in :object.', $names);
+        }
+
+        if ($joined > 0) {
+            return $others === 1
+                ? __(':name and 1 other joined :object.', $names)
+                : __(':name and :count others joined :object.', $names);
+        }
+
+        return $others === 1
+            ? __(':name and 1 other canceled their participation in :object.', $names)
+            : __(':name and :count others canceled their participation in :object.', $names);
     }
 
     public static function aiOwnerShown(string $shownFrom): string
