@@ -11,6 +11,9 @@ export async function animatedWebp(file: File): Promise<boolean> {
     return head.byteLength === 21 && String.fromCharCode(head.getUint8(12), head.getUint8(13), head.getUint8(14), head.getUint8(15)) === 'VP8X' && (head.getUint8(20) & 0x02) !== 0;
 }
 
+/** Each one aims at the cap, so two or three do; the bound is for a picture no size brings under it. */
+const MAX_REWRITES = 6;
+
 async function encode(bitmap: ImageBitmap, scale: number, type: string, quality: number): Promise<Blob | null> {
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(bitmap.width * scale));
@@ -56,17 +59,18 @@ export async function shrink(file: File, upload: ImageUploadPolicy): Promise<Fil
             let scale = Math.min(1, Math.max(edgeScale, Math.min(shortEdge / Math.min(bitmap.width, bitmap.height), longEdge / long)));
             // A PNG the canvas would not downscale gains nothing from the trip: the canvas writes an
             // unoptimised PNG, often a larger one, so up to the upload cap it goes as picked.
-            // Any other type over maxEdge is written again even at its own size, so its EXIF does not go up.
-            const unchanged = file.type === 'image/png' ? file.size <= policy.maxBytes : edgeScale === 1 && file.size <= policy.passthroughBytes;
-            if (scale === 1 && unchanged && !animated && acceptedTypes(upload.accept).has(file.type)) {
+            const unchanged = file.size <= (file.type === 'image/png' ? policy.maxBytes : policy.passthroughBytes);
+            // Over maxEdge it is written again even at its own size: its EXIF does not go up, and a
+            // wide-gamut screenshot lands on sRGB, where GD would drop the profile and shift its colours.
+            if (edgeScale === 1 && unchanged && !animated && acceptedTypes(upload.accept).has(file.type)) {
                 return file;
             }
             // PNG keeps its alpha channel; everything else (JPEG/WebP/HEIC…) becomes JPEG.
             const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
             let blob = await encode(bitmap, scale, type, policy.quality);
-            // The extra pixels of an elongated picture are given back where they would cost it the upload cap.
-            while (blob !== null && blob.size > policy.maxBytes && scale > edgeScale) {
-                scale = Math.max(edgeScale, scale * Math.min(0.9, Math.sqrt(policy.maxBytes / blob.size)));
+            // A PNG of dense text can come out over the upload cap, where the server would refuse it.
+            for (let tries = 0; blob !== null && blob.size > policy.maxBytes && tries < MAX_REWRITES; tries++) {
+                scale *= Math.min(0.9, Math.sqrt(policy.maxBytes / blob.size));
                 blob = await encode(bitmap, scale, type, policy.quality);
             }
             if (!blob) {

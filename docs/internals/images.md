@@ -174,9 +174,8 @@ differ between the FPM pool that serves uploads and the CLI that runs tests and 
 a member is told, the largest PNG the browser sends without re-encoding (other formats also stop at
 `passthrough_kb`), and the size it refuses at pick time are the smaller of the cap and
 `upload_max_filesize` as read inside the web request (`PhpUploadLimit`), the limit where PHP itself
-receives the upload body; the browser shrinks by side length, so a re-encoded picture of ordinary shape is not held
-under either, and `post_max_size` is not read. Those
-limits, and the reverse proxy's, are prerequisites the operator sets alongside the cap, and the
+receives the upload body; a re-encoded picture is written smaller until it is under both, and
+`post_max_size` is not read. Those limits, and the reverse proxy's, are prerequisites the operator sets alongside the cap, and the
 shipped `docker/` stack sizes them for the default only. `upload_max_filesize` must be at least the
 cap: above it PHP discards the file before validation runs, and the form reports a failed upload
 rather than the size. `post_max_size` bounds the whole request, and a compose form carries up to
@@ -193,14 +192,13 @@ a picture on the member's device before it is sent, through a canvas, when it is
 `openpne.images.browser_shrink.max_edge` (a side) and `passthrough_kb`. An elongated picture, a flyer
 or a long screenshot, would come out of `max_edge` too narrow for its text to be read, so it is scaled
 to `elongated_short_edge` on its short side instead, as long as its long side stays within
-`elongated_long_edge`, which the policy brings down to what the processor decodes. Its extra pixels
-are given back, down to `max_edge`, where the file would otherwise exceed the upload cap; no other
-re-encoded picture is held under it. What survives the canvas is
-pixels alone: the EXIF block, GPS included, does not, and a wide-gamut profile lands on sRGB. Sent
+`elongated_long_edge`, which the policy brings down to what the processor decodes. A picture that comes
+out over the upload cap, as a PNG of dense text can, is written again smaller until it fits. What
+survives the canvas is pixels alone: the EXIF block, GPS included, does not, and a wide-gamut profile lands on sRGB. Sent
 as picked, with whatever metadata they carry, are a GIF, an animated WebP where the processor keeps
 frames (elsewhere it is shrunk to a still, the only form of it the server reads), and a PNG the
-canvas would not downscale, up to the smaller of the upload cap and PHP's — its re-encode gains nothing, a canvas writing an
-unoptimised PNG. Such a PNG reaches the proxy and PHP at its own size, so their limits must admit
+canvas would not downscale, `max_edge` on both sides at most, up to the smaller of the upload cap and
+PHP's — its re-encode gains nothing, a canvas writing an unoptimised PNG. Such a PNG reaches the proxy and PHP at its own size, so their limits must admit
 the cap. The canonical strips metadata on the way out ([security](security.md), "Inline delivery is
 re-encoded"); the stored bytes keep it.
 

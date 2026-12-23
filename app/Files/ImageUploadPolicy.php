@@ -63,18 +63,20 @@ final class ImageUploadPolicy
 
     /**
      * The long side is brought down to what the processor decodes at that short side, whichever way
-     * the picture lies, but never under maxEdge(), which bounds it anyway.
+     * the picture lies, but never under maxEdge(), which bounds it anyway. In process, that is also what
+     * memory_limit holds ($held), as the pixel limit may be set above it.
      *
      * @return array{shortEdge: int, longEdge: int}
      */
-    public static function elongated(): array
+    public static function elongated(?int $held = null): array
     {
         $intake = app(ImageProcessor::class)->intake();
+        $pixels = $intake->sideLimit() === null ? $intake->pixelLimit() : min($intake->pixelLimit(), $held ?? ImageSourceLimit::heldPixels());
         $edge = self::maxEdge();
         $short = min((int) config('openpne.images.browser_shrink.elongated_short_edge'), $edge);
         $long = min((int) config('openpne.images.browser_shrink.elongated_long_edge'), $intake->sideLimit() ?? PHP_INT_MAX);
 
-        while ($long > $edge && max($intake->pixelCost($short, $long, false), $intake->pixelCost($long, $short, false)) > $intake->pixelLimit()) {
+        while ($long > $edge && max($intake->pixelCost($short, $long, false), $intake->pixelCost($long, $short, false)) > $pixels) {
             $long -= 64;
         }
 

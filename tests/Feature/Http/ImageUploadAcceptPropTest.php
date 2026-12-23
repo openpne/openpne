@@ -7,6 +7,7 @@ namespace Tests\Feature\Http;
 use App\Files\GdImageProcessor;
 use App\Files\ImageIntake;
 use App\Files\ImageProcessor;
+use App\Files\ImageSourceLimit;
 use App\Files\ImageSpec;
 use App\Files\ImageUploadPolicy;
 use App\Files\ProcessedImage;
@@ -69,17 +70,26 @@ class ImageUploadAcceptPropTest extends TestCase
     public function test_an_elongated_picture_is_never_shrunk_to_more_than_the_processor_decodes(): void
     {
         $this->app->instance(ImageProcessor::class, new GdImageProcessor);
-        $this->assertSame(['shortEdge' => 1200, 'longEdge' => 5000], ImageUploadPolicy::elongated());
+        $this->assertSame(['shortEdge' => 1200, 'longEdge' => 5000], ImageUploadPolicy::elongated(PHP_INT_MAX));
+
+        // 128M without OPcache, where the pixel limit is above what memory_limit holds.
+        $held = ImageSourceLimit::heldPixels('128M', bundledGd: true, opcache: false);
+        $this->assertLessThan(ImageSourceLimit::pixels(), $held);
+        $long = ImageUploadPolicy::elongated($held)['longEdge'];
+        $this->assertGreaterThan(3000, $long);
+        $this->assertLessThanOrEqual($held, ImageIntake::gdPixelCost(1200, $long));
+        $this->assertSame(PHP_INT_MAX, ImageSourceLimit::heldPixels('128M', bundledGd: false));
+        $this->assertSame(PHP_INT_MAX, ImageSourceLimit::heldPixels('-1', bundledGd: true));
 
         config(['openpne.images.max_source_pixels' => 8_000_000]);
-        ['shortEdge' => $short, 'longEdge' => $long] = ImageUploadPolicy::elongated();
+        ['shortEdge' => $short, 'longEdge' => $long] = ImageUploadPolicy::elongated(PHP_INT_MAX);
         $this->assertSame(1200, $short);
         $this->assertGreaterThan(3800, $long);
         $this->assertLessThanOrEqual(8_000_000, max(ImageIntake::gdPixelCost($short, $long), ImageIntake::gdPixelCost($long, $short)));
 
         // Where not even the plain edge fits, the elongated rule adds nothing to it.
         config(['openpne.images.max_source_pixels' => 1_000_000]);
-        $this->assertSame(['shortEdge' => 1200, 'longEdge' => 2048], ImageUploadPolicy::elongated());
+        $this->assertSame(['shortEdge' => 1200, 'longEdge' => 2048], ImageUploadPolicy::elongated(PHP_INT_MAX));
     }
 
     public function test_a_classic_form_renders_the_same_list(): void

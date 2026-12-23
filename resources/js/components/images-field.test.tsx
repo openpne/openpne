@@ -120,32 +120,45 @@ test.each([
     expect(context.imageSmoothingQuality).toBe('high');
 });
 
-test('a tall PNG the canvas would not downscale is submitted as picked', async () => {
-    vi.stubGlobal('createImageBitmap', async () => ({ width: 1080, height: 4800, close: () => {} }));
-    const file = bytes(3 * 1024 * 1024, 'image/png');
+test('a tall PNG goes through the canvas even at its own size, so its colour profile and EXIF do not go up', async () => {
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 1179, height: 2556, close: () => {} }));
+    const { canvas } = canvasAnswering();
+    const file = bytes(1024, 'image/png', 'shot.png');
 
-    expect(await shrink(file, page.imageUpload)).toBe(file);
+    const out = await shrink(file, page.imageUpload);
+
+    expect(out).not.toBe(file);
+    expect(out.type).toBe('image/png');
+    expect([canvas.width, canvas.height]).toEqual([1179, 2556]);
 });
 
-test('an elongated picture that would outgrow the upload cap is written smaller, down to the plain edge at most', async () => {
-    vi.stubGlobal('createImageBitmap', async () => ({ width: 2551, height: 8282, close: () => {} }));
+test.each([
+    ['elongated', 2551, 8282, 3896],
+    ['of ordinary shape', 5000, 6000, 2048],
+])('a picture %s that comes out over the upload cap is written smaller until it fits', async (_, width, height, first) => {
+    vi.stubGlobal('createImageBitmap', async () => ({ width, height, close: () => {} }));
     const { toBlob, canvas } = canvasAnswering();
-    const sizes: number[] = [];
-    let perPixel = 2;
+    const heights: number[] = [];
     toBlob.mockImplementation((resolve, type) => {
-        sizes.push(canvas.height);
-        resolve(new Blob([new Uint8Array(Math.round(canvas.width * canvas.height * perPixel))], { type }));
+        heights.push(canvas.height);
+        resolve(new Blob([new Uint8Array(Math.round(canvas.width * canvas.height * 2))], { type }));
     });
 
-    const fits = await shrink(bytes(9 * 1024 * 1024, 'image/png'), page.imageUpload);
-    expect(fits.size).toBeLessThanOrEqual(5 * 1024 * 1024);
-    expect(canvas.height).toBeGreaterThan(2048);
+    const out = await shrink(bytes(9 * 1024 * 1024, 'image/png'), page.imageUpload);
 
-    perPixel = 6;
-    sizes.length = 0;
+    expect(heights[0]).toBe(first);
+    expect(heights.length).toBeLessThanOrEqual(3);
+    expect(out.size).toBeLessThanOrEqual(5 * 1024 * 1024);
+});
+
+test('a picture no size brings under the cap is given up on, for the server to answer', async () => {
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 100, height: 100, close: () => {} }));
+    const { toBlob } = canvasAnswering();
+    toBlob.mockImplementation((resolve, type) => resolve(new Blob([new Uint8Array(6 * 1024 * 1024)], { type })));
+
     await shrink(bytes(9 * 1024 * 1024, 'image/png'), page.imageUpload);
-    expect(sizes[0]).toBe(3896);
-    expect(sizes.at(-1)).toBe(2048);
+
+    expect(toBlob.mock.calls.length).toBeLessThan(10);
 });
 
 test('a PNG the canvas would not downscale is submitted as picked up to the upload cap, over the pass-through size included', async () => {
