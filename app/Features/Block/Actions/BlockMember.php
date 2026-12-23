@@ -25,9 +25,7 @@ class BlockMember
             // The block reaches the target's AI accounts too (BlockLookup), so their pairs are severed
             // with it, and every pair is locked ahead of the first write.
             $reached = [$target, ...$target->aiAccounts()->orderBy('id')->get()];
-            foreach ($reached as $member) {
-                FriendRequestLock::acquire($blocker, $member);
-            }
+            FriendRequestLock::acquire($blocker, ...$reached);
 
             $inserted = DB::table('member_blocks')->insertOrIgnore([
                 'blocker_id' => $blocker->getKey(),
