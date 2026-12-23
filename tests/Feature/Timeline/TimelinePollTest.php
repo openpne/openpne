@@ -459,14 +459,12 @@ class TimelinePollTest extends TestCase
         $this->actingAs($viewer)->withHeaders(self::FETCH)->get($this->friendRowsAfter('2026-12-01 09:00:00').'&floor=garbage')->assertStatus(400);
     }
 
-    public function test_the_friend_rows_answer_only_a_poll(): void
+    public function test_the_friend_rows_refuse_a_poll_from_a_cursor_they_never_handed_out(): void
     {
         $viewer = Member::factory()->create();
 
-        $this->actingAs($viewer)->withHeaders(self::FETCH)->get(route('timeline.friend.rows'))->assertStatus(400);
         $this->actingAs($viewer)->withHeaders(self::FETCH)->get(route('timeline.friend.rows').'?after=')->assertStatus(400);
         $this->actingAs($viewer)->withHeaders(self::FETCH)->get(route('timeline.friend.rows', ['after' => 'garbage']))->assertStatus(400);
-        $this->actingAs($viewer)->withHeaders(self::FETCH)->get(route('timeline.friend.rows', ['before' => (string) StreamCursor::origin()]))->assertStatus(400);
     }
 
     public function test_the_friend_poll_goes_with_the_friend_feature(): void

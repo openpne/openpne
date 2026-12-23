@@ -572,6 +572,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::controller(TimelineController::class)->middleware(EnsureFeatureEnabled::class.':timeline')->group(function () {
         Route::get('/timeline', 'index')->name('timeline.index');
         Route::get('/timeline/rows', 'indexRows')->name('timeline.index.rows');
+        Route::get('/timeline/friend', 'friend')->middleware(EnsureFeatureEnabled::class.':friend')->name('timeline.friend');
         Route::get('/timeline/friend/rows', 'friendRows')->middleware(EnsureFeatureEnabled::class.':friend')->name('timeline.friend.rows');
         Route::get('/member/{member}/timeline', 'member')->whereNumber('member')->name('timeline.member');
         Route::get('/member/{member}/timeline/rows', 'memberRows')->whereNumber('member')->name('timeline.member.rows');
@@ -635,8 +636,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         })->where('tail', '.*')->name('timeline.member.activity_compat');
         Route::get('/member/showAllMemberActivity/{tail?}', fn () => redirect()->route('timeline.index'))
             ->where('tail', '.*')->name('timeline.index.all_activity_compat');
-        // OpenPNE 4 has no friends-only feed.
-        Route::get('/friend/showActivity/{tail?}', fn () => redirect()->route('timeline.index'))
+        Route::get('/friend/showActivity/{tail?}', fn () => redirect()->route(Feature::Friend->enabled() ? 'timeline.friend' : 'timeline.index'))
             ->where('tail', '.*')->name('timeline.index.friend_activity_compat');
     });
 

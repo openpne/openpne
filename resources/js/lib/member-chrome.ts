@@ -266,6 +266,18 @@ const diaryTabs = (active: 'all' | 'friends' | 'mine' | null, friend: boolean): 
     { href: '/diary/listMember', label: t('My %diaries%'), active: active === 'mine' },
 ];
 
+// With the friend unit off nothing is left to choose between, so the feed has no tabs.
+const timelineTabs = (active: 'all' | 'friends', friend: boolean): Partial<Chrome> =>
+    friend
+        ? {
+              tabsLabel: ACTIVITY,
+              tabs: [
+                  { href: '/timeline', label: t('All'), active: active === 'all' },
+                  { href: '/timeline/friend', label: FRIENDS, active: active === 'friends' },
+              ],
+          }
+        : {};
+
 // Joined leads because it is where the nav lands; each board tab goes with its unit while the hub stays.
 const communityTabs = (active: 'browse' | 'joined' | 'topics' | 'events', units: { topic: boolean; event: boolean }): ChromeTab[] => [
     {
@@ -486,7 +498,12 @@ const HUB_CHROME: Record<string, (props: Record<string, unknown>) => Partial<Chr
     'community/members': (props) => ({ mode: 'contextual', title: t('Members'), scope: groupScope(props, 'members') }),
     'community/manage': (props) => ({ mode: 'contextual', title: t('Management member'), scope: groupScope(props, 'members') }),
     'group/event/members': (props) => ({ mode: 'contextual', title: t('Count of Member'), scope: groupScope(props, 'event') }),
-    'timeline/index': (props) => ({ mode: 'section', title: ACTIVITY, ...postActivityAction(props) }),
+    'timeline/index': (props) => ({
+        mode: 'section',
+        title: ACTIVITY,
+        ...timelineTabs((props as { variant?: 'all' | 'friends' }).variant ?? 'all', enabled(props, 'friend')),
+        ...postActivityAction(props),
+    }),
     'timeline/member': (props) => {
         const { owner, isOwner } = props as unknown as OwnerScoped;
         return isOwner

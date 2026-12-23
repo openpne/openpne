@@ -73,7 +73,7 @@ class ClassicHomeActivityGadgetTest extends TestCase
             ->assertSee('<strong class="name">', false)
             ->assertSee('timeline of my friend')      // h3 (%activity% of %my_friend%, en term rendering)
             ->assertSee('FriendActivityBody')
-            ->assertSee('/timeline"', false)           // More → timeline.index (absolute url ends here)
+            ->assertSee('/timeline/friend"', false)    // More → timeline.friend, OpenPNE 3's friend/showActivity
             ->assertSee('/timeline/new', false);       // post link (OP3's always-on home form, ported as a link)
     }
 

@@ -59,22 +59,55 @@ class TimelineController extends Controller
         $viewer = $this->viewer();
         $before = StreamRequest::before($request);
         $page = $query($viewer, $before);
+        $pollUrl = $this->pollUrl($page, $before, 'timeline.index.rows');
+
+        return $this->feed($request, 'all', $page, $before, $pollUrl, $pollUrl, $recentReplies, $reactions, $rowReactions);
+    }
+
+    /**
+     * The viewer's own posts and their friends', as OpenPNE 3's friend/showActivity listed them. Modern
+     * reaches it by the feed's tabs, Classic from the home's friend activity box as OpenPNE 3 did.
+     */
+    public function friend(Request $request, FriendFeed $query, RecentReplies $recentReplies, ReactionAggregates $reactions, ClassicRowReactions $rowReactions): View|InertiaResponse|RedirectResponse
+    {
+        if ($redirect = StreamRequest::legacyPageRedirect($request)) {
+            return $redirect;
+        }
+        $viewer = $this->viewer();
+        $before = StreamRequest::before($request);
+        $floor = FriendFeed::pollFloor();
+        $page = $query($viewer, $before);
+        $classicPollUrl = $before === null ? route('timeline.friend.rows', ['after' => (string) FriendFeed::pollStart($page, RowsPage::DEFAULT, $floor)]) : null;
+
+        return $this->feed($request, 'friends', $page, $before, $classicPollUrl, $this->pollUrl($page, $before, 'timeline.friend.rows'), $recentReplies, $reactions, $rowReactions);
+    }
+
+    /**
+     * @param  'all'|'friends'  $variant
+     * @param  StreamPage<TimelinePost>  $page
+     */
+    private function feed(Request $request, string $variant, StreamPage $page, ?StreamCursor $before, ?string $classicPollUrl, ?string $modernPollUrl, RecentReplies $recentReplies, ReactionAggregates $reactions, ClassicRowReactions $rowReactions): View|InertiaResponse
+    {
+        $viewer = $this->viewer();
+        $screen = $variant === 'friends' ? 'timeline.friend' : 'timeline.index';
 
         return $this->respondWith($request, 'timeline', [
             SurfaceResolver::CLASSIC => fn () => view('timeline.index', [
                 'viewer' => $viewer,
+                'variant' => $variant,
                 'posts' => $this->withInlineReplies($page, $recentReplies)->rows,
                 ...$rowReactions($viewer, $page->rows),
-                ...$this->streamLinks($page, $before, 'timeline.index', 'timeline.index.rows'),
-                'pollUrl' => $this->pollUrl($page, $before, 'timeline.index.rows'),
+                ...$this->streamLinks($page, $before, $screen, $screen.'.rows'),
+                'pollUrl' => $classicPollUrl,
             ]),
             SurfaceResolver::MODERN => fn () => Inertia::render('timeline/index', [
                 'viewerId' => $viewer->getKey(),
+                'variant' => $variant,
                 'posts' => $this->stream($page, $before, $viewer, $reactions),
                 'reactionVocabulary' => ReactionVocabulary::offered(),
                 'streamGeneration' => StreamProps::generation(),
-                'headUrl' => $before === null ? null : route('timeline.index'),
-                'pollUrl' => $this->pollUrl($page, $before, 'timeline.index.rows'),
+                'headUrl' => $before === null ? null : route($screen),
+                'pollUrl' => $modernPollUrl,
                 'canPost' => TimelinePosting::enabled(),
             ]),
         ]);
@@ -292,11 +325,18 @@ class TimelineController extends Controller
         return $this->rows($page, $rowReactions, 'timeline.index.rows', ['per_page' => $perPage]);
     }
 
-    /** The friend feed has no page of its own, so this answers only the home gadget's poll. */
-    public function friendRows(Request $request, FriendFeed $query, RecentReplies $recentReplies, ClassicRowReactions $rowReactions): Response
+    public function friendRows(Request $request, FriendFeed $query, RecentReplies $recentReplies, ClassicRowReactions $rowReactions): Response|JsonResponse
     {
         $after = $this->pollCursor($request);
-        abort_if($after === null, 400);
+        if ($after === null) {
+            $perPage = $this->rowsPerPage($request);
+            $page = $this->withInlineReplies($query($this->viewer(), StreamRequest::before($request), $perPage), $recentReplies);
+
+            return $this->rows($page, $rowReactions, 'timeline.friend.rows', ['per_page' => $perPage]);
+        }
+        if ($request->wantsJson()) {
+            return $this->newerCount($query->countNewer($this->viewer(), $after, self::NEWER_COUNT_CAP + 1));
+        }
         $carried = $this->pollCursor($request, 'floor');
         $window = FriendFeed::pollFloor();
         $posts = $query->newer($this->viewer(), $after, RowsPage::MAX);

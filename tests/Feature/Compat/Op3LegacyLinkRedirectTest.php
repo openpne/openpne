@@ -49,9 +49,12 @@ class Op3LegacyLinkRedirectTest extends TestCase
         $this->actingAs($viewer)->get('/member/showActivity?id=abc')->assertRedirect(route('timeline.member', ['member' => $viewer->getKey()]));
         $this->actingAs($viewer)->get('/member/showActivity?id[]=1')->assertRedirect(route('timeline.member', ['member' => $viewer->getKey()]));
         $this->actingAs($viewer)->get('/member/showAllMemberActivity')->assertRedirect(route('timeline.index'));
-        $this->actingAs($viewer)->get('/friend/showActivity')->assertRedirect(route('timeline.index'));
-        $this->actingAs($viewer)->get('/friend/showActivity/page/2')->assertRedirect(route('timeline.index'));
+        $this->actingAs($viewer)->get('/friend/showActivity')->assertRedirect(route('timeline.friend'));
+        $this->actingAs($viewer)->get('/friend/showActivity/page/2')->assertRedirect(route('timeline.friend'));
         $this->actingAs($viewer)->get('/member/showAllMemberActivity/page/3')->assertRedirect(route('timeline.index'));
+
+        $this->setSnsSetting(Feature::Friend->settingKey(), false);
+        $this->actingAs($viewer)->get('/friend/showActivity')->assertRedirect(route('timeline.index'));
     }
 
     public function test_the_activity_lists_need_login_and_the_timeline(): void

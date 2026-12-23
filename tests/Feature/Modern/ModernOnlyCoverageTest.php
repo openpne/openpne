@@ -86,7 +86,7 @@ class ModernOnlyCoverageTest extends TestCase
     private const COVERED = [
         'home', 'dashboard', 'home.issues', 'home.latest',
         'diary.list', 'diary.list_friend', 'diary.search', 'diary.new', 'diary.comment.history',
-        'timeline.index', 'timeline.new',
+        'timeline.index', 'timeline.friend', 'timeline.new',
         'friend.list', 'friend.requests', 'friend.link.show',
         'block.list', 'block.add.show',
         'member.search', 'member.config', 'member.profile.edit', 'member.avatar.edit',

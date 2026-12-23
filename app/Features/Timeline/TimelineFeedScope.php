@@ -50,8 +50,8 @@ final class TimelineFeedScope
 
     /**
      * The viewer's own posts at every visibility plus a friend's up to friends-only; unlike apply()
-     * it drops the all-members tier. No `friend` unit check here: its only callers are the two
-     * friend-scoped gadgets, which the unit hides whole.
+     * it drops the all-members tier. No `friend` unit check here: its only callers are the
+     * friend-scoped gadgets and pages, which the unit hides whole.
      *
      * @param  Builder<TimelinePost>  $query
      */

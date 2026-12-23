@@ -7,9 +7,11 @@ use App\Features\Timeline\TimelineFeedScope;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Support\Stream\StreamCursor;
+use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamQuery;
 use App\Support\Visibility;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -34,6 +36,47 @@ class FriendFeed
         return new StreamCursor(CarbonImmutable::now()->subSeconds(self::LATE_COMMIT_SECONDS)->startOfSecond(), 0);
     }
 
+    /**
+     * Where a list first drawn as $page starts its poll. A full one starts no earlier
+     * than its oldest row, so neither the posts it left out nor a late one below that row arrive.
+     *
+     * @param  StreamPage<TimelinePost>  $page
+     * @param  StreamCursor  $floor  pollFloor() taken before the page was read, so a post committed meanwhile is polled for
+     */
+    public static function pollStart(StreamPage $page, int $perPage, StreamCursor $floor): StreamCursor
+    {
+        return $page->rows->count() === $perPage ? StreamCursor::of($page->rows->last())->max($floor) : $floor;
+    }
+
+    /**
+     * A page of the feed, named author by author as take() is.
+     *
+     * @return StreamPage<TimelinePost>
+     */
+    public function __invoke(Member $viewer, ?StreamCursor $before = null, int $perPage = RowsPage::DEFAULT): StreamPage
+    {
+        // A cursor of the other key type reads as no cursor, as StreamQuery::older() reads one.
+        $older = $before === null || ! is_int($before->id) ? null : fn (QueryBuilder $posts) => $posts
+            ->where('timeline_posts.created_at', '<=', $before->at)
+            ->where(fn (QueryBuilder $q) => $q
+                ->where('timeline_posts.created_at', '<', $before->at)
+                ->orWhere('timeline_posts.id', '<', $before->id));
+        $ids = $this->newestIds($viewer, $perPage + 1, $older);
+        $rows = $this->named($viewer, array_slice($ids, 0, $perPage));
+
+        return new StreamPage($rows, count($ids) > $perPage && $rows->isNotEmpty());
+    }
+
+    /** How many posts lie after $after, counted up to $cap: read author by author, or it would read everything posted on the site since. */
+    public function countNewer(Member $viewer, StreamCursor $after, int $cap): int
+    {
+        return count($this->newestIds($viewer, $cap, newer: fn (QueryBuilder $posts) => $posts
+            ->where('timeline_posts.created_at', '>=', $after->at)
+            ->where(fn (QueryBuilder $q) => $q
+                ->where('timeline_posts.created_at', '>', $after->at)
+                ->orWhere('timeline_posts.id', '>', $after->id))));
+    }
+
     /** @return EloquentCollection<int, TimelinePost> */
     public function newer(Member $viewer, StreamCursor $after, int $limit = RowsPage::MAX): EloquentCollection
     {
@@ -44,7 +87,7 @@ class FriendFeed
      * First $limit posts, unpaginated — for the home gadgets, which must not read the host page's `?before=`.
      *
      * The posts are named author by author first: read along the site's time axis, a member whose
-     * friends are quiet walks every post on it (docs/internals/timeline.md, "The friend feed is read
+     * friends are quiet walks every post on it (docs/internals/timeline.md, "It is read
      * by author"). The audience is still visible()'s, asked in the statement that returns the bodies, so
      * a friendship ended or a post hidden in between only shortens the list.
      *
@@ -52,8 +95,15 @@ class FriendFeed
      */
     public function take(Member $viewer, int $limit): EloquentCollection
     {
-        $ids = $this->newestIds($viewer, $this->newestAuthors($viewer, $limit), $limit);
+        return $this->named($viewer, $this->newestIds($viewer, $limit));
+    }
 
+    /**
+     * @param  list<int>  $ids  newest first
+     * @return EloquentCollection<int, TimelinePost>
+     */
+    private function named(Member $viewer, array $ids): EloquentCollection
+    {
         if ($ids === []) {
             return new EloquentCollection;
         }
@@ -71,9 +121,10 @@ class FriendFeed
      * The friends whose newest post is among the $limit newest: any other friend has $limit posts
      * ahead of all of theirs.
      *
+     * @param  (Closure(QueryBuilder): mixed)|null  $older  keeps the posts before a cursor
      * @return list<int>
      */
-    private function newestAuthors(Member $viewer, int $limit): array
+    private function newestAuthors(Member $viewer, int $limit, ?Closure $older): array
     {
         $newest = $this->friendPosts()
             ->select('timeline_posts.id')
@@ -84,6 +135,9 @@ class FriendFeed
             ->orderByDesc('timeline_posts.created_at')
             ->orderByDesc('timeline_posts.id')
             ->limit(1);
+        if ($older !== null) {
+            $older($newest);
+        }
 
         $friends = DB::table('friendships')
             ->where('friendships.member_id', $viewer->getKey())
@@ -103,13 +157,22 @@ class FriendFeed
     }
 
     /**
-     * @param  list<int>  $friendIds
+     * The $limit newest posts of the feed, among those $older and $newer keep.
+     *
+     * $newer is not asked while the authors are chosen: an author with a post after a cursor has their
+     * newest one there too, and MySQL would read all the posts of each friend who has none.
+     *
+     * @param  (Closure(QueryBuilder): mixed)|null  $older
+     * @param  (Closure(QueryBuilder): mixed)|null  $newer
      * @return list<int>
      */
-    private function newestIds(Member $viewer, array $friendIds, int $limit): array
+    private function newestIds(Member $viewer, int $limit, ?Closure $older = null, ?Closure $newer = null): array
     {
+        $friendIds = $this->newestAuthors($viewer, $limit, $older);
         $newest = fn (QueryBuilder $posts, int $authorId): QueryBuilder => $posts
             ->where('member_id', $authorId)
+            ->when($older !== null, $older)
+            ->when($newer !== null, $newer)
             ->select('id', 'created_at')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
