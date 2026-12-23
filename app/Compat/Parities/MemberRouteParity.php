@@ -115,6 +115,7 @@ class MemberRouteParity extends RouteParity
                 new ScreenElement('%friend% grid (name + %friend% count) with "Show all(N)" and the %my_friend% setting link', L::Two, S::Ported, "friend/_friendListBox.php op_include_parts('nineTable', 'friendList_'.gadgetId)", 'the setting link shows on your own profile only, as OpenPNE 3 gated it'),
                 new ScreenElement('%community% grid (name + member count) with the administrator crown', L::Two, S::Ported, "community/_joinListBox.php op_include_parts('nineTable', 'communityList_'.gadgetId) + crownIds", 'crowned by the listed member\'s role, not the viewer\'s'),
                 new ScreenElement('friend localNav when the page is about another member', L::Two, S::Ported, "memberActions::executeProfile sfConfig::set('sf_nav_type', 'friend')", 'markLocalNavSubject records only a non-self subject, so your own profile keeps the default nav'),
+                new ScreenElement('link to the member in the admin panel', L::Three, S::Ported, 'none', 'OpenPNE 4 addition for an administrator only, in a descriptionBox of its own (id memberAdminLink): OpenPNE 3 kept its admin site apart'),
                 new ScreenElement('fixed profile box when no gadget is configured', L::Three, S::Ported, 'none', 'OpenPNE 4 addition: OpenPNE 3 always drew this page from gadgets, so there is no kind or id to reproduce'),
             ],
             // member/editProfile → editProfileSuccess.php (MemberForm + MemberProfileForm in one form parts)

@@ -45,6 +45,7 @@ function open(user: AuthUser | null, profile: Record<string, unknown> = {}) {
                 age: null,
                 isSelf: false,
                 friendStatus: 'none',
+                adminUrl: null,
                 ...profile,
             },
             fields: [],
@@ -57,6 +58,16 @@ function open(user: AuthUser | null, profile: Record<string, unknown> = {}) {
 
     return render(<MemberShow />);
 }
+
+test.each([
+    ['none', 'an administrator', '/admin/members?filters=x', true],
+    ['none', 'another member', null, false],
+    [null, 'an administrator', '/admin/members?filters=x', true],
+])('friend status %s: %s is linked to the panel or not', (friendStatus, _who, adminUrl, shown) => {
+    open(viewer, { friendStatus, adminUrl });
+
+    expect(screen.queryByRole('link', { name: 'Open in the admin panel' })?.getAttribute('href') ?? null).toBe(shown ? adminUrl : null);
+});
 
 /** The fields list leaves the self-introduction out, so this heading is the one place it is read. */
 test.each([['a member', viewer], ['a guest', null]] as const)('%s reads the self-introduction whole, line breaks kept', (_who, user) => {

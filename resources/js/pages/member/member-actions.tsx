@@ -1,7 +1,8 @@
 import { usePage } from '@inertiajs/react';
-import { Camera, Mail, Pencil, UserPlus } from 'lucide-react';
+import { Camera, Mail, Pencil, ShieldCheck, UserPlus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ActionLink } from '@/components/ui/action-link';
+import { buttonVariants } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
 import type { PageProps } from '@/types';
 
@@ -11,6 +12,8 @@ export interface MemberActionsProfile {
     isSelf: boolean;
     /** null = the viewer's own page, or a relationship with no entry to offer. */
     friendStatus: 'friend' | 'sent' | 'received' | 'none' | null;
+    /** The member in the admin panel; null for a viewer who may not open it. */
+    adminUrl: string | null;
 }
 
 /**
@@ -48,7 +51,7 @@ export function MemberActions({ profile }: { profile: MemberActionsProfile }) {
     const friendEntry = enabledFeatures.friend && ['none', 'sent', 'received'].includes(profile.friendStatus ?? '');
     const messageEntry = enabledFeatures.directMessage;
 
-    if (!friendEntry && !messageEntry) {
+    if (!friendEntry && !messageEntry && profile.adminUrl === null) {
         return null;
     }
 
@@ -81,6 +84,13 @@ export function MemberActions({ profile }: { profile: MemberActionsProfile }) {
                     <Mail className="size-4" strokeWidth={2.25} aria-hidden />
                     {t('Send a message')}
                 </ActionLink>
+            )}
+            {profile.adminUrl !== null && (
+                // A plain anchor: the panel is not an Inertia page.
+                <a href={profile.adminUrl} className={buttonVariants({ variant: 'outline', size: 'sm', shape: 'pill' })}>
+                    <ShieldCheck className="size-4" strokeWidth={2.25} aria-hidden />
+                    {t('Open in the admin panel')}
+                </a>
             )}
         </Row>
     );
