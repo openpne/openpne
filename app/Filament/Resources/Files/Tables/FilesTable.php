@@ -85,7 +85,7 @@ class FilesTable
                 Action::make('download')
                     ->label(__('Download'))
                     ->icon(Heroicon::OutlinedArrowDownTray)
-                    ->url(fn (File $record): string => route('admin.file.raw', ['file' => $record->name, 'download' => 1]))
+                    ->url(fn (File $record): string => route('admin.file.raw', ['file' => $record->getKey(), 'download' => 1]))
                     ->openUrlInNewTab(),
                 // Default DeleteAction: $record->delete() fires the FileObserver, which purges the
                 // stored bytes; referencing *_image and *_covers rows cascade and groups.file_id null on FK.
@@ -106,7 +106,7 @@ class FilesTable
             return null;
         }
 
-        return route('admin.file.raw', ['file' => $record->name]);
+        return route('admin.file.raw', ['file' => $record->getKey()]);
     }
 
     /** Human label for a file's owning entity (morph alias + id), or em dash when unlinked. */

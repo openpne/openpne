@@ -141,7 +141,7 @@ class ConditionalDeliveryTest extends TestCase
     public function test_the_admin_raw_route_answers_a_matching_tag_with_304_without_opening_the_store(): void
     {
         $file = $this->memberImage(Member::factory()->create(), 'PNGDATA');
-        $url = route('admin.file.raw', ['file' => $file->name]);
+        $url = route('admin.file.raw', ['file' => $file->getKey()]);
         $this->actingAsAdmin();
 
         $first = $this->get($url);
@@ -171,7 +171,7 @@ class ConditionalDeliveryTest extends TestCase
         $this->mock(FileStorage::class)->shouldReceive('exists')->andReturn(false);
 
         $this->withHeader('If-None-Match', FileResponse::etag($file))
-            ->get(route('admin.file.raw', ['file' => $file->name]))
+            ->get(route('admin.file.raw', ['file' => $file->getKey()]))
             ->assertNotFound();
     }
 
@@ -182,11 +182,11 @@ class ConditionalDeliveryTest extends TestCase
         $file = $this->memberImage(Member::factory()->create(), 'PNGDATA');
 
         $this->withHeader('If-None-Match', FileResponse::etag($file))
-            ->get(route('admin.file.raw', ['file' => $file->name]))
+            ->get(route('admin.file.raw', ['file' => $file->getKey()]))
             ->assertRedirect(route('login'));
         $this->actingAs(Member::factory()->create(), 'member')
             ->withHeader('If-None-Match', FileResponse::etag($file))
-            ->get(route('admin.file.raw', ['file' => $file->name]))
+            ->get(route('admin.file.raw', ['file' => $file->getKey()]))
             ->assertForbidden();
     }
 
