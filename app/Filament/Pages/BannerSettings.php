@@ -56,6 +56,15 @@ class BannerSettings extends Page
     #[Locked]
     public ?array $storedMarkdown = null;
 
+    /** A page opened before that: its blank may have been converted since, so it counts as unstored. A text emptied before the update then stays, which the form shows. */
+    public function hydrate(): void
+    {
+        $this->storedMarkdown ??= array_values(array_filter(
+            self::PLACEMENTS,
+            fn (string $name): bool => ($this->data[$name.'_markdown'] ?? '') !== '',
+        ));
+    }
+
     public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
     {
         return Heroicon::OutlinedMegaphone;
@@ -125,7 +134,7 @@ class BannerSettings extends Page
             }
             $markdown = (string) ($data[$name.'_markdown'] ?? '');
             // NULL reads as "not converted yet", so an emptied text is stored as ''.
-            if ($mode === 'html' && ! OperatorContent::rawHtml() && OperatorContentConversion::savesMarkdown($this->storedMarkdown === null ? $banner->markdown !== null : in_array($name, $this->storedMarkdown, true), $markdown)) {
+            if ($mode === 'html' && ! OperatorContent::rawHtml() && OperatorContentConversion::savesMarkdown(in_array($name, $this->storedMarkdown ?? [], true), $markdown)) {
                 $banner->markdown = $markdown;
             }
             $banner->save();

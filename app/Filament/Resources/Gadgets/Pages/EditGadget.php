@@ -38,14 +38,6 @@ class EditGadget extends EditRecord
         return $data;
     }
 
-    protected function beforeValidate(): void
-    {
-        // A page opened before the site was updated has no record, but its state has the body only if it had the field.
-        if ($this->markdownStored === null && ! array_key_exists(GadgetForm::CONFIG_PREFIX.OperatorContentConversion::GADGET_MARKDOWN, $this->data ?? [])) {
-            $this->markdownStored = false;
-        }
-    }
-
     protected function mutateFormDataBeforeSave(array $data): array
     {
         $this->gadgetConfig = $this->pullConfig($data);

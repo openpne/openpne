@@ -56,6 +56,16 @@ class DesignSettings extends Page
     #[Locked]
     public ?array $storedMarkdown = null;
 
+    /** A page opened before that: a value at its default may have been converted since, so it counts as unstored. A text emptied before the update then stays, which the form shows. */
+    public function hydrate(): void
+    {
+        $this->storedMarkdown ??= array_values(array_map(
+            static fn (SnsSettingKey $key): string => $key->value,
+            array_filter($this->keys(), fn (SnsSettingKey $key): bool => $key->isOperatorMarkdown()
+                && (string) ($this->data[$key->value] ?? $key->default()) !== (string) $key->default()),
+        ));
+    }
+
     public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
     {
         return Heroicon::OutlinedPaintBrush;
@@ -147,7 +157,7 @@ class DesignSettings extends Page
         $data = $this->form->getState();
 
         DB::transaction(function () use ($data, $shown): void {
-            $storedMarkdown = $this->storedMarkdown ?? $this->storedMarkdownKeys();
+            $storedMarkdown = $this->storedMarkdown ?? [];
 
             foreach ($this->keys() as $key) {
                 // Not shown to the administrator, so its emptiness is not theirs.

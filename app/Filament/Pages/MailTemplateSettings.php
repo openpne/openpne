@@ -302,20 +302,19 @@ class MailTemplateSettings extends Page implements HasTable
         // Locking, as a row another save has inserted since the read above is not in this transaction's snapshot (MySQL).
         $id = DB::table('mail_templates')->where('key', $template->value)->lockForUpdate()->value('id');
 
-        foreach (SetLocale::SUPPORTED_LOCALES as $locale) {
-            if (isset($overrides[$locale])) {
-                DB::table('mail_template_translations')->upsert(
-                    [['mail_template_id' => $id, 'locale' => $locale, ...$overrides[$locale]]],
-                    ['mail_template_id', 'locale'],
-                    ['subject', 'body'],
-                );
-            } else {
-                DB::table('mail_template_translations')
-                    ->where('mail_template_id', $id)
-                    ->where('locale', $locale)
-                    ->delete();
-            }
+        foreach ($overrides as $locale => $override) {
+            DB::table('mail_template_translations')->upsert(
+                [['mail_template_id' => $id, 'locale' => $locale, ...$override]],
+                ['mail_template_id', 'locale'],
+                ['subject', 'body'],
+            );
         }
+        // After the writes: a DELETE that finds no row locks the gap where another template's rows go (MySQL),
+        // so two saves that each delete first deadlock.
+        DB::table('mail_template_translations')
+            ->where('mail_template_id', $id)
+            ->whereIn('locale', array_diff(SetLocale::SUPPORTED_LOCALES, array_keys($overrides)))
+            ->delete();
     }
 
     /** Bounded by bytes, not characters: the body lives in a TEXT column (65535 bytes). */
