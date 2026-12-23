@@ -19,11 +19,27 @@ class SearchExcerptTest extends TestCase
         $this->assertSame('…'.str_repeat('あ', 12).'抹茶'.str_repeat('い', 126).'…', SearchExcerpt::of($text, ['抹茶']));
     }
 
-    public function test_the_first_of_the_terms_decides(): void
+    public function test_the_longest_term_is_quoted_rather_than_one_that_stands_everywhere(): void
     {
-        $text = 'tea '.str_repeat('あ', 300).'抹茶';
+        $text = '明日の件です。'.str_repeat('い', 200).'会議室は三階です';
 
-        $this->assertStringStartsWith('tea ', SearchExcerpt::of($text, ['抹茶', 'tea']));
+        $this->assertStringContainsString('会議室は三階です', SearchExcerpt::of($text, ['の', '会議室']));
+    }
+
+    public function test_the_spelling_that_was_typed_comes_before_another(): void
+    {
+        $text = str_repeat('。', 40).'ガイド'.str_repeat('い', 200).'がいどの本';
+
+        $this->assertStringContainsString('がいどの本', SearchExcerpt::of($text, ['がいど']));
+    }
+
+    public function test_an_emoji_is_never_cut_in_two(): void
+    {
+        foreach (['👍🏽', '🇯🇵', '👨‍👩‍👧‍👦', "か\u{3099}"] as $emoji) {
+            $text = str_repeat($emoji, 40).'会議'.str_repeat($emoji, 200);
+
+            $this->assertSame('…'.str_repeat($emoji, 12).'会議'.str_repeat($emoji, 126).'…', SearchExcerpt::of($text, ['会議']));
+        }
     }
 
     public function test_a_term_is_found_across_case_kana_and_width(): void

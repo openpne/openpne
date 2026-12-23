@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
-/** The stretch of a text around the first of its search terms, on one line. */
+/** The stretch of a text around a search term found in it, on one line. */
 final class SearchExcerpt
 {
     private const LENGTH = 140;
@@ -13,27 +13,59 @@ final class SearchExcerpt
     private const LEAD = 12;
 
     /**
-     * A term that only the database's comparison finds leaves the text's beginning.
+     * Quotes the longest of the terms, which says more than a short one that stands everywhere. One
+     * that only the database's comparison finds leaves the text's beginning.
      *
      * @param  list<string>  $terms
      */
     public static function of(string $text, array $terms): string
     {
         $line = trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
-        $folded = self::fold($line);
-        $found = array_filter(array_map(fn (string $term): int|false => mb_strpos($folded, self::fold($term)), $terms), is_int(...));
+        usort($terms, fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
+
+        $at = 0;
+        foreach ($terms as $term) {
+            $found = self::position($line, $term);
+            if ($found !== null) {
+                $at = $found;
+                break;
+            }
+        }
 
         // The beginning is kept whenever it already shows the term.
-        $first = $found === [] ? 0 : min($found);
-        $start = $first <= self::LEAD * 2 ? 0 : $first - self::LEAD;
-        $cut = mb_substr($line, $start, self::LENGTH);
+        $lead = $at <= self::LEAD * 2 ? mb_substr($line, 0, $at) : implode('', array_slice(self::characters(mb_substr($line, 0, $at)), -self::LEAD));
+        $rest = self::characters($lead.mb_substr($line, $at));
+        $quote = implode('', array_slice($rest, 0, self::LENGTH));
 
-        return ($start > 0 ? '…' : '').$cut.($start + self::LENGTH < mb_strlen($line) ? '…' : '');
+        return (mb_strlen($lead) < $at ? '…' : '').$quote.(count($rest) > self::LENGTH ? '…' : '');
     }
 
-    /** One character for one character, so that a place in the folded text is the same place in the text. */
-    private static function fold(string $text): string
+    /** As typed before across kana and width, which not every engine takes for one (docs/internals/text-comparison.md, "Search and name order"). */
+    private static function position(string $line, string $term): ?int
     {
-        return mb_convert_case(mb_convert_kana($text, 'KCas'), MB_CASE_LOWER_SIMPLE);
+        foreach ([self::lower(...), fn (string $text): string => self::lower(mb_convert_kana($text, 'KCas'))] as $fold) {
+            $at = mb_strpos($fold($line), $fold($term));
+            if ($at !== false) {
+                return $at;
+            }
+        }
+
+        return null;
+    }
+
+    /** Like the kana conversion, one character for one, so that a place in the folded text is the same place in the text. */
+    private static function lower(string $text): string
+    {
+        return mb_convert_case($text, MB_CASE_LOWER_SIMPLE);
+    }
+
+    /**
+     * As a reader counts them: an emoji with its skin tone is one, and is never cut in two.
+     *
+     * @return list<string>
+     */
+    private static function characters(string $text): array
+    {
+        return preg_match_all('/\X/u', $text, $matches) > 0 ? $matches[0] : [];
     }
 }
