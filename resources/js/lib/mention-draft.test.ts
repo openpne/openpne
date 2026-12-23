@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyEdit, applyPick, detectTrigger, keyAction, offeredCandidates, toPayload, type DraftMention } from './mention-draft.ts';
+import { applyEdit, applyPick, detectTrigger, fromEntities, keyAction, offeredCandidates, toPayload, type DraftMention } from './mention-draft.ts';
 
 const GRIN = '\u{1F600}';
 
@@ -229,5 +229,21 @@ test('rows come out ascending by offset', () => {
     assert.deepEqual(toPayload(draft, value), [
         { member_id: 9, offset: 0, length: 4 },
         { member_id: 7, offset: 5, length: 6 },
+    ]);
+});
+
+test('a stored mention comes back to a draft that sends the same row', () => {
+    const value = `${GRIN} @Alice${GRIN} @Bob`;
+    const stored = [
+        { memberId: 7, offset: 2, length: 7 },
+        { memberId: 9, offset: 10, length: 4 },
+    ];
+
+    const draft = fromEntities(stored, value);
+
+    assert.deepEqual(draft, [picked(3, `Alice${GRIN}`), picked(12, 'Bob', 9)]);
+    assert.deepEqual(toPayload(draft, value), [
+        { member_id: 7, offset: 2, length: 7 },
+        { member_id: 9, offset: 10, length: 4 },
     ]);
 });

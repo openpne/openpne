@@ -38,6 +38,12 @@ final readonly class GroupTalkPermissions
         return $message->member_id !== null && $message->member_id === $this->member->getKey();
     }
 
+    /** Rewriting is speaking in the room, so an author who has left it may retract their words and not change them. */
+    public function canEdit(GroupMessage $message): bool
+    {
+        return $this->canPost && $this->owns($message);
+    }
+
     /** An author who has since left the group keeps the ability to retract their own words. */
     public function canDelete(GroupMessage $message): bool
     {

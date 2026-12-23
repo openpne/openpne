@@ -8,6 +8,7 @@ use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\GroupTalk\Actions\DeleteGroupMessage;
 use App\Features\GroupTalk\Actions\MarkTalkRead;
 use App\Features\GroupTalk\Actions\SetTalkMute;
+use App\Features\GroupTalk\Actions\UpdateGroupMessage;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
 use App\Features\GroupTalk\Queries\GroupTalkMentionCandidates;
 use App\Features\GroupTalk\Queries\GroupTalkMessages;
@@ -24,6 +25,7 @@ use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GroupTalk\MarkTalkReadRequest;
 use App\Http\Requests\GroupTalk\StoreGroupMessageRequest;
+use App\Http\Requests\GroupTalk\UpdateGroupMessageRequest;
 use App\LinkCard\LinkCardSync;
 use App\Models\Group;
 use App\Models\GroupMessage;
@@ -380,6 +382,45 @@ class GroupTalkController extends Controller
         }
 
         return response()->noContent();
+    }
+
+    public function edit(Request $request, Group $group, GroupMessage $message): View|RedirectResponse
+    {
+        abort_unless($message->group_id === $group->getKey(), 404);
+        abort_unless(GroupTalkPermissions::for($group, $this->viewer())->canEdit($message), 404);
+
+        // Modern edits in a dialog over the row, so this address is only the message's place.
+        if (SurfaceResolver::resolve($request, 'group') === SurfaceResolver::MODERN) {
+            return redirect()->route('group.talk.show', ['group' => $group, 'm' => $message->getKey()]);
+        }
+
+        $this->markLocalNavGroup($group);
+
+        return view('group-talk.edit', ['group' => $group, 'message' => $message->load('mentions', 'images.file')]);
+    }
+
+    public function update(UpdateGroupMessageRequest $request, Group $group, GroupMessage $message, UpdateGroupMessage $action, ReplyReferences $replies): JsonResponse|RedirectResponse
+    {
+        $viewer = $this->viewer();
+
+        try {
+            $message = $action($viewer, $message, $request->validated('body'), $request->mentions());
+        } catch (GroupTalkActionException) {
+            abort(404);
+        }
+
+        if ($request->wantsJson()) {
+            $message->load(GroupTalkMessages::WITH);
+
+            return response()->json([
+                // The words are what changed: the row keeps the chips it was drawn with.
+                'message' => GroupMessageSerializer::message($message, GroupTalkPermissions::for($group, $viewer), [], $replies->of($group, $message)),
+                // Which of this answer and a poll's is the later one.
+                'version' => (int) $message->reactions_version,
+            ])->header('Cache-Control', 'private, no-store');
+        }
+
+        return redirect()->route('group.talk.show', ['group' => $group, 'm' => $message->getKey()])->with('status', __('Saved.'));
     }
 
     public function showDelete(Request $request, Group $group, GroupMessage $message): View|RedirectResponse

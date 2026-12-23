@@ -31,7 +31,7 @@ class GroupMessageSerializer
      * @param  array<int, GroupMessage>  $parents  the answered messages of the whole page; required
      *                                             rather than defaulted, since a caller that omitted it would draw every
      *                                             reply as one whose parent was deleted
-     * @return array{id: int, body: string, createdAt: string, cursor: string, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null, mentions: list<array{memberId: int, offset: int, length: int}>, images: list<array{id: int, url: string, thumbnailUrl: string, fitSources: list<array{url: string, box: int}>, cropSources: array{tall?: list<array{url: string, width: int}>, wide?: list<array{url: string, width: int}>}, width: int|null, height: int|null, animatedSources: list<array{url: string, box: int}>}>, linkCard: array{url: string, title: string, description: string|null, siteName: string|null, domain: string, layout: string, imageUrl: string|null, imageWidth: int|null, imageHeight: int|null, fitSources: list<array{url: string, box: int}>}|null, reactions: list<array{emoji: string, count: int, mine: bool}>, inReplyTo: array{deleted: bool, id?: int, cursor?: string, author?: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null, excerpt?: string, thumbnailUrl?: string|null}|null, isOwn: bool, canDelete: bool}
+     * @return array{id: int, body: string, createdAt: string, editedAt: string|null, cursor: string, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null, mentions: list<array{memberId: int, offset: int, length: int}>, images: list<array{id: int, url: string, thumbnailUrl: string, fitSources: list<array{url: string, box: int}>, cropSources: array{tall?: list<array{url: string, width: int}>, wide?: list<array{url: string, width: int}>}, width: int|null, height: int|null, animatedSources: list<array{url: string, box: int}>}>, linkCard: array{url: string, title: string, description: string|null, siteName: string|null, domain: string, layout: string, imageUrl: string|null, imageWidth: int|null, imageHeight: int|null, fitSources: list<array{url: string, box: int}>}|null, reactions: list<array{emoji: string, count: int, mine: bool}>, inReplyTo: array{deleted: bool, id?: int, cursor?: string, author?: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null, excerpt?: string, thumbnailUrl?: string|null}|null, isOwn: bool, canEdit: bool, canDelete: bool}
      */
     public static function message(GroupMessage $message, GroupTalkPermissions $permissions, array $reactions, array $parents): array
     {
@@ -43,6 +43,7 @@ class GroupMessageSerializer
             'id' => $message->getKey(),
             'body' => $message->body,
             'createdAt' => self::instant($message->created_at),
+            'editedAt' => $message->edited_at === null ? null : self::instant($message->edited_at),
             'cursor' => (string) GroupTalkCursor::of($message),
             'author' => self::author($message->author),
             'mentions' => self::mentions($message),
@@ -52,6 +53,7 @@ class GroupMessageSerializer
             'reactions' => $reactions,
             'inReplyTo' => self::inReplyTo($message, $parents),
             'isOwn' => $permissions->owns($message),
+            'canEdit' => $permissions->canEdit($message),
             'canDelete' => $permissions->canDelete($message),
         ];
     }

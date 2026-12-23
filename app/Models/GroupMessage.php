@@ -12,9 +12,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/**
- * A message is never edited, so HasLinkCard's invalidation half has no call site here.
- */
 #[Fillable(['group_id', 'member_id', 'in_reply_to_id', 'body'])]
 class GroupMessage extends Model
 {
@@ -26,7 +23,7 @@ class GroupMessage extends Model
 
     protected function casts(): array
     {
-        return ['link_card_synced_at' => 'datetime'];
+        return ['link_card_synced_at' => 'datetime', 'edited_at' => 'datetime'];
     }
 
     /** @return BelongsTo<Group, $this> */

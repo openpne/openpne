@@ -53,7 +53,7 @@ class TimelinePostUpgrade extends UpgradeStep
     /** A null link_card_synced_at is the "never examined" state the read path fetches a card for. */
     public function targetDefaults(): array
     {
-        return ['link_card_id', 'link_card_synced_at'];
+        return ['link_card_id', 'link_card_synced_at', 'edited_at'];
     }
 
     public function gaps(): array

@@ -1,6 +1,6 @@
 # Group talk
 
-A group's **talk** is one linear conversation of `group_messages` rows: no editing, no threading. A
+A group's **talk** is one linear conversation of `group_messages` rows, without threading. A
 message carries **no audience of its own** — unlike a timeline post's `visibility` — because the group
 already answers who may read it. Start at
 [`GroupTalkController`](../../app/Features/GroupTalk/GroupTalkController.php) and
@@ -207,7 +207,7 @@ the composer state machine are the timeline's
 **A body is not read for `@`.** `CreateGroupMessage` stores the ranges its caller hands it: the
 composer's picker, or the MCP reply, where the server writes the handle and its range
 ([mcp.md](mcp.md#answering-someone)) and passes `mentionsRequired` so a dropped row rolls the message
-back rather than leaving a handle nobody can edit out.
+back rather than leaving a handle that names nobody.
 
 **The room is the mentionable set.**
 [`GroupTalkMentionCandidates`](../../app/Features/GroupTalk/Queries/GroupTalkMentionCandidates.php)
@@ -316,6 +316,22 @@ exactly when its group is ([`GroupTalkAccess::canView`](../../app/Features/Group
 and the file's owning unit is `groupTalk`, so switching talk off takes the bytes with the screen. Like
 the conversation, it applies no per-row filter.
 
+## Editing a message
+
+The author may change the words of a message at any time, on the timeline's terms
+([timeline.md](timeline.md#editing)): the author alone, a mark and no earlier words, no notification,
+attachments and the reply reference untouched. What is talk's own
+([`UpdateGroupMessage`](../../app/Features/GroupTalk/Actions/UpdateGroupMessage.php)):
+
+- **The author must still be a member**, as for posting. One who left may still delete what they wrote.
+- **The words may be emptied only beside an attachment**, as [when posting](#a-picture-is-a-message).
+- **An open Modern screen is told.** The edit bumps [the version](#the-version-is-the-second-watermark)
+  of the message and of the answers quoting it, since an answer draws the words it quotes. Only answers
+  among the room's newest `QUOTES_REACH` messages are looked for: no index leads from a message to its
+  answers. An older one shows the new words on the next load, and so does a Classic screen.
+- **The editor's own screen** folds the answer in unless a poll has already passed its version, so an
+  answer that arrives late cannot put earlier words back.
+
 ## Deleting a message or a group
 
 Neither a cascade nor the polymorphic `reactable_id` takes File bytes or reactions with a message, so
@@ -327,8 +343,8 @@ the messages answering it.
 
 ## Link cards
 
-The first URL is previewed ([link-cards.md](link-cards.md)), and a message cannot be edited, so
-nothing invalidates its card. The conversation page is the read trigger
+The first URL is previewed ([link-cards.md](link-cards.md)), and an [edit](#editing-a-message) detaches
+the card and has it read again. The conversation page is the read trigger
 ([link-cards.md](link-cards.md#the-conversation-page-is-talks-detail-page)).
 
 ## Reactions
@@ -340,14 +356,14 @@ and reactions are invisible to unread: they create no message row and no unread 
 
 ### The version is the second watermark
 
-The poll reads forward from a `(created_at, id)` position, which neither a reaction nor a link card
-arriving late moves ([link-cards.md](link-cards.md#the-conversation-page-is-talks-detail-page)). So
+The poll reads forward from a `(created_at, id)` position, which neither a reaction, an edit nor a link
+card arriving late moves ([link-cards.md](link-cards.md#the-conversation-page-is-talks-detail-page)). So
 `groups.talk_reaction_seq` issues a number per change and the touched
 `group_messages.reactions_version` records it
 ([`TalkReactionVersion`](../../app/Features/GroupTalk/TalkReactionVersion.php)), not a timestamp; the
 `UPDATE` on the group row makes it unique and monotonic within the group. The names say reactions, which
 came first; they stay because a tab opened before an update goes on asking with them. The `reactions` unit does not govern
-the version, since a card needs it with reactions off.
+the version, since an edit and a card need it with reactions off.
 
 `GET .../talk/messages` takes an optional `reactionsAfter`. A request without the parameter is
 answered without `touched` and `reactionsVersion`, because the direct-message conversation shares the
@@ -381,6 +397,7 @@ bar's top at every width, accepted over giving the first row a different geometr
   "who may read this" the same way everywhere.
 - **Post = membership**; `topic_post_authority` is deliberately not consulted, so an admins-only board
   does not silence the group's chat.
+- **Edit = the author**, while they may post ([above](#editing-a-message)).
 - **Delete = the author, or a manager** of the group ([group-boards.md](group-boards.md#roles)).
 
 A refusal is 404, so whether a group has a conversation is not observable.

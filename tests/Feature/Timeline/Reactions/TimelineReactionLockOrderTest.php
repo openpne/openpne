@@ -8,6 +8,7 @@ use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Features\Timeline\Actions\DeleteTimelinePost;
+use App\Features\Timeline\Actions\UpdateTimelinePost;
 use App\Features\Timeline\TimelineReactionSurface;
 use App\Models\Member;
 use App\Models\TimelinePost;
@@ -135,6 +136,34 @@ class TimelineReactionLockOrderTest extends TestCase
         $this->assertNotNull($outcome);
         $this->assertStringStartsWith('waited:', $outcome, "the removal did not wait ({$outcome})");
         $this->assertMatchesRegularExpression('/from `members`.*lock in share mode/is', substr($outcome, strlen('waited:')), "waited on the wrong statement: {$outcome}");
+    }
+
+    public function test_an_edit_naming_a_leaving_member_waits_at_their_member_row_before_any_thread_lock(): void
+    {
+        $leaving = Member::factory()->create(['name' => 'Alice']);
+        $root = TimelinePost::factory()->create(['body' => 'hi']);
+        TimelinePost::factory()->replyTo($root)->create(['member_id' => $leaving->getKey()]);
+        $outcome = null;
+
+        Member::deleting(function (Member $member) use (&$outcome, $leaving, $root): void {
+            if ($member->is($leaving)) {
+                $outcome = $this->onSecondConnection(function () use ($leaving, $root): string {
+                    try {
+                        app(UpdateTimelinePost::class)($root->member, $root, 'hi @Alice', [['member_id' => (int) $leaving->getKey(), 'offset' => 3, 'length' => 6]]);
+
+                        return 'written';
+                    } catch (QueryException $e) {
+                        return 'waited:'.$e->getSql();
+                    }
+                });
+            }
+        });
+
+        app(WithdrawMember::class)($leaving);
+
+        $this->assertNotNull($outcome);
+        $this->assertMatchesRegularExpression('/^waited:.*from `members`.*lock in share mode/is', $outcome);
+        $this->assertSame('hi', $root->fresh()?->body);
     }
 
     /** The reply lands between the sweep's enumeration and its thread hold, where a consistent read's snapshot would hide it. */

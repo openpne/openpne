@@ -585,6 +585,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/timeline/tag/{tag}', 'tag')->name('timeline.tag');
         Route::get('/timeline/tag/{tag}/rows', 'tagRows')->name('timeline.tag.rows');
         Route::post('/timeline/create', 'store')->middleware([EnsureTimelinePostingEnabled::class, 'throttle:posting'])->name('timeline.store');
+        Route::get('/timeline/edit/{timelinePost}', 'edit')->whereNumber('timelinePost')->middleware(EnsureTimelinePostingEnabled::class)->name('timeline.edit');
+        Route::post('/timeline/update/{timelinePost}', 'update')->whereNumber('timelinePost')->middleware([EnsureTimelinePostingEnabled::class, 'throttle:posting'])->name('timeline.update');
         Route::get('/timeline/deleteConfirm/{timelinePost}', 'showDelete')->whereNumber('timelinePost')->name('timeline.delete.show');
         Route::post('/timeline/delete/{timelinePost}', 'delete')->whereNumber('timelinePost')->name('timeline.delete');
         Route::post('/timeline/{timelinePost}/reply', 'storeReply')->whereNumber('timelinePost')->middleware([EnsureTimelinePostingEnabled::class, 'throttle:posting'])->name('timeline.reply.store');
@@ -999,6 +1001,10 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         // Neither is throttled as posting: one is a reading side effect and the other a preference.
         Route::post('/groups/{group}/talk/read', 'read')->whereNumber('group')->name('group.talk.read');
         Route::post('/groups/{group}/talk/mute', 'mute')->whereNumber('group')->name('group.talk.mute');
+        Route::get('/groups/{group}/talk/messages/{message}/edit', 'edit')
+            ->whereNumber(['group', 'message'])->name('group.talk.edit');
+        Route::post('/groups/{group}/talk/messages/{message}/edit', 'update')
+            ->whereNumber(['group', 'message'])->middleware('throttle:posting')->name('group.talk.update');
         // POST delete on its own URL, as the boards do; the path carries the group as well as the
         // message so the two can be checked against each other.
         Route::get('/groups/{group}/talk/messages/{message}/delete', 'showDelete')

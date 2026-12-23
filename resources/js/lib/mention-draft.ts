@@ -1,4 +1,5 @@
 import { codePointLength, utf16ToCodePoint } from './code-points.ts';
+import type { MentionEntity } from './entity-split.ts';
 
 /**
  * The payload submitted has to describe the body submitted with it, through every edit. A draft
@@ -217,4 +218,18 @@ export function toPayload(mentions: DraftMention[], value: string): MentionPaylo
             length: 1 + codePointLength(mention.label),
         }))
         .sort((a, b) => a.offset - b.offset);
+}
+
+/**
+ * toPayload's inverse, for a stored body opened to be edited. The label is the text the range covers and
+ * not the member's name of today, which may have changed since.
+ */
+export function fromEntities(entities: MentionEntity[], value: string): DraftMention[] {
+    const points = Array.from(value);
+
+    return entities.map((entity) => ({
+        memberId: entity.memberId,
+        label: points.slice(entity.offset + 1, entity.offset + entity.length).join(''),
+        start: points.slice(0, entity.offset).join('').length,
+    }));
 }
