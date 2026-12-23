@@ -16,8 +16,8 @@ class GroupNewPostFanout
     private const CHUNK = 1000;
 
     /**
-     * @param  Builder<Member>  $audience  the members to reach, already excluding the author and anyone the caller notified inline
-     * @param  bool  $mailTemplateEnabled  the group-posting template's admin toggle, resolved once by the caller
+     * @param  Builder<Member>  $audience  the members to reach, already excluding the actor and anyone the caller notified inline
+     * @param  bool  $mailTemplateEnabled  the mail template's admin toggle, resolved once by the caller
      * @param  callable(list<string>): Notification  $makeNotification
      */
     public function run(Builder $audience, NotificationKind $kind, bool $mailTemplateEnabled, callable $makeNotification): void

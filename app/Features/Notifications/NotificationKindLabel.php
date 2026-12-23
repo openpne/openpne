@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Features\Notifications;
 
 use App\Features\AiAccount\OwnerDisclosure;
+use App\Features\GroupEvent\EventArrangementChange;
 use App\Notifications\CommentReason;
+use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Support\LocalizedDate;
 
 /**
@@ -17,6 +19,10 @@ final class NotificationKindLabel
     /** A row about a group names it; one whose group is gone, or about none, takes the sentence without. */
     public static function for(?string $kind, ?string $reason, ?string $actorName, ?string $groupName = null): string
     {
+        if ($kind === EventArrangementsChangedNotification::KIND) {
+            return self::eventArrangements($reason, $groupName);
+        }
+
         $name = $actorName ?? __('%Withdrawn_member%');
         $cause = $reason === null ? null : CommentReason::tryFrom($reason);
 
@@ -83,6 +89,24 @@ final class NotificationKindLabel
             'group_talk_mention' => __(':name mentioned you in the talk of :group.', $names),
             'group_talk_new_message' => __(':name posted in the talk of :group.', $names),
             default => null,
+        };
+    }
+
+    /** Names nobody: it also reaches a participant on one side of a block with the member who made the change. */
+    private static function eventArrangements(?string $reason, ?string $groupName): string
+    {
+        $change = $reason === null ? null : EventArrangementChange::tryFrom($reason);
+
+        return $groupName === null
+            ? match ($change) {
+                EventArrangementChange::Date => __('The date or time of an event you joined has changed.'),
+                EventArrangementChange::Place => __('The place of an event you joined has changed.'),
+                default => __('The date and place of an event you joined have changed.'),
+            }
+        : match ($change) {
+            EventArrangementChange::Date => __('The date or time of an event you joined in :group has changed.', ['group' => $groupName]),
+            EventArrangementChange::Place => __('The place of an event you joined in :group has changed.', ['group' => $groupName]),
+            default => __('The date and place of an event you joined in :group have changed.', ['group' => $groupName]),
         };
     }
 

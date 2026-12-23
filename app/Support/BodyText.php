@@ -18,6 +18,12 @@ final class BodyText
      */
     private const URL = '%((?<![A-Za-z0-9_])[Hh][Tt][Tt][Pp][Ss]?:\/\/[!#-;=?-~]+[#-(*+\-/-9=@-[\\\\^-~])%';
 
+    /** A URL with no path whose last character is one that a further host label comes after, which a dot after a port is not. */
+    private const OPEN_AUTHORITY = '%^[^:]+:\/\/(?![^/?#@]*:[0-9]+\.$)[^/?#]*[._@-]$%';
+
+    /** Text after a URL that goes on with a non-ASCII host label. A sign counts only in a label with another after it, as no host ends in one. */
+    private const HOST_GOES_ON = '%^\.?(?![!-~])(?:[\p{L}\p{N}\p{M}]|\p{S}[\p{L}\p{N}\p{S}\p{M}_-]*\.(?:[\p{L}\p{N}]|(?![!-~])\p{S}))%u';
+
     /** OpenPNE 3 truncates the visible link text (op_auto_link_text truncate_len). */
     private const VISIBLE_URL_LIMIT = 57;
 
@@ -35,21 +41,14 @@ final class BodyText
      */
     public static function urls(?string $text): array
     {
-        if (preg_match_all(self::URL, (string) $text, $matches) === false) {
-            return [];
-        }
-
-        return $matches[1];
+        return array_column(array_filter(self::segments($text), fn (array $segment): bool => $segment[1]), 0);
     }
 
     public static function render(?string $text): HtmlString
     {
-        $segments = preg_split(self::URL, (string) $text, -1, PREG_SPLIT_DELIM_CAPTURE);
-
         $html = '';
-        foreach ($segments as $i => $segment) {
-            // preg_split with a captured delimiter puts the URLs at the odd indices.
-            $html .= $i % 2 === 1 ? self::link($segment) : nl2br(e($segment));
+        foreach (self::segments($text) as [$segment, $isUrl]) {
+            $html .= $isUrl ? self::link($segment) : nl2br(e($segment));
         }
 
         return new HtmlString($html);
@@ -76,6 +75,29 @@ final class BodyText
     public static function stripDecoration(?string $text): string
     {
         return preg_replace(self::DECORATION_TAG, '', (string) $text) ?? (string) $text;
+    }
+
+    /** @return list<array{string, bool}> [text, whether it is linked] */
+    private static function segments(?string $text): array
+    {
+        $parts = preg_split(self::URL, (string) $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [(string) $text];
+
+        $segments = [];
+        foreach ($parts as $i => $part) {
+            // preg_split with a captured delimiter puts the URLs at the odd indices.
+            $segments[] = [$part, $i % 2 === 1 && ! self::isCutInHost($part, $parts[$i + 1])];
+        }
+
+        return $segments;
+    }
+
+    /** Whether the URL stopped at a non-ASCII host label, so that its host is not the one written (docs/internals/body-text.md, "Bare URLs"). */
+    private static function isCutInHost(string $url, string $after): bool
+    {
+        // The URL pattern leaves a final dot out of the URL.
+        $written = str_starts_with($after, '.') ? $url.'.' : $url;
+
+        return preg_match(self::OPEN_AUTHORITY, $written) === 1 && preg_match(self::HOST_GOES_ON, $after) === 1;
     }
 
     private static function link(string $url): string

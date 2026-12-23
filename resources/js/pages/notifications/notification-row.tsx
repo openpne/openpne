@@ -56,7 +56,13 @@ export function NotificationRow({ item }: { item: FeedItem }) {
                     {item.label}
                 </span>
                 {item.excerpt !== null && (
-                    <span className="line-clamp-2 whitespace-pre-line break-words text-sm text-muted-foreground">
+                    <span
+                        className={cn(
+                            'whitespace-pre-line break-words text-sm text-muted-foreground',
+                            // Title, date and place, one line each.
+                            item.kind === 'group_event_arrangements_changed' ? 'line-clamp-3' : 'line-clamp-2',
+                        )}
+                    >
                         {item.excerpt}
                     </span>
                 )}

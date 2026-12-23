@@ -36,6 +36,7 @@ enum NotificationKind: string
     case GroupEventCommentNewPost = 'group_event_comment_new_post';
     case GroupEventReplyNewPost = 'group_event_reply_new_post';
     case GroupEventRelatedNewPost = 'group_event_related_new_post';
+    case GroupEventArrangementsChanged = 'group_event_arrangements_changed';
 
     case GroupTalkMention = 'group_talk_mention';
     case GroupTalkNewMessage = 'group_talk_new_message';
@@ -162,6 +163,12 @@ enum NotificationKind: string
                 category: NotificationCategory::GroupEvent,
                 op3Name: 'communityEventRelatedNewPost',
                 caption: 'Comments on events you commented on',
+                isWired: true,
+            ),
+            // OpenPNE 3 told nobody of an edit, so there is no stored preference to import.
+            self::GroupEventArrangementsChanged => new NotificationKindDefinition(
+                category: NotificationCategory::GroupEvent,
+                caption: 'Changes to the date or place of events you joined',
                 isWired: true,
             ),
             // OpenPNE 3 had no group chat, so there is no stored preference to import.

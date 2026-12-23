@@ -95,6 +95,7 @@ class NotificationKindTest extends TestCase
                 NotificationKind::GroupEventCommentNewPost,
                 NotificationKind::GroupEventReplyNewPost,
                 NotificationKind::GroupEventRelatedNewPost,
+                NotificationKind::GroupEventArrangementsChanged,
                 NotificationKind::GroupTalkMention,
                 NotificationKind::GroupTalkNewMessage,
                 NotificationKind::FriendLinkConfirm,

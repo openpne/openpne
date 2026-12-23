@@ -255,6 +255,25 @@ is no separate row of faces and no picture grid — an excerpt carries both.
 Every optional section key is absent rather than empty, so nothing on the page has to decide what
 `[]` means, and an issue whose stories all dropped but one is simply an issue of one.
 
+## Today's birthdays
+
+Under the band the front page names the members whose birthday is today. **They are read live and are
+no part of the issue.** The ledger would lose most of them on a small site, where a quiet day
+publishes nothing, and an archive would keep a list of birthdays under each past day. So a past day's
+page has none, a front page with no issue yet still has them, and the day is the calendar's, from
+midnight, not the 06:00 day.
+
+[`BirthdaysOn`](../../app/Features/Profile/Queries/BirthdaysOn.php) lists a member whose birthday
+field every member may read, the viewer included. One kept to friends is left out for a friend too,
+who finds it on the profile: a member who chose a narrower audience did not ask to be announced. A
+member who blocks the viewer is left out, the year is never sent, and February 29 is kept on March 1
+in a common year, as in the Classic birthday box. The list is capped with friends of the viewer
+first, and says how many more there are.
+
+It reads `value_datetime` alone, as the Classic birthday box and the member search do, so a birthday
+imported with its year withheld ([member-profile.md](member-profile.md#storage-model)) shows on the
+profile and is not listed.
+
 ## The month page
 
 `/home/{y}/{m}` draws one month of issues, newest first: each day as its date and the first few
