@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Upgrade\Runner;
 
-use App\Models\UpgradeState;
 use App\Support\ClassicThemes;
 use App\Support\SnsSettingKey;
 use App\Upgrade\InsertSelectCompiler;
@@ -65,7 +64,7 @@ final class ClassicThemeSelection implements Phase
             return true;
         }
 
-        if (UpgradeState::query()->where('step_key', self::KEY)->where('status', UpgradeState::STATUS_COMPLETED)->exists()) {
+        if (Checkpoint::isCompleted(self::KEY)) {
             $report->skipped(self::KEY, 'already completed');
 
             return true;
@@ -74,13 +73,7 @@ final class ClassicThemeSelection implements Phase
         $report->started(self::KEY);
 
         try {
-            UpgradeState::updateOrCreate(['step_key' => self::KEY], [
-                'status' => UpgradeState::STATUS_RUNNING,
-                'started_at' => now(),
-                'finished_at' => null,
-                'rows_affected' => null,
-                'error' => null,
-            ]);
+            Checkpoint::running(self::KEY);
 
             $selected = $this->select($sourcePrefix, $sourceDatabase);
             $theme = $selected ?? '';
@@ -91,21 +84,10 @@ final class ClassicThemeSelection implements Phase
                     ['value' => $theme],
                 );
 
-                UpgradeState::updateOrCreate(['step_key' => self::KEY], [
-                    'status' => UpgradeState::STATUS_COMPLETED,
-                    'rows_affected' => 1,
-                    'finished_at' => now(),
-                ]);
+                Checkpoint::completed(self::KEY, 1);
             });
         } catch (Throwable $e) {
-            rescue(static fn () => UpgradeState::updateOrCreate(['step_key' => self::KEY], [
-                'status' => UpgradeState::STATUS_FAILED,
-                'error' => RunReport::failureMessage($e),
-                'finished_at' => now(),
-            ]));
-            report($e);
-
-            $report->failed(self::KEY, RunReport::failureMessage($e), $e);
+            Checkpoint::failed(self::KEY, $e, $report);
 
             return false;
         }

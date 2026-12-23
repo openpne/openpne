@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Upgrade\Runner;
 
-use App\Models\UpgradeState;
 use App\Support\OperatorContentConversion;
 use App\Support\OperatorContentItem;
 use Illuminate\Support\Facades\DB;
@@ -45,7 +44,7 @@ final class OperatorMarkdownTransform implements Phase
             return true;
         }
 
-        if (UpgradeState::query()->where('step_key', self::KEY)->where('status', UpgradeState::STATUS_COMPLETED)->exists()) {
+        if (Checkpoint::isCompleted(self::KEY)) {
             $report->skipped(self::KEY, 'already completed');
 
             return true;
@@ -54,34 +53,17 @@ final class OperatorMarkdownTransform implements Phase
         $report->started(self::KEY);
 
         try {
-            UpgradeState::updateOrCreate(['step_key' => self::KEY], [
-                'status' => UpgradeState::STATUS_RUNNING,
-                'started_at' => now(),
-                'finished_at' => null,
-                'rows_affected' => null,
-                'error' => null,
-            ]);
+            Checkpoint::running(self::KEY);
 
             $items = DB::transaction(function () use ($tables): array {
                 $items = (new OperatorContentConversion('run the upgrade again (shorten the imported copy in this database; a shortened OpenPNE 3 value needs --force-restart)'))->run($tables);
 
-                UpgradeState::updateOrCreate(['step_key' => self::KEY], [
-                    'status' => UpgradeState::STATUS_COMPLETED,
-                    'rows_affected' => count(array_filter($items, static fn (OperatorContentItem $item): bool => $item->written)),
-                    'finished_at' => now(),
-                ]);
+                Checkpoint::completed(self::KEY, count(array_filter($items, static fn (OperatorContentItem $item): bool => $item->written)));
 
                 return $items;
             });
         } catch (Throwable $e) {
-            rescue(static fn () => UpgradeState::updateOrCreate(['step_key' => self::KEY], [
-                'status' => UpgradeState::STATUS_FAILED,
-                'error' => RunReport::failureMessage($e),
-                'finished_at' => now(),
-            ]));
-            report($e);
-
-            $report->failed(self::KEY, RunReport::failureMessage($e), $e);
+            Checkpoint::failed(self::KEY, $e, $report);
 
             return false;
         }

@@ -3,7 +3,6 @@
 namespace App\Upgrade\Runner;
 
 use App\Auth\PasswordScheme;
-use App\Models\UpgradeState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Throwable;
@@ -54,7 +53,7 @@ final class PasswordWrap implements Phase
                 continue;
             }
 
-            if ($this->isCompleted($key)) {
+            if (Checkpoint::isCompleted($key)) {
                 $report->skipped($key, 'already completed');
 
                 continue;
@@ -73,13 +72,7 @@ final class PasswordWrap implements Phase
         $report->started($key);
 
         try {
-            UpgradeState::updateOrCreate(['step_key' => $key], [
-                'status' => UpgradeState::STATUS_RUNNING,
-                'started_at' => now(),
-                'finished_at' => null,
-                'rows_affected' => null,
-                'error' => null,
-            ]);
+            Checkpoint::running($key);
 
             $wrapped = 0;
 
@@ -108,34 +101,15 @@ final class PasswordWrap implements Phase
                 $report->progress($key, "{$wrapped} rows so far");
             }
 
-            UpgradeState::updateOrCreate(['step_key' => $key], [
-                'status' => UpgradeState::STATUS_COMPLETED,
-                'rows_affected' => $wrapped,
-                'finished_at' => now(),
-            ]);
+            Checkpoint::completed($key, $wrapped);
 
             $report->done($key, "{$wrapped} rows", $wrapped);
 
             return true;
         } catch (Throwable $e) {
-            rescue(static fn () => UpgradeState::updateOrCreate(['step_key' => $key], [
-                'status' => UpgradeState::STATUS_FAILED,
-                'error' => RunReport::failureMessage($e),
-                'finished_at' => now(),
-            ]));
-            report($e);
-
-            $report->failed($key, RunReport::failureMessage($e), $e);
+            Checkpoint::failed($key, $e, $report);
 
             return false;
         }
-    }
-
-    private function isCompleted(string $key): bool
-    {
-        return UpgradeState::query()
-            ->where('step_key', $key)
-            ->where('status', UpgradeState::STATUS_COMPLETED)
-            ->exists();
     }
 }
