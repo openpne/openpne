@@ -59,6 +59,18 @@ class GuestFlashLimitTest extends TestCase
         $this->assertStoredBelow(2 * GuestFlashLimit::MAX_BYTES);
     }
 
+    public function test_a_guests_error_messages_are_bounded_together(): void
+    {
+        Route::middleware('web')->post('/__errors', fn () => back()->withErrors(
+            ['name' => 'Too short.', str_repeat('k', 200_000) => 'x', 'long' => str_repeat('m', 200_000), 'email' => 'Not an address.'],
+        ));
+
+        $this->post('/__errors')->assertRedirect();
+
+        $this->assertSame(['name' => ['Too short.'], 'email' => ['Not an address.']], session('errors')['default']['messages']);
+        $this->assertStoredBelow(10_000);
+    }
+
     public function test_an_error_bag_named_at_length_is_not_kept(): void
     {
         $this->post('/__form', ['email' => 'x', '_error_bag' => str_repeat('b', 200_000)])->assertRedirect();

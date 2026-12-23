@@ -246,6 +246,27 @@ class MemberDevicesTest extends TestCase
         $this->assertSame([], $this->subscribed($member));
     }
 
+    public function test_a_request_running_as_a_sign_in_from_before_logins_were_named_is_logged_out_registers_no_push(): void
+    {
+        $this->configureVapid();
+        $member = Member::factory()->create();
+        $old = $this->signIn($member);
+        $this->rewrite($this->sessionId($old), fn (array $d): array => array_diff_key($d, [$this->guard()->loginKeyName() => 1]));
+        Route::middleware('web')->get('/_probe/late-push', function () use ($member) {
+            SessionRevocation::revokeLogin($member->fresh(), MemberSessions::currentKey(session()->driver()));
+            try {
+                app(RegisterPushDevice::class)($member, session()->driver(), 'https://push.example.com/late', str_repeat('k', 87), str_repeat('a', 22), 'aes128gcm');
+            } catch (AuthenticationException) {
+                return 'refused';
+            }
+
+            return 'registered';
+        });
+
+        $this->assertSame('refused', $this->send($old, 'GET', '/_probe/late-push')->getContent());
+        $this->assertSame([], $this->subscribed($member));
+    }
+
     public function test_a_sign_in_from_before_logins_were_named_keeps_its_pushes_when_it_logs_out_the_others(): void
     {
         $this->configureVapid();

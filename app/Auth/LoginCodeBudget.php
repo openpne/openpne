@@ -20,17 +20,18 @@ class LoginCodeBudget
      */
     public function reserve(Member $member): void
     {
-        $failures = AtomicCounter::hit(self::key($member), ReauthCodeBudget::PAUSE_SECONDS);
+        $key = self::key($member);
+        $failures = AtomicCounter::hit($key, ReauthCodeBudget::PAUSE_SECONDS);
 
         if ($failures <= ReauthCodeBudget::MAX_CONSECUTIVE) {
             return;
         }
 
-        if ($failures === ReauthCodeBudget::MAX_CONSECUTIVE + 1) {
-            // Logged before the fallible enqueue, which must not suppress the audit record.
+        $begins = $failures === ReauthCodeBudget::MAX_CONSECUTIVE + 1;
+        if ($begins) {
             SecurityLog::event('mfa.login_codes_paused', ['guard' => 'member', 'member_id' => $member->getKey()]);
-            $member->notify(new MfaLoginCodesPausedNotification($member->locale ?? app()->getLocale()));
         }
+        CodePauseNotice::send($key, $begins, $member, new MfaLoginCodesPausedNotification($member->locale ?? app()->getLocale()));
 
         throw ValidationException::withMessages([
             'code' => __('Authenticator app codes are paused for signing in to your account after too many wrong ones. Use a recovery code or a passkey, or try again tomorrow.'),

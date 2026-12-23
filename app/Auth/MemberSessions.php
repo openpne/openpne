@@ -102,7 +102,6 @@ final class MemberSessions
 
         return new MemberSession(
             key: $login === null ? self::idKey((string) $row->id) : ReauthLogin::digest($login),
-            login: $login,
             signedInAt: $signedInAt,
             lastActiveAt: (int) $row->last_activity,
             ip: $row->ip_address === null ? null : (string) $row->ip_address,

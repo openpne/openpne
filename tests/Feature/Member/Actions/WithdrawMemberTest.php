@@ -27,6 +27,7 @@ use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Models\TimelinePostImage;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -585,6 +586,31 @@ class WithdrawMemberTest extends TestCase
             ->where('role', GroupRole::Admin->value)
             ->pluck('member_id');
         $this->assertSame([$a->getKey()], $admins->all());
+    }
+
+    public function test_a_group_joined_as_its_only_member_withdraws_goes_to_who_joined(): void
+    {
+        $leaving = Member::factory()->create();
+        $joiner = Member::factory()->create();
+        $group = Group::factory()->create();
+        GroupMember::factory()->admin()->create(['group_id' => $group->getKey(), 'member_id' => $leaving->getKey()]);
+        $joined = false;
+        // Fired as the dissolve begins: the withdrawal has already found the group to have no one else.
+        Event::listen(TransactionCommitted::class, function () use (&$joined, $joiner, $group): void {
+            if (! $joined && collect(debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS))->contains('function', 'handOverAdminGroups')) {
+                $joined = true;
+                (new JoinGroup)($joiner, $group);
+            }
+        });
+
+        $this->withdraw($leaving);
+
+        $this->assertTrue($joined);
+        $this->assertModelMissing($leaving);
+        $this->assertSame(
+            [[$joiner->getKey(), GroupRole::Admin]],
+            GroupMember::query()->where('group_id', $group->getKey())->get()->map(fn (GroupMember $seat): array => [$seat->member_id, $seat->role])->all(),
+        );
     }
 
     public function test_primary_member_cannot_be_withdrawn(): void

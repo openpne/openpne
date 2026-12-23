@@ -55,9 +55,7 @@ final class SessionRevocation
         DB::transaction(function () use ($member, $session, $key): void {
             // Before the devices are read, or one could register itself again in between and still be deleted.
             Member::whereKey($member->getKey())->lockForUpdate()->first();
-            if ($session->login !== null) {
-                ReauthLogin::end((int) $member->getKey(), $session->login, $session->signedInAt);
-            }
+            ReauthLogin::endKey((int) $member->getKey(), $session->key, $session->signedInAt);
             self::deletePushDevices(self::pushDevicesOf($member, $key), $member);
         });
 

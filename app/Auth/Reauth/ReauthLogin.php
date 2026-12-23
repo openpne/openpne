@@ -74,23 +74,28 @@ final class ReauthLogin
      */
     public static function end(int $memberId, string $identifier, ?int $signedInAt): void
     {
-        $digest = self::digest($identifier);
+        self::endKey($memberId, self::digest($identifier), $signedInAt);
+    }
+
+    /** `end()` by the key of a sign-in in the device list, which one made before logins carried an identifier has too. */
+    public static function endKey(int $memberId, string $key, ?int $signedInAt): void
+    {
         $now = now()->getTimestamp();
         $absolute = self::guard()->absoluteMinutes() ?? MemberSessionLifetime::absoluteMinutes();
 
-        DB::transaction(function () use ($memberId, $digest, $now, $absolute, $signedInAt): void {
+        DB::transaction(function () use ($memberId, $key, $now, $absolute, $signedInAt): void {
             if (! Member::whereKey($memberId)->lockForUpdate()->exists()) {
                 return;
             }
 
             // Endings before grants, the order an issue locks them in: the reverse deadlocks with another member's issue on MySQL.
             ReauthEnding::insertOrIgnore([
-                'login_key' => $digest,
+                'login_key' => $key,
                 'member_id' => $memberId,
                 'expires_at' => ($signedInAt ?? $now) + $absolute * 60 + ReauthGrants::LONGEST_SECONDS,
             ]);
 
-            ReauthGrant::where('member_id', $memberId)->where('login_key', $digest)
+            ReauthGrant::where('member_id', $memberId)->where('login_key', $key)
                 ->whereNull('used_at')->whereNull('revoked_at')
                 ->update(['revoked_at' => $now]);
         });

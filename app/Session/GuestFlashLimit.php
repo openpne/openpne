@@ -3,12 +3,13 @@
 namespace App\Session;
 
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Support\MessageBag;
 use Illuminate\Support\ViewErrorBag;
 
 /** See docs/internals/sessions.md, "What a guest's form leaves". */
 final class GuestFlashLimit
 {
-    /** Of the old input as a whole, as the session's JSON writes it. */
+    /** Of the old input as a whole and of the error messages as a whole, as the session's JSON writes them. */
     public const MAX_BYTES = 65536;
 
     private const MAX_BAG_NAME_BYTES = 100;
@@ -24,10 +25,13 @@ final class GuestFlashLimit
         $errors = $session->get('errors');
         if ($errors instanceof ViewErrorBag) {
             $kept = array_filter($errors->getBags(), fn (int|string $name): bool => strlen((string) $name) <= self::MAX_BAG_NAME_BYTES, ARRAY_FILTER_USE_KEY);
-            if (count($kept) < count($errors->getBags())) {
+            $messages = array_map(fn (MessageBag $bag): array => $bag->getMessages(), $kept);
+            $over = self::bytes($messages) > self::MAX_BYTES;
+            if ($over || count($kept) < count($errors->getBags())) {
+                $left = self::MAX_BYTES;
                 $bags = new ViewErrorBag;
                 foreach ($kept as $name => $bag) {
-                    $bags->put((string) $name, $bag);
+                    $bags->put((string) $name, $over ? new MessageBag(array_filter(self::fitting($messages[$name], $left))) : $bag);
                 }
                 $session->put('errors', $bags);
             }
