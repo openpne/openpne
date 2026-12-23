@@ -2,6 +2,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { UnreadSync } from './unread-sync';
 import { answer, visibility, wire } from '@/lib/test-fetch';
+import { trackPageLanding } from '@/lib/page-landing';
 import { UNREAD_REFRESH_EVENT } from '@/lib/unread-refresh';
 import type { UnreadCounts } from '@/types';
 
@@ -139,6 +140,28 @@ test('a refused or dropped read changes nothing', async () => {
 
     expect(inertia.replaceProp).not.toHaveBeenCalled();
     expect(pushLib.setAppBadge).not.toHaveBeenCalled();
+});
+
+test('counts answered while another page is landing are not written but read again once it has', async () => {
+    vi.useFakeTimers();
+    const net = wire();
+    arrive({ unread: counts(1) });
+    render(<UnreadSync />);
+    vi.clearAllMocks();
+    let land = () => {};
+    void trackPageLanding(new Promise<void>((resolve) => (land = resolve)));
+
+    ring();
+    await net.settle(0, answer({ unread: counts(5), talkNavRooms: null }));
+    expect(inertia.replaceProp).not.toHaveBeenCalled();
+    expect(net.fetch).toHaveBeenCalledTimes(1);
+
+    land();
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    expect(net.fetch).toHaveBeenCalledTimes(2);
+    await net.settle(1, answer({ unread: counts(0), talkNavRooms: null }));
+    expect(inertia.replaceProp).toHaveBeenCalledWith('unread', counts(0));
+    expect(inertia.replaceProp).not.toHaveBeenCalledWith('unread', counts(5));
 });
 
 test('the worker asking for a refresh is read for even on a hidden tab and answered on its port; other messages are not', () => {

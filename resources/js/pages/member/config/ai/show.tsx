@@ -25,6 +25,7 @@ import { useT } from '@/lib/i18n';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { AVATAR_CROP } from '@/lib/image-crop';
 import { wipeOnPageCache } from '@/lib/page-cache-wipe';
+import { pageLanded } from '@/lib/page-landing';
 import type { ReauthState } from '@/lib/reauth-methods';
 import { useDateFormat } from '@/lib/use-date-format';
 import type { MemberRef } from '@/pages/community/types';
@@ -302,6 +303,8 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
         setGrant(null);
         setFormShown(false);
         setReadOnly(false);
+        // The member may have followed a link while this was out; the write would cancel that visit.
+        await pageLanded();
         router.replaceProp('flash', { status: answer.status ?? null, error: answer.error ?? null });
         router.reload({ only: ['tokens'] });
     };
