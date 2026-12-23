@@ -74,7 +74,7 @@ class ClassicProfileGadgetTest extends TestCase
 
         $top = strpos($content, '<div id="Top">');
         $box = strpos($content, 'id="informationAboutThisIsYourProfilePage"');
-        $center = strpos($content, '<div id="Center">');
+        $center = strpos($content, '<div id="Center" role="main">');
         $this->assertNotFalse($top);
         $this->assertNotFalse($box);
         $this->assertNotFalse($center);

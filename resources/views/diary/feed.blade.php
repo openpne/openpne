@@ -15,7 +15,7 @@
         <x-classic.parts id="diarySearchFormLine" name="searchFormLine">
             <form method="GET" action="{{ route('diary.search') }}">
                 <p class="form">
-                    <input id="keyword" type="text" class="input_text" name="keyword" size="30" value="{{ $keyword }}">
+                    <input id="keyword" type="text" class="input_text" name="keyword" size="30" aria-label="{{ __('Keyword') }}" value="{{ $keyword }}">
                     <input type="submit" class="input_submit" value="{{ __('Search') }}">
                 </p>
             </form>
