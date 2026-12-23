@@ -33,7 +33,9 @@ class TickHousekeepingTest extends TestCase
     public function test_it_runs_once_per_site_day_and_not_for_guests(): void
     {
         $runs = 0;
-        $this->mock(Housekeeping::class)->shouldReceive('run')->andReturnUsing(function () use (&$runs): int {
+        $housekeeping = $this->mock(Housekeeping::class);
+        $housekeeping->shouldReceive('pruneNotifications')->andReturn(0);
+        $housekeeping->shouldReceive('run')->andReturnUsing(function () use (&$runs): int {
             $runs++;
 
             return 0;
@@ -44,6 +46,7 @@ class TickHousekeepingTest extends TestCase
         $this->assertSame(0, $runs, 'a guest request took the day');
         $this->actingAs($member)->get('/dashboard');
         $this->assertSame(1, $runs);
+        $this->travelTo(today()->endOfDay());
         $this->actingAs($member)->get('/dashboard');
         $this->assertSame(1, $runs, 'the same day ran twice');
         $this->travel(1)->days();

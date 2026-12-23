@@ -32,6 +32,9 @@ if ($offset !== null) {
     // Spent OAuth codes, tokens and never-used clients; also run by TickHousekeeping.
     Schedule::command('openpne:prune-oauth')->cron(ScheduleOffset::daily('00:00', $offset));
 
+    // Old notifications; also run by TickHousekeeping, a few seconds of it an hour. In the background for the reason below.
+    Schedule::command('openpne:prune-notifications')->cron(ScheduleOffset::daily('00:00', $offset))->runInBackground();
+
     // In the background: this can run for minutes, and a per-minute systemd timer skips rather than
     // queues while the last `schedule:run` is still running, so the daily sweeps would go missing.
     Schedule::command('openpne:prune-link-cards')->cron(ScheduleOffset::weekly(0, '03:10', $offset))->runInBackground();
