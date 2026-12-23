@@ -4,11 +4,17 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
+use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Auth\RegistrationMode;
+use App\Features\Group\GroupRole;
+use App\Features\Group\JoinPolicy;
 use App\Filament\Pages\InviteMembers;
 use App\Filament\Pages\RegistrationSettings;
 use App\Filament\Pages\SnsBaseSettings;
+use App\Filament\Resources\Groups\GroupResource;
 use App\Filament\Widgets\FirstStepsWidget;
+use App\Models\AdminOperation;
+use App\Models\Group;
 use App\Models\Member;
 use App\Support\SnsSettingKey;
 use Filament\Facades\Filament;
@@ -22,6 +28,8 @@ class FirstStepsWidgetTest extends TestCase
     use RefreshDatabase;
 
     private const ALONE = 'You are the only member so far';
+
+    private const EVERYONE = 'that everyone joins on registering';
 
     protected function setUp(): void
     {
@@ -94,6 +102,60 @@ class FirstStepsWidgetTest extends TestCase
 
         $this->setSnsSetting(SnsSettingKey::RegistrationMode, RegistrationMode::Closed->value);
         Livewire::test(FirstStepsWidget::class)->assertSee(self::ALONE)->assertSee('href="'.RegistrationSettings::getUrl().'"', false);
+    }
+
+    private function leaveTheAdministratorAlone(): void
+    {
+        Member::query()->whereKeyNot(Filament::auth()->id())->delete();
+    }
+
+    public function test_a_lone_administrator_creates_the_group_everyone_joins_from_the_dashboard(): void
+    {
+        $this->leaveTheAdministratorAlone();
+
+        Livewire::test(FirstStepsWidget::class)
+            ->assertSeeInOrder([self::EVERYONE, self::ALONE])
+            ->callAction('createDefaultGroup', ['name' => 'Harbor square'])
+            ->assertNotified()
+            ->assertDontSee(self::EVERYONE)
+            ->assertSee(self::ALONE);
+
+        $group = Group::query()->sole();
+        $this->assertSame(['Harbor square', true, JoinPolicy::Open], [$group->name, $group->is_default, $group->register_policy]);
+        $this->assertSame([[(int) Filament::auth()->id(), GroupRole::Admin]], $group->members->map(fn ($row) => [(int) $row->member_id, $row->role])->all());
+        $this->assertSame(1, AdminOperation::query()->where('operation', AdminOperationType::GroupMadeDefault)->where('subject_id', $group->getKey())->count());
+    }
+
+    public function test_a_member_who_registered_while_the_dialog_was_open_is_in_the_group_too(): void
+    {
+        $this->leaveTheAdministratorAlone();
+        $dialog = Livewire::test(FirstStepsWidget::class)->mountAction('createDefaultGroup')->fillForm(['name' => 'Harbor square']);
+        $first = Member::factory()->create();
+        $this->assertFalse(FirstStepsWidget::canView());
+
+        $dialog->callMountedAction()->assertOk()->assertNotified();
+
+        $this->assertTrue(Group::query()->sole()->members()->where('member_id', $first->getKey())->exists());
+    }
+
+    public function test_the_group_everyone_joins_is_asked_for_only_while_it_can_still_be_the_first_thing(): void
+    {
+        // A second member is there, as on a site moved from OpenPNE 3.
+        $this->assertFalse(FirstStepsWidget::canView());
+
+        $this->leaveTheAdministratorAlone();
+        $group = Group::factory()->create();
+        Livewire::test(FirstStepsWidget::class)
+            ->assertSee(self::EVERYONE)
+            ->assertSee('href="'.GroupResource::getUrl().'"', false)
+            ->assertActionHidden('createDefaultGroup');
+
+        $group->update(['is_default' => true]);
+        Livewire::test(FirstStepsWidget::class)->assertDontSee(self::EVERYONE)->assertSee(self::ALONE);
+
+        $group->delete();
+        $this->setSnsSetting(SnsSettingKey::FeatureGroupEnabled, false);
+        Livewire::test(FirstStepsWidget::class)->assertDontSee(self::EVERYONE)->assertSee(self::ALONE);
     }
 
     public function test_production_settings_are_listed_except_on_a_developer_s_own_machine(): void

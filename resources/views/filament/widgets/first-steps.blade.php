@@ -12,11 +12,15 @@
                         <x-filament::button tag="a" size="sm" color="gray" :href="$step['screen']::getUrl()">
                             {{ $step['screen']::getNavigationLabel() }}
                         </x-filament::button>
+                    @elseif (isset($step['action']))
+                        {{ $this->getAction($step['action']) }}
                     @endif
                 </li>
             @endforeach
         </ul>
     </x-filament::section>
+
+    <x-filament-actions::modals />
 
     @once
         <style>
