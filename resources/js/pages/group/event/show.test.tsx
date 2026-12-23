@@ -1,15 +1,16 @@
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import GroupEventShow from './show';
 import type { EventDetail, EventThread } from '@/pages/community/types';
+import { ConfirmDialogHost } from '@/components/confirm-dialog';
 import { fakeT } from '@/lib/test-i18n';
 import { stubCoarsePointer } from '@/lib/test-pointer';
 import { renderWithProviders } from '@/lib/test-render';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
-const inertia = vi.hoisted(() => ({ page: {} as { component: string; url: string; props: Record<string, unknown> } }));
+const inertia = vi.hoisted(() => ({ page: {} as { component: string; url: string; props: Record<string, unknown> }, post: vi.fn(), form: { body: '', processing: false, sent: null as Record<string, unknown> | null } }));
 
 vi.mock('@inertiajs/react', () => ({
     usePage: () => inertia.page,
@@ -19,12 +20,23 @@ vi.mock('@inertiajs/react', () => ({
         </a>
     ),
     Head: () => null,
-    router: { visit: () => {}, post: () => {} },
-    useForm: () => ({ data: { body: '', images: [], files: [] }, errors: {}, processing: false, setData: () => {}, transform: () => {}, post: () => {}, reset: () => {} }),
+    router: { visit: () => {}, post: inertia.post },
+    useForm: () => {
+        const data = { body: inertia.form.body, images: [], files: [] };
+        let transform = (value: typeof data): Record<string, unknown> => value;
+
+        return {
+            data, errors: {}, processing: inertia.form.processing, setData: () => {}, reset: () => {},
+            transform: (next: typeof transform) => { transform = next; },
+            post: () => { inertia.form.sent = transform(data); },
+        };
+    },
 }));
 
 afterEach(() => {
     cleanup();
+    inertia.post.mockReset();
+    inertia.form = { body: '', processing: false, sent: null };
     vi.useRealTimers();
     vi.unstubAllGlobals();
 });
@@ -55,7 +67,7 @@ const comment = { id: 22, number: 1, body: 'a comment', images: [], files: [], l
 
 const thread: EventThread = { comments: [], total: 0, page: 1, lastPage: 1, ascending: true, hasOlder: false, hasNewer: false, olderPage: null, newerPage: null };
 
-function renderShow(canComment: boolean, reactions = event.reactions, comments: EventThread['comments'] = [], canEdit = false, canDelete = canEdit) {
+function renderShow(canComment: boolean, reactions = event.reactions, comments: EventThread['comments'] = [], canEdit = false, canDelete = canEdit, participation: Record<string, unknown> = {}) {
     inertia.page = {
         component: 'group/event/show',
         url: '/events/12',
@@ -67,8 +79,10 @@ function renderShow(canComment: boolean, reactions = event.reactions, comments: 
             canEdit,
             canDelete,
             isParticipant: false,
-            rosterOpen: true,
+            joinPending: false,
+            roster: 'open',
             isFull: false,
+            ...participation,
             reactionVocabulary: ['\u{1F44D}'],
             renderGeneration: 'g1',
             auth: { user: { id: 3 } },
@@ -78,8 +92,15 @@ function renderShow(canComment: boolean, reactions = event.reactions, comments: 
         },
     };
 
-    return renderWithProviders(<GroupEventShow />);
+    return renderWithProviders(
+        <>
+            <GroupEventShow />
+            <ConfirmDialogHost />
+        </>,
+    );
 }
+
+const renderParticipation = (isMember: boolean, participation: Record<string, unknown> = {}) => renderShow(isMember, [], [], false, false, participation);
 
 test('a member reacts to the body on its own endpoint', () => {
     const fetch = vi.fn(() => new Promise<Response>(() => {}));
@@ -151,4 +172,68 @@ test('an editor edits and deletes the event from the kebab in its header; a memb
     cleanup();
     renderShow(true);
     expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+});
+
+test('a member joins in one press, with the comment box empty', () => {
+    renderParticipation(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Participate in this event' }));
+    expect(inertia.post).toHaveBeenCalledWith('/events/12/participation', {}, expect.anything());
+});
+
+test('a participant cancels once they have said yes, not before', async () => {
+    renderParticipation(true, { isParticipant: true, isFull: true });
+    expect(screen.getByText('You are taking part in this event.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel to join' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(inertia.post).not.toHaveBeenCalled();
+    await act(async () => {
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel to join' }));
+    });
+    expect(inertia.post).toHaveBeenCalledWith('/events/12/participation/delete', {}, expect.anything());
+});
+
+test.each([
+    [{ roster: 'closed' }, 'This event has closed.'],
+    [{ roster: 'expired' }, 'The application deadline has passed.'],
+    [{ isFull: true }, 'This event is full.'],
+])('an event that takes nobody says why instead of offering the button: %o', (participation, reason) => {
+    renderParticipation(true, participation);
+    expect(screen.getByText(reason)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Participate in this event' })).toBeNull();
+});
+
+test('a reader outside the group is led to its page, and told of a request already waiting', () => {
+    renderParticipation(false);
+    expect(screen.queryByRole('button', { name: 'Participate in this event' })).toBeNull();
+    expect(screen.getAllByRole('link', { name: 'Open the %community% page' })[0]?.getAttribute('href')).toBe('/groups/2');
+    expect(screen.queryByText('Your join request is awaiting approval.')).toBeNull();
+
+    cleanup();
+    renderParticipation(false, { joinPending: true });
+    expect(screen.getAllByText('Your join request is awaiting approval.').length).toBeGreaterThan(0);
+});
+
+test('a comment is sent as a comment alone, which leaves participation as it is', () => {
+    inertia.form.body = 'See you there';
+    renderParticipation(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+    expect(inertia.form.sent).toMatchObject({ body: 'See you there', comment: '1' });
+});
+
+test('joining waits for a comment on its way, and a comment for a join: a second visit would abort the first', () => {
+    inertia.form = { body: 'See you there', processing: true, sent: null };
+    renderParticipation(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Participate in this event' }).disabled).toBe(true);
+
+    cleanup();
+    inertia.form.processing = false;
+    inertia.post.mockImplementation((_url: string, _data: object, options: { onStart: () => void }) => options.onStart());
+    renderParticipation(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Participate in this event' }));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Post comment' }).disabled).toBe(true);
+});
+
+test('a participant who has left the group is told to join it again to cancel', () => {
+    renderParticipation(false, { isParticipant: true });
+    expect(screen.getByText('To cancel, join this %community% again first.')).toBeTruthy();
 });

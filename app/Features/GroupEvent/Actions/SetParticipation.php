@@ -9,35 +9,37 @@ use App\Models\GroupEvent;
 use App\Models\Member;
 use Illuminate\Support\Facades\DB;
 
-class ToggleParticipation
+class SetParticipation
 {
     /**
      * A full event blocks joining only. Lock the event row so the capacity check and the insert
      * cannot race two joins past the cap.
-     *
-     * @return bool the member's participation state after the toggle (true = now joined)
      */
-    public function __invoke(Member $member, GroupEvent $event): bool
+    public function __invoke(Member $member, GroupEvent $event, bool $joining): void
     {
         if (! GroupEventAccess::canParticipate($event, $member)) {
             throw new GroupEventActionException(GroupEventActionFailure::NotMember);
         }
 
-        return DB::transaction(function () use ($member, $event): bool {
-            $locked = GroupEvent::whereKey($event->getKey())->lockForUpdate()->first();
+        DB::transaction(function () use ($member, $event, $joining): void {
+            $locked = GroupEvent::whereKey($event->getKey())->lockForUpdate()->firstOrFail();
 
-            return $this->apply($member, $locked);
+            $this->apply($member, $locked, $joining);
         });
     }
 
     /**
      * The caller must already be inside a transaction holding $event's row lock; the capacity and
-     * membership predicates query under it, so they cannot race a concurrent join.
-     *
-     * @return bool the member's participation state after the toggle (true = now joined)
+     * membership predicates query under it, so they cannot race a concurrent join. Asking for the
+     * state the member is already in succeeds whatever the roster allows, so a repeated press is
+     * never answered with an error.
      */
-    public function apply(Member $member, GroupEvent $event): bool
+    public function apply(Member $member, GroupEvent $event, bool $joining): void
     {
+        if ($event->isParticipant($member) === $joining) {
+            return;
+        }
+
         // OpenPNE 3 checks closed/expired before the join-or-leave branch, so both block either
         // direction.
         if ($event->isClosed()) {
@@ -47,10 +49,10 @@ class ToggleParticipation
             throw new GroupEventActionException(GroupEventActionFailure::EventExpired);
         }
 
-        if ($event->isParticipant($member)) {
+        if (! $joining) {
             $event->participants()->detach($member);
 
-            return false;
+            return;
         }
 
         if ($event->isFull()) {
@@ -58,7 +60,5 @@ class ToggleParticipation
         }
 
         $event->participants()->attach($member);
-
-        return true;
     }
 }
