@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Home\Serializers;
 
+use App\Features\Diary\DiaryTitle;
 use App\Features\Diary\Serializers\DiarySerializer;
 use App\Features\GroupEvent\Serializers\GroupEventSerializer;
 use App\Features\GroupTopic\Serializers\GroupTopicSerializer;
@@ -332,7 +333,7 @@ final class HomeIssueSerializer
         return match (true) {
             $source instanceof Diary => self::card(
                 $source,
-                self::dek($source->body, $source->format),
+                DiaryTitle::own($source) === '' ? '' : self::dek($source->body, $source->format),
                 null,
                 self::countOf($source, 'comments'),
             ),
@@ -360,7 +361,7 @@ final class HomeIssueSerializer
     private static function headline(Diary|TimelinePost|GroupTopic|GroupEvent $source): string
     {
         return match (true) {
-            $source instanceof Diary => (string) $source->title,
+            $source instanceof Diary => DiaryTitle::label($source),
             $source instanceof TimelinePost => self::postLines($source)[0],
             default => (string) $source->name,
         };

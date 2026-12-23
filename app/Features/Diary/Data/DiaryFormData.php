@@ -8,6 +8,7 @@ use App\Support\Visibility;
 final readonly class DiaryFormData
 {
     public function __construct(
+        // '' for an entry without one.
         public string $title,
         public string $body,
         public Visibility $visibility,

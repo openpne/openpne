@@ -66,6 +66,15 @@ class HomeIssueSerializerTest extends TestCase
 
     // --- what a story is, on a front page ---
 
+    public function test_an_untitled_diary_is_headlined_by_its_opening_and_has_no_dek(): void
+    {
+        $this->feature(HomeIssueSection::Stories, Diary::factory()->create(['title' => '', 'body' => "Soup\nand bread"]));
+
+        $story = $this->page()['issue']['stories'][0];
+
+        $this->assertSame(['Soup and bread', ''], [$story['headline'], $story['dek']]);
+    }
+
     public function test_a_story_is_a_headline_a_dek_and_a_picture(): void
     {
         $diary = Diary::factory()->create([

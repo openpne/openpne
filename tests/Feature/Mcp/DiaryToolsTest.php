@@ -427,6 +427,20 @@ class DiaryToolsTest extends McpTestCase
         Event::assertDispatched(DiaryPosted::class);
     }
 
+    public function test_an_entry_is_posted_without_a_title_and_says_so(): void
+    {
+        Event::fake([DiaryPosted::class]);
+        $this->acting(Member::factory()->create());
+
+        foreach ([[], ['title' => '  '], ['title' => null]] as $title) {
+            OpenPneServer::tool(PostDiaryTool::class, ['body' => 'hello', ...$title])
+                ->assertOk()
+                ->assertStructuredContent(fn ($json) => $json->where('diary.title', '')->where('diary.excerpt', 'hello')->etc());
+        }
+
+        $this->assertSame(3, Diary::where('title', '')->count());
+    }
+
     public function test_a_markdown_entry_is_stored_as_written_and_read_back_as_text(): void
     {
         Notification::fake();
@@ -538,11 +552,9 @@ class DiaryToolsTest extends McpTestCase
         foreach (['', '   ', "\n\n", " \t ", 42] as $blank) {
             OpenPneServer::tool(PostDiaryTool::class, ['title' => 'Blank', 'body' => $blank])
                 ->assertHasErrors(['body']);
-            OpenPneServer::tool(PostDiaryTool::class, ['title' => $blank, 'body' => 'text'])
-                ->assertHasErrors(['title']);
         }
 
-        OpenPneServer::tool(PostDiaryTool::class, ['body' => 'no title'])->assertHasErrors(['title']);
+        OpenPneServer::tool(PostDiaryTool::class, ['title' => 42, 'body' => 'text'])->assertHasErrors(['title']);
 
         $this->assertSame(0, Diary::query()->count());
 

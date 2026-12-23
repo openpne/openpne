@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Diary\Serializers;
 
+use App\Features\Diary\DiaryTitle;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Models\Diary;
 use App\Models\DiaryComment;
@@ -29,7 +30,7 @@ class McpDiarySerializer
     {
         return [
             'diaryId' => (int) $diary->getKey(),
-            'title' => $diary->title,
+            'title' => DiaryTitle::own($diary),
             'excerpt' => BodyRenderer::excerpt($diary->body, $diary->format),
             // A slug, never the stored int: Open is 0, and a raw 0 reads as "no audience".
             'visibility' => $diary->visibility->slug(),
@@ -50,7 +51,7 @@ class McpDiarySerializer
     {
         return [
             'diaryId' => (int) $diary->getKey(),
-            'title' => $diary->title,
+            'title' => DiaryTitle::own($diary),
             'body' => BodyRenderer::plainText($diary->body, $diary->format),
             'visibility' => $diary->visibility->slug(),
             ...self::counts($diary),
@@ -152,7 +153,7 @@ class McpDiarySerializer
             'comments' => $page['rows']->map(fn (DiaryComment $comment) => [
                 ...self::comment($comment),
                 'diaryId' => (int) $comment->diary_id,
-                'diaryTitle' => $comment->diary->title,
+                'diaryTitle' => DiaryTitle::label($comment->diary),
             ])->values()->all(),
             'hasMore' => $page['hasMore'],
             'lastDiaryCommentId' => $page['rows']->isEmpty() ? $after : (int) $page['rows']->last()->getKey(),
@@ -175,7 +176,7 @@ class McpDiarySerializer
     {
         return $schema->object([
             'diaryId' => $schema->integer()->required(),
-            'title' => $schema->string()->required(),
+            'title' => $schema->string()->required()->description('Empty when the entry was posted without one.'),
             'excerpt' => $schema->string()->required(),
             ...self::entrySchema($schema),
         ]);
@@ -185,7 +186,7 @@ class McpDiarySerializer
     {
         return $schema->object([
             'diaryId' => $schema->integer()->required(),
-            'title' => $schema->string()->required(),
+            'title' => $schema->string()->required()->description('Empty when the entry was posted without one.'),
             'body' => $schema->string()->required(),
             ...self::entrySchema($schema),
             'comments' => $schema->array()->items(self::commentSchema($schema))->required(),
@@ -204,7 +205,7 @@ class McpDiarySerializer
             'comments' => $schema->array()->items($schema->object([
                 ...self::commentProperties($schema),
                 'diaryId' => $schema->integer()->required(),
-                'diaryTitle' => $schema->string()->required(),
+                'diaryTitle' => $schema->string()->required()->description('The entry\'s title, or the opening of its text when it has none.'),
             ]))->required(),
             'hasMore' => $schema->boolean()->required(),
             'lastDiaryCommentId' => $schema->integer()->nullable()->required(),

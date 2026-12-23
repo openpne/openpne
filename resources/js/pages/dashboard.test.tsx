@@ -32,6 +32,7 @@ const user: AuthUser = { id: 1, name: 'Viewer', email: 'viewer@example.com', ima
 const diary = {
     id: 7,
     title: 'Morning walk',
+    label: 'Morning walk',
     excerpt: '',
     visibility: 'members',
     commentCount: 0,
