@@ -82,8 +82,10 @@ queries and the sidebar's room list ([group-talk.md](group-talk.md#the-joined-gr
 and nothing else, then pushes both into the shared props client-side
 ([`unread-sync.tsx`](../../resources/js/components/unread-sync.tsx)). The document title mirrors the
 layer-3 unread-row count as a `(N) ` prefix, applied through Inertia's title callback because the
-head manager owns that DOM write. A failed refresh keeps what it has. There is no websocket at this
-layer; a closed tab is reached by web push instead (below).
+head manager owns that DOM write. A failed refresh keeps what it has, and one
+answered while another page is landing is read again once it has: a client-side prop write in that
+gap cancels the visit ([`page-landing.ts`](../../resources/js/lib/page-landing.ts)). There is no
+websocket at this layer; a closed tab is reached by web push instead (below).
 
 **Read-state separation is the invariant**: layer-1 counts never consume `read_at`, and reading
 the feed never mutates domain state. The other direction is the rule, not a violation of it —
