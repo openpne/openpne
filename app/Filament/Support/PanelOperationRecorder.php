@@ -240,10 +240,11 @@ final class PanelOperationRecorder
                 $stored instanceof Navigation => $labels(fn (string $lang): string => $stored->getCaption($lang)),
                 $stored instanceof Profile => $labels(fn (string $lang): array => [$stored->getCaption($lang), (string) $stored->getInfo($lang)]),
                 $stored instanceof ProfileOption => $labels(fn (string $lang): string => $stored->getLabel($lang)),
-                // A save writes a row for every field the form shows, blank ones included.
+                // A save writes a row for every field the form shows, blank ones and defaults included.
                 $stored instanceof Gadget => $stored->configs
                     ->mapWithKeys(fn (GadgetConfig $config): array => [$config->name => (string) $config->value])
                     ->reject(fn (string $value): bool => $value === '')
+                    ->union(GadgetKindRegistry::configDefaults($stored->name, $stored->context))
                     ->sortKeys()
                     ->all(),
                 default => [],

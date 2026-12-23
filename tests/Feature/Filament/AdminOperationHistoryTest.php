@@ -302,6 +302,18 @@ class AdminOperationHistoryTest extends TestCase
         $this->assertDatabaseCount('admin_operations', 0);
     }
 
+    public function test_storing_the_defaults_a_gadget_was_drawn_with_is_not_recorded(): void
+    {
+        $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'diaryList', 'sort_order' => 0]);
+
+        Livewire::test(EditGadget::class, ['record' => $gadget->getKey()])->call('save')->assertHasNoFormErrors();
+        $this->assertDatabaseHas('gadget_configs', ['gadget_id' => $gadget->id, 'name' => 'max']);
+        $this->assertDatabaseCount('admin_operations', 0);
+
+        Livewire::test(EditGadget::class, ['record' => $gadget->getKey()])->fillForm(['config_max' => '10'])->call('save')->assertHasNoFormErrors();
+        $this->assertDatabaseCount('admin_operations', 1);
+    }
+
     /** The OpenPNE 3 upgrade stores every term, those left at their default included; the first save drops these rows. */
     public function test_dropping_a_term_row_that_held_the_default_is_not_recorded(): void
     {
