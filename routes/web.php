@@ -26,6 +26,7 @@ use App\Features\GroupEvent\GroupEventController;
 use App\Features\GroupEvent\GroupEventReactionController;
 use App\Features\GroupTalk\GroupTalkController;
 use App\Features\GroupTalk\GroupTalkReactionController;
+use App\Features\GroupTalk\GroupTalkSearchController;
 use App\Features\GroupTopic\GroupBoardSearchController;
 use App\Features\GroupTopic\GroupTopicCommentController;
 use App\Features\GroupTopic\GroupTopicController;
@@ -996,6 +997,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/groups/{group}/talk/messages', 'messages')->whereNumber('group')->name('group.talk.messages');
         Route::get('/groups/{group}/talk/mention-candidates', 'mentionCandidates')->whereNumber('group')
             ->middleware('throttle:mention-search')->name('group.talk.mention_candidates');
+        Route::get('/groups/{group}/talk/search', GroupTalkSearchController::class)->whereNumber('group')
+            ->middleware('throttle:search')->name('group.talk.search');
         Route::post('/groups/{group}/talk', 'store')->whereNumber('group')
             ->middleware('throttle:posting')->name('group.talk.store');
         // Neither is throttled as posting: one is a reading side effect and the other a preference.

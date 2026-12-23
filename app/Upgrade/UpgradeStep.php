@@ -95,6 +95,12 @@ abstract class UpgradeStep
         return [];
     }
 
+    /** What verify compares row by row between source and target; null leaves the step to its row count and audiences(). */
+    public function rowMatch(): ?RowMatch
+    {
+        return null;
+    }
+
     /**
      * Optional SQL boolean restricting which source rows are copied (the WHERE clause),
      * e.g. when one source table feeds several target tables by a flag. null = all rows.

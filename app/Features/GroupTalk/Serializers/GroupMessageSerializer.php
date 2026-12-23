@@ -16,6 +16,7 @@ use App\Models\GroupMessageImage;
 use App\Models\GroupMessageMention;
 use App\Models\Member;
 use App\Support\ChatPreview;
+use App\Support\SearchExcerpt;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 
@@ -122,6 +123,20 @@ class GroupMessageSerializer
                 ->all(),
             'hasOlder' => $page->hasOlder,
             'hasNewer' => $page->hasNewer,
+        ];
+    }
+
+    /**
+     * @param  list<string>  $terms
+     * @return array{id: int, excerpt: string, createdAt: string, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null}
+     */
+    public static function searchResult(GroupMessage $message, array $terms): array
+    {
+        return [
+            'id' => $message->getKey(),
+            'excerpt' => SearchExcerpt::of($message->body, $terms),
+            'createdAt' => self::instant($message->created_at),
+            'author' => self::author($message->author),
         ];
     }
 
