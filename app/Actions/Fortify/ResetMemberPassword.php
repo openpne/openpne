@@ -2,11 +2,14 @@
 
 namespace App\Actions\Fortify;
 
+use App\Auth\KnownBrowsers;
 use App\Auth\PasswordResetLink;
 use App\Auth\PasswordResetLinkUnusable;
 use App\Features\Member\Actions\ChangeMemberPassword;
 use App\Models\Member;
 use App\Notifications\Member\PasswordChangedNotification;
+use App\Support\SiteLocale;
+use App\Support\UserAgentLabel;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -44,6 +47,12 @@ class ResetMemberPassword implements ResetsUserPasswords
         // Security alert to the member's own address (takeover detection), the same as an in-session
         // change. The password is changed and the link spent by now, so a failed enqueue is reported
         // rather than shown as a failed reset.
-        rescue(fn () => $member->notify(new PasswordChangedNotification($member->locale ?? app()->getLocale())));
+        rescue(function () use ($member): void {
+            $member->notify((new PasswordChangedNotification(
+                $member->locale ?? SiteLocale::default(), now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()),
+                [(int) $member->getKey(), (int) $member->session_generation],
+            ))->sentTo($member->email));
+            KnownBrowsers::expectAfterReset(app('session.store'), $member);
+        });
     }
 }

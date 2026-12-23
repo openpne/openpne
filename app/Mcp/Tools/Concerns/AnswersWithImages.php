@@ -49,10 +49,10 @@ trait AnswersWithImages
      */
     protected function answerWithImages(ImageCache $cache, ImageTransform $transform, array $targets): Response|ResponseFactory
     {
-        // The stored sizes, which a thumbnail is under and a canonical can exceed: a first cut, not the measure.
+        // The stored sizes, which a canonical can exceed: a first cut, not the measure. They say nothing of the thumbnails drawn from them.
         $declared = array_sum(array_map(fn (array $target): int => (int) $target[1]->byte_size, $targets));
 
-        if ($declared > self::MAX_BYTES) {
+        if ($transform->isRaw() && $declared > self::MAX_BYTES) {
             return $this->tooLarge();
         }
 

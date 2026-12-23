@@ -63,6 +63,9 @@ return [
         // SnsSettingKey::ImageUploadBrowserShrink; jpeg_quality also writes a Modern area pick, switched or not (docs/internals/images.md, "Shrinking in the browser").
         'browser_shrink' => [
             'max_edge' => 2048,
+            // An elongated picture (a flyer, a long screenshot) is held by its short side instead, up to the longer long side.
+            'elongated_short_edge' => 1200,
+            'elongated_long_edge' => 5000,
             'passthrough_kb' => 2048,
             'jpeg_quality' => 82,
         ],

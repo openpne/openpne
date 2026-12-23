@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\ClearsPasswordScheme;
 use App\Notifications\Auth\ResetPasswordNotification;
+use App\Notifications\HeldAddress;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Rules\NewEmailAddress;
@@ -29,6 +30,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -169,6 +171,11 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
             'withdrawal_started_at' => 'datetime',
             'inviter_id' => 'integer',
         ];
+    }
+
+    public function routeNotificationForMail(?Notification $notification = null): ?string
+    {
+        return ($notification instanceof HeldAddress ? $notification->heldAddress() : null) ?? $this->email;
     }
 
     public function sendPasswordResetNotification($token): void

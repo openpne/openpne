@@ -24,7 +24,7 @@ final class SecondStepNotice
 
     public static function send(Request $request, Member $member): void
     {
-        $claim = 'second-step-notice|'.$member->getKey();
+        $claim = self::claim((int) $member->getKey());
 
         try {
             // A record that cannot be read leaves the browser unknown.
@@ -38,13 +38,23 @@ final class SecondStepNotice
         }
 
         try {
-            $member->notify(new SecondStepFailedNotification(
-                now()->getTimestamp(), UserAgentLabel::for($request->userAgent()), $member->locale ?? SiteLocale::default(),
-            ));
+            $member->notify((new SecondStepFailedNotification(
+                now()->getTimestamp(), UserAgentLabel::for($request->userAgent()), $member->locale ?? SiteLocale::default(), (int) $member->getKey(),
+            ))->sentTo($member->email));
         } catch (Throwable $e) {
             report($e);
-            // Not at once, so a mail server that hangs does not hold every wrong code.
-            Cache::put($claim, true, self::RETRY_SECONDS);
+            self::retrySoon((int) $member->getKey());
         }
+    }
+
+    /** Not at once, so a mail server that hangs does not hold every wrong code. */
+    public static function retrySoon(int $member): void
+    {
+        Cache::put(self::claim($member), true, self::RETRY_SECONDS);
+    }
+
+    private static function claim(int $member): string
+    {
+        return "second-step-notice|{$member}";
     }
 }

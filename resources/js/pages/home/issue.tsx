@@ -60,6 +60,26 @@ function Stories({ stories }: { stories: IssueStory[] }) {
     );
 }
 
+/** Rows alone, with no lead: the newest is not the biggest news, and the list changes with every post. */
+function RecentPosts({ recent }: { recent: NonNullable<IssuePageProps['recent']> }) {
+    const t = useT();
+
+    return (
+        <>
+            {recent.stories && (
+                <Panel flush title={t('Recent posts')}>
+                    <List>
+                        {recent.stories.map((story) => (
+                            <StoryRow key={storyKey(story)} story={story} />
+                        ))}
+                    </List>
+                </Panel>
+            )}
+            {recent.talkBursts?.map((burst) => <TalkBurstCard key={burst.group.id} burst={burst} />)}
+        </>
+    );
+}
+
 /**
  * One issue, the same for every member, serving `/` and a dated URL through `home/archive`.
  * Every optional section is drawn exactly when its key is present
@@ -68,17 +88,24 @@ function Stories({ stories }: { stories: IssueStory[] }) {
 export default function HomeIssue() {
     const t = useT();
     const { component, props } = usePage<IssuePageProps>();
-    const { issue, prev, next, auth, enabledFeatures, notice, monthDays, birthdays = null } = props;
+    const { issue, prev, next, auth, enabledFeatures, notice, monthDays, birthdays = null, recent = {} } = props;
 
     if (issue === null) {
+        const posted = recent.stories !== undefined || recent.talkBursts !== undefined;
+
         return (
             <>
                 <Head title={t('What happened')} />
                 <SiteNotice notice={notice} />
                 <Masthead days={null} prev={null} next={null} />
                 <BirthdaysPanel birthdays={birthdays} />
+                <RecentPosts recent={recent} />
                 {auth.user && <WelcomePanel name={auth.user.name} enabledFeatures={enabledFeatures} />}
-                <p className="text-sm text-muted-foreground">{t('The first post will appear here the next morning.')}</p>
+                <p className="text-sm text-muted-foreground">
+                    {posted
+                        ? t('From the next morning, what happened is gathered here once a day.')
+                        : t('The first post will appear here as soon as it is written.')}
+                </p>
             </>
         );
     }

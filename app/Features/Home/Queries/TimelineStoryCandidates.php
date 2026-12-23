@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Features\Home\Queries;
 
+use App\Features\Block\BlockLookup;
 use App\Features\Home\Data\HomeIssueWindow;
 use App\Features\Home\Data\PlannedItem;
 use App\Features\Home\HomeIssueLedger;
 use App\Features\Home\HomeIssueSection;
+use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Support\Visibility;
 use Carbon\CarbonImmutable;
@@ -29,6 +31,19 @@ final class TimelineStoryCandidates implements StoryCandidates
 
         return $query
             ->orderByDesc('replies_count')
+            ->orderByDesc('timeline_posts.created_at')
+            ->orderByDesc('timeline_posts.id')
+            ->limit($limit)
+            ->get()
+            ->map($this->item(...));
+    }
+
+    public function recent(Member $viewer, int $limit): Collection
+    {
+        $query = $this->readableByEveryMember();
+        BlockLookup::excludeOwnersBlockingViewer($query, $viewer, 'timeline_posts.member_id');
+
+        return $query
             ->orderByDesc('timeline_posts.created_at')
             ->orderByDesc('timeline_posts.id')
             ->limit($limit)

@@ -386,7 +386,8 @@ an administrator.
 Two mails tell a member that someone else holds their password, so that they can put that person out:
 
 - **A sign-in from a browser they had not signed in from** (`new-browser-login`), whichever way it was
-  proved. The sign-in that completes a registration is not told.
+  proved. The sign-in that completes a registration is not told, nor the one that follows a password reset
+  in the same browser.
 - **The right password and then a failed second step**, from such a browser (`second-step-failed`), at
   most once in 24 hours for a member. A failed code says more than a new browser does, since
   only the password's holder gets that far. Someone who stops at the second step without trying
@@ -399,12 +400,21 @@ change, which signs every other device out and makes each of their browsers unkn
 
 - **A member cannot turn them off**, since an intruder would do so first. A browser that drops its cookies is
   told of at every sign-in.
-- **After an upgrade from OpenPNE 3** each member's first sign-in is told, as no browser is known yet.
-  Skipping it would leave an account whose password had already leaked open without a word.
+- **After an upgrade from OpenPNE 3**, or from a version without the record, a member's first sign-in is
+  told, as no browser is known yet. Skipping it would leave an account whose password had already leaked open without
+  a word. So the mails say only that no record of an earlier sign-in was found, not that there was none, and that
+  this also happens with the browser a member always uses.
+- **A password reset** is mailed itself, with the time and device, so the sign-in after it is not. That
+  counts for the one member and session, until the next revocation, and not when that mail failed. The browser is
+  not known before the sign-in, so a failed second step in between is still told.
 - **The language is the member's, or the site's**, never the signing-in browser's, which may be an intruder's.
 - **Nothing here stops a sign-in** ([`RecordKnownBrowser`](../../app/Listeners/Auth/RecordKnownBrowser.php)).
-  When the record cannot be read the member is told, and when the mail cannot be handed over the browser
-  stays unknown, so the next sign-in from it is told.
+  When the record cannot be read the member is told, and when the mail cannot be handed over, or fails for good later, the browser
+  is unknown again, so the next sign-in from it is told.
+- **At most ten mails a day** go to a member about new browsers, or whoever holds the password could fill
+  their mailbox; a new password starts the count anew. A browser past the limit stays unknown and so still owed; the security log has every sign-in.
+- **The mails go to the address held at the time**, not the one a queue would read later, as does the one
+  about a changed password.
 - **Accepted:** whoever also reads the member's mail can hide the notice, and a sign-in by someone else
   on a computer the member has used is not told.
 
