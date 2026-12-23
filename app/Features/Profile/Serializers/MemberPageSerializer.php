@@ -33,7 +33,8 @@ final class MemberPageSerializer
     /**
      * @param  Collection<int, ProfileFieldValue>  $fields  already resolved at the viewer's clearance
      * @param  'friend'|'sent'|'received'|'none'|null  $friendStatus  null = self, or no entry to offer
-     * @return array{profile: array{id: int, name: string, coverUrl: string|null, coverUrlLarge: string|null, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: string|null, isAi: bool, aiOwner: array{id: int, name: string}|null, bio: string|null, age: int|null, isSelf: bool, friendStatus: string|null}, fields: list<array{name: string, caption: string, value: string}>, groups: list<array{id: int, name: string, imageUrl: string|null, href: string}>, friends: list<array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool, href: string}>, recentPhotos: list<array{source: 'diary'|'timeline', href: string, image: array}>, recentDiaries: list<array>}
+     * @param  string|null  $adminUrl  null unless the viewer may open the admin panel
+     * @return array{profile: array{id: int, name: string, coverUrl: string|null, coverUrlLarge: string|null, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: string|null, isAi: bool, aiOwner: array{id: int, name: string}|null, bio: string|null, age: int|null, isSelf: bool, friendStatus: string|null, adminUrl: string|null}, fields: list<array{name: string, caption: string, value: string}>, groups: list<array{id: int, name: string, imageUrl: string|null, href: string}>, friends: list<array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool, href: string}>, recentPhotos: list<array{source: 'diary'|'timeline', href: string, image: array}>, recentDiaries: list<array>}
      */
     public static function page(
         Member $viewer,
@@ -43,6 +44,7 @@ final class MemberPageSerializer
         string $lang,
         ?int $age,
         ?string $friendStatus,
+        ?string $adminUrl,
     ): array {
         // The same rows feed both halves of the "latest" section: the newest few as list rows, all of
         // them as picture sources.
@@ -51,7 +53,7 @@ final class MemberPageSerializer
             : collect();
 
         return [
-            'profile' => self::profile($viewer, $owner, $fields, $lang, $isSelf, $age, $friendStatus),
+            'profile' => self::profile($viewer, $owner, $fields, $lang, $isSelf, $age, $friendStatus, $adminUrl),
             'fields' => ProfileSerializer::fieldRows($fields, $lang),
             // A joined group is public to anyone who may open the page, so this takes no viewer.
             'groups' => PageSections::groups(Feature::Group->enabled()
@@ -77,7 +79,7 @@ final class MemberPageSerializer
     public static function guestPage(Member $owner, Collection $fields, string $lang, ?int $age): array
     {
         return [
-            'profile' => self::profile(null, $owner, $fields, $lang, isSelf: false, age: $age, friendStatus: null),
+            'profile' => self::profile(null, $owner, $fields, $lang, isSelf: false, age: $age, friendStatus: null, adminUrl: null),
             'fields' => ProfileSerializer::fieldRows($fields, $lang),
             'groups' => [],
             'friends' => [],
@@ -90,7 +92,7 @@ final class MemberPageSerializer
      * A guest gets the 180px avatar alone and no header image (docs/internals/member-profile.md, "Profile page audience").
      *
      * @param  Collection<int, ProfileFieldValue>  $fields
-     * @return array{id: int, name: string, coverUrl: string|null, coverUrlLarge: string|null, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: string|null, isAi: bool, aiOwner: array{id: int, name: string}|null, bio: string|null, age: int|null, isSelf: bool, friendStatus: string|null}
+     * @return array{id: int, name: string, coverUrl: string|null, coverUrlLarge: string|null, avatarUrl: string|null, avatarUrlLarge: string|null, avatarColor: string|null, isAi: bool, aiOwner: array{id: int, name: string}|null, bio: string|null, age: int|null, isSelf: bool, friendStatus: string|null, adminUrl: string|null}
      */
     private static function profile(
         ?Member $viewer,
@@ -100,6 +102,7 @@ final class MemberPageSerializer
         bool $isSelf,
         ?int $age,
         ?string $friendStatus,
+        ?string $adminUrl,
     ): array {
         $guest = $viewer === null;
         $file = $owner->avatar?->file;
@@ -118,6 +121,7 @@ final class MemberPageSerializer
             'age' => $age,
             'isSelf' => $isSelf,
             'friendStatus' => $friendStatus,
+            'adminUrl' => $adminUrl,
         ];
     }
 }

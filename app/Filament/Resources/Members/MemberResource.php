@@ -55,6 +55,12 @@ class MemberResource extends Resource
         return MembersTable::configure($table);
     }
 
+    /** The list narrowed to one member, for a link from the member pages (docs/internals/administrators.md, "Links between the realms"). */
+    public static function urlFor(Member $member): string
+    {
+        return static::getUrl('index', ['filters' => [MembersTable::MEMBER_FILTER => ['id' => $member->getKey()]]], panel: 'admin');
+    }
+
     public static function getPages(): array
     {
         return [

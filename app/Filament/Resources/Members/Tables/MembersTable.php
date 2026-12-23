@@ -24,10 +24,12 @@ use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Hidden;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,6 +38,9 @@ use Livewire\Component;
 
 class MembersTable
 {
+    /** Set from a link only (MemberResource::urlFor()), so its field is hidden and its indicator is what shows and clears it. */
+    public const MEMBER_FILTER = 'member';
+
     public static function configure(Table $table): Table
     {
         return $table
@@ -90,6 +95,12 @@ class MembersTable
                     ->sortable(),
             ])
             ->filters([
+                Filter::make(self::MEMBER_FILTER)
+                    ->schema([Hidden::make('id')])
+                    ->query(fn (Builder $query, array $data): Builder => self::filteredId($data) === null
+                        ? $query
+                        : IdSearch::exact()($query, self::filteredId($data)))
+                    ->indicateUsing(fn (array $data): ?string => self::filteredId($data) === null ? null : 'ID: '.self::filteredId($data)),
                 TernaryFilter::make('administrator')
                     ->label(__('Administrator'))
                     ->nullable()
@@ -125,6 +136,14 @@ class MembersTable
             ->maxSelectableRecords(MemberCsv::MAX_SELECTED)
             ->trackDeselectedRecords(false)
             ->defaultSort('id', 'desc');
+    }
+
+    /** @param  array<string, mixed>  $data  as the URL had it */
+    private static function filteredId(array $data): ?string
+    {
+        $id = $data['id'] ?? null;
+
+        return is_scalar($id) && ! blank($id) ? (string) $id : null;
     }
 
     public static function exportAction(): Action

@@ -38,3 +38,11 @@
         </div>
     </x-classic.parts>
 @endif
+{{-- OpenPNE 4's own, for an administrator only and apart from the box above, which a skin styles by its id. --}}
+@if (($adminUrl ?? null) !== null)
+    <x-classic.parts id="memberAdminLink" name="descriptionBox">
+        <div class="body">
+            <p><a href="{{ $adminUrl }}">{{ __('Open in the admin panel') }}</a></p>
+        </div>
+    </x-classic.parts>
+@endif

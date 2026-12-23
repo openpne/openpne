@@ -13,6 +13,7 @@ use App\Features\Profile\Queries\ShowProfile;
 use App\Features\Profile\Queries\VisibleAge;
 use App\Features\Profile\Serializers\MemberPageSerializer;
 use App\Features\Profile\Serializers\ProfileFormSerializer;
+use App\Filament\Resources\Members\MemberResource;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Profile\UpdateProfileRequest;
@@ -25,6 +26,7 @@ use App\Support\PreferenceKey;
 use App\Support\SurfaceResolver;
 use App\Support\ViewerRelations;
 use App\Support\Visibility;
+use Filament\Facades\Filament;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -67,6 +69,10 @@ class ProfileController extends Controller
             default => 'none',
         } : null;
 
+        $adminUrl = $viewer !== null && ! $isSelf && $viewer->canAccessPanel(Filament::getPanel('admin'))
+            ? MemberResource::urlFor($member)
+            : null;
+
         if ($viewer !== null) {
             $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::member((int) $member->getKey()));
         }
@@ -79,14 +85,15 @@ class ProfileController extends Controller
                 'age' => $age,
                 'isSelf' => $isSelf,
                 'friendStatus' => $friendStatus,
+                'adminUrl' => $adminUrl,
                 'lang' => $lang,
                 'zones' => $gadgets->zones('profile', subject: $member, viewer: $viewer),
                 'layout' => $gadgets->layoutLetter('profile'),
             ]),
-            SurfaceResolver::MODERN => function () use ($member, $fields, $isSelf, $lang, $age, $friendStatus, $viewer) {
+            SurfaceResolver::MODERN => function () use ($member, $fields, $isSelf, $lang, $age, $friendStatus, $viewer, $adminUrl) {
                 return Inertia::render('member/show', $viewer === null
                     ? MemberPageSerializer::guestPage($member, $fields, $lang, $age)
-                    : MemberPageSerializer::page($viewer, $member, $fields, $isSelf, $lang, $age, $friendStatus));
+                    : MemberPageSerializer::page($viewer, $member, $fields, $isSelf, $lang, $age, $friendStatus, $adminUrl));
             },
         ]);
     }

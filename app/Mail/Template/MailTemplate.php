@@ -16,6 +16,7 @@ enum MailTemplate: string
     case PasswordReset = 'password-reset';
     case EmailChangeConfirm = 'email-change-confirm';
     case EmailChangeNotice = 'email-change-notice';
+    case EmailChangedByOperator = 'email-changed-by-operator';
     case FriendRequested = 'friend-requested';
     case FriendAccepted = 'friend-accepted';
     case DirectMessageReceived = 'direct-message-received';
@@ -83,6 +84,12 @@ enum MailTemplate: string
                     'new_email' => ['help' => 'The new email address.', 'sample' => 'new@example.test'],
                     'cancel_url' => ['help' => 'The link that cancels the pending change.', 'sample' => 'https://example.test/member/config/email/cancel/token'],
                 ],
+            ),
+            self::EmailChangedByOperator => new MailTemplateDefinition(
+                op3SourceName: null,
+                isConfigurable: false,
+                caption: 'Email address changed by the operator',
+                variables: [],
             ),
             self::FriendRequested => new MailTemplateDefinition(
                 op3SourceName: 'pc_friendLinkRequest',
