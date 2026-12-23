@@ -21,7 +21,7 @@ vi.mock('@/layouts/auth-layout', () => ({ AuthLayout: ({ children }: { children:
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
     router: { visit: vi.fn() },
-    usePage: () => ({ props: { flash: {}, errors: page.errors } }),
+    usePage: () => ({ props: { auth: { user: { email: 'me@example.com' } }, flash: {}, errors: page.errors } }),
 }));
 
 const READ_ONLY = 'Read-only: it can read but not post';
