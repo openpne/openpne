@@ -107,7 +107,7 @@ export default function GroupEventShow() {
                             <dd><CivilDate value={event.applicationDeadline} weekday /></dd>
                         </>
                     )}
-                    <dt className="text-muted-foreground">{t('Count of Member')}</dt>
+                    <dt className="text-muted-foreground">{t('Number of participants')}</dt>
                     <dd>
                         {event.capacity != null ? `${event.participantCount} / ${event.capacity}` : event.participantCount}
                         {' '}

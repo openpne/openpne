@@ -177,7 +177,7 @@ class ClassicTalkScreenTest extends TalkTestCase
         $this->actingAs($member)->from($this->talk($group))
             ->post(route('group.talk.store', $group), ['body' => "typed\r\nin classic"])
             ->assertRedirect($this->talk($group))
-            ->assertSessionHas('status', __('Posted.'));
+            ->assertSessionHas('status', __('Message posted.'));
 
         $this->assertDatabaseHas('group_messages', ['group_id' => $group->getKey(), 'body' => "typed\nin classic"]);
         $this->actingAs($member)->get($this->talk($group))->assertSee('id="flashNotice"', false)->assertSee('typed');

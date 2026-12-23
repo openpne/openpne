@@ -98,7 +98,7 @@ enum MailTemplate: string
             self::EmailChangedByOperator => new MailTemplateDefinition(
                 op3SourceName: null,
                 isConfigurable: false,
-                caption: 'Email address changed by the operator',
+                caption: 'Email address changed by an administrator',
                 variables: [],
             ),
             self::FriendRequested => new MailTemplateDefinition(

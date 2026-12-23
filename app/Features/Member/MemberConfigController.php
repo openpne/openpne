@@ -170,6 +170,7 @@ class MemberConfigController extends Controller
                     'withdrawalGrant' => $category === MemberConfigCategory::Withdrawal
                         ? ReauthGrants::pending($request->session(), $viewer, ReauthPurpose::Withdrawal)?->id
                         : null,
+                    'ownsAiAccounts' => $category === MemberConfigCategory::Withdrawal && $viewer->aiAccounts()->exists(),
                     'withdrawable' => ReauthPurpose::Withdrawal->admits($viewer, null),
                     'withdrawalStarted' => $viewer->withdrawal_started_at !== null,
                     'mfa' => $category === MemberConfigCategory::Mfa
@@ -232,6 +233,7 @@ class MemberConfigController extends Controller
 
         return Inertia::render('member/config/withdrawal', [
             'reauth' => ReauthMethods::of($viewer),
+            'ownsAiAccounts' => $viewer->aiAccounts()->exists(),
             'withdrawable' => ReauthPurpose::Withdrawal->admits($viewer, null),
             'withdrawalStarted' => $viewer->withdrawal_started_at !== null,
         ]);

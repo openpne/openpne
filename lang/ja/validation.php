@@ -153,7 +153,7 @@ return [
     'string' => ':attributeには、文字列を指定してください。',
     'timezone' => ':attributeには、有効なタイムゾーンを指定してください。',
     'ulid' => ':attributeは、有効なULIDである必要があります。',
-    'unique' => '指定の:attributeは既に使用されています。',
+    'unique' => '指定の:attributeはすでに使用されています。',
     'uploaded' => ':attributeのアップロードに失敗しました。ファイルが大きすぎる可能性があります。',
     'uppercase' => ':attributeは、大文字で入力してください。',
     'url' => ':attributeは、有効なURL形式で指定してください。',

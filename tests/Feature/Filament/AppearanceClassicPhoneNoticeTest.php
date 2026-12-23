@@ -16,7 +16,7 @@ class AppearanceClassicPhoneNoticeTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const PHONE_CLAUSE = 'スマホからの閲覧は常にモダン';
+    private const PHONE_CLAUSE = 'スマートフォンからの閲覧は常にモダン';
 
     protected function setUp(): void
     {
@@ -59,7 +59,7 @@ class AppearanceClassicPhoneNoticeTest extends TestCase
         config(['openpne.surface_mode' => 'classic_only']);
 
         foreach ($this->appearanceUrls() as $url) {
-            $this->get($url)->assertOk()->assertDontSee('スマホ', false)->assertDontSee('モダン', false);
+            $this->get($url)->assertOk()->assertDontSee('スマートフォン', false)->assertDontSee('モダン', false);
         }
     }
 
@@ -70,7 +70,7 @@ class AppearanceClassicPhoneNoticeTest extends TestCase
         $this->get(GadgetResource::getUrl('index'))
             ->assertOk()
             ->assertSee('モダンのホームとログイン画面には、ガジェットとは別のお知らせとメッセージが出ます。', false)
-            ->assertDontSee('スマホには届きません', false);
+            ->assertDontSee('スマートフォンには届きません', false);
     }
 
     public function test_the_banner_image_list_keeps_its_own_subheading_beside_the_notice(): void

@@ -33,7 +33,7 @@ class NavigationsTable
                     ->label(__('Status'))
                     ->badge()
                     ->color('danger')
-                    ->getStateUsing(fn (Navigation $record): ?string => NavigationUri::isRenderable($record->uri) ? null : __('Unresolved')),
+                    ->getStateUsing(fn (Navigation $record): ?string => NavigationUri::isRenderable($record->uri) ? null : __('Not shown: fix the link')),
             ])
             ->recordActions([
                 EditAction::make(),

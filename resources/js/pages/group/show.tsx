@@ -141,7 +141,7 @@ export default function GroupShow() {
                                         {t('Edit %community%')}
                                     </Link>
                                     <Link href={`/groups/${group.id}/members/manage`} className="text-link hover:underline">
-                                        {t('Management member')}
+                                        {t('Manage members')}
                                     </Link>
                                     {viewerRole === 'admin' && (
                                         <Link href={`/groups/${group.id}/members/pending`} className="text-link hover:underline">

@@ -47,7 +47,7 @@ class ThemeSettingsTest extends TestCase
     {
         config(['openpne.surface_mode' => 'classic_default']);
 
-        Livewire::test(ThemeSettings::class)->assertSee('スマホには届きません（スマホからの閲覧は常にモダン）');
+        Livewire::test(ThemeSettings::class)->assertSee('スマートフォンには届きません（スマートフォンからの閲覧は常にモダン）');
     }
 
     public function test_the_copy_drops_the_phone_sentence_under_classic_only(): void
@@ -114,8 +114,8 @@ class ThemeSettingsTest extends TestCase
         $page->set('data.'.SnsSettingKey::ClassicTheme->value, 'cerulean')
             ->assertSee('opSkinThemePlugin/cerulean/css/main.css')
             ->assertSee('navbar-inverse')
-            ->assertSee('title="ヘッダーのプレビュー(ふだんのページ)"', false)
-            ->assertSee('title="ヘッダーのプレビュー(ほかの人のページ)"', false)
+            ->assertSee('title="ヘッダーのプレビュー（ふだんのページ）"', false)
+            ->assertSee('title="ヘッダーのプレビュー（他の人のページ）"', false)
             ->assertSee('class=&quot;brand-logo&quot;', false)
             ->assertDontSee('opSkinBasicPlugin/css/main.css');
 

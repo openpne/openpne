@@ -27,7 +27,7 @@ export function Participation({ eventId, groupId, isMember, joinPending, isParti
     const post = (path: string) => router.post(path, {}, { preserveScroll: true, onStart: () => onSending(true), onFinish: () => onSending(false) });
     const join = () => post(`/events/${eventId}/participation`);
     const cancel = async () => {
-        if (await confirm({ title: t('Cancel your participation in this event?'), confirmLabel: t('Cancel to join'), cancelLabel: t('Stay in the event'), danger: true })) {
+        if (await confirm({ title: t('Cancel your participation in this event?'), confirmLabel: t('Cancel participation'), cancelLabel: t('Stay in the event'), danger: true })) {
             post(`/events/${eventId}/participation/delete`);
         }
     };
@@ -41,7 +41,7 @@ export function Participation({ eventId, groupId, isMember, joinPending, isParti
                 <p className="text-muted-foreground">{refusal}</p>
             ) : isMember ? (
                 <Button variant={isParticipant ? 'secondary' : 'default'} loading={sending} disabled={commentSending} onClick={isParticipant ? () => void cancel() : join}>
-                    {isParticipant ? t('Cancel to join') : t('Participate in this event')}
+                    {isParticipant ? t('Cancel participation') : t('Participate in this event')}
                 </Button>
             ) : (
                 <MembersOnlyNotice groupId={groupId} joinPending={joinPending} message={isParticipant ? t('To cancel, join this %community% again first.') : t('To take part in this event, join this %community% first.')} />

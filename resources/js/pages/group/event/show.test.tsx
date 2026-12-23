@@ -183,11 +183,11 @@ test('a member joins in one press, with the comment box empty', () => {
 test('a participant cancels once they have said yes, not before', async () => {
     renderParticipation(true, { isParticipant: true, isFull: true });
     expect(screen.getByText('You are taking part in this event.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel to join' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel participation' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(inertia.post).not.toHaveBeenCalled();
     await act(async () => {
-        fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel to join' }));
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel participation' }));
     });
     expect(inertia.post).toHaveBeenCalledWith('/events/12/participation/delete', {}, expect.anything());
 });

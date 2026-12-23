@@ -6,7 +6,7 @@ return [
     'reset' => 'パスワードが再設定されました。',
     'sent' => 'パスワードリセットメールを送信しました。',
     'throttled' => '時間を置いて再度お試しください。',
-    'token' => 'このパスワード再設定トークンは無効です。',
+    'token' => 'このリンクは使えません。もう一度、パスワードの再設定を申し込んでください。',
     'user' => 'このメールアドレスに一致するユーザーがいません。',
     // Shown for every forgot-password request, registered or not, so the reply never reveals whether
     // an address has an account.
