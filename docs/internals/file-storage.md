@@ -40,7 +40,9 @@ does not fail the upload: the first view regenerates it, so a full or read-only 
 delivery — every inline view decodes again until the disk takes writes — but never posting.
 
 A write outside the database cannot join the upload's transaction, so `FileUploader` deletes it and
-purges the cache when a step fails after the row was saved. The residual race is accepted: if the
+purges the cache when a step fails after the row was saved. It keeps the bytes while the row is still
+there, as when the connection drops after the server committed and before it answered, and while the
+database cannot say. The residual race is accepted: if the
 commit fails after a successful write outside the database and that
 delete does not run, the bytes are unreachable with no metadata row pointing at them and only waste
 space. A write that spans several files inside a wider transaction needs

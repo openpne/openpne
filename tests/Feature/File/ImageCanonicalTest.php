@@ -170,6 +170,22 @@ class ImageCanonicalTest extends TestCase
         $this->assertSame([], Storage::disk('image_cache')->allFiles(), 'The canonical of a rolled-back upload survived.');
     }
 
+    public function test_a_canonical_goes_and_the_first_error_is_thrown_when_the_undo_is_refused_too(): void
+    {
+        $storage = $this->mock(FileStorage::class);
+        $storage->shouldReceive('writeStream')->andThrow(new RuntimeException('the disk is full'));
+        $storage->shouldReceive('delete')->andThrow(new RuntimeException('the disk is gone'));
+
+        try {
+            $this->upload(UploadedFile::fake()->image('a.png', 24, 24));
+            $this->fail('Nothing was thrown.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('the disk is full', $e->getMessage());
+        }
+
+        $this->assertSame([], Storage::disk('image_cache')->allFiles());
+    }
+
     public function test_a_read_whose_cache_write_fails_still_answers_with_the_bytes(): void
     {
         $this->skipUnlessModeBitsBind();

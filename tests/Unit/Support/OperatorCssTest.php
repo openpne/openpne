@@ -39,6 +39,8 @@ class OperatorCssTest extends TestCase
             'inline filter in base64' => ['a{filter:url(data:image/svg+xml;base64,'.base64_encode('<svg xmlns="http://www.w3.org/2000/svg"><filter id="g"/></svg>').'#g)}'],
             'exported inline filter' => ['a{filter:url(DATA:image/svg+xml;charset=utf-8; BASE64,'.base64_encode("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- http://editor.example -->\n<svg version=\"1.1\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\">\n\t<filter id=\"g\"><feGaussianBlur in=\"SourceGraphic\" stdDeviation=\"5\" /></filter>\n</svg>").'#g)}'],
             'encoded inline filter' => ['a{filter:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cfilter%20id=%22g%22/%3E%3C/svg%3E#g")}'],
+            'titled inline filter with a style' => ['a{filter:url("data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\'><title>Blur: 5/2</title><filter id=\'g\' style=\'color-interpolation-filters:sRGB;x:1\'><desc>soft</desc><feFlood/></filter></svg>#g")}'],
+            'inline bitmap with a fragment' => ['a{background:url(data:image/bmp;base64,Qk0=#a)}'],
             'inline font with a fragment' => ['@font-face{src:url(data:font/woff;base64,AAAA#iefix),url(data:application/x-font-woff;base64,AAAA#x),url(data:application/font-woff;base64,AAAA#x)}'],
             'inline font of an application type' => ['@font-face{src:url(data:application/vnd.ms-fontobject;base64,AAAA)}'],
             'inline picture with a fragment' => ['a{background:url(data:image/png;base64,iVBORw0KGgo=#a)}'],
@@ -113,6 +115,25 @@ class OperatorCssTest extends TestCase
     }
 
     #[TestWith(["<rect fill='//other.example'/>"])]
+    #[TestWith(['<rect fill="//other.example"/>'])]
+    #[TestWith(['<rect fill="x:y"/>'])]
+    #[TestWith(['<rect fill="&#58;"/>'])]
+    #[TestWith(['<rect fill="\5c 3a"/>'])]
+    #[TestWith(['<rect fill="あ"/>'])]
+    #[TestWith(['<rect xmlns="http://www.w3.org.other.example/"/>'])]
+    #[TestWith(["<rect style='fill:url(https:other.example)'/>"])]
+    #[TestWith(['<rect style="fill:url(https:other.example)"/>'])]
+    #[TestWith(["<rect style='fill:u\\72l'/>"])]
+    #[TestWith(['<rect style="a:/"/>'])]
+    #[TestWith(["<rect style='a:b;@import'/>"])]
+    #[TestWith(["<rect style='a:&#47;'/>"])]
+    #[TestWith(["<rect x:style='a:b'/>"])]
+    #[TestWith(["<rect style='--u:\"https:other.example\"' mask='image-set(var(--u) 1x)'/>"])]
+    #[TestWith(['<rect style="--u:\'https:other.example\'" mask="image-set(var(--u) 1x)"/>'])]
+    #[TestWith(['<title>&#47;</title>'])]
+    #[TestWith(['<title>あ</title>'])]
+    #[TestWith(['<title><style>*{}</style></title>'])]
+    #[TestWith(['<text>x</text>'])]
     #[TestWith(["<rect fill='x:y'/>"])]
     #[TestWith(["<rect fill='http://www.w3.org/a'/>"])]
     #[TestWith(["<rect fill='&#58;'/>"])]
@@ -134,6 +155,32 @@ class OperatorCssTest extends TestCase
             $this->assertSame([], OperatorCss::otherHosts($url($encode(sprintf($svg, "<rect fill='red'/>")), $type)));
             $this->assertCount(1, OperatorCss::otherHosts($url($encode(sprintf($svg, $markup)), $type)));
         }
+    }
+
+    #[TestWith(['version="1.0" standalone="no"', true])]
+    #[TestWith(["version='1.0' encoding='utf-8'", true])]
+    #[TestWith(['version="1.0" encoding="utf-7"', false])]
+    #[TestWith(["version='1.0' encoding='utf-7'", false])]
+    #[TestWith(['version="1.0" href="yes"', false])]
+    public function test_an_inline_filter_may_begin_with_a_plain_declaration_alone(string $declaration, bool $kept): void
+    {
+        $css = 'a{filter:url(data:image/svg+xml;base64,'.base64_encode("<?xml {$declaration}?><svg xmlns='http://www.w3.org/2000/svg'><filter id='g'/></svg>").'#g)}';
+
+        $this->assertCount($kept ? 0 : 1, OperatorCss::otherHosts($css));
+    }
+
+    #[TestWith(['data:image/png,x#g', true])]
+    #[TestWith(['data:image/webp;base64,AAAA#g', true])]
+    #[TestWith(['data:image/pngx,x#g', false])]
+    #[TestWith(['data:image/png+xml,x#g', false])]
+    #[TestWith(['data:image/png;a=xml,x#g', false])]
+    #[TestWith(['data:text/html,x', false])]
+    #[TestWith(['data:text/css,x', false])]
+    #[TestWith(['data:,x', false])]
+    #[TestWith(['data:application/xhtml+xml,x#g', false])]
+    public function test_only_a_picture_or_a_font_is_plain_data(string $url, bool $kept): void
+    {
+        $this->assertCount($kept ? 0 : 1, OperatorCss::otherHosts("a{background:url({$url})}"));
     }
 
     #[TestWith(['https://my_sns.example.test', 'https://my_sns.example.test/a.png'])]
