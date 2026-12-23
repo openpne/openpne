@@ -44,7 +44,7 @@ return [
         'db_backup_tool_mysql' => 'Neither mysqldump nor mariadb-dump is on PATH, and the backup of a MySQL database (docs/updating.md) needs one.',
         'db_connect' => 'The database (:connection) answers.',
         'db_connect_failed' => 'The database does not answer: :reason',
-        'db_server_old' => 'The database server is :server, and OpenPNE runs on :minimum or later only, even where the site seems to work. docs/installing.md names the databases it runs on.',
+        'db_server_old' => 'The database server is :server, and OpenPNE runs on :minimum or later only, even where the site seems to work. docs/installing.md names the databases it runs on. Changing .env alone leaves the site\'s data on this server, so carry it over first. docs/changing-database-engine.md says how, from MySQL to SQLite.',
         'db_server_driver' => 'The database server is :server, but DB_CONNECTION is :current, so parts of the site do not work even where it seems to. Set DB_CONNECTION=:driver in .env.',
         'db_url_driver' => 'DB_CONNECTION is :current, but DB_URL in .env names the :live driver, which overrides it, so parts of the site do not work even where it seems to. Make both name the driver of your database: mysql, mariadb or sqlite.',
         'db_not_installed' => 'The database has no tables yet: :php artisan openpne:install',

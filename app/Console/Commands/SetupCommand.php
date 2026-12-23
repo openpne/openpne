@@ -538,19 +538,21 @@ class SetupCommand extends Command
 
     /**
      * Every table of a database in which no install of OpenPNE got as far as its first migration; none
-     * for one where it did, as a stopped install goes on in the same database.
+     * for one where it did or that holds nothing but its empty log, as a stopped install goes on in the same database.
      *
      * @return list<string>
      */
     private static function tablesOfOthers(Connection $db): array
     {
         $schema = $db->getSchemaBuilder();
-        if ($schema->hasTable('migrations') && $schema->hasColumn('migrations', 'migration')
-            && $db->table('migrations')->where('migration', self::FIRST_MIGRATION)->exists()) {
+        $log = $schema->hasTable('migrations') && $schema->hasColumn('migrations', 'migration');
+        if ($log && $db->table('migrations')->where('migration', self::FIRST_MIGRATION)->exists()) {
             return [];
         }
+        $tables = array_values($schema->getTableListing($schema->getCurrentSchemaListing(), schemaQualified: false));
 
-        return array_values($schema->getTableListing($schema->getCurrentSchemaListing(), schemaQualified: false));
+        // An install whose first migration failed at its first statement leaves an empty log alone.
+        return $log && $tables === ['migrations'] && ! $db->table('migrations')->exists() ? [] : $tables;
     }
 
     /** @param list<string> $tables */
