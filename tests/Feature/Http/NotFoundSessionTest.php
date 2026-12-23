@@ -107,9 +107,15 @@ class NotFoundSessionTest extends TestCase
         preg_match('/name="_token" value="([^"]+)"/', (string) $this->get($page)->getContent(), $token);
         $form = ['_token' => $token[1], 'locale' => 'en', 'return' => $page];
 
-        foreach (['https://evil.example', 'null', ''] as $origin) {
+        foreach ([
+            ['Origin' => 'https://evil.example'],
+            ['Origin' => 'http://localhost:8080'],
+            ['Origin' => 'null'],
+            ['Origin' => ''],
+            ['Origin' => 'http://localhost', 'Sec-Fetch-Site' => 'same-site'],
+        ] as $headers) {
             $this->freshRequestState();
-            $this->post('/locale', $form, ['Origin' => $origin])->assertStatus(419);
+            $this->post('/locale', $form, $headers)->assertStatus(419);
         }
 
         $this->freshRequestState();
@@ -120,6 +126,20 @@ class NotFoundSessionTest extends TestCase
             ->get($page, ['Accept-Language' => 'ja'])
             ->assertNotFound()
             ->assertSee('<html lang="en">', false);
+    }
+
+    public function test_the_language_box_of_a_missing_page_that_hides_its_origin_keeps_the_session(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::SurfaceMode, 'classic_default');
+        $this->setSnsSetting(SnsSettingKey::RegistrationMode, 'invite');
+        $this->languageBox();
+
+        $this->get('/register')
+            ->assertNotFound()
+            ->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertSee('data-language-switch', false)
+            ->assertCookie(config('session.cookie'));
+        $this->assertDatabaseCount('sessions', 1);
     }
 
     public function test_the_origin_opens_no_other_form(): void

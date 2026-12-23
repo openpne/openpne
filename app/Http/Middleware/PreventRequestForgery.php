@@ -22,7 +22,8 @@ class PreventRequestForgery extends BasePreventRequestForgery
     {
         return parent::hasValidOrigin($request)
             || ($request->routeIs('locale.switch')
-                && parse_url((string) $request->headers->get('Origin'), PHP_URL_HOST) === $request->getHost());
+                && ! $request->headers->has('Sec-Fetch-Site')
+                && preg_replace('~^https?://~', '', (string) $request->headers->get('Origin')) === $request->headers->get('Host'));
     }
 
     /** Lives as long as the session cookie it accompanies (docs/internals/sessions.md, "Lifetimes"). */

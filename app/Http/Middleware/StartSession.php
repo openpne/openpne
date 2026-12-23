@@ -130,10 +130,12 @@ class StartSession extends FrameworkStartSession
             return false;
         }
 
-        // The language switch is let through without the session's token (PreventRequestForgery).
+        // The language switch is let through by its Origin instead (PreventRequestForgery), which a browser
+        // sends as `null` from a no-referrer page.
         $html = (string) $response->getContent();
+        $switches = $response->headers->get('Referrer-Policy') === 'no-referrer' ? 0 : substr_count($html, ' data-language-switch>');
 
-        return substr_count($html, 'name="_token"') <= substr_count($html, ' data-language-switch>');
+        return substr_count($html, 'name="_token"') <= $switches;
     }
 
     public static function isPageNavigation(Request $request): bool

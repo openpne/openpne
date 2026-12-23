@@ -105,8 +105,9 @@ already has the cookie is served as on any other page.
 The Classic error page can carry a form in its side banner. The language selector is there by default, so
 the switch does not need the session:
 [`PreventRequestForgery`](../../app/Http/Middleware/PreventRequestForgery.php) also accepts it from a page
-of the site's own host, by the `Origin` header, which browsers send over plain HTTP too, unlike
-`Sec-Fetch-Site`. The switch then starts the session that holds the language. Any other form with a token,
+of the site's own host and port, by the `Origin` header, where the browser sends no `Sec-Fetch-Site`, as
+over plain HTTP. A `no-referrer` page (`/register` while registration is closed) makes the browser send
+`Origin: null`, so a selector there has the session saved. The switch then starts the session that holds the language. Any other form with a token,
 a package's for example, has the session saved as usual. A script that posts the token of
 `<meta name="csrf-token">` from such a page is not seen by this check.
 
