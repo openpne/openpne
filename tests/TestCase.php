@@ -21,6 +21,8 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Foundation\Testing\WithCachedConfig;
 use Illuminate\Foundation\Testing\WithCachedRoutes;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Routing\RouteCollection;
+use Illuminate\Support\ConfigurationUrlParser;
 use Illuminate\Support\Env;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -53,8 +55,32 @@ abstract class TestCase extends BaseTestCase
         $app = parent::createApplication();
         // Read after the boot, which puts .env into the environment.
         self::$cachedFor = $this->bootInputs();
+        // Taken here and not in setUp, where ParallelTesting has written this process's names into the
+        // configuration of some tests and not of others.
+        CachedState::$cachedConfig ??= $app->make('config')->all();
+        CachedState::$cachedRoutes ??= $this->compiledRoutes($app);
 
         return $app;
+    }
+
+    /** @return array{compiled: array<mixed>, attributes: array<string, array<string, mixed>>} */
+    private function compiledRoutes(Application $app): array
+    {
+        // Compiling names every unnamed route, on the route itself, so it is done on copies and undone in
+        // the result. A site that does not cache its routes has null there, and code that cannot take null
+        // has to fail here too.
+        $routes = new RouteCollection;
+        foreach ($app->make('router')->getRoutes()->getRoutes() as $route) {
+            $routes->add(clone $route);
+        }
+        $compiled = $routes->compile();
+        foreach ($compiled['attributes'] as $name => $attributes) {
+            if (str_starts_with($name, 'generated::')) {
+                unset($compiled['attributes'][$name]['action']['as']);
+            }
+        }
+
+        return $compiled;
     }
 
     private function bootInputs(): string
@@ -200,7 +226,12 @@ abstract class TestCase extends BaseTestCase
      */
     protected function skipBeforeBootUnlessOn(array $drivers, string $reason): void
     {
-        if (! in_array(Env::get('DB_CONNECTION'), $drivers, true)) {
+        // A DB_URL names the driver over DB_CONNECTION, as it does for the connection itself.
+        $connection = (new ConfigurationUrlParser)->parseConfiguration([
+            'driver' => Env::get('DB_CONNECTION'),
+            'url' => Env::get('DB_URL'),
+        ]);
+        if (! in_array($connection['driver'], $drivers, true)) {
             $this->markTestSkipped($reason);
         }
     }

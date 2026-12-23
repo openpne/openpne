@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature\Architecture;
 
 use Illuminate\Routing\Route;
-use Illuminate\Support\Arr;
 use Tests\TestCase;
 
 /** TestCase hands every test cached configuration and routes, which have to be what a fresh boot builds. */
@@ -24,7 +23,7 @@ class CachedBootTest extends TestCase
     {
         $this->refreshApplication();
         $this->assertBootWasCached(true);
-        $config = $this->configuration();
+        $config = config()->all();
         $routes = $this->routes();
 
         $this->forgetCachedConfigAndRoutes();
@@ -32,7 +31,7 @@ class CachedBootTest extends TestCase
         $this->assertBootWasCached(false);
 
         $this->assertNotEmpty($routes);
-        $this->assertEquals($this->configuration(), $config);
+        $this->assertEquals(config()->all(), $config);
         $this->assertSame($this->routes(), $routes);
     }
 
@@ -50,17 +49,6 @@ class CachedBootTest extends TestCase
         $this->assertSame($cached, $this->app->routesAreCached());
     }
 
-    /** @return array<string, mixed> */
-    private function configuration(): array
-    {
-        // What ParallelTesting sets anew before each test, for the process rather than the boot.
-        return Arr::except(config()->all(), [
-            'view.compiled',
-            'cache.prefix',
-            'database.connections.'.config('database.default').'.database',
-        ]);
-    }
-
     /** @return list<array<string, mixed>> in the order they are matched */
     private function routes(): array
     {
@@ -68,8 +56,7 @@ class CachedBootTest extends TestCase
             'methods' => $route->methods(),
             'domain' => $route->getDomain(),
             'uri' => $route->uri(),
-            // Caching gives an unnamed route a generated name.
-            'name' => str_starts_with((string) $route->getName(), 'generated::') ? null : $route->getName(),
+            'name' => $route->getName(),
             'action' => $route->getActionName(),
             'middleware' => $route->gatherMiddleware(),
             'wheres' => $route->wheres,
