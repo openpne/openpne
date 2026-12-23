@@ -46,6 +46,13 @@ class OperatorHtmlMarkdownTest extends TestCase
         $this->assertStringContainsString('上の行 続き<br', $html);
     }
 
+    public function test_blank_lines_inside_bold_text_stay_blank_lines(): void
+    {
+        $html = $this->render('<b>注意<br><br>- 本文</b>');
+
+        $this->assertSame("<p><strong>注意<br />\n\u{A0}<br />\n- 本文</strong></p>\n", $html);
+    }
+
     public function test_coloured_spans_keep_their_text_and_emphasis_and_report_the_style(): void
     {
         $converted = OperatorHtmlMarkdown::convert('<p><span style="color: #ff0000;"><strong>重要なお知らせ</strong></span><span style="color: #0000ff;">本文</span></p>');

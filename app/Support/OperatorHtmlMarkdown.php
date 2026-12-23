@@ -59,6 +59,7 @@ final class OperatorHtmlMarkdown
         ]);
 
         $converter->getEnvironment()->addConverter(new TableConverter);
+        $converter->getEnvironment()->addConverter(new EmphasisLineBreaks);
 
         $markdown = $converter->convert($parser->saveHTML($fragment));
         $markdown = trim((string) preg_replace("/\n{3,}/", "\n\n", $markdown));
