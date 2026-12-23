@@ -99,7 +99,7 @@ jobs:
           .github/scripts/audit-report.sh composer-audit.json npm-audit.json "$RUN_URL" > issue-body.md
           cat issue-body.md
           for eco in $failed; do
-            grep -q "^## $eco: " issue-body.md || { echo "::error::$eco audit failed and its report names no finding"; exit 1; }
+            grep -q "^- $eco findings: " issue-body.md || { echo "::error::$eco audit failed and its report names no finding"; exit 1; }
           done
 
       - name: File, update or close the dependency-audit issue

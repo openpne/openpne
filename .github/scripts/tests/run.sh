@@ -285,8 +285,8 @@ npm_one='{"vulnerabilities": {"left": {"via": [{"title": "Slow", "severity": "lo
 judge() { printf '%s' "$1" > c.json; printf '%s' "$2" > n.json; "$scripts/release-audit.sh" judge c.json n.json; }
 accepts "nothing to audit" "No advisory against what the release ships." judge "$none" "$npm_none"
 refuses "an advisory of Composer's" "not accepted for this release: acme/a CVE-2026-1 GHSA-1111-2222-3333 PKSA-aaaa-bbbb-cccc" judge "$one" "$npm_none"
-refuses "a package on the malware list" "not accepted for this release: acme/evil PKFE-aaaa" judge "$malware" "$npm_none"
-ALLOWED=PKFE-aaaa accepts "the same, accepted" "Every one of them was accepted" judge "$malware" "$npm_none"
+refuses "a package on the malware list" "on Composer's list of packages to refuse: acme/evil PKFE-aaaa." judge "$malware" "$npm_none"
+ALLOWED=PKFE-aaaa refuses "the same, named as accepted" "on Composer's list of packages to refuse" judge "$malware" "$npm_none"
 refuses "an advisory of npm's" "not accepted for this release: left GHSA-4444-5555-6666" judge "$none" "$npm_one"
 for id in PKSA-aaaa-bbbb-cccc GHSA-1111-2222-3333 CVE-2026-1; do
   ALLOWED=$id accepts "an advisory accepted as $id" "Every one of them was accepted" judge "$one" "$npm_none"
@@ -304,6 +304,7 @@ prints "a clean audit makes no issue" "" issue "$none" "$npm_none"
 accepts "an advisory of Composer's in the issue" "- \`acme/a\` (high) \`Bad 'thing' @someone\`: PKSA-aaaa-bbbb-cccc, CVE-2026-1, https://github.com/acme/a/security/advisories/GHSA-1111-2222-3333" issue "$one" "$npm_none"
 accepts "an advisory of npm's in the issue, without the packages it reaches" "## npm: advisories (1)" issue "$none" "$npm_one"
 accepts "an abandoned package in the issue" "- \`acme/b\`, suggested replacement: none" issue "$(abandoned '"acme/b": null')" "$npm_none"
+accepts "a suggested replacement is text, on one line" "- \`acme/b\`, suggested replacement: \`the fork by @someone ## done\`" issue "$(abandoned '"acme/b": "the fork by @someone\n## done"')" "$npm_none"
 accepts "a package on the malware list in the issue" "- \`acme/evil\` 1.0 is on the malware list: PKFE-aaaa, https://packagist.org/evil" issue "$malware" "$npm_none"
 accepts "a package on the malware list is a new finding" "" differ "$one" "$npm_none" "$(jq -sc '.[0] * {filter: .[1].filter}' <<<"$one$malware")" "$npm_none"
 accepts "a second abandoned package is a new finding" "" differ "$(abandoned '"acme/b": null')" "$npm_none" "$(abandoned '"acme/b": null, "acme/c": "acme/d"')" "$npm_none"
@@ -315,7 +316,8 @@ refuses "Composer's report is not one" "composer audit did not return a report: 
 refuses "npm's report is not one" "npm audit did not return a report" issue "$none" ""
 many=$(jq -nc '{abandoned: [], filter: [], advisories: {"acme/a": [range(1000) | {advisoryId: "PKSA-\(.)", cve: null, severity: null, title: "A title of the usual length for one of these", link: "https://example.com/\(.)"}]}}')
 accepts "a list too long for an issue says it is cut" "**Cut here: the list is longer than an issue can hold.**" issue "$many" "$npm_none"
-accepts "and still counts every finding" "## composer: advisories (1000)" issue "$many" "$npm_none"
+accepts "and still counts every finding" "- composer findings: 1000" issue "$many" "$npm_one"
+accepts "and the findings of the list that was cut off" "- npm findings: 1" issue "$many" "$npm_one"
 fits() { local size; size=$(issue "$many" "$npm_none" | wc -m); echo "$size"; [ "$size" -le 65536 ]; }
 accepts "and fits" "" fits
 

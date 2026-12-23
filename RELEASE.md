@@ -39,7 +39,9 @@ then copy the fix from `main` onto the renamed branch as well (the checks ask fo
    If a copy differs from its original — the fix did not apply as it was — name it in `differs`;
    the run fails until the list matches. `allow_advisories` accepts advisories for one release,
    each named by an id the audit reports for it (`PKSA-…` or `GHSA-…`; `CVE-…` too where Composer's
-   report carries one; `PKFE-…` for a package on Composer's malware list).
+   report carries one). A package on Composer's malware list cannot be accepted this way, because
+   Composer does not install it: a list that is wrong about a package is overruled for that package
+   in `composer.json` (`config.policy.malware.ignore`).
 2. **Publish the draft** it leaves under Releases, without changing its tag or its files, and
    keeping the `<!-- release: … -->` line when you edit the notes. Publishing creates the tag. A
    check then compares the tag and the attached files with what was drafted. If it fails, the

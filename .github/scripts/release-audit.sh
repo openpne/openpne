@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Refuses a release that ships a dependency with a known advisory, or one on Composer's malware list,
-# unless it is named in $ALLOWED (comma or space separated: PKSA-…, GHSA-…, CVE-… where Composer
-# reports one, and PKFE-… for the list). Dev dependencies are not shipped and not looked at.
+# Refuses a release that ships a dependency on Composer's malware list, or one with a known advisory
+# unless the advisory is named in $ALLOWED (comma or space separated: PKSA-…, GHSA-…, and CVE-… where
+# Composer reports one). Dev dependencies are not shipped and not looked at.
 #
 #   release-audit.sh                                audit the lock files of this checkout
 #   release-audit.sh judge <composer report> <npm report>   decide on reports saved as JSON
@@ -16,7 +16,6 @@ composer_advisories() {
   jq -r '.advisories | to_entries[] | .key as $pkg | .value[]
     | [.advisoryId, .cve, ((.sources // [])[] | .remoteId), ((.link // "") | split("/") | last)]
     | map(select(type == "string" and test("^(PKSA|GHSA|CVE)-"))) | unique | [$pkg] + . | join(" ")' "$1"
-  jq -r '.filter | to_entries[] | .key as $pkg | .value[] | "\($pkg) \(.id)"' "$1"
 }
 
 # Only a root advisory carries an object in `via`; the rest name the package that brings it in.
@@ -28,10 +27,14 @@ npm_advisories() {
 }
 
 judge() {
-  local composer npm found refused
+  local composer npm found refused listed
   # One assignment each: a report that cannot be read has to stop here, not be outvoted by the other.
   composer=$(composer_advisories "$1") || die "the composer report could not be read"
   npm=$(npm_advisories "$2") || die "the npm report could not be read"
+  # Composer does not install these, so no id accepts them.
+  listed=$(jq -r '[.filter | to_entries[] | .key as $pkg | .value[] | "\($pkg) \(.id)"] | join(";")' "$1")
+  [ -z "$listed" ] \
+    || die "on Composer's list of packages to refuse: $listed. Remove the dependency or, if the list is wrong about it, overrule it in composer.json (config.policy.malware.ignore)."
   found=$(printf '%s\n%s\n' "$composer" "$npm" | grep . | sort -u || true)
   if [ -z "$found" ]; then
     echo "No advisory against what the release ships."
