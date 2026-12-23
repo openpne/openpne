@@ -3,7 +3,8 @@
 namespace App\Filament\Resources\Navigations\Tables;
 
 use App\Models\Navigation;
-use App\Support\NavigationUri;
+use App\Services\NavigationService;
+use App\Support\NavigationHidden;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\TextColumn;
@@ -27,13 +28,17 @@ class NavigationsTable
                     ->label(__('Link'))
                     ->wrap(),
 
-                // Surfaces an item the renderer hides: an OpenPNE 3 value the upgrade could not
-                // convert (still an @route / module/action token) is not a usable link.
+                // Surfaces an item the renderer hides, such as an OpenPNE 3 value the upgrade could
+                // not convert (still an @route / module/action token).
                 TextColumn::make('status')
                     ->label(__('Status'))
                     ->badge()
                     ->color('danger')
-                    ->getStateUsing(fn (Navigation $record): ?string => NavigationUri::isRenderable($record->uri) ? null : __('Not shown: fix the link')),
+                    ->getStateUsing(fn (Navigation $record): ?string => match (app(NavigationService::class)->hiddenFrom($record->type, $record->uri)) {
+                        NavigationHidden::BrokenLink => __('Not shown: fix the link'),
+                        NavigationHidden::FeatureOff => __('Not shown: the feature is off'),
+                        null => null,
+                    }),
             ])
             ->recordActions([
                 EditAction::make(),
