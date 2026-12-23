@@ -115,14 +115,14 @@ class ChangeMemberEmailCommandTest extends TestCase
         $this->assertOneSecurityEvent('email.changed');
     }
 
-    /** @return array<string, array{?string, bool}> */
+    /** @return array<string, array{?string, bool}> the stored address, and whether a notice goes to it: none where it is the same mailbox */
     public static function upgradedAddresses(): array
     {
         return [
             'none' => [null, false],
-            'outer whitespace' => [' amy@example.com', true],
+            'outer whitespace' => [' amy@example.com', false],
             'full-width letters' => ['ａｍｙ@example.com', true],
-            'uppercase' => ['AMY@example.com', true],
+            'uppercase' => ['AMY@example.com', false],
         ];
     }
 
@@ -150,9 +150,20 @@ class ChangeMemberEmailCommandTest extends TestCase
 
         $output = Artisan::output();
         $this->assertStringContainsString("Amy <b> (id {$member->getKey()}) is now [new@example.com]; it was [old@example.com]", $output);
-        $this->assertStringContainsString('openpne:member:disable-mfa new@example.com', $output);
+        $this->assertStringContainsString('openpne:member:disable-mfa '.escapeshellarg('new@example.com'), $output);
         $this->assertStringContainsString('login is rejected', $output);
         $this->assertTrue($member->fresh()->holdsSecondFactor());
+    }
+
+    public function test_the_old_address_shown_is_the_one_replaced_and_not_the_one_first_read(): void
+    {
+        Notification::fake();
+        $member = Member::factory()->create(['email' => 'first@example.com']);
+        $this->storeEmail($member, 'second@example.com'); // changed between the read and the lock
+
+        $changed = app(ForceChangeMemberEmail::class)($member, 'new@example.com');
+
+        $this->assertSame('second@example.com', $changed->oldEmail);
     }
 
     public function test_refusals_change_nothing(): void
@@ -198,7 +209,7 @@ class ChangeMemberEmailCommandTest extends TestCase
             }
         });
 
-        $this->assertSame(MemberEmailResult::AddressInUse, app(ForceChangeMemberEmail::class)($member, 'new@example.com'));
+        $this->assertSame(MemberEmailResult::AddressInUse, app(ForceChangeMemberEmail::class)($member, 'new@example.com')->result);
         $this->assertSame('old@example.com', $member->fresh()->email);
         Notification::assertNothingSent();
     }

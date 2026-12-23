@@ -21,7 +21,7 @@ class ForceChangeMemberEmail
 {
     public function __construct(private readonly ReplaceMemberEmail $replace) {}
 
-    public function __invoke(Member $member, string $newEmail): MemberEmailResult
+    public function __invoke(Member $member, string $newEmail): MemberEmailChange
     {
         $newEmail = Str::lower(Str::trim($newEmail));
         if (! NewEmailAddress::accepts($newEmail)) {
@@ -53,11 +53,11 @@ class ForceChangeMemberEmail
                 return MemberEmailResult::Changed;
             }, attempts: 3);
         } catch (UniqueConstraintViolationException) {
-            return MemberEmailResult::AddressInUse; // taken since the check above
+            return new MemberEmailChange(MemberEmailResult::AddressInUse); // taken since the check above
         }
 
         if ($result !== MemberEmailResult::Changed) {
-            return $result;
+            return new MemberEmailChange($result);
         }
 
         // Logged before the fallible send, so a dead queue cannot hide the record.
@@ -69,7 +69,8 @@ class ForceChangeMemberEmail
             'via' => 'cli',
         ]);
 
-        if (trim($oldEmail) !== '') {
+        // A stored address that differed only in case or outer whitespace reaches the mailbox that is still theirs.
+        if (! in_array(Str::lower(Str::trim($oldEmail)), ['', $newEmail], true)) {
             try {
                 Notification::route('mail', $oldEmail)->notify(new EmailChangedByOperatorNotification($locale ?? config('app.locale')));
             } catch (Throwable $e) {
@@ -77,6 +78,6 @@ class ForceChangeMemberEmail
             }
         }
 
-        return $result;
+        return new MemberEmailChange($result, $oldEmail);
     }
 }

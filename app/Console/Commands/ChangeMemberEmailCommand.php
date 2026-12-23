@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Console\Commands\Concerns\FindsMemberArgument;
 use App\Features\Member\Actions\ForceChangeMemberEmail;
+use App\Features\Member\Actions\MemberEmailChange;
 use App\Features\Member\Actions\MemberEmailResult;
 use App\Rules\NewEmailAddress;
 use Illuminate\Console\Command;
@@ -33,8 +34,8 @@ class ChangeMemberEmailCommand extends Command
         }
 
         $member = $this->memberArgument();
-        $old = $member?->email;
-        $result = $member === null ? MemberEmailResult::MemberGone : $change($member, $email);
+        $changed = $member === null ? new MemberEmailChange(MemberEmailResult::MemberGone) : $change($member, $email);
+        $result = $changed->result;
 
         if ($result === MemberEmailResult::AlreadyTheirs) {
             $this->info("Member [{$given}] already has the address [{$shownEmail}]; nothing changed.");
@@ -50,12 +51,12 @@ class ChangeMemberEmailCommand extends Command
             });
         }
 
-        // Name, id and old address, so that a change made to the wrong member shows and can be undone.
-        $was = blank($old) ? 'no address' : '['.OutputFormatter::escape($old).']';
+        // Name, id and old address, so that a change made to the wrong member shows.
+        $was = $changed->oldEmail === '' ? 'no address' : '['.OutputFormatter::escape($changed->oldEmail).']';
         $this->info(sprintf('The email address of %s (id %d) is now [%s]; it was %s. They are signed out everywhere.', OutputFormatter::escape($member->name), $member->getKey(), $shownEmail, $was));
         $this->line('The member now sets a new password with the new address at '.route('password.request').' and signs in with it.');
         if ($member->holdsSecondFactor()) {
-            $this->line("Two-factor authentication stays on. If they lost that too: php artisan openpne:member:disable-mfa {$shownEmail}");
+            $this->line('Two-factor authentication stays on. If they lost that too: php artisan openpne:member:disable-mfa '.OutputFormatter::escape(escapeshellarg($email)));
         }
         if ($member->is_login_rejected) {
             $this->line('Their login is rejected, so they cannot sign in until an administrator allows it in the member list.');

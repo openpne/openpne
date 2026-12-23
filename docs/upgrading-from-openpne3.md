@@ -600,8 +600,8 @@ change from a problem when you go through it.
 - **Sign-in address** — a member signs in with one address: the OpenPNE 3 PC address, or the mobile
   address when there was no PC address. A member who had both can no longer sign in with the mobile
   one; a password reset goes to the PC address. A member with neither (one who signed up through
-  OpenID, say) arrives with no address and can neither sign in nor reset a password until one is set in
-  `members.email`; the run counts them (`W-MEMBER-NO-EMAIL`).
+  OpenID, say) arrives with no address and can neither sign in nor reset a password until one is set with
+  `openpne:member:change-email <id> <address>`; the run counts them (`W-MEMBER-NO-EMAIL`).
 - **Member CSV** — *Members → Member list → Export as CSV* writes OpenPNE 4's own file, not
   opCsvExportPlugin's: UTF-8 with a byte order mark (no Shift_JIS), its own column names and order,
   one address per member, and no inviter or photo columns. Adjust anything that read the old file.
