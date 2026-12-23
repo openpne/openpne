@@ -1,0 +1,9 @@
+{% if joined %}
+{{ member_name }}さんが「{{ community_name }}」のイベント「{{ event_name }}」に参加しました。
+{% else %}
+{{ member_name }}さんが「{{ community_name }}」のイベント「{{ event_name }}」への参加を取り消しました。
+{% endif %}
+
+参加人数: {{ participant_count }}
+
+{{ url }}

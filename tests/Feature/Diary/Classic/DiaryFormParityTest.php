@@ -117,7 +117,7 @@ class DiaryFormParityTest extends TestCase
         $response->assertOk();
         $response->assertSeeInOrder([
             '<ul id="diary_photo_1">',
-            $image->file->thumbnailUrl(120, 120, square: true),
+            $image->file->thumbnailUrl(120, 120),
             '<input type="checkbox" name="remove_images[]" value="'.$image->id.'" id="diary_photo_1_photo"',
             '<ul id="diary_photo_2">',
             '<input type="file" name="images[]" id="diary_photo_2_photo"',

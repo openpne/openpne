@@ -3,6 +3,7 @@
 namespace Tests\Feature\Diary\Classic;
 
 use App\Models\Diary;
+use App\Models\DiaryImage;
 use App\Models\Member;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -33,7 +34,7 @@ class DiaryArchiveRoutesTest extends TestCase
         // Scope to the main-list row: the sidemenu recent box is not period-scoped, so it
         // renders the out-of-period entry too (as `April entry (0)`, never `April entry</a>`).
         $response->assertDontSee('April entry</a>', false);
-        $response->assertSee('2026-03');
+        $response->assertSee('(March 2026)');
     }
 
     public function test_day_archive_filters_to_a_single_day(): void
@@ -54,7 +55,7 @@ class DiaryArchiveRoutesTest extends TestCase
         $response->assertSee('On the day');
         // Main-list row only; the sidemenu recent box (not period-scoped) shows `Next day (0)`.
         $response->assertDontSee('Next day</a>', false);
-        $response->assertSee('2026-03-15');
+        $response->assertSee('(March 15, 2026)');
     }
 
     public function test_impossible_date_returns_404(): void
@@ -82,5 +83,17 @@ class DiaryArchiveRoutesTest extends TestCase
         $this->actingAs($viewer)->get("/diary/listMember/{$owner->getKey()}/2026/3")
             ->assertOk()
             ->assertDontSee('Secret');
+    }
+
+    public function test_the_owners_own_archive_is_headed_with_the_name_and_the_localized_period(): void
+    {
+        $owner = Member::factory()->create(['name' => 'Hanako']);
+        $diary = Diary::factory()->create(['member_id' => $owner->getKey(), 'created_at' => '2026-03-10 09:00:00']);
+        DiaryImage::factory()->create(['diary_id' => $diary->getKey(), 'number' => 1]);
+
+        // OpenPNE 3 listMemberSuccess.php titled it with the owner's name for the owner too.
+        $this->actingAs($owner)->get("/diary/listMember/{$owner->getKey()}/2026/3")
+            ->assertOk()
+            ->assertSeeInOrder(['Hanako&#039;s diary', '(March 2026)', '</a> <img class="imageIcon"'], false);
     }
 }

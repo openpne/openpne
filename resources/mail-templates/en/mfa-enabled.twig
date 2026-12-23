@@ -2,5 +2,14 @@ Hello! This is information from {{ op_config.sns_name }}.
 
 An authenticator app was set up for two-factor authentication on your account.
 
+{% if undo_url %}
+If you did this yourself, there is nothing you need to do.
+
+If you did not, cancel the registration on this page. It works once, within 7 days of the registration. Every device will be logged out, and you will need to set a new password.
+{{ undo_url }}
+
+If you cannot cancel it, please contact us immediately:
+{% else %}
 If you did not make this change, please contact us immediately:
+{% endif %}
 {{ op_config.admin_mail_address }}

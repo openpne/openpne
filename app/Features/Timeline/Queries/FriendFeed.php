@@ -216,7 +216,7 @@ class FriendFeed
     {
         // The index is named because MariaDB walks from the newest post down to the cursor without it.
         $axis = TimelinePost::query()
-            ->forceIndex('timeline_posts_in_reply_to_id_created_at_id_index')
+            ->forceIndex(TimelinePost::TIME_AXIS_INDEX)
             ->whereNull('in_reply_to_id')
             ->whereNotNull('timeline_posts.created_at')
             ->orderByDesc('timeline_posts.created_at')

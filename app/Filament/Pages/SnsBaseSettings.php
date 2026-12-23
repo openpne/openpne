@@ -6,6 +6,7 @@ namespace App\Filament\Pages;
 
 use App\Features\AdminOperations\SettingsSnapshot;
 use App\Filament\Support\PanelActor;
+use App\Filament\Support\SettingGroupPage;
 use App\Services\SnsSettingService;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
@@ -15,12 +16,6 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
-use Filament\Pages\Concerns\HasUnsavedDataChangesAlert;
-use Filament\Pages\Page;
-use Filament\Schemas\Components\Actions;
-use Filament\Schemas\Components\Component;
-use Filament\Schemas\Components\EmbeddedSchema;
-use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
@@ -28,24 +23,14 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Locked;
 
 /**
  * A setting resolves to its install default only while no `sns_settings` row exists.
- *
- * @property-read Schema $form
  */
-class SnsBaseSettings extends Page
+class SnsBaseSettings extends SettingGroupPage
 {
-    use HasUnsavedDataChangesAlert;
-
     protected static ?int $navigationSort = 1;
-
-    /**
-     * @var array<string, mixed>|null
-     */
-    public ?array $data = [];
 
     /** The surface_mode row as the switch dialog read it (null = no row); the switch writes only while it still holds. */
     #[Locked]
@@ -80,16 +65,14 @@ class SnsBaseSettings extends Page
         return __('The SNS name, title and administrator email address, and the surface mode: whether the site serves the Classic screens, the Modern screens or both.');
     }
 
-    public function mount(): void
+    protected function settingGroup(): SettingGroup
     {
-        $this->form->fill($this->currentValues());
+        return SettingGroup::Base;
     }
 
-    public function form(Schema $schema): Schema
+    protected function formComponents(): array
     {
-        return $schema
-            ->components([$this->buildSection()])
-            ->statePath('data');
+        return [$this->buildSection()];
     }
 
     public function content(Schema $schema): Schema
@@ -221,58 +204,6 @@ class SnsBaseSettings extends Page
     private static function surfaceModeOrder(): array
     {
         return [SurfaceMode::ClassicDefault, SurfaceMode::ModernDefault, SurfaceMode::ModernOnly, SurfaceMode::ClassicOnly];
-    }
-
-    public function getFormContentComponent(): Component
-    {
-        return Form::make([EmbeddedSchema::make('form')])
-            ->id('form')
-            ->livewireSubmitHandler('save')
-            ->footer([
-                Actions::make([
-                    Action::make('save')
-                        ->label(__('Save'))
-                        ->submit('save')
-                        ->keyBindings(['mod+s']),
-                ]),
-            ]);
-    }
-
-    public function save(): void
-    {
-        $data = $this->form->getState();
-        $before = SettingsSnapshot::ofSettings(SnsSettingKey::inGroup(SettingGroup::Base));
-
-        DB::transaction(function () use ($data): void {
-            foreach (SnsSettingKey::inGroup(SettingGroup::Base) as $key) {
-                DB::table('sns_settings')->upsert([['key' => $key->value, 'value' => $key->encode($key->coerce($data[$key->value] ?? ''))]], ['key'], ['value']);
-            }
-        });
-
-        app(SnsSettingService::class)->clearCache();
-
-        $before->record(self::class, PanelActor::current());
-
-        Notification::make()
-            ->success()
-            ->title(__('Saved'))
-            ->send();
-
-        $this->form->fill($this->currentValues());
-        $this->rememberData();
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function currentValues(): array
-    {
-        $values = [];
-        foreach (SnsSettingKey::inGroup(SettingGroup::Base) as $key) {
-            $values[$key->value] = (string) app(SnsSettingService::class)->get($key);
-        }
-
-        return $values;
     }
 
     private function buildSection(): Section

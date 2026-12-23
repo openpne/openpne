@@ -12,6 +12,10 @@
             <x-classic.required-notice />
             <table>
                 <tr>
+                    <th><label>{{ __('Photo') }}</label></th>
+                    <td><a href="{{ route('member.profile.show', $recipient) }}"><x-classic.image :file="$recipient->avatar?->file" :size="76" :alt="$recipient->name" /></a></td>
+                </tr>
+                <tr>
                     <th><label>{{ __('Recipient') }}</label></th>
                     <td><a href="{{ route('member.profile.show', $recipient) }}">{{ $recipient->name }}</a><x-classic.ai-mark :is-ai="$recipient->isAiAccount()" /></td>
                 </tr>

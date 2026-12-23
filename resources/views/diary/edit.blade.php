@@ -16,7 +16,7 @@
                 <tr>
                     <th><label for="diary_title">{{ __('Title') }}</label></th>
                     <td>
-                        <input type="text" class="input_text" id="diary_title" name="title" value="{{ old('title', $diary->title) }}">
+                        <input type="text" class="input_text" size="40" id="diary_title" name="title" value="{{ old('title', $diary->title) }}">
                         @error('title')<p class="error">{{ $message }}</p>@enderror
                     </td>
                 </tr>

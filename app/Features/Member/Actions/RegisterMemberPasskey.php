@@ -8,6 +8,8 @@ use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\SessionCredential;
 use App\Auth\SessionRevocation;
+use App\Features\Member\SecondFactorUndoLink;
+use App\Features\Member\UndoableRegistrations;
 use App\Models\Member;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
@@ -32,10 +34,10 @@ class RegisterMemberPasskey
     public function __construct(private readonly StorePasskey $store) {}
 
     /**
-     * Returns the passkey, and the fingerprint of the recovery codes minted when it is the member's
-     * first second factor.
+     * Returns the passkey, the fingerprint of the recovery codes minted when it is the member's
+     * first second factor, and the link that takes the registration back.
      *
-     * @return array{Passkey, string|null}
+     * @return array{Passkey, string|null, SecondFactorUndoLink}
      *
      * @throws ReauthGrantRefused
      */
@@ -44,7 +46,7 @@ class RegisterMemberPasskey
         $this->refuseOverlongCredentialId($credential);
         $name = $this->deriveName($credential);
 
-        [$passkey, $fresh, $fingerprint] = DB::transaction(function () use ($viewer, $name, $credential, $options, $keep, $grantId): array {
+        [$passkey, $fresh, $fingerprint, $undo] = DB::transaction(function () use ($viewer, $name, $credential, $options, $keep, $grantId): array {
             $fresh = Member::whereKey($viewer->getKey())->lockForUpdate()->firstOrFail();
 
             // An AI account has no session to reach here; the refusal is defense in depth, so a
@@ -67,12 +69,12 @@ class RegisterMemberPasskey
                 SessionRevocation::revokeMember($fresh, $keep);
             }
 
-            return [$passkey, $fresh, $fingerprint];
+            return [$passkey, $fresh, $fingerprint, UndoableRegistrations::record($fresh, $passkey)];
         });
 
         $this->syncCaller($viewer, $fresh);
 
-        return [$passkey, $fingerprint];
+        return [$passkey, $fingerprint, $undo];
     }
 
     /**

@@ -6,6 +6,7 @@ use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\Diary\DiaryAccess;
 use App\Features\Group\GroupMembership;
 use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\GroupEvent\Notifications\EventParticipationNews;
 use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\Member\MemberDisplayName;
@@ -29,6 +30,7 @@ use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
+use App\Notifications\GroupEvent\EventParticipationNotification;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamProps;
@@ -125,6 +127,7 @@ class NotificationFeedSerializer
             'group_sub_admin_appointed' => $data['appointer_id'] ?? null,
             'diary_posted', 'group_talk_mention', 'group_talk_new_message', 'group_topic_posted', 'group_event_posted', 'timeline_mentioned', 'timeline_posted' => $data['author_id'] ?? null,
             EventArrangementsChangedNotification::KIND => $data['editor_id'] ?? null,
+            EventParticipationNotification::KIND => EventParticipationNews::fromRow($data)->newestId(),
             // About the reader's own accounts, so the row wears the reader's own face.
             OwnerDisclosure::NOTIFICATION => (int) $row->notifiable_id,
             default => null,
@@ -246,6 +249,10 @@ class NotificationFeedSerializer
         $data = $row->data;
         if (($data['kind'] ?? null) === OwnerDisclosure::NOTIFICATION && is_string($data['shown_from'] ?? null)) {
             return NotificationKindLabel::aiOwnerShown($data['shown_from']);
+        }
+
+        if (($data['kind'] ?? null) === EventParticipationNotification::KIND) {
+            return NotificationKindLabel::eventParticipation(EventParticipationNews::fromRow($data), MemberDisplayName::of($actors->get(self::actorId($row))), $preview->groupName);
         }
 
         return NotificationKindLabel::for(

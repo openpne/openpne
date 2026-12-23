@@ -29,6 +29,7 @@ enum MailTemplate: string
     case TimelinePostingNotified = 'timeline-posting';
     case GroupPostingNotified = 'group-posting';
     case GroupEventArrangementsChanged = 'group-event-arrangements-changed';
+    case GroupEventParticipation = 'group-event-participation';
     case GroupJoinNotice = 'group-join';
     case GroupJoinRequestNotice = 'group-join-request';
     case RegistrationCompleted = 'registration-complete';
@@ -39,6 +40,7 @@ enum MailTemplate: string
     case MfaDisabled = 'mfa-disabled';
     case PasskeyRegistered = 'passkey-registered';
     case PasskeyRemoved = 'passkey-removed';
+    case SecondFactorUndone = 'second-factor-undone';
     case MfaCodesPaused = 'mfa-codes-paused';
     case MfaLoginCodesPaused = 'mfa-login-codes-paused';
     case NewBrowserLogin = 'new-browser-login';
@@ -231,6 +233,20 @@ enum MailTemplate: string
                     'url' => ['help' => 'The event URL.', 'sample' => 'https://example.test'],
                 ],
             ),
+            self::GroupEventParticipation => new MailTemplateDefinition(
+                // An OpenPNE 3 RSVP was told of by its comment's mail, so there is no source wording to import.
+                op3SourceName: null,
+                isConfigurable: true,
+                caption: 'Someone joined an event or canceled',
+                variables: [
+                    'community_name' => ['help' => 'The %community% name.', 'sample' => 'Example community'],
+                    'event_name' => ['help' => 'The event title.', 'sample' => 'Example title'],
+                    'member_name' => ['help' => 'The name of the member who joined or canceled.', 'sample' => 'Example member'],
+                    'joined' => ['help' => 'True when the member joined, false when they canceled; for use in an if.', 'sample' => '1'],
+                    'participant_count' => ['help' => 'The number of participants now.', 'sample' => '5'],
+                    'url' => ['help' => 'The event URL.', 'sample' => 'https://example.test'],
+                ],
+            ),
             self::GroupJoinNotice => new MailTemplateDefinition(
                 op3SourceName: 'pc_joinCommunity',
                 isConfigurable: true,
@@ -300,7 +316,9 @@ enum MailTemplate: string
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Authenticator app set up',
-                variables: [],
+                variables: [
+                    'undo_url' => ['help' => 'The link that cancels the registration.', 'sample' => 'https://example.test/member/config/second-factor/undo/token'],
+                ],
             ),
             self::MfaDisabled => new MailTemplateDefinition(
                 op3SourceName: null,
@@ -312,13 +330,23 @@ enum MailTemplate: string
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Passkey registered',
-                variables: [],
+                variables: [
+                    'undo_url' => ['help' => 'The link that cancels the registration.', 'sample' => 'https://example.test/member/config/second-factor/undo/token'],
+                ],
             ),
             self::PasskeyRemoved => new MailTemplateDefinition(
                 op3SourceName: null,
                 isConfigurable: false,
                 caption: 'Passkey removed',
                 variables: [],
+            ),
+            self::SecondFactorUndone => new MailTemplateDefinition(
+                op3SourceName: null,
+                isConfigurable: false,
+                caption: 'Registration cancelled from a mailed link',
+                variables: [
+                    'reset_url' => ['help' => 'The URL for resetting a forgotten password.', 'sample' => 'https://example.test/reset'],
+                ],
             ),
             self::MfaCodesPaused => new MailTemplateDefinition(
                 op3SourceName: null,

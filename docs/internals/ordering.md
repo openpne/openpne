@@ -151,8 +151,12 @@ rows are the same either way. Measured at 1M posts and 200k diaries, 3,000 frien
 | friends' diaries, first page | 23 ms → 12 ms | 285 ms → 13 ms |
 | friend feed when almost none of them post | 21 ms → 39 ms | 18 ms → 23 ms |
 
-The window's read names its index. Behind the reply flag MariaDB does not start at a cursor but walks
-to it from the newest post, 0.5 s for a cursor halfway through 1M posts.
+`TagFeed` does the same for a tag on 1,000 posts or more, which asked by tag has them all read and
+sorted for each page: at 50k posts, 250 ms → 7 ms on MySQL and 210 ms → 7 ms on MariaDB.
+
+Every read along the timeline's axis names the index, `TimelinePost::TIME_AXIS_INDEX`. Behind the reply
+flag MariaDB does not start at a cursor but walks to it from the newest post, 0.7 s for a cursor
+halfway through 1M posts.
 
 ## Counts after the cut
 

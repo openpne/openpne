@@ -249,8 +249,8 @@ opted in the audience is narrowed to the opt-ins. That bound depends on
 `Member::setNotificationSetting` deleting a row equal to a site-set default rather than storing it,
 so the rows are genuine opt-ins and not every member who ever saved the settings form. The
 broadcast's feed row is the room's — one per (member, group), read or unread
-([group-talk.md](group-talk.md#what-talk-notifies)) — one of the two kinds whose rows are deleted outside
-the display filter (the other is below), and the one whose bell badge moves with the rooms badge by design.
+([group-talk.md](group-talk.md#what-talk-notifies)) — one of the three kinds whose rows are deleted outside
+the display filter (the others are below), and the one whose bell badge moves with the rooms badge by design.
 
 A new timeline post broadcasts like a diary — visibility-scoped audience
 ([`TimelinePostedRecipients`](../../app/Features/Timeline/Queries/TimelinePostedRecipients.php)), the
@@ -282,13 +282,39 @@ nothing. Read-all can deadlock with the replacement's insert; whichever side Inn
 retries. The channel is not `database`, so a reaction is never pushed ([Web push](#web-push)) and
 has no mail.
 
+## Event participation rows
+
+Someone who joins an event or cancels without a comment
+([group-boards.md](group-boards.md#taking-part-in-an-event)) is told to the event's author; an RSVP
+that comes with a comment is told by the comment's own notice, and by nothing else. A cancellation is
+told as a joining is: OpenPNE 3's required comment told of both, and an organizer who has booked a
+place needs the one as much as the other.
+
+[`EventParticipationRow`](../../app/Features/GroupEvent/Notifications/EventParticipationRow.php)
+keeps one row per (author, event), so a run of joins does not fill the feed. The row holds who joined
+and who canceled since the author last read it
+([`EventParticipationNews`](../../app/Features/GroupEvent/Notifications/EventParticipationNews.php)):
+a member new to it replaces it with a fresh unread one, a member who takes their change back drops out
+of it, and a row left with nobody goes. Once read, the next change starts it anew.
+
+The row is written with the change of the roster, in the same transaction and under the event's row
+lock, not by a queued channel: a queued notice can only compare itself with the roster of its delivery,
+so a joining canceled before the worker came was told as a cancellation nobody had heard the start of.
+For the same reason a change told in another way (the RSVP with a comment) or not at all (an
+administrator's removal) still takes the member out of the row.
+
+Only the change that starts a row is pushed to a device, and not if the member has left the row by the
+time it is sent. The mail is sent one per change, so its default is off, and the members who want it
+turn it on. It is sent even when the change has been taken back since, because the cancellation is
+mailed too.
+
 ## Delivery-time re-checks
 
 A queued notification decides its channels when it is *enqueued* and delivers them later. For most
 kinds that gap is harmless: the recipient already holds the thing being announced. It is not harmless
 where the mail carries content the recipient's access to can lapse — a ban, a new block, a revoked
 friendship on a Friends thread, a member who has left the group, a message the recipient has purged —
-so every timeline notification, the event date-or-place notice, both group talk notifications (the mention and the per-message
+so every timeline notification, the event date-or-place notice, the event participation notice, both group talk notifications (the mention and the per-message
 broadcast, which additionally re-checks mute and whether the message has since been read), the
 direct message and the new-diary broadcast (whose mail quotes a diary the author may since have
 narrowed) re-run their eligibility in `shouldSend()`, the one hook `NotificationSender` consults
@@ -323,7 +349,8 @@ event filtered to `channel === 'database'`
 ([`SendWebPushNudge`](../../app/Listeners/Notifications/SendWebPushNudge.php)): a feed row having been
 written is the eligibility, which means every catalog opt-in, fan-out rule and feature gate above has
 already decided, and a notification added later is pushed without being told about push — unless it
-writes its row through a channel of its own, as reaction rows do.
+writes its row in a way of its own: reaction rows are never pushed, and event participation rows call
+the listener's `push()` themselves.
 [`NotificationChannel`](../../app/Notifications/Settings/NotificationChannel.php) stays closed at
 web + mail, and the **web** opt-in gates both the row and the push. The nudge sends on
 `WebPushChannel`, so it cannot re-enter the filter. The listener's guards are ordered

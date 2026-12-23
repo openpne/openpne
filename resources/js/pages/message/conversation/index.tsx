@@ -104,13 +104,15 @@ export default function MessageConversation() {
     // A conversation that scrolls itself while someone is reading back through it has taken the page
     // away from them, so new arrivals only follow the reader who is already at the foot.
     const pinned = useRef(true);
-    const heldRow = useRef<{ id: number; top: number } | null>(null);
+    const heldRow = useRef<{ id: number; top: number; generation: number } | null>(null);
     // A move the reader asked for, spent on the first render whose generation has moved past the one
     // it was asked from (docs/internals/group-talk.md, "Two windows, never mixed").
     const goTo = useRef<{ target: 'divider' | 'bottom'; from: number } | null>(null);
     // The pin follows new content, not new array identity: merges rebuild the list for reasons that
     // move nothing.
     const tail = useRef<number | undefined>(undefined);
+    // What someone wrote just before the reader's own message lands above it, which moves the foot with the tail unchanged.
+    const height = useRef(0);
 
     useEffect(() => {
         const onScroll = () => {
@@ -157,10 +159,13 @@ export default function MessageConversation() {
         const newest = messages[messages.length - 1]?.id;
         const arrived = newest !== tail.current;
         tail.current = newest;
+        const grew = document.documentElement.scrollHeight > height.current;
+        height.current = document.documentElement.scrollHeight;
 
         const asked = goTo.current;
         if (asked !== null && asked.from !== generation) {
             goTo.current = null;
+            heldRow.current = null;
             // A jump outranks both rules below: the reader named the place, so neither the held
             // anchor nor the pin gets to answer for this render.
             if (asked.target === 'bottom') {
@@ -175,7 +180,8 @@ export default function MessageConversation() {
         }
 
         const held = heldRow.current;
-        if (held !== null) {
+        // A poll that lands while the older page is still out leaves the first row where it was, and the held one waits on.
+        if (held !== null && (messages[0]?.id !== held.id || generation !== held.generation)) {
             heldRow.current = null;
             // History was prepended: put the message the reader was on back where it was, so the page
             // grows upward instead of jumping.
@@ -189,7 +195,7 @@ export default function MessageConversation() {
 
         // Only the live window follows new arrivals: "load newer" appends a page the reader is about
         // to read, and scrolling past it would be the page taking their place away.
-        if (arrived && pinned.current && atLatest) {
+        if ((arrived || grew) && pinned.current && atLatest) {
             window.scrollTo({ top: document.documentElement.scrollHeight });
         }
     }, [messages, atLatest, generation]);
@@ -197,7 +203,7 @@ export default function MessageConversation() {
     const loadOlder = () => {
         const first = messages[0];
         const element = first === undefined ? null : messageElement(first.id);
-        heldRow.current = first !== undefined && element !== null ? { id: first.id, top: element.getBoundingClientRect().top } : null;
+        heldRow.current = first !== undefined && element !== null ? { id: first.id, top: element.getBoundingClientRect().top, generation } : null;
 
         void stream.loadOlder();
     };
