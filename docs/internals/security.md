@@ -401,6 +401,7 @@ change, which signs every other device out and makes each of their browsers unkn
   told of at every sign-in.
 - **After an upgrade from OpenPNE 3** each member's first sign-in is told, as no browser is known yet.
   Skipping it would leave an account whose password had already leaked open without a word.
+- **The language is the member's, or the site's**, never the signing-in browser's, which may be an intruder's.
 - **Nothing here stops a sign-in** ([`RecordKnownBrowser`](../../app/Listeners/Auth/RecordKnownBrowser.php)).
   When the record cannot be read the member is told, and when the mail cannot be handed over the browser
   stays unknown, so the next sign-in from it is told.

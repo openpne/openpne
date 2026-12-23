@@ -14,7 +14,6 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $id
  * @property int $member_id
  * @property string $token_hash
- * @property string $login_key
  * @property int $last_used_at Unix seconds
  */
 class KnownBrowser extends Model
@@ -23,7 +22,7 @@ class KnownBrowser extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['member_id', 'token_hash', 'login_key', 'last_used_at'];
+    protected $fillable = ['member_id', 'token_hash', 'last_used_at'];
 
     protected function casts(): array
     {

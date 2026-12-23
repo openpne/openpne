@@ -166,7 +166,7 @@ of them, or all but the one in use. Neither asks for an identity check: ending a
 
 A member is mailed when they sign in from a browser they had not signed in from
 ([security.md](security.md#sign-in-notices)). What tells the browsers apart is the `openpne-browser`
-cookie, a random value that is encrypted and takes the session cookie's prefix, path and domain.
+cookie, an unguessable value that is encrypted and takes the session cookie's prefix, path and domain.
 [`KnownBrowsers`](../../app/Auth/KnownBrowsers.php) keeps its SHA-256 digest in `known_browsers`, one
 row for each member who signed in from the browser. The row holds no address and no user agent, and the
 cookie signs nobody in.
@@ -175,14 +175,15 @@ cookie signs nobody in.
   days, the longest Chrome keeps a cookie, from the last day the browser was used signed in, not from
   the sign-in: a session in daily use reaches its absolute lifetime on day 400, and its browser would
   otherwise be forgotten with it. The cookie and the row are extended once a site day.
-- **A revocation forgets.** Ending one sign-in deletes the row that names it, and whatever raises the
-  generation deletes every row but the kept login's, so an intruder's browser is a first one again. That
+- **A revocation forgets.** The session holds the digest too, so ending one sign-in deletes its browser's
+  row, and whatever raises the generation deletes every row but the kept session's, so an intruder's browser is a first one again. That
   reaches a browser that has already signed out too, which no device list shows. A sign-in is recorded
   under the member's row lock and only while it still holds.
 - **A session older than the record** has its browser made known without a mail at its next request, so
-  adding the record mails nobody who is signed in. The value is derived from the login, since the first
-  page's requests run at once and must agree on it. A later session whose cookie is missing is given
-  none.
+  adding the record mails nobody who is signed in. It is given the cookie until it sends it back, since a
+  public file's response goes out without its cookies. Any other session whose cookie is missing is given none.
+- **A new value is derived from the session's CSRF token** under the application key, so a sign-in form
+  sent twice, and the requests of one page load, agree on it and make one browser.
 - **Accepted:** where the cookie takes no `__Host-` prefix, another host under the same domain can plant
   the value of a browser of its own, and a member who then signs in makes that browser known as theirs.
   It still needs the password.

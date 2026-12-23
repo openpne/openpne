@@ -9,6 +9,7 @@ use App\Auth\SecondStepNotice;
 use App\Models\Member;
 use App\Notifications\Member\NewBrowserLoginNotification;
 use App\Support\SecurityLog;
+use App\Support\SiteLocale;
 use App\Support\UserAgentLabel;
 use Illuminate\Auth\Events\Authenticated;
 use Illuminate\Auth\Events\Login;
@@ -48,7 +49,7 @@ class RecordKnownBrowser
 
         try {
             $member->notify(new NewBrowserLoginNotification(
-                now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()), $member->locale ?? app()->getLocale(),
+                now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()), $member->locale ?? SiteLocale::default(),
             ));
         } catch (Throwable $e) {
             report($e);

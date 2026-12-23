@@ -106,6 +106,7 @@ final class MemberSessions
             lastActiveAt: (int) $row->last_activity,
             ip: $row->ip_address === null ? null : (string) $row->ip_address,
             userAgent: $row->user_agent === null ? null : (string) $row->user_agent,
+            browser: KnownBrowsers::browserIn($data),
         );
     }
 

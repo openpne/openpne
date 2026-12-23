@@ -6,6 +6,7 @@ namespace App\Auth;
 
 use App\Models\Member;
 use App\Notifications\Member\SecondStepFailedNotification;
+use App\Support\SiteLocale;
 use App\Support\UserAgentLabel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -26,7 +27,8 @@ final class SecondStepNotice
         $claim = 'second-step-notice|'.$member->getKey();
 
         try {
-            if (KnownBrowsers::knows($request, $member) || ! Cache::add($claim, true, self::INTERVAL_SECONDS)) {
+            // A record that cannot be read leaves the browser unknown.
+            if (rescue(fn (): bool => KnownBrowsers::knows($request, $member), false) || ! Cache::add($claim, true, self::INTERVAL_SECONDS)) {
                 return;
             }
         } catch (Throwable $e) {
@@ -37,7 +39,7 @@ final class SecondStepNotice
 
         try {
             $member->notify(new SecondStepFailedNotification(
-                now()->getTimestamp(), UserAgentLabel::for($request->userAgent()), $member->locale ?? app()->getLocale(),
+                now()->getTimestamp(), UserAgentLabel::for($request->userAgent()), $member->locale ?? SiteLocale::default(),
             ));
         } catch (Throwable $e) {
             report($e);

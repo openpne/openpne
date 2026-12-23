@@ -20,9 +20,8 @@ final class SessionRevocation
         $generation = self::raiseGeneration($locked);
 
         self::purgeMemberSessions((int) $locked->getKey(), $keep?->getId());
-        $keepLogin = $keep === null ? null : MemberSessions::currentKey($keep);
-        self::dropPushDevices($locked, $keepLogin);
-        KnownBrowsers::forgetAllBut($locked, $keepLogin);
+        self::dropPushDevices($locked, keepLogin: $keep === null ? null : MemberSessions::currentKey($keep));
+        KnownBrowsers::forgetAllBut($locked, $keep);
 
         if ($keep !== null) {
             DB::afterCommit(fn () => $keep->put(Auth::guard('member')->generationKey(), $generation));
@@ -37,6 +36,7 @@ final class SessionRevocation
     {
         self::raiseGeneration($locked);
         self::dropPushDevices($locked, keepLogin: null);
+        KnownBrowsers::forgetAllBut($locked, keep: null);
     }
 
     private static function raiseGeneration(Member $locked): int
@@ -59,8 +59,8 @@ final class SessionRevocation
             $locked = Member::whereKey($member->getKey())->lockForUpdate()->first();
             ReauthLogin::endKey((int) $member->getKey(), $session->key, $session->signedInAt);
             self::deletePushDevices(self::pushDevicesOf($member, $key), $member);
-            if ($locked !== null) {
-                KnownBrowsers::forgetLogin($locked, $key);
+            if ($locked !== null && $session->browser !== null) {
+                KnownBrowsers::forgetBrowser($locked, $session->browser);
             }
         });
 

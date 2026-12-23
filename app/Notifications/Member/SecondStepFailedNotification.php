@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications\Member;
 
+use App\Features\Member\MemberConfigCategory;
 use App\Mail\Template\MailTemplate;
 use App\Notifications\Concerns\RendersMailTemplate;
 use App\Support\LocalizedDate;
@@ -42,7 +43,7 @@ class SecondStepFailedNotification extends Notification implements ShouldQueue
                 'at' => LocalizedDate::dateTime(Carbon::createFromTimestamp($this->at, $timezone))." ({$timezone})",
                 'device' => $this->device ?? __('Unknown device'),
             ],
-            'password_url' => route('member.config.password.edit'),
+            'password_url' => MemberConfigCategory::passwordUrl(),
             'reset_url' => route('password.request'),
         ]);
     }

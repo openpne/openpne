@@ -30,6 +30,12 @@ final class KnownBrowsers
     /** The site day this session last extended the browser's lifetime on; absent in a session older than this record. */
     private const SESSION_DAY = 'known_browser.day';
 
+    /** The digest of the value the session's browser was given, by which ending the sign-in finds its row. */
+    private const SESSION_BROWSER = 'known_browser.hash';
+
+    /** The value for a browser that sent none, between beginLogin() and recordLogin(). */
+    private const SESSION_OFFER = 'known_browser.offer';
+
     public static function cookieName(): string
     {
         return CookiePrefix::apply(self::COOKIE);
@@ -49,18 +55,25 @@ final class KnownBrowsers
         return $token !== null && self::row($member, $token)->exists();
     }
 
+    /** Before the sign-in replaces the session's CSRF token, which is all that a form sent twice has in common. */
+    public static function beginLogin(Session $session): void
+    {
+        $session->put(self::SESSION_OFFER, self::derived($session));
+    }
+
     /**
      * Records the sign-in the session has just begun: the browser's row, or null when the member had signed in from it before.
      */
     public static function recordLogin(Request $request, Session $session, Member $member): ?KnownBrowser
     {
-        // Before anything that can fail, or adopt() would later pass the browser off as one from before this record.
+        // Taken out here: the value itself is not to be stored.
+        $offer = $session->pull(self::SESSION_OFFER);
+        // Before anything that can fail, or keep() would later pass the browser off as one from before this record.
         $session->put(self::SESSION_DAY, now()->toDateString());
 
-        $token = self::token($request) ?? bin2hex(random_bytes(32));
-        $new = self::touch($member, $token, MemberSessions::currentKey($session))
-            ? null
-            : self::add($session, $member, $token);
+        $token = self::token($request) ?? (is_string($offer) ? $offer : bin2hex(random_bytes(32)));
+        $session->put(self::SESSION_BROWSER, self::hash($token));
+        $new = self::touch($member, $token) ? null : self::add($session, $member, $token);
         self::queue($token);
 
         return $new;
@@ -78,32 +91,45 @@ final class KnownBrowsers
             return;
         }
 
-        $token = self::token($request);
+        $held = self::token($request);
         if ($day === null) {
-            // Derived from the login, so the requests of one page load agree on the value.
-            $token ??= ReauthGrants::digest('browser', ReauthLogin::identifier($session) ?? $session->getId());
+            $token = $held ?? self::derived($session);
+            $session->put(self::SESSION_BROWSER, self::hash($token));
             if (! self::touch($member, $token)) {
                 self::add($session, $member, $token);
             }
             self::queue($token);
-        } elseif ($token !== null && self::touch($member, $token)) {
-            self::queue($token);
+            if ($held === null) {
+                // Until the browser sends it back: a public file's response goes out without its cookies.
+                return;
+            }
+        } elseif ($held !== null && self::touch($member, $held)) {
+            self::queue($held);
         }
 
         $session->put(self::SESSION_DAY, $today);
     }
 
-    /** Call with the member's row locked. The next sign-in from any browser but the kept login's is a first one again. */
-    public static function forgetAllBut(Member $locked, ?string $keepLogin): void
+    /** The browser a session's data says its sign-in was made from, as forgetBrowser() takes it. */
+    public static function browserIn(mixed $data): ?string
     {
+        $hash = is_array($data) ? data_get($data, self::SESSION_BROWSER) : null;
+
+        return is_string($hash) ? $hash : null;
+    }
+
+    /** Call with the member's row locked. The next sign-in from any browser but the kept session's is a first one again. */
+    public static function forgetAllBut(Member $locked, ?Session $keep): void
+    {
+        $kept = $keep?->get(self::SESSION_BROWSER);
         self::delete(KnownBrowser::where('member_id', $locked->getKey())
-            ->when($keepLogin !== null, fn ($query) => $query->where('login_key', '!=', $keepLogin))->pluck('id')->all());
+            ->when(is_string($kept), fn ($query) => $query->where('token_hash', '!=', $kept))->pluck('id')->all());
     }
 
     /** Call with the member's row locked. */
-    public static function forgetLogin(Member $locked, string $login): void
+    public static function forgetBrowser(Member $locked, string $browser): void
     {
-        self::delete(KnownBrowser::where('member_id', $locked->getKey())->where('login_key', $login)->pluck('id')->all());
+        self::delete(KnownBrowser::where('member_id', $locked->getKey())->where('token_hash', $browser)->pluck('id')->all());
     }
 
     /**
@@ -118,15 +144,13 @@ final class KnownBrowsers
                 return null;
             }
 
-            $login = MemberSessions::currentKey($session);
             $now = now()->getTimestamp();
             $new = new KnownBrowser([
                 'member_id' => $locked->getKey(),
                 'token_hash' => self::hash($token),
-                'login_key' => $login,
                 'last_used_at' => $now,
             ]);
-            if (self::revoked($session, $locked, $login)) {
+            if (self::revoked($session, $locked)) {
                 return $new;
             }
 
@@ -139,23 +163,25 @@ final class KnownBrowsers
             }
 
             $expired = $held->last_used_at <= self::expiredAt();
-            $held->update(['login_key' => $login, 'last_used_at' => $now]);
+            $held->update(['last_used_at' => $now]);
 
             return $expired ? $held : null;
         });
     }
 
-    private static function revoked(Session $session, Member $locked, string $login): bool
+    private static function revoked(Session $session, Member $locked): bool
     {
         return $locked->is_login_rejected
             || (int) $session->get(self::guard()->generationKey(), 0) !== (int) $locked->session_generation
-            || ReauthLogin::ended($login);
+            || ReauthLogin::ended(MemberSessions::currentKey($session));
     }
 
-    private static function touch(Member $member, string $token, ?string $login = null): bool
+    /** By id, the order a revocation's delete locks in: by the unique index the two deadlock on MySQL. */
+    private static function touch(Member $member, string $token): bool
     {
-        return self::row($member, $token)
-            ->update(['last_used_at' => now()->getTimestamp()] + ($login === null ? [] : ['login_key' => $login])) > 0;
+        $id = self::row($member, $token)->value('id');
+
+        return $id !== null && KnownBrowser::whereKey($id)->update(['last_used_at' => now()->getTimestamp()]) > 0;
     }
 
     /** @return Builder<KnownBrowser> */
@@ -184,6 +210,17 @@ final class KnownBrowsers
         $value = $request->cookies->all()[self::cookieName()] ?? null;
 
         return is_string($value) && preg_match('/^[0-9a-f]{64}$/D', $value) === 1 ? $value : null;
+    }
+
+    /**
+     * For a browser that sent none: from the CSRF token, so that a form sent twice and the requests of one page
+     * load agree on the value.
+     */
+    private static function derived(Session $session): string
+    {
+        $csrf = $session->token();
+
+        return is_string($csrf) && $csrf !== '' ? ReauthGrants::digest('browser', $csrf) : bin2hex(random_bytes(32));
     }
 
     private static function hash(string $token): string

@@ -13,6 +13,7 @@ use App\Models\RegistrationToken;
 use App\Notifications\Member\NewBrowserLoginNotification;
 use App\Notifications\Member\SecondStepFailedNotification;
 use App\Support\Housekeeping;
+use App\Support\SurfaceMode;
 use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -177,6 +178,7 @@ class KnownBrowserTest extends TestCase
         $this->assertTrue($cookie->isHttpOnly());
         $this->assertEqualsWithDelta(now()->addDays(400)->getTimestamp(), $cookie->getExpiresTime(), 5);
         $this->assertSame(hash('sha256', (string) $cookie->getValue()), KnownBrowser::sole()->token_hash);
+        $this->assertStringNotContainsString((string) $cookie->getValue(), base64_decode(DB::table('sessions')->sole()->payload));
     }
 
     public function test_a_shared_browser_is_known_to_each_member_apart(): void
@@ -213,7 +215,7 @@ class KnownBrowserTest extends TestCase
         $this->signIn($intruder);
         $this->assertTold(2);
 
-        $key = KnownBrowser::latest('id')->first()->login_key;
+        $key = $this->otherDevice($owner);
         $this->send($owner, 'POST', "/member/config/devices/{$key}/delete")->assertRedirect();
 
         $this->signIn($intruder);
@@ -221,6 +223,85 @@ class KnownBrowserTest extends TestCase
         $this->signOut($owner);
         $this->signIn($owner);
         $this->assertTold(3);
+    }
+
+    /** @param array<string, mixed> $jar */
+    private function otherDevice(array &$jar): string
+    {
+        $page = $this->send($jar, 'GET', '/member/config/devices')->assertOk()->viewData('page');
+
+        return collect($page['props']['devices'])->firstWhere('current', false)['key'];
+    }
+
+    /** Its cookie names the later sign-in, which it signed out of; the earlier one is what the owner sees and ends. */
+    public function test_ending_an_earlier_sign_in_of_a_browser_forgets_it_too(): void
+    {
+        $owner = $intruder = [];
+        $this->signIn($owner);
+        $this->signIn($intruder);
+        $again = [self::COOKIE => $intruder[self::COOKIE]];
+        $this->signIn($again);
+        $this->signOut($again);
+        $this->assertTold(2);
+
+        $this->send($owner, 'POST', "/member/config/devices/{$this->otherDevice($owner)}/delete")->assertRedirect();
+
+        $this->assertSame(1, KnownBrowser::count());
+        $this->signIn($again);
+        $this->assertTold(3);
+    }
+
+    /** The second press carries the cookies the first one did, as neither has been answered. */
+    public function test_a_sign_in_form_sent_twice_is_told_once(): void
+    {
+        $jar = [];
+        $this->send($jar, 'GET', '/login');
+        $second = $jar;
+        $row = DB::table('sessions')->first();
+        $this->signIn($jar);
+        DB::table('sessions')->insertOrIgnore((array) $row);
+        $this->signIn($second);
+
+        $this->assertSame($jar[self::COOKIE], $second[self::COOKIE]);
+        $this->assertTold(1);
+        $this->assertSame(1, KnownBrowser::count());
+    }
+
+    public function test_the_mail_is_in_the_members_language_or_the_sites_never_the_browsers(): void
+    {
+        config(['openpne.site_locale' => 'ja']);
+        $jar = [];
+        $this->send($jar, 'GET', '/login');
+        $this->send($jar, 'POST', '/locale', ['locale' => 'en']);
+        $this->signIn($jar);
+
+        Notification::assertSentTo($this->member, NewBrowserLoginNotification::class, fn ($mail): bool => $mail->locale === 'ja');
+    }
+
+    public function test_the_links_of_both_mails_open_on_every_surface_mode(): void
+    {
+        foreach (SurfaceMode::cases() as $mode) {
+            config(['openpne.surface_mode' => $mode->value]);
+            foreach ([new NewBrowserLoginNotification(0, null, 'en'), new SecondStepFailedNotification(0, null, 'en')] as $mail) {
+                preg_match_all('#^https?://\S+$#m', $mail->toMail($this->member)->viewData['body'], $links);
+                $this->assertNotEmpty($links[0]);
+                foreach ($links[0] as $link) {
+                    $this->freshRequestState();
+                    $status = $this->actingAs($this->member)->get($link)->status();
+                    $this->assertContains($status, [200, 302], "{$mode->value}: {$link}");
+                }
+            }
+        }
+    }
+
+    public function test_a_withdrawal_that_starts_forgets_every_browser(): void
+    {
+        $jar = [];
+        $this->signIn($jar);
+
+        DB::transaction(fn () => SessionRevocation::revokeWithdrawing(Member::whereKey($this->member->getKey())->lockForUpdate()->sole()));
+
+        $this->assertSame(0, KnownBrowser::count());
     }
 
     /** Signed out, the intruder's browser is in no list; the password change still reaches it. */
@@ -297,6 +378,24 @@ class KnownBrowserTest extends TestCase
         $this->assertTold(1);
     }
 
+    /** A public file's response goes out without its cookies, so the browser holds none after it. */
+    public function test_a_session_older_than_the_record_is_given_the_cookie_until_it_comes_back(): void
+    {
+        $jar = [];
+        $this->signIn($jar);
+        $this->forgetTheRecord();
+        unset($jar[self::COOKIE]);
+
+        $this->send($jar, 'GET', '/site-icon/192.png');
+        $this->assertArrayNotHasKey(self::COOKIE, $jar);
+        $this->assertSignedIn($jar);
+        $this->assertArrayHasKey(self::COOKIE, $jar);
+
+        $this->signOut($jar);
+        $this->signIn($jar);
+        $this->assertTold(1);
+    }
+
     private function forgetTheRecord(): void
     {
         KnownBrowser::query()->delete();
@@ -324,11 +423,11 @@ class KnownBrowserTest extends TestCase
     {
         $jar = [];
         $this->signIn($jar);
-        for ($i = 0; $i < 16; $i++) {
-            $this->travel(25)->days();
+        foreach ([...array_fill(0, 15, 25), 24] as $days) {
+            $this->travel($days)->days();
             $this->assertSignedIn($jar);
         }
-        $this->travel(1)->days();
+        $this->travel(2)->days();
         $this->assertSame('guest', $this->send($jar, 'GET', '/_probe/me')->getContent());
         app(Housekeeping::class)->run();
 
@@ -372,6 +471,19 @@ class KnownBrowserTest extends TestCase
         $this->send($jar, 'POST', '/two-factor-challenge', ['code' => $this->otp()])->assertSessionHasNoErrors()->assertRedirect('/');
         $this->assertSignedIn($jar);
         $this->assertTold(1);
+    }
+
+    public function test_a_wrong_code_is_told_when_the_record_cannot_be_read(): void
+    {
+        Exceptions::fake();
+        $this->withTotp();
+        $jar = [self::COOKIE => str_repeat('a', 64)];
+        $this->send($jar, 'POST', '/login', ['email' => $this->member->email, 'password' => 'password']);
+        Schema::drop('known_browsers');
+
+        $this->send($jar, 'POST', '/two-factor-challenge', ['code' => '000000']);
+
+        $this->assertToldOfFailure(1);
     }
 
     public function test_a_wrong_code_from_a_known_browser_is_not_told(): void
