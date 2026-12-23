@@ -22,7 +22,7 @@ const message = (id: number): TalkMessage => ({
     linkCard: null, videos: [],
     createdAt: '2026-08-16T10:00:00+09:00',
     isOwn: false,
-    canDelete: false,
+    editedAt: null, canEdit: false, canDelete: false,
 });
 
 const world = vi.hoisted(() => ({

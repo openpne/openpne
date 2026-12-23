@@ -10,9 +10,9 @@ use App\Upgrade\Runner\TermOverridePreflight;
 use App\Upgrade\Runner\UpgradeRunner;
 use App\Upgrade\SourceSchema;
 use App\Upgrade\Steps\TermOverrideUpgrade;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\TestWith;
+use Tests\Concerns\MigratesUpgradeTargetsOnce;
 use Tests\TestCase;
 
 /**
@@ -21,17 +21,15 @@ use Tests\TestCase;
  */
 class TermOverridePreflightTest extends TestCase
 {
-    use DatabaseMigrations;
+    use MigratesUpgradeTargetsOnce;
 
     private const SOURCE_TABLES = ['sns_term_translation', 'sns_term'];
 
     protected function setUp(): void
     {
-        parent::setUp();
+        $this->skipBeforeBootUnlessOn(['mysql'], 'The preflight reads a qualified source table and the runner executes on MySQL.');
 
-        if (DB::connection()->getDriverName() !== 'mysql') {
-            $this->markTestSkipped('The preflight reads a qualified source table and the runner executes on MySQL.');
-        }
+        parent::setUp();
 
         $this->dropSourceTables();
         foreach (array_reverse(self::SOURCE_TABLES) as $table) {
@@ -41,7 +39,7 @@ class TermOverridePreflightTest extends TestCase
 
     protected function tearDown(): void
     {
-        if (DB::connection()->getDriverName() === 'mysql') {
+        if ($this->app !== null) {
             $this->dropSourceTables();
         }
 

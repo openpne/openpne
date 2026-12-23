@@ -199,7 +199,7 @@ message, a member who has left the room, a block in either direction, a frozen a
 still posts, as written; the posted message's `mentions` is what says whether anyone was named, and no
 separate signal is invented for it. A body carrying a handle that names nobody is never stored
 ([`CreateGroupMessage`](../../app/Features/GroupTalk/Actions/CreateGroupMessage.php) rolls the write
-back and the tool posts again), which is what matters in a surface with no edit.
+back and the tool posts again), which matters because these tools edit nothing.
 
 **A refusal names nothing.** An id that matches no room, a room the caller may not read, a message
 from another room, a cursor that does not parse — all four answer with one message that distinguishes
@@ -222,7 +222,8 @@ a second one ([`TalkReactionTool`](../../app/Mcp/Tools/TalkReactionTool.php)). T
 the reason the web has two URLs: a retried call settles where the caller pointed instead of flipping
 back.
 
-**A reaction moves no cursor** and counts toward no unread ([group-talk.md](group-talk.md#reactions)),
+**Neither a reaction nor an [edit](group-talk.md#editing-a-message) moves a cursor**; a message its author
+changed says when in `editedAt`. A reaction counts toward no unread ([group-talk.md](group-talk.md#reactions)),
 so `unread`, `unreadMentions` and `mode=after` never surface one: an agent that waits for its owner's
 thumbs-up re-reads the page the message is on, where every message carries its chip row.
 

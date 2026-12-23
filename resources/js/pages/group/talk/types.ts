@@ -27,6 +27,9 @@ export interface TalkMessage extends ChatStreamRow {
     /** The answered message, or null. A reply always starts a fresh turn (lib/chat/message-grouping). */
     inReplyTo: TalkReplyReference | null;
     isOwn: boolean;
+    /** Set by a change to the words, never by a reaction or a link card. */
+    editedAt: string | null;
+    canEdit: boolean;
     canDelete: boolean;
 }
 

@@ -3,6 +3,7 @@
 namespace Tests\Feature\GroupTopic\Modern;
 
 use App\Features\Group\GroupRole;
+use App\Features\Group\JoinPolicy;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Models\Group;
 use App\Models\GroupMember;
@@ -93,6 +94,7 @@ class GroupTopicRoutesTest extends TestCase
                 ->has('thread.comments', 1)
                 ->where('thread.comments.0.deletable', true)
                 ->where('canComment', true)
+                ->where('joinPending', false)
                 ->where('canEdit', true)
                 ->where('canDelete', true)
             );
@@ -151,6 +153,17 @@ class GroupTopicRoutesTest extends TestCase
         $this->actingAs($stranger)
             ->get(route('group.topics.show', $topic))
             ->assertNotFound();
+    }
+
+    public function test_a_reader_outside_the_group_is_told_of_the_request_they_have_waiting(): void
+    {
+        $group = Group::factory()->create(['register_policy' => JoinPolicy::Approval]);
+        $topic = GroupTopic::factory()->create(['group_id' => $group->getKey()]);
+
+        $this->actingAs(Member::factory()->create())->post(route('group.join', $group));
+
+        $this->get(route('group.topics.show', $topic))
+            ->assertInertia(fn ($page) => $page->where('canComment', false)->where('joinPending', true));
     }
 
     public function test_modern_new_renders_the_form_for_a_member(): void

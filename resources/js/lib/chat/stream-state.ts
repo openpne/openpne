@@ -183,24 +183,20 @@ export function initial<M extends ChatStreamRow>(page: ChatPage<M>, reactionsVer
 
 /**
  * The reader's own message, held since the send, comes again with the next read. When that read
- * knows of no reaction the list does not, a chip put on the row meanwhile is newer than the read.
+ * knows of no change the list does not, a chip or an edit made meanwhile is newer than the read.
  */
-function keepReactions<M extends ChatStreamRow>(state: ChatStreamState<M>, page: ChatPage<M>): M[] {
+function keepHeld<M extends ChatStreamRow>(state: ChatStreamState<M>, page: ChatPage<M>): M[] {
     if (state.reactionsVersion === undefined || page.reactionsVersion !== state.reactionsVersion) {
         return page.messages;
     }
     const held = new Map(state.messages.map((message) => [message.id, message]));
 
-    return page.messages.map((message) => {
-        const before = held.get(message.id);
-
-        return before === undefined ? message : { ...message, reactions: before.reactions };
-    });
+    return page.messages.map((message) => held.get(message.id) ?? message);
 }
 
 /** It reads forward only, so it learns nothing about the far end and leaves `hasOlder` alone. */
 export function mergeAfter<M extends ChatStreamRow>(state: ChatStreamState<M>, page: ChatPage<M>): ChatStreamState<M> {
-    return merge(state, keepReactions(state, page), state.hasOlder);
+    return merge(state, keepHeld(state, page), state.hasOlder);
 }
 
 /**
@@ -209,7 +205,7 @@ export function mergeAfter<M extends ChatStreamRow>(state: ChatStreamState<M>, p
  * the reader's own, sent since.
  */
 export function mergeLatest<M extends ChatStreamRow>(state: ChatStreamState<M>, page: ChatPage<M>): ChatStreamState<M> {
-    return merge(state, keepReactions(state, page), state.readThrough === undefined ? page.hasOlder : state.hasOlder);
+    return merge(state, keepHeld(state, page), state.readThrough === undefined ? page.hasOlder : state.hasOlder);
 }
 
 /** "Load older": the response is the authority on whether anything remains behind it. */
@@ -294,6 +290,19 @@ export function mergeTouched<M extends ChatStreamRow>(
     }
 
     return { ...merged, reactionsVersion };
+}
+
+/**
+ * The answer to an edit of a row already held. A watermark at or past `version` means a poll has
+ * delivered this edit, or a later one, already. The answer carries no reactions, so the row keeps its own.
+ */
+export function mergeEdited<M extends ChatStreamRow>(state: ChatStreamState<M>, edited: M, version: number): ChatStreamState<M> {
+    const held = state.messages.find((message) => message.id === edited.id);
+    if (held === undefined || (state.reactionsVersion !== undefined && state.reactionsVersion >= version)) {
+        return state;
+    }
+
+    return merge(state, [{ ...edited, reactions: held.reactions }], state.hasOlder, state.window, state.generation, false);
 }
 
 /**

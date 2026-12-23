@@ -44,6 +44,18 @@ final class TimelineAccess
         return $root !== null && self::canView($viewer, $root);
     }
 
+    /** The author's alone, and authoring like a reply: the posting switch and a block that closed the thread to them both stop it. */
+    public static function canEdit(Member $viewer, TimelinePost $post): bool
+    {
+        return self::offersEdit($viewer, $post) && self::canViewThread($viewer, $post);
+    }
+
+    /** {@see canEdit()} for a row already drawn to the viewer, without asking its audience again per row. */
+    public static function offersEdit(?Member $viewer, TimelinePost $post): bool
+    {
+        return $viewer !== null && $viewer->is($post->member) && TimelinePosting::enabled();
+    }
+
     /** An administrator deletes only what they can read, so the role opens no post its author closed to them. */
     public static function canDelete(Member $viewer, TimelinePost $post): bool
     {

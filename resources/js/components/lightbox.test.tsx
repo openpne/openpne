@@ -91,3 +91,67 @@ test('closing hands focus back to what opened it', async () => {
     expect(dialog()).toBeNull();
     expect(restoreFocus).toHaveBeenCalledTimes(1);
 });
+
+test('a mouse click on a reduced image shows it at its own size and a second one fits it again; a touch and an unreduced image do nothing', () => {
+    const { rerender } = open(0);
+    const img = () => activeSlide()!.querySelector('img')!;
+    const click = (pointerType: string) => fireEvent(img(), new PointerEvent('click', { bubbles: true, pointerType }));
+    const enlarged = () => img().className.includes('max-w-none');
+
+    click('mouse');
+    expect(enlarged()).toBe(false);
+
+    Object.defineProperty(img(), 'naturalWidth', { value: 1200, configurable: true });
+    click('touch');
+    expect(enlarged()).toBe(false);
+
+    click('mouse');
+    expect(enlarged()).toBe(true);
+    click('mouse');
+    expect(enlarged()).toBe(false);
+
+    // Neither the next image nor a reopened viewer starts enlarged.
+    click('mouse');
+    rerender(1);
+    expect(enlarged()).toBe(false);
+    rerender(0);
+    expect(enlarged()).toBe(false);
+});
+
+test('a click that does not say what made it is judged by its press, as in Safari before 18.2', () => {
+    open(0);
+    const img = activeSlide()!.querySelector('img')!;
+    Object.defineProperty(img, 'naturalWidth', { value: 1200 });
+    const tap = (pointerType: string) => {
+        fireEvent(img, new PointerEvent('pointerdown', { bubbles: true, pointerType }));
+        fireEvent(img, new MouseEvent('click', { bubbles: true }));
+    };
+
+    tap('touch');
+    expect(img.className).not.toContain('max-w-none');
+    tap('mouse');
+    expect(img.className).toContain('max-w-none');
+});
+
+test('the second click of a double click and a drag over the enlarged image leave it as it is', () => {
+    const { onClose } = open(0);
+    const slide = activeSlide()!;
+    const img = slide.querySelector('img')!;
+    Object.defineProperty(img, 'naturalWidth', { value: 1200 });
+    const click = (on: Element, init: PointerEventInit = {}) => fireEvent(on, new PointerEvent('click', { bubbles: true, pointerType: 'mouse', detail: 1, ...init }));
+
+    click(img);
+    click(img, { detail: 2 });
+    expect(img.className).toContain('max-w-none');
+
+    fireEvent(img, new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse', clientX: 100, clientY: 300 }));
+    click(img, { clientX: 100, clientY: 150 });
+    click(slide, { clientX: 400, clientY: 300 });
+    expect(img.className).toContain('max-w-none');
+
+    // Fitting it can put the cursor beside it, where the second click of a double click must not close.
+    click(img, { clientX: 100, clientY: 300 });
+    click(slide, { clientX: 100, clientY: 300, detail: 2 });
+    expect(img.className).not.toContain('max-w-none');
+    expect(onClose).not.toHaveBeenCalled();
+});

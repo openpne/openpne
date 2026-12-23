@@ -83,9 +83,7 @@ class KnownBrowserTest extends TestCase
         $this->app->forgetInstance('auth.driver');
         Cookie::flushQueuedCookies();
         // Fortify's controllers keep the guard, and so the session, of the first request they served.
-        foreach (Route::getRoutes() as $route) {
-            $route->flushController();
-        }
+        Route::current()?->flushController();
         $encrypt = fn (string $name, string $value): string => encrypt(CookieValuePrefix::create($name, app('encrypter')->getKey()).$value, false);
         $cookies = [];
         foreach ($jar as $name => $value) {

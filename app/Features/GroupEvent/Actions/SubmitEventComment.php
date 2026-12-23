@@ -19,7 +19,7 @@ class SubmitEventComment
 {
     public function __construct(
         private readonly PostImages $images,
-        private readonly ToggleParticipation $toggle,
+        private readonly SetParticipation $participation,
         private readonly CreateEventComment $comment,
     ) {}
 
@@ -35,11 +35,15 @@ class SubmitEventComment
         }
 
         return $this->images->compensating(function (callable $store) use ($member, $event, $body, $images, $toggleRoster): ?bool {
-            $locked = GroupEvent::whereKey($event->getKey())->lockForUpdate()->first();
+            $locked = GroupEvent::whereKey($event->getKey())->lockForUpdate()->firstOrFail();
 
             // Toggle before the comment persists, like OpenPNE 3: a guard failure (closed/expired/
             // full) throws here, before any image byte is written, and aborts the whole submission.
-            $joined = $toggleRoster ? $this->toggle->apply($member, $locked) : null;
+            $joined = null;
+            if ($toggleRoster) {
+                $joined = ! $locked->isParticipant($member);
+                $this->participation->apply($member, $locked, $joined);
+            }
             $this->comment->persist($store, $member, $locked, $body, $images);
 
             return $joined;

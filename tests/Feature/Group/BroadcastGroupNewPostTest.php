@@ -4,20 +4,26 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Group;
 
+use App\Features\Block\Actions\BlockMember;
+use App\Features\Group\GroupNewPostFanout;
 use App\Features\Group\GroupRole;
 use App\Jobs\BroadcastEventPosted;
+use App\Jobs\BroadcastTopicCommentPosted;
 use App\Jobs\BroadcastTopicPosted;
 use App\Mail\Template\MailTemplate;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupTopic;
+use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Notifications\GroupEvent\EventPostedNotification;
 use App\Notifications\GroupTopic\TopicPostedNotification;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -128,6 +134,45 @@ class BroadcastGroupNewPostTest extends TestCase
             TopicPostedNotification::class,
             fn (TopicPostedNotification $n, array $channels) => $channels === ['database'],
         );
+    }
+
+    public function test_a_block_made_during_the_broadcast_holds_for_the_members_still_to_come(): void
+    {
+        $group = Group::factory()->create();
+        $author = $this->member($group);
+        $first = $this->member($group);
+        $blocker = $this->member($group);
+        $ownerBlocked = Member::factory()->create();
+        $ai = $this->member($group, Member::factory()->aiAccount($ownerBlocked)->create());
+        $last = $this->member($group);
+        $topic = GroupTopic::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey()]);
+        $comment = GroupTopicComment::factory()->create(['group_topic_id' => $topic->getKey(), 'member_id' => $author->getKey()]);
+        $jobs = [
+            new BroadcastTopicPosted((int) $topic->getKey()),
+            new BroadcastTopicCommentPosted((int) $topic->getKey(), (int) $comment->getKey(), (int) $author->getKey(), [(int) $author->getKey()]),
+        ];
+
+        foreach ($jobs as $job) {
+            DB::table('member_blocks')->delete();
+            DB::table('notifications')->delete();
+            $made = false;
+            Event::listen(function (NotificationSending $event) use (&$made, $author, $blocker, $ownerBlocked): void {
+                if (! $made) {
+                    $made = true;
+                    (new BlockMember)($blocker, $author);
+                    (new BlockMember)($author, $ownerBlocked);
+                }
+            });
+
+            app()->call([$job, 'handle'], ['fanout' => new GroupNewPostFanout(chunk: 1)]);
+
+            $this->assertTrue($made);
+            $this->assertEqualsCanonicalizing(
+                [$first->getKey(), $last->getKey()],
+                DB::table('notifications')->pluck('notifiable_id')->map(fn (mixed $id): int => (int) $id)->all(),
+                $job::class,
+            );
+        }
     }
 
     public function test_a_new_event_notifies_confirmed_members(): void

@@ -26,8 +26,8 @@ use App\Upgrade\Steps\TimelinePostUpgrade;
 use App\Upgrade\Steps\TimelineReactionUpgrade;
 use App\Upgrade\Steps\TimelineReplyUpgrade;
 use App\Upgrade\UpgradeStep;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\MigratesUpgradeTargetsOnce;
 use Tests\TestCase;
 
 /**
@@ -38,7 +38,7 @@ use Tests\TestCase;
  */
 class InactiveMemberPreflightTest extends TestCase
 {
-    use DatabaseMigrations;
+    use MigratesUpgradeTargetsOnce;
 
     private const SOURCE_TABLES = ['member', 'diary', 'diary_image', 'member_relationship', 'message', 'message_type',
         'message_send_list', 'deleted_message', 'community', 'community_config', 'community_category',
@@ -47,18 +47,16 @@ class InactiveMemberPreflightTest extends TestCase
 
     protected function setUp(): void
     {
-        parent::setUp();
+        $this->skipBeforeBootUnlessOn(['mysql'], 'The preflight introspects information_schema and the runner executes on MySQL.');
 
-        if (DB::connection()->getDriverName() !== 'mysql') {
-            $this->markTestSkipped('The preflight introspects information_schema and the runner executes on MySQL.');
-        }
+        parent::setUp();
 
         $this->dropSources();
     }
 
     protected function tearDown(): void
     {
-        if (DB::connection()->getDriverName() === 'mysql') {
+        if ($this->app !== null) {
             $this->dropSources();
         }
 

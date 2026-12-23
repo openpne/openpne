@@ -9,6 +9,7 @@ use App\Models\TimelinePost;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Notifications\Timeline\TimelinePostedNotification;
+use App\Queue\Broadcast;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\DB;
  * The chunked walk, the single opt-out query and the union of the two catalog kinds are in
  * docs/internals/notifications.md, "Broadcast fan-out".
  */
-class BroadcastTimelinePosted implements ShouldQueue
+class BroadcastTimelinePosted implements Broadcast, ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;

@@ -1,9 +1,10 @@
 import { Link } from '@inertiajs/react';
-import { Check, Link as LinkIcon, Reply, Trash2, X } from 'lucide-react';
+import { Check, Link as LinkIcon, Pencil, Reply, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { Avatar } from '@/components/avatar';
 import { Timestamp } from '@/components/timestamp';
+import { EditedMark } from '@/components/edited-mark';
 import { EntityText } from '@/components/entity-text';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
@@ -156,6 +157,7 @@ function CopyLinkButton({ messageId }: { messageId: number }) {
 
 export function TalkMessageRow({
     message,
+    onEdit,
     onDelete,
     onOpenActions,
     onReply,
@@ -167,6 +169,7 @@ export function TalkMessageRow({
     reactions,
 }: {
     message: TalkMessage;
+    onEdit: () => void;
     onDelete: (id: number) => void;
     onOpenActions: (row: HTMLElement) => void;
     onReply: () => void;
@@ -205,6 +208,12 @@ export function TalkMessageRow({
             {hasBody && (
                 <p className={cn('whitespace-pre-wrap break-words', !grouped && 'mt-1')}>
                     <EntityText text={message.body} mentions={message.mentions} />
+                    <EditedMark at={message.editedAt} className="ml-1" />
+                </p>
+            )}
+            {!hasBody && message.editedAt !== null && (
+                <p>
+                    <EditedMark at={message.editedAt} />
                 </p>
             )}
             <LinkCard card={message.linkCard} className="mt-2" />
@@ -244,6 +253,13 @@ export function TalkMessageRow({
                 <Tip label={t('Reply')}>
                     <button type="button" onClick={onReply} className={ICON_BUTTON}>
                         <Reply className="size-4" aria-hidden />
+                    </button>
+                </Tip>
+            )}
+            {message.canEdit && (
+                <Tip label={t('Edit message')}>
+                    <button type="button" onClick={onEdit} className={ICON_BUTTON}>
+                        <Pencil className="size-4" aria-hidden />
                     </button>
                 </Tip>
             )}

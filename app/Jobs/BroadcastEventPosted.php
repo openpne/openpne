@@ -9,6 +9,7 @@ use App\Mail\Template\MailTemplateService;
 use App\Models\GroupEvent;
 use App\Notifications\GroupEvent\EventPostedNotification;
 use App\Notifications\Settings\NotificationKind;
+use App\Queue\Broadcast;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -16,7 +17,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
 /** Fans a new event out to its community's members off the request (see GroupNewPostFanout). */
-class BroadcastEventPosted implements ShouldQueue
+class BroadcastEventPosted implements Broadcast, ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;
@@ -43,6 +44,7 @@ class BroadcastEventPosted implements ShouldQueue
 
         $fanout->run(
             $recipients->viewers($group, $author),
+            $author,
             NotificationKind::GroupEventNewPost,
             $mailEnabled,
             fn (array $channels) => new EventPostedNotification($group, $event, $author, $channels),

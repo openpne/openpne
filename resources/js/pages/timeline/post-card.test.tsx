@@ -43,7 +43,7 @@ const post: TimelinePostEntry = {
     linkCard: null, videos: [],
     createdAt: '2026-09-19T10:00:00+09:00',
     reactions: [],
-    canDelete: false,
+    editedAt: null, canEdit: false, canDelete: false,
 };
 
 const vocabulary = ['\u{1F44D}', '\u{2764}\u{FE0F}'];

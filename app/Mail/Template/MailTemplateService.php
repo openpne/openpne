@@ -73,7 +73,7 @@ class MailTemplateService
     /** Every writer of `mail_templates` must call this; the map is otherwise cached for an hour. */
     public function clearCache(): void
     {
-        Cache::forget(self::CACHE_KEY);
+        Cache::memo()->forget(self::CACHE_KEY);
     }
 
     private function renderSignature(string $locale): string
@@ -132,13 +132,18 @@ class MailTemplateService
      */
     private function map(): array
     {
-        // Outside the cache: a pre-migrate / pre-seed call must resolve to defaults WITHOUT caching the
-        // empty map (which would then hide the first rows until clearCache()).
+        $cached = Cache::memo()->get(self::CACHE_KEY);
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        // Never cached: a pre-migrate / pre-seed call must resolve to defaults without an empty map
+        // hiding the first rows until clearCache().
         if (! Schema::hasTable('mail_templates')) {
             return ['enabled' => [], 'tx' => []];
         }
 
-        return Cache::remember(self::CACHE_KEY, self::CACHE_TTL, function (): array {
+        return Cache::memo()->remember(self::CACHE_KEY, self::CACHE_TTL, function (): array {
             $byId = [];
             $enabled = [];
             foreach (DB::table('mail_templates')->get(['id', 'key', 'is_enabled']) as $row) {

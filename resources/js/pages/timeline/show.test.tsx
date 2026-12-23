@@ -8,7 +8,7 @@ import { renderWithProviders } from '@/lib/test-render';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
-const inertia = vi.hoisted(() => ({ page: {} as { component: string; url: string; props: Record<string, unknown> } }));
+const inertia = vi.hoisted(() => ({ page: {} as { component: string; url: string; props: Record<string, unknown> }, replace: vi.fn() }));
 
 vi.mock('@inertiajs/react', () => ({
     usePage: () => inertia.page,
@@ -18,7 +18,7 @@ vi.mock('@inertiajs/react', () => ({
         </a>
     ),
     Head: () => null,
-    router: { visit: () => {}, post: () => {} },
+    router: { visit: () => {}, post: () => {}, on: () => () => {}, replace: inertia.replace },
     useForm: () => ({
         data: { body: '', mentions: [] },
         errors: {},
@@ -49,7 +49,7 @@ const post: TimelinePostEntry = {
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     createdAt: '2026-09-05T12:00:00+09:00',
     reactions: [],
-    canDelete: false,
+    editedAt: null, canEdit: false, canDelete: false,
 };
 
 function renderShow(canPost: boolean, over: Record<string, unknown> = {}) {
@@ -121,4 +121,22 @@ test('the author deletes the post from the kebab in its header, with nothing to 
     renderShow(true, { viewerId: post.author.id + 1 });
     expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+});
+
+test('an edited reply changes where it stands and keeps its chips', async () => {
+    const chips = [{ emoji: '\u{1F44D}', count: 1, mine: false }];
+    const reply = { ...post, id: 8, body: 'helo', canEdit: true, canDelete: true, reactions: chips };
+    const answered = { ...reply, body: 'hello', editedAt: '2026-09-05T13:00:00+09:00', reactions: [] };
+    const fetch = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ post: answered }) } as Response));
+    vi.stubGlobal('fetch', fetch);
+    renderShow(true, { replies: [reply] });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText('Body'), { target: { value: 'hello' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save' })));
+
+    expect(fetch).toHaveBeenCalledWith('/timeline/update/8', expect.objectContaining({ body: JSON.stringify({ body: 'hello', mentions: [] }) }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const change = inertia.replace.mock.calls[0]?.[0] as { props: (props: Record<string, unknown>) => Record<string, unknown> };
+    expect(change.props({ post, replies: [reply], canPost: true })).toEqual({ post, replies: [{ ...answered, reactions: chips }], canPost: true });
 });

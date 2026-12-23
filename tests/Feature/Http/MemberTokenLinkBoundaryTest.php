@@ -4,6 +4,7 @@ namespace Tests\Feature\Http;
 
 use App\Features\Member\EmailChangeLinkController;
 use App\Features\Member\MemberConfigController;
+use App\Features\Member\SecondFactorUndoController;
 use App\Http\Middleware\NoReferrer;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
@@ -50,6 +51,8 @@ class MemberTokenLinkBoundaryTest extends TestCase
             'email.confirm.submit' => ['member.config.email.confirm.submit', EmailChangeLinkController::class, 'confirmEmail', 'POST', [NoReferrer::class, 'throttle:30,1'], []],
             'email.cancel' => ['member.config.email.cancel', EmailChangeLinkController::class, 'cancelEmailForm', 'GET', [NoReferrer::class, 'throttle:30,1'], []],
             'email.cancel.submit' => ['member.config.email.cancel.submit', EmailChangeLinkController::class, 'cancelEmail', 'POST', [NoReferrer::class, 'throttle:30,1'], []],
+            'second-factor.undo' => ['member.second-factor.undo', SecondFactorUndoController::class, 'show', 'GET', [NoReferrer::class, 'throttle:30,1'], []],
+            'second-factor.undo.submit' => ['member.second-factor.undo.submit', SecondFactorUndoController::class, 'store', 'POST', [NoReferrer::class, 'throttle:30,1'], []],
         ];
     }
 

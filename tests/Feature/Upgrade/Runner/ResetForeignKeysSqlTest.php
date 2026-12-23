@@ -17,7 +17,7 @@ class ResetForeignKeysSqlTest extends UpgradeSqlTestCase
 {
     protected function tearDown(): void
     {
-        if (DB::connection()->getDriverName() === 'mysql') {
+        if ($this->app !== null) {
             Schema::dropIfExists('reset_probe');
             DB::table((string) config('session.table'))->delete();
             DB::statement('drop database if exists `'.$this->otherDatabase().'`');
