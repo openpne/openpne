@@ -13,7 +13,9 @@ use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\Feature;
 use App\Support\PushDelivery;
+use App\Support\Surface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\FakesWebPushTransport;
 use Tests\TestCase;
@@ -329,5 +331,14 @@ class NotificationSettingsPageTest extends TestCase
 
         config(['openpne.surface_mode' => 'modern_default']);
         $this->actingAs($member)->get('/member/config?category=notification')->assertRedirect('/member/config/notifications');
+
+        // After Modern's login page, the visit that follows is an Inertia one.
+        $visit = ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) Inertia::getVersion()];
+        $this->actingAs($member)->get('/member/config?category=notification', $visit)->assertRedirect('/member/config/notifications');
+        $member->setPreferredSurface(Surface::Classic);
+        $this->actingAs($member)->get('/member/config?category=notification', $visit)
+            ->assertStatus(409)
+            ->assertHeader('X-Inertia-Location', url('/member/config?category=notification'));
+        $this->actingAs($member)->get('/member/config?category=notification')->assertOk()->assertViewIs('member.config');
     }
 }
