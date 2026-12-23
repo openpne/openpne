@@ -7,7 +7,8 @@ namespace App\Mail\Template;
 /**
  * Bodies are read verbatim from `resources/mail-templates/{locale}/{key}.twig`. An OpenPNE 3-origin
  * template carries that project's `sample:` text (`OpenPNE3/lib/config/config/mail_template.yml`), except
- * that `diary-posted` and `direct-message-received` quote the linked content, the latter's subject names
+ * that `email-change-confirm` describes the page its link opens, which asks for no password,
+ * `diary-posted` and `direct-message-received` quote the linked content, the latter's subject names
  * the sender, and ja drops the space beside a variable (docs/internals/i18n.md, "Japanese wording").
  */
 final class MailTemplateDefaults
