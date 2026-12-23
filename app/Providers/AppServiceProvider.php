@@ -162,7 +162,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Extended, not bound: the framework's deferred provider would bind its own over ours.
-        $this->app->extend('mail.manager', fn ($manager, $app): MailManager => new MailManager($app));
+        $this->app->extend('mail.manager', MailManager::replacing(...));
 
         $this->app->extend('translator', function (Translator $base, $app) {
             $wrapped = new TermTranslator(

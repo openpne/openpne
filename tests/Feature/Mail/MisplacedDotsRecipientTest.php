@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Tests\Feature\Mail;
 
 use App\Auth\Reauth\ReauthPurpose;
+use App\Mail\MailManager;
 use App\Models\Member;
 use App\Notifications\Auth\RegistrationLinkNotification;
 use App\Notifications\Member\PasswordChangedNotification;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\MailManager as FrameworkMailManager;
+use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
@@ -93,6 +96,18 @@ class MisplacedDotsRecipientTest extends TestCase
         Mail::raw('body', fn ($message) => $message->to('member@example.test')->subject('raw'));
 
         $this->assertSame('"ops."@example.test', $this->sent()[0]->getOriginalMessage()->getReplyTo()[0]->getAddress());
+    }
+
+    public function test_a_driver_a_package_registered_before_is_kept(): void
+    {
+        $before = new FrameworkMailManager($this->app);
+        $before->extend('package', fn (): ArrayTransport => new ArrayTransport);
+        config(['mail.mailers.package' => ['transport' => 'package']]);
+
+        $mailer = MailManager::replacing($before)->mailer('package');
+        $mailer->raw('body', fn ($message) => $message->from('noreply@example.test')->to('a..b@example.test')->subject('raw'));
+
+        $this->assertSame(['"a..b"@example.test'], $this->envelopeRecipients($mailer->getSymfonyTransport()->messages()[0]));
     }
 
     public function test_an_address_invalid_otherwise_is_still_refused(): void

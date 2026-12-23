@@ -8,8 +8,8 @@ use App\Support\MisplacedDots;
 use Illuminate\Mail\Message as FrameworkMessage;
 
 /**
- * Every address a mail is given passes one of these two on its way to Symfony, which refuses misplaced
- * dots outside quotes (docs/internals/notifications.md, "Recipient addresses").
+ * Every recipient, and any other address set on the message, passes one of these two on its way to
+ * Symfony, which refuses misplaced dots outside quotes; the configured mail.from does not (docs/internals/notifications.md, "Recipient addresses").
  */
 class Message extends FrameworkMessage
 {
