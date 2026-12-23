@@ -54,6 +54,7 @@ class RelationGraphUpgradeSqlTest extends UpgradeSqlTestCase
         $a = $this->activeMember();
         $b = $this->activeMember();
         $this->seedRelationship($a, $b, ['is_friend' => 1, 'created_at' => '2017-08-09 10:11:12']);
+        $this->seedRelationship($b, $a, ['is_friend' => 1]);
 
         $this->runUpgrade(new FriendshipUpgrade);
 

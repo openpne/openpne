@@ -13,7 +13,7 @@ class UpgradeMatrixCommandTest extends TestCase
             ->assertSuccessful()
             ->expectsOutputToContain('member_relationship')
             // The filter is what splits one source table across targets — it must be visible.
-            ->expectsOutputToContain('Filter: `is_friend = 1`')
+            ->expectsOutputToContain('Filter: `is_friend = 1 AND EXISTS')
             ->expectsOutputToContain('Filter: `is_friend_pre = 1`')
             ->expectsOutputToContain('Filter: `is_access_block = 1`')
             // Member credentials are now sourced from member_config (one unique token per line:

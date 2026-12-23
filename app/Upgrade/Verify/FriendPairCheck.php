@@ -2,11 +2,10 @@
 
 namespace App\Upgrade\Verify;
 
-use App\Upgrade\Runner\FriendPairPreflight;
 use Closure;
 use Illuminate\Support\Facades\DB;
 
-/** Every friendship must be there from both sides, whichever side of the upgrade lost the other half. */
+/** Every friendship must be there from both sides; the upgrade leaves a half OpenPNE 3 held behind. */
 final class FriendPairCheck
 {
     private const SAMPLE = 5;
@@ -30,6 +29,6 @@ final class FriendPairCheck
 
         $record('friend_pairs', $oneWay === 0, $oneWay === 0
             ? 'every friendship is there from both sides'
-            : "{$oneWay} friendship(s) are there from one side only (e.g. member→friend ".implode(', ', $pairs).') — '.FriendPairPreflight::REMEDY);
+            : "{$oneWay} friendship(s) are there from one side only (e.g. member→friend ".implode(', ', $pairs).'), which this version of the upgrade never writes; the member named first can end one by unfriending');
     }
 }
