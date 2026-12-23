@@ -62,7 +62,7 @@ class AiAccountFriendRequestTest extends TestCase
         $aiAccount = Member::factory()->aiAccount()->create();
 
         $this->logInMember($viewer)->post(route('friend.link'), ['target_id' => $aiAccount->getKey()])
-            ->assertRedirect(route('friend.list'))
+            ->assertRedirect($mode === 'modern_default' ? route('friend.list') : route('member.profile.show', $aiAccount))
             ->assertSessionHas('error', 'An AI account cannot answer a friend request.');
         $this->assertDatabaseCount('friend_requests', 0);
 

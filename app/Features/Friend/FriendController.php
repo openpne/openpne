@@ -107,10 +107,10 @@ class FriendController extends Controller
         }
         $this->markLocalNavSubject($target); // the target's friend localNav
         if ($viewer->isFriendsWith($target)) {
-            return redirect()->route('friend.list');
+            return $this->leaveLinkScreen($request, $target, 'friend.list', error: $this->messageFor(FriendActionFailure::AlreadyFriends));
         }
         if ($target->hasPendingRequestFrom($viewer)) {
-            return redirect()->route('friend.requests');
+            return $this->leaveLinkScreen($request, $target, 'friend.requests', error: $this->messageFor(FriendActionFailure::DuplicateRequest));
         }
         if ($target->isAiAccount()) {
             return redirect()->route('member.profile.show', $target)
@@ -138,12 +138,26 @@ class FriendController extends Controller
         } catch (FriendActionException $e) {
             $error = $this->messageFor($e->reason, $e->retryAfter);
 
-            return $e->reason === FriendActionFailure::TooManyRequests
-                ? RequestNote::refused($request, 'friend_link', $again, $error)
-                : $this->redirectAfterSubmit('friend.list', error: $error);
+            return match ($e->reason) {
+                FriendActionFailure::TooManyRequests => RequestNote::refused($request, 'friend_link', $again, $error),
+                // A blocked viewer gets a 404 on the target's profile.
+                FriendActionFailure::Blocked, FriendActionFailure::SelfFriendship => $this->redirectAfterSubmit('friend.list', error: $error),
+                default => $this->leaveLinkScreen($request, $target, 'friend.list', error: $error),
+            };
         }
 
-        return $this->redirectAfterSubmit('friend.list', status: __('%Friend% request sent.'));
+        return $this->leaveLinkScreen($request, $target, 'friend.list', status: __('%Friend% request sent.'));
+    }
+
+    /** Classic goes to the target's profile with a notice, as OpenPNE 3's executeLink did; Modern to its own screen. */
+    private function leaveLinkScreen(Request $request, Member $target, string $modernRoute, ?string $status = null, ?string $error = null): RedirectResponse
+    {
+        if (SurfaceResolver::resolve($request, 'friend') === SurfaceResolver::MODERN) {
+            return $this->redirectAfterSubmit($modernRoute, status: $status, error: $error);
+        }
+
+        return redirect()->route('member.profile.show', $target)
+            ->with(array_filter(['status' => $status, 'error' => $error]));
     }
 
     public function submitAccept(AcceptRequest $request, AcceptFriendRequest $action): RedirectResponse

@@ -367,8 +367,8 @@ class RequestNoteTest extends TestCase
 
         $this->actingAs($alice)->get("/friend/link?id={$bob->getKey()}")->assertNotFound();
         $this->actingAs($alice)->post('/friend/link', ['target_id' => $bob->getKey()] + $over)->assertNotFound();
-        $this->actingAs($alice)->get("/friend/link?id={$carol->getKey()}")->assertRedirect(route('friend.requests'));
-        $this->actingAs($alice)->post('/friend/link', ['target_id' => $carol->getKey()] + $over)->assertRedirect(route('friend.requests'));
+        $this->actingAs($alice)->get("/friend/link?id={$carol->getKey()}")->assertRedirect(route('member.profile.show', $carol));
+        $this->actingAs($alice)->post('/friend/link', ['target_id' => $carol->getKey()] + $over)->assertRedirect(route('member.profile.show', $carol));
     }
 
     public function test_a_note_that_is_not_text_is_refused_without_being_shown_back(): void

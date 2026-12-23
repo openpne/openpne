@@ -2,7 +2,7 @@
      undefined so its structural div is omitted. Two optional page-owned slots for boxes that are
      not gadgets: $topPrepend renders at the head of #Top (above the columns — the profile page's
      own-page / add-%friend% box, as OpenPNE 3 placed it), $contentTop ahead of the contents zone
-     (the home cautions, which OpenPNE 3 folded into the information box area). --}}
+     (the home cautions, when no information box holds them). --}}
 @if (! empty($topPrepend) || ! empty($zones['top'] ?? []))
     @section('top')@includeWhen(! empty($topPrepend), $topPrepend ?? '')<x-gadget-zone :items="$zones['top'] ?? []" />@endsection
 @endif

@@ -31,4 +31,7 @@
     .markdownBody td { border: 1px solid #CCCCCC; padding: 0.3em 0.6em; }
     .markdownBody th { font-weight: bold; background: #F7F7F7; }
     .markdownBody img { max-width: 100%; height: auto; }
+    /* The home cautions, which end the information box's body without being part of its text. */
+    .markdownBody p.caution { margin: 0; }
+    .markdownBody ul.cautionList { margin: 0; padding: 0; list-style: none; }
 </style>
