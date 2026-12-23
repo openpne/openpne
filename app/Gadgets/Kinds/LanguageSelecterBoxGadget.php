@@ -19,7 +19,7 @@ class LanguageSelecterBoxGadget extends GadgetKind
 
     public function label(): string
     {
-        return __('Language Selecter Box');
+        return __('Language Selector Box');
     }
 
     public function description(): string

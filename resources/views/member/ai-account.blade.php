@@ -217,7 +217,7 @@
     <x-classic.parts id="member_ai_account_delete" name="form" :title="__('Delete this AI account')">
         <form method="GET" action="{{ route('member.reauth.show', ['purpose' => 'ai-account-delete']) }}">
             <input type="hidden" name="subject" value="{{ $aiAccount->getKey() }}">
-            <p>{{ __('Deleting is permanent. What it posted stays on the site, shown as by "%Withdrawn_member%".') }}</p>
+            <p>{{ __('Deleting is permanent. Its %diaries% and its %activity% posts and replies are deleted too, and so is any %community% it is the only member of. What it wrote in other %communities%, its comments on other members\' %diaries% and its messages stay, shown as by "%Withdrawn_member%".') }}</p>
             <div class="operation">
                 <ul class="moreInfo button">
                     <li><input type="submit" class="input_submit" value="{{ __('Delete') }}"></li>

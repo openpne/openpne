@@ -313,16 +313,28 @@ final class HomeIssueSerializer
             // front page covers the day before, and the calendar would call it stale.
             'isCurrent' => CarbonImmutable::parse($issue->issue_date)->startOfDay()
                 ->greaterThanOrEqualTo(HomeIssueDay::latest($now)),
-            ...self::section('stories', $hydrated->items(HomeIssueSection::Stories),
-                fn (array $items): array => array_map(self::story(...), $items)),
-            ...self::section('talkBursts', $hydrated->items(HomeIssueSection::Talk),
-                fn (array $items): array => array_map(self::burst(...), $items)),
+            ...self::posts($hydrated),
             ...self::section('newcomers', $hydrated->items(HomeIssueSection::Newcomers),
                 fn (array $items): array => PageSections::people(self::sourcesOf($items))),
             ...self::section('newGroups', $hydrated->items(HomeIssueSection::NewGroups),
                 fn (array $items): array => PageSections::groups(self::sourcesOf($items))),
             ...self::section('upcomingEvents', $hydrated->items(HomeIssueSection::UpcomingEvents),
                 fn (array $items): array => array_map(self::upcomingEvent(...), $items)),
+        ];
+    }
+
+    /**
+     * What members wrote: the two bands an issue shares with the front page before the first one.
+     *
+     * @return array{stories?: list<array>, talkBursts?: list<array>}
+     */
+    public static function posts(HydratedIssue $hydrated): array
+    {
+        return [
+            ...self::section('stories', $hydrated->items(HomeIssueSection::Stories),
+                fn (array $items): array => array_map(self::story(...), $items)),
+            ...self::section('talkBursts', $hydrated->items(HomeIssueSection::Talk),
+                fn (array $items): array => array_map(self::burst(...), $items)),
         ];
     }
 

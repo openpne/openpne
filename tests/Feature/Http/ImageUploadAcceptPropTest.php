@@ -7,6 +7,7 @@ namespace Tests\Feature\Http;
 use App\Files\GdImageProcessor;
 use App\Files\ImageIntake;
 use App\Files\ImageProcessor;
+use App\Files\ImageSourceLimit;
 use App\Files\ImageSpec;
 use App\Files\ImageUploadPolicy;
 use App\Files\ProcessedImage;
@@ -43,20 +44,20 @@ class ImageUploadAcceptPropTest extends TestCase
     public function test_the_shared_prop_carries_the_shrink_thresholds_until_the_site_switches_them_off(): void
     {
         $member = Member::factory()->create();
-        config(['openpne.images.browser_shrink' => ['max_edge' => 1600, 'passthrough_kb' => 1024, 'jpeg_quality' => 75]]);
+        config(['openpne.images.browser_shrink' => ['max_edge' => 1600, 'elongated_short_edge' => 1000, 'elongated_long_edge' => 4000, 'passthrough_kb' => 1024, 'jpeg_quality' => 75]]);
 
         $this->app->instance(ImageProcessor::class, new GdImageProcessor);
         $this->actingAs($member)->get('/dashboard')
-            ->assertInertia(fn ($page) => $page->where('imageUpload.shrink', ['maxEdge' => 1600, 'passthroughBytes' => 1048576, 'maxBytes' => 5242880, 'quality' => 0.75, 'keepsFrames' => false]));
+            ->assertInertia(fn ($page) => $page->where('imageUpload.shrink', ['maxEdge' => 1600, 'elongated' => ['shortEdge' => 1000, 'longEdge' => 4000], 'passthroughBytes' => 1048576, 'maxBytes' => 5242880, 'quality' => 0.75, 'keepsFrames' => false]));
 
         // A threshold above the upload rules' own would send a picture those rules then refuse; the
         // per-side rule is the in-process processor's alone.
         config(['openpne.images.max_upload_kilobytes' => 512, 'openpne.images.max_upload_dimension' => 1200]);
         $this->actingAs($member)->get('/dashboard')
-            ->assertInertia(fn ($page) => $page->where('imageUpload.shrink', ['maxEdge' => 1200, 'passthroughBytes' => 524288, 'maxBytes' => 524288, 'quality' => 0.75, 'keepsFrames' => false]));
+            ->assertInertia(fn ($page) => $page->where('imageUpload.shrink', ['maxEdge' => 1200, 'elongated' => ['shortEdge' => 1000, 'longEdge' => 1200], 'passthroughBytes' => 524288, 'maxBytes' => 524288, 'quality' => 0.75, 'keepsFrames' => false]));
         $this->app->instance(ImageProcessor::class, $this->sidecarLike());
         $this->actingAs($member)->get('/dashboard')
-            ->assertInertia(fn ($page) => $page->where('imageUpload.shrink', ['maxEdge' => 1600, 'passthroughBytes' => 524288, 'maxBytes' => 524288, 'quality' => 0.75, 'keepsFrames' => true]));
+            ->assertInertia(fn ($page) => $page->where('imageUpload.shrink', ['maxEdge' => 1600, 'elongated' => ['shortEdge' => 1000, 'longEdge' => 4000], 'passthroughBytes' => 524288, 'maxBytes' => 524288, 'quality' => 0.75, 'keepsFrames' => true]));
 
         DB::table('sns_settings')->updateOrInsert(['key' => SnsSettingKey::ImageUploadBrowserShrink->value], ['value' => '0']);
         app(SnsSettingService::class)->clearCache();
@@ -64,6 +65,31 @@ class ImageUploadAcceptPropTest extends TestCase
         $this->actingAs($member)->get('/dashboard')
             ->assertInertia(fn ($page) => $page->where('imageUpload.shrink', null)
                 ->where('imageUpload.crop', ['maxBytes' => 524288, 'quality' => 0.75]));
+    }
+
+    public function test_an_elongated_picture_is_never_shrunk_to_more_than_the_processor_decodes(): void
+    {
+        $this->app->instance(ImageProcessor::class, new GdImageProcessor);
+        $this->assertSame(['shortEdge' => 1200, 'longEdge' => 5000], ImageUploadPolicy::elongated(PHP_INT_MAX));
+
+        // 128M without OPcache, where the pixel limit is above what memory_limit holds.
+        $held = ImageSourceLimit::heldPixels('128M', bundledGd: true, opcache: false);
+        $this->assertLessThan(ImageSourceLimit::pixels(), $held);
+        $long = ImageUploadPolicy::elongated($held)['longEdge'];
+        $this->assertGreaterThan(3000, $long);
+        $this->assertLessThanOrEqual($held, ImageIntake::gdPixelCost(1200, $long));
+        $this->assertSame(PHP_INT_MAX, ImageSourceLimit::heldPixels('128M', bundledGd: false));
+        $this->assertSame(PHP_INT_MAX, ImageSourceLimit::heldPixels('-1', bundledGd: true));
+
+        config(['openpne.images.max_source_pixels' => 8_000_000]);
+        ['shortEdge' => $short, 'longEdge' => $long] = ImageUploadPolicy::elongated(PHP_INT_MAX);
+        $this->assertSame(1200, $short);
+        $this->assertGreaterThan(3800, $long);
+        $this->assertLessThanOrEqual(8_000_000, max(ImageIntake::gdPixelCost($short, $long), ImageIntake::gdPixelCost($long, $short)));
+
+        // Where not even the plain edge fits, the elongated rule adds nothing to it.
+        config(['openpne.images.max_source_pixels' => 1_000_000]);
+        $this->assertSame(['shortEdge' => 1200, 'longEdge' => 2048], ImageUploadPolicy::elongated(PHP_INT_MAX));
     }
 
     public function test_a_classic_form_renders_the_same_list(): void

@@ -47,7 +47,7 @@
             <div class="item"><table><tbody>
                 @foreach ($sent as $target)
                     <tr>
-                        <td class="photo"><a href="{{ route('member.profile.show', $target) }}"><x-classic.image :file="$target->avatar?->file" :size="76" :alt="$target->name" /></a><br /><a href="{{ route('member.profile.show', $target) }}">{{ $target->name }}</a></td>
+                        <td class="photo"><a href="{{ route('member.profile.show', $target) }}"><x-classic.image :file="$target->avatar?->file" :size="76" :alt="$target->name" /></a><br /><a href="{{ route('member.profile.show', $target) }}">{{ $target->name }}</a><x-classic.ai-mark :is-ai="$target->isAiAccount()" /></td>
                         <td>
                             <form method="POST" action="{{ route('friend.cancel') }}">
                                 @csrf
