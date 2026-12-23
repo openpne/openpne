@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Notifications;
 
 use App\Features\Diary\DiaryAccess;
+use App\Features\Diary\DiaryTitle;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTopic\GroupTopicAccess;
@@ -256,7 +257,7 @@ final readonly class NotificationPreview
     private static function excerptOf(Model $record): ?string
     {
         return match (true) {
-            $record instanceof Diary => self::titled($record->title, BodyRenderer::excerpt($record->body, $record->format)),
+            $record instanceof Diary => self::titled(DiaryTitle::own($record), BodyRenderer::excerpt($record->body, $record->format)),
             $record instanceof GroupTopic, $record instanceof GroupEvent => self::titled($record->name, BodyRenderer::excerpt($record->body, $record->format)),
             $record instanceof DirectMessage => self::plain($record->body, $record->pictures_exists, $record->files_exists, $record->subject),
             default => self::plain($record->body, $record->pictures_exists, $record->images_exists),

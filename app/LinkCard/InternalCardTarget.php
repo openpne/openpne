@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\LinkCard;
 
 use App\Features\Diary\DiaryAccess;
+use App\Features\Diary\DiaryTitle;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTalk\GroupTalkController;
@@ -168,8 +169,8 @@ enum InternalCardTarget: string
     {
         $content = match ($this) {
             self::Diary => [
-                'title' => (string) $record->title,
-                'description' => BodyRenderer::excerpt($record->body, $record->format),
+                'title' => DiaryTitle::label($record),
+                'description' => DiaryTitle::excerpt($record),
                 'image' => $this->firstImage($record),
             ],
             self::Topic, self::Event => [

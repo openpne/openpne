@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Diary;
 
+use App\Features\Diary\DiaryTitle;
 use App\Features\Member\MemberDisplayName;
 use App\Mail\Template\MailTemplate;
 use App\Models\Diary;
@@ -50,7 +51,7 @@ class DiaryCommentedNotification extends Notification implements FeatureNotifica
     {
         return $this->mailFromTemplate(MailTemplate::DiaryCommentReceived, [
             'member_name' => MemberDisplayName::of($this->commenter),
-            'diary_title' => $this->diary->title,
+            'diary_title' => DiaryTitle::label($this->diary),
             'body' => $this->comment->body,
             'url' => route('diary.show', ['diary' => $this->diary->getKey()]),
         ]);

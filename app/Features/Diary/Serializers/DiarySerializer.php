@@ -3,6 +3,7 @@
 namespace App\Features\Diary\Serializers;
 
 use App\Features\Diary\DiaryCommentThread;
+use App\Features\Diary\DiaryTitle;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Files\AttachmentShape;
 use App\Files\ImageLadder;
@@ -20,19 +21,21 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
+ * `title` is the author's own, '' for none; what names the entry on a page is `label`.
  * `visibility` is always a string slug, never the raw int: Open is 0 and reads as falsy in JS.
  */
 class DiarySerializer
 {
     /**
-     * @return array{id: int, title: string, excerpt: string, visibility: string, commentCount: int, hasImages: bool, thumbnails: list<string>, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}, createdAt: string}
+     * @return array{id: int, title: string, label: string, excerpt: string, visibility: string, commentCount: int, hasImages: bool, thumbnails: list<string>, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}, createdAt: string}
      */
     public static function summary(Diary $diary): array
     {
         return [
             'id' => $diary->getKey(),
-            'title' => $diary->title,
-            'excerpt' => BodyRenderer::excerpt($diary->body, $diary->format),
+            'title' => DiaryTitle::own($diary),
+            'label' => DiaryTitle::label($diary),
+            'excerpt' => DiaryTitle::excerpt($diary),
             'visibility' => $diary->visibility->slug(),
             // List/feed callers eager-load the counts; a single route-bound diary lazy-loads them
             // here so the values are never silently zero.
@@ -53,7 +56,7 @@ class DiarySerializer
      * A comment-history row: the date it shows is the one the list is ordered by, its last comment
      * by someone other than the owner, read off DiaryCommentHistory's `last_comment_time`.
      *
-     * @return array{id: int, title: string, excerpt: string, visibility: string, commentCount: int, hasImages: bool, thumbnails: list<string>, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}, createdAt: string}
+     * @return array{id: int, title: string, label: string, excerpt: string, visibility: string, commentCount: int, hasImages: bool, thumbnails: list<string>, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}, createdAt: string}
      */
     public static function commented(Diary $diary): array
     {
@@ -65,7 +68,7 @@ class DiarySerializer
      * full images plus hasImages, so a caller typed on either shape reads consistent data.
      *
      * @param  list<array{emoji: string, count: int, mine: bool}>  $reactions  the row's chips, passed rather than read off the model so a page costs one grouped read
-     * @return array{id: int, title: string, excerpt: string, body: string, format: string, bodyHtml: string|null, visibility: string, commentCount: int, hasImages: bool, thumbnails: list<string>, images: list<array{id: int, url: string, thumbnailUrl: string, fitSources: list<array{url: string, box: int}>, cropSources: array{tall?: list<array{url: string, width: int}>, wide?: list<array{url: string, width: int}>}, width: int|null, height: int|null, animatedSources: list<array{url: string, box: int}>}>, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}, linkCard: array{url: string, title: string, description: string|null, siteName: string|null, domain: string, layout: string, imageUrl: string|null, imageWidth: int|null, imageHeight: int|null, fitSources: list<array{url: string, box: int}>}|null, createdAt: string, reactions: list<array{emoji: string, count: int, mine: bool}>}
+     * @return array{id: int, title: string, label: string, excerpt: string, body: string, format: string, bodyHtml: string|null, visibility: string, commentCount: int, hasImages: bool, thumbnails: list<string>, images: list<array{id: int, url: string, thumbnailUrl: string, fitSources: list<array{url: string, box: int}>, cropSources: array{tall?: list<array{url: string, width: int}>, wide?: list<array{url: string, width: int}>}, width: int|null, height: int|null, animatedSources: list<array{url: string, box: int}>}>, author: array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}, linkCard: array{url: string, title: string, description: string|null, siteName: string|null, domain: string, layout: string, imageUrl: string|null, imageWidth: int|null, imageHeight: int|null, fitSources: list<array{url: string, box: int}>}|null, createdAt: string, reactions: list<array{emoji: string, count: int, mine: bool}>}
      */
     public static function detail(Diary $diary, ?Member $viewer, array $reactions): array
     {
@@ -74,8 +77,9 @@ class DiarySerializer
 
         return [
             'id' => $diary->getKey(),
-            'title' => $diary->title,
-            'excerpt' => BodyRenderer::excerpt($diary->body, $diary->format),
+            'title' => DiaryTitle::own($diary),
+            'label' => DiaryTitle::label($diary),
+            'excerpt' => DiaryTitle::excerpt($diary),
             'body' => $diary->body,
             // bodyHtml is the server-rendered decoration HTML for a non-plain body, null for plain (the
             // client then renders body itself via the plain path); it is the only trusted-HTML prop.
@@ -97,10 +101,10 @@ class DiarySerializer
     }
 
     /**
-     * The older/newer pager needs only identity, title, and date; null-transparent so a caller can
+     * The older/newer pager needs only identity, label, and date; null-transparent so a caller can
      * forward a missing neighbour straight through. createdAt matches detail()/summary().
      *
-     * @return array{id: int, title: string, createdAt: string}|null
+     * @return array{id: int, label: string, createdAt: string}|null
      */
     public static function neighbor(?Diary $diary): ?array
     {
@@ -110,7 +114,7 @@ class DiarySerializer
 
         return [
             'id' => $diary->getKey(),
-            'title' => $diary->title,
+            'label' => DiaryTitle::label($diary),
             'createdAt' => $diary->created_at->toIso8601String(),
         ];
     }
