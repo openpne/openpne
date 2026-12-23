@@ -42,6 +42,9 @@ then copy the fix from `main` onto the renamed branch as well (the checks ask fo
    report carries one). A package on Composer's malware list cannot be accepted this way, because
    Composer does not install it: a list that is wrong about a package is overruled for that package
    in `composer.json` (`config.policy.malware.ignore`).
+   Give the release notes in `notes`, encrypted ("The release notes", below), and the draft carries
+   them above the list of changes. Without `notes` the draft has that list alone, and the notes are
+   added by editing it.
 2. **Publish the draft** it leaves under Releases, without changing its tag or its files, and
    keeping the `<!-- release: … -->` line when you edit the notes. Publishing creates the tag. A
    check then compares the tag and the attached files with what was drafted. If it fails, the
@@ -50,6 +53,35 @@ then copy the fix from `main` onto the renamed branch as well (the checks ask fo
    the release: run the check again. The ruleset on `v*` tags refuses their deletion: set its
    enforcement status to Disabled to delete the tag, then back to Active.
 3. Delete the branch.
+
+## The release notes
+
+The notes can describe a security fix that no release has yet, and everything a run is given or
+prints is public here, as is a file on the release branch. So the workflow takes the notes
+encrypted, and they become readable when the draft is published. Never give it the plain text.
+
+Write the notes to a file outside the repository, without the `<!-- release: … -->` line and
+without the list of changes, which the workflow adds. Then, with OpenSSL 3:
+
+```bash
+gh workflow run release.yml --ref main -f version=<version> -f sha=<sha> \
+  -f notes="$(.github/scripts/release-notes.sh seal <file>)"
+```
+
+In the form on the Actions page, paste what `release-notes.sh seal <file>` prints. The run stops
+within minutes when it cannot open the notes. To change them later, edit the draft.
+
+### The key of the notes
+
+`.github/release-notes.pem` is the public half, which encrypts. The private half is the repository
+secret `RELEASE_NOTES_KEY`, and nothing else needs it: when it is lost, or may have been seen,
+replace both. Commit the new `release-notes.pem`, put the content of `key.pem` in the secret
+(Settings, "Secrets and variables", "Actions"), and delete `key.pem`:
+
+```bash
+openssl req -x509 -newkey rsa:3072 -nodes -days 36500 -subj "/CN=OpenPNE release notes" \
+  -keyout key.pem -out .github/release-notes.pem
+```
 
 ## After publishing
 

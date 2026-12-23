@@ -8,7 +8,7 @@ root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com \
   GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com GIT_TERMINAL_PROMPT=0
-unset DIFFERS BODY ASSETS ALLOWED LIMIT
+unset DIFFERS BODY ASSETS ALLOWED LIMIT NOTES NOTES_KEY
 cases=0 failed=0
 
 report() { # report <what went wrong>
@@ -274,6 +274,32 @@ mkdir "$root/full" && touch "$root/full/old"
 GH_ANSWERS=all GH_ASSETS="" PATH="$root/bin:$PATH" refuses "files of an earlier download" "$root/full is not empty" validate attached "$tag" "$root/full"
 GH_ANSWERS=nothing GH_ASSETS="" refuses "GitHub does not list the files" "could not list what is attached to $tag" attached
 GH_ANSWERS=list GH_ASSETS=SHA256SUMS refuses "GitHub does not give the files" "could not download what is attached to $tag" attached
+
+# --- release-notes.sh ------------------------------------------------------------------------------
+cd "$root" || exit 1
+mkdir -p sealing/scripts && cp "$scripts/release-notes.sh" sealing/scripts/
+newkey() { openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=t -keyout "$1" -out "$2" 2> /dev/null; }
+newkey key.pem sealing/release-notes.pem && newkey other.pem other-cert.pem
+notes() { sealing/scripts/release-notes.sh "$@"; }
+opened() { rm -f opened.md; notes open opened.md && cmp notes.md opened.md; }
+printf '#### Security fixes\r\n\n- 秘密 `$(id)` "quoted"\n\n' > notes.md
+NOTES=$(notes seal notes.md); export NOTES
+NOTES_KEY=$(cat key.pem); export NOTES_KEY
+prints "sealed notes open as they were written, and nothing prints them" "" opened
+prints "what is sealed is one line of base64" 1 bash -c 'grep -cxE "[A-Za-z0-9+/]+=*" <<<"$NOTES"'
+NOTES_KEY="" refuses "no key" "RELEASE_NOTES_KEY is not set" opened
+NOTES_KEY=$(cat other.pem) refuses "the key of another certificate" "the notes do not open" opened
+NOTES=${NOTES:0:-8} refuses "sealed notes cut short" "the notes do not open" opened
+flipped=${NOTES:0:-20}$(printf '%s' "${NOTES: -20:1}" | tr 'A-Za-z0-9+/' 'B-ZA-Ab-za-a1-90/+')${NOTES: -19}
+NOTES=$flipped refuses "sealed notes changed on the way" "the notes do not open" opened
+NOTES="#### Security fixes" refuses "notes given as plain text" "the notes do not open" opened
+printf ' \n\n' > empty.md
+refuses "empty notes" "the release notes are empty" notes seal empty.md
+printf '<!-- release: tag=v1 -->\nNotes.\n' > whole.md
+refuses "the whole body of a draft" 'hold a "<!-- release: … -->" line' notes seal whole.md
+refuses "a file that is not there" "cannot read nowhere.md" notes seal nowhere.md
+unset NOTES NOTES_KEY
+accepts "the certificate in the repository seals" "" "$scripts/release-notes.sh" seal notes.md
 
 # --- release-audit.sh, audit-report.sh -------------------------------------------------------------
 cd "$root" || exit 1

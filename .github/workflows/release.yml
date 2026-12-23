@@ -23,6 +23,11 @@ on:
         required: false
         type: string
         default: ''
+      notes:
+        description: Release notes, as release-notes.sh seal prints them (never as plain text, which is public here)
+        required: false
+        type: string
+        default: ''
 
 # Each release is checked as an update from the one before it, so two runs never overlap.
 concurrency:
@@ -58,6 +63,13 @@ jobs:
           SHA: ${{ inputs.sha }}
           DIFFERS: ${{ inputs.differs }}
         run: .github/scripts/release-validate.sh check "$VERSION" "$SHA" >> "$GITHUB_OUTPUT"
+      # The draft job opens them again: a job can only hand its files on as an artifact, which is public.
+      - name: Refuse notes the draft could not take
+        if: inputs.notes != ''
+        env:
+          NOTES: ${{ inputs.notes }}
+          NOTES_KEY: ${{ secrets.RELEASE_NOTES_KEY }}
+        run: .github/scripts/release-notes.sh open "$RUNNER_TEMP/notes.md"
 
   ci:
     name: CI
@@ -334,6 +346,17 @@ jobs:
         with:
           name: release-archives
           path: archive
+      # The script is main's, as in the other jobs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: checks
+          sparse-checkout: .github
+      - name: Open the release notes
+        if: inputs.notes != ''
+        env:
+          NOTES: ${{ inputs.notes }}
+          NOTES_KEY: ${{ secrets.RELEASE_NOTES_KEY }}
+        run: checks/.github/scripts/release-notes.sh open "$RUNNER_TEMP/notes.md"
       - name: Draft v${{ inputs.version }}
         run: |
           set -euo pipefail
@@ -344,11 +367,15 @@ jobs:
           # release-verify.yml reads this line when the draft is published.
           sums=$(sha256sum archive/SHA256SUMS | cut -d' ' -f1)
           marker="<!-- release: tag=v$VERSION commit=$SHA baseline=${BASELINE:-none} baseline_commit=${BASELINE_SHA:-none} sums=$sums -->"
+          body=$marker
+          if [ -f "$RUNNER_TEMP/notes.md" ]; then
+            body+=$'\n\n'"$(cat "$RUNNER_TEMP/notes.md")"$'\n'
+          fi
           files=("archive/openpne-$VERSION.tar.gz" "archive/openpne-$VERSION.zip" archive/SHA256SUMS)
           if [ -n "$BASELINE" ]; then
             gh release create "v$VERSION" "${files[@]}" --target "$SHA" --draft --prerelease --title "v$VERSION" \
-              --notes "$marker" --generate-notes --notes-start-tag "$BASELINE"
+              --notes "$body" --generate-notes --notes-start-tag "$BASELINE"
           else
             gh release create "v$VERSION" "${files[@]}" --target "$SHA" --draft --prerelease --title "v$VERSION" \
-              --notes "$marker"$'\n\n'"The first alpha release."
+              --notes "$body"$'\n\n'"The first alpha release."
           fi
