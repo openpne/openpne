@@ -58,13 +58,22 @@ if (! function_exists('brand_color')) {
     }
 }
 
-if (! function_exists('brand_logo_url')) {
-    /** Public URL of the uploaded logo mark, or null when none is set (Modern falls back to an initial badge). */
-    function brand_logo_url(): ?string
+if (! function_exists('brand_logo')) {
+    /**
+     * Public URLs of a Modern logo, or null when it is not set. `darkUrl` is null when dark mode shows the same image.
+     *
+     * @return array{url: string, darkUrl: ?string}|null
+     */
+    function brand_logo(SnsSettingKey $key, SnsSettingKey $darkKey): ?array
     {
-        $token = (string) app(SnsSettingService::class)->get(SnsSettingKey::BrandLogoFile);
+        $settings = app(SnsSettingService::class);
+        $token = (string) $settings->get($key);
+        $darkToken = (string) $settings->get($darkKey);
 
-        return $token === '' ? null : route('file.public', ['file' => $token]);
+        return $token === '' ? null : [
+            'url' => route('file.public', ['file' => $token]),
+            'darkUrl' => $darkToken === '' ? null : route('file.public', ['file' => $darkToken]),
+        ];
     }
 }
 

@@ -41,7 +41,14 @@ class SaveBrandingSettings
     {
         // Reject unknown keys before storing anything: persist() would silently drop them and the
         // uploaded file would outlive the save as an orphan.
-        $known = [SnsSettingKey::BrandLogoFile->value, SnsSettingKey::ClassicLogoFile->value, SnsSettingKey::BrandFaviconFile->value];
+        $known = [
+            SnsSettingKey::BrandLogoFile->value,
+            SnsSettingKey::BrandLogoDarkFile->value,
+            SnsSettingKey::BrandLogoWideFile->value,
+            SnsSettingKey::BrandLogoWideDarkFile->value,
+            SnsSettingKey::ClassicLogoFile->value,
+            SnsSettingKey::BrandFaviconFile->value,
+        ];
         if ($unknown = array_diff(array_keys($files), $known)) {
             throw new InvalidArgumentException('Not a branding file setting: '.implode(', ', $unknown));
         }

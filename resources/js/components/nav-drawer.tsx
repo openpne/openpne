@@ -3,8 +3,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { LogOut, Menu, UserRound } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { Dialog, DialogTitle, DialogTrigger, SheetContent } from '@/components/ui/dialog';
-import { BrandMark } from '@/components/brand-mark';
-import { BrandName } from '@/components/brand-name';
+import { BrandLockup } from '@/components/brand-lockup';
 import { NavItems } from '@/components/nav-items';
 import { pressPrefetch } from '@/lib/press-prefetch';
 import type { PageProps } from '@/types';
@@ -59,11 +58,11 @@ export function NavDrawer() {
                         {...pressPrefetch('/')}
                         onClick={() => setOpen(false)}
                         // The bar's mark geometry, restated — same gutter, same row — so the mark holds
-                        // still while the drawer opens and closes under it.
-                        className="mb-2 flex min-h-12 shrink-0 items-center gap-2"
+                        // still while the drawer opens and closes under it. The end padding is the close
+                        // button's, which floats over the row.
+                        className="mb-2 flex min-h-12 shrink-0 items-center gap-2 pr-12"
                     >
-                        <BrandMark size="sm" />
-                        <BrandName className="truncate" />
+                        <BrandLockup size="sm" nameClassName="truncate" />
                     </Link>
                 </DialogTitle>
                 <nav className="flex-1 overflow-y-auto">

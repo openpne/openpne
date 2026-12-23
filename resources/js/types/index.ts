@@ -10,9 +10,16 @@ export interface AuthUser {
     canAccessAdmin?: boolean;
 }
 
+export interface LogoImage {
+    url: string;
+    /** Null when dark mode shows `url` too. */
+    darkUrl: string | null;
+}
+
 export interface SnsLogo {
     color: string;
-    url: string | null;
+    square: LogoImage | null;
+    wide: LogoImage | null;
 }
 
 export interface UnreadCounts {

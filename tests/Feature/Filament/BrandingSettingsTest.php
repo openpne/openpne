@@ -122,8 +122,7 @@ class BrandingSettingsTest extends TestCase
 
     public function test_the_page_exposes_only_its_own_state(): void
     {
-        // Drift guard: the file fields and the removal toggles are the page's own state, not settings
-        // keys, so this list is spelled out rather than derived from the Branding group.
+        // Drift guard: the page holds part of the Branding group, not all of it, so this list is spelled out rather than derived from the Branding group.
         $actual = array_keys(Livewire::test(BrandingSettings::class)->get('data'));
         sort($actual);
 
@@ -132,8 +131,9 @@ class BrandingSettingsTest extends TestCase
             SnsSettingKey::BrandFaviconFallback->value,
             SnsSettingKey::BrandFaviconFile->value,
             SnsSettingKey::BrandLogoFile->value,
-            'remove_brand_favicon',
-            'remove_brand_logo',
+            SnsSettingKey::BrandLogoDarkFile->value,
+            SnsSettingKey::BrandLogoWideFile->value,
+            SnsSettingKey::BrandLogoWideDarkFile->value,
         ];
         sort($expected);
 
@@ -178,9 +178,9 @@ class BrandingSettingsTest extends TestCase
         $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ClassicOnly);
         $this->setSnsSetting(SnsSettingKey::BrandLogoFile, 'kept-logo-token');
 
-        // The hidden remove switch set anyway: a hidden section's state must not reach the save.
+        // The hidden field emptied anyway: a hidden section's state must not reach the save.
         Livewire::test(BrandingSettings::class)
-            ->fillForm([SnsSettingKey::BrandColor->value => '#2563eb', 'remove_brand_logo' => true])
+            ->fillForm([SnsSettingKey::BrandColor->value => '#2563eb', SnsSettingKey::BrandLogoFile->value => []])
             ->call('save')
             ->assertHasNoErrors();
 
@@ -189,14 +189,80 @@ class BrandingSettingsTest extends TestCase
 
     public function test_saving_keeps_the_classic_logo(): void
     {
+        $this->storeCurrentImages();
         $this->setSnsSetting(SnsSettingKey::ClassicLogoFile, 'classic-logo-token');
 
         Livewire::test(BrandingSettings::class)
-            ->fillForm(['remove_brand_logo' => true])
+            ->set('data.'.SnsSettingKey::BrandLogoFile->value, [])
             ->call('save')
             ->assertHasNoErrors();
 
         $this->assertDatabaseHas('sns_settings', ['key' => SnsSettingKey::ClassicLogoFile->value, 'value' => 'classic-logo-token']);
+    }
+
+    public function test_a_save_that_touches_no_image_keeps_every_one(): void
+    {
+        [$logo, $favicon] = $this->storeCurrentImages();
+        $this->setSnsSetting(SnsSettingKey::BrandLogoDarkFile, 'dark-token');
+
+        Livewire::test(BrandingSettings::class)
+            ->fillForm([SnsSettingKey::BrandColor->value => '#2563eb'])
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('sns_settings', ['key' => SnsSettingKey::BrandLogoFile->value, 'value' => $logo->name]);
+        $this->assertDatabaseHas('sns_settings', ['key' => SnsSettingKey::BrandLogoDarkFile->value, 'value' => 'dark-token']);
+        $this->assertDatabaseHas('sns_settings', ['key' => SnsSettingKey::BrandFaviconFile->value, 'value' => $favicon->name]);
+        $this->assertSame(2, File::count());
+    }
+
+    public function test_the_wide_logo_and_its_dark_version_are_stored_in_one_save(): void
+    {
+        $page = Livewire::test(BrandingSettings::class)
+            ->assertFormFieldHidden(SnsSettingKey::BrandLogoWideDarkFile->value)
+            ->set('data.'.SnsSettingKey::BrandLogoWideFile->value, UploadedFile::fake()->image('wide.png', 400, 80))
+            ->assertFormFieldVisible(SnsSettingKey::BrandLogoWideDarkFile->value)
+            ->assertFormFieldHidden(SnsSettingKey::BrandLogoDarkFile->value)
+            ->set('data.'.SnsSettingKey::BrandLogoWideDarkFile->value, UploadedFile::fake()->image('wide-dark.png', 400, 80))
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $logo = brand_logo(SnsSettingKey::BrandLogoWideFile, SnsSettingKey::BrandLogoWideDarkFile);
+        $this->assertNotNull($logo['darkUrl'] ?? null);
+        $this->assertNotSame($logo['url'], $logo['darkUrl']);
+
+        // The page that saved shows the stored images, so saving it again keeps them.
+        $page->call('save')->assertHasNoErrors();
+        $this->assertSame($logo, brand_logo(SnsSettingKey::BrandLogoWideFile, SnsSettingKey::BrandLogoWideDarkFile));
+    }
+
+    public function test_removing_a_logo_takes_its_dark_version_and_nothing_else(): void
+    {
+        [$logo, $favicon] = $this->storeCurrentImages();
+        $dark = app(FileUploader::class)->store(UploadedFile::fake()->image('dark.png', 32, 32), explicitVisibility: File::VISIBILITY_PUBLIC);
+        $this->setSnsSetting(SnsSettingKey::BrandLogoDarkFile, $dark->name);
+        $this->setSnsSetting(SnsSettingKey::BrandLogoWideFile, 'wide-token');
+
+        Livewire::test(BrandingSettings::class)
+            ->set('data.'.SnsSettingKey::BrandLogoFile->value, [])
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('sns_settings', ['key' => SnsSettingKey::BrandLogoFile->value, 'value' => '']);
+        $this->assertDatabaseHas('sns_settings', ['key' => SnsSettingKey::BrandLogoDarkFile->value, 'value' => '']);
+        $this->assertDatabaseHas('sns_settings', ['key' => SnsSettingKey::BrandLogoWideFile->value, 'value' => 'wide-token']);
+        $this->assertSame([$favicon->name], File::pluck('name')->all());
+    }
+
+    public function test_an_empty_field_does_not_clear_an_image_stored_after_the_page_was_opened(): void
+    {
+        $page = Livewire::test(BrandingSettings::class);
+        [$logo, $favicon] = $this->storeCurrentImages();
+
+        $page->call('save')->assertHasNoErrors();
+
+        $this->assertDatabaseHas('sns_settings', ['key' => SnsSettingKey::BrandLogoFile->value, 'value' => $logo->name]);
+        $this->assertDatabaseHas('sns_settings', ['key' => SnsSettingKey::BrandFaviconFile->value, 'value' => $favicon->name]);
     }
 
     public function test_the_upload_fields_follow_the_configured_cap(): void
@@ -248,6 +314,7 @@ class BrandingSettingsTest extends TestCase
 
         $page = Livewire::test(BrandingSettings::class)
             ->fillForm([SnsSettingKey::BrandColor->value => '#2563eb'])
+            ->set('data.'.$field, [])
             ->set('data.'.$field, $upload())
             ->call('save')
             ->assertHasNoErrors()
@@ -281,7 +348,9 @@ class BrandingSettingsTest extends TestCase
 
         $page = Livewire::test(BrandingSettings::class)
             ->fillForm([SnsSettingKey::BrandColor->value => '#2563eb'])
+            ->set('data.'.SnsSettingKey::BrandLogoFile->value, [])
             ->set('data.'.SnsSettingKey::BrandLogoFile->value, UploadedFile::fake()->image('logo.png', 32, 8))
+            ->set('data.'.SnsSettingKey::BrandFaviconFile->value, [])
             ->set('data.'.SnsSettingKey::BrandFaviconFile->value, UploadedFile::fake()->image('icon.png', 64, 64))
             ->call('save')
             ->assertNotified(Notification::make()->danger()->title(ImageTooLargeException::userMessage()));

@@ -28,7 +28,8 @@ class InertiaSharedPropsTest extends TestCase
                 ->where('auth.user.imageUrl', null)
                 ->where('auth.user.avatarColor', null)
                 ->where('snsLogo.color', '#2563eb')
-                ->where('snsLogo.url', null));
+                ->where('snsLogo.square', null)
+                ->where('snsLogo.wide', null));
     }
 
     public function test_shared_props_carry_the_configured_brand_color_and_logo(): void
@@ -44,7 +45,24 @@ class InertiaSharedPropsTest extends TestCase
             ->get('/dashboard')
             ->assertInertia(fn ($page) => $page
                 ->where('snsLogo.color', '#0088aa')
-                ->where('snsLogo.url', route('file.public', ['file' => $logo->name])));
+                ->where('snsLogo.square', ['url' => route('file.public', ['file' => $logo->name]), 'darkUrl' => null])
+                ->where('snsLogo.wide', null));
+    }
+
+    public function test_a_dark_logo_is_shared_only_beside_its_counterpart(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::BrandLogoDarkFile, 'square-dark');
+        $this->setSnsSetting(SnsSettingKey::BrandLogoWideFile, 'wide');
+        $this->setSnsSetting(SnsSettingKey::BrandLogoWideDarkFile, 'wide-dark');
+
+        $this->actingAs(Member::factory()->create())
+            ->get('/dashboard')
+            ->assertInertia(fn ($page) => $page
+                ->where('snsLogo.square', null)
+                ->where('snsLogo.wide', [
+                    'url' => route('file.public', ['file' => 'wide']),
+                    'darkUrl' => route('file.public', ['file' => 'wide-dark']),
+                ]));
     }
 
     public function test_shared_props_carry_the_chosen_badge_color_as_hex(): void

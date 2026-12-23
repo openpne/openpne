@@ -108,10 +108,11 @@ class HandleInertiaRequests extends Middleware
             'push' => $user !== null && WebPushConfig::configured()
                 ? ['vapidPublicKey' => (string) config('webpush.vapid.public_key'), 'login' => MemberSessions::currentKey($request->session())]
                 : null,
-            // Modern brand mark: color + optional logo URL; a null url renders a color initial badge.
+            // Without a square logo the mark is a color badge with the site's initial; without a wide one, the mark and the site name.
             'snsLogo' => [
                 'color' => brand_color() ?? BrandColor::DEFAULT,
-                'url' => brand_logo_url(),
+                'square' => brand_logo(SnsSettingKey::BrandLogoFile, SnsSettingKey::BrandLogoDarkFile),
+                'wide' => brand_logo(SnsSettingKey::BrandLogoWideFile, SnsSettingKey::BrandLogoWideDarkFile),
             ],
             'flash' => [
                 'status' => fn () => $request->session()->get('status'),

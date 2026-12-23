@@ -15,7 +15,7 @@ vi.mock('@inertiajs/react', () => ({
     Link: ({ href, children }: { href: string; children?: ReactNode }) => <a href={href}>{children}</a>,
     router: { post: vi.fn() },
     useForm: () => ({ data: { email: '', password: '', altcha: '' }, setData: vi.fn(), post: vi.fn(), processing: false, errors: {}, reset: vi.fn() }),
-    usePage: () => ({ props: { flash: page.flash, locale: 'en', name: 'OpenPNE', snsLogo: { url: null, color: '#1d4ed8' }, terms: {} } }),
+    usePage: () => ({ props: { flash: page.flash, locale: 'en', name: 'OpenPNE', snsLogo: { color: '#1d4ed8', square: null, wide: null }, terms: {} } }),
 }));
 
 const page = vi.hoisted(() => ({ flash: {} as { status?: string; error?: string } }));

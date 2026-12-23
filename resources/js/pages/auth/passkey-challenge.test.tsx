@@ -30,7 +30,7 @@ vi.mock('@inertiajs/react', () => ({
         errors: {},
         reset: vi.fn(),
     }),
-    usePage: () => ({ props: { flash: {}, locale: 'en', name: 'OpenPNE', snsLogo: { url: null, color: '#1d4ed8' }, terms: {} } }),
+    usePage: () => ({ props: { flash: {}, locale: 'en', name: 'OpenPNE', snsLogo: { color: '#1d4ed8', square: null, wide: null }, terms: {} } }),
 }));
 
 afterEach(cleanup);
