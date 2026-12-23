@@ -33,7 +33,7 @@ class SearchGroupBoards
         foreach ($terms as $term) {
             $query->where(function ($q) use ($term): void {
                 SearchCollation::whereContains($q, 'name', $term);
-                SearchCollation::orWhereBodyContains($q, 'body', $term);
+                SearchCollation::orWhereBodyContains($q, $term);
             });
         }
 

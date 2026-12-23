@@ -163,7 +163,7 @@ marked's, so that it opens what the server shows. When it saves a mark that woul
 it writes the separator `&#8288;` outside the mark (bold `/a` after `abc` is `abc&#8288;**/a**`), whose
 `&` or `;` counts as punctuation. The words beside the mark stay as written, since a search reads the
 stored body. [`MarkSeparatorParser`](../../app/Support/MarkSeparatorParser.php) and the editor drop the
-separator as they read a body, so it is in no page, excerpt or mail, and a search does not match it. It
+separator as they read a body, so it is in no page, excerpt or mail, and a member's search does not match it. It
 does show, like the marks themselves, where a body is edited as Markdown source: taken out there, the
 mark beside it would read as text once saved. The shared table
 `emphasis-saves.json` pins both sides.

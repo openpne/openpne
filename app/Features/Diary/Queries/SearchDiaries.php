@@ -46,7 +46,7 @@ class SearchDiaries
         foreach (self::terms($keyword) as $term) {
             $query->where(function ($q) use ($term): void {
                 SearchCollation::whereContains($q, 'title', $term);
-                SearchCollation::orWhereBodyContains($q, 'body', $term);
+                SearchCollation::orWhereBodyContains($q, $term);
             });
         }
     }
