@@ -121,10 +121,19 @@ class SyncLinkCard implements ShouldBeUnique, ShouldQueue
      * Normalisation is the filter as well as the key: it rejects the schemes, ports and credential
      * forms the fetcher would refuse anyway, so a body whose only link is `mailto:` yields no card
      * rather than a card that can never be filled in.
+     *
+     * An OpenPNE 3 body may keep a query's ampersands as `&amp;`, which asks the site for another page
+     * (docs/internals/link-cards.md, "Which bodies carry one"). Such a body can be plain as well as op3.
+     * The URL match ends before a closing `;`, so the last entity arrives without its own.
+     * Markdown is left as its parser read it.
      */
     private function firstFetchableUrl(string $body, BodyFormat $format): ?string
     {
         foreach (BodyRenderer::urls($body, $format) as $url) {
+            if ($format !== BodyFormat::Markdown) {
+                $url = (string) preg_replace('/&amp(?:;|\z)/', '&', $url);
+            }
+
             $normalized = LinkUrl::normalize($url);
 
             if ($normalized !== null) {
