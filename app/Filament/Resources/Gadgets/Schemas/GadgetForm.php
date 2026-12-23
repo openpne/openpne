@@ -81,6 +81,12 @@ class GadgetForm
                     })
                     ->required()
                     ->live()
+                    // Kinds share field names but not their defaults (`row` is 3 for one and 5 for another).
+                    ->afterStateUpdated(function (Get $get, Set $set, ?string $state): void {
+                        foreach (GadgetKindRegistry::configDefaults((string) $state, (string) $get('context')) as $name => $default) {
+                            $set(self::CONFIG_PREFIX.$name, $default);
+                        }
+                    })
                     // The options only filter the list; this rejects a kind not offered in the
                     // chosen context on save (so the renderer never sees an out-of-context kind).
                     ->rules([
@@ -140,8 +146,8 @@ class GadgetForm
 
     /**
      * The union of config field definitions across every kind/context, keyed by field name. A field
-     * name has one definition everywhere it appears (e.g. `value` is always rich_textarea), so the
-     * first wins.
+     * name has one form type everywhere it appears (e.g. `value` is always rich_textarea), so the
+     * first wins; its label and choices are the selected kind's ({@see fieldFor()}).
      *
      * @return array<string, GadgetConfigField>
      */
@@ -174,13 +180,21 @@ class GadgetForm
         return array_map(fn (GadgetConfigField $field): string => $field->name, $kind->configFields($context));
     }
 
+    /** The selected kind's own definition of a field that several kinds have, or the shared one while none is selected. */
+    private static function fieldFor(Get $get, GadgetConfigField $field): GadgetConfigField
+    {
+        $fields = GadgetKindRegistry::find((string) $get('name'))?->configFields((string) $get('context')) ?? [];
+
+        return array_find($fields, fn (GadgetConfigField $one): bool => $one->name === $field->name) ?? $field;
+    }
+
     private static function componentFor(GadgetConfigField $field): Field
     {
         $key = self::CONFIG_PREFIX.$field->name;
 
         $component = match ($field->formType) {
-            'select' => Select::make($key)->options($field->choices)->selectablePlaceholder(false),
-            'radio' => Radio::make($key)->options($field->choices),
+            'select' => Select::make($key)->options(fn (Get $get): array => self::fieldFor($get, $field)->choices)->selectablePlaceholder(false),
+            'radio' => Radio::make($key)->options(fn (Get $get): array => self::fieldFor($get, $field)->choices),
             'rich_textarea' => Textarea::make($key)->rows(6),
             'markdown' => Textarea::make($key)->rows(6)->helperText(__('Markdown is available.')),
             'url' => TextInput::make($key)->rule(fn (): Closure => OperatorLink::rule()),
@@ -196,7 +210,11 @@ class GadgetForm
             });
         }
 
-        $component->label($field->caption[app()->getLocale()] ?? $field->caption['en'] ?? $field->name);
+        $component->label(function (Get $get) use ($field): string {
+            $caption = self::fieldFor($get, $field)->caption;
+
+            return $caption[app()->getLocale()] ?? $caption['en'] ?? $field->name;
+        });
 
         if (in_array($field->name, [OperatorContentConversion::GADGET_HTML, OperatorContentConversion::GADGET_MARKDOWN], true)) {
             $base = $field->formType === 'markdown' ? __('Markdown is available.') : null;
@@ -210,9 +228,6 @@ class GadgetForm
 
         if ($field->required) {
             $component->required();
-        }
-        if ($field->default !== null) {
-            $component->default($field->default);
         }
 
         return $component;

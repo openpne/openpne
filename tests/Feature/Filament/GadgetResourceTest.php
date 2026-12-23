@@ -8,6 +8,7 @@ use App\Filament\Resources\Gadgets\GadgetResource;
 use App\Filament\Resources\Gadgets\Pages\CreateGadget;
 use App\Filament\Resources\Gadgets\Pages\EditGadget;
 use App\Filament\Resources\Gadgets\Pages\ListGadgets;
+use App\Gadgets\GadgetKindRegistry;
 use App\Models\Gadget;
 use App\Models\GadgetConfig;
 use App\Models\Member;
@@ -106,6 +107,65 @@ class GadgetResourceTest extends TestCase
         $this->assertDatabaseHas('gadget_configs', ['gadget_id' => $gadget->id, 'name' => 'title', 'value' => 'New']);
         $item = app(GadgetService::class)->zones('home', null, $viewer)['contents'][0];
         $this->assertSame('New', $item['config']['title']);
+    }
+
+    public function test_a_gadget_without_stored_config_opens_on_what_the_site_draws_and_can_be_moved(): void
+    {
+        $viewer = Member::factory()->create();
+        $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'diaryList', 'sort_order' => 0]);
+        $drawn = app(GadgetService::class)->zones('home', null, $viewer)['contents'][0]['config'];
+
+        Livewire::test(EditGadget::class, ['record' => $gadget->getKey()])
+            ->assertFormSet(['config_max' => (string) $drawn['max']])
+            ->fillForm(['zone' => 'bottom'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame($drawn, app(GadgetService::class)->zones('home', null, $viewer)['bottom'][0]['config']);
+    }
+
+    public function test_every_choice_and_default_of_every_kind_can_be_saved(): void
+    {
+        $sharedName = false;
+        foreach (GadgetKindRegistry::all() as $name => $kind) {
+            foreach ($kind->contexts() as $context) {
+                foreach ($kind->configFields($context) as $field) {
+                    foreach (array_keys($field->choices) as $choice) {
+                        $gadget = Gadget::create(['context' => $context, 'zone' => 'contents', 'name' => $name, 'sort_order' => 0]);
+                        GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => $field->name, 'value' => (string) $choice]);
+
+                        Livewire::test(EditGadget::class, ['record' => $gadget->getKey()])->call('save')->assertHasNoFormErrors();
+                        $this->assertDatabaseHas('gadget_configs', ['gadget_id' => $gadget->id, 'name' => $field->name, 'value' => (string) $choice]);
+                        $sharedName = $sharedName || ($field->name === 'row' && (int) $choice > 6);
+                    }
+                }
+            }
+        }
+
+        $this->assertTrue($sharedName, 'No kind offers a row beyond the first definition of the field.');
+    }
+
+    public function test_choosing_a_kind_starts_from_its_own_defaults(): void
+    {
+        Livewire::test(CreateGadget::class)
+            ->set('data.context', 'home')
+            ->set('data.name', 'friendListBox')
+            ->assertFormSet(['config_row' => '3'])
+            ->set('data.name', 'activityBox')
+            ->assertFormSet(['config_row' => '5'])
+            ->fillForm(['zone' => 'contents'])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('gadget_configs', ['name' => 'row', 'value' => '5']);
+    }
+
+    public function test_a_stored_config_value_is_not_replaced_by_the_default_on_edit(): void
+    {
+        $gadget = Gadget::create(['context' => 'home', 'zone' => 'contents', 'name' => 'diaryList', 'sort_order' => 0]);
+        GadgetConfig::create(['gadget_id' => $gadget->id, 'name' => 'max', 'value' => '10']);
+
+        Livewire::test(EditGadget::class, ['record' => $gadget->getKey()])->assertFormSet(['config_max' => '10']);
     }
 
     public function test_rejects_a_kind_not_offered_in_the_context(): void

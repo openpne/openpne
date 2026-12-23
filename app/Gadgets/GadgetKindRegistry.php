@@ -102,6 +102,19 @@ final class GadgetKindRegistry
         return self::all()[self::LEGACY_NAMES[$name] ?? $name] ?? null;
     }
 
+    /** @return array<string, string> config name => what the site draws while none is stored */
+    public static function configDefaults(string $name, string $context): array
+    {
+        $defaults = [];
+        foreach (self::find($name)?->configFields($context) ?? [] as $field) {
+            if ($field->default !== null) {
+                $defaults[$field->name] = (string) $field->default;
+            }
+        }
+
+        return $defaults;
+    }
+
     /**
      * Kinds offered for a context, in registration order (admin "add gadget" choices).
      *

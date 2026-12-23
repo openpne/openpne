@@ -95,12 +95,21 @@ class TermSettings extends Page
             ]);
     }
 
-    /** @return array<string, string> */
+    /** @return array<string, string> what the site reads, so that dropping a row that held the default is no change */
     private function storedValues(): array
     {
-        return DB::table('term_overrides')->get(['name', 'locale', 'value'])
-            ->mapWithKeys(fn (object $row): array => [$row->name.':'.$row->locale => (string) $row->value])
-            ->all();
+        $values = [];
+        foreach (SetLocale::SUPPORTED_LOCALES as $locale) {
+            foreach (TermService::defaults($locale) as $name => $default) {
+                $values[$name.':'.$locale] = $default;
+            }
+        }
+
+        foreach (DB::table('term_overrides')->get(['name', 'locale', 'value']) as $row) {
+            $values[$row->name.':'.$row->locale] = (string) $row->value;
+        }
+
+        return $values;
     }
 
     public function save(): void
