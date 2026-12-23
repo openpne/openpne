@@ -6,8 +6,8 @@ import { trackPageLanding } from '@/lib/page-landing';
 import { UNREAD_REFRESH_EVENT } from '@/lib/unread-refresh';
 import type { UnreadCounts } from '@/types';
 
-const inertia = vi.hoisted(() => ({ page: { props: {} as Record<string, unknown> }, replaceProp: vi.fn() }));
-vi.mock('@inertiajs/react', () => ({ usePage: () => inertia.page, router: { replaceProp: inertia.replaceProp } }));
+const inertia = vi.hoisted(() => ({ page: { props: {} as Record<string, unknown> }, replace: vi.fn() }));
+vi.mock('@inertiajs/react', () => ({ usePage: () => inertia.page, router: { replace: inertia.replace } }));
 
 const pushLib = vi.hoisted(() => ({
     setAppBadge: vi.fn(),
@@ -32,6 +32,10 @@ function arrive({
 } = {}) {
     inertia.page.props = { unread, push, auth: { user: memberId === null ? null : { id: memberId } } };
 }
+
+/** The props the i-th refresh leaves the page with. */
+const written = (i: number) =>
+    (inertia.replace.mock.calls[i]?.[0] as { props: (current: object) => Record<string, unknown> }).props(inertia.page.props);
 
 const advance = (ms: number) =>
     act(() => {
@@ -96,8 +100,9 @@ test('every minute on a visible tab the counts are re-read into the shared props
     expect(net.init(0)).toMatchObject({ credentials: 'same-origin', headers: { Accept: 'application/json' } });
 
     await net.settle(0, answer({ unread: counts(7), talkNavRooms: null }));
-    expect(inertia.replaceProp).toHaveBeenCalledWith('unread', counts(7));
-    expect(inertia.replaceProp).toHaveBeenCalledWith('talkNavRooms', null);
+    expect(inertia.replace).toHaveBeenCalledTimes(1);
+    expect(inertia.replace).toHaveBeenCalledWith(expect.objectContaining({ preserveScroll: true, preserveState: true }));
+    expect(written(0)).toMatchObject({ unread: counts(7), talkNavRooms: null });
     expect(pushLib.setAppBadge).toHaveBeenLastCalledWith(7);
 
     await advance(INTERVAL_MS);
@@ -138,7 +143,7 @@ test('a refused or dropped read changes nothing', async () => {
     ring();
     await net.drop(1);
 
-    expect(inertia.replaceProp).not.toHaveBeenCalled();
+    expect(inertia.replace).not.toHaveBeenCalled();
     expect(pushLib.setAppBadge).not.toHaveBeenCalled();
 });
 
@@ -153,15 +158,15 @@ test('counts answered while another page is landing are not written but read aga
 
     ring();
     await net.settle(0, answer({ unread: counts(5), talkNavRooms: null }));
-    expect(inertia.replaceProp).not.toHaveBeenCalled();
+    expect(inertia.replace).not.toHaveBeenCalled();
     expect(net.fetch).toHaveBeenCalledTimes(1);
 
     land();
     await act(() => vi.advanceTimersByTimeAsync(10));
     expect(net.fetch).toHaveBeenCalledTimes(2);
     await net.settle(1, answer({ unread: counts(0), talkNavRooms: null }));
-    expect(inertia.replaceProp).toHaveBeenCalledWith('unread', counts(0));
-    expect(inertia.replaceProp).not.toHaveBeenCalledWith('unread', counts(5));
+    expect(inertia.replace).toHaveBeenCalledTimes(1);
+    expect(written(0)).toMatchObject({ unread: counts(0) });
 });
 
 test('the worker asking for a refresh is read for even on a hidden tab and answered on its port; other messages are not', () => {

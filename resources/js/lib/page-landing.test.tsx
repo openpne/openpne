@@ -1,5 +1,5 @@
 import { http, router } from '@inertiajs/react';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import { isPageLanding, pageLanded, trackPageLanding } from './page-landing';
 
 // Against the real router, in the vitest lane for its DOM: what is pinned here is Inertia's own
@@ -111,16 +111,25 @@ test('a page whose module fails to load holds nothing back', async () => {
     expect(isPageLanding()).toBe(false);
 });
 
-test('with two pages on their way, the later landing first does not end the wait', async () => {
-    let arrive = () => {};
-    void trackPageLanding(new Promise<void>((resolve) => (arrive = resolve)));
+test('a page left behind before its module arrived does not hold the wait', async () => {
+    void trackPageLanding(new Promise<void>(() => {}));
     void trackPageLanding(Promise.resolve());
-    const landed = vi.fn();
-    void pageLanded().then(landed);
 
     await settle();
-    expect(landed).not.toHaveBeenCalled();
-    arrive();
+    expect(isPageLanding()).toBe(false);
+});
+
+test('a page that starts landing while a write is on its way is still shown', async () => {
+    // The write waits for its own page's module, and the next page's answer comes in that wait.
+    router.replaceProp('unread', 5);
+    const written = hold;
+    holdNext = true;
+    router.visit('/next');
     await settle();
-    expect(landed).toHaveBeenCalled();
+    written?.arrive();
+    await settle();
+    hold?.arrive();
+    await settle();
+
+    expect(shown).toBe('next');
 });
