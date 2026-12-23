@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Features\AdminOperations\SettingsSnapshot;
 use App\Features\Branding\Actions\SaveBrandingSettings;
 use App\Filament\Concerns\HiddenWhenModernOnly;
 use App\Filament\Concerns\PhoneSurfaceSubheading;
+use App\Filament\Support\PanelActor;
 use App\Files\FormUpload;
 use App\Files\ImageProcessingException;
 use App\Files\ImageProcessorUnavailableException;
@@ -107,6 +109,7 @@ class ThemeSettings extends Page
     public function save(): void
     {
         $data = $this->form->getState();
+        $before = SettingsSnapshot::ofSettings([SnsSettingKey::ClassicTheme, SnsSettingKey::ClassicLogoFile]);
         $key = SnsSettingKey::ClassicTheme;
 
         // The logo first: a refused picture halts the save before the theme changes under it.
@@ -134,6 +137,8 @@ class ThemeSettings extends Page
         );
 
         app(SnsSettingService::class)->clearCache();
+
+        $before->record(self::class, PanelActor::current());
 
         Notification::make()
             ->success()

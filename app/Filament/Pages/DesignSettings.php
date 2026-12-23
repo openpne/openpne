@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Features\AdminOperations\SettingsSnapshot;
 use App\Filament\Concerns\HiddenWhenModernOnly;
 use App\Filament\Concerns\PhoneSurfaceSubheading;
+use App\Filament\Support\PanelActor;
 use App\Filament\Support\ScreenLink;
 use App\Services\SnsSettingService;
 use App\Support\OperatorContent;
@@ -157,6 +159,7 @@ class DesignSettings extends Page
         // The page's own state, which holds only what it showed: the host may have switched the raw-HTML mode since.
         $shown = $this->data ?? [];
         $data = $this->form->getState();
+        $before = SettingsSnapshot::ofSettings($this->keys());
 
         DB::transaction(function () use ($data, $shown): void {
             $storedMarkdown = $this->storedMarkdown ?? [];
@@ -179,6 +182,8 @@ class DesignSettings extends Page
         });
 
         app(SnsSettingService::class)->clearCache();
+
+        $before->record(self::class, PanelActor::current());
 
         Notification::make()
             ->success()

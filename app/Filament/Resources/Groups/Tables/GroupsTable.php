@@ -2,12 +2,16 @@
 
 namespace App\Filament\Resources\Groups\Tables;
 
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
+use App\Features\AdminOperations\AdminOperationSubject;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Group\Actions\AddAllMembers;
 use App\Features\Group\Actions\DeleteGroup;
 use App\Features\Group\GroupRole;
 use App\Features\Group\JoinPolicy;
 use App\Filament\Support\CollatedSearch;
 use App\Filament\Support\IdSearch;
+use App\Filament\Support\PanelActor;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Support\Database\SearchCollation;
@@ -99,6 +103,13 @@ class GroupsTable
                         : __('Members who register from now on start out in this %community%. Members already registered are not added; use Add all members for them.'))
                     ->action(function (Group $record): void {
                         $record->update(['is_default' => ! $record->is_default]);
+                        app(RecordAdminOperation::class)(
+                            $record->is_default ? AdminOperationType::GroupMadeDefault : AdminOperationType::GroupUnmadeDefault,
+                            PanelActor::current(),
+                            subject: AdminOperationSubject::Group,
+                            subjectId: (int) $record->getKey(),
+                            details: ['name' => $record->name],
+                        );
                         Notification::make()->success()->title(__('Saved'))->send();
                     }),
 
@@ -109,6 +120,15 @@ class GroupsTable
                     ->modalDescription(__('Add every member who is not already in this %community%. This may take a while on large sites.'))
                     ->action(function (Group $record): void {
                         $added = app(AddAllMembers::class)($record);
+                        if ($added > 0) {
+                            app(RecordAdminOperation::class)(
+                                AdminOperationType::GroupMembersAdded,
+                                PanelActor::current(),
+                                subject: AdminOperationSubject::Group,
+                                subjectId: (int) $record->getKey(),
+                                details: ['name' => $record->name, 'count' => $added],
+                            );
+                        }
                         Notification::make()
                             ->success()
                             ->title(__('Members added'))

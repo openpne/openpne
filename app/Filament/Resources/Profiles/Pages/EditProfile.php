@@ -2,11 +2,11 @@
 
 namespace App\Filament\Resources\Profiles\Pages;
 
+use App\Filament\Resources\Pages\EditPage;
 use App\Filament\Resources\Profiles\ProfileResource;
 use Filament\Actions\DeleteAction;
-use Filament\Resources\Pages\EditRecord;
 
-class EditProfile extends EditRecord
+class EditProfile extends EditPage
 {
     protected static string $resource = ProfileResource::class;
 

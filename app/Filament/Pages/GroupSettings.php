@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Features\AdminOperations\SettingsSnapshot;
 use App\Features\GroupTalk\GroupTalkNotifyMode;
 use App\Filament\Resources\GroupCategories\GroupCategoryResource;
+use App\Filament\Support\PanelActor;
 use App\Filament\Support\ScreenLink;
 use App\Services\SnsSettingService;
 use App\Support\SettingGroup;
@@ -114,6 +116,7 @@ class GroupSettings extends Page
     public function save(): void
     {
         $data = $this->form->getState();
+        $before = SettingsSnapshot::ofSettings($this->keys());
 
         DB::transaction(function () use ($data): void {
             foreach ($this->keys() as $key) {
@@ -126,6 +129,8 @@ class GroupSettings extends Page
         });
 
         app(SnsSettingService::class)->clearCache();
+
+        $before->record(self::class, PanelActor::current());
 
         Notification::make()
             ->success()

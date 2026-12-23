@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Features\AdminOperations\SettingsSnapshot;
 use App\Services\SnsSettingService;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
@@ -33,7 +34,9 @@ class SurfaceModeCommand extends Command
         }
 
         // Unconditional, a same-value call included: a row written before the upgrade is what keeps its stamp off.
+        $before = SettingsSnapshot::ofSettings([SnsSettingKey::SurfaceMode]);
         $settings->put(SnsSettingKey::SurfaceMode, $mode);
+        $before->record(null, null);
 
         $this->info("Surface mode set to {$mode->value}.");
 

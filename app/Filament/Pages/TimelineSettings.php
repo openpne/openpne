@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Features\AdminOperations\SettingsSnapshot;
+use App\Filament\Support\PanelActor;
 use App\Services\SnsSettingService;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
@@ -97,6 +99,7 @@ class TimelineSettings extends Page
     public function save(): void
     {
         $data = $this->form->getState();
+        $before = SettingsSnapshot::ofSettings(SnsSettingKey::inGroup(SettingGroup::Timeline));
 
         DB::transaction(function () use ($data): void {
             foreach (SnsSettingKey::inGroup(SettingGroup::Timeline) as $key) {
@@ -105,6 +108,8 @@ class TimelineSettings extends Page
         });
 
         app(SnsSettingService::class)->clearCache();
+
+        $before->record(self::class, PanelActor::current());
 
         Notification::make()
             ->success()

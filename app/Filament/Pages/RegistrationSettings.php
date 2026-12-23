@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Features\AdminOperations\SettingsSnapshot;
+use App\Filament\Support\PanelActor;
 use App\Filament\Support\ScreenLink;
 use App\Services\SnsSettingService;
 use App\Support\SettingGroup;
@@ -102,6 +104,7 @@ class RegistrationSettings extends Page
     public function save(): void
     {
         $data = $this->form->getState();
+        $before = SettingsSnapshot::ofSettings(SnsSettingKey::inGroup(SettingGroup::Auth));
 
         // A registration share-locks the mode row while holding the capacity gap, which the first save's inserts can deadlock with.
         DB::transaction(function () use ($data): void {
@@ -111,6 +114,8 @@ class RegistrationSettings extends Page
         }, attempts: 3);
 
         app(SnsSettingService::class)->clearCache();
+
+        $before->record(self::class, PanelActor::current());
 
         Notification::make()
             ->success()

@@ -4,11 +4,11 @@ namespace App\Filament\Resources\Groups\Pages;
 
 use App\Features\Group\Actions\DeleteGroup;
 use App\Filament\Resources\Groups\GroupResource;
+use App\Filament\Resources\Pages\EditPage;
 use App\Models\Group;
 use Filament\Actions\DeleteAction;
-use Filament\Resources\Pages\EditRecord;
 
-class EditGroup extends EditRecord
+class EditGroup extends EditPage
 {
     protected static string $resource = GroupResource::class;
 

@@ -5,17 +5,17 @@ namespace App\Filament\Resources\BannerImages\Pages;
 use App\Features\Banner\Actions\DeleteBannerImage;
 use App\Features\Banner\Actions\UpdateBannerImage;
 use App\Filament\Resources\BannerImages\BannerImageResource;
+use App\Filament\Resources\Pages\EditPage;
 use App\Files\FormUpload;
 use App\Files\ImageProcessingException;
 use App\Files\ImageProcessorUnavailableException;
 use App\Models\BannerImage;
 use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
-use Filament\Resources\Pages\EditRecord;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Eloquent\Model;
 
-class EditBannerImage extends EditRecord
+class EditBannerImage extends EditPage
 {
     protected static string $resource = BannerImageResource::class;
 

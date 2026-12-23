@@ -3,10 +3,10 @@
 namespace App\Filament\Resources\GroupCategories\Pages;
 
 use App\Filament\Resources\GroupCategories\GroupCategoryResource;
+use App\Filament\Resources\Pages\EditPage;
 use Filament\Actions\DeleteAction;
-use Filament\Resources\Pages\EditRecord;
 
-class EditGroupCategory extends EditRecord
+class EditGroupCategory extends EditPage
 {
     protected static string $resource = GroupCategoryResource::class;
 

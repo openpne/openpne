@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Member\Actions\ForceDisableMemberMfa;
 use App\Models\Member;
 use App\Notifications\Member\MfaDisabledNotification;
@@ -33,6 +35,7 @@ class DisableMemberMfaCommand extends Command
         if ($forceDisable($member)) {
             // Log before the alert: the fallible enqueue must not suppress the audit record.
             SecurityLog::event('mfa.disabled', ['guard' => 'member', 'member_id' => $member->getKey(), 'via' => 'cli']);
+            app(RecordAdminOperation::class)(AdminOperationType::MemberMfaDisabled, null, (int) $member->getKey());
             $member->notify(new MfaDisabledNotification($member->locale ?? config('app.locale')));
         }
 

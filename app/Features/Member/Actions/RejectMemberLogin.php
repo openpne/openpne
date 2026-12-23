@@ -3,6 +3,8 @@
 namespace App\Features\Member\Actions;
 
 use App\Auth\SessionRevocation;
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Features\AiAccount\AiAccountTokens;
 use App\Features\AiAccount\MemberTokens;
 use App\Models\Member;
@@ -63,5 +65,6 @@ class RejectMemberLogin
             'member_id' => $member->getKey(),
             'admin_member_id' => $actor->getKey(),
         ]);
+        app(RecordAdminOperation::class)(AdminOperationType::MemberBanned, $actor, (int) $member->getKey());
     }
 }

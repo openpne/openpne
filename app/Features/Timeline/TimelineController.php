@@ -3,6 +3,9 @@
 namespace App\Features\Timeline;
 
 use App\Compat\RouteParityRegistry;
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
+use App\Features\AdminOperations\AdminOperationSubject;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
@@ -415,6 +418,17 @@ class TimelineController extends Controller
         $parentId = $timelinePost->in_reply_to_id;
         $authorId = $timelinePost->member_id;
         $action($timelinePost);
+
+        if (! $this->viewer()->is($timelinePost->member)) {
+            app(RecordAdminOperation::class)(
+                AdminOperationType::ContentDeleted,
+                $this->viewer(),
+                (int) $authorId,
+                AdminOperationSubject::of($timelinePost),
+                (int) $timelinePost->getKey(),
+                $timelinePost->created_at === null ? [] : ['posted_at' => $timelinePost->created_at->getTimestamp()],
+            );
+        }
 
         // The Classic dialog takes the row off the page itself; it has nowhere to be sent.
         if ($request->wantsJson()) {

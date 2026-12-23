@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Models\AdminOperation;
 use App\Models\AdminRoleInvite;
 use App\Models\EmailChangeRequest;
 use App\Models\KnownBrowser;
@@ -20,7 +21,7 @@ use App\Models\RegistrationToken;
 class Housekeeping
 {
     /** The scheduler's daily `model:prune` sweeps the same list. */
-    public const PRUNED = [RegistrationToken::class, EmailChangeRequest::class, AdminRoleInvite::class, ReauthGrant::class, ReauthEnding::class, OAuthConsentRequest::class, KnownBrowser::class];
+    public const PRUNED = [RegistrationToken::class, EmailChangeRequest::class, AdminRoleInvite::class, ReauthGrant::class, ReauthEnding::class, OAuthConsentRequest::class, KnownBrowser::class, AdminOperation::class];
 
     /** @return int rows pruned */
     public function run(): int

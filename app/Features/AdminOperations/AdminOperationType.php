@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Features\AdminOperations;
+
+/** The stored values are kept for a year, so a case is renamed only with its rows. */
+enum AdminOperationType: string
+{
+    case MemberBanned = 'member.banned';
+    case MemberUnbanned = 'member.unbanned';
+    case MemberWithdrawn = 'member.withdrawn';
+    case MemberMfaDisabled = 'member.mfa_disabled';
+    case MemberEmailChanged = 'member.email_changed';
+    case AdministratorGranted = 'administrator.granted';
+    case AdministratorRevoked = 'administrator.revoked';
+    case TokenIssued = 'token.issued';
+    case TokenRevoked = 'token.revoked';
+    case MembersExported = 'members.exported';
+    case InvitationsSent = 'invitations.sent';
+    case InvitationLinkPrinted = 'invitations.link_printed';
+    case InvitationsRevoked = 'invitations.revoked';
+
+    case ContentDeleted = 'content.deleted';
+    case FilesDeleted = 'files.deleted';
+    case FileUploaded = 'file.uploaded';
+    case ParticipantRemoved = 'participant.removed';
+    case GroupUpdated = 'group.updated';
+    case GroupMadeDefault = 'group.made_default';
+    case GroupUnmadeDefault = 'group.unmade_default';
+    case GroupMembersAdded = 'group.members_added';
+
+    case SettingsChanged = 'settings.changed';
+    case ItemCreated = 'item.created';
+    case ItemUpdated = 'item.updated';
+    case ItemDeleted = 'item.deleted';
+    case ItemsReordered = 'items.reordered';
+
+    public function category(): AdminOperationCategory
+    {
+        return match ($this) {
+            self::MemberBanned, self::MemberUnbanned, self::MemberWithdrawn, self::MemberMfaDisabled,
+            self::MemberEmailChanged, self::AdministratorGranted, self::AdministratorRevoked,
+            self::TokenIssued, self::TokenRevoked, self::MembersExported, self::InvitationsSent,
+            self::InvitationLinkPrinted, self::InvitationsRevoked => AdminOperationCategory::Members,
+            self::ContentDeleted, self::FilesDeleted, self::FileUploaded, self::ParticipantRemoved,
+            self::GroupUpdated, self::GroupMadeDefault, self::GroupUnmadeDefault,
+            self::GroupMembersAdded => AdminOperationCategory::Content,
+            self::SettingsChanged, self::ItemCreated, self::ItemUpdated, self::ItemDeleted,
+            self::ItemsReordered => AdminOperationCategory::Settings,
+        };
+    }
+
+    /** Whether the code that carries the operation out writes a line of its own to the security log. */
+    public function hasOwnSecurityEvent(): bool
+    {
+        return match ($this) {
+            self::MemberBanned, self::MemberUnbanned, self::MemberWithdrawn, self::MemberMfaDisabled,
+            self::MemberEmailChanged, self::AdministratorGranted, self::AdministratorRevoked,
+            self::TokenIssued, self::TokenRevoked, self::MembersExported, self::InvitationLinkPrinted,
+            self::InvitationsRevoked => true,
+            default => false,
+        };
+    }
+}

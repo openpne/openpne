@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Features\AdminOperations\SettingsSnapshot;
+use App\Filament\Support\PanelActor;
 use App\Services\SnsSettingService;
 use App\Support\SettingGroup;
 use App\Support\SnsSettingKey;
@@ -159,6 +161,7 @@ class SnsBaseSettings extends Page
         }
 
         $settings = app(SnsSettingService::class);
+        $before = SettingsSnapshot::ofSettings([SnsSettingKey::SurfaceMode]);
         $now = SnsSettingKey::SurfaceMode->decode($settings->stored(SnsSettingKey::SurfaceMode));
         $written = $now->value === $this->surfaceModeShown
             && $settings->putIfUnchanged(SnsSettingKey::SurfaceMode, $this->surfaceModeStored, $mode);
@@ -173,6 +176,8 @@ class SnsBaseSettings extends Page
                 ->send();
             $action->halt();
         }
+
+        $before->record(self::class, PanelActor::current());
 
         Notification::make()->success()->title(__('Surface mode switched'))->send();
 
@@ -236,6 +241,7 @@ class SnsBaseSettings extends Page
     public function save(): void
     {
         $data = $this->form->getState();
+        $before = SettingsSnapshot::ofSettings(SnsSettingKey::inGroup(SettingGroup::Base));
 
         DB::transaction(function () use ($data): void {
             foreach (SnsSettingKey::inGroup(SettingGroup::Base) as $key) {
@@ -244,6 +250,8 @@ class SnsBaseSettings extends Page
         });
 
         app(SnsSettingService::class)->clearCache();
+
+        $before->record(self::class, PanelActor::current());
 
         Notification::make()
             ->success()

@@ -2,8 +2,12 @@
 
 namespace App\Filament\Resources\Files\Pages;
 
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
+use App\Features\AdminOperations\AdminOperationSubject;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Filament\Resources\Files\FileResource;
 use App\Filament\Resources\Pages\ListPage;
+use App\Filament\Support\PanelActor;
 use App\Files\FileUploader;
 use App\Files\FormUpload;
 use App\Files\ImageProcessingException;
@@ -57,6 +61,8 @@ class ListFiles extends ListPage
 
                         throw new Halt;
                     }
+
+                    app(RecordAdminOperation::class)(AdminOperationType::FileUploaded, PanelActor::current(), subject: AdminOperationSubject::File, subjectId: (int) $file->getKey());
 
                     Notification::make()
                         ->success()

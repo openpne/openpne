@@ -4,12 +4,12 @@ namespace App\Filament\Resources\Gadgets\Pages;
 
 use App\Filament\Resources\Gadgets\GadgetResource;
 use App\Filament\Resources\Gadgets\Schemas\GadgetForm;
+use App\Filament\Resources\Pages\EditPage;
 use App\Services\GadgetService;
 use App\Support\OperatorContentConversion;
 use Filament\Actions\DeleteAction;
-use Filament\Resources\Pages\EditRecord;
 
-class EditGadget extends EditRecord
+class EditGadget extends EditPage
 {
     use PersistsGadgetConfig;
 

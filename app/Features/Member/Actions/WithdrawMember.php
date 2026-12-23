@@ -6,6 +6,8 @@ use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Auth\SessionCredential;
 use App\Auth\SessionRevocation;
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Features\AiAccount\AiAccountTokens;
 use App\Features\AiAccount\MemberTokens;
 use App\Features\Diary\Actions\DeleteDiary;
@@ -148,6 +150,9 @@ class WithdrawMember
             'actor' => $actor === null ? 'self' : 'admin',
             'admin_member_id' => $actor?->getKey(),
         ]);
+        if ($actor !== null) {
+            app(RecordAdminOperation::class)(AdminOperationType::MemberWithdrawn, $actor, $memberId);
+        }
 
         MemberWithdrawn::dispatch($memberId, $name, $email, $locale, $wasAiAccount);
     }

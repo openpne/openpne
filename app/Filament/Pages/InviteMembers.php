@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Features\AdminOperations\Actions\RecordAdminOperation;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Auth\Actions\IssueRegistrationToken;
 use App\Features\Auth\Actions\IssueResult;
 use App\Features\Auth\Actions\RevokeRegistrationLink;
 use App\Features\Auth\MemberCapacity;
 use App\Features\Auth\RegistrationMode;
 use App\Features\Auth\RegistrationTokenSource;
+use App\Filament\Support\PanelActor;
 use App\Filament\Support\ScreenLink;
 use App\Models\Member;
 use App\Models\RegistrationToken;
@@ -186,7 +189,8 @@ class InviteMembers extends Page implements HasTable
 
     private function revokeOne(int $id): void
     {
-        if (app(RevokeRegistrationLink::class)($id, self::actor())) {
+        if (app(RevokeRegistrationLink::class)($id, PanelActor::current())) {
+            app(RecordAdminOperation::class)(AdminOperationType::InvitationsRevoked, PanelActor::current(), details: ['count' => 1]);
             $this->seatFreed();
             Notification::make()->success()->title(__('The link was revoked'))->send();
 
@@ -203,13 +207,14 @@ class InviteMembers extends Page implements HasTable
     private function revokeMany(array $ids): void
     {
         $revoke = app(RevokeRegistrationLink::class);
-        $actor = self::actor();
+        $actor = PanelActor::current();
         $revoked = 0;
         foreach ($ids as $id) {
             $revoked += $revoke($id, $actor) ? 1 : 0;
         }
         $missed = count($ids) - $revoked;
         if ($revoked > 0) {
+            app(RecordAdminOperation::class)(AdminOperationType::InvitationsRevoked, $actor, details: ['count' => $revoked]);
             $this->seatFreed();
         }
 
@@ -225,14 +230,6 @@ class InviteMembers extends Page implements HasTable
     private function seatFreed(): void
     {
         unset($this->cachedSchemas['content']);
-    }
-
-    private static function actor(): Member
-    {
-        $actor = Filament::auth()->user();
-        assert($actor instanceof Member);
-
-        return $actor;
     }
 
     public function getFormContentComponent(): Component
@@ -267,6 +264,10 @@ class InviteMembers extends Page implements HasTable
                 IssueResult::AlreadyMember => $skipped++,
                 IssueResult::CapacityFull => $unseated++,
             };
+        }
+
+        if ($sent > 0) {
+            app(RecordAdminOperation::class)(AdminOperationType::InvitationsSent, PanelActor::current(), details: ['count' => $sent]);
         }
 
         $body = __(':sent sent, :skipped already registered, :invalid invalid.', [

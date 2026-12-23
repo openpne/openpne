@@ -12,6 +12,10 @@ from direct `SecurityLog::event()` calls. A call that records a change logs imme
 durable mutation and **before** any notification/event dispatch: enqueueing is fallible and must
 not be able to suppress the audit record of a change that already happened.
 
+An administrator's operation is also a row the panel lists ([administrators.md](administrators.md#operation-history)).
+One without an event name of its own is logged as `admin.operation`, naming the operation, whom or what
+it was done to and which settings items changed.
+
 The trail is `storage/logs/security-YYYY-MM-DD.log`, kept off the app stack
 ([`config/logging.php`](../../config/logging.php)), so ship those files on their own. The `daily`
 driver rotates in-process (each write checks the date), so rotation does not depend on cron.
