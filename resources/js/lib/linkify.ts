@@ -12,7 +12,7 @@ const URL = /((?<![A-Za-z0-9_])[Hh][Tt][Tt][Pp][Ss]?:\/\/[!#-;=?-~]+[#-(*+\-/-9=
 const OPEN_AUTHORITY = /^[^:]+:\/\/(?![^/?#@]*:[0-9]+\.$)[^/?#]*[._@-]$/;
 
 /** BodyText::HOST_GOES_ON, same source. */
-const HOST_GOES_ON = /^\.?(?![!-~])(?:[\p{L}\p{N}\p{M}]|\p{S}[\p{L}\p{N}\p{S}\p{M}_-]*\.[\p{L}\p{N}])/u;
+const HOST_GOES_ON = /^\.?(?![!-~])(?:[\p{L}\p{N}\p{M}]|\p{S}[\p{L}\p{N}\p{S}\p{M}_-]*\.(?:[\p{L}\p{N}]|(?![!-~])\p{S}))/u;
 
 /** BodyText::VISIBLE_URL_LIMIT. */
 const VISIBLE_URL_LIMIT = 57;

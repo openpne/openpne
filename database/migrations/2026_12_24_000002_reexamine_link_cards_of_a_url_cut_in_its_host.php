@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
@@ -22,7 +23,10 @@ return new class extends Migration
                 DB::table($table)
                     ->where('id', '>', $after)
                     ->where('id', '<=', $upTo)
-                    ->whereIn('link_card_id', DB::table('link_cards')->select('id')->whereNotLike('url', '%://%/%')->whereNotLike('url', '%?%'))
+                    ->whereExists(fn (Builder $card) => $card->from('link_cards')
+                        ->whereColumn('link_cards.id', "{$table}.link_card_id")
+                        ->whereNotLike('url', '%://%/%')
+                        ->whereNotLike('url', '%?%'))
                     ->whereNotNull('link_card_synced_at')
                     ->update(['link_card_synced_at' => null]);
                 $after = $upTo;

@@ -22,7 +22,7 @@ final class BodyText
     private const OPEN_AUTHORITY = '%^[^:]+:\/\/(?![^/?#@]*:[0-9]+\.$)[^/?#]*[._@-]$%';
 
     /** Text after a URL that goes on with a non-ASCII host label. A sign counts only in a label with another after it, as no host ends in one. */
-    private const HOST_GOES_ON = '%^\.?(?![!-~])(?:[\p{L}\p{N}\p{M}]|\p{S}[\p{L}\p{N}\p{S}\p{M}_-]*\.[\p{L}\p{N}])%u';
+    private const HOST_GOES_ON = '%^\.?(?![!-~])(?:[\p{L}\p{N}\p{M}]|\p{S}[\p{L}\p{N}\p{S}\p{M}_-]*\.(?:[\p{L}\p{N}]|(?![!-~])\p{S}))%u';
 
     /** OpenPNE 3 truncates the visible link text (op_auto_link_text truncate_len). */
     private const VISIBLE_URL_LIMIT = 57;

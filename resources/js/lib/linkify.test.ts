@@ -89,6 +89,7 @@ const urlCutCases: [string, string, string[]][] = [
     ['japanese after an underscore in the host', 'https://a_例え.jp', []],
     ['japanese top-level domain', 'https://example.みんな/', []],
     ['emoji host label', 'https://www.☕.jp/', []],
+    ['two emoji host labels', 'https://www.☕.☕.jp/', []],
     ['a url after a japanese host', 'https://www.例え.jp/ https://example.com/a', ['https://example.com/a']],
     ['dot then a full-width space', 'https://example.com.　次', ['https://example.com']],
     ['dot then a corner bracket', '「https://example.com.」', ['https://example.com']],
