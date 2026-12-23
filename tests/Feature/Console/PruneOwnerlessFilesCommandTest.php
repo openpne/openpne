@@ -24,6 +24,7 @@ use App\Models\UpgradeState;
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\Runner\ResumeVerdict;
 use App\Upgrade\Runner\UpgradeRunner;
+use App\Upgrade\Runner\UpgradeStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Events\QueryExecuted;
@@ -188,6 +189,7 @@ class PruneOwnerlessFilesCommandTest extends TestCase
         $this->assertModelMissing($member);
 
         $this->assertSame(ResumeVerdict::BLOCKED, $runner->resumeVerdict()->verdict);
+        $this->assertSame(UpgradeStatus::BLOCKED, UpgradeStatus::read($runner)->status);
         $this->assertModelExists($file);
         $this->artisan('openpne:prune-ownerless-files')->expectsOutputToContain('Nothing was deleted.')->assertFailed();
         $this->assertModelExists($file);

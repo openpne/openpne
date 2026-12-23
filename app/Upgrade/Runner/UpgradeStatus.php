@@ -47,7 +47,8 @@ final class UpgradeStatus implements JsonSerializable
             return new self(self::NOT_STARTED, [], $phases, $manifest->hash());
         }
 
-        $marker = $rows->get(UpgradeRunner::RUN_KEY);
+        // A reset that stopped leaves the completion of the run it was clearing; the verdict below refuses it.
+        $marker = $rows->has(UpgradeRunner::RESET_KEY) ? null : $rows->get(UpgradeRunner::RUN_KEY);
         if ($marker !== null) {
             $meta = (array) $marker->metadata;
             $missing = self::incompletePhases($phases);
