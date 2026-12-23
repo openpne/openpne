@@ -441,7 +441,7 @@ class CheckCommandTest extends TestCase
         ]);
     }
 
-    public function test_jobs_left_in_the_database_queue_say_nothing_works_it(): void
+    public function test_jobs_left_waiting_in_the_database_queue_fail(): void
     {
         $this->installEnv();
         Artisan::call('openpne:install');
