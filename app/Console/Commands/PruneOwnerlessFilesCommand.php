@@ -20,8 +20,8 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
 class PruneOwnerlessFilesCommand extends Command
 {
     /**
-     * Every foreign key onto `files` but the bytes' own; a file one of these rows still names is kept,
-     * whatever its owner columns say.
+     * Every foreign key onto `files` but file_bin's and member_uploads', which only describe the file and go
+     * with it; a file one of these rows still names is kept, whatever its owner columns say.
      */
     public const REFERENCES = [
         'banner_images' => 'file_id',
@@ -38,7 +38,6 @@ class PruneOwnerlessFilesCommand extends Command
         'link_cards' => 'image_file_id',
         'member_covers' => 'file_id',
         'member_images' => 'file_id',
-        'member_uploads' => 'file_id',
         'timeline_post_images' => 'file_id',
     ];
 

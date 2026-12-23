@@ -87,10 +87,11 @@ The sweep keeps, whatever the owner columns say:
 - a file marked `public` (an operator asset: branding, custom-HTML images) and one named `admin_*`,
   which the upgrade marks public;
 - a file some row still points at (`PruneOwnerlessFilesCommand::REFERENCES`; a test holds the list to
-  the schema's foreign keys);
+  the schema's foreign keys, less the two tables that only describe a file: `file_bin` and
+  `member_uploads`);
 - a file whose owner type is not in the morph map, a link card's picture included:
   `openpne:prune-link-cards` sweeps those.
 
-It refuses to run while an upgrade is unfinished, because the upgrade writes `files` before the
+It refuses to run while an upgrade or a `--force-restart` is unfinished, because the upgrade writes `files` before the
 tables of their owners. It is not scheduled: it is a decision an operator takes, typically once after
 a cutover.
