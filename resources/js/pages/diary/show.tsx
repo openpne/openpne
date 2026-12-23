@@ -23,6 +23,7 @@ import { List, Panel } from '@/components/ui/surface';
 import { Textarea } from '@/components/ui/textarea';
 import { commentsPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
 import type { PageProps } from '@/types';
@@ -55,6 +56,7 @@ export default function DiaryShow() {
     const threadLink = (page: number, ascending: boolean) => diaryThreadLink(diary.id, thread.size, page, ascending);
 
     const form = useForm({ body: '', images: [] as File[] });
+    useUnsavedGuard(form.isDirty);
     const submitComment = (e: FormEvent) => {
         e.preventDefault();
         form.post(`/diary/${diary.id}/comment/create`, {

@@ -18,6 +18,8 @@ export function FileChips({ files, className }: { files: AttachmentFile[]; class
                 <li key={file.id}>
                     <a
                         href={file.url}
+                        // Tells the browser no page is being left, so a comment half written beside it is not asked about.
+                        download
                         className="inline-flex max-w-full items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-1.5 text-sm text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                         <Paperclip aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />

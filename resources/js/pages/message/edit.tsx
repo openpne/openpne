@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Panel } from '@/components/ui/surface';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PageProps } from '@/types';
 import type { MessageDraftForm } from './types';
 
@@ -30,6 +31,7 @@ export default function MessageEdit() {
         images: [] as File[],
         action: 'send',
     });
+    useUnsavedGuard(form.isDirty);
     const [active, setActive] = useState<'send' | 'draft' | null>(null);
 
     const submit = (action: 'send' | 'draft') => {

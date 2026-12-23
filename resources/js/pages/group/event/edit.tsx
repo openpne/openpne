@@ -12,6 +12,7 @@ import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PageProps } from '@/types';
 import type { CommunitySummary } from '@/pages/community/types';
 
@@ -56,6 +57,8 @@ export default function GroupEventEdit() {
         remove_images: [] as number[],
         ...(format === undefined ? {} : { format }),
     });
+    // Picking the input method for a new event is a setting, not writing.
+    useUnsavedGuard(isEdit ? form.isDirty : Object.entries(form.data).some(([field, value]) => field !== 'format' && value.length > 0));
 
     const submit = (e: FormEvent) => {
         e.preventDefault();

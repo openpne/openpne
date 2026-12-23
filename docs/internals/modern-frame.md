@@ -53,6 +53,23 @@ composer takes to descend, and the bar stays mounted through that so it slides r
 [`NavDrawer`](../../resources/js/components/nav-drawer.tsx) is the header's mirror, and its foot
 carries the profile and sign-out rows, since the phone bars carry no account menu.
 
+## Unsaved writing
+
+A page holding writing that is not saved asks before it is left. The form calls
+[`useUnsavedGuard`](../../resources/js/lib/use-unsaved-guard.ts) with whether it holds any, and
+[`unsaved-guard.ts`](../../resources/js/lib/unsaved-guard.ts) catches the ways out: a link or a
+sign-out, back and forward, and the document's own unload, where the browser asks in its own words.
+A form where a member writes text of their own calls it: the compose sheets, the comment and reply
+boxes, the composers of talk and direct messages, the profile, an AI account's profile, a group's
+settings, an invitation and the friend request page. A settings form of choices alone does not.
+
+- A new form counts what was written, not a picker moved. Choosing the input method is a saved
+  preference, so on a blank page it is nothing to lose.
+- A control that plays something before it navigates, as the sheet's close does, awaits
+  `confirmLeave()` first.
+- Classic asks nothing: its pages are whole documents, so the browser's Back returns to one with
+  its text still there.
+
 ## Desk width
 
 At `lg` and up no header stands. The site-color line runs full width over the sidebar

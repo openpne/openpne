@@ -18,6 +18,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
+use Filament\Pages\Concerns\HasUnsavedDataChangesAlert;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
@@ -38,6 +39,7 @@ use Illuminate\Support\Facades\DB;
  */
 class LandingPageSettings extends Page
 {
+    use HasUnsavedDataChangesAlert;
     use HiddenWhenClassicOnly;
 
     protected static ?int $navigationSort = 11;
@@ -126,6 +128,7 @@ class LandingPageSettings extends Page
         Notification::make()->success()->title(__('Saved'))->send();
 
         $this->form->fill($this->currentValues());
+        $this->rememberData();
     }
 
     /**

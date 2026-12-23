@@ -14,6 +14,7 @@ use App\Support\SnsSettingKey;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
+use Filament\Pages\Concerns\HasUnsavedDataChangesAlert;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
@@ -34,6 +35,7 @@ use Illuminate\Support\Facades\DB;
  */
 class GadgetLayoutSettings extends Page
 {
+    use HasUnsavedDataChangesAlert;
     use HiddenWhenModernOnly;
     use PhoneSurfaceSubheading;
 
@@ -113,6 +115,7 @@ class GadgetLayoutSettings extends Page
             ->send();
 
         $this->form->fill($this->currentValues());
+        $this->rememberData();
     }
 
     /** @return array<string, string> */

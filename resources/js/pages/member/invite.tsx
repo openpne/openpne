@@ -8,16 +8,18 @@ import { Panel } from '@/components/ui/surface';
 import { Textarea } from '@/components/ui/textarea';
 import { RegistrationPaused } from '@/components/registration-paused';
 import { useT } from '@/lib/i18n';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 
 type Props = { paused: boolean };
 
 export default function MemberInvite({ paused }: Props) {
     const t = useT();
     // Flashed after a send: "invitation sent" or "already has an account".
-    const { data, setData, post, processing, errors } = useForm<Record<string, string>>({
+    const { data, setData, post, processing, errors, isDirty } = useForm<Record<string, string>>({
         email: '',
         message: '',
     });
+    useUnsavedGuard(isDirty);
 
     function submit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();

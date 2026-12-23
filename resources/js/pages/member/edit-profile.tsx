@@ -6,6 +6,7 @@ import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PageProps } from '@/types';
 import { ProfileFieldInput } from './profile-field-input';
 import type { ProfileForm } from './types';
@@ -64,7 +65,7 @@ export default function MemberEditProfile() {
     const t = useT();
     const { form } = usePage<EditProps>().props;
 
-    const { data, setData, post, errors, processing } = useForm({
+    const { data, setData, post, errors, processing, isDirty } = useForm({
         name: form.name,
         profile: Object.fromEntries(form.fields.map((f) => [f.id, f.value])) as Record<number, string | string[]>,
         visibility: Object.fromEntries(
@@ -74,6 +75,7 @@ export default function MemberEditProfile() {
         // shown is the value affirmed.
         age_visibility: form.age?.value,
     });
+    useUnsavedGuard(isDirty);
 
     const setProfile = (id: number, value: string | string[]) =>
         setData('profile', { ...data.profile, [id]: value });

@@ -12,6 +12,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
+use Filament\Pages\Concerns\HasUnsavedDataChangesAlert;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
@@ -34,6 +35,8 @@ use Illuminate\Support\Facades\DB;
  */
 class AiSettings extends Page
 {
+    use HasUnsavedDataChangesAlert;
+
     protected static ?int $navigationSort = 19;
 
     /**
@@ -111,6 +114,7 @@ class AiSettings extends Page
             ->send();
 
         $this->form->fill($this->currentValues());
+        $this->rememberData();
     }
 
     /**

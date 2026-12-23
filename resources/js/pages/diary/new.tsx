@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { VisibilityOption } from './types';
 
 export default function DiaryNew({
@@ -30,6 +31,7 @@ export default function DiaryNew({
         images: [] as File[],
         ...(format === undefined ? {} : { format }),
     });
+    useUnsavedGuard(data.title !== '' || data.body !== '' || data.images.length > 0);
 
     return (
         <>

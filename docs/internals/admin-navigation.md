@@ -76,6 +76,10 @@ pins the order, so a new settings screen fails it until it is given a place.
 - **No global search in the top bar.** Filament's global search finds the record titles of a few
   resources, never the settings screens, while a box above every page reads as searching the whole
   panel. Each list keeps its own table search.
+- **A page asks before unsaved changes are lost**, through Filament's `unsavedChangesAlerts()`. A
+  page with a form of its own uses `HasUnsavedDataChangesAlert` and calls `rememberData()` once it
+  has saved; left out, the saved page would go on asking.
 
 [`AdminPageChromeTest`](../../tests/Feature/Filament/AdminPageChromeTest.php) enforces the first two,
-[`AdminGlobalSearchTest`](../../tests/Feature/Filament/AdminGlobalSearchTest.php) the third.
+[`AdminGlobalSearchTest`](../../tests/Feature/Filament/AdminGlobalSearchTest.php) the third,
+[`AdminUnsavedChangesTest`](../../tests/Feature/Filament/AdminUnsavedChangesTest.php) the last.

@@ -18,6 +18,7 @@ use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
+use Filament\Pages\Concerns\HasUnsavedDataChangesAlert;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
@@ -40,6 +41,7 @@ use Livewire\Attributes\Locked;
  */
 class DesignSettings extends Page
 {
+    use HasUnsavedDataChangesAlert;
     use HiddenWhenModernOnly;
     use PhoneSurfaceSubheading;
 
@@ -184,6 +186,7 @@ class DesignSettings extends Page
             ->send();
 
         $this->fillForm();
+        $this->rememberData();
     }
 
     /**
