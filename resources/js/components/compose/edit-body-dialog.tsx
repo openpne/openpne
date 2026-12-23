@@ -73,6 +73,13 @@ export function EditBodyDialog({
             <DialogContent
                 closeLabel={t('Close')}
                 aria-describedby={undefined}
+                onOpenAutoFocus={(event) => {
+                    event.preventDefault();
+                    // Focus alone would leave the caret ahead of the words.
+                    const field = event.currentTarget instanceof HTMLElement ? event.currentTarget.querySelector('textarea') : null;
+                    field?.focus();
+                    field?.setSelectionRange(field.value.length, field.value.length);
+                }}
                 // A stray press beside the dialog must not cost what was written; Cancel and the close button say it on purpose.
                 onInteractOutside={(event) => dirty && event.preventDefault()}
                 onEscapeKeyDown={(event) => {

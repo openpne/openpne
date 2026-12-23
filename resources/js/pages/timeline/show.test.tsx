@@ -125,7 +125,7 @@ test('the author deletes the post from the kebab in its header, with nothing to 
 
 test('an edited reply changes where it stands and keeps its chips', async () => {
     const chips = [{ emoji: '\u{1F44D}', count: 1, mine: false }];
-    const reply = { ...post, id: 8, body: 'helo', canEdit: true, reactions: chips };
+    const reply = { ...post, id: 8, body: 'helo', canEdit: true, canDelete: true, reactions: chips };
     const answered = { ...reply, body: 'hello', editedAt: '2026-09-05T13:00:00+09:00', reactions: [] };
     const fetch = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ post: answered }) } as Response));
     vi.stubGlobal('fetch', fetch);
