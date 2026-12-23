@@ -40,6 +40,9 @@ final class KnownBrowsers
     /** The member who has just reset their password here, and the generation the reset left. */
     private const SESSION_RESET = 'known_browser.reset';
 
+    /** How long a mail about a reset may take to fail and still be made up for. */
+    private const RESET_MAIL_SECONDS = 7 * 86400;
+
     public static function cookieName(): string
     {
         return CookiePrefix::apply(self::COOKIE);
@@ -77,19 +80,24 @@ final class KnownBrowsers
     /** When that mail failed after all: the sign-in after the reset is owed, whether or not it has been made. */
     public static function resetUntold(int $member, int $generation): void
     {
-        Cache::put(self::untoldKey($member, $generation), true, 86400);
-        DB::transaction(function () use ($member, $generation): void {
-            $locked = Member::whereKey($member)->lockForUpdate()->first();
-            // Every browser on record is one from after the reset, which forgot the rest.
-            if ($locked !== null && (int) $locked->session_generation === $generation) {
-                self::forgetAllBut($locked, null);
-            }
-        });
+        // Before the browser is read, as vouched() does the two the other way round: one of them sees the other.
+        Cache::put(self::resetKey('untold', $member, $generation), true, self::RESET_MAIL_SECONDS);
+        $browser = Cache::get(self::resetKey('browser', $member, $generation));
+        if (is_string($browser)) {
+            self::delete(KnownBrowser::where('member_id', $member)->where('token_hash', $browser)->pluck('id')->all());
+        }
     }
 
-    private static function untoldKey(int $member, int $generation): string
+    /** Whether the mail about the reset stands for the sign-in just recorded; not where that cannot be told. */
+    private static function vouched(int $member, int $generation, string $browser): bool
     {
-        return "password-reset-untold|{$member}|{$generation}";
+        return rescue(fn (): bool => Cache::put(self::resetKey('browser', $member, $generation), $browser, self::RESET_MAIL_SECONDS)
+            && ! Cache::has(self::resetKey('untold', $member, $generation)), false);
+    }
+
+    private static function resetKey(string $what, int $member, int $generation): string
+    {
+        return "password-reset-{$what}|{$member}|{$generation}";
     }
 
     /**
@@ -111,8 +119,7 @@ final class KnownBrowsers
         self::queue($token);
 
         // Unsaved when a revocation has ended this sign-in, and the reset vouches for nothing past one.
-        // Asked after the row is written: a failure from here on deletes it.
-        return $afterReset && $new?->exists && ! rescue(fn (): bool => Cache::has(self::untoldKey(...$login)), true) ? null : $new;
+        return $afterReset && $new?->exists && self::vouched(...[...$login, self::hash($token)]) ? null : $new;
     }
 
     /**

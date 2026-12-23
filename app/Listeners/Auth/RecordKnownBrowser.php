@@ -55,14 +55,14 @@ class RecordKnownBrowser
             return;
         }
 
+        $notice = (new NewBrowserLoginNotification(
+            now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()), $member->locale ?? SiteLocale::default(), $browser?->id, $limiter,
+        ))->sentTo($member->email);
         try {
-            $member->notify((new NewBrowserLoginNotification(
-                now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()), $member->locale ?? SiteLocale::default(), $browser?->id, $limiter,
-            ))->sentTo($member->email));
+            $member->notify($notice);
         } catch (Throwable $e) {
             report($e);
-            // Untold, so the next sign-in from it is a first one again.
-            rescue(fn () => $browser?->delete());
+            rescue(fn () => $notice->failed());
         }
     }
 

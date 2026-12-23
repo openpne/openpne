@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -657,8 +658,10 @@ class KnownBrowserTest extends TestCase
         $real = $this->app->make(Dispatcher::class);
         $this->app->instance(Dispatcher::class, $this->brokenDispatcher());
 
-        $jar = [];
-        $this->signIn($jar);
+        for ($i = 0; $i < 10; $i++) {
+            $jar = [];
+            $this->signIn($jar);
+        }
         Exceptions::assertReported(RuntimeException::class);
 
         $this->app->instance(Dispatcher::class, $real);
@@ -743,7 +746,7 @@ class KnownBrowserTest extends TestCase
     /** What an update finds in the queue. */
     public function test_a_notice_queued_before_its_later_fields_existed_is_still_sent(): void
     {
-        foreach ([[new NewBrowserLoginNotification(0, null, 'en'), ['browser', 'limiter']], [new SecondStepFailedNotification(0, null, 'en'), ['member']], [new PasswordChangedNotification('en'), ['at', 'device', 'reset']]] as [$mail, $added]) {
+        foreach ([[new NewBrowserLoginNotification(0, null, 'en'), ['browser', 'limiter', 'mark']], [new SecondStepFailedNotification(0, null, 'en'), ['member']], [new PasswordChangedNotification('en'), ['at', 'device', 'reset']]] as [$mail, $added]) {
             $old = (new ReflectionClass($mail))->newInstanceWithoutConstructor();
             foreach ((new ReflectionClass($mail))->getProperties() as $property) {
                 if ($property->isInitialized($mail) && ! in_array($property->getName(), $added, true)) {
@@ -783,6 +786,39 @@ class KnownBrowserTest extends TestCase
 
         $this->assertCount(1, $this->mails());
         $this->assertSame(1, KnownBrowser::count());
+    }
+
+    /** Ending the others keeps this browser known and raises the generation the reset left. */
+    public function test_a_reset_mail_that_fails_forgets_the_browser_it_stood_for_and_no_other(): void
+    {
+        Exceptions::fake();
+        $jar = $phone = [];
+        $this->realMail('smtp', 'database');
+        $this->resetPassword($jar);
+        $this->signIn($jar, password: 'a-brand-new-Passw0rd');
+        $this->send($jar, 'POST', '/member/config/devices/others/delete')->assertRedirect();
+        config(['queue.default' => 'sync', 'mail.default' => 'array']);
+        $this->signIn($phone, password: 'a-brand-new-Passw0rd');
+        $this->assertSame(2, KnownBrowser::count());
+
+        config(['queue.default' => 'database', 'mail.default' => 'smtp']);
+        Artisan::call('queue:work', ['--stop-when-empty' => true, '--memory' => 4096]);
+
+        $this->assertSame(hash('sha256', $phone[self::COOKIE]), KnownBrowser::sole()->token_hash);
+    }
+
+    public function test_a_mail_that_fails_again_when_retried_is_given_back_once(): void
+    {
+        Exceptions::fake();
+        $limiter = NewBrowserLoginNotification::limiter($this->member);
+        NewBrowserLoginNotification::spend($limiter);
+        NewBrowserLoginNotification::spend($limiter);
+        $mail = new NewBrowserLoginNotification(0, null, 'en', limiter: $limiter);
+
+        unserialize(serialize($mail))->failed();
+        unserialize(serialize($mail))->failed();
+
+        $this->assertSame(1, RateLimiter::attempts($limiter));
     }
 
     public function test_the_mail_about_a_reset_is_not_in_the_resetting_browsers_language(): void

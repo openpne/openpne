@@ -18,6 +18,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 
 class NewBrowserLoginNotification extends Notification implements HeldAddress, ShouldQueue
@@ -31,6 +32,9 @@ class NewBrowserLoginNotification extends Notification implements HeldAddress, S
 
     private const DAY = 86400;
 
+    /** Tells this mail from others when its count is given back. */
+    private readonly string $mark;
+
     /**
      * @param  string|null  $device  null when the user agent names nothing known
      * @param  int|null  $browser  the row that makes the browser known, by its id
@@ -43,6 +47,7 @@ class NewBrowserLoginNotification extends Notification implements HeldAddress, S
         public readonly ?int $browser = null,
         public readonly ?string $limiter = null,
     ) {
+        $this->mark = bin2hex(random_bytes(16));
         $this->locale($locale);
     }
 
@@ -74,8 +79,8 @@ class NewBrowserLoginNotification extends Notification implements HeldAddress, S
         if (isset($this->browser)) {
             KnownBrowser::whereKey($this->browser)->delete();
         }
-        if (isset($this->limiter)) {
-            // It filled no mailbox.
+        // It filled no mailbox. Once, though a job may fail again when retried, or fail here and at its sender.
+        if (isset($this->limiter, $this->mark) && Cache::add("new-browser-refund|{$this->mark}", true, self::DAY)) {
             RateLimiter::decrement($this->limiter, self::DAY);
         }
     }
