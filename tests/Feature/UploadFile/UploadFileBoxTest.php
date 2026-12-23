@@ -232,6 +232,40 @@ class UploadFileBoxTest extends TestCase
         }
     }
 
+    public function test_the_box_holds_the_openpne3_profile_photos_that_are_not_the_avatar(): void
+    {
+        $this->switchOn();
+        $owner = Member::factory()->create();
+        $id = $owner->id;
+        $other = Member::factory()->create();
+
+        $avatar = $this->stored("m_{$id}_aaa_jpg", 'member', $id, 'face.jpg');
+        MemberImage::query()->create(['member_id' => $id, 'file_id' => $avatar->id]);
+        $second = $this->stored("m_{$id}_bbb_jpg", 'member', $id, 'trip.jpg');
+        $unnamed = $this->stored("m_{$id}_ccc_jpg", 'member', $id, '');
+        $hidden = [
+            'the avatar' => $avatar,
+            'another member\'s' => $this->stored("m_{$other->id}_ddd_jpg", 'member', $other->id),
+            'longer id' => $this->stored("m_{$id}0_eee_jpg", 'member', $id),
+            'any character for the underscore' => $this->stored("mx{$id}xfff_jpg", 'member', $id),
+            'owner mismatch' => $this->stored("m_{$id}_ggg_jpg", 'member', $other->id),
+        ];
+
+        $listed = collect($this->listed($owner))->keyBy('id');
+        $this->assertEqualsCanonicalizing([$second->id, $unnamed->id], $listed->keys()->all());
+        $this->assertSame(['trip.jpg', url("/f/show/{$second->id}.jpg")], [$listed[$second->id]['name'], $listed[$second->id]['url']]);
+        $this->assertSame($unnamed->name, $listed[$unnamed->id]['name']);
+
+        foreach ($hidden as $label => $file) {
+            $this->actingAs($owner)->delete("/files/{$file->id}")->assertNotFound();
+            $this->assertModelExists($file);
+        }
+
+        $this->actingAs($owner)->delete("/files/{$second->id}")->assertRedirect(route('upload_file.index'));
+        $this->assertModelMissing($second);
+        $this->assertFalse(app(FileStorage::class)->exists($second));
+    }
+
     public function test_a_site_upgraded_with_no_openpne3_tables_left_lists_and_deletes_the_old_files(): void
     {
         $this->switchOn();

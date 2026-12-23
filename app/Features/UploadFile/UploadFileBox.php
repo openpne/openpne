@@ -18,16 +18,21 @@ final class UploadFileBox
     public static function for(Member $member): Builder
     {
         $id = (int) $member->getKey();
-        $prefix = sprintf('/m%d/', $id);
+        // The names OpenPNE 3 gave: its upload plugin's files, and profile photos (the upgrade carries one as the avatar and leaves the rest here).
+        $prefixes = [sprintf('/m%d/', $id), sprintf('m_%d_', $id)];
 
         return File::query()
             ->where('files.related_entity_type', 'member')
             ->where('files.related_entity_id', $id)
-            ->where(function (Builder $box) use ($prefix): void {
+            ->where(function (Builder $box) use ($prefixes): void {
                 $box->whereExists(fn (QueryBuilder $row) => self::uploadRow($row))
-                    ->orWhere(function (Builder $legacy) use ($prefix): void {
-                        // An equality rather than LIKE, which SQLite matches case-insensitively, so `/M{id}/` stays out.
-                        $legacy->whereRaw('substr(files.name, 1, ?) = ?', [strlen($prefix), $prefix])
+                    ->orWhere(function (Builder $legacy) use ($prefixes): void {
+                        // An equality rather than LIKE, which SQLite matches case-insensitively, so `/M{id}/` stays out, and `_` is no wildcard.
+                        $legacy->where(function (Builder $named) use ($prefixes): void {
+                            foreach ($prefixes as $prefix) {
+                                $named->orWhereRaw('substr(files.name, 1, ?) = ?', [strlen($prefix), $prefix]);
+                            }
+                        })
                             ->whereNotExists(fn (QueryBuilder $image) => $image->selectRaw('1')
                                 ->from('member_images')
                                 ->whereColumn('member_images.file_id', 'files.id'));
