@@ -230,6 +230,11 @@ answer JSON, and a fragment carries no script. Who reacted is the exception
 ([reactions](reactions.md#classic)). The timeline's contracts are in
 [timeline](timeline.md#classic-inline-replies).
 
+A form of the app that posts a page posts once per press:
+[`classic-submit-once.js`](../../public/js/classic-submit-once.js), loaded by the layout, swallows a
+second press of the same button for a few seconds, or until the member changes a field. A form in an
+administrator's HTML carries no `_token` and is left alone, and the script disables and marks nothing.
+
 ## Design-customization compatibility
 
 OpenPNE 3 admin design customizations are reproduced in Classic as far as
