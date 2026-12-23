@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Features\GroupTalk\TalkCardDelivery;
 use App\Files\ImageProcessorUnavailableException;
 use App\LinkCard\InternalCardRow;
 use App\LinkCard\InternalUrl;
@@ -100,6 +101,7 @@ class FetchLinkCard implements ShouldBeUnique, ShouldQueue
         }
 
         $previous = $card->image_file_id;
+        $drawn = $card->isRenderable();
 
         if (! $card->completeFetch($lease, $attributes)) {
             // The lease moved on while this was fetching, so the row keeps what the newer worker
@@ -112,6 +114,11 @@ class FetchLinkCard implements ShouldBeUnique, ShouldQueue
         // A success re-points the row (to the new picture or to none), so the one it held is referenced by nothing.
         if ($previous !== null && array_key_exists('image_file_id', $attributes) && $attributes['image_file_id'] !== $previous) {
             LinkCardImage::deleteGeneration($previous, $card->id);
+        }
+
+        // A refresh of a card already drawn is left for the next page load.
+        if (! $drawn && ($attributes['status'] ?? null) === LinkCardStatus::Ok) {
+            TalkCardDelivery::filled($card);
         }
     }
 

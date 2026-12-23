@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Features\GroupTalk\TalkCardDelivery;
 use App\LinkCard\InternalCardRow;
 use App\LinkCard\InternalUrl;
 use App\LinkCard\LinkCardSettings;
 use App\LinkCard\LinkUrl;
+use App\Models\GroupMessage;
 use App\Models\LinkCard;
 use App\Support\BodyFormat;
 use App\Support\BodyRenderer;
@@ -69,7 +71,11 @@ class SyncLinkCard implements ShouldBeUnique, ShouldQueue
         $link = $url === null ? null : InternalUrl::of($url);
 
         if ($link !== null && $link->isSelfHosted) {
-            $this->attach($record, $body, $format, $this->internalCardFor($url, $link)?->id);
+            $card = $this->internalCardFor($url, $link);
+
+            if ($this->attach($record, $body, $format, $card?->id) && $card?->internal_context !== null) {
+                $this->deliver($record);
+            }
 
             return;
         }
@@ -92,6 +98,19 @@ class SyncLinkCard implements ShouldBeUnique, ShouldQueue
         // card either way, and the read trigger fetches it once the switch returns.
         if ($card->isDueForFetch() && $settings->enabled()) {
             FetchLinkCard::dispatch($card->id);
+        }
+
+        // Read again after the attach: a fetch that finished in between looked for this record too early to find it.
+        if ($settings->enabled() && $card->fresh()?->isRenderable()) {
+            $this->deliver($record);
+        }
+    }
+
+    /** Talk alone keeps a list open that a card has to reach later. */
+    private function deliver(Model $record): void
+    {
+        if ($record instanceof GroupMessage) {
+            TalkCardDelivery::attached($record);
         }
     }
 

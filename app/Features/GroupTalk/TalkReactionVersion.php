@@ -7,6 +7,8 @@ use App\Models\GroupMessage;
 use Illuminate\Support\Facades\DB;
 
 /**
+ * The number of the last change to a message already sent: a reaction, or a link card that arrived later.
+ *
  * Not a timestamp: a time column is second-precise, so a strict `>` watermark would silently
  * drop every change that shared its second.
  */

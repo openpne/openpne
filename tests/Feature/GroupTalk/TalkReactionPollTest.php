@@ -183,7 +183,7 @@ class TalkReactionPollTest extends TalkReactionTestCase
             ->assertInertia(fn ($page) => $page->where('reactionVocabulary.0', $this->emoji(0)));
     }
 
-    public function test_switched_off_neither_the_page_nor_a_poll_carries_the_version_or_touched_rows(): void
+    public function test_switched_off_the_version_goes_on_and_no_row_carries_a_reaction(): void
     {
         $group = $this->group();
         $message = $this->message($group);
@@ -195,13 +195,14 @@ class TalkReactionPollTest extends TalkReactionTestCase
 
         $this->actingAs($member)->get("/groups/{$group->getKey()}/talk")
             ->assertInertia(fn ($page) => $page
-                ->missing('reactionsVersion')
+                ->where('reactionsVersion', $this->seq($group))
                 ->where('reactionVocabulary', [])
                 ->where('page.messages.0.reactions', [])
                 ->etc());
         $body = $this->poll($member, $group, 0)->assertOk()->json();
-        $this->assertArrayNotHasKey('touched', $body);
-        $this->assertArrayNotHasKey('reactionsVersion', $body);
+        $this->assertSame([$message->getKey()], array_column($body['touched'], 'id'));
+        $this->assertSame([], $body['touched'][0]['reactions']);
+        $this->assertSame($this->seq($group), $body['reactionsVersion']);
         $this->assertSame([], $body['messages'][0]['reactions']);
 
         // Back on, the page hands out the version again and a poll from it reads deltas as before.

@@ -513,3 +513,10 @@ test('a late remove cannot take back what the viewer re-added from another tab',
 
     assert.equal(settled, polled, 'the stale answer moves nothing, own flag included');
 });
+
+test('a send answered after the poll that brought its row leaves the later copy, link card and all', () => {
+    const card = { ...message(2, '2026-08-13T09:01:00+00:00'), body: 'with its card' };
+    const polled = mergeAfter(initial(page([message(1, '2026-08-13T09:00:00+00:00')])), page([card]));
+
+    assert.equal(mergeSent(polled, message(2, '2026-08-13T09:01:00+00:00')), polled);
+});
