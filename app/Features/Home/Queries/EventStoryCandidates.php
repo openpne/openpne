@@ -10,6 +10,7 @@ use App\Features\Home\Data\PlannedItem;
 use App\Features\Home\HomeIssueLedger;
 use App\Features\Home\HomeIssueSection;
 use App\Models\GroupEvent;
+use App\Models\Member;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -36,6 +37,17 @@ final class EventStoryCandidates implements StoryCandidates
             // comment and 50 RSVPs — every engine resolves a subquery's alias in an ORDER BY, so they
             // are not written out twice.
             ->orderByRaw('comments_count + participants_count desc')
+            ->orderByDesc('group_events.created_at')
+            ->orderByDesc('group_events.id')
+            ->limit($limit)
+            ->get()
+            ->map($this->item(...));
+    }
+
+    public function recent(Member $viewer, int $limit): Collection
+    {
+        // A board is its group's, so a block between two members hides nothing on it.
+        return $this->readableByEveryMember()
             ->orderByDesc('group_events.created_at')
             ->orderByDesc('group_events.id')
             ->limit($limit)

@@ -10,6 +10,7 @@ use App\Features\Home\Data\PlannedItem;
 use App\Features\Home\HomeIssueLedger;
 use App\Features\Home\HomeIssueSection;
 use App\Models\GroupTopic;
+use App\Models\Member;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -29,6 +30,17 @@ final class TopicStoryCandidates implements StoryCandidates
 
         return $query
             ->orderByDesc('comments_count')
+            ->orderByDesc('group_topics.created_at')
+            ->orderByDesc('group_topics.id')
+            ->limit($limit)
+            ->get()
+            ->map($this->item(...));
+    }
+
+    public function recent(Member $viewer, int $limit): Collection
+    {
+        // A board is its group's, so a block between two members hides nothing on it.
+        return $this->readableByEveryMember()
             ->orderByDesc('group_topics.created_at')
             ->orderByDesc('group_topics.id')
             ->limit($limit)
