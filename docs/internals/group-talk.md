@@ -60,8 +60,10 @@ would append rows that do not follow the last one on screen, so history is stepp
 newer" until nothing follows, which puts the list back in `latest`.
 
 The list is re-sorted by the tuple on every merge, because a send and a poll are in flight together
-and land in any order; appending as they land would leave the list out of order and the next poll's
-watermark read off a row that is not the newest. A locally deleted id is a session-lifetime tombstone,
+and land in any order. The next poll asks after the newest row a read has brought, never after the
+reader's own send: what someone else wrote just before it has not been read yet, and asking past it would
+leave that message off the screen while the report from the foot marks it read. A send therefore polls
+at once. A locally deleted id is a session-lifetime tombstone,
 because a poll already in flight answers from a snapshot that still holds the row.
 
 A page is merged only when it is contiguous with what is held. Jumping into or out of history replaces

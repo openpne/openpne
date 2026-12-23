@@ -75,6 +75,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
     // The poll's read, held where a window change can reach it: moving the page somewhere else makes
     // the answer already on the wire worthless, and there is no reason to wait for it.
     const polling = useRef<AbortController | null>(null);
+    const pollNow = useRef<() => void>(() => {});
     // The last intent wins — see ChatIntents.
     const intents = useRef(newIntents());
     const navigating = useRef<AbortController | null>(null);
@@ -119,8 +120,8 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
 
             const at = stateRef.current.generation;
             const since = watermark(stateRef.current);
-            // Nothing on screen means there is no position to ask after — the conversation was empty
-            // when the page loaded, so ask for the newest page instead.
+            // No position to ask after: the conversation was empty when the page loaded, and at most
+            // the reader's own message has joined since, so ask for the newest page instead.
             const asked: string[] = [];
             if (since !== undefined) {
                 asked.push(`after=${encodeURIComponent(since)}`);
@@ -153,6 +154,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
                 });
         };
 
+        pollNow.current = poll;
         const timer = setInterval(poll, POLL_MS);
         // Returning to the tab is when a stale conversation is seen, so refresh then too; a bfcache
         // return remounts nothing, so this listener is also what answers it.
@@ -164,6 +166,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         }
 
         return () => {
+            pollNow.current = () => {};
             clearInterval(timer);
             document.removeEventListener('visibilitychange', poll);
             polling.current?.abort();
@@ -286,6 +289,9 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
             }
 
             setState((current) => mergeSent(current, message));
+            // What was written just before this one is not on screen yet, and the row now below it is
+            // about to be reported as read.
+            pollNow.current();
         },
         [endpoints, fold, returnToLatest],
     );
