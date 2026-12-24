@@ -62,7 +62,7 @@ class LoginCaptchaTest extends TestCase
         $this->assertAuthenticatedAs($member);
     }
 
-    public function test_a_successful_login_clears_the_failure_counter(): void
+    public function test_a_successful_login_takes_off_the_failures_for_its_own_account(): void
     {
         $member = Member::factory()->create();
         $this->failLogin($member, 2);
@@ -70,8 +70,76 @@ class LoginCaptchaTest extends TestCase
         $this->post('/login', ['email' => $member->email, 'password' => 'password', 'altcha' => $this->solvedPayload()]);
         $this->post('/logout');
 
-        // The counter was cleared on success, so the next visit is back below the threshold.
         $this->get('/login')->assertDontSee('altcha-widget', false);
+    }
+
+    public function test_a_successful_login_leaves_the_failures_for_other_accounts(): void
+    {
+        [$member, $other] = Member::factory()->count(2)->create();
+        $this->failLogin($other, 1);
+        $this->failLogin($member, 1);
+
+        $this->post('/login', ['email' => $member->email, 'password' => 'password', 'altcha' => $this->solvedPayload()]);
+        $this->post('/logout');
+        $this->get('/login')->assertDontSee('altcha-widget', false);
+
+        $this->failLogin($other, 1);
+        $this->get('/login')->assertSee('altcha-widget', false);
+    }
+
+    public function test_the_failures_are_dropped_when_the_window_ends(): void
+    {
+        $this->failLogin(Member::factory()->create(), 2);
+
+        $this->travel(config('openpne.login.failure_window_minutes'))->minutes();
+
+        $this->get('/login')->assertDontSee('altcha-widget', false);
+    }
+
+    public function test_failures_for_an_account_do_not_outlive_the_window_they_were_counted_in(): void
+    {
+        config()->set('openpne.login.captcha_after_failures', 4);
+        [$member, $other] = Member::factory()->count(2)->create();
+        $this->freezeTime();
+        $this->failLogin($other, 1);
+        $this->travel(config('openpne.login.failure_window_minutes') * 60 - 5)->seconds();
+        $this->failLogin($member, 2);
+        $this->travel(10)->seconds();
+        $this->failLogin($other, 3);
+
+        $this->post('/login', ['email' => $member->email, 'password' => 'password']);
+        $this->post('/logout');
+        $this->travel(1)->minutes();
+        $this->failLogin($other, 1);
+
+        $this->get('/login')->assertSee('altcha-widget', false);
+    }
+
+    public function test_a_solved_captcha_still_counts_when_the_window_ends_before_it_is_sent(): void
+    {
+        config()->set('openpne.login.captcha_after_failures', 5);
+        $member = Member::factory()->create();
+        $this->freezeTime();
+        $this->failLogin($member, 1);
+        $this->travel(config('openpne.login.failure_window_minutes') * 60 - 10)->seconds();
+        $this->failLogin($member, 4);
+        $payload = $this->solvedPayload();
+        $this->travel(15)->seconds();
+        $this->failLogin($member, 1);
+
+        $this->post('/login', ['email' => $member->email, 'password' => 'password', 'altcha' => $payload])->assertRedirect('/');
+        $this->assertAuthenticatedAs($member);
+    }
+
+    public function test_addresses_of_one_ipv6_network_share_the_count(): void
+    {
+        $member = Member::factory()->create();
+        foreach (['2001:db8:1:2::1', '2001:db8:1:2:ffff::2'] as $ip) {
+            $this->withServerVariables(['REMOTE_ADDR' => $ip])->failLogin($member, 1);
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:1:2::3'])->get('/login')->assertSee('altcha-widget', false);
+        $this->withServerVariables(['REMOTE_ADDR' => '2001:db8:1:3::3'])->get('/login')->assertDontSee('altcha-widget', false);
     }
 
     public function test_a_solved_captcha_is_not_blocked_by_the_per_minute_login_limit(): void
