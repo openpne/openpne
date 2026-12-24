@@ -73,7 +73,7 @@ class AdminNavigationConventionsTest extends TestCase
 
         $this->assertNotEmpty($screens, 'The admin panel registers navigable screens to check.');
 
-        return [...array_values($screens), ...AdminApp::SETTINGS];
+        return [...array_values($screens), ...AdminApp::SCREENS];
     }
 
     public function test_every_screen_sits_in_a_registered_group(): void

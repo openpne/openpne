@@ -2,7 +2,10 @@ import { createInertiaApp, router } from '@inertiajs/react';
 import { LaravelReactI18nProvider } from 'laravel-react-i18n';
 import { createRoot } from 'react-dom/client';
 import { AdminLayout } from '@/admin/admin-layout';
+import GadgetFormPage from '@/admin/pages/gadget-form';
+import ItemsPage from '@/admin/pages/items';
 import MembersPage from '@/admin/pages/members';
+import NavigationFormPage from '@/admin/pages/navigation-form';
 import SettingsPage from '@/admin/pages/settings';
 import { HttpErrorDialog } from '@/components/http-error-dialog';
 import { SyncLocaleWithServer } from '@/components/sync-locale';
@@ -14,7 +17,13 @@ import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { installUnsavedGuard } from '@/lib/unsaved-guard';
 import type { PageProps } from '@/types';
 
-const pages = { members: MembersPage, settings: SettingsPage };
+const pages = {
+    members: MembersPage,
+    settings: SettingsPage,
+    items: ItemsPage,
+    'navigation-form': NavigationFormPage,
+    'gadget-form': GadgetFormPage,
+};
 
 installUnsavedGuard(router);
 

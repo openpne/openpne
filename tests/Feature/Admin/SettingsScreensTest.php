@@ -78,7 +78,7 @@ class SettingsScreensTest extends TestCase
             $changed[$field['name']] = match ($field['kind']) {
                 'toggle' => ! $field['value'],
                 'number' => $field['value'] + 1,
-                'choice' => collect($field['options'])->pluck('value')->first(fn (string $value): bool => $value !== $field['value']),
+                'choice', 'layout' => collect($field['options'])->pluck('value')->first(fn (string $value): bool => $value !== $field['value']),
             };
         }
 

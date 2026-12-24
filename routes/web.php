@@ -2,6 +2,7 @@
 
 use App\Admin\AdminApp;
 use App\Admin\Http\FreshProof;
+use App\Admin\Http\ItemsController;
 use App\Admin\Http\MembersController;
 use App\Admin\Http\SettingsController;
 use App\Auth\PassportKeys;
@@ -166,6 +167,16 @@ Route::prefix('/admin/members')->name('admin.members')->group(function () {
     Route::post('/proof', FreshProof::class)->name('.proof');
     Route::post('/{member}/{operation}', [MembersController::class, 'operate'])->whereNumber('member')->name('.operate')
         ->missing(fn (Request $request) => MembersController::gone($request));
+});
+Route::prefix('/admin/{items}')->where(['items' => implode('|', array_keys(AdminApp::items())), 'id' => '[0-9]+'])->name('admin.items')->group(function () {
+    Route::get('/', [ItemsController::class, 'index']);
+    Route::post('/', [ItemsController::class, 'store'])->name('.store');
+    Route::get('/create', [ItemsController::class, 'create'])->name('.create');
+    Route::put('/order', [ItemsController::class, 'reorder'])->name('.reorder');
+    Route::get('/{id}/edit', [ItemsController::class, 'edit'])->name('.edit');
+    Route::post('/{id}', [ItemsController::class, 'update'])->name('.update');
+    Route::put('/{id}/enabled', [ItemsController::class, 'enable'])->name('.enable');
+    Route::delete('/{id}', [ItemsController::class, 'destroy'])->name('.destroy');
 });
 Route::whereIn('settings', array_keys(AdminApp::settings()))->group(function () {
     Route::get('/admin/{settings}', [SettingsController::class, 'show'])->name('admin.settings');

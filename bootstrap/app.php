@@ -73,6 +73,9 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // this runs before the configuration that picks one (docs/internals/images.md, "The fast path").
         $middleware->encryptCookies(except: ['openpne-img', '__Host-openpne-img']);
 
+        // A gadget's body: spaces at its start or end can be Markdown's.
+        $middleware->trimStrings(except: ['config_value', 'config_value_markdown']);
+
         $middleware->prepend(PrefixSessionCookie::class);
         $middleware->append(LoadAdminRealmInFull::class);
         $middleware->append(ScrubMalformedInput::class);

@@ -20,6 +20,11 @@ the rest. Class names leave out the leading `App\`.
   (the query, search, order, filters and row), `Admin\Members\MemberOperation` with `Admin\Http\MembersController` (what is done
   to a member) and `resources/js/admin/pages/members.tsx` (the columns). `MemberResource::urlFor()` is
   `Admin\Members\MemberListScreen::urlFor()`, and the route `filament.admin.resources.members.index` is `admin.members`.
+- **Gadgets, their layout and the navigation are no longer Filament screens**: `Filament\Resources\Gadgets` and
+  `Filament\Resources\Navigations` are `Admin\Items\Gadgets` and `Admin\Items\Navigations`, with their forms in
+  `resources/js/admin/pages/gadget-form.tsx` and `navigation-form.tsx`, and `Filament\Pages\GadgetLayoutSettings` is the class of
+  the same name in `Admin\Settings\Screens`. A gadget kind the site added needs no change: the form is drawn from its `configFields()`.
+  Their order is set by dragging, or with the arrow keys, and no longer by a number.
 - **A package or a page of the site's own that links to a moved screen by its old name** (that route, or
   `filament.admin.pages.diary-settings` and the like) stops every admin page with "Route not defined", since the sidebar
   is on all of them. Link to `/admin/members` or the class's `getUrl()`. Render hooks of the Filament panel are not drawn on

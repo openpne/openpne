@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Items\ItemsScreen;
 use App\Admin\Members\MemberListScreen;
 use App\Admin\Settings\Screens;
 use App\Admin\Settings\SettingsScreen;
@@ -24,11 +25,19 @@ final class AdminApp
     /** @var list<class-string<Screen>> */
     public const SCREENS = [
         MemberListScreen::class,
+        ...self::ITEMS,
         ...self::SETTINGS,
+    ];
+
+    /** @var list<class-string<ItemsScreen>> */
+    public const ITEMS = [
+        Items\Navigations::class,
+        Items\Gadgets::class,
     ];
 
     /** @var list<class-string<SettingsScreen>> */
     public const SETTINGS = [
+        Screens\GadgetLayoutSettings::class,
         Screens\RegistrationSettings::class,
         Screens\MemberPrivacySettings::class,
         Screens\TimelineSettings::class,
@@ -42,6 +51,12 @@ final class AdminApp
     public static function settings(): array
     {
         return self::bySlug(self::SETTINGS);
+    }
+
+    /** @return array<string, class-string<ItemsScreen>> by the last part of the address */
+    public static function items(): array
+    {
+        return self::bySlug(self::ITEMS);
     }
 
     /** Whether a URL opens a screen of this app, so that a visit can swap it in. */

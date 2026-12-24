@@ -20,6 +20,12 @@ sidebar is the one list of both: `AdminApp` adds its rows there and reads the wh
 sidebar, so a package's screens stand in either. A link from one kind to the other loads the page in
 full; `LoadAdminRealmInFull` sees to it for a redirect.
 
+Each is an [`App\Admin\Screen`](../../app/Admin/Screen.php) of one of three kinds: a
+[`SettingsScreen`](../../app/Admin/Settings/SettingsScreen.php) for the settings of a group, an
+[`AdminList`](../../app/Admin/Lists/AdminList.php) on a screen of its own for what grows with the site, and an
+[`ItemsScreen`](../../app/Admin/Items/ItemsScreen.php) for the few things an operator sets up one by one and puts in
+order (gadgets, navigation). Every settings screen shares one controller, as does every items screen, and so the operation history.
+
 ## Naming
 
 - **Members / Content** entries are plain entity nouns — what the screen lists (`Diaries`,
