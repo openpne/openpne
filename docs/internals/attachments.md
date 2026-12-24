@@ -27,7 +27,7 @@ bounds a decode, not only storage.
 
 ## Delivery
 
-A file goes out through [`FileResponse::attachment`](../../app/Files/FileResponse.php) as a download
+A file goes out through [`FileResponse::send`](../../app/Files/FileResponse.php) as a download
 of the stored bytes, whatever the name or sniffed type says ([security](security.md), "Inline
 delivery is re-encoded").
 

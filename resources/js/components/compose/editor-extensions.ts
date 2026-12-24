@@ -29,10 +29,13 @@ import { emphasisPairs, MARK_SEPARATOR, pendingMark, pendingTags, settleMarks } 
 import type { EmphasisPair } from './emphasis-delimiters.ts';
 
 /** marked's built-in list tokenizer, wrapped below to neutralise GFM task-item detection. */
+// eslint-disable-next-line @typescript-eslint/unbound-method -- called below with the tokenizer as `this`
 const originalListTokenizer = Tokenizer.prototype.list;
 
+// eslint-disable-next-line @typescript-eslint/unbound-method -- called below with the tokenizer as `this`
 const originalInlineTextTokenizer = Tokenizer.prototype.inlineText;
 
+// eslint-disable-next-line @typescript-eslint/unbound-method -- called below with the tokenizer as `this`
 const originalFencesTokenizer = Tokenizer.prototype.fences;
 
 /**
@@ -395,7 +398,12 @@ const MarkdownImage = Node.create({
     parseMarkdown(token: MarkdownToken) {
         return {
             type: 'markdownImage',
-            attrs: { src: token.href ?? '', alt: token.text ?? '', label: imageLabel(token.raw ?? ''), title: token.title ?? null },
+            attrs: {
+                src: (token.href as string | undefined) ?? '',
+                alt: token.text ?? '',
+                label: imageLabel(token.raw ?? ''),
+                title: (token.title as string | null | undefined) ?? null,
+            },
         };
     },
 
@@ -607,7 +615,7 @@ function withServerBlocks(extension: Node): Node {
             return extension.extend({
                 // The vendor drops a block whose fence is indented.
                 parseMarkdown: (token, helpers) =>
-                    helpers.createNode('codeBlock', { language: token.lang || null }, token.text ? [helpers.createTextNode(token.text)] : []),
+                    helpers.createNode('codeBlock', { language: (token.lang as string | undefined) || null }, token.text ? [helpers.createTextNode(token.text)] : []),
                 renderMarkdown: (node, helpers) => fenced(helpers.renderChildren(node.content ?? []), (node.attrs?.language as string | null) ?? ''),
             });
         case 'listItem':
@@ -633,7 +641,7 @@ function withServerBlocks(extension: Node): Node {
                 markdownTokenizer: null as unknown as undefined,
                 parseMarkdown: (token, helpers) =>
                     token.ordered
-                        ? helpers.createNode('orderedList', { start: token.start ?? 1 }, helpers.parseChildren(token.items ?? []))
+                        ? helpers.createNode('orderedList', { start: (token.start as number | undefined) ?? 1 }, helpers.parseChildren(token.items ?? []))
                         : [],
             });
         default:

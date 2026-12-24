@@ -118,7 +118,7 @@ test('a deadline passing on an open page ends the poll there', () => {
     renderWithProviders(<Polls of={{ poll: poll({ closesAt: '2026-12-24T12:01:00Z' }) }} />);
     expect(choice('Sat')).toBeTruthy();
 
-    act(() => vi.advanceTimersByTime(60_001));
+    act(() => void vi.advanceTimersByTime(60_001));
     expect(screen.queryByRole('button', { name: /^Sat/ })).toBeNull();
     expect(screen.getByText(/Ended/)).toBeTruthy();
 });

@@ -4,7 +4,7 @@
  * module's top level, because the container drops a worker's messages nobody was listening for.
  */
 export interface NotificationOpen {
-    handleMessage(event: MessageEvent): void;
+    handleMessage: (event: MessageEvent) => void;
     /** The router can take a visit now; a destination that arrived earlier is followed. */
     ready(): void;
 }

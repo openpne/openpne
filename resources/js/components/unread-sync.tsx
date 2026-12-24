@@ -119,7 +119,7 @@ export function UnreadSync() {
         const sw = 'serviceWorker' in navigator ? navigator.serviceWorker : null;
         // (A notification tap's messages are answered from the entry module, lib/notification-open.ts —
         // a listener added here, after load, would never hear them.)
-        const onMessage = (event: MessageEvent) => {
+        const onMessage = (event: MessageEvent<{ type?: unknown } | null>) => {
             if (event.data?.type === 'refresh-unread') {
                 void fetchCounts();
                 event.ports[0]?.postMessage({ type: 'ack' });

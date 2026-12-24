@@ -300,7 +300,7 @@ test('send posts multipart with the images in pick order and folds the row answe
     const first = new File(['a'], 'a.png', { type: 'image/png' });
     const second = new File(['b'], 'b.png', { type: 'image/png' });
 
-    let sent!: Promise<void>;
+    let sent!: Promise<number>;
     act(() => {
         sent = result.current.send('hi', [first, second], (form) => form.append('replyTo', '1'));
     });
@@ -322,7 +322,7 @@ test('what others wrote just before a send is asked for at once, from before the
     const net = wire();
     const { result } = renderHook(() => useChatStream(endpoints, page([row(1, 0)])));
 
-    let sent!: Promise<void>;
+    let sent!: Promise<number>;
     act(() => {
         sent = result.current.send('mine');
     });
@@ -338,7 +338,7 @@ test('a 422 surfaces the first message per field; any other refusal surfaces non
     const net = wire();
     const { result } = renderHook(() => useChatStream(endpoints, page([])));
 
-    let sent!: Promise<void>;
+    let sent!: Promise<number>;
     act(() => {
         sent = result.current.send('x');
     });
@@ -366,7 +366,7 @@ test('a message sent from history is folded under the newest page', async () => 
     await net.settle(0, answer(page([row(5, 4)], true, true)));
     await opened;
 
-    let sent!: Promise<void>;
+    let sent!: Promise<number>;
     act(() => {
         sent = result.current.send('hi');
     });
@@ -390,7 +390,7 @@ test('when the newest page cannot be re-read after a send from history, the list
     await net.settle(0, answer(page([row(5, 4)], true, true)));
     await opened;
 
-    let sent!: Promise<void>;
+    let sent!: Promise<number>;
     act(() => {
         sent = result.current.send('hi');
     });
@@ -480,7 +480,7 @@ test("a reaction on the reader's own new message outlives the read that was alre
     const mine = { ...row(3, 2, 'mine'), reactions: [] };
     const { result } = renderHook(() => useChatStream(endpoints, page([row(1, 0)]), reactions));
 
-    let sent!: Promise<void>;
+    let sent!: Promise<number>;
     act(() => {
         sent = result.current.send('mine');
     });

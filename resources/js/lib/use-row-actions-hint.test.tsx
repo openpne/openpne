@@ -32,7 +32,7 @@ test('a reaction made through the page\'s reactions is the hint followed', () =>
     const toggle = vi.fn();
     const { result } = renderHook(() => useRowActionsHint());
 
-    act(() => result.current.learnedFrom({ toggle }).toggle(7, '\u{1F44D}', false));
+    act(() => void result.current.learnedFrom({ toggle }).toggle(7, '\u{1F44D}', false));
 
     expect(toggle).toHaveBeenCalledWith(7, '\u{1F44D}', false);
     expect(result.current.visible).toBe(false);
