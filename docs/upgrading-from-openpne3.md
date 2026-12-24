@@ -431,8 +431,8 @@ $ php artisan openpne:image-cache warm --limit 2000
 
 It goes newest first, stops after that many, and the next run goes on from there — a nightly run
 with a limit works through the archive at whatever pace the disk allows. Without `--limit` it
-makes every picture, which takes about as much disk again as the pictures themselves. Safe to run
-again, and safe to interrupt. Pictures OpenPNE 3 accepted but this version's limits refuse are listed by
+makes every picture, which takes about as much disk again as the pictures themselves. Where that is too much, let the
+pictures be made as they are viewed, and see `prune` in [installing.md](installing.md). Safe to run again, and safe to interrupt. Pictures OpenPNE 3 accepted but this version's limits refuse are listed by
 `php artisan openpne:image-cache status`; the site shows nothing for those until the limits are
 raised and `warm --retry-failed` is run. It also lists rows stored under an image type this version
 does not show as a picture; the upgrade folds the two OpenPNE 3 aliases into shown types (below), so

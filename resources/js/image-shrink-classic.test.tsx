@@ -5,7 +5,7 @@ const policy = (shrink: object | null) => ({
     shrink,
     attachmentMaxBytes: 10 * 1024 * 1024,
 });
-const on = { maxEdge: 1000, asPickedEdge: 1000, whole: { side: 1000, pixels: 1_000_000, jpegBytes: 1024, pngBytes: 1024 }, elongated: { shortEdge: 500, longEdge: 1000 }, passthroughBytes: 1024, maxBytes: 5 * 1024 * 1024, quality: 0.5, keepsFrames: false };
+const on = { maxEdge: 1000, asPickedEdge: 1000, whole: { side: 1000, pixels: 1_000_000, jpegBytes: 1024, pngBytes: 1024 }, pixels: { most: 1_000_000, row: 1 }, elongated: { shortEdge: 500, longEdge: 1000 }, passthroughBytes: 1024, maxBytes: 5 * 1024 * 1024, quality: 0.5, keepsFrames: false };
 
 afterEach(() => {
     document.body.innerHTML = '';

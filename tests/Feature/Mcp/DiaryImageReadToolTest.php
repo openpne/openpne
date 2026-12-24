@@ -20,6 +20,7 @@ use App\Support\Visibility;
 use Illuminate\Support\Facades\Storage;
 use Tests\Fixtures\CountedByteStream;
 use Tests\Fixtures\CountingFileStorage;
+use Tests\Support\ImageBytes;
 
 class DiaryImageReadToolTest extends DiaryImageToolsTestCase
 {
@@ -426,6 +427,18 @@ class DiaryImageReadToolTest extends DiaryImageToolsTestCase
         $this->read(['diary_id' => $diary->getKey(), 'size' => 'original', 'number' => 1])
             ->assertOk()
             ->assertSee($this->wire($this->original($first)));
+    }
+
+    public function test_a_thumbnail_is_drawn_from_a_picture_larger_than_one_answer(): void
+    {
+        $author = Member::factory()->create();
+        $diary = $this->diary($author);
+        // Bytes after the end of a PNG are ignored by the decoder, so this one is heavy and small at once.
+        $this->attachStoredBytes($diary, 1, ImageBytes::png(700, 700).str_repeat("\0", self::CAP));
+        $this->acting($author);
+
+        $this->read(['diary_id' => $diary->getKey()])->assertHasNoErrors();
+        $this->read(['diary_id' => $diary->getKey(), 'size' => 'original'])->assertHasErrors(['8 MB']);
     }
 
     public function test_bytes_that_outgrow_their_recorded_size_are_refused_before_they_are_all_read(): void

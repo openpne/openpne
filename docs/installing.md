@@ -72,6 +72,12 @@ instead, and the server needs room for it. With PHP's bundled GD, a command that
 such as `openpne:image-cache`, can need a larger `memory_limit` than the command line's, and
 `openpne:check` states the `php -d memory_limit=` to run it with.
 
+The site keeps its derived copies of the pictures in `storage`, which take about as much disk as the pictures
+again. Where disk is short, `php artisan openpne:image-cache prune --days=90` deletes the full-size copies made
+more than 90 days ago, and the site makes one again when someone opens that picture. One refused
+under a pixel limit lowered since is not made again until the limit is raised and `warm --retry-failed` is run.
+Try it with `--dry-run` first, which only counts them. Without `--days` it deletes only what a changed image setting left behind.
+
 ## The site user and its directory
 
 **One user runs everything**: PHP for the web server, every `php artisan` command, cron and the
