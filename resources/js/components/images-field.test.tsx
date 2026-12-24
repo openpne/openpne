@@ -12,7 +12,7 @@ vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 // The upload policy is a shared prop; this is what the server shipped to the page under test.
 const shipped = () => ({
     accept: 'image/jpeg,image/png,image/gif,image/webp,image/avif,.avif',
-    shrink: { maxEdge: 2560, asPickedEdge: 2048, whole: { side: 5000, pixels: 12_600_000, jpegBytes: 1024 * 1024, pngBytes: 2 * 1024 * 1024 }, elongated: { shortEdge: 1200, longEdge: 5000 }, passthroughBytes: 2 * 1024 * 1024, maxBytes: 5 * 1024 * 1024, quality: 0.85, keepsFrames: true },
+    shrink: { maxEdge: 2560, asPickedEdge: 2048, whole: { side: 5000, pixels: 12_600_000, jpegBytes: 1024 * 1024, pngBytes: 2 * 1024 * 1024 }, pixels: { most: 12_600_000, row: 1024 }, elongated: { shortEdge: 1200, longEdge: 5000 }, passthroughBytes: 2 * 1024 * 1024, maxBytes: 5 * 1024 * 1024, quality: 0.85, keepsFrames: true },
     crop: { maxBytes: 5 * 1024 * 1024, quality: 0.85 },
     attachmentMaxBytes: 10 * 1024 * 1024,
 });
@@ -184,6 +184,25 @@ test.each([
     await shrink(bytes(1024, 'image/jpeg'), page.imageUpload);
 
     expect([canvas.width, canvas.height]).toEqual([outWidth, outHeight]);
+});
+
+test.each([
+    // At the shape it has, a square of that many pixels being 1536 px or less.
+    ['a photo', 4000, 3000, 'image/jpeg', 3_200_000, 1024, 2032, 1524],
+    ['a photo on its side', 3000, 4000, 'image/jpeg', 3_200_000, 1024, 1162, 1549],
+    ['a wide photo loses next to nothing', 4000, 2250, 'image/jpeg', 3_000_000, 1024, 2032, 1143],
+    ['a light picture that would go as picked', 2040, 1900, 'image/png', 3_000_000, 1024, 1571, 1463],
+    ['a photo where rows count as they are', 4000, 3000, 'image/jpeg', 4_950_000, 1, 2560, 1920],
+])('under a low pixel limit %s comes out within it', async (_, width, height, type, most, row, outWidth, outHeight) => {
+    vi.stubGlobal('createImageBitmap', async () => ({ width, height, close: () => {} }));
+    const { canvas } = canvasAnswering(() => 0.3);
+    const policy = shipped().shrink;
+    const upload = { ...page.imageUpload, shrink: { ...policy, whole: { ...policy.whole, pixels: most }, pixels: { most, row } } };
+
+    await shrink(bytes(1024, type), upload);
+
+    expect([canvas.width, canvas.height]).toEqual([outWidth, outHeight]);
+    expect(Math.ceil(canvas.width / row) * row * canvas.height).toBeLessThanOrEqual(most);
 });
 
 test('where the canvas gives nothing at the own size, the picture is scaled', async () => {

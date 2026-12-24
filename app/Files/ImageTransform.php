@@ -93,6 +93,17 @@ final class ImageTransform
     }
 
     /**
+     * Whether $segment (as encoder() writes it) is the one in use. Either state of ext-exif counts: the command
+     * line's PHP may lack the extension the web server's has, and each then draws under its own.
+     */
+    public static function isCurrentEncoder(string $segment): bool
+    {
+        $plain = fn (string $encoder): string => preg_replace('/-noexif$/D', '', $encoder);
+
+        return $plain($segment) === $plain(self::encoder());
+    }
+
+    /**
      * The directory a file's derived files live under: its token, or a hash of any other name. An
      * OpenPNE 3 upload name holds slashes, may hold `\` or `..`, and Flysystem folds those on write, so
      * two such names could otherwise share one directory, or reach above the disk root.
