@@ -4,14 +4,8 @@ use App\Console\ScheduleOffset;
 use App\Features\Home\Actions\PublishHomeIssue;
 use App\Support\Housekeeping;
 use Illuminate\Console\Events\CommandStarting;
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schedule;
-
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
 
 try {
     $offset = ScheduleOffset::minutes(config('openpne.schedule.offset_minutes'));

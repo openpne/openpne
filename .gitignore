@@ -9,7 +9,6 @@
 /.codex
 /.cursor/
 /.idea
-/.nova
 /.phpunit.cache
 /.vscode
 /.zed
@@ -29,8 +28,6 @@
 /tests/e2e/.site
 /vendor
 _ide_helper.php
-Homestead.json
-Homestead.yaml
 Thumbs.db
 
 # Agent tooling state must never land in the repo (personal environment, not project code).
