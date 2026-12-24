@@ -73,6 +73,7 @@ export default function DiaryNew({
                         format={data.format}
                         onFormatChange={(format) => setData('format', format)}
                         editorPreference={composeEditor}
+                        attachmentsId="diary_images"
                     />
 
                     <Field label={t('Visibility')} htmlFor="diary_visibility" error={errors.visibility}>

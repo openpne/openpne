@@ -10,11 +10,13 @@ import {
     Heading3,
     Heading4,
     Italic,
+    KeyboardOff,
     Link2,
     List,
     ListOrdered,
     Minus,
     MoreHorizontal,
+    Paperclip,
     Quote,
     Rows3,
     SquareCode,
@@ -47,6 +49,8 @@ type RichTextEditorProps = {
     id?: string;
     /** Opening height in line boxes, read the same way `<textarea rows>` reads it. */
     rows?: number;
+    /** The form's file input: the toolbar then has a button that opens it. */
+    attachmentsId?: string;
     // Hyphen-named DOM attributes exactly as components/ui/field.tsx clone-injects them.
     'aria-required'?: 'true';
     'aria-invalid'?: 'true';
@@ -157,12 +161,14 @@ function ToolbarButton({
     label,
     pressed,
     disabled,
+    tabIndex,
     onClick,
     children,
 }: {
     label: string;
     pressed?: boolean;
     disabled?: boolean;
+    tabIndex?: number;
     onClick: () => void;
     children: ReactNode;
 }) {
@@ -172,6 +178,7 @@ function ToolbarButton({
                 type="button"
                 aria-pressed={pressed}
                 disabled={disabled}
+                tabIndex={tabIndex}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={onClick}
                 className={TOOLBAR_BUTTON_CLASS}
@@ -562,13 +569,44 @@ function TableMenu({ editor }: { editor: Editor }) {
     );
 }
 
+/** Opens the form's file input. What is picked goes with the entry, not into the text, so the list of attachments is shown. */
+function AttachButton({ inputId }: { inputId: string }) {
+    const t = useT();
+    const show = () => document.getElementById(inputId)?.scrollIntoView({ block: 'center' });
+
+    return (
+        <ToolbarButton
+            label={t('Attach a file')}
+            onClick={() => {
+                const input = document.getElementById(inputId) as HTMLInputElement | null;
+                // A full list, or one whose pictures are being shrunk, takes no pick.
+                if (input === null || input.disabled) {
+                    show();
+                    return;
+                }
+                const picked = () => requestAnimationFrame(show);
+                input.addEventListener('change', picked, { once: true });
+                input.addEventListener('cancel', () => input.removeEventListener('change', picked), { once: true });
+                input.click();
+            }}
+        >
+            <Paperclip className="size-4" />
+        </ToolbarButton>
+    );
+}
+
+/** Buttons that belong together: they wrap as one, and the wider gap around them sets them apart. */
+function ToolbarGroup({ children, className }: { children: ReactNode; className?: string }) {
+    return <div className={cn('flex items-center gap-0.5 pointer-coarse:gap-1', className)}>{children}</div>;
+}
+
 /**
  * The band's geometry is keyed to the host Panel's body padding (surface.tsx): at lg the negative
  * margin matches it exactly, so changing that padding moves this pair too. Anchoring the bar to the
  * visual viewport was tried and removed: the measurement differs per engine and lags scroll, so it
  * drifted off the keyboard on real hardware.
  */
-function FormattingToolbar({ editor, compact }: { editor: Editor; compact: boolean }) {
+function FormattingToolbar({ editor, compact, attachmentsId }: { editor: Editor; compact: boolean; attachmentsId?: string }) {
     const t = useT();
     const actions = useToolbarActions(editor);
 
@@ -581,33 +619,55 @@ function FormattingToolbar({ editor, compact }: { editor: Editor; compact: boole
 
             // The host Panel has to pass `overflow="visible"`, or the sticky resolves against the
             // clipped card instead of the page.
-            className="sticky top-below-place-0 z-10 flex flex-wrap items-center gap-0.5 border-b border-border bg-muted px-1 pointer-coarse:gap-1 lg:-mx-5 lg:px-5"
+            // On the narrowest phones the targets give up some width, so that the compact set stays one row.
+            className="sticky top-below-place-0 z-10 flex flex-wrap items-center gap-x-3 border-b border-border bg-muted px-1 max-[389px]:gap-x-1 max-[389px]:[&_button]:w-9 lg:-mx-5 lg:px-5"
         >
             {compact ? (
-                <>
+                <ToolbarGroup>
                     <ActionButton action={actions.bold} />
                     <ActionButton action={actions.h2} />
                     <ActionButton action={actions.bulletList} />
                     <LinkDialog editor={editor} />
                     <MoreMenu editor={editor} />
-                </>
+                </ToolbarGroup>
             ) : (
                 <>
-                    <ActionButton action={actions.bold} />
-                    <ActionButton action={actions.italic} />
-                    <ActionButton action={actions.strike} />
-                    <ActionButton action={actions.code} />
-                    <ActionButton action={actions.h2} />
-                    <ActionButton action={actions.h3} />
-                    <ActionButton action={actions.h4} />
-                    <ActionButton action={actions.bulletList} />
-                    <ActionButton action={actions.orderedList} />
-                    <ActionButton action={actions.quote} />
-                    <ActionButton action={actions.codeBlock} />
-                    <LinkDialog editor={editor} />
-                    <ActionButton action={actions.hr} />
-                    <TableMenu editor={editor} />
+                    <ToolbarGroup>
+                        <ActionButton action={actions.bold} />
+                        <ActionButton action={actions.italic} />
+                        <ActionButton action={actions.strike} />
+                        <ActionButton action={actions.code} />
+                    </ToolbarGroup>
+                    <ToolbarGroup>
+                        <ActionButton action={actions.h2} />
+                        <ActionButton action={actions.h3} />
+                        <ActionButton action={actions.h4} />
+                    </ToolbarGroup>
+                    <ToolbarGroup>
+                        <ActionButton action={actions.bulletList} />
+                        <ActionButton action={actions.orderedList} />
+                        <ActionButton action={actions.quote} />
+                        <ActionButton action={actions.codeBlock} />
+                    </ToolbarGroup>
+                    <ToolbarGroup>
+                        <LinkDialog editor={editor} />
+                        <ActionButton action={actions.hr} />
+                        <TableMenu editor={editor} />
+                    </ToolbarGroup>
                 </>
+            )}
+            {attachmentsId !== undefined && (
+                <ToolbarGroup>
+                    <AttachButton inputId={attachmentsId} />
+                </ToolbarGroup>
+            )}
+            {editor.isFocused && (
+                <ToolbarGroup className="ml-auto pointer-fine:hidden">
+                    {/* Out of the Tab order: it goes with the focus of the text, so it could not hold it. */}
+                    <ToolbarButton label={t('Hide the keyboard')} tabIndex={-1} onClick={() => editor.commands.blur()}>
+                        <KeyboardOff className="size-4" />
+                    </ToolbarButton>
+                </ToolbarGroup>
             )}
         </div>
     );
@@ -620,6 +680,7 @@ export default function RichTextEditor({
     label,
     id,
     rows,
+    attachmentsId,
     'aria-required': ariaRequired,
     'aria-invalid': ariaInvalid,
     'aria-describedby': ariaDescribedby,
@@ -666,7 +727,7 @@ export default function RichTextEditor({
 
     return (
         <div className="space-y-2">
-            {editor && <FormattingToolbar editor={editor} compact={isCompact} />}
+            {editor && <FormattingToolbar editor={editor} compact={isCompact} attachmentsId={attachmentsId} />}
             {editor && <EditorContent editor={editor} />}
         </div>
     );
