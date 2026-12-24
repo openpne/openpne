@@ -27,6 +27,7 @@ export function DiaryCommentRow({
     onDelete,
     reactions,
     onOpenActions,
+    highlighted = false,
 }: {
     comment: DiaryComment;
     /** False for a guest, whom a commenter's profile may send to the login wall. */
@@ -34,6 +35,8 @@ export function DiaryCommentRow({
     onDelete: (id: number) => void;
     reactions: RowReactions;
     onOpenActions?: (row: HTMLElement) => void;
+    /** The comment the address named, for a moment. */
+    highlighted?: boolean;
 }) {
     const t = useT();
     const row = useRef<HTMLLIElement>(null);
@@ -44,7 +47,7 @@ export function DiaryCommentRow({
     });
 
     return (
-        <li ref={row} tabIndex={-1} {...press} className={cn(REVEAL_ROW, PRESS_ROW, 'px-4 py-4 outline-none sm:px-5')}>
+        <li ref={row} id={`comment-${comment.id}`} tabIndex={-1} {...press} className={cn(REVEAL_ROW, PRESS_ROW, 'scroll-mt-below-place-2 px-4 py-4 outline-none transition-colors duration-1000 motion-reduce:transition-none sm:px-5', highlighted && 'bg-selected/8 duration-0')}>
             {((reactions.onToggle !== undefined && reactions.chips.length === 0) || comment.deletable) && (
                 <RevealBar>
                     {/* With chips the add button stands at their end; two of the same name on one row would be one too many. */}

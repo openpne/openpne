@@ -27,6 +27,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { commentsPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 import { focusAfterSend } from '@/lib/keep-focus';
+import { useLandedRow } from '@/lib/use-landed-row';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
@@ -57,6 +58,7 @@ export default function DiaryShow() {
     // Two rows of state, one per endpoint set: the entry and its comments are reacted to on different URLs.
     const sheet = useRowSheet();
     const hint = useRowActionsHint();
+    const landed = useLandedRow();
     const diaryReactions = useReactions(diaryReactionEndpoints, renderGeneration);
     const commentReactions = hint.learnedFrom(useReactions(diaryCommentReactionEndpoints, renderGeneration));
     const canReact = auth.user !== null;
@@ -151,6 +153,7 @@ export default function DiaryShow() {
                             <DiaryCommentRow
                                 key={comment.id}
                                 comment={comment}
+                                highlighted={landed === `comment-${comment.id}`}
                                 linkAuthor={auth.user !== null}
                                 onDelete={deleteComment}
                                 reactions={rowReactions(comment.id, comment.reactions, reactionVocabulary, canReact ? commentReactions : null)}

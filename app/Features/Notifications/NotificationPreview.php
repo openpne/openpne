@@ -176,7 +176,7 @@ final readonly class NotificationPreview
     }
 
     /** @param array<string, mixed> $data */
-    private static function id(array $data, string $key): ?int
+    public static function id(array $data, string $key): ?int
     {
         $value = $data[$key] ?? null;
 

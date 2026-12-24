@@ -70,7 +70,7 @@
             @endif
 
             @foreach ($thread->comments as $comment)
-                <dl>
+                <dl id="comment-{{ $comment->getKey() }}">
                     <dt>@foreach (\App\Support\LocalizedDate::dateTimeLines($comment->created_at) as $line){{ $line }}@if (! $loop->last)<br />@endif@endforeach</dt>
                     <dd>
                         <div class="title">
