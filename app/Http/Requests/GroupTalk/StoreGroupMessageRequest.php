@@ -3,6 +3,8 @@
 namespace App\Http\Requests\GroupTalk;
 
 use App\Features\GroupTalk\TalkBody;
+use App\Features\Stickers\StickerLook;
+use App\Features\Stickers\WordSticker;
 use App\Http\Requests\Concerns\MentionRules;
 use App\Http\Requests\Concerns\PostImageRules;
 use Illuminate\Foundation\Http\FormRequest;
@@ -100,5 +102,11 @@ class StoreGroupMessageRequest extends FormRequest
         $id = $this->validated()['reply_to_message_id'] ?? null;
 
         return $id === null ? null : (int) $id;
+    }
+
+    /** Not a rule: words whose look cannot be used are still sent, as words ({@see WordSticker::lookFor}). */
+    public function sticker(): ?StickerLook
+    {
+        return WordSticker::lookFor($this->validated('body'), $this->input('sticker'), $this->pickedImages() !== []);
     }
 }

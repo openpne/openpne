@@ -3,6 +3,7 @@
 namespace App\Features\DirectMessage\Queries;
 
 use App\Features\DirectMessage\DirectMessageComposeData;
+use App\Features\Stickers\StickerLook;
 use App\Models\DirectMessageRecipient;
 use App\Models\Member;
 
@@ -12,7 +13,7 @@ use App\Models\Member;
  */
 class ChatReplyLineage
 {
-    public function __invoke(Member $viewer, Member $counterpart, string $body): DirectMessageComposeData
+    public function __invoke(Member $viewer, Member $counterpart, string $body, ?StickerLook $sticker = null): DirectMessageComposeData
     {
         $answered = DirectMessageRecipient::query()
             ->ofDelivered()
@@ -31,6 +32,7 @@ class ChatReplyLineage
             body: $body,
             parentId: $answered === null ? null : (int) $answered->id,
             threadId: $answered === null ? null : (int) ($answered->thread_id ?? $answered->id),
+            sticker: $sticker,
         );
     }
 }

@@ -24,7 +24,7 @@ afterEach(cleanup);
 const message: ConversationMessage = {
     id: 7,
     cursor: '7',
-    body: 'Fifteen hundred works',
+    body: 'Fifteen hundred works', sticker: null,
     subject: null,
     author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false },
     createdAt: '2026-08-16T10:00:00+09:00',
@@ -69,4 +69,11 @@ test('a folded row by an AI account speaks the AI mark the hidden header drew', 
     const { container } = renderRow({ author: { id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: true } }, true);
 
     expect(container.querySelector('.sr-only')?.textContent).toBe('Rin (AI), 10:00');
+});
+
+test('a sticker is a picture named by its words', () => {
+    const { getByRole, queryByText } = renderRow({ body: 'Thank you!', sticker: 'neon' });
+
+    expect(getByRole('img', { name: 'Thank you!' })).toBeTruthy();
+    expect(queryByText('Thank you!', { selector: 'p' })).toBeNull();
 });

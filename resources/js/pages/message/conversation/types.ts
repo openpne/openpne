@@ -6,6 +6,8 @@ import type { MessageMember } from '../types';
 
 export interface ConversationMessage extends ChatStreamRow {
     body: string;
+    /** The look the body is drawn in as a sticker; null for ordinary words. */
+    sticker: string | null;
     /** The mailbox subject: null for a message written as chat, so the line is left out rather than drawn empty. */
     subject: string | null;
     author: MessageMember | null; // null → the author has withdrawn from the SNS

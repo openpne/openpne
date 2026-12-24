@@ -10,6 +10,7 @@ use App\Features\GroupTalk\GroupTalkRoomNotificationRows;
 use App\Features\GroupTalk\Queries\ReplyReferences;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
 use App\Features\GroupTalk\TalkBody;
+use App\Features\Stickers\StickerLook;
 use App\Features\Timeline\Actions\ResolveMentions;
 use App\Files\PostImages;
 use App\Mcp\Servers\OpenPneServer;
@@ -349,13 +350,13 @@ class TalkAnswerToolTest extends TalkToolsTestCase
                 parent::__construct($images, $mentions, $rows);
             }
 
-            public function __invoke(Member $author, Group $group, string $body, array $mentions = [], array $images = [], bool $mentionsRequired = false, ?GroupMessage $inReplyTo = null): GroupMessage
+            public function __invoke(Member $author, Group $group, string $body, array $mentions = [], array $images = [], bool $mentionsRequired = false, ?GroupMessage $inReplyTo = null, ?StickerLook $sticker = null): GroupMessage
             {
                 if ($this->times-- > 0) {
                     ($this->race)();
                 }
 
-                return parent::__invoke($author, $group, $body, $mentions, $images, $mentionsRequired, $inReplyTo);
+                return parent::__invoke($author, $group, $body, $mentions, $images, $mentionsRequired, $inReplyTo, $sticker);
             }
         });
     }

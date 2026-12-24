@@ -17,6 +17,7 @@ import { jumpToUnreadPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 import { useDateFormat } from '@/lib/use-date-format';
 import { cn } from '@/lib/utils';
+import type { OfferedStickers } from '@/lib/stickers/layout';
 import type { PageProps } from '@/types';
 import type { MessageMember } from '../types';
 import { ConversationComposer } from './composer';
@@ -33,6 +34,8 @@ interface ConversationProps extends PageProps {
     unreadSnapshot: ConversationUnreadSnapshot | null;
     /** Whether this conversation may be written to; false makes it read-only, not merely composer-less. */
     canSend: boolean;
+    /** What a sticker may be made of; null while the site has them switched off. */
+    stickers: OfferedStickers | null;
 }
 
 const NEAR_BOTTOM_PX = 96;
@@ -47,7 +50,7 @@ const atFoot = (): boolean => window.innerHeight + window.scrollY >= document.do
 export default function MessageConversation() {
     const t = useT();
     const date = useDateFormat();
-    const { counterpart, page, anchor, unreadSnapshot, canSend } = usePage<ConversationProps>().props;
+    const { counterpart, page, anchor, unreadSnapshot, canSend, stickers } = usePage<ConversationProps>().props;
     // A departed member leaves no id to key a conversation by, so every one of them is addressed by
     // the bucket's own literal.
     const path = `/messages/${counterpart?.id ?? 'withdrawn'}`;
@@ -243,15 +246,19 @@ export default function MessageConversation() {
 
     // The pin is claimed before the write, both because a send always lands you on your own words and
     // because what the write commits may be rendered before this handler resumes.
-    const send = async (body: string, images: File[]) => {
+    const send = async (body: string, images: File[], sticker?: string) => {
         pinned.current = true;
-        await streamSend(body, images);
+        await streamSend(body, images, (form) => {
+            if (sticker !== undefined) {
+                form.append('sticker', sticker);
+            }
+        });
         setAtBottom(true);
     };
 
     // Built once so the list's bottom rhythm and the pill's offset answer to the same fact: whether
     // the page ends on a bar or on its own last row.
-    const composer = counterpart !== null && canSend ? <ConversationComposer counterpartName={counterpart.name} onSend={send} /> : null;
+    const composer = counterpart !== null && canSend ? <ConversationComposer counterpartName={counterpart.name} stickers={stickers} onSend={send} /> : null;
 
     return (
         <>

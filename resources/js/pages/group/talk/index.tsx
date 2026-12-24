@@ -25,6 +25,7 @@ import { requestUnreadRefresh } from '@/lib/unread-refresh';
 import { cn } from '@/lib/utils';
 import type { CommunitySummary } from '@/pages/community/types';
 import type { MentionPayloadRow } from '@/lib/mention-draft';
+import type { OfferedStickers } from '@/lib/stickers/layout';
 import type { PageProps } from '@/types';
 import { MembersOnlyNotice } from '@/pages/group/members-only-notice';
 import { TalkComposer } from './composer';
@@ -59,6 +60,8 @@ interface TalkProps extends PageProps {
     reactionsVersion: number;
     /** The one set the site offers (docs/internals/reactions.md, "The vocabulary"). */
     reactionVocabulary: string[];
+    /** What a sticker may be made of; null while the site has them switched off. */
+    stickers: OfferedStickers | null;
 }
 
 const NEAR_BOTTOM_PX = 96;
@@ -142,7 +145,7 @@ export default function GroupTalkIndex() {
     const t = useT();
     const date = useDateFormat();
     const confirm = useConfirm();
-    const { group, page, anchor, canPost, isMember, joinPending, isMuted, talkUnreadSnapshot, unreadDigest, reactionsVersion, reactionVocabulary } =
+    const { group, page, anchor, canPost, isMember, joinPending, isMuted, talkUnreadSnapshot, unreadDigest, reactionsVersion, reactionVocabulary, stickers } =
         usePage<TalkProps>().props;
     // Memoized because the stream's poll and reads hang off their identity: a fresh object each render
     // would tear the interval down and start it again.
@@ -391,11 +394,14 @@ export default function GroupTalkIndex() {
 
     // The pin is claimed before the write, both because a send always lands you on your own words
     // and because what the write commits may be rendered before this handler resumes.
-    const send = async (body: string, mentions: MentionPayloadRow[], images: File[]) => {
+    const send = async (body: string, mentions: MentionPayloadRow[], images: File[], sticker?: string) => {
         pinned.current = true;
         const parent = replyTo;
         await streamSend(body, images, (form) => {
             appendMentions(mentions)(form);
+            if (sticker !== undefined) {
+                form.append('sticker', sticker);
+            }
             // Only when answering something — a present-but-empty reply_to_message_id 422s by design.
             if (parent !== null) {
                 form.append('reply_to_message_id', String(parent.message.id));
@@ -691,7 +697,7 @@ export default function GroupTalkIndex() {
             )}
 
             {canPost ? (
-                <TalkComposer groupId={group.id} groupName={group.name} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} onCancelReply={() => setReplyTo(null)} onSend={send} />
+                <TalkComposer groupId={group.id} groupName={group.name} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} onCancelReply={() => setReplyTo(null)} stickers={stickers} onSend={send} />
             ) : (
                 // With no composer standing on the screen's foot, this takes back both the padding the
                 // frame gives it and the home-indicator strip.

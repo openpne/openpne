@@ -13,6 +13,8 @@ export type TalkReplyReference =
 
 export interface TalkMessage extends ChatStreamRow {
     body: string;
+    /** The look the body is drawn in as a sticker; null for ordinary words. */
+    sticker: string | null;
     author: MemberRef | null; // null → the author has withdrawn from the SNS
     /** @mention ranges over the body, ascending and non-overlapping. Talk parses no hashtags. */
     mentions: MentionEntity[];

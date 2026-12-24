@@ -6,6 +6,7 @@ import { MentionTextarea } from '@/components/compose/mention-textarea';
 import { Tip } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
 import { type DraftMention, toPayload, type MentionPayloadRow } from '@/lib/mention-draft';
+import type { OfferedStickers } from '@/lib/stickers/layout';
 import type { TalkMessage } from './types';
 
 function replyPreview(message: TalkMessage, imageLabel: string, fileLabel: string): string {
@@ -57,6 +58,7 @@ export function TalkComposer({
     replyTo,
     replyPress,
     onCancelReply,
+    stickers = null,
     onSend,
 }: {
     groupId: number;
@@ -65,26 +67,31 @@ export function TalkComposer({
     /** Changes with every press on Reply, which brings the caret to the field. */
     replyPress?: number;
     onCancelReply: () => void;
-    onSend: (body: string, mentions: MentionPayloadRow[], images: File[]) => Promise<void>;
+    /** Null while the site has stickers switched off. */
+    stickers?: OfferedStickers | null;
+    /** `sticker` is the look the body is sent in; without one it is ordinary words. */
+    onSend: (body: string, mentions: MentionPayloadRow[], images: File[], sticker?: string) => Promise<void>;
 }) {
     const t = useT();
     const [mentions, setMentions] = useState<DraftMention[]>([]);
 
     // The mentions leave and come back with the text they stand in (see ChatComposer).
     const sent = useRef<DraftMention[]>([]);
-    const send = (body: string, images: File[]) => {
+    const send = (body: string, images: File[], sticker?: string) => {
         sent.current = mentions;
         setMentions([]);
 
         // Converted at submit, over the value actually being sent: the draft positions a mention
         // by UTF-16 offset, and the server measures code points.
-        return onSend(body, toPayload(mentions, body), images);
+        return onSend(body, toPayload(mentions, body), images, sticker);
     };
     const putBack = (offset: number) => setMentions((since) => [...sent.current, ...since.map((mention) => ({ ...mention, start: mention.start + offset }))]);
 
     return (
         <ChatComposer
             onSend={send}
+            onSendOffered={(words, sticker) => onSend(words, [], [], sticker)}
+            stickers={stickers}
             onPutBack={putBack}
             above={replyTo !== null && <ReplyStrip replyTo={replyTo} press={replyPress} onCancel={onCancelReply} />}
             field={(body, setBody) => (

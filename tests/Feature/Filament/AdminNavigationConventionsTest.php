@@ -19,6 +19,7 @@ use App\Filament\Pages\MemberPrivacySettings;
 use App\Filament\Pages\RegistrationSettings;
 use App\Filament\Pages\SitePolicySettings;
 use App\Filament\Pages\SnsBaseSettings;
+use App\Filament\Pages\StickerSettings;
 use App\Filament\Pages\TermSettings;
 use App\Filament\Pages\TimelineSettings;
 use App\Filament\Resources\GroupCategories\GroupCategoryResource;
@@ -202,6 +203,7 @@ class AdminNavigationConventionsTest extends TestCase
             DiarySettings::class,
             GroupSettings::class,
             GroupCategoryResource::class,
+            StickerSettings::class,
             ImageSettings::class,
             LinkCardSettings::class,
             AiSettings::class,

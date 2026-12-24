@@ -23,6 +23,7 @@ use App\Filament\Pages\MemberPrivacySettings;
 use App\Filament\Pages\RegistrationSettings;
 use App\Filament\Pages\SitePolicySettings;
 use App\Filament\Pages\SnsBaseSettings;
+use App\Filament\Pages\StickerSettings;
 use App\Filament\Pages\TermSettings;
 use App\Filament\Pages\ThemeSettings;
 use App\Filament\Pages\TimelineSettings;
@@ -65,6 +66,7 @@ class AdminUnsavedChangesTest extends TestCase
         RegistrationSettings::class => ['registration_mode' => 'closed'],
         SitePolicySettings::class => ['user_agreement' => 'Terms'],
         SnsBaseSettings::class => ['sns_title' => 'A title'],
+        StickerSettings::class => ['sticker_words' => 'Hello'],
         TermSettings::class => ['ja__friend' => '友だち'],
         ThemeSettings::class => ['classic_theme' => 'cerulean'],
         TimelineSettings::class => ['timeline_posting_enabled' => false],

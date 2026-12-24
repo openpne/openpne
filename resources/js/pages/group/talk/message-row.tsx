@@ -9,6 +9,7 @@ import { EntityText } from '@/components/entity-text';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { LinkCard } from '@/components/link-card';
+import { drawsLook, Sticker } from '@/components/stickers/sticker';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { Tip } from '@/components/ui/tooltip';
 import type { ChatReactionChip } from '@/lib/chat/types';
@@ -190,6 +191,7 @@ export function TalkMessageRow({
     const t = useT();
     const author = message.author;
     const hasBody = message.body.trim() !== '';
+    const asSticker = hasBody && drawsLook(message.sticker);
     const row = useRef<HTMLLIElement>(null);
     // An empty vocabulary is reactions switched off: no way to add, wherever the row offers one.
     const canReact = reactions.canReact && reactions.vocabulary.length > 0;
@@ -208,13 +210,18 @@ export function TalkMessageRow({
         <>
             {/* Trimmed rather than compared to '': an upgraded body may be whitespace, and an empty
                 paragraph would leave its height behind. */}
-            {hasBody && (
+            {asSticker && (
+                <div className={cn(!grouped && 'mt-1')}>
+                    <Sticker words={message.body} look={message.sticker!} className="w-50 max-w-full" />
+                </div>
+            )}
+            {hasBody && !asSticker && (
                 <p className={cn('whitespace-pre-wrap break-words', !grouped && 'mt-1')}>
                     <EntityText text={message.body} mentions={message.mentions} />
                     <EditedMark at={message.editedAt} className="ml-1" />
                 </p>
             )}
-            {!hasBody && message.editedAt !== null && (
+            {(!hasBody || asSticker) && message.editedAt !== null && (
                 <p>
                     <EditedMark at={message.editedAt} />
                 </p>

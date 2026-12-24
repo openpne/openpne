@@ -29,7 +29,7 @@ const allOn: Record<FeatureKey, boolean> = {
     mcp: true,
     reactions: true,
     block: true,
-    uploadFile: true,
+    uploadFile: true, stickers: true,
 };
 
 const hrefs = (enabled: Record<FeatureKey, boolean>) => visibleNavSections(enabled, 'issue').map((section) => section.href);
@@ -44,7 +44,7 @@ test('a section goes with its unit', () => {
     assert.equal(hrefs({ ...allOn, friend: false }).includes('/friend/list'), false);
     assert.equal(hrefs({ ...allOn, timeline: false }).includes('/timeline'), false);
     assert.equal(hrefs({ ...allOn, group: false }).includes('/groups/mine'), false);
-    assert.equal(hrefs({ ...allOn, uploadFile: false }).includes('/files'), false);
+    assert.equal(hrefs({ ...allOn, uploadFile: false, stickers: false }).includes('/files'), false);
 });
 
 test('the groups section lands on the joined list, where the badge it carries is explained', () => {

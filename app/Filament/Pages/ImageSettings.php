@@ -20,7 +20,7 @@ use Illuminate\Contracts\Support\Htmlable;
  */
 class ImageSettings extends SettingGroupPage
 {
-    protected static ?int $navigationSort = 17;
+    protected static ?int $navigationSort = 18;
 
     public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
     {

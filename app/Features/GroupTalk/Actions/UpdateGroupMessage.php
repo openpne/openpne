@@ -9,6 +9,7 @@ use App\Features\GroupTalk\Exceptions\GroupTalkActionFailure;
 use App\Features\GroupTalk\GroupTalkPermissions;
 use App\Features\GroupTalk\TalkReactionVersion;
 use App\Features\GroupTalk\TalkWriteLock;
+use App\Features\Stickers\WordSticker;
 use App\Features\Timeline\Actions\ResolveEditedMentions;
 use App\Models\GroupMessage;
 use App\Models\Member;
@@ -52,6 +53,9 @@ class UpdateGroupMessage
                 return $message;
             }
 
+            if (! WordSticker::fits($body)) {
+                $message->sticker = null;
+            }
             EditedBody::write($message, $body);
 
             $message->mentions()->delete();

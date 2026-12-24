@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\DirectMessage;
 
+use App\Features\Stickers\StickerLook;
+use App\Features\Stickers\WordSticker;
 use App\Http\Requests\Concerns\MentionRules;
 use App\Http\Requests\Concerns\PostImageRules;
 use Illuminate\Foundation\Http\FormRequest;
@@ -72,5 +74,11 @@ class StoreChatMessageRequest extends FormRequest
     public function pickedImages(): array
     {
         return $this->file('images', []);
+    }
+
+    /** Not a rule: words whose look cannot be used are still sent, as words ({@see WordSticker::lookFor}). */
+    public function sticker(): ?StickerLook
+    {
+        return WordSticker::lookFor($this->validated('body'), $this->input('sticker'), $this->pickedImages() !== []);
     }
 }

@@ -39,6 +39,9 @@ enum Feature: string
 
     case UploadFile = 'uploadFile';
 
+    /** Owns no route: it governs what a composer offers and what a sent message may carry. */
+    case Stickers = 'stickers';
+
     /** The `sns_settings` key holding this unit's flag. */
     public function settingKey(): SnsSettingKey
     {
@@ -55,6 +58,7 @@ enum Feature: string
             self::Reactions => SnsSettingKey::FeatureReactionsEnabled,
             self::Block => SnsSettingKey::FeatureBlockEnabled,
             self::UploadFile => SnsSettingKey::FeatureUploadFileEnabled,
+            self::Stickers => SnsSettingKey::FeatureStickersEnabled,
         };
     }
 
@@ -120,7 +124,7 @@ enum Feature: string
             // The `/mcp` routes come from the package unnamed and carry the gate by hand (routes/ai.php);
             // the named ones are the OAuth sign-in surface.
             self::Mcp => ['passport.', 'mcp.oauth.'],
-            self::Reactions => [],
+            self::Reactions, self::Stickers => [],
             self::Block => ['block.'],
             self::UploadFile => ['upload_file.'],
         };

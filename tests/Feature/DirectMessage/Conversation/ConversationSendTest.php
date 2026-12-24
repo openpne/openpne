@@ -361,4 +361,17 @@ class ConversationSendTest extends ConversationTestCase
         $this->assertNotNull($route);
         $this->assertContains('throttle:direct-message-send', $route->gatherMiddleware());
     }
+
+    public function test_a_sticker_keeps_its_look_beside_the_words(): void
+    {
+        Notification::fake();
+        [$viewer, $counterpart] = Member::factory()->count(2)->create();
+        $url = "/messages/{$counterpart->getKey()}";
+
+        $this->actingAs($viewer)->postJson($url, ['body' => 'Thank you!', 'sticker' => 'pop'])->assertCreated()->assertJsonPath('sticker', 'pop');
+        $this->actingAs($counterpart)->getJson("/messages/{$viewer->getKey()}/messages")->assertJsonPath('messages.0.sticker', 'pop')->assertJsonPath('messages.0.body', 'Thank you!');
+
+        $this->setSnsSetting(SnsSettingKey::FeatureStickersEnabled, false);
+        $this->actingAs($viewer)->postJson($url, ['body' => 'Thanks', 'sticker' => 'pop'])->assertCreated()->assertJsonPath('sticker', null);
+    }
 }
