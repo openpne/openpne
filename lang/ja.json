@@ -2186,6 +2186,7 @@
     "Today": "今日",
     "Today's birthdays": "今日が誕生日のメンバー",
     "Toggle navigation": "ナビゲーション切替",
+    "Tomorrow": "明日",
     "Too Early": "リクエスト間隔が早すぎる",
     "Too large to send": "大きすぎて送信できません",
     "Too large to send. Shorten the text or reduce the attachments.": "大きすぎて送信できません。本文を短くするか、添付を減らしてください。",
@@ -2457,6 +2458,7 @@
     "Your search queries did not match any %community% events.": "該当する%community%イベントはありませんでした。",
     "Your session has expired": "ログインの有効期限が切れました",
     "Your two-factor settings changed while this page was open. Please try again.": "このページを開いている間に2要素認証の設定が変更されました。もう一度お試しください。",
+    "Your upcoming events": "参加予定のイベント",
     "Zone": "ゾーン",
     "“:name” is asking to connect.": "「:name」が接続を求めています。"
 }

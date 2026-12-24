@@ -8,7 +8,9 @@ import type { PageProps } from '@/types';
 import { ActivityRow, type CommunityActivityEntry } from './community/activity-row';
 import { DiaryRow } from './diary/diary-row';
 import type { DiarySummary } from './diary/types';
+import { JoinedEventsPanel } from './home/joined-events';
 import { SiteNotice, type SiteNoticeBody } from './home/site-notice';
+import type { UpcomingEvent } from './home/types';
 import { WelcomePanel } from './home/welcome';
 import { TimelineRow } from './timeline/timeline-row';
 import type { TimelinePostEntry } from './timeline/types';
@@ -29,6 +31,8 @@ interface DashboardProps extends PageProps {
     timeline: TimelinePostEntry[];
     groupActivity: CommunityActivityEntry[];
     myDiaries: DiarySummary[];
+    /** Empty where `/` serves the other home page. */
+    joinedEvents: UpcomingEvent[];
     notice: SiteNoticeBody | null;
 }
 
@@ -126,7 +130,7 @@ function DigestSection({ title, viewAllHref, children }: { title: string; viewAl
 
 export default function Dashboard() {
     const t = useT();
-    const { auth, announcements, newcomer, friendDiaries, diaries, commentedDiaries, timeline, groupActivity, myDiaries, enabledFeatures, notice, modernHome } =
+    const { auth, announcements, newcomer, friendDiaries, diaries, commentedDiaries, timeline, groupActivity, myDiaries, joinedEvents, enabledFeatures, notice, modernHome } =
         usePage<DashboardProps>().props;
     const user = auth.user;
 
@@ -145,6 +149,8 @@ export default function Dashboard() {
             <SiteNotice notice={notice} />
 
             <AnnouncementsPanel announcements={announcements} />
+
+            <JoinedEventsPanel events={joinedEvents} />
 
             {newcomer && <WelcomePanel name={user.name} enabledFeatures={enabledFeatures} />}
 

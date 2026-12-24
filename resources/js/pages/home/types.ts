@@ -109,6 +109,8 @@ export interface IssuePageProps extends PageProps {
     prev: IssueRef | null;
     /** Always null on the current issue — there is nothing after it yet. */
     next: IssueRef | null;
+    /** The front page's alone, when `/` serves it: those the reader is taking part in, soonest first. */
+    joinedEvents?: UpcomingEvent[];
     /** The front page's alone, and null there on a day with none; not part of the issue. */
     birthdays?: TodaysBirthdays | null;
     /** Null unless this page is the one `/` serves; a past day's page sends null too. */
