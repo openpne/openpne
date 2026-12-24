@@ -50,15 +50,13 @@ export default function DashboardPage({ title, note, links, steps, secondFactor,
             {/* The site itself comes before the administrator's own account. */}
             {steps.length > 0 && <FirstSteps steps={steps} />}
             {secondFactor && <SecondFactorReminder {...secondFactor} />}
-            <Panel flush>
-                <ul className="grid grid-cols-2 gap-1 p-2 md:grid-cols-3 xl:grid-cols-4">
-                    {statistics.map((statistic) => (
-                        <li key={statistic.label}>
-                            <StatisticCell {...statistic} />
-                        </li>
-                    ))}
-                </ul>
-            </Panel>
+            <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+                {statistics.map((statistic) => (
+                    <li key={statistic.label}>
+                        <StatisticCard {...statistic} />
+                    </li>
+                ))}
+            </ul>
             <RecentMembers members={recentMembers} />
         </>
     );
@@ -186,14 +184,14 @@ function SecondFactorReminder({ lacks, url }: NonNullable<Props['secondFactor']>
 }
 
 const toneClass = {
-    low: { rest: 'bg-warning/20', hover: 'hover:bg-warning/30' },
-    bad: { rest: 'bg-destructive/10', hover: 'hover:bg-destructive/20' },
+    low: { rest: 'border-warning/40 bg-warning/10', hover: 'hover:bg-warning/20' },
+    bad: { rest: 'border-destructive/30 bg-destructive/10', hover: 'hover:bg-destructive/20' },
 };
 
-function StatisticCell({ label, value, note, tone, screen }: Statistic) {
+function StatisticCard({ label, value, note, tone, screen }: Statistic) {
     // On a tint the muted grey is too faint to read.
     const muted = tone ? 'text-foreground' : 'text-muted-foreground';
-    const className = cn('block h-full rounded-md px-3 py-2.5', tone && toneClass[tone].rest);
+    const className = cn('block h-full rounded-card border border-border bg-card p-4', tone && toneClass[tone].rest);
     const content = (
         <>
             <span className={cn('block text-xs', muted)}>

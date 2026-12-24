@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { MessageCircle, Users } from 'lucide-react';
+import { MessageCircle, Users, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { CountBadge } from '@/components/entry-row';
 import { commentsPhrase, participantsPhrase } from '@/lib/count-phrase';
@@ -18,22 +18,24 @@ export interface BoardCardRow {
 
 /**
  * Title-first rather than the canonical EntryRow: inside a section about one group the question is
- * what is being discussed, not who is posting. The rows run to the edges of the section, which is
- * the one box here, and its heading already carries the icon of the kind.
+ * what is being discussed, not who is posting.
  */
-export function BoardCards({ rows }: { rows: BoardCardRow[] }) {
+export function BoardCards({ rows, icon: Icon }: { rows: BoardCardRow[]; icon: LucideIcon }) {
     const t = useT();
 
     return (
-        <ul className="-mx-4 -mt-2 divide-y divide-border sm:-mx-5">
+        <ul className="space-y-2">
             {rows.map((row) => (
                 <li key={row.id}>
                     <Link
                         href={row.href}
-                        className="block px-4 py-3 transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-5"
+                        className="block rounded-xl border border-border px-3.5 py-3 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                         <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-                            <span className="min-w-0 flex-1 basis-[8em] truncate text-base text-foreground">{row.name}</span>
+                            <span className="flex min-w-0 flex-1 basis-[8em] items-center gap-2">
+                                <Icon className="size-4 shrink-0 text-primary" aria-hidden />
+                                <span className="min-w-0 truncate text-base text-foreground">{row.name}</span>
+                            </span>
                             <span className="ml-auto max-w-full text-xs text-muted-foreground">{row.date}</span>
                         </div>
                         {(row.commentCount > 0 || (row.participantCount ?? 0) > 0) && (

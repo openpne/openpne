@@ -9,7 +9,7 @@ use RecursiveIteratorIterator;
 use Tests\TestCase;
 
 /**
- * A box with one thick edge is banned under resources/js (docs/internals/boxes.md). Hairlines and the
+ * A box with one thick edge is banned under resources/js (docs/internals/notices.md). Hairlines and the
  * 2px a connecting line uses pass; a quotation's line is authored content and lives in app.css.
  */
 class SideStripeGuardTest extends TestCase
@@ -28,7 +28,7 @@ class SideStripeGuardTest extends TestCase
         }
         sort($offenders);
 
-        $this->assertSame([], $offenders, 'A thick side border — say the status with the tint and an icon (docs/internals/boxes.md): '.implode(', ', $offenders));
+        $this->assertSame([], $offenders, 'A thick side border — say the status with the tint and an icon (docs/internals/notices.md): '.implode(', ', $offenders));
     }
 
     #[DataProvider('classes')]
