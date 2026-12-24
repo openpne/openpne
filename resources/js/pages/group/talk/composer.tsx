@@ -80,19 +80,19 @@ export function TalkComposer({
 
     // The mentions leave and come back with the text they stand in (see ChatComposer).
     const sent = useRef<DraftMention[]>([]);
-    const send = (body: string, images: File[], ...as: [sticker?: string, poll?: PollDraft]) => {
+    const take = () => {
         sent.current = mentions;
         setMentions([]);
-
-        // Converted at submit, over the value actually being sent: the draft positions a mention
-        // by UTF-16 offset, and the server measures code points.
-        return onSend(body, toPayload(mentions, body), images, ...as);
     };
+    // Converted at submit, over the value actually being sent: the draft positions a mention
+    // by UTF-16 offset, and the server measures code points.
+    const send = (body: string, images: File[], ...as: [sticker?: string, poll?: PollDraft]) => onSend(body, toPayload(sent.current, body), images, ...as);
     const putBack = (offset: number) => setMentions((since) => [...sent.current, ...since.map((mention) => ({ ...mention, start: mention.start + offset }))]);
 
     return (
         <ChatComposer
             onSend={send}
+            onTake={take}
             onSendOffered={(words, sticker) => onSend(words, [], [], sticker)}
             stickers={stickers}
             takesPoll={takesPoll}
