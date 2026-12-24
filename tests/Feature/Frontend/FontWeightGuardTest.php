@@ -36,6 +36,8 @@ class FontWeightGuardTest extends TestCase
         'components/brand-mark.tsx' => 1,
         'components/brand-name.tsx' => 1,
         'components/initial-badge.tsx' => 1,
+        // A site's own word drawn as a small badge, white on a color.
+        'components/reactions/reaction-face.tsx' => 1,
     ];
 
     /**

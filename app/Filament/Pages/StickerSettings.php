@@ -20,7 +20,7 @@ use Illuminate\Contracts\Support\Htmlable;
 /** The words and the looks members are offered for a word sticker. */
 class StickerSettings extends SettingGroupPage
 {
-    protected static ?int $navigationSort = 17;
+    protected static ?int $navigationSort = 18;
 
     public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
     {

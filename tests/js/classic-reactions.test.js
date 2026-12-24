@@ -365,37 +365,30 @@ test('the picker closes on a press outside and on Escape, and opens upward where
     assert.equal(details.open, false);
     assert.equal(document.activeElement, summary);
 
+    // happy-dom lays nothing out, so the sizes are given here.
     const picker = details.querySelector('.reactionPicker');
-    picker.getBoundingClientRect = () => ({ top: window.innerHeight - 10, bottom: window.innerHeight + 60, left: 0, right: 140 });
-    details.open = true;
-    await toggled();
-    assert.equal(details.classList.contains('reactionAddUp'), true);
-    details.open = false;
-    await toggled();
+    const size = (name, value) => Object.defineProperty(picker, name, { configurable: true, get: () => value });
+    size('offsetHeight', 200);
+    size('offsetWidth', 184);
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 800 });
+    const placed = async (top, left) => {
+        details.getBoundingClientRect = () => ({ top, bottom: top + 26, left, right: left + 26 });
+        details.open = true;
+        await toggled();
+        details.open = false;
 
-    // Cut off on the right: it opens leftward only where the left has room for it. happy-dom lays
-    // nothing out, so the viewport is the only clip here.
-    const width = 800;
-    const computed = window.getComputedStyle;
-    window.getComputedStyle = () => ({ overflowX: 'visible', overflowY: 'visible' });
-    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: width });
-    picker.getBoundingClientRect = () => ({ top: 0, bottom: 70, left: width - 40, right: width + 110, width: 150 });
-    details.getBoundingClientRect = () => ({ top: 0, bottom: 24, left: width - 64, right: width - 40 });
-    details.open = true;
-    await toggled();
-    assert.equal(details.classList.contains('reactionAddLeft'), true);
-    details.open = false;
-    await toggled();
-    assert.equal(details.classList.contains('reactionAddLeft'), false);
-    details.getBoundingClientRect = () => ({ top: 0, bottom: 24, left: 76, right: 100 });
-    details.open = true;
-    await toggled();
-    assert.equal(details.classList.contains('reactionAddLeft'), false);
-    details.open = false;
-    await toggled();
-    delete picker.getBoundingClientRect;
+        return [picker.style.top, picker.style.left, picker.style.maxHeight];
+    };
+    const height = window.innerHeight;
+    assert.deepEqual(await placed(100, 50), ['130px', '50px', '200px']);
+    assert.deepEqual(await placed(height - 30, 50), [`${height - 234}px`, '50px', '200px']);
+    assert.deepEqual(await placed(100, 790), ['130px', '616px', '200px']);
+    // Neither side holds it: the roomier one, scrolled.
+    size('offsetHeight', height);
+    assert.deepEqual((await placed(height - 100, 50))[2], `${height - 108}px`);
+    delete picker.offsetHeight;
+    delete picker.offsetWidth;
     delete details.getBoundingClientRect;
-    window.getComputedStyle = computed;
     delete document.documentElement.clientWidth;
 });
 
@@ -637,4 +630,36 @@ test('a second finger lifted while a long press is held keeps its own click', as
     chip.dispatchEvent(other);
     assert.equal(other.defaultPrevented, false);
     touch('pointerup', 50, true);
+});
+
+test('a word is drawn by its face, asks for its effect once it is given, and is no button once the site stopped offering it', async () => {
+    document.body.innerHTML = `
+        <div class="like" data-reactions="diary-2" data-reactions-list="/diary/2/reactions">
+            <form method="POST" action="/diary/2/reactions" data-reactions-store="/diary/2/reactions" data-reactions-delete="/diary/2/reactions/delete">
+                <span class="reactionChips"></span>
+                <details class="reactionAdd"><summary></summary><span class="reactionPicker"><button type="submit" name="emoji" value="site:9" data-reaction-effect="rise" formaction="/diary/2/reactions" aria-pressed="false">x</button></span></details>
+            </form>
+        </div>`;
+    const other = document.querySelector('[data-reactions]');
+    const asked = [];
+    document.addEventListener('reaction-effect:play', (event) => asked.push([event.target.value, event.detail.effect]));
+    const answer = window.fetch;
+    window.fetch = () => Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ reactions: [
+            { emoji: 'site:9', count: 1, mine: true, face: { name: '<b>', color: '#c62828', imageUrl: null } },
+            { emoji: 'site:4', count: 2, mine: false, face: { name: 'Onigiri', color: null, imageUrl: '/a.png' } },
+        ] }),
+    });
+
+    press(other.querySelector('.reactionPicker button'));
+    await settle();
+    await settle();
+    window.fetch = answer;
+
+    const [given, retired] = other.querySelectorAll('.reactionChip');
+    assert.equal(given.querySelector('.reactionWord').textContent, '<b>');
+    assert.deepEqual(asked, [['site:9', 'rise']]);
+    assert.equal(retired.tagName, 'SPAN');
+    assert.equal(retired.querySelector('img').alt, 'Onigiri');
 });

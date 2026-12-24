@@ -32,13 +32,14 @@ import { timelineReactionEndpoints } from './reactions';
 import { TimelineReplyRow } from './reply-row';
 import type { TimelinePostEntry } from './types';
 import { useEditTimelinePost } from './use-edit-post';
+import type { ReactionOption } from '@/lib/reactions/types';
 
 interface ShowProps extends PageProps {
     post: TimelinePostEntry;
     replies: TimelinePostEntry[];
     viewerId: number;
     canPost: boolean;
-    reactionVocabulary: string[];
+    reactionVocabulary: ReactionOption[];
     /** Fresh on every server render, so a reply posted or deleted resets what a write was answered with. */
     renderGeneration: string;
 }

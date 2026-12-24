@@ -22,6 +22,7 @@ use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\MemberImage;
+use App\Models\SiteReaction;
 use App\Models\TimelinePost;
 use App\Support\Feature;
 use Illuminate\Database\Eloquent\Model;
@@ -51,6 +52,8 @@ class FilePolicy extends BasePolicy
         return match (true) {
             // Public: a banner shows to guests (the before-login placement).
             $owner instanceof BannerImage => true,
+            // Public: a web-public diary shows its reactions to guests.
+            $owner instanceof SiteReaction => true,
             // Guest-readable only as the avatar a web-public profile or diary shows; any other member-owned
             // file (an OpenPNE 3 upload) sat behind login there too.
             $owner instanceof Member => $viewer === null
@@ -81,8 +84,8 @@ class FilePolicy extends BasePolicy
     }
 
     /**
-     * The feature unit $owner belongs to, or null for the two owners no unit governs: a member's
-     * avatar and a banner image. A topic/event owner names its own unit — Feature::enabled() walks
+     * The feature unit $owner belongs to, or null for the owners no unit governs: a member's
+     * avatar, a banner image, and a reaction's picture, which the admin panel shows while reactions are off. A topic/event owner names its own unit — Feature::enabled() walks
      * to `group` from there, so switching groups off takes their files too.
      */
     private function owningFeature(?Model $owner): ?Feature

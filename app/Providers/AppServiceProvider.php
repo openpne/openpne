@@ -37,6 +37,7 @@ use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
+use App\Models\SiteReaction;
 use App\Models\TimelinePost;
 use App\Observers\MemberObserver;
 use App\Policies\FilePolicy;
@@ -252,6 +253,7 @@ class AppServiceProvider extends ServiceProvider
             'message' => DirectMessage::class,
             'timelinePost' => TimelinePost::class,
             'groupMessage' => GroupMessage::class,
+            'siteReaction' => SiteReaction::class,
         ]);
 
         Gate::policy(File::class, FilePolicy::class);

@@ -35,7 +35,7 @@ class ReactionsFeatureToggleTest extends TestCase
             [(int) $diary->getKey() => [['emoji' => ReactionVocabulary::LIKE, 'count' => 1, 'mine' => true]]],
             app(ReactionAggregates::class)($viewer, Diary::class, [(int) $diary->getKey()]),
         );
-        $this->assertSame(ReactionVocabulary::all(), ReactionVocabulary::offered());
+        $this->assertSame(ReactionVocabulary::all(), array_column(ReactionVocabulary::offered(), 'emoji'));
     }
 
     public function test_switched_off_the_routes_answer_404_and_write_nothing(): void

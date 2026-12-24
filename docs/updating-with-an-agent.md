@@ -198,7 +198,7 @@ why a change was made, ask the person, or write that the reason is not known: do
 A server needs neither Composer nor Node for this one, as for a release's own. The version is `NEW`
 with `-site.1` after it, and `-site.2` for the next build on the same release. The commands build the
 last commit, so commit first. They run on Linux, with `python3` and `unzip`, and download from Packagist,
-npm and `fonts.bunny.net` (a font of the Modern pages):
+GitHub and npm:
 
 ```bash
 .github/scripts/release-archive.sh build HEAD ../out NEW-site.1

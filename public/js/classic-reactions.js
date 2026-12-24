@@ -76,6 +76,32 @@
         });
     }
 
+    /** What stands for a reaction, as the page draws it (components/reaction-face.blade.php). */
+    function faceOf(shown) {
+        var face = document.createElement(shown.face && shown.face.imageUrl ? 'img' : 'span');
+        face.setAttribute('data-reaction-face', '');
+        if (!shown.face) {
+            face.textContent = shown.emoji;
+        } else if (shown.face.imageUrl) {
+            face.className = 'reactionPicture';
+            face.src = shown.face.imageUrl;
+            face.alt = shown.face.name;
+            face.title = shown.face.name;
+        } else {
+            face.className = 'reactionWord';
+            face.style.backgroundColor = shown.face.color || '';
+            face.textContent = shown.face.name;
+        }
+
+        return face;
+    }
+
+    function pickerButton(box, emoji) {
+        return Array.prototype.find.call(box.querySelectorAll('.reactionPicker button'), function (button) {
+            return button.value === emoji;
+        });
+    }
+
     function chipButton(form, chip) {
         var button = document.createElement('button');
         var count = document.createElement('span');
@@ -87,7 +113,8 @@
         button.setAttribute('aria-pressed', chip.mine ? 'true' : 'false');
         count.className = 'reactionCount';
         count.textContent = String(chip.count);
-        button.appendChild(document.createTextNode(chip.emoji + ' '));
+        button.appendChild(faceOf(chip));
+        button.appendChild(document.createTextNode(' '));
         button.appendChild(count);
 
         return button;
@@ -103,7 +130,8 @@
         }
         count.className = 'reactionCount';
         count.textContent = String(chip.count);
-        span.appendChild(document.createTextNode(chip.emoji + ' '));
+        span.appendChild(faceOf(chip));
+        span.appendChild(document.createTextNode(' '));
         span.appendChild(count);
 
         return span;
@@ -116,7 +144,8 @@
             row.removeChild(row.firstChild);
         }
         chips.forEach(function (chip) {
-            row.appendChild(form ? chipButton(form, chip) : chipText(box, chip));
+            // One the site no longer offers can be taken back but not added.
+            row.appendChild(form && (chip.mine || pickerButton(box, chip.emoji)) ? chipButton(form, chip) : chipText(box, chip));
         });
         if (form) {
             Array.prototype.forEach.call(box.querySelectorAll('.reactionPicker button'), function (button) {
@@ -129,13 +158,27 @@
 
     var quietFocus = false;
 
+    /** The module that plays it may be absent, and then nothing happens. */
+    function askForEffect(box, emoji) {
+        var chip = Array.prototype.find.call(box.querySelectorAll('.reactionChips button'), function (button) {
+            return button.value === emoji && button.getAttribute('aria-pressed') === 'true';
+        });
+        var option = pickerButton(box, emoji);
+        if (chip && option) {
+            chip.dispatchEvent(new CustomEvent('reaction-effect:play', { bubbles: true, detail: { effect: option.getAttribute('data-reaction-effect') } }));
+        }
+    }
+
     /** Focus stays on the chip that was pressed, or goes to the add control when that chip is gone; moving it opens no tip. */
     function refocus(box, emoji) {
         var chip = Array.prototype.find.call(box.querySelectorAll('.reactionChips button'), function (button) {
             return button.value === emoji;
         });
         quietFocus = true;
-        (chip || box.querySelector('.reactionAdd summary')).focus();
+        var target = chip || box.querySelector('.reactionAdd summary');
+        if (target) {
+            target.focus();
+        }
         quietFocus = false;
     }
 
@@ -187,6 +230,7 @@
         }
 
         var emoji = submitter.value;
+        var adding = submitter.getAttribute('aria-pressed') !== 'true';
         var body = new FormData(form);
         body.delete('respond');
         body.set('emoji', emoji);
@@ -211,6 +255,9 @@
                 if (!picker) {
                     refocus(box, emoji);
                 }
+                if (adding) {
+                    askForEffect(box, emoji);
+                }
             });
         }).catch(function () {
             // Nothing to undo: the box was never changed ahead of the answer.
@@ -219,40 +266,38 @@
         });
     });
 
-    function clipBottom(element) {
-        var bottom = window.innerHeight;
-        for (var node = element.parentElement; node; node = node.parentElement) {
-            if (window.getComputedStyle(node).overflowY !== 'visible') {
-                bottom = Math.min(bottom, node.getBoundingClientRect().bottom);
-            }
-        }
+    var PICKER_GAP = 4;
 
-        return bottom;
+    /**
+     * Placed against the window: a skin's own clipping boxes would cut off a picker this tall. It opens
+     * below its button, or above where there is more room, and scrolls when neither side holds it.
+     */
+    function placePicker(details) {
+        var picker = details.querySelector('.reactionPicker');
+        var button = details.getBoundingClientRect();
+        var below = window.innerHeight - button.bottom - PICKER_GAP * 2;
+        var above = button.top - PICKER_GAP * 2;
+        picker.style.position = 'fixed';
+        picker.style.maxHeight = '';
+        var up = picker.offsetHeight > below && above > below;
+        picker.style.maxHeight = Math.min(picker.offsetHeight, up ? above : below) + 'px';
+        picker.style.top = (up ? button.top - PICKER_GAP - picker.offsetHeight : button.bottom + PICKER_GAP) + 'px';
+        picker.style.left = Math.max(0, Math.min(button.left, document.documentElement.clientWidth - picker.offsetWidth)) + 'px';
     }
 
-    // A page that scrolls sideways reaches past the viewport, so only a clipping ancestor cuts there.
-    function clipSides(element) {
-        var root = document.documentElement;
-        var scrolls = root.scrollWidth > root.clientWidth;
-        var sides = { left: scrolls ? -Infinity : 0, right: scrolls ? Infinity : root.clientWidth };
-        for (var node = element.parentElement; node; node = node.parentElement) {
-            if (window.getComputedStyle(node).overflowX !== 'visible') {
-                var box = node.getBoundingClientRect();
-                sides.left = Math.max(sides.left, box.left);
-                sides.right = Math.min(sides.right, box.right);
-            }
+    function placeOpenPicker(event) {
+        var details = document.querySelector('details.reactionAdd[open]');
+        if (details && !(event.target.closest && event.target.closest('.reactionPicker'))) {
+            placePicker(details);
         }
-
-        return sides;
     }
+
+    window.addEventListener('scroll', placeOpenPicker, true);
+    window.addEventListener('resize', placeOpenPicker);
 
     document.addEventListener('toggle', function (event) {
         var details = event.target;
-        if (!details.classList || !details.classList.contains('reactionAdd')) {
-            return;
-        }
-        details.classList.remove('reactionAddUp', 'reactionAddLeft');
-        if (!details.open) {
+        if (!details.classList || !details.classList.contains('reactionAdd') || !details.open) {
             return;
         }
         Array.prototype.forEach.call(document.querySelectorAll('details.reactionAdd[open]'), function (other) {
@@ -260,15 +305,7 @@
                 other.open = false;
             }
         });
-        var picker = details.querySelector('.reactionPicker');
-        var rect = picker.getBoundingClientRect();
-        if (rect.bottom > clipBottom(details)) {
-            details.classList.add('reactionAddUp');
-        }
-        var sides = clipSides(details);
-        if (rect.right > sides.right && details.getBoundingClientRect().right - rect.width >= sides.left) {
-            details.classList.add('reactionAddLeft');
-        }
+        placePicker(details);
     }, true);
 
     document.addEventListener('click', function (event) {
@@ -514,7 +551,8 @@
             var heading = document.createElement('p');
             var list = document.createElement('ul');
             heading.className = 'reactorsHeading';
-            heading.textContent = group.emoji + ' ' + group.count;
+            heading.appendChild(faceOf(group));
+            heading.appendChild(document.createTextNode(' ' + group.count));
             group.members.forEach(function (person) {
                 list.appendChild(member(person));
             });

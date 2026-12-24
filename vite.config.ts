@@ -1,6 +1,5 @@
 import { defineConfig, loadEnv } from 'vite';
 import laravel from 'laravel-vite-plugin';
-import { bunny } from 'laravel-vite-plugin/fonts';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import fs from 'node:fs';
@@ -67,13 +66,8 @@ export default defineConfig(({ mode }) => {
     return {
         plugins: [
             laravel({
-                input: ['resources/css/app.css', 'resources/js/app.tsx', 'resources/js/altcha.ts', 'resources/js/passkeys-classic.ts', 'resources/js/shown-once-classic.ts', 'resources/js/reauth-submit-once-classic.ts', 'resources/js/image-shrink-classic.ts', 'resources/js/upload-file-classic.ts', 'resources/js/youtube-player-classic.ts'],
+                input: ['resources/css/app.css', 'resources/js/app.tsx', 'resources/js/altcha.ts', 'resources/js/passkeys-classic.ts', 'resources/js/shown-once-classic.ts', 'resources/js/reauth-submit-once-classic.ts', 'resources/js/image-shrink-classic.ts', 'resources/js/upload-file-classic.ts', 'resources/js/youtube-player-classic.ts', 'resources/js/reaction-effects-classic.ts'],
                 refresh: true,
-                fonts: [
-                    bunny('Instrument Sans', {
-                        weights: [400, 500, 600],
-                    }),
-                ],
             }),
             react(),
             tailwindcss(),
@@ -89,8 +83,8 @@ export default defineConfig(({ mode }) => {
                     codeSplitting: {
                         minShareCount: 20,
                         groups: [
-                            // What Classic's video player has in common with the app, or the player would load the three below.
-                            { name: 'classic', test: /resources[\\/]js[\\/]lib[\\/](link-target|safe-url|youtube)\.ts$/, priority: 4 },
+                            // What Classic's scripts have in common with the app, or they would load the three below.
+                            { name: 'classic', test: /resources[\\/]js[\\/]lib[\\/](link-target|safe-url|youtube|reactions[\\/]effects)\.ts$/, priority: 4 },
                             { name: 'icons', test: /node_modules[\\/]lucide-react/, priority: 3, minShareCount: 1 },
                             { name: 'vendor', test: /node_modules/, priority: 2 },
                             { name: 'shared', test: /resources[\\/]js[\\/](components|layouts|lib)[\\/]/, priority: 1 },

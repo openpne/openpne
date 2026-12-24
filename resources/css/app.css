@@ -10,8 +10,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
 
     --color-background: var(--background);
     --color-foreground: var(--foreground);
@@ -102,6 +102,8 @@
 
 @theme {
     --color-youtube: #ff0000;
+    /* On a word reaction's ground, which App\Features\Reactions\ReactionColor fixes for both color modes. */
+    --color-reaction-foreground: #ffffff;
 }
 
 /* The nav drawer's slide, from the edge its trigger stands on. Radix keeps the sheet mounted while

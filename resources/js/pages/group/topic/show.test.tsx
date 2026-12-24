@@ -6,6 +6,7 @@ import type { TopicDetail, TopicThread } from '@/pages/community/types';
 import { fakeT } from '@/lib/test-i18n';
 import { stubCoarsePointer } from '@/lib/test-pointer';
 import { renderWithProviders } from '@/lib/test-render';
+import { offering } from '@/lib/test-reactions';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
@@ -60,7 +61,7 @@ function renderShow(canComment: boolean, reactions = topic.reactions, comments: 
             joinPending,
             canEdit,
             canDelete,
-            reactionVocabulary: ['\u{1F44D}'],
+            reactionVocabulary: offering('\u{1F44D}'),
             renderGeneration: 'g1',
             auth: { user: { id: 3 } },
             rowActionsHint: hint,

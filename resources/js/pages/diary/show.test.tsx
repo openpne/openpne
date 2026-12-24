@@ -6,6 +6,7 @@ import type { DiaryComment, DiaryDetail, DiaryThread } from './types';
 import { fakeT } from '@/lib/test-i18n';
 import { stubCoarsePointer } from '@/lib/test-pointer';
 import { renderWithProviders } from '@/lib/test-render';
+import { offering } from '@/lib/test-reactions';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
@@ -68,7 +69,7 @@ function renderShow(user: { id: number } | null, entry: DiaryDetail = diary) {
     inertia.page = {
         component: 'diary/show',
         url: '/diary/5',
-        props: { diary: entry, thread, older: null, newer: null, auth: { user }, rowActionsHint: user === null ? null : 'shown', reactionVocabulary: ['\u{1F44D}'], renderGeneration: 'g1', locale: 'en', timezone: 'Asia/Tokyo', imageUpload: { accept: 'image/png', shrink: null } },
+        props: { diary: entry, thread, older: null, newer: null, auth: { user }, rowActionsHint: user === null ? null : 'shown', reactionVocabulary: offering('\u{1F44D}'), renderGeneration: 'g1', locale: 'en', timezone: 'Asia/Tokyo', imageUpload: { accept: 'image/png', shrink: null } },
     };
 
     return renderWithProviders(<DiaryShow />);

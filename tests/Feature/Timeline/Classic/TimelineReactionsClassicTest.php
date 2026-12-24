@@ -6,6 +6,7 @@ use App\Features\Reactions\ReactionResponse;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Models\Gadget;
 use App\Models\Member;
+use App\Models\SiteReaction;
 use App\Models\TimelinePost;
 use App\Services\GadgetService;
 use App\Support\SnsSettingKey;
@@ -57,6 +58,35 @@ class TimelineReactionsClassicTest extends TestCase
         $this->assertSame([], $this->chips($this->box($page, $bare)));
         $this->assertNotNull($this->box($page, $bare)->querySelector('details.reactionAdd summary'));
         $this->assertScriptsOnce($page->saveHtml());
+    }
+
+    public function test_a_word_is_drawn_by_its_face_and_is_no_button_to_others_once_switched_off(): void
+    {
+        [$viewer, $holder] = Member::factory()->count(2)->create();
+        $post = $this->thread($viewer)[0];
+        $word = SiteReaction::factory()->create(['name' => '<b>わかる', 'color' => 'red', 'effect' => 'rise']);
+        $this->react($post, $holder, $word->token());
+
+        $box = $this->box($this->html($viewer, route('timeline.show', $post)), $post);
+        $this->assertSame([[$word->token(), '1', 'false', "/timeline/{$post->getKey()}/reactions"]], $this->chips($box));
+        $face = $box->querySelector('.reactionChips .reactionWord');
+        $this->assertSame(['<b>わかる', 'background-color: #c62828'], [$face?->textContent, $face?->getAttribute('style')]);
+        $option = $box->querySelector('.reactionPickerOwn button');
+        $this->assertSame([$word->token(), 'rise'], [$option?->getAttribute('value'), $option?->getAttribute('data-reaction-effect')]);
+        $this->assertCount(8, $box->querySelectorAll('.reactionPickerEmoji button'));
+
+        $word->update(['is_enabled' => false]);
+
+        $box = $this->box($this->html($viewer, route('timeline.show', $post)), $post);
+        $this->assertSame([], $this->chips($box));
+        $this->assertSame($word->token(), $box->querySelector('span.reactionChip')?->getAttribute('data-emoji'));
+        $this->assertNull($box->querySelector('.reactionPickerOwn'));
+
+        SiteReaction::query()->update(['is_enabled' => false]);
+        $page = $this->html($holder, route('timeline.show', $post));
+        $this->assertScriptsOnce($page->saveHtml());
+        $this->assertNull($this->box($page, $post)->querySelector('.reactionAdd'));
+        $this->assertSame("/timeline/{$post->getKey()}/reactions/delete", $this->chips($this->box($this->html($holder, route('timeline.show', $post)), $post))[0][3]);
     }
 
     public function test_the_fragments_carry_the_boxes_and_never_the_script(): void

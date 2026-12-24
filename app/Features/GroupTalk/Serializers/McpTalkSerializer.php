@@ -27,7 +27,7 @@ class McpTalkSerializer
     /**
      * @param  array<int, GroupMessage>  $parents
      * @param  list<array{emoji: string, count: int, mine: bool}>  $reactions
-     * @return array{id: int, body: string, authorId: int|null, authorName: string|null, authorIsAi: bool, createdAt: string, editedAt: string|null, cursor: string, hasImages: bool, imageCount: int, fileCount: int, mentions: list<int>, inReplyTo: array{id: int, authorId: int|null}|null, reactions: list<array{emoji: string, count: int, mine: bool}>}
+     * @return array{id: int, body: string, authorId: int|null, authorName: string|null, authorIsAi: bool, createdAt: string, editedAt: string|null, cursor: string, hasImages: bool, imageCount: int, fileCount: int, mentions: list<int>, inReplyTo: array{id: int, authorId: int|null}|null, reactions: list<array{emoji: string, count: int, mine: bool, name?: string}>}
      */
     public static function message(GroupMessage $message, array $parents, array $reactions = []): array
     {
@@ -51,8 +51,23 @@ class McpTalkSerializer
                 ->values()
                 ->all(),
             'inReplyTo' => self::inReplyTo($message, $parents),
-            'reactions' => $reactions,
+            'reactions' => self::reactions($reactions),
         ];
+    }
+
+    /**
+     * A word's or a picture's name in place of its face, whose image a bearer client cannot fetch.
+     *
+     * @param  list<array{emoji: string, count: int, mine: bool, face?: array{name: string, color: string|null, imageUrl: string|null}}>  $chips
+     * @return list<array{emoji: string, count: int, mine: bool, name?: string}>
+     */
+    public static function reactions(array $chips): array
+    {
+        return array_map(static fn (array $chip): array => [
+            'emoji' => $chip['emoji'],
+            'count' => $chip['count'],
+            'mine' => $chip['mine'],
+        ] + (isset($chip['face']) ? ['name' => $chip['face']['name']] : []), $chips);
     }
 
     /**
@@ -190,6 +205,7 @@ class McpTalkSerializer
             'emoji' => $schema->string()->required(),
             'count' => $schema->integer()->required(),
             'mine' => $schema->boolean()->required(),
+            'name' => $schema->string()->description('What it says or shows, for a reaction of this site\'s own.'),
         ]));
     }
 }

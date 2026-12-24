@@ -3,10 +3,10 @@ import { useLayoutEffect, useRef } from 'react';
 import { ActionSheet, SHEET_GROUP, SHEET_ITEM } from './action-sheet';
 import { SHEET_TARGET } from './reveal-bar';
 import type { SelectableText } from './select-text-sheet';
-import type { ReactionChip } from '@/lib/reactions/types';
+import type { ReactionChip, ReactionOption } from '@/lib/reactions/types';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { ReactionPickerGrid } from '@/components/reactions/reaction-bar';
+import { ReactionPicker } from '@/components/reactions/reaction-bar';
 
 export { SHEET_GROUP, SHEET_ITEM };
 
@@ -41,7 +41,7 @@ export interface RowSheetProps {
     files?: { name: string }[];
     /** The row's chips as it draws them — taps still on the wire included. */
     chips: ReactionChip[];
-    vocabulary: string[];
+    vocabulary: ReactionOption[];
     canReact: boolean;
     onToggle: (emoji: string, mine: boolean) => void;
     /** Absent for a reader the names are not offered to; given, called with the row for focus to return to. */
@@ -114,15 +114,11 @@ export function RowSheet({ body, author, createdAt, images, files, chips, vocabu
     return (
         <ActionSheet open openedByPress onOpenChange={(next) => !next && onClose()} title={title ?? t('Post actions')} subject={subject} scrim="light" returnFocusTo={back}>
             {canReact && vocabulary.length > 0 && (
-                // Four to a row rather than wrapping: a set meant to be scanned should not
-                // change shape with its own length.
-                <div className="grid grid-cols-4 justify-items-center gap-y-2 pb-2">
-                    <ReactionPickerGrid
+                <div className="pb-2">
+                    <ReactionPicker
+                        size="sheet"
                         chips={chips}
                         vocabulary={vocabulary}
-                        // A held one keeps its own colours: written after these, they replace
-                        // rather than sit under.
-                        buttonClassName="size-12 text-2xl border-input bg-muted"
                         onPick={(emoji, mine) => {
                             onToggle(emoji, mine);
                             onClose();

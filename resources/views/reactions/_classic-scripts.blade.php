@@ -3,6 +3,7 @@
     @push('pluginCss')
         <link rel="stylesheet" href="{{ versioned_asset('css/classic-reactions.css') }}">
     @endpush
+    @vite('resources/js/reaction-effects-classic.ts')
     <script src="{{ versioned_asset('js/classic-reactions.js') }}" defer
             data-more-label="{{ __('and :count more') }}"
             data-reactions-label="{{ __('Reactions') }}"

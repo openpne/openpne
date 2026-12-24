@@ -24,6 +24,7 @@ use App\Filament\Pages\TermSettings;
 use App\Filament\Pages\TimelineSettings;
 use App\Filament\Resources\GroupCategories\GroupCategoryResource;
 use App\Filament\Resources\Profiles\ProfileResource;
+use App\Filament\Resources\SiteReactions\SiteReactionResource;
 use Filament\Facades\Filament;
 use Filament\Pages\Dashboard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -203,6 +204,7 @@ class AdminNavigationConventionsTest extends TestCase
             DiarySettings::class,
             GroupSettings::class,
             GroupCategoryResource::class,
+            SiteReactionResource::class,
             StickerSettings::class,
             ImageSettings::class,
             LinkCardSettings::class,

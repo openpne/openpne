@@ -9,6 +9,7 @@ import { useRowActionsHint } from '@/lib/use-row-actions-hint';
 import { TimelinePostCard, useDeleteTimelinePost } from './post-card';
 import type { TimelinePostEntry } from './types';
 import { useEditTimelinePost } from './use-edit-post';
+import type { ReactionOption } from '@/lib/reactions/types';
 
 /** The feed's rows and the sheet a press on one raises, shared by every page that lists posts. */
 export function TimelineFeedList({
@@ -20,7 +21,7 @@ export function TimelineFeedList({
     posts: TimelinePostEntry[];
     viewerId: number;
     reactions: ReturnType<typeof useReactions>;
-    reactionVocabulary: string[];
+    reactionVocabulary: ReactionOption[];
 }) {
     const sheet = useRowSheet();
     const hint = useRowActionsHint();

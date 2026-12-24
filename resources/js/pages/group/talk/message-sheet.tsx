@@ -3,6 +3,7 @@ import type { SelectableText } from '@/components/row/select-text-sheet';
 import type { ChatReactionChip } from '@/lib/chat/types';
 import { useT } from '@/lib/i18n';
 import type { TalkMessage } from './types';
+import type { ReactionOption } from '@/lib/reactions/types';
 
 export { canCopyLink, canCopyText };
 
@@ -38,7 +39,7 @@ export function TalkMessageSheet({
     message: TalkMessage;
     /** The row's chips as it draws them — taps still on the wire included. */
     chips: ChatReactionChip[];
-    vocabulary: string[];
+    vocabulary: ReactionOption[];
     canReact: boolean;
     /** Whether the viewer may post, and so answer this message. */
     canReply: boolean;

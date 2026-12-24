@@ -6,18 +6,23 @@ namespace Tests\Feature\Member;
 
 use App\Actions\Fortify\ResetMemberPassword;
 use App\Auth\Reauth\ReauthPurpose;
+use App\Features\Member\Actions\AdministratorMfaResult;
+use App\Features\Member\Actions\DisableMemberMfaByAdministrator;
 use App\Models\Member;
 use App\Notifications\Member\MfaDisabledNotification;
 use App\Notifications\Member\MfaEnabledNotification;
 use App\Notifications\Member\PasskeyRegisteredNotification;
 use App\Notifications\Member\PasskeyRemovedNotification;
 use App\Notifications\Member\PasswordChangedNotification;
+use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Passkeys\Passkey;
 use PragmaRX\Google2FA\Google2FA;
+use RuntimeException;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\Support\FakeAuthenticator;
 use Tests\TestCase;
@@ -141,6 +146,57 @@ class SecurityChangeNotificationTest extends TestCase
 
         Notification::assertSentTo($member, PasskeyRemovedNotification::class, fn ($n, array $channels) => $channels === ['mail']);
         $this->assertSame((string) $member->getKey(), $this->assertOneSecurityEvent('passkey.removed')['member_id']);
+    }
+
+    public function test_a_change_answers_as_made_when_its_mail_cannot_be_queued(): void
+    {
+        Exceptions::fake();
+        $this->app->instance(Dispatcher::class, new class implements Dispatcher
+        {
+            public function send($notifiables, $notification): void
+            {
+                throw new RuntimeException($notification::class);
+            }
+
+            public function sendNow($notifiables, $notification, ?array $channels = null): void
+            {
+                $this->send($notifiables, $notification);
+            }
+        });
+
+        $member = Member::factory()->create();
+        $authenticator = FakeAuthenticator::forApp();
+        $reply = $this->logInMember($member)->postJson('/member/reauth/passkey-add', ['current_password' => 'password'])->assertCreated();
+        $this->postJson('/member/config/passkeys', ['credential' => $authenticator->attest((array) $reply->json('options')), 'reauth_grant' => $reply->json('grant')])->assertOk();
+
+        $passkey = Passkey::where('credential_id', $authenticator->credentialId())->firstOrFail();
+        $this->delete("/member/config/passkeys/{$passkey->getKey()}", ['current_password' => 'password', 'recovery_code' => $member->fresh()->recoveryCodes()[0]])
+            ->assertSessionHas('status');
+
+        $member = Member::factory()->create();
+        $grant = $this->logInMember($member)->postJson('/member/reauth/mfa-setup', ['current_password' => 'password', 'subject' => '0'])->assertCreated()->json('grant');
+        $this->post('/member/config/mfa/confirm', ['code' => $this->currentOtp($member->fresh()), 'reauth_grant' => $grant])->assertSessionHas('status');
+
+        $member = $this->memberWithTwoFactor();
+        $this->logInMember($member)->post('/member/config/mfa/disable', ['current_password' => 'password', 'code' => $this->currentOtp($member)])->assertSessionHas('status');
+
+        $member = Member::factory()->create();
+        $this->logInMember($member)->post('/member/config/password', [
+            'reauth_grant' => $this->grantFor($member, ReauthPurpose::PasswordChange),
+            'password' => 'a-fresh-strong-password',
+            'password_confirmation' => 'a-fresh-strong-password',
+        ])->assertSessionHas('status');
+
+        $member = $this->memberWithTwoFactor();
+        $this->assertSame(AdministratorMfaResult::Disabled, app(DisableMemberMfaByAdministrator::class)($member, Member::factory()->administrator()->create()));
+
+        $member = $this->memberWithTwoFactor();
+        $this->artisan('openpne:member:disable-mfa', ['email' => $member->email])->assertSuccessful();
+
+        // Signing in from a new browser fails to mail too, so each is looked for by name.
+        foreach ([PasskeyRegisteredNotification::class, PasskeyRemovedNotification::class, MfaEnabledNotification::class, MfaDisabledNotification::class, PasswordChangedNotification::class] as $mail) {
+            Exceptions::assertReported(fn (RuntimeException $e): bool => $e->getMessage() === $mail);
+        }
     }
 
     public function test_cancelling_a_pending_setup_sends_no_disable_alert(): void

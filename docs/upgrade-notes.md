@@ -23,6 +23,13 @@ the rest. Class names leave out the leading `App\`.
   `null`.
 - **`applyUnreadPayload`** in `resources/js/lib/unread-payload` is `withUnreadPayload`, which returns the
   props instead of writing them.
+- **A site's reactions are rows of `site_reactions`**, set in the admin panel, where the list used to
+  be written in `Features\Reactions\ReactionVocabulary`. A site that changed that list adds or switches
+  off the same reactions there after the update. `ReactionVocabulary::offered()` and the
+  `reactionVocabulary` prop hold `{emoji, effect, face?}` instead of the emoji alone, a chip may carry a
+  `face`, and `components/reactions/reaction-face` (React) or `x-reaction-face` (Blade) draws either.
+  In `components/reactions/reaction-bar`, `ReactionChips` takes `vocabulary` and `onAdd` instead of
+  `add`, and `quickReactions()` is in the place of `QUICK_REACTIONS`.
 - **Removed with nothing in their place**: `Models\Navigation::domSlug()`,
   `Gadgets\GadgetLayout::isContext()`, `Features\Diary\DiaryCalendar::label()`, and in `resources/js` `CardHeader` (`components/card`),
   `SectionHeader` and `Separator` (`components/ui/surface`).
@@ -30,6 +37,16 @@ the rest. Class names leave out the leading `App\`.
   of the home (`home/partials/caution-lines`), and pictures whole instead of cut to a square. A form
   that is posted twice within 3 seconds is sent once.
 - **`react-easy-crop`** is version 6.
+- **Laravel's defaults for packages OpenPNE does not use** are gone: `composer.json` no longer publishes
+  `laravel-assets` after an update or allows Pest's plugin, and `phpunit.xml` no longer switches Pulse, Telescope and
+  Nightwatch off. A site that added such a package keeps those lines.
+- **The `local` disk** (`config/filesystems.php`) no longer has `serve`, so the routes `storage.local` and
+  `storage.local.upload` are gone. A site whose own code calls `temporaryUrl()` or `temporaryUploadUrl()` on that
+  disk, or whose own Filament screens show files kept on it (`ImageColumn`, a `FileUpload` that stores), puts
+  `'serve' => true` back.
+- **The Instrument Sans font** is no longer built. No page loaded it; a layout of the site's own that calls
+  `@fonts` needs the `fonts` option in `vite.config.ts` and the name at the front of `--font-sans` in
+  `resources/css/app.css`.
 
 ## 4.0.0-alpha.4
 

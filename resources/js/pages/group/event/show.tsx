@@ -30,6 +30,7 @@ import { BoardComments } from '@/pages/group/board-comments';
 import { MembersOnlyNotice } from '@/pages/group/members-only-notice';
 import { eventCommentReactionEndpoints, eventReactionEndpoints } from '@/pages/group/reactions';
 import type { CommunitySummary, EventDetail, EventThread } from '@/pages/community/types';
+import type { ReactionOption } from '@/lib/reactions/types';
 
 interface ShowProps extends PageProps {
     group: CommunitySummary;
@@ -42,7 +43,7 @@ interface ShowProps extends PageProps {
     isParticipant: boolean;
     roster: RosterState;
     isFull: boolean;
-    reactionVocabulary: string[];
+    reactionVocabulary: ReactionOption[];
     /** Fresh per render: a comment posted or deleted re-renders the page under the same URL. */
     renderGeneration: string;
 }

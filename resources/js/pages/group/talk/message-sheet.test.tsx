@@ -6,6 +6,8 @@ import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 import type { ChatReactionChip } from '@/lib/chat/types';
 import type { TalkMessage } from './types';
+import type { ReactionOption } from '@/lib/reactions/types';
+import { offering } from '@/lib/test-reactions';
 
 // useT reads the Inertia page for its term map, which a component test has no page to give it.
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
@@ -39,7 +41,7 @@ function clipboard(writeText: ((text: string) => Promise<void>) | null) {
     Object.defineProperty(navigator, 'clipboard', { value: writeText === null ? undefined : { writeText }, configurable: true });
 }
 
-function open({ chips = [], canReact = true, canReply = true, vocabulary = VOCABULARY, ...over }: { chips?: ChatReactionChip[]; canReact?: boolean; canReply?: boolean; vocabulary?: string[] } & Partial<TalkMessage> = {}) {
+function open({ chips = [], canReact = true, canReply = true, vocabulary = offering(...VOCABULARY), ...over }: { chips?: ChatReactionChip[]; canReact?: boolean; canReply?: boolean; vocabulary?: ReactionOption[] } & Partial<TalkMessage> = {}) {
     const spies = {
         onToggle: vi.fn(),
         onShowReactors: vi.fn(),
@@ -256,7 +258,7 @@ test('replying leaves the focus in the field it opened, not on the row the sheet
         const [shown, setShown] = useState(true);
         const none = () => {};
 
-        return shown && <TalkMessageSheet message={message()} chips={[]} vocabulary={VOCABULARY} canReact canReply onToggle={none} onShowReactors={none} onReply={() => setTimeout(() => field.focus())} onEdit={none} onDelete={none} returnFocusTo={row} onSelectText={none} onClose={() => setShown(false)} />;
+        return shown && <TalkMessageSheet message={message()} chips={[]} vocabulary={offering(...VOCABULARY)} canReact canReply onToggle={none} onShowReactors={none} onReply={() => setTimeout(() => field.focus())} onEdit={none} onDelete={none} returnFocusTo={row} onSelectText={none} onClose={() => setShown(false)} />;
     }
     renderWithProviders(<Page />);
 

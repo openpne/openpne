@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { PRESS_ROW, SHEET_TARGET } from './reveal-bar';
 import { RowSheet, rowSheetOpens } from './row-sheet';
 import { fakeT } from '@/lib/test-i18n';
+import { offering } from '@/lib/test-reactions';
 import { renderWithProviders } from '@/lib/test-render';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
@@ -18,7 +19,7 @@ function open(over: Partial<Parameters<typeof RowSheet>[0]> = {}) {
     const row = document.createElement('li');
     const spies = { onToggle: vi.fn(), onShowReactors: vi.fn(), onDelete: vi.fn(), onSelectText: vi.fn(), onClose: vi.fn() };
     renderWithProviders(
-        <RowSheet body="words" author={{ id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false }} createdAt="2026-09-19T10:00:00+09:00" chips={chips} vocabulary={['\u{1F44D}']} canReact onToggle={spies.onToggle} onShowReactors={spies.onShowReactors} onDelete={spies.onDelete} returnFocusTo={row} onSelectText={spies.onSelectText} onClose={spies.onClose} {...over} />,
+        <RowSheet body="words" author={{ id: 3, name: 'Rin', imageUrl: null, avatarColor: null, isAi: false }} createdAt="2026-09-19T10:00:00+09:00" chips={chips} vocabulary={offering('\u{1F44D}')} canReact onToggle={spies.onToggle} onShowReactors={spies.onShowReactors} onDelete={spies.onDelete} returnFocusTo={row} onSelectText={spies.onSelectText} onClose={spies.onClose} {...over} />,
     );
 
     return { row, spies };

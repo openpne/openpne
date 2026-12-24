@@ -72,7 +72,7 @@ abstract class TalkReactionTool extends TalkTool
 
         return Response::structured([
             'messageId' => (int) $message->getKey(),
-            'reactions' => $reactions->of($member, $message),
+            'reactions' => McpTalkSerializer::reactions($reactions->of($member, $message)),
         ]);
     }
 

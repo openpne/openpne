@@ -2,10 +2,12 @@
 
 namespace App\Observers;
 
+use App\Features\Reactions\Actions\DeleteSiteReaction;
 use App\Files\FileStorage;
 use App\Files\ImageCache;
 use App\Files\ImageCachePurgeException;
 use App\Models\File;
+use App\Models\SiteReaction;
 use Illuminate\Support\Facades\DB;
 
 class FileObserver
@@ -22,6 +24,11 @@ class FileObserver
      */
     public function deleting(File $file): void
     {
+        // Its row would cascade away with the file and leave behind what members gave; a replaced picture has no row.
+        if ($file->related_entity_type === 'siteReaction' && ($reaction = SiteReaction::query()->where('file_id', $file->getKey())->first()) !== null) {
+            app(DeleteSiteReaction::class)($reaction);
+        }
+
         $this->storage->delete($file);
         $this->imageCache->purge($file);
     }

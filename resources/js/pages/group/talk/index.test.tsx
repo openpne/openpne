@@ -6,6 +6,7 @@ import type { TalkRowReactions } from './message-row';
 import type { TalkMessage } from './types';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
+import { offering } from '@/lib/test-reactions';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
@@ -82,7 +83,7 @@ beforeEach(() => {
         isMuted: false,
         talkUnreadSnapshot: null,
         reactionsVersion: 0,
-        reactionVocabulary: ['👍'],
+        reactionVocabulary: offering('👍'),
         rowActionsHint: 'seen',
         locale: 'en',
         timezone: 'Asia/Tokyo',
