@@ -49,7 +49,20 @@ final class InstalledCheck
             $this->settings->queue(),
             $this->scheduleOffset(),
             $this->settings->mail(),
+            $this->bootCaches(),
         ]));
+    }
+
+    /** A copy to develop on has no use for them. */
+    private function bootCaches(): ?Finding
+    {
+        if (! app()->isProduction()) {
+            return null;
+        }
+
+        return app()->configurationIsCached() && app()->routesAreCached()
+            ? Finding::ok('site.optimized', 'site_optimized')
+            : Finding::warn('site.optimized', 'site_not_optimized', ['php' => $this->php->word()]);
     }
 
     private function maintenance(): ?Finding

@@ -707,8 +707,8 @@ Go through [Keep the site safe](#keep-the-site-safe) before the first members co
   A copy holds everything the database does: keep it where only the site user reads it.
 - **Update** by [updating.md](updating.md).
 - **After editing `.env`**, restart the queue worker if you run one
-  (`sudo systemctl restart openpne-worker`): it read the settings when it started. A site that has
-  run `php artisan optimize` runs it again; the file it writes under `bootstrap/cache` holds the
+  (`sudo systemctl restart openpne-worker`): it read the settings when it started. Where you have run
+  `php artisan optimize`, run it again; the file it writes under `bootstrap/cache` holds the
   settings, secrets included, which is why step 2 closes that directory to other users. An update
   from an archive brings a new one, and [updating.md](updating.md) closes it again.
 - `storage/` and `.env` can live outside the release's directory as well
@@ -718,13 +718,13 @@ Go through [Keep the site safe](#keep-the-site-safe) before the first members co
 
 What runs out first is the CPU, then the PHP processes. Measured on 2 CPU cores with 5 PHP processes, 2,000 members and
 MySQL, where each person opened a page about every 12 seconds and had talk or the timeline open: half the pages came
-within 0.3 s for 40 people at once, and took 1 to 2 s for 60. MariaDB and SQLite did about the same.
+within 0.2 s for 40 people at once, 0.4 s for 60 and 0.7 s for 80. MariaDB and SQLite did about the same.
 
 - **Run `php artisan optimize`**, as the site user. It keeps the settings and the routes in one file each, and took a
-  quarter off the CPU time of the front page and almost half off the small requests an open page makes by itself. The
-  60 people above then had half their pages within 0.3 s, and 80 people within 0.9 s. Run it again after each edit of `.env`, each update and each
-  change to the source: until then the site goes on with what the files hold. `php artisan config:clear` and
-  `php artisan route:clear` put it back.
+  quarter off the CPU time of the small requests an open page makes by itself and a sixth off a page. 100 people then
+  had half their pages within 0.3 s. Run it again after each edit of `.env`, each update and each change to the source.
+  The site notices most such changes and removes the files, so that it goes on correctly but slower until then
+  ([what it notices](internals/runtime.md#cached-settings-and-routes)).
 - **PHP processes**: about two to three for each CPU core. More do not answer sooner, and each takes memory
   ([step 4](#4-serve-it)).
 - **Database connections**: at least one for each PHP process and the worker. With fewer (`max_user_connections` on a

@@ -37,12 +37,12 @@ class HomeIssueQueryBudgetTest extends TestCase
     private const NOW = '2026-08-27 06:00:00';
 
     /**
-     * Measured at 50 against the fixture below, with a little headroom for a relation the fixture
+     * Measured at 28 against the fixture below, with a little headroom for a relation the fixture
      * leaves null. The margin is kept BELOW the smallest per-item loop that could appear: the fixture
      * fills every band to its cap, so one read per story (8), face (12), group (6), room drawn (3) or
      * picture (9) puts it past this.
      */
-    private const CEILING = 52;
+    private const CEILING = 30;
 
     public function test_a_full_issue_costs_a_bounded_number_of_reads(): void
     {
