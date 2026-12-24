@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useDeferredValue } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
@@ -22,7 +22,15 @@ export const SHEET_TARGET = 'data-sheet-target';
 /** What a press must not start (the lens and the image menu a held finger raises would land on the sheet). */
 export const PRESS_ROW = 'pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] data-sheet-target:bg-selected/12';
 
-/** The caller decides whether there is a bar at all: an empty frame over a row with no power over itself is the caller's mistake to avoid. */
+/**
+ * The caller decides whether there is a bar at all: an empty frame over a row with no power over itself is the caller's mistake to avoid.
+ * It comes right after the row is on the screen: it is most of what a conversation draws, and nothing of it shows until asked for.
+ */
 export function RevealBar({ children, className }: { children: ReactNode; className?: string }) {
+    const rowIsDrawn = useDeferredValue(true, false);
+    if (!rowIsDrawn) {
+        return null;
+    }
+
     return <div className={cn(REVEAL_BAR, className)}>{children}</div>;
 }

@@ -21,6 +21,7 @@ import { installLinkPreview } from '@/lib/link-preview';
 import { installNotificationOpen } from '@/lib/notification-open';
 import { trackPageLanding } from '@/lib/page-landing';
 import { pageModules, pagePath } from '@/lib/page-modules';
+import { preloadPlaces } from '@/lib/preload-places';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { withUnreadPrefix } from '@/lib/unread-title';
 import { installUnsavedGuard } from '@/lib/unsaved-guard';
@@ -84,6 +85,9 @@ void createInertiaApp({
             void import('@/lib/look-preview').then(({ installLookPreview }) => installLookPreview());
         }
         installDocumentLocale(router);
+        if ((props.initialPage.props as PageProps).auth?.user) {
+            preloadPlaces();
+        }
         createRoot(el).render(
             // One provider for the whole app: `skipDelayDuration` is shared state, so
             // per-tooltip providers would each start their own delay again.

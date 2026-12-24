@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useInsertionEffect, useState } from 'react';
 import { ActionFab } from '@/components/action-fab';
 import { BottomNav } from '@/components/bottom-nav';
 import { ComposeSheetProvider, useComposeExitState } from '@/components/compose/compose-sheet-action';
@@ -63,8 +63,9 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
     }, []);
 
     // The body paints --background, so a wrapper here could not recolor what lies behind the shell;
-    // cleared on unmount so an admin or auth screen visited next keeps its own paper.
-    useLayoutEffect(() => {
+    // cleared on unmount so an admin or auth screen visited next keeps its own paper. Before the layout
+    // effects: once one of them has measured the page, this would have its whole style worked out again.
+    useInsertionEffect(() => {
         document.documentElement.classList.add('member-ground');
 
         return () => document.documentElement.classList.remove('member-ground');

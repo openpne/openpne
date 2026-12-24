@@ -356,6 +356,7 @@ server {
     # cached for good, and files whose names start with a dot refused.
     gzip on;
     gzip_types text/css application/javascript text/javascript image/svg+xml;
+    gzip_comp_level 6;
 
     location /build/assets/ {
         try_files $uri =404;
