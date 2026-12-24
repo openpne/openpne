@@ -4,6 +4,7 @@ namespace App\Notifications\Diary;
 
 use App\Features\Diary\DiaryAccess;
 use App\Features\Diary\DiaryCommentThread;
+use App\Features\Diary\DiaryNotificationEligibility;
 use App\Features\Diary\DiaryTitle;
 use App\Features\Member\MemberDisplayName;
 use App\Mail\Template\MailTemplate;
@@ -66,7 +67,8 @@ class DiaryCommentedNotification extends Notification implements CommentNotifica
     /** Asked again when it is sent, since the mail quotes the entry as it reads then: one narrowed while this was queued is not. */
     public function shouldSend(Member $notifiable, string $channel): bool
     {
-        return $this->featureShouldSend($notifiable, $channel) && DiaryAccess::canView($notifiable, $this->diary);
+        return $this->featureShouldSend($notifiable, $channel)
+            && DiaryNotificationEligibility::canReceive($notifiable, $this->diary, $this->commenter);
     }
 
     /** @return list<string> */

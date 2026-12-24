@@ -2,8 +2,7 @@
 
 namespace App\Features\GroupEvent\Queries;
 
-use App\Features\Block\BlockLookup;
-use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\Group\GroupBoardNotificationEligibility;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\Member;
@@ -19,7 +18,7 @@ class EventCommentNotificationRecipients
     {
         $author = $event->member;
 
-        return $author !== null && ! $author->is($commenter) && $this->canReceive($author, $event, $commenter) ? $author : null;
+        return $author !== null && ! $author->is($commenter) && GroupBoardNotificationEligibility::canReceive($author, $event, $commenter) ? $author : null;
     }
 
     /** @return list<int> who hears of it as related, before anybody's block, ban or access is looked at */
@@ -33,12 +32,5 @@ class EventCommentNotificationRecipients
             ->distinct()
             ->pluck('member_id')
             ->map(intval(...))->all();
-    }
-
-    private function canReceive(Member $recipient, GroupEvent $event, Member $commenter): bool
-    {
-        return ! $recipient->is_login_rejected
-            && GroupEventAccess::canViewEvent($event, $recipient)
-            && ! BlockLookup::hasAnyBlockBetween($recipient, $commenter);
     }
 }

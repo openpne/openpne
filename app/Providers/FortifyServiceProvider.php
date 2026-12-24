@@ -22,11 +22,14 @@ use App\Http\Requests\Auth\SendPasswordResetLinkRequest;
 use App\Models\Member;
 use App\Services\GadgetService;
 use App\Services\SnsSettingService;
+use App\Support\Database\IdentifierCollation;
 use App\Support\MarkdownText;
 use App\Support\SecurityLog;
 use App\Support\SnsSettingKey;
+use App\Support\ThrottleAddress;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -89,7 +92,10 @@ class FortifyServiceProvider extends ServiceProvider
             $member = app(AuthenticateMember::class)($request);
 
             $throttle = app(LoginThrottle::class);
-            $member ? $throttle->clear((string) $request->ip()) : $throttle->recordFailure((string) $request->ip());
+            $account = (string) $request->input(Fortify::username());
+            $member
+                ? $throttle->forgiveOwn(ThrottleAddress::of($request), $account)
+                : $throttle->recordFailure(ThrottleAddress::of($request), $account);
 
             $request->attributes->set('login.member', $member);
 
@@ -129,14 +135,21 @@ class FortifyServiceProvider extends ServiceProvider
         // Auth-flow rate limiters (content/social write limiters live in AppServiceProvider).
         RateLimiter::for('login', function (Request $request) {
             // A solved challenge lifts the cap: the proof of work is the throttle then, and a 429 on
-            // the solved retry would defeat the escalation.
-            if ($this->loginChallengeRequired($request) && $this->loginCaptchaSolved($request)) {
+            // the solved retry would defeat the escalation. Also when the failures have expired since the
+            // form asked for it.
+            if ($request->filled('altcha') && app(Captcha::class)->enabled() && $this->loginCaptchaSolved($request)) {
                 return Limit::none();
             }
 
-            $throttleKey = Str::transliterate(Str::lower(self::emailOf($request)).'|'.$request->ip());
+            $username = Str::lower(self::emailOf($request));
+            $address = ThrottleAddress::of($request);
 
-            return Limit::perMinute(5)->by($throttleKey);
+            // By what the column takes for one address, not by the member found, which would tell who has
+            // an account; and by the letters, since a column in another DB_COLLATION may fold accents too.
+            return [
+                Limit::perMinute(5)->by(IdentifierCollation::key(DB::connection(), $username).'|'.$address),
+                Limit::perMinute(5)->by(Str::transliterate($username.'|'.$address)),
+            ];
         });
 
         // Keyed by the challenged member alone, since the adversary already holds the password and an
@@ -159,31 +172,31 @@ class FortifyServiceProvider extends ServiceProvider
         // Keyed by the member, not the IP: the adversary here already holds the session, so the
         // proof-guess budget must not scale with attacker IPs.
         RateLimiter::for('mfa-manage', function (Request $request) {
-            return Limit::perMinute(5)->by('mfa-manage|'.($request->user()?->getKey() ?? $request->ip()));
+            return Limit::perMinute(5)->by('mfa-manage|'.($request->user()?->getKey() ?? ThrottleAddress::of($request)));
         });
 
         // A step-up checks a six-digit code, so every route that asks for one carries a guess budget.
         RateLimiter::for('member-reauth', function (Request $request) {
-            return Limit::perMinute(5)->by('member-reauth|'.($request->user()?->getKey() ?? $request->ip()));
+            return Limit::perMinute(5)->by('member-reauth|'.($request->user()?->getKey() ?? ThrottleAddress::of($request)));
         });
 
         // The saves that write a credential, apart from the identity check before them, which would
         // otherwise spend the same budget twice for one change.
         RateLimiter::for('member-credential-write', function (Request $request) {
-            return Limit::perMinute(5)->by('member-credential-write|'.($request->user()?->getKey() ?? $request->ip()));
+            return Limit::perMinute(5)->by('member-credential-write|'.($request->user()?->getKey() ?? ThrottleAddress::of($request)));
         });
 
         RateLimiter::for('reauth-passkey', function (Request $request) {
-            return Limit::perMinute(10)->by('reauth-passkey|'.($request->user()?->getKey() ?? $request->ip()));
+            return Limit::perMinute(10)->by('reauth-passkey|'.($request->user()?->getKey() ?? ThrottleAddress::of($request)));
         });
 
         RateLimiter::for('passkey-manage', function (Request $request) {
-            return Limit::perMinute(5)->by('passkey-manage|'.($request->user()?->getKey() ?? $request->ip()));
+            return Limit::perMinute(5)->by('passkey-manage|'.($request->user()?->getKey() ?? ThrottleAddress::of($request)));
         });
 
         // An assertion cannot be guessed, so this is abuse hygiene per IP rather than a guess budget.
         RateLimiter::for('passkey-login', function (Request $request) {
-            return Limit::perMinute(10)->by('passkey-login|'.$request->ip());
+            return Limit::perMinute(10)->by('passkey-login|'.ThrottleAddress::of($request));
         });
 
         // The package logs a verified passkey in directly, without AuthenticateMember's gates
@@ -206,7 +219,7 @@ class FortifyServiceProvider extends ServiceProvider
         // Keyed by the owning member, not the IP: each call adds or removes a member row, so the
         // budget belongs to whoever spends it.
         RateLimiter::for('ai-manage', function (Request $request) {
-            return Limit::perMinute(5)->by('ai-manage|'.($request->user()?->getKey() ?? $request->ip()));
+            return Limit::perMinute(5)->by('ai-manage|'.($request->user()?->getKey() ?? ThrottleAddress::of($request)));
         });
 
         // Apart from ai-manage, so screens opened in a row leave the answer its budget (docs/internals/mcp.md, "Signing in from a client").
@@ -215,7 +228,7 @@ class FortifyServiceProvider extends ServiceProvider
 
             return $member !== null
                 ? Limit::perMinute(20)->by('oauth-authorize|'.$member->getKey())
-                : Limit::perMinute(60)->by('oauth-authorize|ip:'.$request->ip());
+                : Limit::perMinute(60)->by('oauth-authorize|ip:'.ThrottleAddress::of($request));
         });
 
         // Two limits, whichever trips first: per-(email,ip) caps re-sends to one address; per-ip caps
@@ -225,26 +238,26 @@ class FortifyServiceProvider extends ServiceProvider
             $email = Str::transliterate(Str::lower(self::emailOf($request)));
 
             return [
-                Limit::perMinute(5)->by($email.'|'.$request->ip()),
-                Limit::perMinute(10)->by('register-ip|'.$request->ip()),
+                Limit::perMinute(5)->by($email.'|'.ThrottleAddress::of($request)),
+                Limit::perMinute(10)->by('register-ip|'.ThrottleAddress::of($request)),
             ];
         });
 
         // The site-wide limb bounds the admin-mail relay from many addresses; an attacker who spends it
         // silences real requests for the hour, which a courtesy mail can bear.
         RateLimiter::for('capacity-request', fn (Request $request) => [
-            Limit::perMinute(3)->by('capacity-request|'.$request->ip()),
+            Limit::perMinute(3)->by('capacity-request|'.ThrottleAddress::of($request)),
             Limit::perHour(20)->by('capacity-request|site'),
         ]);
 
         // The 40-char token is the real gate; this bounds blind guessing against it.
-        RateLimiter::for('register-complete', fn (Request $request) => Limit::perMinute(10)->by('register-complete|'.$request->ip()));
+        RateLimiter::for('register-complete', fn (Request $request) => Limit::perMinute(10)->by('register-complete|'.ThrottleAddress::of($request)));
 
         // Member invitation send, keyed by the inviting (authenticated) member, not the IP: per-(member,
         // email) caps re-inviting one address; per-member bounds using the form to mail many different
         // addresses (an invite-mail relay).
         RateLimiter::for('member-invite', function (Request $request) {
-            $memberId = $request->user()?->getKey() ?? $request->ip();
+            $memberId = $request->user()?->getKey() ?? ThrottleAddress::of($request);
             $email = Str::transliterate(Str::lower(self::emailOf($request)));
 
             return [
@@ -254,15 +267,15 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         // One link serves a whole group, so a member who needs more than this in an hour is not inviting.
-        RateLimiter::for('invite-link-create', fn (Request $request) => Limit::perHour(20)->by('invite-link-create|'.($request->user()?->getKey() ?? $request->ip())));
+        RateLimiter::for('invite-link-create', fn (Request $request) => Limit::perHour(20)->by('invite-link-create|'.($request->user()?->getKey() ?? ThrottleAddress::of($request))));
 
         // Wide enough for a room of people opening one link from the same address; the token is the real gate.
-        RateLimiter::for('invite-link', fn (Request $request) => Limit::perMinute(60)->by('invite-link|'.$request->ip()));
+        RateLimiter::for('invite-link', fn (Request $request) => Limit::perMinute(60)->by('invite-link|'.ThrottleAddress::of($request)));
 
         // Email-change request, keyed by the authenticated member: bounds repeated change requests and
         // the enumeration surface of the new-address uniqueness check.
         RateLimiter::for('email-change', function (Request $request) {
-            $memberId = $request->user()?->getKey() ?? $request->ip();
+            $memberId = $request->user()?->getKey() ?? ThrottleAddress::of($request);
 
             return Limit::perMinute(5)->by('email-change|'.$memberId);
         });
@@ -271,7 +284,7 @@ class FortifyServiceProvider extends ServiceProvider
         // throttles only per email, leaving guessing across addresses open.
         RateLimiter::for('password-reset', function (Request $request) {
             return in_array($request->route()?->getName(), ['password.email', 'password.update'], true)
-                ? Limit::perMinute(5)->by('password-reset|'.$request->ip())
+                ? Limit::perMinute(5)->by('password-reset|'.ThrottleAddress::of($request))
                 : Limit::none();
         });
     }
@@ -298,7 +311,7 @@ class FortifyServiceProvider extends ServiceProvider
     private function loginChallengeRequired(Request $request): bool
     {
         return app(Captcha::class)->enabled()
-            && app(LoginThrottle::class)->challengeRequired((string) $request->ip());
+            && app(LoginThrottle::class)->challengeRequired(ThrottleAddress::of($request));
     }
 
     /**
