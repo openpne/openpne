@@ -145,6 +145,22 @@ button.
 - An Inertia visit is sent on to the event's page: the Modern login makes one to where a guest was
   heading, and cannot take a file.
 
+## Making an event from an earlier one
+
+An event's menu on Modern opens the form for a new event filled from it, for whoever may post an event
+in that group, whoever wrote the earlier one. The open date and the application deadline are left
+empty, since a day of the earlier event is never the day of the new one; the start time and the note
+beside the date are kept. Participants, comments, reactions and the poll stay with the earlier event.
+
+The attachments are shown in the form and copied when it is sent
+([`CopiedUpload`](../../app/Files/CopiedUpload.php)): each meets the checks of an upload and gets a row
+and bytes of its own, so deleting either event leaves the other's. The form names the ones it showed, so
+an attachment added to the earlier event meanwhile is not copied unseen. When the earlier event is
+deleted before the form is sent, the new one is posted without them. An `op3` body stays `op3` in the
+copy, as it does in an edit.
+
+Nothing links the two events afterwards. Classic has no such entry, as OpenPNE 3 had none.
+
 ## Taking part in an event
 
 OpenPNE 3 took an RSVP only through the comment form, with a comment required, and Classic keeps

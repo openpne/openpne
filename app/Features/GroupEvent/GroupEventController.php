@@ -148,6 +148,7 @@ class GroupEventController extends Controller
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
                     'canEdit' => GroupEventAccess::canEditEvent($found, $viewer),
+                    'canCopy' => GroupEventAccess::canPostEvent($found->group, $viewer),
                     'canDelete' => GroupEventAccess::canDeleteEvent($found, $viewer),
                     'joinPending' => ! $canComment && GroupMembership::isPending($found->group, $viewer),
                     'isParticipant' => $found->isParticipant($viewer),
@@ -166,6 +167,9 @@ class GroupEventController extends Controller
     public function new(Request $request, Group $group): View|InertiaResponse
     {
         abort_unless(GroupEventAccess::canPostEvent($group, $this->viewer()), 404);
+        $source = $request->has('copy_of')
+            ? GroupEventAccess::copySource($group, $this->viewer(), $request->query('copy_of')) ?? abort(404)
+            : null;
 
         return $this->respondWith($request, 'group', [
             SurfaceResolver::CLASSIC => function () use ($group) {
@@ -176,6 +180,12 @@ class GroupEventController extends Controller
             SurfaceResolver::MODERN => fn () => Inertia::render('group/event/edit', [
                 'group' => GroupSerializer::summary($group),
                 'event' => null,
+                'copyOf' => $source === null ? null : [
+                    ...$this->formValues($source),
+                    'openDate' => '',
+                    'applicationDeadline' => null,
+                    'hasPoll' => false,
+                ],
                 'composeEditor' => $this->viewer()->composeEditor()->value,
             ]),
         ]);
@@ -184,7 +194,7 @@ class GroupEventController extends Controller
     public function store(StoreEventRequest $request, Group $group, CreateEvent $action): RedirectResponse
     {
         try {
-            $event = $action($this->viewer(), $group, $request->toData(), $request->file('images', []), $request->pollDraft());
+            $event = $action($this->viewer(), $group, $request->toData(), $request->attachments(), $request->pollDraft());
         } catch (GroupEventActionException) {
             abort(404);
         }
@@ -205,22 +215,8 @@ class GroupEventController extends Controller
             },
             SurfaceResolver::MODERN => fn () => Inertia::render('group/event/edit', [
                 'group' => GroupSerializer::summary($event->group),
-                // Form-shaped: the date widgets need Y-m-d, not the ISO datetime the detail carries.
-                'event' => [
-                    'id' => $event->getKey(),
-                    'name' => $event->name,
-                    'body' => $event->body,
-                    'format' => $event->format->value,
-                    'openDate' => $event->open_date->format('Y-m-d'),
-                    'openTime' => $event->open_time,
-                    'openDateComment' => $event->open_date_comment ?? '',
-                    'area' => $event->area ?? '',
-                    'applicationDeadline' => $event->application_deadline?->format('Y-m-d'),
-                    'capacity' => $event->capacity,
-                    'hasPoll' => PollSerializer::of($event, $this->viewer()) !== null,
-                    'images' => PostAttachments::partition($event->images)['images']->map([GroupEventSerializer::class, 'image'])->all(),
-                    'files' => PostAttachments::partition($event->images)['files']->map([AttachmentShape::class, 'of'])->all(),
-                ],
+                'event' => $this->formValues($event),
+                'copyOf' => null,
                 'composeEditor' => $this->viewer()->composeEditor()->value,
             ]),
         ]);
@@ -305,6 +301,32 @@ class GroupEventController extends Controller
             'Content-Type' => 'text/calendar; charset=utf-8',
             'Content-Disposition' => EventCalendarFile::disposition($event),
         ]);
+    }
+
+    /**
+     * Form-shaped: the date widgets need Y-m-d, not the ISO datetime the detail carries.
+     *
+     * @return array<string, mixed>
+     */
+    private function formValues(GroupEvent $event): array
+    {
+        ['images' => $images, 'files' => $files] = PostAttachments::partition($event->loadMissing('images.file')->images);
+
+        return [
+            'id' => $event->getKey(),
+            'name' => $event->name,
+            'body' => $event->body,
+            'format' => $event->format->value,
+            'openDate' => $event->open_date->format('Y-m-d'),
+            'openTime' => $event->open_time,
+            'openDateComment' => $event->open_date_comment ?? '',
+            'area' => $event->area ?? '',
+            'applicationDeadline' => $event->application_deadline?->format('Y-m-d'),
+            'capacity' => $event->capacity,
+            'hasPoll' => PollSerializer::of($event, $this->viewer()) !== null,
+            'images' => $images->map([GroupEventSerializer::class, 'image'])->all(),
+            'files' => $files->map([AttachmentShape::class, 'of'])->all(),
+        ];
     }
 
     /** Both surfaces key off {event}, so $request selects nothing here. */
