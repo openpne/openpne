@@ -57,10 +57,13 @@ export function dismissHttpFailure(): void {
     emit();
 }
 
-/** @param from what the request was made from, for one made outside a visit whose control was disabled meanwhile */
-export function raiseHttpFailure(status: number, from: HTMLElement | null = null): void {
+/**
+ * @param from what the request was made from, for one made outside a visit whose control was disabled meanwhile
+ * @param focusGoes whether the focus is now in a dialog that closes with this
+ */
+export function raiseHttpFailure(status: number, from: HTMLElement | null = null, focusGoes = false): void {
     // A second failure while the dialog is up finds focus inside the dialog.
-    current = { status, returnTo: current ? current.returnTo : (focused() ?? from ?? focusedAtStart) };
+    current = { status, returnTo: current ? current.returnTo : ((focusGoes ? null : focused()) ?? from ?? focusedAtStart) };
     emit();
 }
 

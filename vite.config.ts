@@ -84,7 +84,8 @@ export default defineConfig(({ mode }) => {
                         minShareCount: 20,
                         groups: [
                             // What Classic's scripts have in common with the app, or they would load the three below.
-                            { name: 'classic', test: /resources[\\/]js[\\/]lib[\\/](link-target|safe-url|youtube|reactions[\\/]effects)\.ts$/, priority: 4 },
+                            // Taken from two users on: a widely shared module that needs one of them would pull it into `shared` otherwise.
+                            { name: 'classic', test: /resources[\\/]js[\\/]lib[\\/](link-target|safe-url|youtube|reactions[\\/]effects)\.ts$/, priority: 4, minShareCount: 2 },
                             { name: 'icons', test: /node_modules[\\/]lucide-react/, priority: 3, minShareCount: 1 },
                             { name: 'vendor', test: /node_modules/, priority: 2 },
                             { name: 'shared', test: /resources[\\/]js[\\/](components|layouts|lib)[\\/]/, priority: 1 },
