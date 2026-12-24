@@ -4,6 +4,9 @@ import { isPinched } from './use-swipe-deck.ts';
 /** How long a pan has to outlast the field it was made for: iOS slides its keyboard away over about 250ms. */
 const SETTLE_MS = 300;
 
+/** How long a click has to follow the release that makes it. */
+const CLICK_MS = 150;
+
 /** Offsets are reported in fractions; less than this is not a displacement anyone sees. */
 const ROUNDING_PX = 1;
 
@@ -15,7 +18,7 @@ const FIELD = [
     '[contenteditable]:not([contenteditable="false"])',
 ].join();
 
-/** As far from the foot as a conversation still follows what is said. */
+/** Within this of its foot a conversation still follows what is said. */
 const NEAR_FOOT_PX = 96;
 
 /** The bar a conversation is written in (components/compose/chat-composer.tsx). */
@@ -51,8 +54,13 @@ export function installViewportPan(): () => void {
     let known = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let covered = 0;
-    /** Whether the reader was at the foot of the conversation when they turned to its composer. */
+    /** Whether the reader is to be brought to the foot of the conversation once the keyboard stands still. */
     let atFoot = false;
+    let footTimer: ReturnType<typeof setTimeout> | undefined;
+    /** The composer whose field was just left. A press on its button is what takes the focus, and would miss it if it moved. */
+    let leaving: Element | null = null;
+    let leaveTimer: ReturnType<typeof setTimeout> | undefined;
+    let pressed = false;
     /** As high as what is fixed takes the screen to be: the keyboard leaves that alone, and no property says it. */
     let screen: HTMLElement | null = null;
 
@@ -80,12 +88,33 @@ export function installViewportPan(): () => void {
 
         return height > ROUNDING_PX ? height : 0;
     };
-    /** What was said last would stay behind the keyboard, where iOS has not panned to it. */
-    const toFoot = () => {
-        if (atFoot) {
-            atFoot = false;
-            window.scrollTo({ top: root.scrollHeight });
+    /** How much of the conversation's end the composer hides. */
+    const behind = (composer: Element): number => {
+        let above = composer.previousElementSibling;
+        while (above !== null && getComputedStyle(above).position !== 'static') {
+            above = above.previousElementSibling;
         }
+
+        return above === null ? 0 : above.getBoundingClientRect().bottom - composer.getBoundingClientRect().top;
+    };
+    const composerInUse = (): Element | null => {
+        const active = document.activeElement;
+
+        return active?.matches(FIELD) ? active.closest(COMPOSER) : null;
+    };
+    const settleFoot = () => {
+        if (!atFoot) {
+            return;
+        }
+        clearTimeout(footTimer);
+        footTimer = setTimeout(() => {
+            atFoot = false;
+            const composer = composerInUse();
+            const hidden = composer === null || isPinched() ? 0 : behind(composer);
+            if (hidden > ROUNDING_PX) {
+                window.scrollBy({ top: hidden });
+            }
+        }, SETTLE_MS);
     };
     const show = (pan: number) => {
         known ||= pan !== 0;
@@ -102,20 +131,19 @@ export function installViewportPan(): () => void {
     const settled = () => show(viewport.offsetTop > ROUNDING_PX ? viewport.offsetTop : 0);
     const update = () => {
         clearTimeout(timer);
-        const field = document.activeElement?.matches(FIELD) ? document.activeElement : null;
-        if (field === null) {
+        const composer = composerInUse() ?? leaving;
+        if (composer === null) {
             cover(0);
+        } else if (!isPinched()) {
+            cover(underKeyboard());
         }
-        if (field !== null) {
+        if (leaving !== null) {
+            return;
+        }
+        if (document.activeElement?.matches(FIELD)) {
             // What the pan is for.
             known = false;
             show(0);
-            if (!isPinched() && field.closest(COMPOSER)) {
-                cover(underKeyboard());
-                if (covered !== 0) {
-                    timer = setTimeout(toFoot, SETTLE_MS);
-                }
-            }
         } else if (isPinched()) {
             // Panned by the reader, over bars that stay where they stood.
         } else if (known || viewport.offsetTop <= ROUNDING_PX) {
@@ -126,35 +154,70 @@ export function installViewportPan(): () => void {
         }
     };
 
-    const turnTo = ({ target }: FocusEvent) => {
-        atFoot = target instanceof Element && target.closest(COMPOSER) !== null && window.innerHeight + window.scrollY >= root.scrollHeight - NEAR_FOOT_PX;
+    const left = () => {
+        clearTimeout(leaveTimer);
+        if (leaving !== null && !pressed) {
+            leaveTimer = setTimeout(() => {
+                leaving = null;
+                update();
+            }, CLICK_MS);
+        }
     };
-    // The place is the reader's again.
-    const letGo = () => {
+    const onFocusIn = () => {
+        if (composerInUse() !== null) {
+            clearTimeout(leaveTimer);
+            leaving = null;
+        }
+    };
+    const onFocusOut = ({ target }: FocusEvent) => {
+        atFoot = false;
+        if (covered !== 0 && target instanceof Element && target.matches(FIELD)) {
+            leaving = target.closest(COMPOSER);
+            left();
+        }
+    };
+    const onPress = () => {
+        pressed = true;
+        // The place is the reader's again.
         atFoot = false;
     };
-    document.addEventListener('focusin', turnTo);
-    document.addEventListener('touchstart', letGo, { passive: true });
+    const onRelease = () => {
+        pressed = false;
+        left();
+    };
+    // Ahead of `update`, which moves the composer: the keyboard comes, or grows, over a reader at the foot.
+    const onKeyboard = () => {
+        const composer = composerInUse();
+        atFoot ||= composer !== null && behind(composer) <= NEAR_FOOT_PX;
+        settleFoot();
+    };
 
     const targets = [
-        [viewport, 'resize'],
-        [viewport, 'scroll'],
-        [window, 'scroll'],
-        [window, 'pageshow'],
-        [document, 'visibilitychange'],
-        [document, 'focusin'],
-        [document, 'focusout'],
+        [viewport, 'resize', onKeyboard],
+        [viewport, 'scroll', settleFoot],
+        [document, 'focusin', onFocusIn],
+        [document, 'focusout', onFocusOut],
+        [window, 'pointerdown', onPress],
+        [window, 'pointerup', onRelease],
+        [window, 'pointercancel', onRelease],
+        [viewport, 'resize', update],
+        [viewport, 'scroll', update],
+        [window, 'scroll', update],
+        [window, 'pageshow', update],
+        [document, 'visibilitychange', update],
+        [document, 'focusin', update],
+        [document, 'focusout', update],
     ] as const;
-    targets.forEach(([target, type]) => target.addEventListener(type, update, { passive: true }));
+    // A press is heard whatever the page does with it; an inner box's scroll is no concern of ours.
+    const how = (type: string) => ({ capture: type.startsWith('pointer'), passive: true });
+    targets.forEach(([target, type, listener]) => target.addEventListener(type, listener as EventListener, how(type)));
     update();
 
     return () => {
-        clearTimeout(timer);
+        [timer, footTimer, leaveTimer].forEach(clearTimeout);
         show(0);
         cover(0);
         screen?.remove();
-        document.removeEventListener('focusin', turnTo);
-        document.removeEventListener('touchstart', letGo);
-        targets.forEach(([target, type]) => target.removeEventListener(type, update));
+        targets.forEach(([target, type, listener]) => target.removeEventListener(type, listener as EventListener, how(type)));
     };
 }
