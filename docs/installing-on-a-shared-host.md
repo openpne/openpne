@@ -159,6 +159,9 @@ site's first member and its administrator, and land on the admin panel.
 - **Keep the site safe**: go through [the list in installing.md](installing.md#keep-the-site-safe) before
   the first members come. Requiring two-factor authentication of administrators, a line in `.env`, is
   there too.
+- **When the site gets slow with many people on it**, `php artisan optimize`, in `~/openpne/site`, makes every
+  page cheaper. Run it again after each edit of `.env` and each update, as
+  [installing.md](installing.md#when-many-people-use-the-site-at-once) says.
 - **`php artisan openpne:check`**, in `~/openpne/site`, says what the site lacks and how to put it
   right. Where `~/openpne` lies inside a folder the host serves at another address, give the address
   that shows `~/openpne`, so that it checks nothing can be read through it:

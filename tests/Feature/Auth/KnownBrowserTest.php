@@ -13,6 +13,7 @@ use App\Models\RegistrationToken;
 use App\Notifications\Member\NewBrowserLoginNotification;
 use App\Notifications\Member\PasswordChangedNotification;
 use App\Notifications\Member\SecondStepFailedNotification;
+use App\Queue\StoredDeliveries;
 use App\Support\Housekeeping;
 use App\Support\SurfaceMode;
 use Illuminate\Contracts\Notifications\Dispatcher;
@@ -684,6 +685,15 @@ class KnownBrowserTest extends TestCase
         return $this->app->make('mail.manager')->mailer('array')->getSymfonyTransport()->messages()->map(fn ($sent) => $sent->getOriginalMessage())->values()->all();
     }
 
+    /** The tries left to a mail that failed after the response, a minute apart and made behind later requests. */
+    private function useUpTheTries(): void
+    {
+        foreach (range(1, 2) as $ignored) {
+            $this->travel(61)->seconds();
+            app(StoredDeliveries::class)->resume();
+        }
+    }
+
     /** On a site without a worker the mail goes out after the response, where no one is left to catch its failure. */
     public function test_a_mail_that_fails_after_the_response_is_owed_at_the_next_sign_in(): void
     {
@@ -694,6 +704,7 @@ class KnownBrowserTest extends TestCase
         for ($i = 0; $i < 11; $i++) {
             $this->signIn($jar);
             $this->signOut($jar);
+            $this->useUpTheTries();
             $this->assertSame(0, KnownBrowser::count());
         }
 
@@ -713,6 +724,7 @@ class KnownBrowserTest extends TestCase
         $this->realMail('smtp', 'deferred');
         $this->send($jar, 'POST', '/login', ['email' => $this->member->email, 'password' => 'password']);
         $this->send($jar, 'POST', '/two-factor-challenge', ['code' => '000000']);
+        $this->useUpTheTries();
 
         $this->realMail('array', 'deferred');
         $this->send($jar, 'POST', '/two-factor-challenge', ['code' => '000000']);
@@ -767,7 +779,7 @@ class KnownBrowserTest extends TestCase
     {
         Exceptions::fake();
         $jar = [];
-        $work = fn () => Artisan::call('queue:work', ['--stop-when-empty' => true, '--memory' => 4096, '--sleep' => 0]);
+        $work = fn () => $queue === 'deferred' ? $this->useUpTheTries() : Artisan::call('queue:work', ['--stop-when-empty' => true, '--memory' => 4096, '--sleep' => 0]);
         $this->realMail('smtp', $queue);
         $this->resetPassword($jar);
         if ($signedInBefore) {

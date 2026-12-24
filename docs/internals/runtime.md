@@ -264,26 +264,29 @@ that wait back. A web request that
 runs an artisan command in-process drops the jobs queued before it, and `max_execution_time` counts
 the deferred work with the request: a timeout there is fatal and takes the remaining jobs with it.
 
-**What a broadcast sends is stored and sent by one PHP process at a time**
-([`StoredDeliveries`](../../app/Queue/StoredDeliveries.php)). A job that announces to an audience
-([`Broadcast`](../../app/Queue/Broadcast.php)) runs behind the request's other jobs, writes the rows of the
-notification page, and puts each mail and push into the `jobs` table, in about a second for 2,000 members. Then the process
-that gets a lock sends what is there until nothing is left, pushes ahead of mails, and whoever finds the lock
-taken leaves its own to that one. Sent by each request itself, 2,000 mails at 0.15 s held a process for five minutes, and on a
-host with five of them the fifth such post stopped the site. A thousand mails still take as long as they take: they arrive
-one after the other.
+**What waits for another server is stored and done by one PHP process at a time**
+([`StoredDeliveries`](../../app/Queue/StoredDeliveries.php)): mails and pushes by one, link cards by one of their own.
+Done by each request itself, it held a process for as long as the other server took. On a host with five of them a mail
+server that did not answer stopped the whole site for a minute at the fifth comment, and 2,000 mails at 0.15 s about a
+post held one for five minutes. Now a request puts them into the `jobs` table, and the process that gets a lock sends what is
+there until nothing is left, while whoever finds the lock taken leaves its own to that one. A mail or push to one member goes first,
+then the pushes of broadcasts, then their mails.
+A process with both kinds stored fetches the link cards first.
 
-- A delivery that fails is reported and tried again after a minute, three times in all.
+A job that announces to an audience ([`Broadcast`](../../app/Queue/Broadcast.php)) runs behind the request's other jobs and
+writes the rows of the notification page before it stores anything, in about a second for 2,000 members. A thousand
+mails still take as long as they take: they arrive one after the other.
+
+- A delivery that fails is reported and tried again after a minute, three times in all. What a notification does when
+  it `failed()` comes after the last.
 - `max_execution_time` is renewed for each. Where the host disables `set_time_limit()`, fixes the limit
-  (`php_admin_value`), or stops a long process itself, the rest is taken up after a later request of any signed-in
-  member ([`TickHousekeeping`](../../app/Http/Middleware/TickHousekeeping.php)), within five minutes. The delivery it was at
-  goes out again, so that one may arrive twice.
-- The queues have names of their own, `deferred-device` and `deferred-mail`: what an earlier `database` setting left in
-  `default` is not sent months later. A site that moves to a worker with deliveries still waiting has it take
-  them with `queue:work --queue=default,deferred-device,deferred-mail`.
-
-Any other notification queued by a deferred job is sent there and then
-([`DeferredQueue`](../../app/Queue/DeferredQueue.php)); the framework would hold it in memory until that job ends.
+  (`php_admin_value`), or stops a long process itself, the rest is taken up after a later request
+  ([`TickHousekeeping`](../../app/Http/Middleware/TickHousekeeping.php)), within five minutes. The delivery it was at
+  goes out again, so that one may arrive twice. A link card left behind goes with the next one.
+- The queues have names of their own, `deferred-1-single`, `deferred-2-push`, `deferred-3-mail` and
+  `deferred-link-card`: what an earlier `database` setting left in `default` is not sent months later. A site that moves
+  to a worker with deliveries still waiting has it take them with
+  `queue:work --queue=default,deferred-1-single,deferred-2-push,deferred-3-mail,deferred-link-card`.
 
 A delayed job runs at once on `deferred` as on `sync`, so only a worker waits a delay. `sync` itself
 — every job inside the request, a failing job failing the request — is kept for tests. A host with

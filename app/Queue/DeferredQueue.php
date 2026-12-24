@@ -7,20 +7,18 @@ namespace App\Queue;
 use Closure;
 use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Queue\SyncQueue;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 
 use function Illuminate\Support\defer;
 
 /**
- * The framework's deferred queue, except for the notifications queued by a job already running after the
- * response. The framework holds each until that job ends, and a broadcast to many members filled the
- * process's memory before the first was sent. Those of a {@see Broadcast} are stored and sent by one process
- * at a time ({@see StoredDeliveries}), and any other is sent there and then. A broadcast steps behind the
+ * The framework's deferred queue, except that what asks another server for something, a mail, a push or a
+ * link card, is stored and done by one process at a time ({@see StoredDeliveries}): each request doing its own
+ * would leave no process to open a page with once that server is slow. A {@see Broadcast} steps behind the
  * request's other jobs as well, which would otherwise wait for it (docs/internals/runtime.md, "Queue").
  */
 class DeferredQueue extends SyncQueue
 {
-    private bool $running = false;
-
     private bool $broadcasting = false;
 
     /** @var list<SendQueuedNotifications>|null */
@@ -30,7 +28,7 @@ class DeferredQueue extends SyncQueue
     {
         if ($this->broadcasting && $job instanceof SendQueuedNotifications) {
             if ($this->held === null) {
-                app(StoredDeliveries::class)->store([$job]);
+                app(StoredDeliveries::class)->storeBroadcast([$job]);
             } else {
                 $this->held[] = $job;
             }
@@ -38,23 +36,14 @@ class DeferredQueue extends SyncQueue
             return null;
         }
 
-        if ($this->running && $job instanceof SendQueuedNotifications) {
-            StoredDeliveries::renewTimeLimit();
-
-            // As for a deferred job: a failure is reported and costs this one delivery.
-            return rescue(fn () => parent::push($job, $data, $queue));
+        if (StoredDeliveries::takes($job)) {
+            return defer(function () use ($job): void {
+                app(StoredDeliveries::class)->storeSingle($job);
+                $this->sendLast();
+            });
         }
 
-        $run = function () use ($job, $data, $queue): void {
-            $this->running = true;
-            $this->broadcasting = $job instanceof Broadcast;
-
-            try {
-                parent::push($job, $data, $queue);
-            } finally {
-                $this->running = $this->broadcasting = false;
-            }
-        };
+        $run = fn () => parent::push($job, $data, $queue);
 
         if (! $job instanceof Broadcast) {
             return defer($run);
@@ -62,12 +51,33 @@ class DeferredQueue extends SyncQueue
 
         // What a deferred callback defers runs once every callback already waiting has.
         return defer(fn () => defer(function () use ($run): void {
+            $this->broadcasting = true;
+
             try {
                 $run();
             } finally {
-                defer(fn () => app(StoredDeliveries::class)->send(), StoredDeliveries::class);
+                $this->broadcasting = false;
+                $this->sendLast();
             }
         }));
+    }
+
+    /**
+     * Once nothing else of the request is left to run: whoever sends may be at it for minutes. Under one name, so
+     * that it is asked for once however many things are stored.
+     */
+    private function sendLast(): void
+    {
+        defer(function (): void {
+            // Itself is still counted while it runs.
+            if (count(app(DeferredCallbackCollection::class)) > 1) {
+                $this->sendLast();
+
+                return;
+            }
+
+            app(StoredDeliveries::class)->send();
+        }, StoredDeliveries::class);
     }
 
     /** Runs $enqueue, and stores what a broadcast queues in it many at a time. */
@@ -83,7 +93,7 @@ class DeferredQueue extends SyncQueue
 
         try {
             $enqueue();
-            app(StoredDeliveries::class)->store($this->held);
+            app(StoredDeliveries::class)->storeBroadcast($this->held);
         } finally {
             $this->held = null;
         }

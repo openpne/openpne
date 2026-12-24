@@ -26,13 +26,14 @@ final class TickHousekeeping
 
     public function terminate(Request $request, Response $response): void
     {
+        // A guest's request as well: who asked to have a password reset cannot sign in to have the mail sent.
+        if (config('queue.default') === 'deferred') {
+            rescue(fn () => $this->deliveries->resume());
+        }
+
         // Any authenticated request, whichever guard answered; a guest's would pay the cache read for nothing.
         if ($request->user() === null) {
             return;
-        }
-
-        if (config('queue.default') === 'deferred') {
-            rescue(fn () => $this->deliveries->resume());
         }
 
         if (! Cache::add('housekeeping:hour', true, now()->addHour())) {
