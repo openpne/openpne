@@ -81,7 +81,7 @@ class CompleteRegistration
         }));
 
         if ($member->isAdministrator()) {
-            SecurityLog::event('admin.granted', ['member_id' => (int) $member->getKey(), 'actor' => 'cli', 'via' => 'invite']);
+            rescue(fn () => SecurityLog::event('admin.granted', ['member_id' => (int) $member->getKey(), 'actor' => 'cli', 'via' => 'invite']));
             app(RecordAdminOperation::class)(AdminOperationType::AdministratorGranted, null, (int) $member->getKey());
         }
 

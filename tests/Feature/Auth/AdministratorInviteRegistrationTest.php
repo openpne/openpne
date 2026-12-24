@@ -15,6 +15,7 @@ use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Concerns\CapturesSecurityLog;
@@ -95,6 +96,19 @@ class AdministratorInviteRegistrationTest extends TestCase
         $this->assertTrue($member->isAdministrator());
         $this->assertSame((string) $member->id, $this->assertOneSecurityEvent('admin.granted')['member_id']);
         $this->assertDatabaseHas('admin_operations', ['operation' => AdminOperationType::AdministratorGranted->value, 'member_id' => $member->id]);
+    }
+
+    public function test_the_operation_history_holds_the_grant_although_the_security_log_cannot_be_written(): void
+    {
+        $this->mode('invite');
+        $this->invite();
+        $raw = $this->link(RegistrationTokenSource::AdminRoleInvite);
+        config(['logging.channels.security' => ['driver' => 'single', 'path' => '/dev/null/security.log']]);
+        Log::forgetChannel('security');
+
+        $this->post("/register/{$raw}", $this->form());
+
+        $this->assertDatabaseHas('admin_operations', ['operation' => AdminOperationType::AdministratorGranted->value, 'member_id' => $this->registered()->id]);
     }
 
     public function test_registering_through_the_invite_drops_the_url_asked_for_before(): void
