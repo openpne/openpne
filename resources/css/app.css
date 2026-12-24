@@ -301,6 +301,8 @@
 }
 
 .dark {
+    /* What the browser draws itself: the icon of a date field, a checkbox, a scrollbar. */
+    color-scheme: dark;
     /* Dark ramp: a very dark warm gray instead of pure black, cards lifted above it. */
     --background: oklch(0.17 0.004 83);
     --foreground: oklch(0.965 0.003 83);
