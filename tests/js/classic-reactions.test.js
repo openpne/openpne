@@ -42,7 +42,7 @@ document.body.innerHTML = `
             <input type="hidden" name="_token" value="t">
             <input type="hidden" name="respond" value="page">
             <span class="reactionChips"><button type="submit" class="reactionChip" name="emoji" value="${LIKE}" formaction="/diary/1/reactions" aria-pressed="false">${LIKE} <span class="reactionCount">1</span></button></span>
-            <details class="reactionAdd"><summary title="Add a reaction"></summary><span class="reactionPicker"><button type="submit" name="emoji" value="${HEART}" formaction="/diary/1/reactions" aria-pressed="false">${HEART}</button></span></details>
+            <details class="reactionAdd"><summary title="Add a reaction"></summary><span class="reactionPicker"><button name="emoji" value="${HEART}" aria-pressed="false">${HEART}</button></span></details>
         </form>
     </div>`;
 
@@ -637,14 +637,15 @@ test('a word is drawn by its face, asks for its effect once it is given, and is 
         <div class="like" data-reactions="diary-2" data-reactions-list="/diary/2/reactions">
             <form method="POST" action="/diary/2/reactions" data-reactions-store="/diary/2/reactions" data-reactions-delete="/diary/2/reactions/delete">
                 <span class="reactionChips"></span>
-                <details class="reactionAdd"><summary></summary><span class="reactionPicker"><button type="submit" name="emoji" value="site:9" data-reaction-effect="rise" formaction="/diary/2/reactions" aria-pressed="false">x</button></span></details>
+                <details class="reactionAdd"><summary></summary><span class="reactionPicker"><button name="emoji" value="site:9" aria-pressed="false" data-reaction-effect="rise">x</button></span></details>
             </form>
         </div>`;
     const other = document.querySelector('[data-reactions]');
     const asked = [];
     document.addEventListener('reaction-effect:play', (event) => asked.push([event.target.value, event.detail.effect]));
     const answer = window.fetch;
-    window.fetch = () => Promise.resolve({
+    const posted = [];
+    window.fetch = (url) => posted.push(url) && Promise.resolve({
         ok: true,
         json: () => Promise.resolve({ reactions: [
             { emoji: 'site:9', count: 1, mine: true, face: { name: '<b>', color: '#f97316', textColor: '#000000', imageUrl: null } },
@@ -657,6 +658,7 @@ test('a word is drawn by its face, asks for its effect once it is given, and is 
     await settle();
     window.fetch = answer;
 
+    assert.deepEqual(posted, ['/diary/2/reactions'], 'an option without a formaction goes where the form does');
     const [given, retired] = other.querySelectorAll('.reactionChip');
     assert.equal(given.querySelector('.reactionWord').textContent, '<b>');
     assert.equal(given.querySelector('.reactionWord').style.color, '#000000');

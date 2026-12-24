@@ -258,8 +258,12 @@ and never reaches its last (measured when the rows were queued as well). A chunk
 nothing of it was stored. `sync` sends inside the loop, so there no transaction is open; `deferred` stores the
 deliveries by the hundred and sends them afterwards ([runtime.md](runtime.md#queue)).
 
-The members already in a comment thread are read at once too
-([`CoCommenters`](../../app/Notifications/CoCommenters.php)), not in a job: the commenter waits for that.
+The members already in a comment thread are told by a broadcast as well
+([`BroadcastCommentToCoCommenters`](../../app/Jobs/BroadcastCommentToCoCommenters.php), for diaries, topics, events
+and the timeline). Told one by one while the comment was posted, 10,000 of them kept the commenter waiting for
+23 s on MySQL. Only the one whose content it is, told of a reply, is notified in the request. Who has commented is
+read then too and passed to the job; bans, blocks and access are judged when it runs
+([`CoCommenters`](../../app/Notifications/CoCommenters.php)).
 
 New community topic/event postings broadcast the same way ([`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php)),
 but to the community's confirmed members (minus the author / banned / blocked) and gated by a single
@@ -267,9 +271,9 @@ new-post kind — no friends-only variant. Their mail leg also needs the shared 
 `group-posting` template to be enabled, resolved once per broadcast rather than per recipient.
 
 A community comment fans out the same way, but its audience additionally **excludes the author and
-every co-commenter** — they get the inline Reply / Related notification instead. That makes the
+every co-commenter** — they get the Reply / Related notification instead. That makes the
 per-comment precedence Reply > Related > Group, with one notification per member; the broadcast and
-the inline notifications share the `group_*_commented` feed kind, distinguished by the reason. The
+those notifications share the `group_*_commented` feed kind, distinguished by the reason. The
 excluded ids are snapshotted when the comment is posted and passed to the async job, not re-derived
 when it runs: a comment deleted in between would otherwise drop its author from the exclusion and
 notify them twice.

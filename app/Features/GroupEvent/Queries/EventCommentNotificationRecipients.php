@@ -7,8 +7,6 @@ use App\Features\GroupEvent\GroupEventAccess;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\Member;
-use App\Notifications\CoCommenters;
-use App\Notifications\CommentReason;
 
 /**
  * One entry per recipient, Reply winning when both apply. GroupEventAccess checks membership only,
@@ -16,31 +14,25 @@ use App\Notifications\CommentReason;
  */
 class EventCommentNotificationRecipients
 {
-    /** @return list<array{0: Member, 1: CommentReason}> */
-    public function __invoke(GroupEvent $event, Member $commenter): array
+    /** Who hears of it as a reply: the one whose event it is. */
+    public function author(GroupEvent $event, Member $commenter): ?Member
     {
-        $coCommenterIds = GroupEventComment::query()
+        $author = $event->member;
+
+        return $author !== null && ! $author->is($commenter) && $this->canReceive($author, $event, $commenter) ? $author : null;
+    }
+
+    /** @return list<int> who hears of it as related, before anybody's block, ban or access is looked at */
+    public function coCommenterIds(GroupEvent $event, Member $commenter): array
+    {
+        return GroupEventComment::query()
             ->where('group_event_id', $event->getKey())
             ->whereNotNull('member_id')
             ->where('member_id', '!=', $commenter->getKey())
             ->when($event->member_id !== null, fn ($query) => $query->where('member_id', '!=', $event->member_id))
             ->distinct()
-            ->pluck('member_id');
-
-        $recipients = [];
-
-        $author = $event->member;
-        if ($author !== null && ! $author->is($commenter) && $this->canReceive($author, $event, $commenter)) {
-            $recipients[] = [$author, CommentReason::Reply];
-        }
-
-        foreach (CoCommenters::reachedBy($coCommenterIds, $commenter) as $member) {
-            if (GroupEventAccess::canViewEvent($event, $member)) {
-                $recipients[] = [$member, CommentReason::Related];
-            }
-        }
-
-        return $recipients;
+            ->pluck('member_id')
+            ->map(intval(...))->all();
     }
 
     private function canReceive(Member $recipient, GroupEvent $event, Member $commenter): bool

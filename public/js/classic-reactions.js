@@ -166,7 +166,7 @@
         });
         var option = pickerButton(box, emoji);
         if (chip && option) {
-            chip.dispatchEvent(new CustomEvent('reaction-effect:play', { bubbles: true, detail: { effect: option.getAttribute('data-reaction-effect') } }));
+            chip.dispatchEvent(new CustomEvent('reaction-effect:play', { bubbles: true, detail: { effect: option.getAttribute('data-reaction-effect') || 'none' } }));
         }
     }
 
@@ -192,7 +192,7 @@
 
     // A modified press is the browser's (a new tab for the answer), so it goes as a plain submit.
     document.addEventListener('click', function (event) {
-        var button = event.target.closest ? event.target.closest('[data-reactions] form button[type="submit"]') : null;
+        var button = event.target.closest ? event.target.closest('[data-reactions] form button[name="emoji"]') : null;
         if (!button || !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button)) {
             return;
         }
@@ -237,7 +237,8 @@
         body.set('emoji', emoji);
 
         setPending(key, true);
-        fetch(submitter.formAction, {
+        // Without the attribute, formAction is the page's own address and not the form's.
+        fetch(submitter.hasAttribute('formaction') ? submitter.formAction : form.getAttribute('data-reactions-store'), {
             method: 'POST',
             body: body,
             headers: { Accept: 'application/json' },
