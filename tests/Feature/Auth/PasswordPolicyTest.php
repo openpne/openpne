@@ -42,6 +42,12 @@ class PasswordPolicyTest extends TestCase
         $this->assertTrue($this->passes(str_repeat('あ', 24))); // 72 bytes exactly
     }
 
+    public function test_a_nul_byte_which_bcrypt_refuses_is_not_taken(): void
+    {
+        $this->assertTrue($this->passes('ztr9k?qwm'));
+        $this->assertFalse($this->passes("ztr9k\0qwm"));
+    }
+
     public function test_max_bytes_is_boundary_exact(): void
     {
         $fails = function (string $value, int $bytes): bool {

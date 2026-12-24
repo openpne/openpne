@@ -55,6 +55,7 @@ use App\Services\SnsSettingService;
 use App\Services\TermService;
 use App\Session\MemberSessionLifetime;
 use App\Session\RealmDatabaseSessionHandler;
+use App\Support\BootCaches;
 use App\Support\ClassicOnlyResponseFactory;
 use App\Support\SiteTimezone;
 use App\Support\ViewerRelations;
@@ -63,6 +64,7 @@ use Closure;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Connectors\MariaDbConnector;
 use Illuminate\Database\Connectors\MySqlConnector;
@@ -201,6 +203,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         SiteTimezone::assertUsable((string) config('app.timezone'));
+        BootCaches::listen($this->app->make(Dispatcher::class), $this->app);
 
         // Registered after the package providers' listeners (Livewire's asset injection among them), so it measures the body they leave.
         Event::listen(RequestHandled::class, DeclareContentLength::class);
@@ -233,7 +236,8 @@ class AppServiceProvider extends ServiceProvider
         // The one password policy; the guessability rules are gated so a dev environment can opt out
         // (docs/internals/security.md).
         Password::defaults(function (): Password {
-            $rules = [new MaxBytes(72)];
+            // bcrypt takes no NUL byte.
+            $rules = [new MaxBytes(72), 'not_regex:/\0/'];
             if (config('openpne.password.blocklist')) {
                 $rules[] = new NotCommonPassword;
                 $rules[] = new NotContextWord;

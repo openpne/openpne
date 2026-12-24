@@ -910,7 +910,7 @@ class SetupCommandTest extends TestCase
             ->expectsQuestion('The first administrator\'s email address', ' First@Example.com ')
             ->expectsOutputToContain('you then land on the admin panel')
             ->expectsOutputToContain('/register/')
-            ->expectsOutputToContain("Done. {$php} artisan openpne:check says")
+            ->expectsOutputToContain("Done. As the last step, {$php} artisan optimize makes every page cheaper")
             ->assertSuccessful();
 
         $this->assertSame(['first@example.com'], DB::table('admin_role_invites')->pluck('email')->all());

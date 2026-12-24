@@ -13,6 +13,7 @@ use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Support\ViewerRelations;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
@@ -31,22 +32,30 @@ final class HomeIssueSources
      */
     public function forPage(Collection $items): array
     {
-        return $this->read($items, [
+        $sources = $this->read($items, [
             (new TimelinePost)->getMorphClass() => fn (): Builder => TimelinePost::query()
-                ->with(['member.avatar.file', 'images.file'])
+                ->with(['images.file'])
                 ->withCount('replies'),
             (new Diary)->getMorphClass() => fn (): Builder => Diary::query()
-                ->with(['member.avatar.file', 'images.file'])
+                ->with(['images.file'])
                 ->withCount('comments'),
             (new GroupTopic)->getMorphClass() => fn (): Builder => GroupTopic::query()
-                ->with(['member.avatar.file', 'group.image', 'images.file'])
+                ->with(['group.image', 'images.file'])
                 ->withCount('comments'),
             (new GroupEvent)->getMorphClass() => fn (): Builder => GroupEvent::query()
-                ->with(['member.avatar.file', 'group.image', 'images.file'])
+                ->with(['group.image', 'images.file'])
                 ->withCount(['comments', 'participants']),
             (new Member)->getMorphClass() => fn (): Builder => Member::query()->with('avatar.file'),
             (new Group)->getMorphClass() => fn (): Builder => Group::query()->with('image'),
         ]);
+
+        // The writers once for all the tables: each of these names its own in `member_id`, and it is the first model
+        // that answers what `member` is.
+        $written = array_diff_key($sources, [(new Member)->getMorphClass() => true, (new Group)->getMorphClass() => true]);
+        EloquentCollection::make(collect($written)->flatMap(fn (Collection $rows): Collection => $rows->values()))
+            ->load('member.avatar.file');
+
+        return $sources;
     }
 
     /**

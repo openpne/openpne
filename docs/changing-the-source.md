@@ -37,6 +37,8 @@ Changes that meet the fewest conflicts later:
 - **Give a table of your own** a prefix no release will use (`site_links`), and make it in a migration
   of your own. Do not edit a migration that a release ships, or add columns to its tables where a
   table beside them does.
+- **Read a setting of your own through `config()`**, from a file of your own in `config/` that calls `env()`.
+  Anywhere else `env()` answers nothing once `php artisan optimize` has run.
 - **Never edit `vendor/`, `public/build/` or `public/js/filament/`.** They are made again for every
   release. For a changed dependency, name your own copy of it in `composer.json` or `package.json`.
 

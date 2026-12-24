@@ -116,7 +116,7 @@ class FortifyServiceProvider extends ServiceProvider
             fn () => Inertia::render('auth/forgot-password'),
         ));
         Fortify::resetPasswordView(function (Request $request) {
-            $props = ['email' => $request->string('email')->value(), 'token' => $request->route('token')];
+            $props = ['email' => self::emailOf($request), 'token' => $request->route('token')];
 
             return AuthScreen::render($request, 'password.reset', 'auth.reset-password',
                 fn () => Inertia::render('auth/reset-password', $props), $props);
@@ -134,7 +134,7 @@ class FortifyServiceProvider extends ServiceProvider
                 return Limit::none();
             }
 
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+            $throttleKey = Str::transliterate(Str::lower(self::emailOf($request)).'|'.$request->ip());
 
             return Limit::perMinute(5)->by($throttleKey);
         });
@@ -222,7 +222,7 @@ class FortifyServiceProvider extends ServiceProvider
         // using the endpoint to mail many *different* addresses (a registration-mail relay) — the
         // per-email key alone gives each address its own bucket, so it cannot bound that.
         RateLimiter::for('register-email', function (Request $request) {
-            $email = Str::transliterate(Str::lower((string) $request->input('email')));
+            $email = Str::transliterate(Str::lower(self::emailOf($request)));
 
             return [
                 Limit::perMinute(5)->by($email.'|'.$request->ip()),
@@ -245,7 +245,7 @@ class FortifyServiceProvider extends ServiceProvider
         // addresses (an invite-mail relay).
         RateLimiter::for('member-invite', function (Request $request) {
             $memberId = $request->user()?->getKey() ?? $request->ip();
-            $email = Str::transliterate(Str::lower((string) $request->input('email')));
+            $email = Str::transliterate(Str::lower(self::emailOf($request)));
 
             return [
                 Limit::perMinute(3)->by('member-invite|'.$memberId.'|'.$email),
@@ -313,5 +313,13 @@ class FortifyServiceProvider extends ServiceProvider
         }
 
         return $request->attributes->get('login.captcha');
+    }
+
+    /** The address as sent, which these readers see before any validation: a list is no address. */
+    private static function emailOf(Request $request): string
+    {
+        $email = $request->input('email');
+
+        return is_string($email) ? $email : '';
     }
 }

@@ -3,12 +3,14 @@
 namespace App\Upgrade\Steps;
 
 use App\Upgrade\Column;
+use App\Upgrade\SourceRef;
 use App\Upgrade\UpgradeStep;
 
 /**
  * OpenPNE 3 `community_member` (is_pre=1, pending) → OpenPNE 4 `group_join_requests`, the other half
  * of the is_pre split with GroupMemberUpgrade. The role and mail-flag source columns are consumed or
- * gapped by that step, which reads the same table.
+ * gapped by that step, which reads the same table. Of an application held twice the first is copied, and
+ * none from someone who is already a member.
  */
 class GroupJoinRequestUpgrade extends UpgradeStep
 {
@@ -27,12 +29,12 @@ class GroupJoinRequestUpgrade extends UpgradeStep
 
     public function filter(): ?string
     {
-        return 'is_pre = 1';
+        return 'is_pre = 1 AND id IN (SELECT MIN(id) FROM '.SourceRef::table('community_member').' GROUP BY community_id, member_id HAVING MIN(is_pre) = 1)';
     }
 
     public function filterColumns(): array
     {
-        return ['is_pre'];
+        return ['id', 'community_id', 'member_id', 'is_pre'];
     }
 
     public function memberRefs(): array

@@ -43,6 +43,10 @@ function watch(page: Page, faults: string[]): void {
         }
     });
     page.on('console', (message) => {
+        // The script that Playwright's trace puts in every frame, refused by one that allows none (Chromium 161).
+        if (message.text().startsWith("Blocked script execution in 'about:srcdoc'")) {
+            return;
+        }
         // What the browser logs of a failed request is judged above, by its response.
         if (message.type() === 'error' && !message.text().startsWith('Failed to load resource: the server responded')) {
             faults.push(`${page.url()}: ${message.text()}`);

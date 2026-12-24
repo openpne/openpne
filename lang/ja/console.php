@@ -63,6 +63,8 @@ return [
         'site_administrator_missing' => 'ログインできる管理者がいないので、誰も管理画面を開けません。まだ登録していない人は :php artisan openpne:admin:invite <メールアドレス>、登録済みのメンバーは :php artisan openpne:admin:grant <メールアドレス> で管理者にしてください。',
         'db_unreadable' => 'データベースのテーブルを読めませんでした: :reason',
         'site_maintenance' => 'サイトはメンテナンス中で、閉じています。:php artisan up で開きます。',
+        'site_optimized' => '設定とルートを読み込み済みの形で置いてあります。',
+        'site_not_optimized' => '設定とルートを毎回読み直しています。:php artisan optimize を実行すると、どの画面も軽くなります。.env を直したときと更新したときは、もう一度実行してください。',
         'tree_htaccess' => 'サイトの一番上のフォルダに .htaccess があります。',
         'tree_htaccess_missing' => ':path/.htaccess がありません。配布物から戻してください。無いと、このフォルダを公開しているサーバーで .env やデータベースが読めてしまいます。',
         'data_htaccess' => 'openpne-data/ に .htaccess があります。',
@@ -221,7 +223,7 @@ return [
         'cron' => '任意: このサーバーで cron が使えるなら、次の行で定期実行が 5 分ごとに動きます。サーバーの管理画面が時刻とコマンドを分けて聞くなら、先頭の 5 つが時刻(分・時・日・月・曜日の順)、cd から後ろがコマンドです。',
         'input_shown' => 'このサーバーでは、パスワードを入力すると画面にそのまま出ます(shell_exec が無効になっています)。人に見られないようにしてください。',
         'input_shown_go_on' => '入力した文字が画面に出る状態で続けますか?',
-        'done' => '完了しました。足りないものがあれば、:php artisan openpne:check が言います。',
+        'done' => '完了しました。最後に :php artisan optimize を実行すると、どの画面も軽くなります(.env を直したら、もう一度)。足りないものがあれば、:php artisan openpne:check が言います。',
 
         'url' => 'サイトの URL',
         'url_hint' => 'https:// とドメインだけ(サブドメインでもよい。後ろに何も付けない)',
