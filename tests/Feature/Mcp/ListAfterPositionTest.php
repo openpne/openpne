@@ -46,6 +46,12 @@ class ListAfterPositionTest extends McpTestCase
         ]);
     }
 
+    /** An id nobody can read, as one of a diary still being saved is. */
+    private function beingSaved(): void
+    {
+        DB::table('diaries')->where('id', $this->diary()->getKey())->delete();
+    }
+
     private function young(): array
     {
         return ['created_at' => now()->subSeconds(SettledFeed::SETTLE_SECONDS - 5)];
@@ -131,6 +137,7 @@ class ListAfterPositionTest extends McpTestCase
         $this->assertCount(SettledFeed::SIZE, $this->diaries(['after_diary_id' => 0], $content));
         $this->assertFalse($content['hasNewer']);
 
+        $this->beingSaved();
         $young = $this->diary($this->young());
         $this->diaries(['after_diary_id' => 0], $content);
         $this->assertFalse($content['hasNewer']);
@@ -145,6 +152,7 @@ class ListAfterPositionTest extends McpTestCase
     public function test_an_answer_stops_before_the_first_unsettled_diary(): void
     {
         $before = $this->diary();
+        $this->beingSaved();
         $young = $this->diary($this->young());
         $after = $this->diary();
 

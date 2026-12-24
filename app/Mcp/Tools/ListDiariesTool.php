@@ -22,7 +22,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-diaries')]
 #[Title('List diaries')]
-#[Description('The site\'s newest diaries, most recently posted first: every member\'s entries open to the membership at large, with a one-line excerpt of each. This is the feed, so friends-only and private entries are not in it — not even your own, which read-diary still reads by id. To get only the diaries posted since, hand afterDiaryId back as after_diary_id: they then come in id order, which is roughly oldest first, at most '.SettledFeed::SIZE.' at a time, and you call again at once while hasNewer is true, each time with the afterDiaryId of the answer before. Start from the afterDiaryId of an answer without a position, not from the highest diaryId you saw; it is null while there is nothing to start from, so ask again later. A diary is held back for about '.SettledFeed::SETTLE_SECONDS.' seconds after it is posted, so one you saw on the first page may come again; the wait is not a guarantee, and one still being saved when a later one is sent can be missed. An id beyond the newest answers nothing until ids reach it. Edits are not sent, and a walk never goes back below its position, so an entry there that becomes readable to you only later (its audience widened afterwards) is not sent.')]
+#[Description('The site\'s newest diaries, most recently posted first: every member\'s entries open to the membership at large, with a one-line excerpt of each. This is the feed, so friends-only and private entries are not in it — not even your own, which read-diary still reads by id. To get only the diaries posted since, hand afterDiaryId back as after_diary_id: they then come in id order, which is roughly oldest first, at most '.SettledFeed::SIZE.' at a time, and you call again at once while hasNewer is true, each time with the afterDiaryId of the answer before. Start from the afterDiaryId of an answer without a position, not from the highest diaryId you saw, so a few of the diaries you saw may come again; it is null while there is nothing to start from, so ask again later. '.SettledFeed::WAIT.' An id beyond the newest answers nothing until ids reach it. Edits are not sent, and a walk never goes back below its position, so an entry there that becomes readable to you only later (its audience widened afterwards) is not sent.')]
 #[IsReadOnly]
 class ListDiariesTool extends DiaryTool
 {
@@ -62,7 +62,7 @@ class ListDiariesTool extends DiaryTool
         return [
             'Diaries per page' => ListRecentDiaries::PER_PAGE,
             'Diaries per answer, with after_diary_id' => SettledFeed::SIZE,
-            'Seconds a new diary is held back, with after_diary_id' => SettledFeed::SETTLE_SECONDS,
+            'Seconds a new diary may be held back, with after_diary_id' => SettledFeed::SETTLE_SECONDS,
         ];
     }
 
