@@ -2,12 +2,9 @@
 
 namespace App\Features\Timeline\Queries;
 
-use App\Features\Timeline\TimelineAccess;
 use App\Features\Timeline\TimelineNotificationEligibility;
 use App\Models\Member;
 use App\Models\TimelinePost;
-use App\Notifications\CoCommenters;
-use App\Notifications\CommentReason;
 
 /**
  * Who a new reply notifies: the thread root's author (Reply) and the distinct other repliers
@@ -18,43 +15,38 @@ use App\Notifications\CommentReason;
 class TimelineReplyNotificationRecipients
 {
     /**
+     * Who hears of it as a reply: the thread root's author.
+     *
      * @param  list<int>  $excludeMemberIds  members already notified about this reply (its @mentions)
-     * @return list<array{0: Member, 1: CommentReason}>
      */
-    public function __invoke(TimelinePost $reply, Member $replier, array $excludeMemberIds = []): array
+    public function owner(TimelinePost $reply, Member $replier, array $excludeMemberIds = []): ?Member
+    {
+        $owner = $reply->parent?->member;
+
+        return $owner !== null
+            && ! in_array((int) $owner->getKey(), $excludeMemberIds, true)
+            && TimelineNotificationEligibility::canReceive($owner, $reply, $replier) ? $owner : null;
+    }
+
+    /**
+     * @param  list<int>  $excludeMemberIds
+     * @return list<int> who hears of it as related, before anybody's block, ban or access is looked at
+     */
+    public function coReplierIds(TimelinePost $reply, Member $replier, array $excludeMemberIds = []): array
     {
         $root = $reply->parent;
         if ($root === null) {
             return [];
         }
 
-        $excluded = array_flip($excludeMemberIds);
-
         // A withdrawn member's posts cascade away, so there is no null author to filter here.
-        $coReplierIds = TimelinePost::query()
+        return TimelinePost::query()
             ->where('in_reply_to_id', $root->getKey())
             ->where('member_id', '!=', $replier->getKey())
             ->where('member_id', '!=', $root->member_id)
+            ->whereIntegerNotInRaw('member_id', $excludeMemberIds)
             ->distinct()
-            ->pluck('member_id');
-
-        $recipients = [];
-
-        $owner = $root->member;
-        if ($owner !== null
-            && ! isset($excluded[$owner->getKey()])
-            && TimelineNotificationEligibility::canReceive($owner, $reply, $replier)
-        ) {
-            $recipients[] = [$owner, CommentReason::Reply];
-        }
-
-        $others = $coReplierIds->reject(fn ($id): bool => isset($excluded[$id]));
-        foreach (CoCommenters::reachedBy($others, $replier) as $member) {
-            if (TimelineAccess::canView($member, $root)) {
-                $recipients[] = [$member, CommentReason::Related];
-            }
-        }
-
-        return $recipients;
+            ->pluck('member_id')
+            ->map(intval(...))->all();
     }
 }

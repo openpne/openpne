@@ -7,8 +7,6 @@ use App\Features\Diary\DiaryAccess;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\Member;
-use App\Notifications\CoCommenters;
-use App\Notifications\CommentReason;
 
 /**
  * Who a new diary comment notifies: the owner (Reply) and the distinct co-commenters (Related), one
@@ -17,31 +15,25 @@ use App\Notifications\CommentReason;
  */
 class DiaryCommentNotificationRecipients
 {
-    /** @return list<array{0: Member, 1: CommentReason}> */
-    public function __invoke(Diary $diary, Member $commenter): array
+    /** Who hears of it as a reply: the one whose diary it is. */
+    public function owner(Diary $diary, Member $commenter): ?Member
     {
-        $coCommenterIds = DiaryComment::query()
+        $owner = $diary->member;
+
+        return $owner !== null && ! $owner->is($commenter) && $this->canReceive($owner, $diary, $commenter) ? $owner : null;
+    }
+
+    /** @return list<int> who hears of it as related, before anybody's block, ban or access is looked at */
+    public function coCommenterIds(Diary $diary, Member $commenter): array
+    {
+        return DiaryComment::query()
             ->where('diary_id', $diary->getKey())
             ->whereNotNull('member_id')
             ->where('member_id', '!=', $commenter->getKey())
             ->when($diary->member_id !== null, fn ($query) => $query->where('member_id', '!=', $diary->member_id))
             ->distinct()
-            ->pluck('member_id');
-
-        $recipients = [];
-
-        $owner = $diary->member;
-        if ($owner !== null && ! $owner->is($commenter) && $this->canReceive($owner, $diary, $commenter)) {
-            $recipients[] = [$owner, CommentReason::Reply];
-        }
-
-        foreach (CoCommenters::reachedBy($coCommenterIds, $commenter) as $member) {
-            if (DiaryAccess::canView($member, $diary)) {
-                $recipients[] = [$member, CommentReason::Related];
-            }
-        }
-
-        return $recipients;
+            ->pluck('member_id')
+            ->map(intval(...))->all();
     }
 
     private function canReceive(Member $recipient, Diary $diary, Member $commenter): bool

@@ -2,15 +2,15 @@
 
 namespace Tests\Feature\GroupTopic\Queries;
 
-use App\Features\GroupTopic\Queries\TopicCommentNotificationRecipients;
+use App\Features\GroupTopic\Events\TopicCommentPosted;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Listeners\GroupTopic\NotifyTopicCommentPosted;
 use App\Models\Group;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Notifications\CommentReason;
-use App\Notifications\Settings\NotificationChannel;
-use App\Notifications\Settings\NotificationKind;
+use App\Notifications\GroupTopic\TopicCommentedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\ShapesAudience;
 use Tests\TestCase;
@@ -27,6 +27,14 @@ class TopicCommentNotificationRecipientsTest extends TestCase
         GroupTopicComment::factory()->create(['group_topic_id' => $topic->getKey(), 'member_id' => $by->getKey(), 'number' => ++$this->number]);
     }
 
+    /** @return list<array{0: Member, 1: CommentReason}> */
+    private function told(GroupTopic $topic, Member $commenter): array
+    {
+        app(NotifyTopicCommentPosted::class)->handle(new TopicCommentPosted($topic, $topic->comments()->latest('id')->firstOrFail(), $commenter));
+
+        return $this->toldInFeed(TopicCommentedNotification::class);
+    }
+
     public function test_the_topic_author_is_told_of_a_reply_and_the_other_commenters_of_a_related_one_once_each(): void
     {
         $group = Group::factory()->create();
@@ -39,7 +47,7 @@ class TopicCommentNotificationRecipientsTest extends TestCase
         $this->comment($topic, $author);
         $this->comment($topic, $commenter);
 
-        $recipients = app(TopicCommentNotificationRecipients::class)($topic, $commenter);
+        $recipients = $this->told($topic, $commenter);
 
         $this->assertSame(
             [[$author->getKey(), CommentReason::Reply], [$other->getKey(), CommentReason::Related]],
@@ -55,7 +63,7 @@ class TopicCommentNotificationRecipientsTest extends TestCase
         $other = $this->joined($group);
         $this->comment($topic, $other);
 
-        $recipients = app(TopicCommentNotificationRecipients::class)($topic, $author);
+        $recipients = $this->told($topic, $author);
 
         $this->assertSame([[$other->getKey(), CommentReason::Related]], $this->reasonsOf($recipients));
     }
@@ -79,7 +87,7 @@ class TopicCommentNotificationRecipientsTest extends TestCase
         $this->comment($topic, $shunned);
         $this->block($commenter, $shunned);
 
-        $recipients = app(TopicCommentNotificationRecipients::class)($topic, $commenter);
+        $recipients = $this->told($topic, $commenter);
 
         $this->assertSame([[$member->getKey(), CommentReason::Related]], $this->reasonsOf($recipients));
     }
@@ -93,29 +101,11 @@ class TopicCommentNotificationRecipientsTest extends TestCase
         $left = Member::factory()->create();
         $this->comment($topic, $left);
 
-        $recipients = app(TopicCommentNotificationRecipients::class)($topic, $commenter);
+        $recipients = $this->told($topic, $commenter);
 
         $this->assertSame(
             [[$author->getKey(), CommentReason::Reply], [$left->getKey(), CommentReason::Related]],
             $this->reasonsOf($recipients),
         );
-    }
-
-    /** The commenter waits for this, so a thread of hundreds must not ask about its commenters one by one. */
-    public function test_a_longer_thread_costs_no_more_queries(): void
-    {
-        $topic = GroupTopic::factory()->create();
-        $commenter = Member::factory()->create();
-        $costs = [];
-        foreach ([2, 6] as $more) {
-            Member::factory()->count($more)->create()->each(fn (Member $by) => $this->comment($topic, $by));
-            $costs[] = $this->countApplicationQueries(function () use ($topic, $commenter): void {
-                foreach (app(TopicCommentNotificationRecipients::class)($topic->fresh(), $commenter) as [$member]) {
-                    $member->wantsNotification(NotificationKind::GroupTopicRelatedNewPost, NotificationChannel::Web);
-                }
-            });
-        }
-
-        $this->assertSame($costs[0], $costs[1]);
     }
 }

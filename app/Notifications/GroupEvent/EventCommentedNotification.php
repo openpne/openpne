@@ -2,15 +2,17 @@
 
 namespace App\Notifications\GroupEvent;
 
+use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\Member\MemberDisplayName;
 use App\Mail\Template\MailTemplate;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\Member;
+use App\Notifications\CommentNotification;
 use App\Notifications\CommentReason;
 use App\Notifications\Concerns\GatedByFeature;
+use App\Notifications\Concerns\HoldsChannels;
 use App\Notifications\Concerns\RendersMailTemplate;
-use App\Notifications\FeatureNotification;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\Feature;
 use Illuminate\Bus\Queueable;
@@ -19,9 +21,10 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /** Shares the group-posting template with topics, so the event title binds its topic_name variable. */
-class EventCommentedNotification extends Notification implements FeatureNotification, ShouldQueue
+class EventCommentedNotification extends Notification implements CommentNotification, ShouldQueue
 {
     use GatedByFeature;
+    use HoldsChannels;
     use Queueable;
     use RendersMailTemplate;
 
@@ -37,19 +40,43 @@ class EventCommentedNotification extends Notification implements FeatureNotifica
         return Feature::GroupEvent;
     }
 
+    public static function relatedKind(): NotificationKind
+    {
+        return NotificationKind::GroupEventRelatedNewPost;
+    }
+
+    public static function mailTemplate(): MailTemplate
+    {
+        return MailTemplate::GroupPostingNotified;
+    }
+
+    public function author(): Member
+    {
+        return $this->commenter;
+    }
+
+    public function opensFor(Member $member): bool
+    {
+        return GroupEventAccess::canViewEvent($this->event, $member);
+    }
+
     /** @return list<string> */
     public function via(Member $notifiable): array
     {
+        if ($this->heldChannels !== null) {
+            return $this->heldChannels;
+        }
+
         $kind = $this->reason === CommentReason::Reply
             ? NotificationKind::GroupEventReplyNewPost
-            : NotificationKind::GroupEventRelatedNewPost;
+            : self::relatedKind();
 
-        return $this->templateChannelsFor(MailTemplate::GroupPostingNotified, $kind, $notifiable, ['database']);
+        return $this->templateChannelsFor(self::mailTemplate(), $kind, $notifiable, ['database']);
     }
 
     public function toMail(Member $notifiable): MailMessage
     {
-        return $this->mailFromTemplate(MailTemplate::GroupPostingNotified, [
+        return $this->mailFromTemplate(self::mailTemplate(), [
             'community_name' => $this->event->group->name,
             'topic_name' => $this->event->name,
             'nickname' => MemberDisplayName::of($this->commenter),

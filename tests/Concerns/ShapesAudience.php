@@ -77,4 +77,21 @@ trait ShapesAudience
 
         return $pairs;
     }
+
+    /**
+     * What a comment notification's feed rows say was told to whom, once the queue has run. Empties the feed.
+     *
+     * @param  class-string  $class
+     * @return list<array{0: Member, 1: CommentReason}>
+     */
+    protected function toldInFeed(string $class): array
+    {
+        $rows = DB::table('notifications')->where('type', $class)->get();
+        DB::table('notifications')->delete();
+
+        return $rows->map(fn (object $row): array => [
+            Member::query()->findOrFail($row->notifiable_id),
+            CommentReason::from(json_decode($row->data, true)['reason']),
+        ])->all();
+    }
 }

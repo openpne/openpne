@@ -2,13 +2,15 @@
 
 namespace Tests\Feature\GroupEvent\Queries;
 
-use App\Features\GroupEvent\Queries\EventCommentNotificationRecipients;
+use App\Features\GroupEvent\Events\EventCommentPosted;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Listeners\GroupEvent\NotifyEventCommentPosted;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\Member;
 use App\Notifications\CommentReason;
+use App\Notifications\GroupEvent\EventCommentedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\ShapesAudience;
 use Tests\TestCase;
@@ -25,6 +27,14 @@ class EventCommentNotificationRecipientsTest extends TestCase
         GroupEventComment::factory()->create(['group_event_id' => $event->getKey(), 'member_id' => $by->getKey(), 'number' => ++$this->number]);
     }
 
+    /** @return list<array{0: Member, 1: CommentReason}> */
+    private function told(GroupEvent $event, Member $commenter): array
+    {
+        app(NotifyEventCommentPosted::class)->handle(new EventCommentPosted($event, $event->comments()->latest('id')->firstOrFail(), $commenter));
+
+        return $this->toldInFeed(EventCommentedNotification::class);
+    }
+
     public function test_the_event_author_is_told_of_a_reply_and_the_other_commenters_of_a_related_one_once_each(): void
     {
         $group = Group::factory()->create();
@@ -37,7 +47,7 @@ class EventCommentNotificationRecipientsTest extends TestCase
         $this->comment($event, $author);
         $this->comment($event, $commenter);
 
-        $recipients = app(EventCommentNotificationRecipients::class)($event, $commenter);
+        $recipients = $this->told($event, $commenter);
 
         $this->assertSame(
             [[$author->getKey(), CommentReason::Reply], [$other->getKey(), CommentReason::Related]],
@@ -53,7 +63,7 @@ class EventCommentNotificationRecipientsTest extends TestCase
         $other = $this->joined($group);
         $this->comment($event, $other);
 
-        $recipients = app(EventCommentNotificationRecipients::class)($event, $author);
+        $recipients = $this->told($event, $author);
 
         $this->assertSame([[$other->getKey(), CommentReason::Related]], $this->reasonsOf($recipients));
     }
@@ -77,7 +87,7 @@ class EventCommentNotificationRecipientsTest extends TestCase
         $this->comment($event, $shunned);
         $this->block($commenter, $shunned);
 
-        $recipients = app(EventCommentNotificationRecipients::class)($event, $commenter);
+        $recipients = $this->told($event, $commenter);
 
         $this->assertSame([[$member->getKey(), CommentReason::Related]], $this->reasonsOf($recipients));
     }
@@ -91,7 +101,7 @@ class EventCommentNotificationRecipientsTest extends TestCase
         $left = Member::factory()->create();
         $this->comment($event, $left);
 
-        $recipients = app(EventCommentNotificationRecipients::class)($event, $commenter);
+        $recipients = $this->told($event, $commenter);
 
         $this->assertSame(
             [[$author->getKey(), CommentReason::Reply], [$left->getKey(), CommentReason::Related]],
