@@ -1,5 +1,8 @@
 # Security
 
+The secrets a site holds and the algorithms in use are in [keys.md](keys.md); what is held about members,
+and for how long, in [personal-data.md](personal-data.md).
+
 ## Administrators
 
 An administrator is a member holding the role ([administrators.md](administrators.md)) and signs
