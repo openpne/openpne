@@ -36,8 +36,8 @@ export async function signIn(page: Page, member: Pick<SignIn, 'email' | 'passwor
 function watch(page: Page, faults: string[]): void {
     page.on('pageerror', (error) => faults.push(`${page.url()}: ${error.stack ?? error.message}`));
     page.on('response', (response) => {
-        // Inertia's answer for a page outside it, which the client then opens.
-        const elsewhere = response.status() === 409 && 'x-inertia-location' in response.headers();
+        // Inertia's answers for a page outside it and for a place within a page (a `#`), which the client then opens.
+        const elsewhere = response.status() === 409 && ['x-inertia-location', 'x-inertia-redirect'].some((header) => header in response.headers());
         if (response.status() >= 400 && !elsewhere) {
             faults.push(`${page.url()}: ${response.status()} from ${response.request().method()} ${response.url()}`);
         }
