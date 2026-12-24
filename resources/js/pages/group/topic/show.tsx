@@ -4,7 +4,7 @@ import { ImageGrid } from '@/components/image-grid';
 import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { ImagesField } from '@/components/images-field';
 import { PollField } from '@/components/polls/poll-field';
@@ -21,6 +21,7 @@ import { Panel } from '@/components/ui/surface';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
 import { focusAfterSend } from '@/lib/keep-focus';
+import { useOwnComment } from '@/lib/use-own-comment';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
@@ -55,6 +56,8 @@ export default function GroupTopicShow() {
 
     const form = useForm({ body: '', images: [] as File[], poll: null as PollDraft | null });
     useUnsavedGuard(form.isDirty);
+    const rows = useRef<HTMLUListElement>(null);
+    const toOwnComment = useOwnComment(rows);
     const [shrinking, setShrinking] = useState(false);
     // From the pick on: a comment sent during the shrink goes by itself when that ends, a question asked meanwhile still open.
     const commentSending = form.processing || shrinking;
@@ -66,6 +69,7 @@ export default function GroupTopicShow() {
             onSuccess: () => {
                 form.reset('body', 'images', 'poll');
                 focusAfterSend(document.getElementById('comment_body'));
+                toOwnComment();
             },
         });
     };
@@ -95,7 +99,7 @@ export default function GroupTopicShow() {
 
             </Panel>
 
-            <BoardComments board="/topics" postId={topic.id} thread={thread} canComment={canComment} sending={commentSending} reactionEndpoints={topicCommentReactionEndpoints} reactionVocabulary={reactionVocabulary} renderGeneration={renderGeneration}>
+            <BoardComments board="/topics" postId={topic.id} thread={thread} canComment={canComment} sending={commentSending} rows={rows} reactionEndpoints={topicCommentReactionEndpoints} reactionVocabulary={reactionVocabulary} renderGeneration={renderGeneration}>
                 {canComment ? (
                     <Panel title={t('Post a comment')}>
                         <form onSubmit={submitComment} className="space-y-3">

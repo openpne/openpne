@@ -31,7 +31,7 @@ function commentsPage(board: '/topics' | '/events', pages: Partial<TopicThread> 
 
     return (
         <>
-            <BoardComments board={board} postId={11} thread={thread} canComment sending={sending} reactionEndpoints={endpoints} reactionVocabulary={[]} renderGeneration="g1">
+            <BoardComments rows={{ current: null }} board={board} postId={11} thread={thread} canComment sending={sending} reactionEndpoints={endpoints} reactionVocabulary={[]} renderGeneration="g1">
                 <p>the form</p>
             </BoardComments>
             <ConfirmDialogHost />

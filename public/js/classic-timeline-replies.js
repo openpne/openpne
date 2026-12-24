@@ -403,10 +403,19 @@
                 // After the load is over, or the browser goes to its old offset now. From here on its own is good again.
                 setTimeout(setPlace, 0, window.location.href, null);
             });
-        } else if (asked && !window.location.hash && window.scrollY === 0) {
+        } else if (asked && !window.location.hash) {
             // A login on the way keeps the address and drops its fragment.
-            var landed = threadReply(asked[1]);
-            if (landed) landed.scrollIntoView();
+            var goToAsked = function () {
+                var landed = threadReply(asked[1]);
+                if (landed && window.scrollY === 0) landed.scrollIntoView();
+            };
+            var arrival = window.performance.getEntriesByType('navigation')[0];
+            if (arrival && (arrival.type === 'back_forward' || arrival.type === 'reload')) {
+                // The browser may have an offset of its own to put back, which Firefox does later than this and not once this has scrolled.
+                window.addEventListener('load', function () { setTimeout(goToAsked, 0); });
+            } else {
+                goToAsked();
+            }
         }
     }
 
