@@ -85,6 +85,7 @@ use App\Http\Middleware\EnsureTimelinePostingEnabled;
 use App\Http\Middleware\EnsureWebPublicDiaryEnabled;
 use App\Http\Middleware\NoReferrer;
 use App\Http\Middleware\NoStore;
+use App\Http\Middleware\RedirectOpenpne2Urls;
 use App\Http\Middleware\RequireReauthLogin;
 use App\Http\Middleware\SetLocale;
 use App\Mcp\OAuth\ApproveController;
@@ -109,7 +110,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 // OpenPNE 3 member/home, guest-reachable, so it carries auth.session itself: a session whose
 // password hash is stale must not keep reading member content.
-Route::get('/', [HomeController::class, 'index'])->middleware('auth.session')->name('home');
+Route::get('/', [HomeController::class, 'index'])->middleware([RedirectOpenpne2Urls::class, 'auth.session'])->name('home');
 
 // OpenPNE 3 member_index alias (/member) for the same member/home portal.
 Route::get('/member', fn () => redirect('/'))->name('member.index_compat');

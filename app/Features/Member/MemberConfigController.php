@@ -76,9 +76,14 @@ class MemberConfigController extends Controller
             return redirect()->route('block.list');
         }
 
-        // OpenPNE 3 split this into pcAddress/mobileAddress; OpenPNE 4 has one email category.
-        if ($request->query('category') === 'pcAddress') {
-            return redirect()->route('member.config', ['category' => MemberConfigCategory::Email->value]);
+        // OpenPNE 3 split the address into two categories, and called the mail settings `mail`.
+        $renamed = match ($request->query('category')) {
+            'pcAddress', 'mobileAddress' => MemberConfigCategory::Email,
+            'mail' => MemberConfigCategory::Notification,
+            default => null,
+        };
+        if ($renamed !== null) {
+            return redirect()->route('member.config', ['category' => $renamed->value]);
         }
 
         // Notification mails link here for either surface. Modern's settings page has no categories, and a

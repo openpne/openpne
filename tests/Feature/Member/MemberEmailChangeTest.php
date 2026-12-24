@@ -365,12 +365,14 @@ class MemberEmailChangeTest extends TestCase
         $this->assertNotSame('grabbed@example.com', $member->fresh()->email); // unchanged
     }
 
-    public function test_the_pc_address_category_redirects_to_email(): void
+    public function test_the_openpne3_address_categories_redirect_to_email(): void
     {
         $member = Member::factory()->create();
 
-        $this->actingAs($member)->get('/member/config?category=pcAddress')
-            ->assertRedirect(route('member.config', ['category' => 'email']));
+        foreach (['pcAddress', 'mobileAddress'] as $category) {
+            $this->actingAs($member)->get('/member/config?category='.$category)
+                ->assertRedirect(route('member.config', ['category' => 'email']));
+        }
     }
 
     public function test_a_modern_email_change_request_redirects_to_the_bare_config(): void
