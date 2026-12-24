@@ -9,6 +9,19 @@ The newest is first. Read every section between the release the site runs and th
 These are the parts a site's own code is likely to use, not a full list: step 4 of the update finds
 the rest. Class names leave out the leading `App\`.
 
+## 4.0.0-alpha.6
+
+- **`phpseclib/phpseclib`** is no longer installed: `replace` in `composer.json` leaves it out. OpenPNE used it only
+  to make the keys of `passport:keys`, which OpenSSL now makes. A site whose own code or added package uses it
+  (`composer require` then reports no problem, and the class is missing when it runs) takes that line out, runs
+  `composer update phpseclib/phpseclib`, and deletes its test in
+  `tests/Feature/Architecture/LeftOutPackagesTest.php`.
+- **`laravel-lang/common`** and `composer lang-update` are gone. The messages of Laravel in `lang/{ja,en}` are
+  edited by hand, and nothing overwrites them any more.
+- **`lang/{ja,en}/actions.php` and `http-statuses.php`** are gone; no screen used them. A site whose own
+  code calls `__('actions.…')` or `__('http-statuses.…')` keeps the files, and adds their names to `APP_REFERENCE_GROUPS` in
+  `Console\Commands\CheckTranslationsCommand`.
+
 ## 4.0.0-alpha.5
 
 - **`Features\GroupEvent\Actions\ToggleParticipation`** is `SetParticipation`, which takes a third

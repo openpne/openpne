@@ -30,12 +30,12 @@
         "twig/twig": "^3.27"
     },
     "replace": {
-        "openspout/openspout": "4.*"
+        "openspout/openspout": "4.*",
+        "phpseclib/phpseclib": "4.*"
     },
     "require-dev": {
         "brianium/paratest": "^7.31",
         "fakerphp/faker": "^1.23",
-        "laravel-lang/common": "^20.1",
         "laravel/pail": "^1.2.5",
         "laravel/pao": "^1.0.6",
         "laravel/pint": "^1.27",
@@ -79,7 +79,6 @@
             "npm install --ignore-scripts",
             "npm run build"
         ],
-        "lang-update": "tools/lang-update.sh",
         "dev": [
             "Composer\\Config::disableProcessTimeout",
             "npx concurrently -c \"#93c5fd,#c4b5fd,#fb7185,#fdba74\" \"php artisan serve\" \"php artisan queue:listen --tries=1 --timeout=0\" \"php artisan pail --timeout=0\" \"npm run dev\" --names=server,queue,logs,vite --kill-others"
