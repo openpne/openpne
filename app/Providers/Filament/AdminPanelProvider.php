@@ -116,10 +116,6 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::USER_MENU_BEFORE,
                 fn (): View => view('filament.locale-switcher'),
             )
-            ->renderHook(
-                PanelsRenderHook::BODY_END,
-                fn (): View => view('partials.site-icon-raster'),
-            )
             ->authMiddleware([
                 Authenticate::class,
             ]);

@@ -26,7 +26,7 @@ class RevokeRegistrationLink
             return false;
         }
 
-        SecurityLog::event('registration.link_revoked', ['token_id' => $tokenId, 'actor' => (int) $actor->getKey()]);
+        rescue(fn () => SecurityLog::event('registration.link_revoked', ['token_id' => $tokenId, 'actor' => (int) $actor->getKey()]));
 
         return true;
     }

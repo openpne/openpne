@@ -46,8 +46,8 @@ class PostDiaryTool extends DiaryTool
         /** @var array{title?: string|null, body: string, visibility?: string, format?: string} $validated */
         $validated = Validator::make(
             [
-                'title' => self::trimmed($request, 'title'),
-                'body' => self::trimmed($request, 'body'),
+                'title' => self::text($request, 'title'),
+                'body' => self::text($request, 'body'),
                 // Only when they were actually sent: `sometimes` treats a key holding null as an
                 // argument to check, and null is neither an audience nor a format.
                 ...$request->only(['visibility', 'format']),

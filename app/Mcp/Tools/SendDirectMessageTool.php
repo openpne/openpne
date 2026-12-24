@@ -45,10 +45,9 @@ class SendDirectMessageTool extends DirectMessageTool
             return $throttled;
         }
 
-        $body = $request->get('body');
-        // This path meets no TrimStrings middleware, and newlines are normalized before the cap is
-        // measured, as the chat screen's request does.
-        $body = is_string($body) ? trim(MentionRules::normalizeNewlines($body)) : $body;
+        $body = self::text($request, 'body');
+        // Before the cap is measured, as the chat screen's request does.
+        $body = is_string($body) ? MentionRules::normalizeNewlines($body) : $body;
 
         /** @var array{member_id: int, body: string} $validated */
         $validated = Validator::make(

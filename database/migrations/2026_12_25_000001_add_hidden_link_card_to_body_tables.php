@@ -18,6 +18,10 @@ return new class extends Migration
     public function up(): void
     {
         foreach (self::TABLES as $table) {
+            // MySQL keeps the tables of a run that was cut off.
+            if (Schema::hasColumn($table, 'hidden_link_card_id')) {
+                continue;
+            }
             Schema::table($table, function (Blueprint $table): void {
                 $table->unsignedBigInteger('hidden_link_card_id')->nullable();
             });

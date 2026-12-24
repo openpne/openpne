@@ -726,6 +726,28 @@ class SetupCommandTest extends TestCase
         $this->assertFileDoesNotExist($this->root.'/other.sqlite');
     }
 
+    public function test_a_site_with_its_settings_cached_goes_on(): void
+    {
+        $this->withEnv();
+        $this->fakeWeb();
+        $this->fakeTools();
+        Member::factory()->create();
+        $this->cacheSettings();
+
+        $this->runSetup()->assertSuccessful();
+    }
+
+    public function test_a_connection_setting_held_by_the_shell_stops_a_site_with_its_settings_cached_too(): void
+    {
+        $this->withEnv();
+        $this->cacheSettings();
+        $this->shellEnv('DB_URL', 'sqlite:///'.$this->root.'/other.sqlite');
+
+        $this->runSetup()
+            ->expectsOutputToContain('DB_URL in this shell is not what '.$this->layout->envFile.' says')
+            ->assertFailed();
+    }
+
     public function test_an_empty_app_key_is_set_through_a_file_beside_env(): void
     {
         $this->shellEnv('APP_KEY', '');
@@ -1391,6 +1413,19 @@ class SetupCommandTest extends TestCase
         }
 
         return $contents;
+    }
+
+    /** As `php artisan optimize` leaves it: with a cache there the framework reads no .env, so none of it is in the environment. */
+    private function cacheSettings(): void
+    {
+        file_put_contents($this->root.'/config-cache.php', '<?php return [];');
+        $this->shellEnv('APP_CONFIG_CACHE', $this->root.'/config-cache.php');
+        foreach (['APP_KEY', 'DB_CONNECTION', 'DB_URL', 'DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD', 'DB_SOCKET'] as $key) {
+            $this->shellEnv($key, '');
+            Arr::forget($_ENV, $key);
+            Arr::forget($_SERVER, $key);
+            putenv($key);
+        }
     }
 
     /** Sets $key as a shell would before running the command, undone in tearDown. */

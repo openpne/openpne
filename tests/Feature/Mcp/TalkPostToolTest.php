@@ -11,8 +11,14 @@ use App\Mcp\McpAbilities;
 use App\Mcp\Servers\OpenPneServer;
 use App\Mcp\Tools\ListTalkRoomsTool;
 use App\Mcp\Tools\MarkTalkReadTool;
+use App\Mcp\Tools\PostDiaryCommentTool;
+use App\Mcp\Tools\PostDiaryTool;
 use App\Mcp\Tools\PostTalkMessageTool;
 use App\Mcp\Tools\ReadTalkMessagesTool;
+use App\Mcp\Tools\SendDirectMessageTool;
+use App\Models\Diary;
+use App\Models\DiaryComment;
+use App\Models\DirectMessage;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Support\Feature;
@@ -50,6 +56,29 @@ class TalkPostToolTest extends TalkToolsTestCase
             'body' => 'hello from a bot',
         ]);
         Event::assertDispatched(GroupMessagePosted::class);
+    }
+
+    /** A tool's arguments meet no middleware, so each writing tool does what the web form's does. */
+    public function test_text_is_stored_as_the_web_form_stores_it_and_blank_text_is_refused(): void
+    {
+        $group = $this->group();
+        $member = $this->memberOf($group);
+        $counterpart = Member::factory()->create();
+        $diary = Diary::factory()->create();
+        $this->acting($member);
+
+        $writes = [
+            [PostTalkMessageTool::class, ['group_id' => $group->getKey()], GroupMessage::class],
+            [SendDirectMessageTool::class, ['member_id' => $counterpart->getKey()], DirectMessage::class],
+            [PostDiaryTool::class, ['title' => 'Title', 'visibility' => 'members'], Diary::class],
+            [PostDiaryCommentTool::class, ['diary_id' => $diary->getKey()], DiaryComment::class],
+        ];
+        foreach ($writes as [$tool, $arguments, $model]) {
+            OpenPneServer::tool($tool, [...$arguments, 'body' => "\u{3000}\u{200B}"])->assertHasErrors();
+            OpenPneServer::tool($tool, [...$arguments, 'body' => "\u{3000}a\0b "])->assertOk();
+
+            $this->assertSame("a\u{FFFD}b", $model::query()->latest('id')->value('body'), $tool);
+        }
     }
 
     public function test_a_read_only_token_is_told_which_ability_it_is_missing(): void

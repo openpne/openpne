@@ -27,6 +27,5 @@
 </head>
 <body class="min-h-dvh bg-background font-sans text-foreground antialiased">
     @inertia
-    @include('partials.site-icon-raster')
 </body>
 </html>

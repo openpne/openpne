@@ -191,8 +191,11 @@ class SetupCommand extends Command
     {
         $env = $this->readEnv();
         // The web reads .env alone, so a value this shell holds would set up another site than it serves.
+        // With the settings cached, .env has not been read into this process: what is there is the shell's.
+        $cached = $this->laravel->configurationIsCached();
         foreach (self::CONNECTION_KEYS as $key) {
-            if ((string) Env::get($key) !== EnvFile::asEnv($env[$key] ?? null)) {
+            $held = Env::get($key);
+            if (! ($cached && $held === null) && (string) $held !== EnvFile::asEnv($env[$key] ?? null)) {
                 $this->say('env_overridden', ['key' => $key, 'path' => $this->layout->envFile], 'error');
 
                 return self::FAILURE;
