@@ -6,8 +6,8 @@ namespace App\Mcp\Tools;
 
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
 use App\Features\GroupTalk\GroupTalkAccess;
-use App\Features\GroupTalk\Serializers\McpTalkSerializer;
 use App\Features\Reactions\Queries\ReactionAggregates;
+use App\Features\Reactions\Serializers\McpReactionSerializer;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Support\Feature;
@@ -72,7 +72,7 @@ abstract class TalkReactionTool extends TalkTool
 
         return Response::structured([
             'messageId' => (int) $message->getKey(),
-            'reactions' => McpTalkSerializer::reactions($reactions->of($member, $message)),
+            'reactions' => McpReactionSerializer::chips($reactions->of($member, $message)),
         ]);
     }
 
@@ -99,7 +99,7 @@ abstract class TalkReactionTool extends TalkTool
     {
         return [
             'messageId' => $schema->integer()->required(),
-            'reactions' => McpTalkSerializer::reactionsSchema($schema)->required(),
+            'reactions' => McpReactionSerializer::schema($schema)->required(),
         ];
     }
 }

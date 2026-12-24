@@ -57,7 +57,7 @@ class PostDiaryCommentTool extends DiaryTool
         $comment = $create($member, $diary, $validated['body']);
         $comment->setRelation('member', $member);
 
-        return Response::structured(['comment' => McpDiarySerializer::comment($comment, $member)]);
+        return Response::structured(['comment' => McpDiarySerializer::comment($comment, $member, [])]);
     }
 
     /** @return array<string, int> */

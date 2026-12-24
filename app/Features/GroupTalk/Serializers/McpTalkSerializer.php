@@ -8,6 +8,7 @@ use App\Features\GroupTalk\GroupTalkCursor;
 use App\Features\GroupTalk\GroupTalkPage;
 use App\Features\GroupTalk\TalkRoom;
 use App\Features\Polls\Serializers\McpPollSerializer;
+use App\Features\Reactions\Serializers\McpReactionSerializer;
 use App\Features\Stickers\StickerKind;
 use App\Files\PostAttachments;
 use App\Models\GroupMessage;
@@ -56,23 +57,8 @@ class McpTalkSerializer
                 ->values()
                 ->all(),
             'inReplyTo' => self::inReplyTo($message, $parents),
-            'reactions' => self::reactions($reactions),
+            'reactions' => McpReactionSerializer::chips($reactions),
         ];
-    }
-
-    /**
-     * A word's or a picture's name in place of its face, whose image a bearer client cannot fetch.
-     *
-     * @param  list<array{emoji: string, count: int, mine: bool, face?: array{name: string, color: string|null, textColor: string|null, imageUrl: string|null}}>  $chips
-     * @return list<array{emoji: string, count: int, mine: bool, name?: string}>
-     */
-    public static function reactions(array $chips): array
-    {
-        return array_map(static fn (array $chip): array => [
-            'emoji' => $chip['emoji'],
-            'count' => $chip['count'],
-            'mine' => $chip['mine'],
-        ] + (isset($chip['face']) ? ['name' => $chip['face']['name']] : []), $chips);
     }
 
     /**
@@ -202,17 +188,7 @@ class McpTalkSerializer
                 'id' => $schema->integer()->required(),
                 'authorId' => $schema->integer()->nullable()->required(),
             ])->nullable()->required(),
-            'reactions' => self::reactionsSchema($schema)->required(),
+            'reactions' => McpReactionSerializer::schema($schema)->required(),
         ]);
-    }
-
-    public static function reactionsSchema(JsonSchema $schema): Type
-    {
-        return $schema->array()->items($schema->object([
-            'emoji' => $schema->string()->required(),
-            'count' => $schema->integer()->required(),
-            'mine' => $schema->boolean()->required(),
-            'name' => $schema->string()->description('What it says or shows, for a reaction of this site\'s own.'),
-        ]));
     }
 }

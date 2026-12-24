@@ -76,6 +76,10 @@ the rest. Class names leave out the leading `App\`.
   `import * as Tabs from '@radix-ui/react-tabs'`.
 - **`concurrently`** is gone: `composer dev` runs Laravel's `php artisan dev`, which starts the same four processes
   and leaves the others running when one stops. It asks npm for its runner at each start, so it needs the network.
+- **The serializers of the MCP tools** for diaries, topics and events (`McpDiarySerializer`, `McpGroupTopicSerializer`,
+  `McpGroupEventSerializer`, `McpBoardSerializer`) take the reactions of the post and of its comments as their last arguments.
+  `McpTalkSerializer::reactions()` and `reactionsSchema()` are `chips()` and `schema()` of
+  `Features\Reactions\Serializers\McpReactionSerializer`.
 
 ## 4.0.0-alpha.5
 
