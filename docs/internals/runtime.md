@@ -189,7 +189,7 @@ Counters that must be read fresh, the login throttle among them, stay on the pla
 `.env` nor the source of the three, so an edit would have no effect until someone thought of the cache.
 [`BootCaches`](../../app/Support/BootCaches.php) removes the files instead, at the first request or command that finds
 the content of `.env`, the time or size of a file in `config/`, `routes/`, `bootstrap/`, `app/Providers/` or
-`app/Listeners/`, the packages, the OAuth keys, the release or the site's path changed since. The site then runs without them, a little
+`app/Listeners/`, the list of admin screens in `AdminApp`, the packages, the OAuth keys, the release or the site's path changed since. The site then runs without them, a little
 slower, until `optimize` is run again.
 
 - What to compare with is in `bootstrap/cache/openpne-stamp`, written by `optimize`, `config:cache`, `route:cache` and

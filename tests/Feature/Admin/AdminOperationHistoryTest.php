@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Admin\AdminApp;
 use App\Admin\Members\InviteMembers;
 use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationText;
@@ -26,6 +27,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
+use ReflectionMethod;
 use Tests\Concerns\ActsAsAdmin;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\TestCase;
@@ -189,6 +191,18 @@ class AdminOperationHistoryTest extends TestCase
         $this->assertSame([$template->value], $operation->details['items']);
         $this->assertSame($template->caption(), AdminOperationText::note($operation));
         $this->assertStringContainsString('Mail template settings', AdminOperationText::headline($operation));
+    }
+
+    public function test_every_settings_page_records_its_save(): void
+    {
+        $unrecorded = array_filter(AdminApp::settings(), function (string $screen): bool {
+            $save = new ReflectionMethod($screen, 'save');
+            $source = implode(array_slice(file($save->getFileName()), $save->getStartLine() - 1, $save->getEndLine() - $save->getStartLine() + 1));
+
+            return preg_match('/\$before->record\((self|static)::class, \$actor\);/', $source) !== 1;
+        });
+
+        $this->assertSame([], array_values($unrecorded));
     }
 
     public function test_member_operations(): void

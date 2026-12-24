@@ -31,9 +31,18 @@ the rest. Class names leave out the leading `App\`.
     Blade takes an `@` right after a letter as text, and it was Livewire that set the two apart. `@endif@if` stops with a syntax
     error, but `@endif@csrf` prints `@csrf` on the page and the form loses its token. Search the views for
     `@[a-z]+@[a-z]` and put a space or a line break between the two.
+  - **What else the packages gave a view of the site's own** is gone with them: the icons (`<x-heroicon-…>`, `@svg`, `svg()`),
+    `@capture`, `sanitizeHtml()` and `layouts::`. `@svg(…)` is then printed on the page as it stands. A view that refuses with
+    `Gate::authorize()` answers 500 instead of 403: ask before the view is drawn, or call `abort(403)`.
   - **A site that would rather keep Filament for its own screens** can require it in its own `composer.json` and give them a panel of
-    its own at another address, outside `/admin`. That panel then needs its own check that the member is an administrator.
-    OpenPNE does not test this.
+    its own at another address, outside `/admin`. OpenPNE does not test this. As of Filament 5.12:
+    - Composer refuses it for an advisory on `openspout/openspout`, which only its table exports use: leave that out with
+      `"openspout/openspout": "4.*"` in the `replace` of `composer.json`.
+    - `Member` has to implement `Filament\Models\Contracts\FilamentUser`, with a `canAccessPanel()` that returns `canAccessAdmin()`.
+      Without it every member gets in where `APP_ENV` is `local`, and nobody elsewhere.
+    - Such a panel does not ask for the password again, as `/admin` does.
+    - `php artisan filament:assets` writes its scripts to `public/`, after each `composer install`.
+    - It asks ui-avatars.com for a picture of the member's initials, unless it is given an avatar provider of the site's own.
 - **Thirteen admin settings pages are no longer Filament pages**: `Filament\Pages\` `SnsBaseSettings`, `RegistrationSettings`,
   `MemberPrivacySettings`, `SitePolicySettings`, `HtmlInsertionSettings`,
   `FeatureSettings`, `TimelineSettings`, `DiarySettings`, `GroupSettings`, `StickerSettings`, `ImageSettings`,

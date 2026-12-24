@@ -105,13 +105,20 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
     );
 }
 
-const pathOf = (row: ScreenRow): string => new URL(row.url, window.location.origin).pathname;
+/** Null for an address of a package's row that is none, which then only leads nowhere. */
+const pathOf = (row: ScreenRow): string | null => {
+    try {
+        return new URL(row.url, window.location.origin).pathname;
+    } catch {
+        return null;
+    }
+};
 
 /** On the row's page, or on one under it: a form opened from its list. The dashboard's address stands before every other. */
 const isCurrent = (row: ScreenRow, here: string): boolean => {
     const path = pathOf(row);
 
-    return path === here || (path !== '/admin' && here.startsWith(`${path}/`));
+    return path === here || (path !== null && path !== '/admin' && here.startsWith(`${path}/`));
 };
 
 function Rows({ rows, here, onNavigate }: { rows: ScreenRow[]; here: string; onNavigate?: () => void }) {

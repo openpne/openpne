@@ -16,6 +16,10 @@
 /docker-compose.override.yml
 /node_modules
 /public/build
+# The old admin panel's assets, which a site from 4.0.0-alpha.5 or older still has.
+/public/css/filament
+/public/fonts/filament
+/public/js/filament
 /public/fonts-manifest.dev.json
 /public/hot
 /public/storage

@@ -16,11 +16,13 @@ use App\Support\SurfaceMode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\HtmlString;
 use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
+use TypeError;
 
 /** What stands between the admin app and everyone and everything outside it. */
 class AdminAppTest extends TestCase
@@ -168,14 +170,20 @@ class AdminAppTest extends TestCase
         $rows->add(fn (): array => ['group' => 'Package', 'label' => 'Manual', 'url' => 'https://example.com/manual']);
         $rows->add(fn (): ?array => null);
         $rows->add(fn (): array => throw new RuntimeException('broken'));
+        $rows->add(fn (): array => ['group' => 'Package', 'label' => ['en' => 'List'], 'url' => 'https://example.com/list']);
+        $rows->add(fn (): array => ['group' => 'Package', 'label' => new HtmlString('<b>Terms</b> &amp; more'), 'url' => 'https://example.com/terms']);
         Exceptions::fake();
 
         $groups = $this->actingAsAdmin()->get('/admin/diary-settings')->assertOk()->inertiaProps('navigation');
 
         $this->assertSame([null, null, ...array_map(__(...), AdminApp::GROUPS), 'Package'], array_column($groups, 'label'));
         $this->assertSame(['label' => 'Report', 'url' => url('/admin/report'), 'inApp' => false], array_last(array_column($groups, null, 'label')[__('System')]['items']));
-        $this->assertSame([['label' => 'Manual', 'url' => 'https://example.com/manual', 'inApp' => false]], array_last($groups)['items']);
+        $this->assertSame([
+            ['label' => 'Manual', 'url' => 'https://example.com/manual', 'inApp' => false],
+            ['label' => 'Terms & more', 'url' => 'https://example.com/terms', 'inApp' => false],
+        ], array_last($groups)['items']);
         Exceptions::assertReported(RuntimeException::class);
+        Exceptions::assertReported(TypeError::class);
     }
 
     public function test_the_page_is_titled_with_the_site_and_the_panel(): void

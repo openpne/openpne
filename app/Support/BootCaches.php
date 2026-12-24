@@ -70,6 +70,8 @@ final class BootCaches
             ...glob($base.'/config/*.php') ?: [],
             ...glob($base.'/routes/*.php') ?: [],
             ...glob($base.'/bootstrap/*.php') ?: [],
+            // Its screens have routes made from them.
+            $base.'/app/Admin/AdminApp.php',
             ...glob($base.'/app/Providers/{,*/}*.php', GLOB_BRACE) ?: [],
             ...glob($base.'/app/Listeners/{,*/}*.php', GLOB_BRACE) ?: [],
             // The sign-in of outside apps has its routes only where there are keys (PassportKeys).

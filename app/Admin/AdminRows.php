@@ -6,6 +6,8 @@ namespace App\Admin;
 
 use Closure;
 use Illuminate\Container\Attributes\Singleton;
+use Illuminate\Contracts\Support\Htmlable;
+use Stringable;
 use Throwable;
 
 /**
@@ -16,12 +18,12 @@ use Throwable;
 #[Singleton]
 final class AdminRows
 {
-    /** @var list<Closure(): (array{group: string, label: string, url: string}|null)> */
+    /** @var list<Closure(): (array{group: string, label: string|Htmlable, url: string}|null)> */
     private array $rows = [];
 
     /**
-     * @param  Closure(): (array{group: string, label: string, url: string}|null)  $row  read for every admin
-     *                                                                                   page; null leaves it out
+     * @param  Closure(): (array{group: string, label: string|Htmlable, url: string}|null)  $row  read for every admin
+     *                                                                                            page; null leaves it out
      */
     public function add(Closure $row): void
     {
@@ -36,7 +38,7 @@ final class AdminRows
             try {
                 $row = $read();
                 if ($row !== null) {
-                    $groups[$row['group']][] = ['label' => $row['label'], 'url' => $row['url'], 'inApp' => AdminApp::serves($row['url'])];
+                    $groups[$row['group']][] = self::row($row['label'], $row['url']);
                 }
             } catch (Throwable $e) {
                 report($e); // a package's fault does not take the admin screens with it
@@ -44,5 +46,19 @@ final class AdminRows
         }
 
         return $groups;
+    }
+
+    /**
+     * Typed, for a label that is no text would leave every admin page blank.
+     *
+     * @return array{label: string, url: string, inApp: bool}
+     */
+    private static function row(string|Stringable|Htmlable $label, string $url): array
+    {
+        return [
+            'label' => $label instanceof Htmlable ? html_entity_decode(strip_tags($label->toHtml())) : (string) $label,
+            'url' => $url,
+            'inApp' => AdminApp::serves($url),
+        ];
     }
 }
