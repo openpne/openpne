@@ -679,6 +679,12 @@ the role, in the admin panel's member list or with `php artisan openpne:admin:gr
   gives them an address they read, and they set a new password from the login page. If they lost their
   second factor as well, an administrator removes it in the admin panel's member list. The admin panel
   cannot change an address, so that an administrator cannot take over a member's account.
+- **Requiring two-factor authentication of administrators**: `OPENPNE_ADMIN_REQUIRE_TWO_FACTOR=true` in
+  `.env` opens the admin panel only to administrators who have set up an authenticator app or a
+  passkey. One who has not is led to the setting when they open the panel; `php artisan openpne:admin:list` shows who that is.
+  An administrator who lost their device uses a recovery code, or has another administrator remove their second factor
+  in the member list. When neither is possible, `php artisan openpne:member:disable-mfa <address>`
+  removes it on the server, and they sign in with the password and set up a new one.
 - **Back up** the database, `.env` (it holds `APP_KEY`), `storage/oauth-private.key` and
   `storage/oauth-public.key` if step 3 made them. The stored files are in the database. For SQLite,
   `php artisan openpne:backup-sqlite /path/to/copy.sqlite` in the app root writes a consistent copy
