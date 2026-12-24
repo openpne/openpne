@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Admin\AdminApp;
 use App\Filament\Auth\LogoutResponse;
 use App\Filament\Pages\BrandingSettings;
 use App\Filament\Support\InitialsAvatarProvider;
@@ -102,6 +103,7 @@ class AdminPanelProvider extends PanelProvider
                     ->url(fn (): string => url('/'))
                     ->group('')
                     ->sort(-1000),
+                ...AdminApp::navigationItems(),
             ])
             ->middleware([
                 // Outermost so every response gets the headers (a 419, an auth redirect) and it sees the

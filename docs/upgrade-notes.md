@@ -11,6 +11,11 @@ the rest. Class names leave out the leading `App\`.
 
 ## 4.0.0-alpha.6
 
+- **Seven admin settings pages are no longer Filament pages**: `Filament\Pages\` `RegistrationSettings`,
+  `MemberPrivacySettings`, `TimelineSettings`, `DiarySettings`, `ImageSettings`, `LinkCardSettings` and `AiSettings`
+  are now classes of the same names in `Admin\Settings\Screens`, at the same addresses. A field the site added
+  to one goes in its `sections()` as a `SettingField`. Pages and resources of the site's own in `app/Filament` work as
+  before and stand in the sidebar of these screens too.
 - **A broadcast** (a new post, diary, topic, event, comment on a board or talk message, and an event's changed
   date or place) writes its notification rows itself, through `Notifications\BroadcastFanout`. For these rows
   the framework's `NotificationSending` and `NotificationSent` events no longer fire, and `shouldSend()` and
@@ -19,6 +24,18 @@ the rest. Class names leave out the leading `App\`.
   `Features\Group\GroupNewPostFanout::run()` takes a closure that makes the audience instead of the audience.
 - **`Listeners\GroupTalk\KeepOneGroupTalkRoomRow`** is gone, and
   `Features\GroupTalk\GroupTalkRoomNotificationRows::keepNewest()` takes a list of members.
+- **The admin member list is no longer a Filament resource**: `Filament\Resources\Members` is `Admin\Lists\MemberList`
+  (the query, search, order, filters and row), `Admin\Members\MemberOperation` with `Admin\Http\MembersController` (what is done
+  to a member) and `resources/js/admin/pages/members.tsx` (the columns). `MemberResource::urlFor()` is
+  `Admin\Members\MemberListScreen::urlFor()`, and the route `filament.admin.resources.members.index` is `admin.members`.
+- **The admin lists of diaries, diary comments, topics and events are one screen**, `Admin\Content\ContentScreen` at `/admin/posts`,
+  with a tab for each kind, topic and event comments included. `Filament\Resources\` `Diaries`, `DiaryComments`, `GroupTopics`
+  and `GroupEvents` are gone: the query, search, order and row are in `Admin\Content\ContentList`, the columns in
+  `resources/js/admin/pages/posts.tsx`. The old addresses lead to the tab.
+- **A package or a page of the site's own that links to a moved screen by its old name** (that route, or
+  `filament.admin.pages.diary-settings` and the like) stops every admin page with "Route not defined", since the sidebar
+  is on all of them. Link to `/admin/members` or the class's `getUrl()`. Render hooks of the Filament panel are not drawn on
+  the moved screens.
 - **`phpseclib/phpseclib`** is no longer installed: `replace` in `composer.json` leaves it out. OpenPNE used it only
   to make the keys of `passport:keys`, which OpenSSL now makes. A site whose own code or added package uses it
   takes that line out and runs `composer update phpseclib/phpseclib`. In `tests/Feature/Architecture/LeftOutPackagesTest.php`

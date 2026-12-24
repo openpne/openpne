@@ -32,7 +32,7 @@ function classicWithoutTheApp(): Plugin {
         apply: 'build',
         generateBundle(_options, bundle) {
             for (const entry of Object.values(bundle)) {
-                if (entry.type !== 'chunk' || !entry.isEntry || entry.name === 'app') {
+                if (entry.type !== 'chunk' || !entry.isEntry || entry.name === 'app' || entry.name === 'admin') {
                     continue;
                 }
                 const loaded = new Set([entry.fileName]);
@@ -66,7 +66,7 @@ export default defineConfig(({ mode }) => {
     return {
         plugins: [
             laravel({
-                input: ['resources/css/app.css', 'resources/js/app.tsx', 'resources/js/altcha.ts', 'resources/js/passkeys-classic.ts', 'resources/js/shown-once-classic.ts', 'resources/js/reauth-submit-once-classic.ts', 'resources/js/image-shrink-classic.ts', 'resources/js/upload-file-classic.ts', 'resources/js/youtube-player-classic.ts', 'resources/js/reaction-effects-classic.ts'],
+                input: ['resources/css/app.css', 'resources/js/app.tsx', 'resources/js/admin.tsx', 'resources/js/altcha.ts', 'resources/js/passkeys-classic.ts', 'resources/js/shown-once-classic.ts', 'resources/js/reauth-submit-once-classic.ts', 'resources/js/image-shrink-classic.ts', 'resources/js/upload-file-classic.ts', 'resources/js/youtube-player-classic.ts', 'resources/js/reaction-effects-classic.ts'],
                 refresh: true,
             }),
             react(),

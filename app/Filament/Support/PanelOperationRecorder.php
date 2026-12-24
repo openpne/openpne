@@ -139,6 +139,21 @@ final class PanelOperationRecorder
         );
     }
 
+    /**
+     * For a delete made outside Filament's actions.
+     *
+     * @param  Closure(): mixed  $delete
+     */
+    public function deleting(Model $record, Closure $delete): void
+    {
+        // Gone already when another administrator deleted it since the list was drawn: then it is their record.
+        $described = $record->newQuery()->whereKey($record->getKey())->exists() ? $this->describe($record) : null;
+        $delete();
+        if ($described !== null) {
+            $this->recordDelete($record, $described);
+        }
+    }
+
     /** @param  array<string, mixed>  $described */
     private function recordDelete(Model $record, array $described): void
     {

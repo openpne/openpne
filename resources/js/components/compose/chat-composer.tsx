@@ -58,6 +58,7 @@ function nextConversionEnd(form: HTMLFormElement): Promise<void> {
  */
 export function ChatComposer({
     onSend,
+    onTake,
     onSendOffered,
     stickers = null,
     takesPoll = false,
@@ -67,6 +68,8 @@ export function ChatComposer({
 }: {
     /** `sticker` is the look the body is sent in, or names a picture (pictureToken); without one it is ordinary words. */
     onSend: (body: string, images: File[], sticker?: string, poll?: PollDraft) => Promise<void>;
+    /** The text has left the field for a send, whose `onSend` may wait for the pictures; what is typed from here on is the next message. */
+    onTake?: () => void;
     /** An offered word or a registered picture as a sticker, with what is written in the field staying there. */
     onSendOffered?: (words: string, sticker: string) => Promise<void>;
     /** Null while the site has stickers switched off. */
@@ -109,6 +112,8 @@ export function ChatComposer({
     // Mirrors the selection for the shrinks running over it, and written through select() rather than
     // on render, so an await resuming before the next render still reads what is held now.
     const held = useRef<File[]>([]);
+    // Settles once every shrink begun so far has, since a drop can begin one while another runs; null while none does.
+    const shrinks = useRef<Promise<unknown> | null>(null);
 
     const select = (next: File[]) => {
         held.current = next;
@@ -146,19 +151,26 @@ export function ChatComposer({
         if (accepted.length === 0) {
             return;
         }
-        // The raw files enter the state immediately, so a submit racing the shrink sends the
-        // originals (answered by the now-visible server validation) rather than dropping them.
+        // The raw files enter the state immediately, for their previews to show; a send waits for the shrunk ones.
         select(next);
         setShrinking(true);
-        try {
-            const shrunk = new Map<File, File>();
-            for (const raw of accepted) {
-                shrunk.set(raw, await shrink(raw, upload));
-            }
-            select(held.current.map((image) => shrunk.get(image) ?? image));
-        } finally {
+        const run = shrinkAll(accepted);
+        const all = Promise.allSettled([shrinks.current, run]);
+        shrinks.current = all;
+        await all;
+        if (shrinks.current === all) {
+            shrinks.current = null;
             setShrinking(false);
         }
+        await run;
+    };
+
+    const shrinkAll = async (accepted: File[]) => {
+        const shrunk = new Map<File, File>();
+        for (const raw of accepted) {
+            shrunk.set(raw, await shrink(raw, upload));
+        }
+        select(held.current.map((image) => shrunk.get(image) ?? image));
     };
 
     const remove = (index: number) => {
@@ -192,14 +204,16 @@ export function ChatComposer({
             return;
         }
         setBody('');
+        onTake?.();
         setFolded(false);
         await deliver(
             async () => {
-                await (poll === null ? onSend(body, images) : onSend(body, images, undefined, poll));
+                if (shrinks.current !== null) {
+                    await shrinks.current;
+                }
+                await (poll === null ? onSend(body, held.current) : onSend(body, held.current, undefined, poll));
                 setPoll(null);
-                // Disowns any shrink still running for the sent files, the same way remove() does.
                 select([]);
-                setShrinking(false);
             },
             body,
         );
@@ -216,6 +230,7 @@ export function ChatComposer({
         const fromField = picked === null && typedFits;
         if (fromField) {
             setBody('');
+            onTake?.();
             // Keeps the looks showing what is on its way, over the field it has just left empty.
             setPicked(typed);
         }

@@ -2,6 +2,7 @@
 
 namespace App\Features\Profile;
 
+use App\Admin\Members\MemberListScreen;
 use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\Block\BlockLookup;
 use App\Features\Notifications\ConsumeNotificationRows;
@@ -13,7 +14,6 @@ use App\Features\Profile\Queries\ShowProfile;
 use App\Features\Profile\Queries\VisibleAge;
 use App\Features\Profile\Serializers\MemberPageSerializer;
 use App\Features\Profile\Serializers\ProfileFormSerializer;
-use App\Filament\Resources\Members\MemberResource;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Profile\UpdateProfileRequest;
@@ -72,7 +72,7 @@ class ProfileController extends Controller
         } : null;
 
         $adminUrl = $viewer !== null && ! $isSelf && $viewer->canAccessPanel(Filament::getPanel('admin'))
-            ? MemberResource::urlFor($member)
+            ? MemberListScreen::urlFor($member)
             : null;
 
         if ($viewer !== null) {
