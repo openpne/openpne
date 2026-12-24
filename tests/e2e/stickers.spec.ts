@@ -18,7 +18,9 @@ test('words, and a picture the group registered, are sent to its talk as sticker
     const stickers = quin.page.getByRole('button', { name: 'Stickers' });
     await stickers.click();
     const panel = quin.page.getByRole('group', { name: 'Stickers', exact: true });
-    await panel.getByRole('button', { name: 'Send "Hooray" as a sticker: Neon' }).click();
+    const neon = panel.getByRole('button', { name: 'Send "Hooray" as a sticker: Neon' });
+    const drawn = await neon.locator('svg').innerHTML();
+    await neon.click();
     await expect(quin.page.getByLabel('Message', { exact: true })).toHaveValue('');
     // It closes once the sticker is sent.
     await expect(panel).toBeHidden();
@@ -29,7 +31,9 @@ test('words, and a picture the group registered, are sent to its talk as sticker
 
     await page.goto(`/groups/${group}/talk`);
     const talk = page.getByRole('listitem');
-    await expect(talk.getByRole('img', { name: 'Hooray' }).getByText('Hooray').last()).toBeVisible();
+    const words = talk.getByRole('img', { name: 'Hooray' });
+    await expect(words.getByText('Hooray').last()).toBeVisible();
+    expect(await words.innerHTML()).toBe(drawn);
     // The name alone would stand there for a picture that could not be read.
     await expect.poll(() => talk.getByRole('img', { name: 'Well run' }).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 });

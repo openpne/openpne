@@ -45,7 +45,9 @@ test('a poll goes out with a diary entry, a reader votes and votes again, and it
 
     await lea.page.reload();
     await own.getByRole('button', { name: 'See who chose' }).click();
-    await expect(lea.page.getByRole('dialog', { name: question }).getByRole('link', { name: 'Max' })).toBeVisible();
+    const voters = lea.page.getByRole('dialog', { name: question }).locator('section');
+    await expect(voters.filter({ hasText: 'Sunday' }).getByRole('link', { name: 'Max' })).toBeVisible();
+    await expect(voters.filter({ hasText: 'Saturday' }).getByRole('link')).toHaveCount(0);
     await lea.page.getByRole('button', { name: 'Close' }).click();
     await own.getByRole('button', { name: 'Poll actions' }).click();
     await lea.page.getByRole('menuitem', { name: 'End the poll' }).click();
@@ -68,7 +70,10 @@ test('a poll is sent to the talk of a group and voted on there', async ({ newMem
 
     await ola.page.goto(`/groups/${group}/talk`);
     const poll = ola.page.getByRole('group', { name: 'Poll: What shall we play?' });
+    const saved = ola.page.waitForResponse((response) => response.url().endsWith('/vote'));
     await poll.getByRole('button', { name: /^Go/ }).click();
+    await saved;
+    await ola.page.reload();
     await expect(poll).toContainText('1 person voted');
     await expect(poll.getByRole('button', { name: /^Go/ })).toHaveAttribute('aria-pressed', 'true');
 });
