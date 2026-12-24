@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Panel } from '@/components/ui/surface';
 import { Textarea } from '@/components/ui/textarea';
 import { useT } from '@/lib/i18n';
+import { onLeaving } from '@/lib/use-submit-hold';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PageProps } from '@/types';
 import type { MessageDraftForm } from './types';
@@ -65,6 +66,7 @@ export default function MessageEdit() {
             }
         }
     }, [held, shrinking, incomplete]);
+    useEffect(() => onLeaving(() => setHeld(null)), []);
 
     return (
         <>

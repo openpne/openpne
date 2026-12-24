@@ -222,7 +222,9 @@ A submit made while a shrink runs waits for it and is then made again from the s
 (`requestSubmit`; where a browser has none, the original goes up). In Modern this is `useSubmitHold`,
 which the pickers apply to the form around them. What is sent another way than by a form's submit has to
 wait itself: the message draft does through `ImagesField`'s `onBusy`, and the chat composer takes the text
-at the press and waits inside the send. An Inertia form
+at the press and waits inside the send. Setting out for another page drops what waits in a form. A page
+that holds other actions back while its form is on its way does so from the pick on (`onBusy`), since the
+form may then go by itself. An Inertia form
 clones its data whenever one field is written, files included, so a shrunk file finds the one it
 replaces by its place or its name and size, not by identity.
 

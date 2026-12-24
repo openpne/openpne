@@ -588,3 +588,27 @@ test('a reset while the shrink runs leaves the emptied field alone', async () =>
     fireEvent.click(post);
     expect(onSubmit.mock.lastCall![0]).toMatchObject({ images: [], image: null });
 });
+
+test.each([
+    ['sent beside it', { async: true }, false, 1],
+    ['ahead of a press', { prefetch: true }, false, 1],
+    ['that writes', { method: 'post' }, false, 1],
+    ['the member is still asked about', {}, true, 1],
+    ['to another page', {}, false, 0],
+])('a held submit against a visit %s', async (_, visit, prevented, sent) => {
+    const finish = decodesOnceTold();
+    const { onSubmit, pick, post, settled } = clonedForm();
+
+    pick('#images', small('image/heic', 'a.heic'));
+    fireEvent.click(post);
+    const before = new CustomEvent('inertia:before', { cancelable: true, detail: { visit: { method: 'get', async: false, prefetch: false, ...visit } } });
+    if (prevented) {
+        before.preventDefault();
+    }
+    document.dispatchEvent(before);
+    expect(post.hasAttribute('data-held')).toBe(sent === 1);
+    finish();
+    await settled();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onSubmit).toHaveBeenCalledTimes(sent);
+});

@@ -58,6 +58,7 @@ function nextConversionEnd(form: HTMLFormElement): Promise<void> {
  */
 export function ChatComposer({
     onSend,
+    onTake,
     onSendOffered,
     stickers = null,
     takesPoll = false,
@@ -67,6 +68,8 @@ export function ChatComposer({
 }: {
     /** `sticker` is the look the body is sent in, or names a picture (pictureToken); without one it is ordinary words. */
     onSend: (body: string, images: File[], sticker?: string, poll?: PollDraft) => Promise<void>;
+    /** The text has left the field for a send, whose `onSend` may wait for the pictures; what is typed from here on is the next message. */
+    onTake?: () => void;
     /** An offered word or a registered picture as a sticker, with what is written in the field staying there. */
     onSendOffered?: (words: string, sticker: string) => Promise<void>;
     /** Null while the site has stickers switched off. */
@@ -201,6 +204,7 @@ export function ChatComposer({
             return;
         }
         setBody('');
+        onTake?.();
         setFolded(false);
         await deliver(
             async () => {
@@ -226,6 +230,7 @@ export function ChatComposer({
         const fromField = picked === null && typedFits;
         if (fromField) {
             setBody('');
+            onTake?.();
             // Keeps the looks showing what is on its way, over the field it has just left empty.
             setPicked(typed);
         }
