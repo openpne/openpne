@@ -15,7 +15,6 @@ use App\Features\Member\Actions\GrantAdministrator;
 use App\Features\Member\Actions\RejectMemberLogin;
 use App\Features\Member\Actions\RevokeAdministrator;
 use App\Features\Member\Actions\WithdrawMember;
-use App\Filament\Pages\RegistrationSettings;
 use App\Models\AdminRoleInvite;
 use App\Models\Member;
 use App\Models\RegistrationToken;
@@ -30,7 +29,6 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
-use Livewire\Livewire;
 use PDOException;
 use RuntimeException;
 use Tests\Concerns\CapturesSecurityLog;
@@ -66,6 +64,12 @@ class AdministratorRoleLockTest extends TestCase
 
         $this->openSecondConnection();
         Member::factory()->create(['id' => 1]);
+
+        // MySQL reads the range of the administrators in their index, or walks the whole index when the table
+        // looks no larger than that range, deleted entries not yet purged included. The lock on the
+        // walk makes a race on any member wait, so the table is given a size that rules it out.
+        Member::factory()->count(30)->create();
+        DB::statement('ANALYZE TABLE members');
     }
 
     protected function tearDown(): void
@@ -162,6 +166,9 @@ class AdministratorRoleLockTest extends TestCase
         $this->captureSecurityLog();
         $actor = $this->administrator();
         $target = Member::factory()->create();
+        // Enough members, counted, that hold() reads a range of its index rather than locking every row, the target's included.
+        Member::factory()->count(30)->create();
+        DB::statement('analyze table `members`');
 
         $outcomes = $this->after('/select `admin_generation` from `members`/is', fn (): string => $this->raced(function () use ($target): void {
             DB::transaction(function () use ($target): void {
@@ -312,7 +319,7 @@ class AdministratorRoleLockTest extends TestCase
         $this->actingAsAdmin();
         DB::table('sns_settings')->where('key', SnsSettingKey::RegistrationMode->value)->delete();
         $thrown = $this->deadlockOnce('/insert into `sns_settings`/i');
-        Livewire::test(RegistrationSettings::class)->fillForm(['registration_mode' => 'closed'])->call('save')->assertHasNoErrors();
+        $this->put('/admin/registration-settings', ['registration_mode' => 'closed'])->assertSessionHasNoErrors();
         $this->assertCount(1, $thrown);
         $this->assertSame('closed', DB::table('sns_settings')->where('key', SnsSettingKey::RegistrationMode->value)->value('value'));
     }
