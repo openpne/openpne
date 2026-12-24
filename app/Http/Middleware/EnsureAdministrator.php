@@ -51,13 +51,13 @@ final class EnsureAdministrator
     }
 
     /**
-     * Only a GET page visit or a Livewire update is redirected, since Livewire follows a redirect with
+     * Only a GET page visit, an Inertia visit or a Livewire update is redirected, since Livewire follows a redirect with
      * the whole window and answers a refused upload with an update (docs/internals/administrators.md, "The panel's entry").
      */
     private function toEntry(Request $request): Response
     {
         $visit = $request->isMethod('GET') && StartSession::isPageNavigation($request);
-        abort_unless($visit || $request->hasHeader('X-Livewire'), 403);
+        abort_unless($visit || $request->hasHeader('X-Livewire') || $request->hasHeader('X-Inertia'), 403);
 
         self::returnTo($visit ? $request->fullUrl() : $request->session()->previousUrl());
 

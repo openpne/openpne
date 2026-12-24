@@ -476,6 +476,16 @@ test('the Messages hub starts a message the way every other hub starts its own t
     assert.equal(hub.tabs, undefined);
 });
 
+test('the lists of rooms and of conversations lead to the search of what is said in them', () => {
+    const rooms = (features: Partial<Record<FeatureKey, boolean>>, isOwner: boolean) =>
+        chrome('community/list', { owner, isOwner, enabledFeatures: { ...allOn, ...features } }).find?.href;
+
+    assert.equal(chrome('message/conversations/index', {}).find?.href, '/search/message');
+    assert.equal(rooms({}, true), '/search/talk');
+    assert.equal(rooms({ groupTalk: false }, true), undefined);
+    assert.equal(rooms({}, false), undefined);
+});
+
 /**
  * Where the header says a member is standing, enumerated rather than sampled: a screen resolving to
  * the wrong place would carry the reader out of the space they are in.

@@ -4,7 +4,7 @@ import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react';
-import { type FormEvent } from 'react';
+import { type FormEvent, useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
@@ -64,6 +64,9 @@ export default function DiaryShow() {
 
     const form = useForm({ body: '', images: [] as File[], poll: null as PollDraft | null });
     useUnsavedGuard(form.isDirty);
+    const [shrinking, setShrinking] = useState(false);
+    // From the pick on: a comment sent during the shrink goes by itself when that ends, a question asked meanwhile still open.
+    const commentSending = form.processing || shrinking;
     const submitComment = (e: FormEvent) => {
         e.preventDefault();
         form.post(`/diary/${diary.id}/comment/create`, {
@@ -84,12 +87,12 @@ export default function DiaryShow() {
     const deleteComment = async (commentId: number, opener: HTMLElement | null = null) => {
         if (await confirm({ title: t('Delete this comment?'), confirmLabel: t('Delete'), danger: true, opener })) {
             // Beside a comment on its way, not in its place: its dropped answer would leave the text in the form, to be sent twice.
-            router.post(`/diary/comment/delete/${commentId}`, {}, { preserveScroll: true, async: form.processing, showProgress: true });
+            router.post(`/diary/comment/delete/${commentId}`, {}, { preserveScroll: true, async: commentSending, showProgress: true });
         }
     };
 
     return (
-        <PostHere value={auth.user && !form.processing ? postComment(`/diary/${diary.id}/comment/create`) : null}>
+        <PostHere value={auth.user && !commentSending ? postComment(`/diary/${diary.id}/comment/create`) : null}>
             <Head title={diary.label} />
             {diary.title === '' ? <h1 className="sr-only">{diary.label}</h1> : <Heading variant="page">{diary.title}</Heading>}
 
@@ -172,7 +175,7 @@ export default function DiaryShow() {
                     <Field label={t('Comment')} htmlFor="comment_body" error={form.errors.body}>
                         <Textarea id="comment_body" required={form.data.poll === null} rows={8} value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} />
                     </Field>
-                    <ImagesField id="comment_images" label={t('Attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} />
+                    <ImagesField id="comment_images" label={t('Attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} onBusy={setShrinking} />
                     <PollField draft={form.data.poll} onChange={(poll) => form.setData('poll', poll)} errors={form.errors} />
                     <Button type="submit" loading={form.processing} disabled={form.data.poll === null && form.data.body.trim() === ''}>
                         {t('Post comment')}

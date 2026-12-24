@@ -5,28 +5,19 @@ declare(strict_types=1);
 namespace Tests\Feature\Filament;
 
 use App\Features\Auth\RegistrationMode;
-use App\Filament\Pages\AiSettings;
 use App\Filament\Pages\BannerSettings;
 use App\Filament\Pages\BrandingSettings;
 use App\Filament\Pages\DesignSettings;
-use App\Filament\Pages\DiarySettings;
 use App\Filament\Pages\FeatureSettings;
-use App\Filament\Pages\GadgetLayoutSettings;
 use App\Filament\Pages\GroupSettings;
 use App\Filament\Pages\HtmlInsertionSettings;
-use App\Filament\Pages\ImageSettings;
-use App\Filament\Pages\InviteMembers;
 use App\Filament\Pages\LandingPageSettings;
-use App\Filament\Pages\LinkCardSettings;
 use App\Filament\Pages\LoginScreenSettings;
-use App\Filament\Pages\MemberPrivacySettings;
-use App\Filament\Pages\RegistrationSettings;
 use App\Filament\Pages\SitePolicySettings;
 use App\Filament\Pages\SnsBaseSettings;
 use App\Filament\Pages\StickerSettings;
 use App\Filament\Pages\TermSettings;
 use App\Filament\Pages\ThemeSettings;
-use App\Filament\Pages\TimelineSettings;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
 use Filament\Facades\Filament;
@@ -48,28 +39,19 @@ class AdminUnsavedChangesTest extends TestCase
      * @var array<class-string, array<string, mixed>>
      */
     private const EDITS = [
-        AiSettings::class => ['ai_account_limit' => 5],
         BannerSettings::class => ['top_before_mode' => 'html'],
         BrandingSettings::class => ['brand_color' => '#123456'],
         DesignSettings::class => ['customizing_css' => 'body { color: red }'],
-        DiarySettings::class => ['diary_search_enabled' => false],
         FeatureSettings::class => ['feature_diary_enabled' => false],
-        GadgetLayoutSettings::class => ['gadget_home_layout' => 'layoutB'],
         GroupSettings::class => ['group_topic_comment_reply' => true],
         HtmlInsertionSettings::class => ['modern_html_head' => '<meta name="a" content="b">'],
-        ImageSettings::class => ['image_upload_browser_shrink' => false],
-        InviteMembers::class => ['emails' => 'someone@example.com'],
         LandingPageSettings::class => ['home_notice' => 'お知らせ'],
-        LinkCardSettings::class => ['youtube_embed_enabled' => false],
         LoginScreenSettings::class => ['login_message' => 'Hello'],
-        MemberPrivacySettings::class => ['allow_web_public_age' => true],
-        RegistrationSettings::class => ['registration_mode' => 'closed'],
         SitePolicySettings::class => ['user_agreement' => 'Terms'],
         SnsBaseSettings::class => ['sns_title' => 'A title'],
         StickerSettings::class => ['sticker_words' => 'Hello'],
         TermSettings::class => ['ja__friend' => '友だち'],
         ThemeSettings::class => ['classic_theme' => 'cerulean'],
-        TimelineSettings::class => ['timeline_posting_enabled' => false],
     ];
 
     protected function setUp(): void
@@ -99,7 +81,7 @@ class AdminUnsavedChangesTest extends TestCase
             $page->fillForm($edit);
             $this->assertNotRemembered($page, "{$class} edited");
 
-            $page->call($class === InviteMembers::class ? 'send' : 'save')->assertHasNoErrors();
+            $page->call('save')->assertHasNoErrors();
             $this->assertRemembered($page, "{$class} saved");
         }
     }

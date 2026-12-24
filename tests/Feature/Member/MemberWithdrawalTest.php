@@ -2,11 +2,11 @@
 
 namespace Tests\Feature\Member;
 
+use App\Admin\Members\MemberOperation;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Events\MemberWithdrawn;
 use App\Features\Member\Actions\WithdrawalStarted;
 use App\Features\Member\Actions\WithdrawMember;
-use App\Filament\Resources\Members\MemberResource;
 use App\Models\Member;
 use App\Models\ReauthGrant;
 use App\Session\MemberSessionLifetime;
@@ -190,7 +190,7 @@ class MemberWithdrawalTest extends TestCase
         $this->get('/member/config?category=withdrawal')->assertSee($started)->assertDontSee('Proceed to withdrawal');
         $this->assertDatabaseCount('reauth_grants', 0);
 
-        $this->assertTrue(MemberResource::canDelete($member->fresh()));
+        $this->assertTrue(MemberOperation::Withdraw->isOfferedOn($member->fresh(), Member::findOrFail(1)));
         app(WithdrawMember::class)($member->fresh());
 
         $this->assertModelMissing($member);

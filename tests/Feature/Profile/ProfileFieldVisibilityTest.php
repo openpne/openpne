@@ -4,12 +4,15 @@ namespace Tests\Feature\Profile;
 
 use App\Features\Profile\Queries\EditProfileFields;
 use App\Features\Profile\Queries\RegistrationFields;
+use App\Features\Profile\Queries\ShowProfile;
 use App\Models\Member;
 use App\Models\MemberProfile;
 use App\Models\Profile;
 use App\Support\Feature;
 use App\Support\Visibility;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ProfileFieldVisibilityTest extends TestCase
@@ -58,6 +61,31 @@ class ProfileFieldVisibilityTest extends TestCase
 
         $this->assertSame(Visibility::Friends, $field->visibility);
         $this->assertContains(Visibility::Friends, $field->profile->visibilityOptions($field->visibility));
+    }
+
+    public function test_a_field_with_several_rows_is_read_from_the_same_row_everywhere(): void
+    {
+        $member = Member::factory()->create();
+        $profile = Profile::factory()->create(['is_edit_public_flag' => true, 'is_public_web' => false]);
+        foreach ([[2, Visibility::Members], [1, Visibility::Private]] as [$id, $visibility]) {
+            MemberProfile::factory()->create(['id' => $id, 'member_id' => $member->getKey(), 'profile_id' => $profile->getKey(), 'value' => 'v', 'visibility' => $visibility]);
+        }
+        $queries = [];
+        DB::listen(function (QueryExecuted $query) use (&$queries): void {
+            $sql = str_replace('`', '"', $query->sql);
+            if (str_starts_with($sql, 'select') && str_contains($sql, 'from "member_profiles"')) {
+                $queries[] = $sql;
+            }
+        });
+
+        $this->assertSame(Visibility::Private, app(EditProfileFields::class)($member)->firstOrFail()->visibility);
+        $this->assertNull(app(ShowProfile::class)(Member::factory()->create(), $member, 'ja_JP')->first());
+
+        // SQLite happens to return the rows by id, so the order is asserted on the queries themselves.
+        $this->assertCount(2, $queries);
+        foreach ($queries as $sql) {
+            $this->assertStringContainsString('order by "id" asc', $sql);
+        }
     }
 
     public function test_a_field_the_member_has_no_value_for_clamps_the_admin_default(): void

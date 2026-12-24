@@ -61,6 +61,9 @@ class ChromeContextCoverageTest extends TestCase
     {
         $components = [];
         foreach ($this->phpFiles() as $file) {
+            if (str_starts_with($file, app_path('Admin/'))) {
+                continue; // the admin app's own pages (resources/js/admin.tsx)
+            }
             $contents = (string) file_get_contents($file);
             if (preg_match_all("/Inertia::render\(\s*'([^']+)'/", $contents, $m)) {
                 foreach ($m[1] as $component) {

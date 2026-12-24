@@ -30,7 +30,7 @@
                                     @continue($image->file === null)
                                     <li>
                                         @if (\App\Files\FileResponse::isRaster($image->file))
-                                            <img src="{{ $image->file->thumbnailUrl(120, 120) }}" alt="">
+                                            <img src="{{ $image->file->thumbnailUrl(120, 120) }}" alt="{{ __('Image') }} {{ $image->number }}">
                                         @else
                                             <a href="{{ $image->file->url() }}">{{ $image->file->original_filename ?? __('File') }}</a>
                                         @endif

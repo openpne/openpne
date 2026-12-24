@@ -28,7 +28,7 @@
         @foreach (\App\Files\PostAttachments::of($post)['images'] as $image)
             @if ($image->file)
                 {{-- OpenPNE 3's lightbox link around the thumbnail; the href is the full-size file. --}}
-                <a href="{{ $image->file->url() }}" rel="lightbox"><div><img class="timeline-post-image" src="{{ $image->file->thumbnailUrl(600, 600) }}" alt=""></div></a>
+                <a href="{{ $image->file->url() }}" rel="lightbox"><div><img class="timeline-post-image" src="{{ $image->file->thumbnailUrl(600, 600) }}" alt="{{ __('Image') }} {{ $image->number }}"></div></a>
             @endif
         @endforeach
         @include('group-topic._files', ['images' => $post->images])

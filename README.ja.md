@@ -78,6 +78,8 @@ SSH でログインでき、Web サーバーはホストが管理する共用の
 
 ## セキュリティ
 
+サイトを安全に運用するための要点は、[Keep the site safe](docs/installing.md#keep-the-site-safe)(英語)にまとめています。
+
 脆弱性を見つけたときは、[SECURITY.md](SECURITY.md)(英語)の方法で、非公開で報告してください。
 
 ## ライセンス

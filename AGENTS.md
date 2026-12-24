@@ -1,7 +1,8 @@
 # For AI agents
 
 OpenPNE is a community site built with Laravel. Members' pages come in two looks: Modern (React,
-`resources/js`) and Classic (Blade, `resources/views`). The admin panel is Filament (`app/Filament`).
+`resources/js`) and Classic (Blade, `resources/views`). The admin panel is moving from
+Filament (`app/Filament`) to React (`app/Admin`, `resources/js/admin`).
 
 - **Updating a site to a newer release**: follow
   [.agents/skills/updating-openpne/SKILL.md](.agents/skills/updating-openpne/SKILL.md).

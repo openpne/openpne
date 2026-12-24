@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Pages\DiarySettings;
 use App\Filament\Pages\MailTemplateSettings;
 use App\Mail\Template\MailTemplate;
 use App\Support\SettingGroup;
@@ -13,7 +12,6 @@ use Closure;
 use Filament\Facades\Filament;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
-use Livewire\Livewire;
 use Tests\Concerns\MigratesUpgradeTargetsOnce;
 use Tests\Concerns\OpensSecondConnection;
 use Tests\TestCase;
@@ -49,10 +47,9 @@ class FirstSettingsSaveRaceTest extends TestCase
     {
         $keys = SnsSettingKey::inGroup(SettingGroup::Diary);
         $last = $keys[array_key_last($keys)];
-        $page = Livewire::test(DiarySettings::class);
         $ran = $this->duringSave('sns_settings', fn () => DB::table('sns_settings')->insert(['key' => $last->value, 'value' => 'other']));
 
-        $page->call('save')->assertHasNoErrors();
+        $this->put('/admin/diary-settings', array_map(static fn (SnsSettingKey $key): mixed => $key->default(), array_column($keys, null, 'value')))->assertSessionHasNoErrors();
 
         $this->assertTrue($ran());
         $this->assertSame($last->encode($last->default()), DB::table('sns_settings')->where('key', $last->value)->value('value'));

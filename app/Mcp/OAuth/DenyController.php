@@ -31,7 +31,7 @@ class DenyController
 
         // Unlike Passport's, a token that is not the session's leaves the session's request alone.
         if (! is_string($token) || ! is_string($session->get('authToken')) || ! hash_equals($session->get('authToken'), $token)) {
-            return ConsentPage::ended($request, __('This connection request has expired. Please start again from the app.'));
+            return ConsentPage::unanswerable($request, $request->input('request'));
         }
 
         /** @var Member $viewer */
@@ -54,9 +54,9 @@ class DenyController
             return ReauthLogin::relogin($request);
         }
         if ($outcome !== 'denied') {
-            return ConsentPage::ended($request, $outcome === 'gone'
-                ? __('This connection request has expired. Please start again from the app.')
-                : __('This connection request has already ended.'));
+            return $outcome === 'gone'
+                ? ConsentPage::unanswerable($request, $request->input('request'))
+                : ConsentPage::ended($request, __('This connection request has already ended.'));
         }
 
         $authRequest = ConsentRequests::sessionRequest($session) ?? throw new \LogicException('The row matched the session request.');

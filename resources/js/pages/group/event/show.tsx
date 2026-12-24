@@ -63,6 +63,9 @@ export default function GroupEventShow() {
 
     const form = useForm({ body: '', images: [] as File[], poll: null as PollDraft | null });
     useUnsavedGuard(form.isDirty);
+    const [shrinking, setShrinking] = useState(false);
+    // From the pick on: a comment sent during the shrink goes by itself when that ends, a question asked meanwhile still open.
+    const commentSending = form.processing || shrinking;
     const [rsvpSending, setRsvpSending] = useState(false);
     const submitComment = (e: FormEvent) => {
         e.preventDefault();
@@ -85,7 +88,7 @@ export default function GroupEventShow() {
     };
 
     return (
-        <PostHere value={canComment && !form.processing && !rsvpSending ? postComment(`/events/${event.id}/comments`, { comment: '1' }) : null}>
+        <PostHere value={canComment && !commentSending && !rsvpSending ? postComment(`/events/${event.id}/comments`, { comment: '1' }) : null}>
             <Head title={event.name} />
 
             <Heading variant="page">{event.name}</Heading>
@@ -104,8 +107,13 @@ export default function GroupEventShow() {
                             <dt className="text-muted-foreground">{t('Area')}</dt>
                             <dd className="whitespace-pre-wrap break-words">
                                 <UserText text={event.area} />
-                                <YoutubeVideos videos={event.areaVideos} className="mt-2 whitespace-normal" />
                             </dd>
+                            {/* Across both columns on a phone, where the value's own is too narrow to play a video in. */}
+                            {event.areaVideos.length > 0 && (
+                                <dd className="col-span-2 my-1 space-y-2 sm:col-span-1 sm:col-start-2">
+                                    <YoutubeVideos videos={event.areaVideos} />
+                                </dd>
+                            )}
                         </>
                     )}
                     {event.applicationDeadline && (
@@ -124,7 +132,7 @@ export default function GroupEventShow() {
                     </dd>
                 </dl>
 
-                <Participation eventId={event.id} groupId={group.id} isMember={canComment} joinPending={joinPending} isParticipant={isParticipant} roster={roster} isFull={isFull} sending={rsvpSending} onSending={setRsvpSending} commentSending={form.processing} />
+                <Participation eventId={event.id} groupId={group.id} isMember={canComment} joinPending={joinPending} isParticipant={isParticipant} roster={roster} isFull={isFull} sending={rsvpSending} onSending={setRsvpSending} commentSending={commentSending} />
 
                 {roster !== 'closed' && <AddToCalendar eventId={event.id} unsaved={form.isDirty} />}
 
@@ -138,14 +146,14 @@ export default function GroupEventShow() {
 
             </Panel>
 
-            <BoardComments board="/events" postId={event.id} thread={thread} canComment={canComment} sending={form.processing} reactionEndpoints={eventCommentReactionEndpoints} reactionVocabulary={reactionVocabulary} renderGeneration={renderGeneration}>
+            <BoardComments board="/events" postId={event.id} thread={thread} canComment={canComment} sending={commentSending} reactionEndpoints={eventCommentReactionEndpoints} reactionVocabulary={reactionVocabulary} renderGeneration={renderGeneration}>
                 {canComment ? (
                     <Panel title={t('Post a new event comment')}>
                         <form onSubmit={submitComment} className="space-y-3">
                             <Field label={t('Comment')} htmlFor="comment_body" error={form.errors.body}>
                                 <Textarea id="comment_body" required={form.data.poll === null} rows={5} value={form.data.body} onChange={(e) => form.setData('body', e.target.value)} />
                             </Field>
-                            <ImagesField id="comment_images" label={t('Attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} />
+                            <ImagesField id="comment_images" label={t('Attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} onBusy={setShrinking} />
                             <PollField draft={form.data.poll} onChange={(poll) => form.setData('poll', poll)} errors={form.errors} />
                             <Button type="submit" loading={form.processing} disabled={rsvpSending || (form.data.poll === null && form.data.body.trim() === '')}>
                                 {t('Post comment')}

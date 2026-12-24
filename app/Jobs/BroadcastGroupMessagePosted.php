@@ -2,17 +2,21 @@
 
 namespace App\Jobs;
 
+use App\Features\GroupTalk\GroupTalkRoomNotificationRows;
 use App\Features\GroupTalk\Queries\GroupTalkBroadcastRecipients;
 use App\Mail\Template\MailTemplate;
 use App\Mail\Template\MailTemplateService;
 use App\Models\GroupMessage;
+use App\Models\Member;
+use App\Notifications\BroadcastFanout;
 use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
 use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Queue\Broadcast;
-use App\Queue\JobTable;
+use Closure;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
@@ -38,15 +42,13 @@ class BroadcastGroupMessagePosted implements Broadcast, ShouldQueue
      */
     public const GRACE_SECONDS = 10;
 
-    private const CHUNK = 1000;
-
     /** @param list<int> $mentionedMemberIds the members the message named, snapshotted at dispatch time */
     public function __construct(
         public readonly int $messageId,
         public readonly array $mentionedMemberIds = [],
     ) {}
 
-    public function handle(GroupTalkBroadcastRecipients $recipients, MailTemplateService $templates): void
+    public function handle(BroadcastFanout $fanout, GroupTalkBroadcastRecipients $recipients, GroupTalkRoomNotificationRows $rows, MailTemplateService $templates): void
     {
         // Saves the audience walk only; the send gate itself is the notification's shouldSend().
         if (! GroupTalkMessagePostedNotification::feature()->enabled()) {
@@ -70,40 +72,36 @@ class BroadcastGroupMessagePosted implements Broadcast, ShouldQueue
             return;
         }
 
-        $audience = $recipients->viewers($message->group, $message->author, $this->mentionedMemberIds);
-        if ($optInsOnly) {
-            $recipients->restrictToOptedIn($audience, $kind);
-        }
-
+        $group = $message->group;
         $author = $message->author;
 
-        $audience->select('id', 'email', 'locale', 'owner_member_id')
-            ->chunkById(self::CHUNK, function (EloquentCollection $members) use ($message, $author, $kind, $webDefault, $mailDefault, $mailEnabled): void {
+        $fanout->run(
+            function () use ($recipients, $group, $author, $message, $optInsOnly, $kind): Builder {
+                $audience = $recipients->viewers($group, $author, $this->mentionedMemberIds);
+                $recipients->restrictToUnread($audience, $message);
+
+                return $optInsOnly ? $recipients->restrictToOptedIn($audience, $kind) : $audience;
+            },
+            function (EloquentCollection $members) use ($kind, $webDefault, $mailDefault, $mailEnabled): Closure {
                 $explicit = $this->explicitChoices($kind, $members->pluck('id'));
 
-                JobTable::commitTogether(function () use ($members, $explicit, $message, $author, $webDefault, $mailDefault, $mailEnabled): void {
-                    foreach ($members as $member) {
-                        $wants = fn (NotificationChannel $channel, bool $default): bool => $explicit[$channel->value][(int) $member->getKey()] ?? $default;
+                return function (Member $member) use ($explicit, $webDefault, $mailDefault, $mailEnabled): array {
+                    $wants = fn (NotificationChannel $channel, bool $default): bool => $explicit[$channel->value][(int) $member->getKey()] ?? $default;
 
-                        $channels = [];
+                    return [
                         // A login-impossible member (no address) still gets the in-app row, but no mail.
-                        if ($mailEnabled && $member->email !== null && $wants(NotificationChannel::Mail, $mailDefault)) {
-                            $channels[] = 'mail';
-                        }
-                        if ($wants(NotificationChannel::Web, $webDefault)) {
-                            $channels[] = 'database';
-                        }
-                        if ($channels === []) {
-                            continue;
-                        }
-
-                        $member->notify(
-                            (new GroupTalkMessagePostedNotification($author, $message, $channels))
-                                ->locale($member->locale ?? (string) config('app.locale')),
-                        );
-                    }
-                });
-            });
+                        ...($mailEnabled && $member->email !== null && $wants(NotificationChannel::Mail, $mailDefault) ? ['mail'] : []),
+                        ...($wants(NotificationChannel::Web, $webDefault) ? ['database'] : []),
+                    ];
+                };
+            },
+            fn (array $channels) => new GroupTalkMessagePostedNotification($author, $message, $channels),
+            // After the new rows are written, and reported rather than thrown: a failure here must not cost the pushes and the mails.
+            fn (array $memberIds) => rescue(function () use ($rows, $memberIds, $message, $group): void {
+                $rows->markReadIfSeen($memberIds, $message);
+                $rows->keepNewest($memberIds, (int) $group->getKey());
+            }),
+        );
     }
 
     /** Whether anyone at all has opted in, on either channel — one indexed probe per channel. */

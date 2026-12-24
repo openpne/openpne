@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AlertDialog } from 'radix-ui';
+import * as AlertDialog from '@radix-ui/react-alert-dialog';
 import { Heading } from '@/components/ui/heading';
 import { setConfirmedFrom } from '@/lib/http-exception';
 import { useT } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 
 export type ConfirmOptions = {
     title: string;
@@ -10,6 +11,8 @@ export type ConfirmOptions = {
     confirmLabel?: string;
     cancelLabel?: string;
     danger?: boolean;
+    /** Shows a long description to its end, for one that has to be read before the answer. */
+    whole?: boolean;
     /** Where focus returns when what asked is gone by then, as a sheet's item is. */
     opener?: HTMLElement | null;
     /** Aborted, it takes the question down unanswered, which resolves false. */
@@ -83,11 +86,11 @@ export function ConfirmDialogHost() {
                         setConfirmedFrom(null);
                         opener.current?.focus({ preventScroll: true });
                     }}
-                    className="fixed left-1/2 top-[calc(50%+var(--viewport-pan,0px))] z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-card text-card-foreground shadow-xl"
+                    className="fixed left-1/2 top-[calc(50%+var(--viewport-pan,0px))] z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md flex-col -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-card text-card-foreground shadow-xl"
                 >
                     {opts && (
                         <>
-                            <div className="space-y-2 px-5 pb-4 pt-5">
+                            <div className="min-h-0 space-y-2 overflow-y-auto break-words px-5 pb-4 pt-5">
                                 <AlertDialog.Title asChild>
                                     <Heading as="h2" variant="section">
                                         {opts.title}
@@ -95,13 +98,13 @@ export function ConfirmDialogHost() {
                                 </AlertDialog.Title>
                                 {opts.description && (
                                     <AlertDialog.Description asChild>
-                                        <div className="line-clamp-3 break-words text-sm leading-relaxed text-muted-foreground">
+                                        <div className={cn('break-words text-sm leading-relaxed text-muted-foreground', opts.whole ? 'whitespace-pre-line' : 'line-clamp-3')}>
                                             {opts.description}
                                         </div>
                                     </AlertDialog.Description>
                                 )}
                             </div>
-                            <div className="flex flex-col-reverse gap-2 border-t border-border px-5 py-3 sm:flex-row sm:justify-end">
+                            <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-border px-5 py-3 sm:flex-row sm:justify-end">
                                 <AlertDialog.Cancel className="inline-flex min-h-11 items-center justify-center rounded-md bg-secondary px-5 text-sm text-secondary-foreground transition hover:bg-secondary/80 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
                                     {opts.cancelLabel ?? t('Cancel')}
                                 </AlertDialog.Cancel>
