@@ -68,6 +68,12 @@ class GroupEvent extends Model
         return PostAttachments::pictures($this->images());
     }
 
+    /** @return HasMany<GroupEventImage, $this> */
+    public function nonPictures(): HasMany
+    {
+        return PostAttachments::nonPictures($this->images());
+    }
+
     /** @return BelongsToMany<Member, $this> */
     public function participants(): BelongsToMany
     {

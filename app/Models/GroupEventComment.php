@@ -51,4 +51,10 @@ class GroupEventComment extends Model
     {
         return PostAttachments::pictures($this->images());
     }
+
+    /** @return HasMany<GroupEventCommentImage, $this> */
+    public function nonPictures(): HasMany
+    {
+        return PostAttachments::nonPictures($this->images());
+    }
 }

@@ -13,6 +13,7 @@ use App\Mcp\Tools\AddTalkReactionTool;
 use App\Mcp\Tools\ListConversationsTool;
 use App\Mcp\Tools\ListDiariesTool;
 use App\Mcp\Tools\ListDiaryCommentsTool;
+use App\Mcp\Tools\ListEventsTool;
 use App\Mcp\Tools\ListTalkRoomsTool;
 use App\Mcp\Tools\ListTopicCommentsTool;
 use App\Mcp\Tools\ListTopicsTool;
@@ -23,6 +24,7 @@ use App\Mcp\Tools\PostTalkMessageTool;
 use App\Mcp\Tools\ReadDiaryImagesTool;
 use App\Mcp\Tools\ReadDiaryTool;
 use App\Mcp\Tools\ReadDirectMessagesTool;
+use App\Mcp\Tools\ReadEventTool;
 use App\Mcp\Tools\ReadMemberProfileTool;
 use App\Mcp\Tools\ReadPollTool;
 use App\Mcp\Tools\ReadTalkMessageImagesTool;
@@ -34,6 +36,8 @@ use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
+use App\Models\GroupEvent;
+use App\Models\GroupEventComment;
 use App\Models\GroupMember;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
@@ -50,7 +54,7 @@ class ToolDeclarationTest extends McpTestCase
     {
         parent::setUp();
 
-        foreach ([Feature::DirectMessage, Feature::Reactions, Feature::Polls] as $feature) {
+        foreach ([Feature::DirectMessage, Feature::Reactions, Feature::Polls, Feature::GroupEvent] as $feature) {
             $this->setSnsSetting($feature->settingKey(), true);
         }
     }
@@ -163,13 +167,16 @@ class ToolDeclarationTest extends McpTestCase
         DiaryComment::factory()->create(['diary_id' => $diary->getKey(), 'created_at' => now()->subMinutes(5)]);
         $topic = GroupTopic::factory()->create(['group_id' => $group->getKey()]);
         GroupTopicComment::factory()->create(['group_topic_id' => $topic->getKey(), 'created_at' => now()->subMinutes(5)]);
+        $event = GroupEvent::factory()->create(['group_id' => $group->getKey(), 'open_date' => today()->addWeek()]);
+        $event->participants()->attach($other);
+        GroupEventComment::factory()->create(['group_event_id' => $event->getKey()]);
         $dm = DirectMessage::factory()->create(['sender_id' => $other->getKey(), 'body' => 'Hi', 'subject' => null]);
         DirectMessageRecipient::factory()->create(['direct_message_id' => $dm->getKey(), 'recipient_id' => $me->getKey()]);
 
         Sanctum::actingAs($me, [McpAbilities::READ, McpAbilities::WRITE]);
 
         foreach ($this->cases() as $class => $arguments) {
-            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'other')))
+            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'event', 'other')))
                 ->assertHasNoErrors();
         }
     }
@@ -198,6 +205,8 @@ class ToolDeclarationTest extends McpTestCase
             ListTopicsTool::class => fn (array $f): array => [],
             ReadTopicTool::class => fn (array $f): array => ['topic_id' => $f['topic']->getKey()],
             ListTopicCommentsTool::class => fn (array $f): array => [],
+            ListEventsTool::class => fn (array $f): array => [],
+            ReadEventTool::class => fn (array $f): array => ['event_id' => $f['event']->getKey()],
             ReadPollTool::class => fn (array $f): array => ['poll_id' => $f['poll']->getKey()],
             ReadMemberProfileTool::class => fn (array $f): array => [],
         ];
