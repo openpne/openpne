@@ -28,6 +28,9 @@ the rest. Class names leave out the leading `App\`.
   `Features\Group\GroupNewPostFanout::run()` takes a closure that makes the audience instead of the audience.
   Of the four `*NotificationRecipients` queries for comments, `__invoke()` is gone: they answer with whose content it is and with the ids
   of the others, whom `Jobs\BroadcastCommentToCoCommenters` tells.
+- **A timeline post's page draws a window of its replies**, `Features\Timeline\ReplyWindow`, and no longer all of them. The Modern
+  page `timeline/show` gets `replies` as `{ data: [...] }`, and in the Classic views of that page `$post->replies` is the window's.
+  A link to one reply comes from `ReplyWindow::address()`. The script event `classic-reactions:changed` is gone.
 - **`Listeners\GroupTalk\KeepOneGroupTalkRoomRow`** is gone, and
   `Features\GroupTalk\GroupTalkRoomNotificationRows::keepNewest()` takes a list of members.
 - **The admin member list is no longer a Filament resource**: `Filament\Resources\Members` is `Admin\Lists\MemberList`

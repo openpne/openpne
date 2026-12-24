@@ -296,7 +296,7 @@ class TimelineReactionTest extends TimelineReactionTestCase
             ->get("/timeline/{$root->getKey()}")
             ->assertInertia(fn ($page) => $page
                 ->where('post.reactions', [])
-                ->where('replies.0.reactions', [['emoji' => $this->emoji(0), 'count' => 1, 'mine' => true]]));
+                ->where('replies.data.0.reactions', [['emoji' => $this->emoji(0), 'count' => 1, 'mine' => true]]));
     }
 
     public function test_the_dashboard_digest_carries_the_chips(): void

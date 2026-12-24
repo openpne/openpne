@@ -252,7 +252,6 @@
                 var chips = payload.reactions || [];
                 boxesOf(key).forEach(function (each) {
                     redraw(each, chips);
-                    each.dispatchEvent(new Event('classic-reactions:changed', { bubbles: true }));
                 });
                 if (!picker) {
                     refocus(box, emoji);

@@ -25,12 +25,15 @@ use App\Mcp\Tools\PostTalkMessageTool;
 use App\Mcp\Tools\ReadDiaryImagesTool;
 use App\Mcp\Tools\ReadDiaryTool;
 use App\Mcp\Tools\ReadDirectMessagesTool;
+use App\Mcp\Tools\ReadEventImagesTool;
 use App\Mcp\Tools\ReadEventTool;
 use App\Mcp\Tools\ReadMemberProfileTool;
 use App\Mcp\Tools\ReadPollTool;
 use App\Mcp\Tools\ReadTalkMessageImagesTool;
 use App\Mcp\Tools\ReadTalkMessagesTool;
+use App\Mcp\Tools\ReadTimelinePostImagesTool;
 use App\Mcp\Tools\ReadTimelinePostTool;
+use App\Mcp\Tools\ReadTopicImagesTool;
 use App\Mcp\Tools\ReadTopicTool;
 use App\Mcp\Tools\RemoveTalkReactionTool;
 use App\Mcp\Tools\SendDirectMessageTool;
@@ -209,11 +212,14 @@ class ToolDeclarationTest extends McpTestCase
             PostDiaryCommentTool::class => fn (array $f): array => ['diary_id' => $f['diary']->getKey(), 'body' => 'Comment'],
             ListTimelinePostsTool::class => fn (array $f): array => [],
             ReadTimelinePostTool::class => fn (array $f): array => ['timeline_post_id' => $f['timelinePost']->getKey()],
+            ReadTimelinePostImagesTool::class => fn (array $f): array => ['timeline_post_id' => $f['timelinePost']->getKey()],
             ListTopicsTool::class => fn (array $f): array => [],
             ReadTopicTool::class => fn (array $f): array => ['topic_id' => $f['topic']->getKey()],
+            ReadTopicImagesTool::class => fn (array $f): array => ['topic_id' => $f['topic']->getKey()],
             ListTopicCommentsTool::class => fn (array $f): array => [],
             ListEventsTool::class => fn (array $f): array => [],
             ReadEventTool::class => fn (array $f): array => ['event_id' => $f['event']->getKey()],
+            ReadEventImagesTool::class => fn (array $f): array => ['event_id' => $f['event']->getKey()],
             ReadPollTool::class => fn (array $f): array => ['poll_id' => $f['poll']->getKey()],
             ReadMemberProfileTool::class => fn (array $f): array => [],
         ];

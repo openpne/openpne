@@ -3,6 +3,7 @@
 namespace App\Notifications\Timeline;
 
 use App\Features\Member\MemberDisplayName;
+use App\Features\Timeline\ReplyWindow;
 use App\Features\Timeline\TimelineAccess;
 use App\Features\Timeline\TimelineNotificationEligibility;
 use App\Mail\Template\MailTemplate;
@@ -87,7 +88,7 @@ class TimelineRepliedNotification extends Notification implements CommentNotific
             'member_name' => MemberDisplayName::of($this->replier),
             'author' => MemberDisplayName::of($this->replier),
             'body' => $this->reply->body,
-            'url' => route('timeline.show', ['timelinePost' => $this->threadRootId()]),
+            'url' => ReplyWindow::address($this->reply),
         ]);
     }
 
@@ -101,11 +102,5 @@ class TimelineRepliedNotification extends Notification implements CommentNotific
             // The reply itself, not its thread: the feed resolves the root when it builds the link.
             'post_id' => $this->reply->getKey(),
         ];
-    }
-
-    /** A thread has one address — the top-level post's permalink (see TimelineController::show). */
-    private function threadRootId(): int
-    {
-        return (int) ($this->reply->in_reply_to_id ?? $this->reply->getKey());
     }
 }

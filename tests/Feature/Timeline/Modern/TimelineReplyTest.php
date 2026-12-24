@@ -29,8 +29,8 @@ class TimelineReplyTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('timeline/show')
                 ->where('viewerId', $author->getKey())
-                ->has('replies', 1)
-                ->where('replies.0.body', 'modern reply')
+                ->has('replies.data', 1)
+                ->where('replies.data.0.body', 'modern reply')
             );
     }
 
@@ -40,7 +40,8 @@ class TimelineReplyTest extends TestCase
         $post = TimelinePost::factory()->create(['member_id' => $author->getKey(), 'visibility' => Visibility::Members]);
         $reply = TimelinePost::factory()->replyTo($post)->create(['member_id' => $author->getKey()]);
 
-        $this->actingAs($author)->get("/timeline/{$reply->getKey()}")->assertRedirect("/timeline/{$post->getKey()}");
+        $this->actingAs($author)->get("/timeline/{$reply->getKey()}")
+            ->assertRedirect("/timeline/{$post->getKey()}?reply={$reply->getKey()}#timeline-{$reply->getKey()}");
     }
 
     public function test_modern_reply_can_be_posted(): void

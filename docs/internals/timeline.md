@@ -251,6 +251,38 @@ Two things are the timeline's own:
   still taken after the root, by the insert's foreign key: a member replying to their own root on
   one device while withdrawing on another can lose that reply the same way, which is accepted.
 
+## A window of the replies
+
+A thread grows without limit, so its page never draws all of it.
+[`ReplyWindow`](../../app/Features/Timeline/ReplyWindow.php) is what one answer draws: 40 replies, oldest first, and the
+place of the window before and after it.
+
+| address | what it opens |
+|---|---|
+| `/timeline/{root}` | the newest replies |
+| `/timeline/{root}?reply=ID` | that reply with ten before it; near the end of the thread, the newest window |
+| `/timeline/{root}?replies=before-ID`, `after-ID` | the window beside a place |
+| `/timeline/{reply}` | a redirect to the reply in its thread, `#timeline-ID` included |
+
+Whatever sends a reader to one reply takes the address from `ReplyWindow::address()`. An ID is a place and not a live
+reply, so an address outlives the reply it names. A login on the way keeps the address and drops the fragment; both looks
+then go to the reply by the parameter.
+
+Modern reads on both ways in place (`LoadBothWays`). Classic's links go to the
+window's own page and its script inserts the rows instead. Posting a reply shows the newest window; deleting one takes the
+row off the page.
+
+Back and a reload draw one window again, not all that was read in, and the browser's scroll offset belongs to the longer
+page. So once more has been read in, the address names the reply being read, written after each scroll (`useReadingPlace` on
+Modern), and where it stood in the view is kept beside it: in `sessionStorage` on Modern, in the history entry on Classic.
+It is used once. Back at the top the address loses the reply again. A Classic form that returns to its page (a poll's vote)
+needs that address too.
+
+A notification about a reply is spent by the window that draws the reply, the Classic script's fragment included, and not by
+the thread's page at large: a mention further up would otherwise be marked read unseen.
+
+Measured with 10,000 replies: 0.3 s in the browser and 40 rows, where the whole thread took 9.5 s and 41 MB of HTML.
+
 ## Classic inline replies
 
 A Classic feed row carries the **last ten replies by id** and a box to add one, as OpenPNE 3's
@@ -265,7 +297,7 @@ Three contracts, because they fail differently:
 
 | what | how | why |
 |---|---|---|
-| the whole reply list | `GET timeline.replies`, HTML fragment, `private, no-store` | the rows the page would have drawn, so the script inserts server markup rather than assembling any |
+| the replies before or after a place | `GET timeline.replies?replies=before-ID` or `after-ID`, HTML fragment, `private, no-store`, the windows beside it in `Link: <…>; rel="prev"` and `rel="next"` | the rows the page would have drawn, so the script inserts server markup rather than assembling any |
 | posting a reply | `POST timeline.reply.store`, `wantsJson()` → `201 {html}` | 422 / 419 / 429 then arrive as Laravel's own JSON, and the answer is the row to insert |
 | the next page of rows | `GET timeline.{index,friend,member,tag}.rows?before=`, HTML fragment, `private, no-store`, next page in `Link: <…>; rel="next"`; a `?page=` from the OFFSET days is 400 | the もっと読む button appends what the pager's next page would have drawn; the script follows a `Link` only on its own origin |
 
@@ -286,16 +318,12 @@ a fragment never carries one, and what a fragment inserts announces itself with 
 The layer is an enhancement over markup that already works: every control ships as a real link and
 the form as a real POST, so a browser that never runs
 [`classic-timeline-replies.js`](../../public/js/classic-timeline-replies.js) reaches the thread page
-by ordinary navigation. Three things it deliberately does not do:
+by ordinary navigation. Two things it deliberately does not do:
 
 - **No @mention picker in the row's box** — a plain body input, as OpenPNE 3 had it. The picker is
   on the thread page's form.
-- **Reading a reply inline does not mark its notification read.** The thread page is what spends
-  that row, and it still is.
-- **Load-more replaces the whole list** rather than appending a window of it. OpenPNE 3 asked for
-  "what I have plus twenty"; this asks for all of them, as the thread page already shows all of them.
-  A long thread therefore answers with a long fragment, with no cap — an L3 difference, and the same
-  unbounded response the thread page has always served.
+- **A row's last ten replies do not mark their notifications read.** They come with a feed nobody opened
+  for them; the thread page spends those, and so does asking for the earlier ones.
 
 ## The friend feed
 

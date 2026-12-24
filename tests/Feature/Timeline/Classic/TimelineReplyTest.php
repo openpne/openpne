@@ -138,7 +138,7 @@ class TimelineReplyTest extends TestCase
         $post = TimelinePost::factory()->create(['member_id' => $author->getKey(), 'visibility' => Visibility::Members]);
         TimelinePost::factory()->replyTo($post)->create(['member_id' => $author->getKey(), 'body' => 'The earlier one']);
 
-        $response = $this->actingAs($author)->get(route('timeline.replies', $post))->assertOk();
+        $response = $this->actingAs($author)->get(route('timeline.replies', ['timelinePost' => $post, 'replies' => 'after-0']))->assertOk();
 
         $response->assertHeader('Cache-Control', 'no-store, private'); // Symfony normalizes the order
         // The script refuses anything that is not this: a session that expired answers with a page.
@@ -150,6 +150,14 @@ class TimelineReplyTest extends TestCase
         $response->assertDontSee('<script', false);
         $response->assertDontSee('data-timeline-lightbox', false); // the page's own dialog; a row's delete dialog travels with the row
         $response->assertDontSee('timeline-post-comment-form', false);
+    }
+
+    public function test_the_replies_fragment_is_a_window_only(): void
+    {
+        // The script of an older page asked for the whole list here; refused, its control is the link to the thread.
+        $post = TimelinePost::factory()->create();
+
+        $this->actingAs($post->member)->get(route('timeline.replies', $post))->assertNotFound();
     }
 
     public function test_a_json_delete_answers_ok_and_uncached(): void
@@ -173,9 +181,9 @@ class TimelineReplyTest extends TestCase
         [$author, $stranger] = Member::factory()->count(2)->create()->all();
         $post = TimelinePost::factory()->private()->create(['member_id' => $author->getKey()]);
 
-        $this->get(route('timeline.replies', $post))->assertRedirect('/login');
-        $this->actingAs($stranger)->get(route('timeline.replies', $post))->assertNotFound();
-        $this->actingAs($author)->get(route('timeline.replies', $post))->assertOk();
+        $this->get(route('timeline.replies', ['timelinePost' => $post, 'replies' => 'after-0']))->assertRedirect('/login');
+        $this->actingAs($stranger)->get(route('timeline.replies', ['timelinePost' => $post, 'replies' => 'after-0']))->assertNotFound();
+        $this->actingAs($author)->get(route('timeline.replies', ['timelinePost' => $post, 'replies' => 'after-0']))->assertOk();
     }
 
     public function test_the_replies_fragment_answers_for_a_root_only(): void
@@ -185,18 +193,19 @@ class TimelineReplyTest extends TestCase
         $post = TimelinePost::factory()->create(['member_id' => $author->getKey(), 'visibility' => Visibility::Members]);
         $reply = TimelinePost::factory()->replyTo($post)->create(['member_id' => $author->getKey()]);
 
-        $this->actingAs($author)->get(route('timeline.replies', $reply))->assertNotFound();
-        $this->actingAs($author)->get('/timeline/'.($post->getKey() + 1000).'/replies')->assertNotFound();
+        $this->actingAs($author)->get(route('timeline.replies', ['timelinePost' => $reply, 'replies' => 'after-0']))->assertNotFound();
+        $this->actingAs($author)->get('/timeline/'.($post->getKey() + 1000).'/replies?replies=after-0')->assertNotFound();
     }
 
     public function test_reply_permalink_re_centers_to_the_thread_root(): void
     {
-        // OpenPNE 3 opens the thread at the top-level post; a reply's permalink redirects there.
+        // OpenPNE 3 opens the thread at the top-level post; a reply's permalink redirects there, to the reply.
         $author = Member::factory()->create();
         $post = TimelinePost::factory()->create(['member_id' => $author->getKey(), 'visibility' => Visibility::Members]);
         $reply = TimelinePost::factory()->replyTo($post)->create(['member_id' => $author->getKey()]);
 
-        $this->actingAs($author)->get("/timeline/{$reply->getKey()}")->assertRedirect("/timeline/{$post->getKey()}");
+        $this->actingAs($author)->get("/timeline/{$reply->getKey()}")
+            ->assertRedirect("/timeline/{$post->getKey()}?reply={$reply->getKey()}#timeline-{$reply->getKey()}");
     }
 
     public function test_author_deletes_their_reply_and_returns_to_the_thread(): void

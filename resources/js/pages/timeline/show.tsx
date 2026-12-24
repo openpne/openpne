@@ -4,7 +4,7 @@ import { YoutubeVideos } from '@/components/youtube-videos';
 import { PollField } from '@/components/polls/poll-field';
 import { Polls } from '@/components/polls/poll';
 import { Head, useForm, usePage } from '@inertiajs/react';
-import { useId, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
@@ -20,6 +20,7 @@ import { useRowActionsHint } from '@/lib/use-row-actions-hint';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
+import { LoadBothWays } from '@/components/load-older';
 import { List, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import { focusAfterSend } from '@/lib/keep-focus';
@@ -34,13 +35,17 @@ import { timelineReactionEndpoints } from './reactions';
 import { TimelineReplyRow } from './reply-row';
 import type { TimelinePostEntry } from './types';
 import { useEditTimelinePost } from './use-edit-post';
+import { useReadingPlace } from './use-reading-place';
 import type { ReactionOption } from '@/lib/reactions/types';
 import { PostHere, postComment } from '@/lib/polls/post-here';
 import type { PollDraft } from '@/lib/polls/types';
 
 interface ShowProps extends PageProps {
     post: TimelinePostEntry;
-    replies: TimelinePostEntry[];
+    /** Oldest first: a window of the thread, which grows both ways. */
+    replies: { data: TimelinePostEntry[] };
+    /** The reply the address asked for, which may be gone. */
+    landedOn: number | null;
     viewerId: number;
     canPost: boolean;
     reactionVocabulary: ReactionOption[];
@@ -48,9 +53,30 @@ interface ShowProps extends PageProps {
     renderGeneration: string;
 }
 
+const HIGHLIGHT_MS = 2_000;
+
+/** The value for as long as a reader needs to find the row it names, once. */
+function useBriefly(id: number | null): number | null {
+    const [shown, setShown] = useState(id);
+    useEffect(() => {
+        const timer = setTimeout(() => setShown(null), HIGHLIGHT_MS);
+
+        return () => clearTimeout(timer);
+    }, []);
+
+    return shown;
+}
+
 export default function TimelineShow() {
     const t = useT();
-    const { post, replies, viewerId, canPost, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
+    const { post, replies: thread, landedOn, viewerId, canPost, reactionVocabulary, renderGeneration } = usePage<ShowProps>().props;
+    const { scrollProps } = usePage();
+    const replies = thread.data;
+    const rows = useRef<HTMLUListElement>(null);
+    const landedRow = useBriefly(landedOn);
+    useReadingPlace(rows, post.id, replies, landedOn, renderGeneration);
+    // A window whose replies are all gone still has a way on.
+    const drawsReplies = replies.length > 0 || Boolean(scrollProps?.replies?.previousPage) || Boolean(scrollProps?.replies?.nextPage);
     const remove = useDeleteTimelinePost(viewerId);
     const { edit, dialog: editDialog } = useEditTimelinePost();
     const sheet = useRowSheet();
@@ -71,6 +97,8 @@ export default function TimelineShow() {
         // See timeline/new.tsx: the draft is UTF-16 offsets, the request is code-point ranges.
         form.transform((data) => ({ ...data, mentions: toPayload(data.mentions, data.body) }));
         form.post(`/timeline/${post.id}/reply`, {
+            // The address may name the reply that was being read; it is the same page, and no step for Back.
+            replace: true,
             onSuccess: () => {
                 form.reset('body', 'mentions', 'poll');
                 focusAfterSend(document.getElementById('reply_body'));
@@ -96,15 +124,23 @@ export default function TimelineShow() {
                 <DetailReactionChips reactions={rootReactions} />
             </Panel>
 
-            {replies.length > 0 && (
+            {drawsReplies && (
                 <>
                 <FirstUseHint visible={hint.visible && reactionVocabulary.length > 0} onDismiss={hint.dismiss} />
                 <Panel flush>
-                    <List>
+                    <LoadBothWays
+                        data="replies"
+                        generation={renderGeneration}
+                        items={rows}
+                        earlier={{ label: t('Load earlier replies'), end: t('No earlier replies.') }}
+                        later={{ label: t('Load later replies'), end: t('No later replies.') }}
+                    >
+                    <List ref={rows}>
                         {replies.map((reply) => (
                             <TimelineReplyRow
                                 key={reply.id}
                                 reply={reply}
+                                highlighted={reply.id === landedRow}
                                 onEdit={() => edit(reply)}
                                 onDelete={() => void remove(reply, null, 'reply')}
                                 reactions={rowReactions(reply.id, reply.reactions, reactionVocabulary, rowsReactions)}
@@ -115,6 +151,7 @@ export default function TimelineShow() {
                             />
                         ))}
                     </List>
+                    </LoadBothWays>
                 </Panel>
                 </>
             )}

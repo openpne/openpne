@@ -135,8 +135,6 @@ test('a box a fragment swapped in while its item was busy stays busy, and the an
     const fresh = box.cloneNode(true);
     fresh.removeAttribute('data-reactions-pending');
     box.after(fresh);
-    const changed = [];
-    fresh.addEventListener('classic-reactions:changed', () => changed.push(true));
 
     press(fresh.querySelector('.reactionChip'));
     await settle();
@@ -146,7 +144,6 @@ test('a box a fragment swapped in while its item was busy stays busy, and the an
     await settle();
     await settle();
     assert.equal(fresh.querySelector('.reactionCount').textContent, '2');
-    assert.equal(changed.length, 1);
     fresh.remove();
 });
 

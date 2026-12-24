@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Features\AdminOperations\AdminOperationType;
+use App\Features\Auth\Events\MemberRegistered;
 use App\Features\Auth\RegistrationTokenSource;
 use App\Features\Member\Actions\ConfirmEmailChange;
 use App\Models\AdminRoleInvite;
@@ -12,7 +14,10 @@ use App\Support\SnsSettingKey;
 use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\TestCase;
 
@@ -76,6 +81,34 @@ class AdministratorInviteRegistrationTest extends TestCase
         $this->assertDatabaseCount('registration_tokens', 0);
         $context = $this->assertOneSecurityEvent('admin.granted');
         $this->assertSame([(string) $member->id, 'cli', 'invite'], [$context['member_id'], $context['actor'], $context['via']]);
+    }
+
+    public function test_the_grant_is_recorded_although_announcing_the_registration_fails(): void
+    {
+        $this->mode('invite');
+        $this->invite();
+        $raw = $this->link(RegistrationTokenSource::AdminRoleInvite);
+        Event::listen(MemberRegistered::class, fn () => throw new RuntimeException('the queue is down'));
+
+        $this->post("/register/{$raw}", $this->form())->assertInternalServerError();
+
+        $member = $this->registered();
+        $this->assertTrue($member->isAdministrator());
+        $this->assertSame((string) $member->id, $this->assertOneSecurityEvent('admin.granted')['member_id']);
+        $this->assertDatabaseHas('admin_operations', ['operation' => AdminOperationType::AdministratorGranted->value, 'member_id' => $member->id]);
+    }
+
+    public function test_the_operation_history_holds_the_grant_although_the_security_log_cannot_be_written(): void
+    {
+        $this->mode('invite');
+        $this->invite();
+        $raw = $this->link(RegistrationTokenSource::AdminRoleInvite);
+        config(['logging.channels.security' => ['driver' => 'single', 'path' => '/dev/null/security.log']]);
+        Log::forgetChannel('security');
+
+        $this->post("/register/{$raw}", $this->form());
+
+        $this->assertDatabaseHas('admin_operations', ['operation' => AdminOperationType::AdministratorGranted->value, 'member_id' => $this->registered()->id]);
     }
 
     public function test_registering_through_the_invite_drops_the_url_asked_for_before(): void

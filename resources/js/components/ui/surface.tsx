@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Card, type CardVariant } from '@/components/card';
 import { Heading } from '@/components/ui/heading';
 import { cn } from '@/lib/utils';
@@ -46,8 +46,8 @@ export function Panel({ title, right, children, className, bodyClassName, flush,
     );
 }
 
-export function List({ children, className }: { children: ReactNode; className?: string }) {
-    return <ul className={cn('divide-y divide-border', className)}>{children}</ul>;
+export function List({ children, className, ref }: { children: ReactNode; className?: string; ref?: Ref<HTMLUListElement> }) {
+    return <ul ref={ref} className={cn('divide-y divide-border', className)}>{children}</ul>;
 }
 
 /**

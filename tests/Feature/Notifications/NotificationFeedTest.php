@@ -283,7 +283,7 @@ class NotificationFeedTest extends TestCase
             ->assertRedirect(route('notifications.index'));
     }
 
-    public function test_open_redirects_a_mention_to_the_thread_root(): void
+    public function test_open_redirects_a_mention_to_the_reply_in_its_thread(): void
     {
         [$viewer, $author] = Member::factory()->count(2)->create()->all();
         $root = TimelinePost::factory()->create(['member_id' => $author->getKey()]);
@@ -291,7 +291,7 @@ class NotificationFeedTest extends TestCase
         $row = $this->seedRow($viewer, 'timeline_mentioned', ['author_id' => $author->getKey(), 'post_id' => $reply->getKey()]);
 
         $this->actingAs($viewer)->post("/notifications/{$row->getKey()}/open")
-            ->assertRedirect('/timeline/'.$root->getKey());
+            ->assertRedirect('/timeline/'.$root->getKey().'?reply='.$reply->getKey().'#timeline-'.$reply->getKey());
     }
 
     public function test_open_redirects_a_new_post_row_to_the_post(): void
@@ -304,7 +304,7 @@ class NotificationFeedTest extends TestCase
             ->assertRedirect('/timeline/'.$post->getKey());
     }
 
-    public function test_open_redirects_a_reply_row_to_the_thread_root(): void
+    public function test_open_redirects_a_reply_row_to_the_reply_in_its_thread(): void
     {
         [$viewer, $replier] = Member::factory()->count(2)->create()->all();
         $root = TimelinePost::factory()->create(['member_id' => $viewer->getKey()]);
@@ -314,7 +314,7 @@ class NotificationFeedTest extends TestCase
         ]);
 
         $this->actingAs($viewer)->post("/notifications/{$row->getKey()}/open")
-            ->assertRedirect('/timeline/'.$root->getKey());
+            ->assertRedirect('/timeline/'.$root->getKey().'?reply='.$reply->getKey().'#timeline-'.$reply->getKey());
     }
 
     public function test_a_reply_row_hydrates_the_replier_as_its_actor(): void

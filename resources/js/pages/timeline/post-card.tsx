@@ -2,12 +2,15 @@ import { AiChip } from '@/components/ai-chip';
 import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { Polls } from '@/components/polls/poll';
-import { Link, router } from '@inertiajs/react';
+import { Link, progress, router } from '@inertiajs/react';
 import { MessageCircle, Pencil, Trash2 } from 'lucide-react';
 import { useRef } from 'react';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { Avatar } from '@/components/avatar';
+import { pageLanded } from '@/lib/page-landing';
+import { xsrfHeader } from '@/lib/csrf';
+import { withoutReply } from './edited-post';
 import { useConfirm } from '@/components/confirm-dialog';
 import { CountBadge } from '@/components/entry-row';
 import { Timestamp } from '@/components/timestamp';
@@ -32,6 +35,32 @@ interface TimelinePostCardProps {
     onOpenActions?: (row: HTMLElement) => void;
 }
 
+/**
+ * Takes a reply off the page it is on, which may hold more of the thread than the server would draw again.
+ * False when the server did not take it, and the ordinary visit then says why.
+ */
+async function deletedInPlace(id: number, status: string): Promise<boolean> {
+    progress.start();
+    progress.reveal(true);
+    const response = await fetch(`/timeline/delete/${id}`, { method: 'POST', headers: { ...xsrfHeader(), Accept: 'application/json' }, credentials: 'same-origin' }).catch(() => null);
+    progress.finish();
+    if (response === null || !response.ok) {
+        return false;
+    }
+    const row = document.getElementById(`timeline-${id}`);
+    const beside = (row?.nextElementSibling ?? row?.previousElementSibling)?.id;
+    await pageLanded();
+    router.replace({
+        preserveScroll: true,
+        preserveState: true,
+        props: (props) => ({ ...withoutReply(props, id), flash: { status, error: null } }),
+        // The row took the focus with it.
+        onFinish: () => beside && document.getElementById(beside)?.focus({ preventScroll: true }),
+    });
+
+    return true;
+}
+
 /** One question and one route for a post or a reply, whether asked from the row's bar, the page's sheet or the header's menu. */
 export function useDeleteTimelinePost(viewerId: number) {
     const t = useT();
@@ -46,7 +75,10 @@ export function useDeleteTimelinePost(viewerId: number) {
             opener,
         });
         if (confirmed) {
-            router.post(`/timeline/delete/${post.id}`, {}, { preserveScroll: kind === 'reply' });
+            if (kind === 'reply' && (await deletedInPlace(post.id, t('Reply deleted.')))) {
+                return;
+            }
+            router.post(`/timeline/delete/${post.id}`);
         }
     };
 }

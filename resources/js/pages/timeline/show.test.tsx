@@ -1,6 +1,7 @@
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { ConfirmDialogHost } from '@/components/confirm-dialog';
 import TimelineShow from './show';
 import type { TimelinePostEntry } from './types';
 import { fakeT } from '@/lib/test-i18n';
@@ -19,6 +20,13 @@ vi.mock('@inertiajs/react', () => ({
         </a>
     ),
     Head: () => null,
+    InfiniteScroll: ({ children }: { children: ReactNode }) => (
+        <>
+            {children}
+            <span>later rows</span>
+        </>
+    ),
+    progress: { start: () => {}, reveal: () => {}, finish: () => {} },
     router: { visit: () => {}, post: () => {}, on: () => () => {}, replace: inertia.replace },
     useForm: () => ({
         data: { body: '', mentions: [], poll: null },
@@ -54,7 +62,7 @@ const post: TimelinePostEntry = {
 };
 
 function renderShow(canPost: boolean, over: Record<string, unknown> = {}) {
-    inertia.page = { component: 'timeline/show', url: '/timeline/7', props: { enabledFeatures: { polls: true }, post, replies: [], viewerId: 1, canPost, reactionVocabulary: offering('\u{1F44D}'), renderGeneration: 'g1', ...over } };
+    inertia.page = { component: 'timeline/show', url: '/timeline/7', props: { enabledFeatures: { polls: true }, post, replies: { data: [] }, landedOn: null, viewerId: 1, canPost, reactionVocabulary: offering('\u{1F44D}'), renderGeneration: 'g1', ...over } };
 
     return renderWithProviders(<TimelineShow />);
 }
@@ -91,7 +99,7 @@ test('a fresh render of the same thread shows the rows it was rendered with, not
 
 test('with reactions switched off the hint is not drawn, as most rows then have nothing under the pointer', () => {
     const reply = { ...post, id: 8 };
-    renderShow(true, { replies: [reply], rowActionsHint: 'shown', reactionVocabulary: [] });
+    renderShow(true, { replies: { data: [reply] }, rowActionsHint: 'shown', reactionVocabulary: [] });
 
     expect(screen.queryByText('Hover to react and more.')).toBeNull();
 });
@@ -100,7 +108,7 @@ test('a reaction on the post itself is not the hint followed; one on a reply is'
     const fetch = vi.fn(() => new Promise<Response>(() => {}));
     vi.stubGlobal('fetch', fetch);
     const reply = { ...post, id: 8, reactions: [{ emoji: '\u{1F44D}', count: 1, mine: false }] };
-    renderShow(true, { replies: [reply], rowActionsHint: 'shown', post: { ...post, reactions: [{ emoji: '\u{1F44D}', count: 2, mine: false }] } });
+    renderShow(true, { replies: { data: [reply] }, rowActionsHint: 'shown', post: { ...post, reactions: [{ emoji: '\u{1F44D}', count: 2, mine: false }] } });
     expect(screen.getByText('Hover to react and more.')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: '\u{1F44D} 2' }));
@@ -130,7 +138,7 @@ test('an edited reply changes where it stands and keeps its chips', async () => 
     const answered = { ...reply, body: 'hello', editedAt: '2026-09-05T13:00:00+09:00', reactions: [] };
     const fetch = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ post: answered }) } as Response));
     vi.stubGlobal('fetch', fetch);
-    renderShow(true, { replies: [reply] });
+    renderShow(true, { replies: { data: [reply] } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.change(screen.getByLabelText('Body'), { target: { value: 'hello' } });
@@ -139,5 +147,44 @@ test('an edited reply changes where it stands and keeps its chips', async () => 
     expect(fetch).toHaveBeenCalledWith('/timeline/update/8', expect.objectContaining({ body: JSON.stringify({ body: 'hello', mentions: [] }) }));
     expect(screen.queryByRole('dialog')).toBeNull();
     const change = inertia.replace.mock.calls[0]?.[0] as { props: (props: Record<string, unknown>) => Record<string, unknown> };
-    expect(change.props({ post, replies: [reply], canPost: true })).toEqual({ post, replies: [{ ...answered, reactions: chips }], canPost: true });
+    expect(change.props({ post, replies: { data: [reply] }, canPost: true })).toEqual({ post, replies: { data: [{ ...answered, reactions: chips }] }, canPost: true });
+});
+
+test('the reply the address asked for is picked out, for a moment', () => {
+    vi.useFakeTimers();
+    renderShow(true, { replies: { data: [{ ...post, id: 8, body: 'before it' }, { ...post, id: 9, body: 'the one' }] }, landedOn: 9 });
+    const lit = () => [...document.querySelectorAll('li[id^="timeline-"]')].filter((row) => row.classList.contains('bg-selected/8')).map((row) => row.id);
+
+    expect(lit()).toEqual(['timeline-9']);
+    act(() => {
+        vi.advanceTimersByTime(2_000);
+    });
+    expect(lit()).toEqual([]);
+    vi.useRealTimers();
+});
+
+test('a deleted reply leaves the page it is on, and the rest that was read in stays', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true }) } as Response)));
+    const replies = { data: [{ ...post, id: 8, canDelete: true }, { ...post, id: 9 }] };
+    renderShow(true, { replies });
+    renderWithProviders(<ConfirmDialogHost />);
+    inertia.replace.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' })));
+
+    expect(fetch).toHaveBeenCalledWith('/timeline/delete/8', expect.objectContaining({ method: 'POST' }));
+    const change = inertia.replace.mock.calls[0]?.[0] as { props: (props: Record<string, unknown>) => Record<string, unknown> };
+    expect(change.props({ post, replies })).toEqual({ post, replies: { data: [replies.data[1]] }, flash: { status: 'Reply deleted.', error: null } });
+});
+
+test('a window whose replies are gone keeps its way on', () => {
+    renderShow(true);
+    expect(screen.queryByText('later rows')).toBeNull();
+    cleanup();
+
+    inertia.page = { ...inertia.page, scrollProps: { replies: { previousPage: null, nextPage: 'after-3' } } } as typeof inertia.page;
+    renderWithProviders(<TimelineShow />);
+    expect(screen.getByText('later rows')).toBeTruthy();
 });
