@@ -67,7 +67,7 @@ jobs:
       ref: ${{ needs.validate.outputs.sha }}
 
   # ci.yml's mysql shards again on the servers CI does not run: the oldest docs/installing.md supports,
-  # patch included, and the newest MariaDB, whose defaults differ from 10.11's.
+  # patch included, and MariaDB 11.8, whose defaults differ from 10.11's.
   other-databases:
     name: ${{ matrix.server.name }} shard ${{ matrix.shard }}
     needs: validate
@@ -168,9 +168,10 @@ jobs:
           $version = $pdo->query('SELECT VERSION()')->fetchColumn();
           $server = DatabaseServer::fromVersion($version);
           echo 'PHP ', PHP_VERSION, ", {$server->name()} ({$version})\n";
-          $minimum = $server->mariaDb ? DatabaseServer::MARIADB_MINIMUM : DatabaseServer::MYSQL_MINIMUM;
-          if ($server->driver() !== getenv('DB_CONNECTION') || (getenv('OLDEST') === 'true' && ! str_starts_with($server->version.'.', $minimum.'.'))) {
-              echo "::error::this job is meant to run on {$server->minimum()}\n";
+          $mariaDb = getenv('DB_CONNECTION') === 'mariadb';
+          $minimum = $mariaDb ? DatabaseServer::MARIADB_MINIMUM : DatabaseServer::MYSQL_MINIMUM;
+          if ($server->mariaDb !== $mariaDb || (getenv('OLDEST') === 'true' && ! str_starts_with($server->version.'.', $minimum.'.'))) {
+              echo '::error::this job is meant to run on ', $mariaDb ? 'MariaDB' : 'MySQL', getenv('OLDEST') === 'true' ? " {$minimum}" : '', "\n";
               exit(1);
           }
           PHP
