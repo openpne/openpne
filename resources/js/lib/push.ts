@@ -1,6 +1,7 @@
 // Sibling import (not the `@/` alias) so `push.test.ts` resolves it under `node --test`.
 import { xsrfHeader } from './csrf.ts';
 import { isIos } from './ios.ts';
+import { isStandalone } from './standalone.ts';
 
 export function pushSupported(): boolean {
     return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -8,16 +9,10 @@ export function pushSupported(): boolean {
 
 /**
  * iOS/iPadOS delivers web push only to a site added to the Home Screen, so an ordinary Safari tab can
- * never subscribe. Detected as the iOS UA not running standalone, which iOS reports through both the
- * display-mode query and the legacy `navigator.standalone`.
+ * never subscribe.
  */
 export function isIosNotInstalled(): boolean {
-    if (!isIos()) {
-        return false;
-    }
-    const nav = navigator as Navigator & { standalone?: boolean };
-    const standalone = window.matchMedia('(display-mode: standalone)').matches || nav.standalone === true;
-    return !standalone;
+    return isIos() && !isStandalone();
 }
 
 export function permissionState(): 'unsupported' | 'default' | 'granted' | 'denied' {

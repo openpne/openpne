@@ -105,7 +105,7 @@ export default function DiaryShow() {
 
             <Panel bodyClassName="space-y-4">
                 {/* A guest's way to the author is the author's entries, open to them whenever this one is (docs/internals/modern-frame.md, "Signed-out visitors"). */}
-                <PostByline author={diary.author} href={auth.user ? undefined : `/diary/listMember/${diary.author.id}`} at={diary.createdAt} menu={<RowMenu items={isOwner ? [{ label: t('Edit'), icon: Pencil, href: `/diary/edit/${diary.id}` }, { label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deleteDiary() }] : []} />} />
+                <PostByline author={diary.author} href={auth.user ? undefined : `/diary/listMember/${diary.author.id}`} at={diary.createdAt} menu={<RowMenu link={`/diary/${diary.id}`} items={isOwner ? [{ label: t('Edit'), icon: Pencil, href: `/diary/edit/${diary.id}` }, { label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deleteDiary() }] : []} />} />
 
                 <RichBody body={diary.body} bodyHtml={diary.bodyHtml} />
 

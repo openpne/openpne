@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { Check, Link as LinkIcon, Pencil, Reply, Trash2, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { Avatar } from '@/components/avatar';
 import { Timestamp } from '@/components/timestamp';
@@ -17,6 +17,7 @@ import { Tip } from '@/components/ui/tooltip';
 import type { ChatReactionChip } from '@/lib/chat/types';
 import { useT } from '@/lib/i18n';
 import { markedName } from '@/lib/identity-mark';
+import { useCopyLink } from '@/lib/use-copy-link';
 import { useLongPress } from '@/lib/use-long-press';
 import { cn } from '@/lib/utils';
 import { messageLink } from './message-sheet';
@@ -91,45 +92,13 @@ export interface TalkRowReactions {
     reactorsUrl: string;
 }
 
-const COPIED_MS = 1500;
-
 /**
- * A refusal is answered as well as a success: silence would leave the clipboard's previous contents
- * to read as a copy that worked. `data-ack` also holds the bar out while an answer is showing
- * ({@see RevealBar}), so a click that leaves the row does not fade the check it earned.
+ * `data-ack` also holds the bar out while an answer is showing ({@see RevealBar}), so a click that
+ * leaves the row does not fade the check it earned.
  */
 function CopyLinkButton({ messageId }: { messageId: number }) {
     const t = useT();
-    const [ack, setAck] = useState<'copied' | 'failed' | null>(null);
-    const timer = useRef<number | null>(null);
-    const mounted = useRef(true);
-
-    // An acknowledgement still pending when the row leaves must not set state on an unmounted
-    // control — the write itself can outlive the row, so the flag covers the settle as well as the
-    // timeout it would have scheduled.
-    useEffect(
-        () => () => {
-            mounted.current = false;
-            if (timer.current !== null) {
-                window.clearTimeout(timer.current);
-            }
-        },
-        [],
-    );
-
-    const answer = (outcome: 'copied' | 'failed') => {
-        if (!mounted.current) {
-            return;
-        }
-        setAck(outcome);
-        if (timer.current !== null) {
-            window.clearTimeout(timer.current);
-        }
-        timer.current = window.setTimeout(() => {
-            setAck(null);
-            timer.current = null;
-        }, COPIED_MS);
-    };
+    const { ack, copy } = useCopyLink();
 
     return (
         <>
@@ -137,12 +106,7 @@ function CopyLinkButton({ messageId }: { messageId: number }) {
                 <button
                     type="button"
                     data-ack={ack ?? undefined}
-                    onClick={() =>
-                        void navigator.clipboard.writeText(messageLink(messageId)).then(
-                            () => answer('copied'),
-                            () => answer('failed'),
-                        )
-                    }
+                    onClick={() => copy(messageLink(messageId))}
                     className={ICON_BUTTON}
                 >
                     {ack === 'copied' ? (

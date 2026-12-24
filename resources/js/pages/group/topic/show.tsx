@@ -87,7 +87,7 @@ export default function GroupTopicShow() {
             <Heading variant="page">{topic.name}</Heading>
 
             <Panel bodyClassName="space-y-3">
-                <PostByline author={topic.author} at={topic.createdAt} edited={Boolean(topic.editedAt)} menu={<RowMenu items={[...(canEdit ? [{ label: t('Edit'), icon: Pencil, href: `/topics/${topic.id}/edit` }] : []), ...(canDelete ? [{ label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deleteTopic() }] : [])]} />} />
+                <PostByline author={topic.author} at={topic.createdAt} edited={Boolean(topic.editedAt)} menu={<RowMenu link={`/topics/${topic.id}`} items={[...(canEdit ? [{ label: t('Edit'), icon: Pencil, href: `/topics/${topic.id}/edit` }] : []), ...(canDelete ? [{ label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deleteTopic() }] : [])]} />} />
 
                 <RichBody body={topic.body} bodyHtml={topic.bodyHtml} />
                 <LinkCard card={topic.linkCard} control={topic.linkCardControl} />

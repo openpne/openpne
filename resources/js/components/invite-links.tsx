@@ -1,6 +1,6 @@
 import { router, useForm } from '@inertiajs/react';
 import { Check, Copy, X } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { dangerActionClass } from '@/components/ui/danger-link';
@@ -8,6 +8,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useT } from '@/lib/i18n';
+import { useCopyLink } from '@/lib/use-copy-link';
 import { useDateFormat } from '@/lib/use-date-format';
 import { cn } from '@/lib/utils';
 
@@ -61,33 +62,13 @@ export function InviteLinkForm({ dayOptions, maxUsesOptions }: { dayOptions: num
     );
 }
 
-const ACK_MS = 1500;
-
 export function InviteLinkItem({ link }: { link: InviteLink }) {
     const t = useT();
     const confirm = useConfirm();
     const { absolute } = useDateFormat();
-    const [ack, setAck] = useState<'copied' | 'failed' | null>(null);
+    const { ack, copy } = useCopyLink();
     const [stopping, setStopping] = useState(false);
-    const timer = useRef<number | null>(null);
     const canCopy = typeof navigator !== 'undefined' && typeof navigator.clipboard?.writeText === 'function';
-
-    useEffect(
-        () => () => {
-            if (timer.current !== null) {
-                window.clearTimeout(timer.current);
-            }
-        },
-        [],
-    );
-
-    const answer = (outcome: 'copied' | 'failed') => {
-        setAck(outcome);
-        if (timer.current !== null) {
-            window.clearTimeout(timer.current);
-        }
-        timer.current = window.setTimeout(() => setAck(null), ACK_MS);
-    };
 
     async function stop() {
         const ok = await confirm({
@@ -115,7 +96,7 @@ export function InviteLinkItem({ link }: { link: InviteLink }) {
                         type="button"
                         variant="outline"
                         className="shrink-0"
-                        onClick={() => void navigator.clipboard.writeText(link.url).then(() => answer('copied'), () => answer('failed'))}
+                        onClick={() => copy(link.url)}
                     >
                         {ack === 'copied' ? <Check className="size-4 text-success" aria-hidden /> : ack === 'failed' ? <X className="size-4 text-destructive" aria-hidden /> : <Copy className="size-4" aria-hidden />}
                         {t('Copy link')}

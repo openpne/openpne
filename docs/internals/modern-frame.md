@@ -72,7 +72,10 @@ that keyboard, so a change there is checked on a real iPhone, in the app added t
 ## The menu drawer
 
 [`NavDrawer`](../../resources/js/components/nav-drawer.tsx) is the header's mirror, and its foot
-carries the profile and sign-out rows, since the phone bars carry no account menu.
+carries the profile and sign-out rows, since the phone bars carry no account menu. In an installed app
+([`standalone.ts`](../../resources/js/lib/standalone.ts)), which has no address bar, a row above them copies
+the page's link; at desk width the account menu does. The menu of a diary, a topic, an event or a timeline
+post offers its own link everywhere.
 
 ## Unsaved writing
 

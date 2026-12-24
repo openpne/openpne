@@ -150,14 +150,14 @@ test('a member who may not react here is told nothing, however many comments the
     expect(screen.queryByText('Hover to react and more.')).toBeNull();
 });
 
-test('a sub-admin, who may delete the topic but not edit it, gets Delete alone in the kebab', () => {
+test('a sub-admin, who may delete the topic but not edit it, gets Delete and no Edit in the kebab', () => {
     renderShow(true, topic.reactions, [], 'dismissed', false, true);
     fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
     expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull();
 });
 
-test('an editor edits and deletes the topic from the kebab in its header; a member who may not has no kebab', () => {
+test('an editor edits and deletes the topic from the kebab in its header; a member who may not can copy its link', () => {
     renderShow(true, topic.reactions, [], 'dismissed', true);
     expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
     fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
@@ -166,7 +166,8 @@ test('an editor edits and deletes the topic from the kebab in its header; a memb
 
     cleanup();
     renderShow(true);
-    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Copy link']);
 });
 
 test('a reader outside the group is led to its page where the comment form would be', () => {
