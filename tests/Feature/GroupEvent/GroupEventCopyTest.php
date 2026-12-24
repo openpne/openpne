@@ -173,13 +173,29 @@ class GroupEventCopyTest extends TestCase
         $this->assertCount(0, $this->newest()->images);
     }
 
-    public function test_an_op3_body_stays_op3(): void
+    public function test_an_op3_body_stays_op3_even_when_its_event_is_gone(): void
     {
         $event = GroupEvent::factory()->create(['group_id' => $this->group->getKey(), 'member_id' => $this->author->getKey(), 'format' => BodyFormat::Op3]);
+        app(DeleteEvent::class)($this->author, $event);
 
-        $this->submit($this->author, ['copy_of' => $event->getKey()])->assertSessionHasNoErrors();
-
+        $this->submit($this->author, ['copy_of' => $event->getKey(), 'format' => 'op3'])->assertSessionHasNoErrors();
         $this->assertSame(BodyFormat::Op3, $this->newest()->format);
+
+        $this->submit($this->author, ['format' => 'op3'])->assertSessionHasErrors('format');
+    }
+
+    public function test_a_copied_attachment_meets_the_checks_of_an_upload(): void
+    {
+        $event = $this->earlier([UploadedFile::fake()->image('photo.png', 20, 20)]);
+        $file = $event->images[0]->file;
+        $heic = fopen(base_path('tests/Fixtures/images/heic-gps-orientation.heic'), 'rb');
+        app(FileStorage::class)->writeStream($file, $heic);
+        $before = GroupEvent::count();
+
+        // GD reads no HEIC, which would turn the photo into a download.
+        $this->submit($this->author, ['copy_of' => $event->getKey(), 'copy_images' => $event->images->modelKeys()])->assertSessionHasErrors('images');
+
+        $this->assertSame($before, GroupEvent::count());
     }
 
     public function test_the_event_page_offers_it_to_whoever_may_post_there(): void

@@ -14,6 +14,7 @@ use App\Models\GroupEvent;
 use App\Models\GroupEventImage;
 use App\Models\Member;
 use App\Rules\MaxBytes;
+use App\Rules\PostUpload;
 use App\Support\BodyFormat;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Database\Eloquent\Collection;
@@ -33,6 +34,9 @@ class StoreEventRequest extends FormRequest
     private const BODY_MAX_BYTES = 65535;
 
     private ?GroupEvent $copySource = null;
+
+    /** @var list<CopiedUpload>|null */
+    private ?array $copies = null;
 
     public function authorize(): bool
     {
@@ -82,8 +86,13 @@ class StoreEventRequest extends FormRequest
             // whole day, so a time component would shift the join window.
             'application_deadline' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
             'capacity' => ['nullable', 'integer', 'min:0'],
-            // op3 is never author-able: it exists only on bodies migrated from OpenPNE 3.
-            'format' => ['sometimes', Rule::in([BodyFormat::Plain->value, BodyFormat::Markdown->value])],
+            // op3 is never author-able: it exists only on bodies migrated from OpenPNE 3, and on what is
+            // made from one. The form names it, so the body keeps it when that event has gone since.
+            'format' => ['sometimes', Rule::in([
+                BodyFormat::Plain->value,
+                BodyFormat::Markdown->value,
+                ...($this->has('copy_of') ? [BodyFormat::Op3->value] : []),
+            ])],
             // The event this one is made from, and the attachments of it that the form still showed.
             'copy_of' => ['sometimes', 'integer'],
             'copy_images' => ['sometimes', 'array'],
@@ -110,6 +119,11 @@ class StoreEventRequest extends FormRequest
             }
             if ($this->copiedImages()->count() + count((array) $this->file('images', [])) > PostImages::MAX_IMAGES) {
                 $validator->errors()->add('images', __('An event can have at most :max attachments.', ['max' => PostImages::MAX_IMAGES]));
+
+                return;
+            }
+            foreach ($this->copies() as $copy) {
+                (new PostUpload)->validate('images', $copy, fn (string $message) => $validator->errors()->add('images', $message));
             }
         });
     }
@@ -126,8 +140,7 @@ class StoreEventRequest extends FormRequest
             area: $v['area'],
             application_deadline: $v['application_deadline'] ?? null,
             capacity: isset($v['capacity']) ? (int) $v['capacity'] : null,
-            // A form sends no format for an op3 body, which stays op3 in the copy as it does in an edit.
-            format: isset($v['format']) ? BodyFormat::from($v['format']) : $this->copySource()?->format,
+            format: isset($v['format']) ? BodyFormat::from($v['format']) : null,
             open_time: array_key_exists('open_time', $v) ? (string) $v['open_time'] : null,
         );
     }
@@ -139,10 +152,15 @@ class StoreEventRequest extends FormRequest
      */
     public function attachments(): array
     {
-        return [
-            ...$this->copiedImages()->map(fn (GroupEventImage $image) => $image->file === null ? null : CopiedUpload::of($image->file))->filter()->values(),
-            ...array_values($this->file('images', [])),
-        ];
+        return [...$this->copies(), ...array_values($this->file('images', []))];
+    }
+
+    /** @return list<CopiedUpload> */
+    private function copies(): array
+    {
+        return $this->copies ??= $this->copiedImages()
+            ->map(fn (GroupEventImage $image) => $image->file === null ? null : CopiedUpload::of($image->file))
+            ->filter()->values()->all();
     }
 
     /**

@@ -7,10 +7,11 @@ namespace App\Files;
 use App\Models\File;
 use Illuminate\Http\UploadedFile;
 use RuntimeException;
+use Throwable;
 
 /**
  * A stored file handed to a new post as if its author had picked it again: it goes through the same
- * processing and gets a row and bytes of its own, so neither post's deletion reaches the other's.
+ * checks and processing and gets a row and bytes of its own, so neither post's deletion reaches the other's.
  */
 final class CopiedUpload extends UploadedFile
 {
@@ -24,11 +25,12 @@ final class CopiedUpload extends UploadedFile
     public static function of(File $file): ?self
     {
         $storage = app(FileStorage::class);
-        if (! $storage->exists($file)) {
-            return null;
+        try {
+            $source = $storage->readStream($file);
+        } catch (Throwable $e) {
+            // Asked only after the read failed: the file can be deleted between the two.
+            return $storage->exists($file) ? throw $e : null;
         }
-
-        $source = $storage->readStream($file);
         $handle = tmpfile();
 
         if ($handle === false || stream_copy_to_stream($source, $handle) === false || ! fflush($handle)) {

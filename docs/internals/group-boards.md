@@ -153,10 +153,11 @@ empty, since a day of the earlier event is never the day of the new one; the sta
 beside the date are kept. Participants, comments, reactions and the poll stay with the earlier event.
 
 The attachments are shown in the form and copied when it is sent
-([`CopiedUpload`](../../app/Files/CopiedUpload.php)): each gets a row and bytes of its own, so deleting
-either event leaves the other's. The form names the ones it showed, so an attachment added to the
-earlier event meanwhile is not copied unseen. When the earlier event is deleted before the form is sent, the
-new one is posted without them. An `op3` body stays `op3` in the copy, as it does in an edit.
+([`CopiedUpload`](../../app/Files/CopiedUpload.php)): each meets the checks of an upload and gets a row
+and bytes of its own, so deleting either event leaves the other's. The form names the ones it showed, so
+an attachment added to the earlier event meanwhile is not copied unseen. When the earlier event is
+deleted before the form is sent, the new one is posted without them. An `op3` body stays `op3` in the
+copy, as it does in an edit.
 
 Nothing links the two events afterwards. Classic has no such entry, as OpenPNE 3 had none.
 

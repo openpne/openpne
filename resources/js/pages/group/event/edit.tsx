@@ -72,7 +72,8 @@ export default function GroupEventEdit() {
         e.preventDefault();
         if (copyOf !== null) {
             const kept = [...copyOf.images, ...copyOf.files].map(({ id }) => id).filter((id) => !form.data.remove_images.includes(id));
-            form.transform((data) => ({ ...data, copy_of: copyOf.id, copy_images: kept }));
+            // An op3 body has no editor, so the form holds no format for it; a new event has none stored to fall back on.
+            form.transform((data) => ({ ...data, ...(format === undefined ? { format: copyOf.format } : {}), copy_of: copyOf.id, copy_images: kept }));
         }
         // No forceFormData — a fileless save posts JSON, keeping LF byte-stable
         // (multipart normalizes LF to CRLF); Inertia auto-switches when a File is attached.

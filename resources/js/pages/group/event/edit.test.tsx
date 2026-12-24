@@ -59,6 +59,14 @@ test('a copy is sent as a new event naming the attachments it keeps', () => {
     expect(inertia.sent[0]?.[1]).toMatchObject({ name: 'A walk', open_date: '', open_time: '10:30', copy_of: 12, copy_images: [6, 7] });
 });
 
+test('a copy names the format of a body that no editor here writes', () => {
+    const { container } = renderForm({ copyOf: { ...values, format: 'op3' } });
+
+    fireEvent.submit(container.querySelector('form')!);
+
+    expect(inertia.sent[0]?.[1]).toMatchObject({ format: 'op3' });
+});
+
 test('an edit does not name a copy', () => {
     const { container } = renderForm({ event: { ...values, openDate: '2027-01-10' } });
 
