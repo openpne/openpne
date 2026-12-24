@@ -104,7 +104,7 @@ export function PeopleGrid({ people }: { people: PersonTile[] }) {
 /**
  * Faces with the name under each, for people the reader has not met: a newcomer seldom has a picture
  * yet, and an initial alone says nobody. The seats are sized in rem, so enlarged text gets fewer of
- * them to a row rather than less of each name, and never fewer than two.
+ * them to a row rather than less of each name, and still two where the text is doubled on a phone.
  */
 export function NamedPeopleGrid({ people }: { people: PersonTile[] }) {
     const t = useT();

@@ -61,7 +61,7 @@ export function PushPrompt() {
             <div className="min-w-0 flex-1 space-y-2">
                 <p>{t('Turn on push notifications to know when something new arrives, even when this site is closed.')}</p>
                 {iosGuidance ? (
-                    <p className="text-muted-foreground">{t('To get push notifications on iPhone or iPad, add this site to your Home Screen first. Choose “Share” (it may be inside the “…” button), then “Add to Home Screen”, and open the site from the new icon.')}</p>
+                    <p>{t('To get push notifications on iPhone or iPad, add this site to your Home Screen first. Choose “Share” (it may be inside the “…” button), then “Add to Home Screen”, and open the site from the new icon.')}</p>
                 ) : (
                     <>
                         <Button size="sm" onClick={enable}>
