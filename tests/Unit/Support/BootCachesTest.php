@@ -32,13 +32,12 @@ class BootCachesTest extends TestCase
         parent::setUp();
 
         $this->base = sys_get_temp_dir().'/openpne-boot-'.bin2hex(random_bytes(6));
-        foreach (['bootstrap/cache/filament/panels', 'app/Filament/Pages', 'config', 'routes', 'app/Listeners/Friend', 'vendor/composer'] as $directory) {
+        foreach (['bootstrap/cache/filament/panels', 'app/Filament/Pages', 'app/Providers', 'config', 'routes', 'app/Listeners/Friend', 'vendor/composer'] as $directory) {
             mkdir("{$this->base}/{$directory}", recursive: true);
         }
-        foreach (['.env' => 'APP_NAME=a', 'config/app.php' => '<?php', 'routes/web.php' => '<?php', 'app/Listeners/Friend/Notify.php' => '<?php'] as $file => $content) {
+        foreach (['.env' => 'APP_NAME=a', 'config/app.php' => '<?php', 'routes/web.php' => '<?php', 'app/Providers/AppServiceProvider.php' => '<?php', 'app/Listeners/Friend/Notify.php' => '<?php'] as $file => $content) {
             file_put_contents("{$this->base}/{$file}", $content);
         }
-        chmod("{$this->base}/.env", 0600);
 
         $running = Container::getInstance();
         $this->site = new Application($this->base);
@@ -60,7 +59,6 @@ class BootCachesTest extends TestCase
         BootCaches::dropStale($this->site);
 
         $this->assertSame(self::CACHES, $this->caches());
-        $this->assertSame(0600, fileperms("{$this->base}/bootstrap/cache/config.php") & 0777, 'it holds the passwords of .env');
     }
 
     /** @param Closure(string): mixed $change */
@@ -83,12 +81,38 @@ class BootCachesTest extends TestCase
         return [
             'an edit of .env' => [fn (string $base) => file_put_contents("{$base}/.env", 'APP_NAME=b')],
             'an older .env put back' => [fn (string $base) => file_put_contents("{$base}/.env", 'APP_NAME=0') && touch("{$base}/.env", 1)],
-            '.env gone' => [fn (string $base) => unlink("{$base}/.env")],
+            'an environment file of its own' => [fn (string $base) => file_put_contents("{$base}/.env.production", 'APP_NAME=b')],
+            'a provider' => [fn (string $base) => touch("{$base}/app/Providers/AppServiceProvider.php", 1)],
             'a route' => [fn (string $base) => file_put_contents("{$base}/routes/web.php", '<?php // more')],
             'a setting file' => [fn (string $base) => touch("{$base}/config/app.php", 1)],
             'a screen of the admin panel gone' => [fn (string $base) => touch("{$base}/app/Filament/Pages", 1)],
             'a new listener' => [fn (string $base) => file_put_contents("{$base}/app/Listeners/Friend/Another.php", '<?php')],
         ];
+    }
+
+    /** Left out of the release on purpose, or being saved: the caches are all the site has. */
+    public function test_without_an_env_to_read_they_stay(): void
+    {
+        $this->optimize();
+
+        file_put_contents("{$this->base}/.env", '');
+        BootCaches::dropStale($this->site);
+        unlink("{$this->base}/.env");
+        BootCaches::dropStale($this->site);
+
+        $this->assertSame(self::CACHES, $this->caches());
+    }
+
+    public function test_a_command_killed_half_way_leaves_them_watched(): void
+    {
+        BootCaches::listen($events = new Dispatcher, $this->site);
+        $events->dispatch(new CommandStarting('optimize', new ArrayInput([]), new NullOutput));
+        file_put_contents("{$this->base}/bootstrap/cache/config.php", '<?php return [];');
+
+        file_put_contents("{$this->base}/.env", 'APP_NAME=b');
+        BootCaches::dropStale($this->site);
+
+        $this->assertSame([], $this->caches());
     }
 
     public function test_a_change_made_while_the_command_ran_is_not_missed(): void

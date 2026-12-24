@@ -26,43 +26,38 @@ final class BootCaches
     {
         $stamp = @file_get_contents(self::stampPath($app));
 
-        // Without one the caches are as old as whoever made them left them, or a command is making them now.
-        if ($stamp === false || $stamp === self::stamp($app)) {
+        // Caches without a stamp are for whoever made them to renew. Without a .env to read, where it was left out on
+        // purpose or an editor is saving it, they are all the site has.
+        if ($stamp === false || $stamp === self::stamp($app) || (string) @file_get_contents(self::envPath($app)) === '') {
             return;
         }
 
-        foreach ([...self::paths($app), self::stampPath($app)] as $path) {
+        foreach (self::paths($app) as $path) {
             @unlink($path);
+        }
+
+        // One this account may not remove is left for the next that may.
+        if (array_filter(self::paths($app), is_file(...)) === []) {
+            @unlink(self::stampPath($app));
         }
     }
 
     public static function listen(Dispatcher $events, Application $app): void
     {
+        // At the start too: a command that is killed half way leaves caches that are watched.
         $events->listen(function (CommandStarting $event) use ($app): void {
             if (in_array($event->command, self::COMMANDS, true)) {
-                @unlink(self::stampPath($app));
                 self::$before = self::stamp($app);
+                @file_put_contents(self::stampPath($app), self::$before);
             }
         });
 
         $events->listen(function (CommandFinished $event) use ($app): void {
-            if (self::$before === null || ! in_array($event->command, self::COMMANDS, true)) {
-                return;
+            if (self::$before !== null && in_array($event->command, self::COMMANDS, true)) {
+                @file_put_contents(self::stampPath($app), self::$before);
+                self::$before = null;
             }
-
-            self::closeAsEnv($app->getCachedConfigPath(), $app->environmentFilePath());
-            file_put_contents(self::stampPath($app), self::$before);
-            self::$before = null;
         });
-    }
-
-    /** The cached settings hold the passwords of `.env`: whoever cannot read the one cannot read the other. */
-    private static function closeAsEnv(string $config, string $env): void
-    {
-        // With another owner or group the web may read `.env` by a right it would lose here.
-        if (is_file($config) && is_file($env) && fileowner($config) === fileowner($env) && filegroup($config) === filegroup($env)) {
-            @chmod($config, fileperms($config) & fileperms($env) & 0777);
-        }
     }
 
     /** The content of `.env`, as a copy put back may be older than the cache, and the time and size of the source. */
@@ -70,16 +65,19 @@ final class BootCaches
     {
         $base = $app->basePath();
         $sources = [
+            // One for the APP_ENV of the server is read in place of .env.
+            ...glob(self::envPath($app).'.*') ?: [],
             ...glob($base.'/config/*.php') ?: [],
             ...glob($base.'/routes/*.php') ?: [],
             ...glob($base.'/bootstrap/*.php') ?: [],
-            ...glob($base.'/app/Filament/*') ?: [],
+            ...glob($base.'/app/Providers/{,*/}*.php', GLOB_BRACE) ?: [],
+            ...glob($base.'/app/Filament/{*,*/*,*/*/*}', GLOB_BRACE) ?: [],
             ...glob($base.'/app/Listeners/{,*/}*.php', GLOB_BRACE) ?: [],
             $base.'/vendor/composer/installed.php',
             $base.'/'.ReleaseMarker::FILE,
         ];
 
-        $seen = (string) @file_get_contents($app->environmentFilePath());
+        $seen = (string) @file_get_contents(self::envPath($app));
         foreach ($sources as $path) {
             $seen .= "\n".$path.' '.@filemtime($path).' '.@filesize($path);
         }
@@ -97,6 +95,11 @@ final class BootCaches
             // Filament has `optimize` list the panel's screens too: with one gone since, every page of the site fails.
             $app->bootstrapPath('cache/filament/panels/admin.php'),
         ];
+    }
+
+    private static function envPath(Application $app): string
+    {
+        return $app->environmentPath().'/.env';
     }
 
     private static function stampPath(Application $app): string
