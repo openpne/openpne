@@ -74,8 +74,8 @@ class TalkPostToolTest extends TalkToolsTestCase
             [PostDiaryCommentTool::class, ['diary_id' => $diary->getKey()], DiaryComment::class],
         ];
         foreach ($writes as [$tool, $arguments, $model]) {
-            OpenPneServer::tool($tool, [...$arguments, 'body' => "\u{3000}\u{200B}"])->assertHasErrors();
-            OpenPneServer::tool($tool, [...$arguments, 'body' => "\u{3000}a\0b "])->assertOk();
+            OpenPneServer::tool($tool, [...$arguments, 'body' => "\u{3000}\0\u{200B}"])->assertHasErrors();
+            OpenPneServer::tool($tool, [...$arguments, 'body' => "\0\u{3000}a\0b \0"])->assertOk();
 
             $this->assertSame("a\u{FFFD}b", $model::query()->latest('id')->value('body'), $tool);
         }

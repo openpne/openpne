@@ -726,26 +726,29 @@ class SetupCommandTest extends TestCase
         $this->assertFileDoesNotExist($this->root.'/other.sqlite');
     }
 
-    public function test_a_site_with_its_settings_cached_goes_on(): void
+    /** The cache may hold what a shell held when it was made, so the settings are read anew, with what this shell holds left to be refused. */
+    public function test_cached_settings_are_put_away_and_a_new_process_goes_on_with_env(): void
     {
         $this->withEnv();
-        $this->fakeWeb();
-        $this->fakeTools();
-        Member::factory()->create();
-        $this->cacheSettings();
+        $cache = $this->cacheSettings();
+        $this->shellEnv('DB_URL', 'sqlite:///other.sqlite');
 
-        $this->runSetup()->assertSuccessful();
+        $this->runSetup()->expectsOutputToContain('were put away')->assertSuccessful();
+
+        $this->assertFileDoesNotExist($cache);
+        $this->assertCount(1, $this->hostState['spawned']);
+        $this->assertSame('sqlite:///other.sqlite', $this->hostState['spawned'][0][1]['DB_URL']);
     }
 
-    public function test_a_connection_setting_held_by_the_shell_stops_a_site_with_its_settings_cached_too(): void
+    public function test_cached_settings_on_a_host_without_proc_open_are_put_away_for_the_next_run(): void
     {
         $this->withEnv();
-        $this->cacheSettings();
-        $this->shellEnv('DB_URL', 'sqlite:///'.$this->root.'/other.sqlite');
+        $this->hostState['spawn'] = false;
+        $cache = $this->cacheSettings();
 
-        $this->runSetup()
-            ->expectsOutputToContain('DB_URL in this shell is not what '.$this->layout->envFile.' says')
-            ->assertFailed();
+        $this->runSetup()->expectsOutputToContain('Run the same command again to continue')->assertFailed();
+
+        $this->assertFileDoesNotExist($cache);
     }
 
     public function test_an_empty_app_key_is_set_through_a_file_beside_env(): void
@@ -1415,17 +1418,12 @@ class SetupCommandTest extends TestCase
         return $contents;
     }
 
-    /** As `php artisan optimize` leaves it: with a cache there the framework reads no .env, so none of it is in the environment. */
-    private function cacheSettings(): void
+    private function cacheSettings(): string
     {
         file_put_contents($this->root.'/config-cache.php', '<?php return [];');
         $this->shellEnv('APP_CONFIG_CACHE', $this->root.'/config-cache.php');
-        foreach (['APP_KEY', 'DB_CONNECTION', 'DB_URL', 'DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD', 'DB_SOCKET'] as $key) {
-            $this->shellEnv($key, '');
-            Arr::forget($_ENV, $key);
-            Arr::forget($_SERVER, $key);
-            putenv($key);
-        }
+
+        return $this->root.'/config-cache.php';
     }
 
     /** Sets $key as a shell would before running the command, undone in tearDown. */

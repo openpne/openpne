@@ -94,14 +94,14 @@ abstract class McpTool extends Tool
     }
 
     /**
-     * What a member wrote, as the web's middleware (ScrubMalformedInput, TrimStrings) would leave it: a tool's
+     * What a member wrote, as the web's middleware (TrimStrings, then ScrubMalformedInput) would leave it: a tool's
      * arguments come from the raw body, which meets neither. A non-string is left for the `string` rule to refuse.
      */
     protected static function text(Request $request, string $key): mixed
     {
         $value = $request->get($key);
 
-        return is_string($value) ? Str::trim(ScrubMalformedInput::scrub($value)) : $value;
+        return is_string($value) ? ScrubMalformedInput::scrub(Str::trim($value)) : $value;
     }
 
     protected function refused(): Response
