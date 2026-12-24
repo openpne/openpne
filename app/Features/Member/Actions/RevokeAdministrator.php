@@ -48,8 +48,8 @@ class RevokeAdministrator
         }, attempts: 3);
 
         if ($result === AdministratorRoleResult::Revoked) {
-            rescue(fn () => SecurityLog::event('admin.revoked', ['member_id' => (int) $member->getKey(), 'actor' => $actor === null ? 'cli' : (int) $actor->getKey()]));
             app(RecordAdminOperation::class)(AdminOperationType::AdministratorRevoked, $actor, (int) $member->getKey());
+            rescue(fn () => SecurityLog::event('admin.revoked', ['member_id' => (int) $member->getKey(), 'actor' => $actor === null ? 'cli' : (int) $actor->getKey()]));
         }
 
         return $result;

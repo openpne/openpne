@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Member\Actions;
 
+use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Member\Actions\AdministratorRoleHeld;
 use App\Features\Member\Actions\AdministratorRoleResult;
 use App\Features\Member\Actions\GrantAdministrator;
@@ -13,9 +14,12 @@ use App\Features\Member\Actions\WithdrawMember;
 use App\Models\Diary;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\TestCase;
+use UnexpectedValueException;
 
 class AdministratorRoleTest extends TestCase
 {
@@ -70,6 +74,43 @@ class AdministratorRoleTest extends TestCase
         $this->assertSame(1, $member->fresh()->admin_generation);
         $this->assertEquals($grantedAt, $member->fresh()->admin_granted_at);
         $this->assertCount(1, $this->securityRecords('admin.granted'));
+    }
+
+    /** Both logs, since the failure of the first is reported to the second. */
+    public function test_the_operation_history_holds_a_role_change_although_no_log_can_be_written(): void
+    {
+        $member = $this->administrator();
+        $other = Member::factory()->create();
+        config(['logging.default' => 'unwritable', 'logging.channels.unwritable' => ['driver' => 'single', 'path' => '/dev/null/laravel.log'],
+            'logging.channels.security' => ['driver' => 'single', 'path' => '/dev/null/security.log']]);
+        Log::forgetChannel('security');
+
+        $failures = 0;
+        foreach ([fn () => $this->grant($other), fn () => $this->revoke($member)] as $change) {
+            try {
+                $change();
+            } catch (UnexpectedValueException) {
+                $failures++;
+            }
+        }
+
+        $this->assertSame(2, $failures);
+        $this->assertDatabaseHas('admin_operations', ['operation' => AdminOperationType::AdministratorGranted->value, 'member_id' => $other->id]);
+        $this->assertDatabaseHas('admin_operations', ['operation' => AdminOperationType::AdministratorRevoked->value, 'member_id' => $member->id]);
+    }
+
+    public function test_a_role_change_whose_security_event_cannot_be_written_stands_and_the_failure_is_reported(): void
+    {
+        $this->administrator();
+        $member = Member::factory()->create();
+        Exceptions::fake();
+        config(['logging.channels.security' => ['driver' => 'single', 'path' => '/dev/null/security.log']]);
+        Log::forgetChannel('security');
+
+        $this->assertSame(AdministratorRoleResult::Granted, $this->grant($member));
+        $this->assertSame(AdministratorRoleResult::Revoked, $this->revoke($member));
+
+        Exceptions::assertReportedCount(2);
     }
 
     public function test_a_grant_is_refused_for_who_cannot_hold_the_role(): void

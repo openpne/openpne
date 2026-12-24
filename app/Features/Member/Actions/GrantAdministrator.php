@@ -48,8 +48,8 @@ class GrantAdministrator
         }, attempts: 3);
 
         if ($result === AdministratorRoleResult::Granted) {
-            rescue(fn () => SecurityLog::event('admin.granted', ['member_id' => (int) $member->getKey(), 'actor' => $actor === null ? 'cli' : (int) $actor->getKey()]));
             app(RecordAdminOperation::class)(AdminOperationType::AdministratorGranted, $actor, (int) $member->getKey());
+            rescue(fn () => SecurityLog::event('admin.granted', ['member_id' => (int) $member->getKey(), 'actor' => $actor === null ? 'cli' : (int) $actor->getKey()]));
         }
 
         return $result;
