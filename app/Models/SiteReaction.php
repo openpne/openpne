@@ -56,13 +56,14 @@ class SiteReaction extends Model
     /**
      * What a screen draws in place of an emoji; null for an emoji.
      *
-     * @return array{name: string, color: string|null, imageUrl: string|null}|null
+     * @return array{name: string, color: string|null, textColor: string|null, imageUrl: string|null}|null
      */
     public function face(): ?array
     {
         return $this->kind === ReactionKind::Emoji ? null : [
             'name' => $this->name,
             'color' => $this->color?->hex(),
+            'textColor' => $this->color?->textHex(),
             // A still, whatever was uploaded: a row of moving chips could not heed prefers-reduced-motion.
             'imageUrl' => $this->file?->thumbnailUrl(120, 120),
         ];

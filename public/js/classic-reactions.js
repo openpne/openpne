@@ -90,6 +90,7 @@
         } else {
             face.className = 'reactionWord';
             face.style.backgroundColor = shown.face.color || '';
+            face.style.color = shown.face.textColor || '';
             face.textContent = shown.face.name;
         }
 

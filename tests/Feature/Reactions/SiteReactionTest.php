@@ -36,7 +36,7 @@ class SiteReactionTest extends TestCase
         $member = Member::factory()->create();
         $post = TimelinePost::factory()->create();
         $word = SiteReaction::factory()->create(['name' => 'わかる', 'color' => 'red', 'effect' => 'rise']);
-        $face = ['name' => 'わかる', 'color' => '#c62828', 'imageUrl' => null];
+        $face = ['name' => 'わかる', 'color' => '#c62828', 'textColor' => '#ffffff', 'imageUrl' => null];
 
         $this->assertSame(['emoji' => $word->token(), 'effect' => 'rise', 'face' => $face], last(ReactionVocabulary::offered()));
 

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Reactions;
 
-/** The grounds a word may stand on: a closed set, each dark enough for white text at 4.5:1 in either color mode. */
+use App\Support\BrandColor;
+
+/** The grounds a word may stand on: a closed set, the same in either color mode. */
 enum ReactionColor: string
 {
     case Red = 'red';
@@ -19,13 +21,19 @@ enum ReactionColor: string
     {
         return match ($this) {
             self::Red => '#c62828',
-            self::Orange => '#b45309',
+            self::Orange => '#f97316',
             self::Green => '#15803d',
             self::Blue => '#1d4ed8',
             self::Purple => '#7e22ce',
             self::Pink => '#be185d',
             self::Gray => '#57534e',
         };
+    }
+
+    /** Black on orange: any orange dark enough for white text at 4.5:1 is brown or vermilion. */
+    public function textHex(): string
+    {
+        return BrandColor::readableForeground($this->hex());
     }
 
     public function label(): string

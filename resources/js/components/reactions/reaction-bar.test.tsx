@@ -254,8 +254,8 @@ test('a finger on a chip opens no tip and reads nothing (Radix leaves a pointerd
     expect(chip.getAttribute('aria-describedby')).toBeNull();
 });
 
-const word = { emoji: 'site:9', effect: 'rise' as const, face: { name: 'Same here', color: '#1d4ed8', imageUrl: null } };
-const picture = { emoji: 'site:4', effect: 'none' as const, face: { name: 'Onigiri', color: null, imageUrl: '/a.png' } };
+const word = { emoji: 'site:9', effect: 'rise' as const, face: { name: 'Same here', color: '#1d4ed8', textColor: '#ffffff', imageUrl: null } };
+const picture = { emoji: 'site:4', effect: 'none' as const, face: { name: 'Onigiri', color: null, textColor: null, imageUrl: '/a.png' } };
 
 test('a word and a picture are named, on a chip that brings no face of its own too', () => {
     renderWithProviders(<RowReactionChips reactions={{ chips: [{ emoji: 'site:9', count: 1, mine: true }, { emoji: 'site:4', count: 2, mine: false, face: picture.face }], vocabulary: [word, picture], onToggle: vi.fn() }} />);

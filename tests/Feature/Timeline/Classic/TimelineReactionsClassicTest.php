@@ -64,13 +64,13 @@ class TimelineReactionsClassicTest extends TestCase
     {
         [$viewer, $holder] = Member::factory()->count(2)->create();
         $post = $this->thread($viewer)[0];
-        $word = SiteReaction::factory()->create(['name' => '<b>わかる', 'color' => 'red', 'effect' => 'rise']);
+        $word = SiteReaction::factory()->create(['name' => '<b>わかる', 'color' => 'orange', 'effect' => 'rise']);
         $this->react($post, $holder, $word->token());
 
         $box = $this->box($this->html($viewer, route('timeline.show', $post)), $post);
         $this->assertSame([[$word->token(), '1', 'false', "/timeline/{$post->getKey()}/reactions"]], $this->chips($box));
         $face = $box->querySelector('.reactionChips .reactionWord');
-        $this->assertSame(['<b>わかる', 'background-color: #c62828'], [$face?->textContent, $face?->getAttribute('style')]);
+        $this->assertSame(['<b>わかる', 'background-color: #f97316; color: #000000'], [$face?->textContent, $face?->getAttribute('style')]);
         $option = $box->querySelector('.reactionPickerOwn button');
         $this->assertSame([$word->token(), 'rise'], [$option?->getAttribute('value'), $option?->getAttribute('data-reaction-effect')]);
         $this->assertCount(8, $box->querySelectorAll('.reactionPickerEmoji button'));

@@ -5,6 +5,7 @@ import type { ReactionEffect } from './effects';
 export interface ReactionFace {
     name: string;
     color: string | null;
+    textColor: string | null;
     imageUrl: string | null;
 }
 
