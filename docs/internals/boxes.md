@@ -6,7 +6,7 @@ find. Before adding one, name the job it does on this screen; when there is none
 
 - **One signal for a status.** A notice is a tint, a hairline border and, where the color alone would carry
   the meaning, an icon. No thick colored edge on one side:
-  [`SideStripeGuardTest`](../../tests/Feature/Frontend/SideStripeGuardTest.php) fails on it. The line beside a
+  [`SideStripeGuardTest`](../../tests/Feature/Frontend/SideStripeGuardTest.php) fails on its usual spellings. The line beside a
   quotation (`.rich-body blockquote`) stays, as that is how a quotation is written.
 - **One box deep.** Rows inside a card are divided by hairlines and run to its edges; they are not boxes of
   their own. A box inside a box is for a thing with an edge of its own: a poll, a link card, a file, a form
@@ -14,7 +14,7 @@ find. Before adding one, name the job it does on this screen; when there is none
 - **Figures share a panel.** A set of numbers is one panel, not a card for each.
 - **An icon once.** A section's heading may carry the icon of its kind; the rows under it, all of that kind,
   do not repeat it. In a mixed list the icon tells the kinds apart, and belongs on the row.
-- **No decoration for its own sake**: gradients (the scrim under a name on a photo is not one), glows, text
+- **No decoration for its own sake**: gradients (the scrim under a name on a photo is not one, nor the cover drawn for a page without a picture), glows, text
   in a gradient, a tile behind an icon, emoji as icons, a line of text that repeats the heading.
 
 The borders of form controls are dark for contrast (`contrast.test.ts`), not for weight: do not lighten them.

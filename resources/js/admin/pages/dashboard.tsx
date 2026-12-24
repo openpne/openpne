@@ -1,5 +1,5 @@
 import { Link, useForm } from '@inertiajs/react';
-import { ClipboardCheck, ShieldAlert } from 'lucide-react';
+import { ClipboardCheck, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
 import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
@@ -186,17 +186,20 @@ function SecondFactorReminder({ lacks, url }: NonNullable<Props['secondFactor']>
 }
 
 const toneClass = {
-    low: 'bg-warning/10',
-    bad: 'bg-destructive/10',
+    low: { rest: 'bg-warning/20', hover: 'hover:bg-warning/30' },
+    bad: { rest: 'bg-destructive/10', hover: 'hover:bg-destructive/20' },
 };
 
 function StatisticCell({ label, value, note, tone, screen }: Statistic) {
     // On a tint the muted grey is too faint to read.
     const muted = tone ? 'text-foreground' : 'text-muted-foreground';
-    const className = cn('block h-full rounded-md px-3 py-2.5', tone && toneClass[tone]);
+    const className = cn('block h-full rounded-md px-3 py-2.5', tone && toneClass[tone].rest);
     const content = (
         <>
-            <span className={cn('block text-xs', muted)}>{label}</span>
+            <span className={cn('block text-xs', muted)}>
+                {tone && <TriangleAlert className="mr-1 inline size-3.5 align-text-bottom" aria-hidden />}
+                {label}
+            </span>
             <span className="mt-1 block text-xl break-words sm:text-2xl">{value}</span>
             {note && <span className={cn('mt-1 block text-xs', muted)}>{note}</span>}
         </>
@@ -205,7 +208,7 @@ function StatisticCell({ label, value, note, tone, screen }: Statistic) {
     return screen ? (
         <ScreenLink
             screen={screen}
-            className={cn(className, 'transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring')}
+            className={cn(className, 'transition-colors focus-visible:outline-2 focus-visible:outline-ring', tone ? toneClass[tone].hover : 'hover:bg-muted/40')}
         >
             {content}
         </ScreenLink>

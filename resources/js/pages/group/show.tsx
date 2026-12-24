@@ -177,7 +177,7 @@ export default function GroupShow() {
                 >
                     <Link
                         href={`/groups/${group.id}/talk`}
-                        className="-mx-4 -mt-2 -mb-3 flex items-center gap-2 px-4 py-3 transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:-mx-5 sm:px-5"
+                        className="-mx-4 -mt-2 -mb-4 flex items-center gap-2 rounded-b-tile px-4 pt-3 pb-4 transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:-mx-5 sm:px-5"
                     >
                         <span className="min-w-0 flex-1 truncate text-sm">
                             {talkPreview === null ? (

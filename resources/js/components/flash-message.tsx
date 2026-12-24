@@ -20,11 +20,12 @@ export function FlashMessage({ children, variant = 'success' }: Props) {
 
     return (
         <div
-            className={`flex items-start gap-2 rounded-md border px-4 py-2 text-sm text-foreground ${variantClass[variant]}`}
+            className={`flex flex-wrap items-start gap-x-2 rounded-md border px-4 py-2 text-sm text-foreground ${variantClass[variant]}`}
             role={variant === 'error' ? 'alert' : 'status'}
         >
             <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <div className="min-w-0 flex-1 wrap-anywhere">{children}</div>
+            {/* Under the icon rather than beside it where doubled text leaves too little room. */}
+            <div className="min-w-0 flex-1 basis-[8em] wrap-anywhere">{children}</div>
         </div>
     );
 }

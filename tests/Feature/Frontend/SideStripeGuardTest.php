@@ -14,8 +14,8 @@ use Tests\TestCase;
  */
 class SideStripeGuardTest extends TestCase
 {
-    /** A left, right, start or end border of 3px and up, or of an arbitrary width. */
-    private const STRIPE = '/(?<![\w-])border-[lrse]-(?:[3-9]|\d{2,}|\[(?:length:)?[\d.]+\w*\])(?![\w-])/';
+    /** A left, right, start or end border of 3px and up, in the spellings one would reach for; not every way CSS has. */
+    private const STRIPE = '/(?<![\w-])border-[lrsex]-(?:[3-9]|\d{2,}|\[(?:length:)?(?:[3-9]|\d{2,})[\d.]*px\]|\[(?:length:)?[\d.]+r?em\])(?![\w-])/';
 
     public function test_no_box_has_a_thick_side(): void
     {
@@ -44,6 +44,9 @@ class SideStripeGuardTest extends TestCase
             'the usual stripe' => ['border-l-4', true],
             'behind a variant' => ['lg:border-s-4', true],
             'an arbitrary width' => ['border-l-[3px]', true],
+            'an arbitrary width in rem' => ['border-l-[0.25rem]', true],
+            'both sides' => ['border-x-4', true],
+            'an arbitrary hairline' => ['border-l-[1px]', false],
             'a hairline' => ['border-l', false],
             'a connecting line' => ['border-l-2', false],
             'a color' => ['border-l-warning', false],
