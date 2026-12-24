@@ -115,18 +115,26 @@ class NavigationUpgrade extends UpgradeStep
     }
 
     /** The normalization CASE over the source `uri`/`type`. */
-    private function uriExpr(): string
+    public function uriExpr(): string
     {
         $byName = $this->whenClauses($this->routeNameMap());
         $withId = $this->whenClauses($this->moduleActionMap(idBearing: true));
         $noId = $this->whenClauses($this->moduleActionMap(idBearing: false));
 
+        // An item may name one record itself (`community/home?id=3`), whose id then outranks the page's.
+        $address = "SUBSTRING_INDEX(`uri`, '?', 1)";
+        $query = 'SUBSTRING(`uri`, CHAR_LENGTH('.$address.') + 1)';
+        $ownId = "`uri` REGEXP '^[^?]*[?]id=[0-9]+$'";
+        $url = "CASE WHEN `uri` LIKE '@%' THEN CASE {$address} {$byName} ELSE NULL END"
+            ." WHEN `type` IN ('friend', 'community') OR {$ownId} THEN CASE {$address} {$withId} ELSE NULL END"
+            ." ELSE CASE {$address} {$noId} ELSE NULL END END";
+
         return implode("\n", [
             'CASE',
             "    WHEN `uri` LIKE '/%' OR `uri` LIKE '%://%' THEN `uri`",
-            "    WHEN `uri` LIKE '@%' THEN COALESCE(CASE `uri` {$byName} ELSE NULL END, `uri`)",
-            "    WHEN `type` IN ('friend', 'community') THEN COALESCE(CASE `uri` {$withId} ELSE NULL END, `uri`)",
-            "    ELSE COALESCE(CASE `uri` {$noId} ELSE NULL END, `uri`)",
+            "    WHEN `uri` NOT LIKE '%?%' THEN COALESCE({$url}, `uri`)",
+            "    WHEN {$ownId} AND {$url} LIKE '%:id%' THEN REPLACE({$url}, ':id', SUBSTRING({$query}, 5))",
+            "    ELSE COALESCE(CONCAT({$url}, CASE WHEN {$url} LIKE '%?%' THEN '&' ELSE '?' END, SUBSTRING({$query}, 2)), `uri`)",
             'END',
         ]);
     }

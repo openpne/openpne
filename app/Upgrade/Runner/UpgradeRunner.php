@@ -25,6 +25,8 @@ use App\Upgrade\Steps\GadgetConfigUpgrade;
 use App\Upgrade\Steps\GadgetUpgrade;
 use App\Upgrade\Steps\GroupUpgrade;
 use App\Upgrade\Steps\MemberNotificationSettingUpgrade;
+use App\Upgrade\Steps\MemberProfileUpgrade;
+use App\Upgrade\Steps\NavigationUpgrade;
 use App\Upgrade\Steps\PluginFeatureUpgrade;
 use App\Upgrade\Steps\SnsSettingUpgrade;
 use App\Upgrade\Steps\TermOverrideUpgrade;
@@ -365,6 +367,7 @@ final class UpgradeRunner
     {
         $from = [$options->sourcePrefix, $options->sourceDatabase];
         $readTables = array_values(array_diff($this->readSourceTables(), $source->absentOptional));
+        (new SourceStatistics)->refresh(...$from, tables: $readTables);
         $migratesFiles = in_array('files', $this->targetTables(), true);
         $reports = [];
 
@@ -411,6 +414,12 @@ final class UpgradeRunner
             $reports[] = (new SmartphoneAreaPreflight)->inspect(...$from);
         }
         $reports[] = (new LeftPluginPreflight)->inspect(...$from);
+        if ($this->hasStep(MemberProfileUpgrade::class)) {
+            $reports[] = (new ProfileAnswerPreflight)->inspect(...$from);
+        }
+        if ($this->hasStep(NavigationUpgrade::class)) {
+            $reports[] = (new NavigationPreflight)->inspect(...$from);
+        }
         $reports[] = (new LoginPreflight)->inspect($this->steps(), ...$from);
         $reports[] = new PreflightReport((new ZeroDatePreflight($this->steps(), SourceSchema::default(), $this->compiler))->inspect(...$from, absentOptional: $source->absentOptional), []);
 
@@ -716,6 +725,9 @@ final class UpgradeRunner
     /** The per-step loop: skip not-runnable / already-completed, else compile + (plan or run) each. */
     private function walk(RunOptions $options, RunReport $report): bool
     {
+        // The default of 1,024 bytes would refuse a long list of choices (MemberProfileUpgrade).
+        DB::statement('SET SESSION group_concat_max_len = 1048576');
+
         foreach ($this->steps() as $step) {
             $key = class_basename($step);
 

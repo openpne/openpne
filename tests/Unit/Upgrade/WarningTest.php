@@ -21,6 +21,8 @@ class WarningTest extends TestCase
             ['W-AUTHOR-MISSING', 'review'],
             ['W-ORPHAN-ROW', 'dropped'],
             ['W-PLUGIN-NOT-COPIED', 'dropped'],
+            ['W-PROFILE-ANSWER-UNFIT', 'dropped'],
+            ['W-NAVIGATION-HIDDEN', 'dropped'],
             ['W-EMOJI-NO-ROOM', 'review'],
             ['W-SETTING-IN-ENV', 'env'],
             ['W-SETTING-UNREADABLE', 'env'],

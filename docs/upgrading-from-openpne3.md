@@ -153,7 +153,8 @@ OpenPNE 4's rather than copied, so the bytes leave the source entirely.
 $ php artisan openpne:upgrade-from-3 --dry-run
 ```
 
-Writes nothing. It prints the SQL each step would run, and — the part worth reading — what its
+Writes nothing to your data; it only asks MySQL to count the larger source tables again
+(`ANALYZE TABLE`), without which the check can take hours after a restore. It prints the SQL each step would run, and — the part worth reading — what its
 **preflight** found: a read-only inspection of your source that runs before anything is written.
 
 The lines to act on start with one of these words, apart from the unprefixed instructions a
@@ -216,6 +217,8 @@ data the upgrade does not recognise, not carried.
 |---|---|
 | `W-UNKNOWN-NAME` | A `name` the upgrade does not recognise, with a row count; names in `member_config` / `community_config` that differ only in a trailing number are reported once as a family. A third-party plugin or a local customisation put it there. OpenPNE 4 has no home for it, so those rows are not migrated. |
 | `W-ABSENT-PLUGIN` | A plugin's tables are not in the source at all: its step migrates nothing. |
+| `W-NAVIGATION-HIDDEN` | Menu items that lead to a page OpenPNE 4 does not have, such as one of a plugin with no counterpart, with their ids and addresses. They migrate, and are not shown. Point them at another page, or remove them, on the admin panel after the upgrade. |
+| `W-PROFILE-ANSWER-UNFIT` | Profile answers given before an administrator changed the input type of the field, with the field names. OpenPNE 3 went on showing them as they were; here a text that is none of the options is not shown, and of several choices in a field that takes one only the first is kept. An answer that fits the new type, or that becomes a text, migrates and is not counted. To keep them all, set the input type back in OpenPNE 3 before the upgrade. |
 | `W-PLUGIN-NOT-COPIED` | What a published plugin with no OpenPNE 4 counterpart kept (albums, favorites, friend introductions, footprints, OpenSocial applications), with the tables and their rows. Not migrated. An album's photo files do arrive, with no owner and shown to nobody, and `openpne:prune-ownerless-files` deletes them: let members save their albums while OpenPNE 3 is still up. |
 | `W-AUTHOR-MISSING` | Diary comments, topics, events, their comments, or messages naming a member the source does not hold, counted per column. A site converted from OpenPNE 2 keeps what a withdrawn member wrote this way. Each is migrated without a name, as OpenPNE 3 shows it. If nobody withdrew, the dump is incomplete: restore the whole one first. |
 | `W-ORPHAN-ROW` | Rows whose diary, topic, event, community, message or file is gone, counted per table with some ids: tables an old plugin created without foreign keys, or a site converted from OpenPNE 2, hold them. OpenPNE 3 has nowhere to show them and they are not migrated; a post whose picture file is missing is migrated without that picture. If the site showed what they belong to, the dump is incomplete: restore the whole one first. |
@@ -366,13 +369,14 @@ Each process takes about 100 MB of memory while it works. The option changes not
 stopped partway can go on with another number, or without it. If one of the processes fails, for want of
 memory say, the run stops, and goes on when you run it again without the option.
 
-If `MemberProfileUpgrade` runs for minutes where the other steps take seconds, MySQL may be reading
-far more of the source's `member_profile` than it needs for each row. This has been seen when the
-step ran right after that table was filled, before InnoDB had recalculated its statistics. Stop the
-command; if `SHOW PROCESSLIST` still shows its query, `KILL` it and wait until the row is gone.
-Then run `ANALYZE TABLE member_profile;` on the source (with the prefix, or in the source
-database), and run the upgrade again: the step starts over, and the rows it copies are the same
-either way.
+If the check at the start or one step runs for minutes where the others take seconds, MySQL may be
+reading far more of a source table than it needs for each row. This has been seen right after the table
+was filled, before InnoDB had recalculated its statistics. The command asks for that itself where the
+database account may `ANALYZE` the source, which takes the `INSERT` privilege beside `SELECT`. Otherwise
+stop the command; if `SHOW PROCESSLIST` still shows its query, `KILL` it and wait until the row is gone.
+Then run `ANALYZE TABLE` on the tables the query names, such as `member_profile` or `member_config`
+(with the prefix, or in the source database), and run the upgrade again: the step starts over, and the
+rows it copies are the same either way.
 
 ### Running it again loses what was set in OpenPNE 4
 
