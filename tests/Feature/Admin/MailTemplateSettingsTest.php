@@ -98,6 +98,7 @@ class MailTemplateSettingsTest extends TestCase
 
     #[TestWith([''])]
     #[TestWith(['  '])]
+    #[TestWith(['　'])]
     public function test_going_back_to_the_defaults_removes_the_row(string $blank): void
     {
         $this->put(self::ONE, ['ja__subject' => '件名', 'ja__body' => self::BODY])->assertSessionHasNoErrors();

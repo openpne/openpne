@@ -55,9 +55,10 @@ final class MailTemplatesController extends Controller
             return $back;
         }
 
-        $message = RateLimiter::attempt("admin-test-mail:{$actor->id}", self::TESTS_PER_MINUTE, static fn (): array => $mail->send($actor->email));
-
-        return $back->with($message ?: ['error' => __('Too many attempts. Please wait a moment and try again.')]);
+        // Counted before sending, which can take long: RateLimiter::attempt() counts after it and lets others through meanwhile.
+        return $back->with(RateLimiter::hit("admin-test-mail:{$actor->id}") > self::TESTS_PER_MINUTE
+            ? ['error' => __('Too many attempts. Please wait a moment and try again.')]
+            : $mail->send($actor->email));
     }
 
     private function actor(Request $request): Member

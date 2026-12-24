@@ -11,6 +11,8 @@ the rest. Class names leave out the leading `App\`.
 
 ## 4.0.0-alpha.6
 
+- **Coming from 4.0.0-alpha.4**, the merge reports a conflict in `tests/Feature/Design/CustomizingCssEndpointTest.php` also where the
+  site did not touch it. Take the release's file.
 - **Fifteen admin settings pages are no longer Filament pages**: `Filament\Pages\` `SnsBaseSettings`, `RegistrationSettings`,
   `MemberPrivacySettings`, `SitePolicySettings`, `HtmlInsertionSettings`, `LoginScreenSettings`, `LandingPageSettings`,
   `FeatureSettings`, `TimelineSettings`, `DiarySettings`, `GroupSettings`, `StickerSettings`, `ImageSettings`,

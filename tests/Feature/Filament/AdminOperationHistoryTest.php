@@ -266,6 +266,7 @@ class AdminOperationHistoryTest extends TestCase
         $operation = $this->only(AdminOperationType::SettingsChanged);
         $this->assertSame([$template->value], $operation->details['items']);
         $this->assertSame($template->caption(), AdminOperationText::note($operation));
+        $this->assertStringContainsString('Mail template settings', AdminOperationText::headline($operation));
     }
 
     /** Every settings page with a form has to record its save. */

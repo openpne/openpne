@@ -146,7 +146,11 @@ final class MailTemplateSettings extends Screen
     public function save(MailTemplate $template, array $sent, Member $actor): void
     {
         $before = SettingsSnapshot::of(fn (): array => [$template->value => json_encode($this->values($template), JSON_THROW_ON_ERROR)]);
-        DB::transaction(fn () => $this->store($template, [...$this->values($template), ...$sent]));
+        DB::transaction(function () use ($template, $sent): void {
+            // Locks the row, made if there is none, before the values are read: a save in between would be written over.
+            DB::table('mail_templates')->upsert([['key' => $template->value, 'is_enabled' => true]], ['key'], ['key']);
+            $this->store($template, [...$this->values($template), ...$sent]);
+        });
         $before->record(self::class, $actor);
 
         app(MailTemplateService::class)->clearCache();
@@ -167,7 +171,7 @@ final class MailTemplateSettings extends Screen
             // A default body, and a blank or default subject, are stored as NULL so the row keeps tracking the registry wording.
             $typedBody = str_replace("\r\n", "\n", (string) $values["{$locale}__body"]);
             $body = $typedBody !== $template->defaultBody($locale) ? $typedBody : null;
-            $typed = trim((string) ($values["{$locale}__subject"] ?? ''));
+            $typed = mb_trim((string) ($values["{$locale}__subject"] ?? ''));
             $subject = $typed !== '' && $typed !== (string) $template->defaultSubject($locale) ? $typed : null;
 
             if ($body !== null || $subject !== null) {
@@ -177,19 +181,7 @@ final class MailTemplateSettings extends Screen
 
         $id = DB::table('mail_templates')->where('key', $template->value)->value('id');
 
-        if ($enabled && $overrides === []) {
-            if ($id !== null) {
-                DB::table('mail_template_translations')->where('mail_template_id', $id)->delete();
-                DB::table('mail_templates')->where('id', $id)->delete();
-            }
-
-            return;
-        }
-
-        DB::table('mail_templates')->upsert([['key' => $template->value, 'is_enabled' => $enabled]], ['key'], ['is_enabled']);
-        // Locking, as a row another save has inserted since the read above is not in this transaction's snapshot (MySQL).
-        $id = DB::table('mail_templates')->where('key', $template->value)->lockForUpdate()->value('id');
-
+        DB::table('mail_templates')->where('id', $id)->update(['is_enabled' => $enabled]);
         foreach ($overrides as $locale => $override) {
             DB::table('mail_template_translations')->upsert(
                 [['mail_template_id' => $id, 'locale' => $locale, ...$override]],
@@ -197,12 +189,17 @@ final class MailTemplateSettings extends Screen
                 ['subject', 'body'],
             );
         }
-        // After the writes: a DELETE that finds no row locks the gap where another template's rows go (MySQL),
-        // so two saves that each delete first deadlock.
-        DB::table('mail_template_translations')
+        // By id, and only rows that are there: a DELETE that finds none locks the gap where another template's rows go (MySQL).
+        $dropped = DB::table('mail_template_translations')
             ->where('mail_template_id', $id)
             ->whereIn('locale', array_diff(SetLocale::SUPPORTED_LOCALES, array_keys($overrides)))
-            ->delete();
+            ->pluck('id');
+        if ($dropped->isNotEmpty()) {
+            DB::table('mail_template_translations')->whereIn('id', $dropped)->delete();
+        }
+        if ($enabled && $overrides === []) {
+            DB::table('mail_templates')->where('id', $id)->delete();
+        }
     }
 
     /**
