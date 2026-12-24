@@ -144,8 +144,23 @@ class PushSubscriptionEndpointTest extends TestCase
         ];
     }
 
+    /**
+     * The push library reports such an address in its short form, which then names no stored row.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function respelledEndpoints(): array
+    {
+        return [
+            'host in capitals' => ['https://Push.Example.com/s'],
+            'the default port written out' => ['https://push.example.com:443/s'],
+            'host with a percent-encoded letter' => ['https://pu%73h.example.com/s'],
+        ];
+    }
+
     #[DataProvider('rejectedEndpoints')]
     #[DataProvider('numericHostEndpoints')]
+    #[DataProvider('respelledEndpoints')]
     public function test_an_endpoint_this_site_will_not_post_to_is_rejected(string $endpoint): void
     {
         $member = Member::factory()->create();
@@ -172,7 +187,7 @@ class PushSubscriptionEndpointTest extends TestCase
     }
 
     #[DataProvider('rejectedEndpoints')]
-    public function test_the_unsubscribe_rejects_the_shapes_the_store_rejects_besides_numeric_hosts(string $endpoint): void
+    public function test_the_unsubscribe_rejects_the_shapes_no_rule_ever_stored(string $endpoint): void
     {
         $member = Member::factory()->create();
 
@@ -201,6 +216,17 @@ class PushSubscriptionEndpointTest extends TestCase
         data_set($payload, $field, $value);
 
         $this->actingAs($member)->post('/push/subscriptions', $payload)->assertInvalid($field);
+
+        $this->assertSame(0, $member->pushSubscriptions()->count());
+    }
+
+    #[DataProvider('respelledEndpoints')]
+    public function test_a_respelled_endpoint_stored_under_the_earlier_rule_can_still_be_unsubscribed(string $endpoint): void
+    {
+        $member = Member::factory()->create();
+        $member->updatePushSubscription($endpoint, $this->validP256dh(), 'YWJjZGVmZ2hpamtsbW5vcA', 'aes128gcm');
+
+        $this->actingAs($member)->post('/push/subscriptions/delete', ['endpoint' => $endpoint])->assertNoContent();
 
         $this->assertSame(0, $member->pushSubscriptions()->count());
     }

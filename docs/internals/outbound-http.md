@@ -50,7 +50,10 @@ weaker one:
   shape is knowable in advance and is fixed on store by
   [`PushEndpoint`](../../app/Rules/PushEndpoint.php): https, port 443, a named host, no userinfo,
   printable ASCII within the column's width (the store's charset is ascii, so this is also what it
-  can hold). An address literal is refused — a real push service is always a name.
+  can hold). An address literal is refused — a real push service is always a name. A host in capitals or
+  a written-out port is refused too: no browser spells one, and the send's report, which spells the
+  address the short way, would not find the row to expire or to log. `Member::routeNotificationForWebPush()`
+  asks the same rule at each send, so a row stored under an earlier, looser one is passed over.
 - **There is a second transport, and it is unguarded.** `flushPooled()` sends on an async client the
   library discovers from whatever is installed, with no options at all. Today nothing installed
   implements the interface it looks for, so it throws. That is the only thing that keeps the factory's
@@ -66,12 +69,15 @@ global HTTP middleware, request logging and `Http::fake()` do not see push reque
 
 What is not covered: the host is judged as a **name**, never as an address, so a name that resolves
 to a private address is not caught, and there is no connection pin — DNS may answer differently at
-send time than it did at store time. Two things bound that residue rather than close it: writing a
-row takes a signed-in member and survives a per-member cap, and **no response body is ever read back
-to anyone** — the channel consumes status codes only, to expire dead subscriptions, and the client
+send time than it did at store time. Three things bound that residue rather than close it: writing a
+row takes a signed-in member and survives a per-member cap; the certificate is checked before a byte of
+the request is sent, so an internal host sees a TLS handshake and no more unless it holds one for the
+member's name; and **no response body is ever read back to anyone** — the channel consumes status codes only, to expire dead subscriptions, and the client
 keeps at most `PushClientFactory::MAX_RESPONSE_BYTES` of a body before aborting the transfer, so an
 endpoint that answers at length costs the worker no more than that (response headers are not
-bounded here beyond libcurl's own limits).
+bounded here beyond libcurl's own limits). Resolving and pinning as `SafeHttpFetcher` does would add
+name lookups no option here bounds: ten devices on slow names of a member's own would hold the job, or on
+an inline queue somebody else's request, past the budget `config/webpush.php` keeps.
 
 The client is reachable only from the push seam, by test — the boundary test would not otherwise stop
 anything in `App\Outbound` from fetching on it. The failed-push log quotes a Guzzle message and only
