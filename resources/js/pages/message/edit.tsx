@@ -1,5 +1,5 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { COMPOSE_FORM_ID, ComposeSheetAction } from '@/components/compose/compose-sheet-action';
 import { CurrentImagesField } from '@/components/current-images-field';
@@ -33,8 +33,16 @@ export default function MessageEdit() {
     });
     useUnsavedGuard(form.isDirty);
     const [active, setActive] = useState<'send' | 'draft' | null>(null);
+    // This form is sent by its buttons' own clicks, which the hold on a submit does not see.
+    const [shrinking, setShrinking] = useState(false);
+    const [held, setHeld] = useState<'send' | 'draft' | null>(null);
 
     const submit = (action: 'send' | 'draft') => {
+        if (shrinking) {
+            setHeld(action);
+
+            return;
+        }
         setActive(action);
         form.transform((data) => ({ ...data, action }));
         form.post(`/message/edit/${draft.id}`, { forceFormData: true, onFinish: () => setActive(null) });
@@ -45,6 +53,18 @@ export default function MessageEdit() {
     };
 
     const incomplete = form.data.subject.trim() === '' || form.data.body.trim() === '';
+
+    // Made again from the render that holds the shrunk files.
+    const latest = useRef(submit);
+    latest.current = submit;
+    useEffect(() => {
+        if (held !== null && !shrinking) {
+            setHeld(null);
+            if (!incomplete) {
+                latest.current(held);
+            }
+        }
+    }, [held, shrinking, incomplete]);
 
     return (
         <>
@@ -58,12 +78,12 @@ export default function MessageEdit() {
                     variant="secondary"
                     size="sm"
                     onClick={() => submit('draft')}
-                    loading={active === 'draft'}
+                    loading={active === 'draft' || held === 'draft'}
                     disabled={form.processing || incomplete}
                 >
                     {t('Save as draft')}
                 </Button>
-                <Button size="sm" onClick={() => submit('send')} loading={active === 'send'} disabled={form.processing || incomplete}>
+                <Button size="sm" onClick={() => submit('send')} loading={active === 'send' || held === 'send'} disabled={form.processing || incomplete}>
                     {t('Send')}
                 </Button>
             </ComposeSheetAction>
@@ -105,16 +125,16 @@ export default function MessageEdit() {
 
                     <CurrentImagesField images={draft.images} files={draft.files} removedIds={form.data.remove_images} onToggle={toggleRemove} />
 
-                    <ImagesField id="message_images" label={t('Add attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} />
+                    <ImagesField id="message_images" label={t('Add attachments')} files={form.data.images} onChange={(files) => form.setData('images', files)} errors={form.errors} onBusy={setShrinking} />
 
                     <FormActions className="max-lg:hidden">
-                        <Button onClick={() => submit('send')} loading={active === 'send'} disabled={form.processing || incomplete}>
+                        <Button onClick={() => submit('send')} loading={active === 'send' || held === 'send'} disabled={form.processing || incomplete}>
                             {t('Send')}
                         </Button>
                         <Button
                             variant="secondary"
                             onClick={() => submit('draft')}
-                            loading={active === 'draft'}
+                            loading={active === 'draft' || held === 'draft'}
                             disabled={form.processing || incomplete}
                         >
                             {t('Save as draft')}

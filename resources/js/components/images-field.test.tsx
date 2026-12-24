@@ -5,6 +5,7 @@ import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 import { shrink } from '@/lib/image-shrink';
 import { ImagesField, useShrunkPick } from './images-field';
+import { SingleImageInput } from './single-image-input';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
@@ -452,12 +453,12 @@ test('a picture dropped on the field\'s form, or pasted into it, is added like a
     expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ name: 'dropped.png' })]);
     // Ignored while the drop's shrink is still running, as the disabled input would be; taken once it has settled.
     expect(fireEvent.paste(container.querySelector('textarea')!, { clipboardData: { files: [small('image/png', 'early.png')], getData: () => '' } })).toBe(false);
-    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(container.textContent).not.toContain('Processing attachments…'));
     expect(onChange.mock.calls.flat(2).map((file) => (file as File).name)).not.toContain('early.png');
     expect(fireEvent.paste(container.querySelector('textarea')!, { clipboardData: { files: [small('image/png', 'shot.png')], getData: () => '' } })).toBe(false);
     expect(onChange).toHaveBeenLastCalledWith([expect.objectContaining({ name: 'shot.png' })]);
     // The field shows the ring while a picture is over its form, once nothing is running.
-    await waitFor(() => expect(onChange).toHaveBeenCalledTimes(4));
+    await waitFor(() => expect(container.textContent).not.toContain('Processing attachments…'));
     fireEvent.dragEnter(form, { dataTransfer: drag });
     expect(container.textContent).toContain('Drop a file here');
 });
@@ -475,4 +476,115 @@ test('at the cap a drop is swallowed without a note, as the disabled input takes
 
     expect(onChange).not.toHaveBeenCalled();
     expect(container.textContent).not.toContain('You can attach up to');
+});
+
+/** A decode that waits for `finish`, of a picture large enough to be written again. */
+function decodesOnceTold() {
+    canvasAnswering();
+    let finish!: () => void;
+    const slow = new Promise<void>((resolve) => {
+        finish = resolve;
+    });
+    vi.stubGlobal('createImageBitmap', async () => {
+        await slow;
+
+        return { width: 4000, height: 4000, close: () => {} };
+    });
+
+    return () => finish();
+}
+
+/** What an Inertia form does to the files in it whenever another of its fields is written. */
+const cloned = (file: File) => new File([file], file.name, { type: file.type });
+
+function ClonedForm({ onSubmit }: { onSubmit: (data: { body: string; images: File[]; image: File | null }) => void }) {
+    const [data, setData] = useState({ body: 'x', images: [] as File[], image: null as File | null });
+    const write = (change: Partial<typeof data>) => setData((was) => ({ ...was, images: was.images.map(cloned), image: was.image && cloned(was.image), ...change }));
+    const picked = useShrunkPick(data.image, (image) => write({ image }));
+
+    return (
+        <form
+            onReset={() => write({ images: [], image: null })}
+            onSubmit={(event) => {
+                event.preventDefault();
+                onSubmit(data);
+            }}
+        >
+            <input aria-label="Body" value={data.body} onChange={(event) => write({ body: event.target.value })} />
+            <ImagesField id="images" label="Attachments" files={data.images} onChange={(images) => write({ images })} errors={{}} />
+            <SingleImageInput id="image" picked={picked} />
+            <button type="submit" disabled={data.body === ''}>
+                Post
+            </button>
+        </form>
+    );
+}
+
+function clonedForm() {
+    const onSubmit = vi.fn<(data: { body: string; images: File[]; image: File | null }) => void>();
+    const view = renderWithProviders(<ClonedForm onSubmit={onSubmit} />);
+    const pick = (selector: string, ...files: File[]) => fireEvent.change(view.container.querySelector(selector)!, { target: { files } });
+
+    return { ...view, onSubmit, pick, post: view.getByText('Post'), settled: () => waitFor(() => expect(view.container.textContent).not.toContain('Processing')) };
+}
+
+test('a submit during a shrink waits, and goes once with the shrunk files and what was written meanwhile', async () => {
+    const finish = decodesOnceTold();
+    const { onSubmit, pick, post, getByLabelText } = clonedForm();
+
+    pick('#images', small('image/heic', 'a.heic'), small('image/heic', 'b.heic'));
+    pick('#image', small('image/heic', 'c.heic'));
+    fireEvent.click(post);
+    fireEvent.click(post);
+    fireEvent.change(getByLabelText('Body'), { target: { value: 'later' } });
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(post.hasAttribute('data-held')).toBe(true);
+
+    finish();
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onSubmit).toHaveBeenCalledOnce();
+    const sent = onSubmit.mock.lastCall![0];
+    expect([sent.body, ...sent.images.map((file) => file.name), sent.image?.name]).toEqual(['later', 'a.jpg', 'b.jpg', 'c.jpg']);
+    expect(post.hasAttribute('data-held')).toBe(false);
+});
+
+test('a held submit is dropped when its button is switched off meanwhile', async () => {
+    const finish = decodesOnceTold();
+    const { onSubmit, pick, post, getByLabelText, settled } = clonedForm();
+
+    pick('#images', small('image/heic', 'a.heic'));
+    fireEvent.click(post);
+    fireEvent.change(getByLabelText('Body'), { target: { value: '' } });
+    finish();
+    await settled();
+    expect(onSubmit).not.toHaveBeenCalled();
+});
+
+test('files removed while the shrink runs stay removed, and the others are matched by place even under one name', async () => {
+    const finish = decodesOnceTold();
+    const { onSubmit, pick, post, getAllByRole, settled } = clonedForm();
+
+    pick('#images', small('application/pdf', 'kept.pdf'));
+    await settled();
+    // Phones give every picture of a pick the same name.
+    pick('#images', small('image/heic', 'image.heic'), small('image/heic', 'image.heic'));
+    fireEvent.click(getAllByRole('button', { name: 'Remove image.heic' })[0]!);
+    finish();
+    await settled();
+    fireEvent.click(post);
+    expect(onSubmit.mock.lastCall![0].images.map((file) => file.name)).toEqual(['kept.pdf', 'image.jpg']);
+});
+
+test('a reset while the shrink runs leaves the emptied field alone', async () => {
+    const finish = decodesOnceTold();
+    const { container, onSubmit, pick, post, settled } = clonedForm();
+
+    pick('#images', small('image/heic', 'a.heic'));
+    pick('#image', small('image/heic', 'c.heic'));
+    fireEvent.reset(container.querySelector('form')!);
+    finish();
+    await settled();
+    fireEvent.click(post);
+    expect(onSubmit.mock.lastCall![0]).toMatchObject({ images: [], image: null });
 });
