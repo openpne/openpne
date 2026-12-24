@@ -9,8 +9,11 @@ vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 const hook = vi.hoisted(() => ({
     isSupported: true,
     verify: vi.fn(async () => {}),
-    options: undefined as undefined | { onError?: (e: Error) => void; onSuccess?: (r: { redirect?: string }) => void; autofill?: boolean },
+    options: undefined as undefined | { onError?: (e: Error) => void; onSuccess?: (r: { redirect?: string }) => void },
 }));
+const offer = vi.hoisted(() => vi.fn<(signal: AbortSignal) => Promise<{ redirect?: string } | undefined>>(async () => undefined));
+
+vi.mock('@/lib/passkeys', async (original) => ({ ...(await original<typeof import('@/lib/passkeys')>()), offerPasskeyLogin: offer }));
 
 vi.mock('@laravel/passkeys/react', () => ({
     usePasskeyVerify: (options: typeof hook.options) => {
@@ -25,7 +28,14 @@ afterEach(() => {
     vi.unstubAllGlobals();
     hook.isSupported = true;
     hook.verify.mockClear();
+    offer.mockReset().mockResolvedValue(undefined);
 });
+
+function anchored() {
+    const anchor = document.createElement('input');
+    anchor.setAttribute('autocomplete', 'email webauthn');
+    document.body.append(anchor);
+}
 
 test('renders nothing where WebAuthn is unsupported', () => {
     hook.isSupported = false;
@@ -37,17 +47,15 @@ test('renders nothing where WebAuthn is unsupported', () => {
 test('leaves the picker unarmed when the page has no field to anchor it to', () => {
     renderWithProviders(<PasskeySignIn />);
 
-    expect(hook.options?.autofill).toBe(false);
+    expect(offer).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Sign in with a passkey' })).toBeTruthy();
 });
 
-test('arms autofill and runs the ceremony from the button', async () => {
-    const anchor = document.createElement('input');
-    anchor.setAttribute('autocomplete', 'email webauthn');
-    document.body.append(anchor);
+test('arms the picker once and runs the ceremony from the button', async () => {
+    anchored();
     renderWithProviders(<PasskeySignIn />);
 
-    expect(hook.options?.autofill).toBe(true);
+    expect(offer).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with a passkey' }));
     await act(() => Promise.resolve());
@@ -65,6 +73,24 @@ test('a verified passkey sends the member where the server said', async () => {
 
     act(() => hook.options?.onSuccess?.({}));
     expect(assign).toHaveBeenLastCalledWith('/');
+});
+
+test('a passkey picked in the list signs the member in, and not once the page was left', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { assign });
+    anchored();
+    offer.mockResolvedValue({ redirect: '/home' });
+    renderWithProviders(<PasskeySignIn />);
+    await act(() => Promise.resolve());
+    expect(assign).toHaveBeenCalledWith('/home');
+
+    let pick: (answer: { redirect: string }) => void = () => {};
+    offer.mockReturnValue(new Promise((resolve) => (pick = resolve)));
+    const { unmount } = renderWithProviders(<PasskeySignIn />);
+    unmount();
+    expect(offer.mock.lastCall![0].aborted).toBe(true);
+    await act(async () => pick({ redirect: '/late' }));
+    expect(assign).toHaveBeenCalledTimes(1);
 });
 
 test('a refusal that follows the member picking a passkey is shown', () => {
