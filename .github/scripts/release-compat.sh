@@ -165,8 +165,10 @@ rehearse() {
   php artisan route:clear
   php artisan view:clear
   php artisan event:clear
-  php artisan filament:optimize-clear
+  # The admin panel of 4.0.0-alpha.5 and older.
+  if [ -d vendor/filament ]; then php artisan filament:optimize-clear; fi
   git checkout --quiet --detach "$target"
+  rm -rf public/js/filament public/css/filament public/fonts/filament
   composer install --no-dev --optimize-autoloader --no-interaction --no-progress
   npm ci
   # The older release's build is untracked and would outlive the checkout, answering for this one.
