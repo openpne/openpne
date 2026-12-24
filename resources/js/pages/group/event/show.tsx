@@ -137,7 +137,7 @@ export default function GroupEventShow() {
                 {roster !== 'closed' && <AddToCalendar eventId={event.id} unsaved={form.isDirty} />}
 
                 <RichBody body={event.body} bodyHtml={event.bodyHtml} />
-                <LinkCard card={event.linkCard} />
+                <LinkCard card={event.linkCard} control={event.linkCardControl} />
                 <YoutubeVideos videos={event.videos} />
                 <Polls of={event} />
                 <ImageGrid images={event.images} variant="post" className="mt-2" />

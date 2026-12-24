@@ -234,7 +234,7 @@ export function TalkMessageRow({
                     <EditedMark at={message.editedAt} />
                 </p>
             )}
-            <LinkCard card={message.linkCard} className="mt-2" />
+            <LinkCard card={message.linkCard} control={message.linkCardControl} className="mt-2" />
             <YoutubeVideos videos={message.videos} className="mt-2" />
             <Polls of={message} className="mt-2" />
             <ImageGrid images={message.images} variant="boxed" className={hasBody ? 'mt-2' : grouped ? undefined : 'mt-1'} />

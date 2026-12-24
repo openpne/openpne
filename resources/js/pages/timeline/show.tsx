@@ -88,7 +88,7 @@ export default function TimelineShow() {
                 <p className="whitespace-pre-wrap break-words">
                     <EntityText text={post.body} mentions={post.mentions} tags={post.tags} />
                 </p>
-                <LinkCard card={post.linkCard} />
+                <LinkCard card={post.linkCard} control={post.linkCardControl} />
                 <YoutubeVideos videos={post.videos} />
                 <Polls of={post} />
                 <ImageGrid images={post.images} variant="post" />

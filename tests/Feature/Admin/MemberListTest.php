@@ -63,6 +63,17 @@ class MemberListTest extends TestCase
         $this->assertSame([$rejected->id, $this->admin->id, 1], $this->ids('sort=password&administrator=maybe&q[]=x'));
     }
 
+    public function test_ai_accounts_are_narrowed_to_and_name_their_owner(): void
+    {
+        $ai = Member::factory()->aiAccount($this->primary)->create();
+
+        $this->assertSame([$ai->id], $this->ids('ai_account=1'));
+        $this->assertSame([$this->admin->id, 1], $this->ids('ai_account=0'));
+        $this->get('/admin/members')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('list.rows.0.aiOwner', 'Primary (ID: 1)')
+            ->where('list.rows.1.aiOwner', null));
+    }
+
     public function test_a_page_past_the_end_shows_the_last_one_and_the_queries_do_not_grow_with_the_rows(): void
     {
         $this->ids('');

@@ -102,7 +102,7 @@ export default function DiaryShow() {
 
                 <RichBody body={diary.body} bodyHtml={diary.bodyHtml} />
 
-                <LinkCard card={diary.linkCard} />
+                <LinkCard card={diary.linkCard} control={diary.linkCardControl} />
 
                 <YoutubeVideos videos={diary.videos} />
                 <Polls of={diary} />
