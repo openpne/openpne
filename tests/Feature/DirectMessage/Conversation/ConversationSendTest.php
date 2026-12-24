@@ -5,12 +5,15 @@ namespace Tests\Feature\DirectMessage\Conversation;
 use App\Http\Requests\DirectMessage\StoreChatMessageRequest;
 use App\Models\DirectMessage;
 use App\Models\DirectMessageRecipient;
+use App\Models\Group;
 use App\Models\Member;
+use App\Models\Sticker;
 use App\Support\SnsSettingKey;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
+use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -373,5 +376,26 @@ class ConversationSendTest extends ConversationTestCase
 
         $this->setSnsSetting(SnsSettingKey::FeatureStickersEnabled, false);
         $this->actingAs($viewer)->postJson($url, ['body' => 'Thanks', 'sticker' => 'pop'])->assertCreated()->assertJsonPath('sticker', null);
+    }
+
+    public function test_only_the_sites_own_pictures_go_as_stickers(): void
+    {
+        Notification::fake();
+        [$viewer, $counterpart] = Member::factory()->count(2)->create();
+        $url = "/messages/{$counterpart->getKey()}";
+        $site = Sticker::factory()->create(['name' => 'Rice ball']);
+        $group = Sticker::factory()->create(['group_id' => Group::factory()->create()->getKey()]);
+
+        $this->actingAs($viewer)->get($url)->assertInertia(fn (Assert $page) => $page
+            ->has('stickers.pictures.site', 1)
+            ->where('stickers.pictures.site.0.name', 'Rice ball')
+            ->has('stickers.pictures.group', 0)
+            ->where('stickers.manageUrl', null));
+        $this->postJson($url, ['body' => 'Rice ball', 'sticker' => "picture:{$group->getKey()}"])->assertJsonValidationErrors('sticker');
+        $this->postJson($url, ['body' => 'anything', 'sticker' => "picture:{$site->getKey()}"])->assertCreated()->assertJsonPath('body', 'Rice ball')->assertJsonPath('sticker', null);
+
+        $this->actingAs($counterpart)->getJson("/messages/{$viewer->getKey()}/messages")->assertJsonCount(2, 'messages.0.stickerPicture.fitSources');
+        config(['openpne.surface_mode' => 'classic_default']);
+        $this->get('/message/read/'.DirectMessage::sole()->getKey())->assertSee('class="pictureSticker"', false)->assertSee('alt="Rice ball"', false);
     }
 }

@@ -41,7 +41,7 @@ class DirectMessageUpgrade extends UpgradeStep
     /** OpenPNE 3 had no stickers. */
     public function targetDefaults(): array
     {
-        return ['sticker'];
+        return ['sticker', 'sticker_id'];
     }
 
     public function gaps(): array

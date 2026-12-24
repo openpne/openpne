@@ -1,3 +1,4 @@
+import type { StickerPicture } from '@/components/stickers/picture-sticker';
 import type { AttachmentFile } from '@/types';
 import type { GridImage } from '@/components/image-grid';
 import type { LinkCardData } from '@/components/link-card';
@@ -15,6 +16,8 @@ export interface TalkMessage extends ChatStreamRow {
     body: string;
     /** The look the body is drawn in as a sticker; null for ordinary words. */
     sticker: string | null;
+    /** The registered picture it was sent as, whose name the body is. */
+    stickerPicture: StickerPicture | null;
     author: MemberRef | null; // null → the author has withdrawn from the SNS
     /** @mention ranges over the body, ascending and non-overlapping. Talk parses no hashtags. */
     mentions: MentionEntity[];

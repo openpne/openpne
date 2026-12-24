@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['group_id', 'member_id', 'in_reply_to_id', 'body', 'sticker'])]
+#[Fillable(['group_id', 'member_id', 'in_reply_to_id', 'body', 'sticker', 'sticker_id'])]
 class GroupMessage extends Model
 {
     /** @use HasFactory<GroupMessageFactory> */
@@ -57,5 +57,11 @@ class GroupMessage extends Model
     public function pictures(): HasMany
     {
         return PostAttachments::pictures($this->images());
+    }
+
+    /** @return BelongsTo<Sticker, $this> The registered picture it was sent as; `sticker` is the look of one made of words. */
+    public function pictureSticker(): BelongsTo
+    {
+        return $this->belongsTo(Sticker::class, 'sticker_id');
     }
 }

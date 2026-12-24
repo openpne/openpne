@@ -6,9 +6,11 @@ use App\Features\DirectMessage\DirectMessageAccess;
 use App\Features\DirectMessage\DirectMessageComposeData;
 use App\Features\DirectMessage\Exceptions\DirectMessageActionException;
 use App\Features\DirectMessage\Exceptions\DirectMessageActionFailure;
+use App\Features\Stickers\StickerLook;
 use App\Files\PostImages;
 use App\Models\DirectMessage;
 use App\Models\Member;
+use App\Models\Sticker;
 use App\Notifications\DirectMessage\DirectMessageReceivedNotification;
 use Illuminate\Http\UploadedFile;
 
@@ -43,7 +45,8 @@ class SendDirectMessage
                     'draft_recipient_id' => $asDraft ? $recipient->getKey() : null,
                     'subject' => $data->subject,
                     'body' => $data->body,
-                    'sticker' => $data->sticker?->value,
+                    'sticker' => $data->sticker instanceof StickerLook ? $data->sticker->value : null,
+                    'sticker_id' => $data->sticker instanceof Sticker ? $data->sticker->getKey() : null,
                     'is_draft' => $asDraft,
                     'parent_id' => $data->parentId,
                     'thread_id' => $data->threadId,

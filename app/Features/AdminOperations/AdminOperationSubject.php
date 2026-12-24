@@ -19,6 +19,7 @@ use App\Models\Navigation;
 use App\Models\Profile;
 use App\Models\ProfileOption;
 use App\Models\SiteReaction;
+use App\Models\Sticker;
 use App\Models\TimelinePost;
 use Illuminate\Database\Eloquent\Model;
 
@@ -42,6 +43,7 @@ enum AdminOperationSubject: string
     case Gadget = 'gadget';
     case BannerImage = 'banner_image';
     case SiteReaction = 'site_reaction';
+    case Sticker = 'sticker';
 
     public static function of(Model $record): ?self
     {
@@ -70,6 +72,7 @@ enum AdminOperationSubject: string
             Gadget::class => self::Gadget,
             BannerImage::class => self::BannerImage,
             SiteReaction::class => self::SiteReaction,
+            Sticker::class => self::Sticker,
             default => null,
         };
     }
@@ -79,7 +82,7 @@ enum AdminOperationSubject: string
     {
         return in_array($this, [
             self::GroupCategory, self::Profile, self::ProfileOption, self::Navigation, self::Gadget, self::BannerImage,
-            self::SiteReaction,
+            self::SiteReaction, self::Sticker,
         ], true);
     }
 
@@ -103,6 +106,7 @@ enum AdminOperationSubject: string
             self::Gadget => __('Gadget'),
             self::BannerImage => __('Banner image'),
             self::SiteReaction => __('Reaction'),
+            self::Sticker => __('Sticker'),
         };
     }
 }

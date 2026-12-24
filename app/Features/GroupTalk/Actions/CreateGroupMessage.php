@@ -15,6 +15,7 @@ use App\Jobs\SyncLinkCard;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Models\Sticker;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 
@@ -44,7 +45,7 @@ class CreateGroupMessage
         array $images = [],
         bool $mentionsRequired = false,
         ?GroupMessage $inReplyTo = null,
-        ?StickerLook $sticker = null,
+        StickerLook|Sticker|null $sticker = null,
     ): GroupMessage {
         if (! GroupTalkAccess::canPost($group, $author)) {
             throw new GroupTalkActionException(GroupTalkActionFailure::CannotPost);
@@ -62,7 +63,8 @@ class CreateGroupMessage
                     'group_id' => $group->getKey(),
                     'member_id' => $author->getKey(),
                     'body' => $body,
-                    'sticker' => $sticker?->value,
+                    'sticker' => $sticker instanceof StickerLook ? $sticker->value : null,
+                    'sticker_id' => $sticker instanceof Sticker ? $sticker->getKey() : null,
                     'in_reply_to_id' => $inReplyTo?->getKey(),
                 ]);
 

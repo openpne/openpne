@@ -23,7 +23,7 @@ use Illuminate\Contracts\Support\Htmlable;
  */
 class AiSettings extends SettingGroupPage
 {
-    protected static ?int $navigationSort = 21;
+    protected static ?int $navigationSort = 22;
 
     public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
     {

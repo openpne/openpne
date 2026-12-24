@@ -6,7 +6,7 @@ import { AttachmentPreview } from '@/components/compose/attachment-preview';
 import { useComposerEngaged } from '@/components/compose/compose-sheet-action';
 import { useImageUpload } from '@/components/images-field';
 import { shrink } from '@/lib/image-shrink';
-import { StickerPanel } from '@/components/stickers/sticker-panel';
+import { StickerPanel, type StickerTab } from '@/components/stickers/sticker-panel';
 import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/ui/tooltip';
@@ -18,7 +18,7 @@ import { focusAfterSend } from '@/lib/keep-focus';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { acceptPicks, isPicture, MAX_POST_IMAGES, sizeLabel, withinAttachmentCap } from '@/lib/image-picks';
 import { safeUrl } from '@/lib/safe-url';
-import { fitsSticker, type OfferedStickers } from '@/lib/stickers/layout';
+import { fitsSticker, type OfferedPicture, type OfferedStickers, pictureToken } from '@/lib/stickers/layout';
 import { useDropTarget } from '@/lib/use-drop-target';
 import { cn } from '@/lib/utils';
 
@@ -55,9 +55,9 @@ export function ChatComposer({
     above,
     field,
 }: {
-    /** `sticker` is the look the body is sent in; without one it is ordinary words. */
+    /** `sticker` is the look the body is sent in, or names a picture (pictureToken); without one it is ordinary words. */
     onSend: (body: string, images: File[], sticker?: string) => Promise<void>;
-    /** An offered word as a sticker, with what is written in the field staying there. */
+    /** An offered word or a registered picture as a sticker, with what is written in the field staying there. */
     onSendOffered?: (words: string, sticker: string) => Promise<void>;
     /** Null while the site has stickers switched off. */
     stickers?: OfferedStickers | null;
@@ -81,6 +81,7 @@ export function ChatComposer({
     const [capNote, setCapNote] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const [panelOpen, setPanelOpen] = useState(false);
+    const [tab, setTab] = useState<StickerTab>('words');
     // Stands until the field is written in: whichever was touched last, a word or the field, is what the looks show.
     const [picked, setPicked] = useState<string | null>(null);
     const panelId = useId();
@@ -208,6 +209,12 @@ export function ChatComposer({
         }
     };
 
+    const sendPicture = async (picture: OfferedPicture) => {
+        if (!sending && (await deliver(async () => onSendOffered?.(picture.name, pictureToken(picture)), null))) {
+            setPanelOpen(false);
+        }
+    };
+
     /** `taken` is what left the field for this send, and comes back if it is refused; null for nothing. Answers whether it was sent. */
     const deliver = async (write: () => Promise<void>, taken: string | null): Promise<boolean> => {
         setSending(true);
@@ -234,7 +241,7 @@ export function ChatComposer({
             setFieldErrors(errors);
             // The attachments render their own message; anything else — a refused reply id included —
             // surfaces here, and the staging stays for the member to resend or take back.
-            setError(errors.body ?? errors.reply_to_message_id ?? (imageErrorIn(errors) === '' ? t(tooLarge ? 'Too large to send. Shorten the text or reduce the attachments.' : 'Could not send. Try again.') : null));
+            setError(errors.body ?? errors.sticker ?? errors.reply_to_message_id ?? (imageErrorIn(errors) === '' ? t(tooLarge ? 'Too large to send. Shorten the text or reduce the attachments.' : 'Could not send. Try again.') : null));
 
             return false;
         } finally {
@@ -321,11 +328,14 @@ export function ChatComposer({
                 <StickerPanel
                     id={panelId}
                     offered={stickers}
+                    tab={tab}
+                    onTab={setTab}
                     words={stickerWords}
                     typedTooLong={picked === null && typed !== '' && !typedFits}
                     sending={sending}
                     onWords={setPicked}
                     onSend={(look) => void sendSticker(look)}
+                    onSendPicture={(picture) => void sendPicture(picture)}
                 />
             )}
             <div className="flex items-end gap-2">

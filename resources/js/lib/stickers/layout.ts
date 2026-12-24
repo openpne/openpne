@@ -1,12 +1,26 @@
 import { codePointLength } from '../code-points.ts';
 
+/** App\Features\Stickers\PictureSticker::face(). */
+export interface OfferedPicture {
+    id: number;
+    name: string;
+    imageUrl: string;
+}
+
 /** App\Features\Stickers\WordSticker::offered(). */
 export interface OfferedStickers {
     words: string[];
     looks: string[];
     /** In code points. */
     maxLength: number;
+    /** `group` is what the talk's own group registered, empty in a direct message. */
+    pictures: { site: OfferedPicture[]; group: OfferedPicture[] };
+    /** Where the writer may register the group's pictures; null for whoever may not. */
+    manageUrl: string | null;
 }
+
+/** What a send names in the place of a look (PictureSticker::picked()). */
+export const pictureToken = ({ id }: OfferedPicture): string => `picture:${id}`;
 
 /** The answer App\Features\Stickers\WordSticker::fits() gives. */
 export function fitsSticker(words: string, maxLength: number): boolean {

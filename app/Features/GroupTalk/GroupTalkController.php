@@ -22,6 +22,7 @@ use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
+use App\Features\Stickers\PictureSticker;
 use App\Features\Stickers\WordSticker;
 use App\Http\Controllers\Concerns\RespondsWithSurface;
 use App\Http\Controllers\Controller;
@@ -137,7 +138,7 @@ class GroupTalkController extends Controller
             'talkUnreadSnapshot' => GroupMessageSerializer::unreadSnapshot($snapshot),
             // The set travels with the page so that nothing in the bundle holds a copy of it.
             'reactionVocabulary' => ReactionVocabulary::offered(),
-            'stickers' => WordSticker::offered(),
+            'stickers' => WordSticker::offered($group, $permissions->canManage ? route('group.stickers.index', $group, absolute: false) : null),
             'openSections' => GroupPlace::openSections($group, $viewer),
             // Sent whether or not reactions are on: a late link card is reported through it too.
             'reactionsVersion' => $reactionsVersion,
@@ -312,8 +313,12 @@ class GroupTalkController extends Controller
         abort_unless(GroupTalkAccess::canPost($group, $viewer), 404);
         $inReplyTo = $this->replyTo($group, $request->replyToMessageId());
 
+        $picture = PictureSticker::picked($request->input('sticker'), $group, $request->pickedImages() !== []);
+
         try {
-            $message = $action($viewer, $group, $request->validated('body'), $request->mentions(), $request->pickedImages(), inReplyTo: $inReplyTo, sticker: $request->sticker());
+            $message = $picture === null
+                ? $action($viewer, $group, $request->validated('body'), $request->mentions(), $request->pickedImages(), inReplyTo: $inReplyTo, sticker: $request->sticker())
+                : $action($viewer, $group, $picture->name, inReplyTo: $inReplyTo, sticker: $picture);
         } catch (GroupTalkActionException) {
             abort(404);
         }
@@ -326,7 +331,7 @@ class GroupTalkController extends Controller
         $message->setRelation('author', $viewer->loadMissing('avatar.file'));
         // PostImages writes the join rows through the relation without populating it, so the
         // serializer would otherwise lazy-load one query per attachment.
-        $message->loadMissing('images.file');
+        $message->loadMissing('images.file', 'pictureSticker.file');
 
         return response()->json(
             // A message a moment old has no reactions, so the empty chip row is passed rather than
@@ -439,7 +444,7 @@ class GroupTalkController extends Controller
 
         $this->markLocalNavGroup($group);
 
-        return view('group-talk.delete', ['group' => $group, 'message' => $message->load('author.avatar.file', 'mentions', 'images.file')]);
+        return view('group-talk.delete', ['group' => $group, 'message' => $message->load('author.avatar.file', 'mentions', 'images.file', 'pictureSticker.file')]);
     }
 
     public function delete(Request $request, Group $group, GroupMessage $message, DeleteGroupMessage $action): JsonResponse|RedirectResponse

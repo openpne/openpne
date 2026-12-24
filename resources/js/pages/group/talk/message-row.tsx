@@ -9,6 +9,7 @@ import { EntityText } from '@/components/entity-text';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { LinkCard } from '@/components/link-card';
+import { PictureSticker } from '@/components/stickers/picture-sticker';
 import { drawsLook, Sticker } from '@/components/stickers/sticker';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { Tip } from '@/components/ui/tooltip';
@@ -192,7 +193,7 @@ export function TalkMessageRow({
     const t = useT();
     const author = message.author;
     const hasBody = message.body.trim() !== '';
-    const asSticker = hasBody && drawsLook(message.sticker);
+    const asSticker = hasBody && (message.stickerPicture !== null || drawsLook(message.sticker));
     const row = useRef<HTMLLIElement>(null);
     // An empty vocabulary is reactions switched off: no way to add, wherever the row offers one.
     const canReact = reactions.canReact && reactions.vocabulary.length > 0;
@@ -213,7 +214,11 @@ export function TalkMessageRow({
                 paragraph would leave its height behind. */}
             {asSticker && (
                 <div className={cn(!grouped && 'mt-1')}>
-                    <Sticker words={message.body} look={message.sticker!} className="w-50 max-w-full" />
+                    {message.stickerPicture !== null ? (
+                        <PictureSticker name={message.body} picture={message.stickerPicture} />
+                    ) : (
+                        <Sticker words={message.body} look={message.sticker!} className="w-50 max-w-full" />
+                    )}
                 </div>
             )}
             {hasBody && !asSticker && (
