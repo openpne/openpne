@@ -31,7 +31,8 @@ the rest. Class names leave out the leading `App\`.
   that is posted twice within 3 seconds is sent once.
 - **`react-easy-crop`** is version 6.
 - **The Instrument Sans font** is no longer built. No page loaded it; a layout of the site's own that calls
-  `@fonts` needs the `fonts` option in `vite.config.ts`.
+  `@fonts` needs the `fonts` option in `vite.config.ts` and the name at the front of `--font-sans` in
+  `resources/css/app.css`.
 
 ## 4.0.0-alpha.4
 
