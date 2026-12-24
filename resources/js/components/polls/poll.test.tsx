@@ -58,6 +58,18 @@ test('presses are written one after another, the last one last', async () => {
     expect(net.init(1).body).toBe(JSON.stringify({ option: 11, chosen: true }));
 });
 
+test('a double click is one vote', async () => {
+    const net = wire();
+    renderWithProviders(<Polls of={{ poll: poll() }} />);
+
+    fireEvent.click(choice('Sat'), { detail: 1 });
+    fireEvent.click(choice('Sat'), { detail: 2 });
+    await waitFor(() => expect(net.fetch).toHaveBeenCalled());
+    await net.settle(0, answer({ poll: poll({}, [[3, true], [1, false]]) }));
+    expect(net.fetch).toHaveBeenCalledTimes(1);
+    expect(choice('Sat').getAttribute('aria-pressed')).toBe('true');
+});
+
 test('a refused press goes back and says so', async () => {
     const net = wire();
     renderWithProviders(<Polls of={{ poll: poll() }} />);

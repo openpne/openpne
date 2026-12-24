@@ -307,13 +307,17 @@ class UpgradeRunnerTest extends TestCase
         $issue = DB::table('home_issues')->insertGetId(['number' => 1, 'issue_date' => '2026-11-01', 'window_start' => now(), 'published_at' => now()]);
         DB::table('home_issue_items')->insert(['home_issue_id' => $issue, 'section' => 'diaries', 'rank' => 1, 'source_type' => 'diary', 'source_id' => 1, 'score' => 1, 'stats' => '{}']);
 
+        $poll = DB::table('polls')->insertGetId(['pollable_type' => 'diary', 'pollable_id' => 1, 'question' => 'q', 'is_multiple' => false, 'shows_names' => true]);
+        $option = DB::table('poll_options')->insertGetId(['poll_id' => $poll, 'number' => 1, 'label' => 'a']);
+        DB::table('poll_votes')->insert(['poll_id' => $poll, 'poll_option_id' => $option, 'member_id' => $id, 'created_at' => now()]);
+
         foreach (['passkeys', 'push_subscriptions', 'home_issues'] as $table) {
             $this->assertDatabaseCount($table, 1);
         }
 
         (new UpgradeRunner(new InsertSelectCompiler, [new MemberUpgrade]))->reset();
 
-        $seeded = ['passkeys', 'personal_access_tokens', 'email_change_requests', 'oauth_access_tokens', 'oauth_refresh_tokens', 'oauth_auth_codes', 'oauth_device_codes', 'notifications', 'password_reset_tokens', 'push_subscriptions', 'home_issues', 'home_issue_items', 'member_covers'];
+        $seeded = ['passkeys', 'personal_access_tokens', 'email_change_requests', 'oauth_access_tokens', 'oauth_refresh_tokens', 'oauth_auth_codes', 'oauth_device_codes', 'notifications', 'password_reset_tokens', 'push_subscriptions', 'home_issues', 'home_issue_items', 'member_covers', 'polls', 'poll_options', 'poll_votes'];
         foreach ($seeded as $table) {
             $this->assertDatabaseCount($table, 0);
         }

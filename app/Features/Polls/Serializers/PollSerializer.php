@@ -50,7 +50,8 @@ final class PollSerializer
             'source' => $away ? [
                 'author' => PollHost::author($poll)?->name,
                 'place' => PollHost::place($host),
-                'url' => PollHost::url($poll),
+                // By way of the poll's own address, which counts the comments to find the page.
+                'url' => route('polls.show', $poll),
             ] : null,
         ];
     }

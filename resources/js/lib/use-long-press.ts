@@ -188,6 +188,10 @@ export function useLongPress(onLongPress: () => void, { enabled = true, own = fa
         onPointerDown: (e) => {
             // Before the own-element return: a tap on a chip inside the row is a new gesture for the row too.
             landed.current = landedReducer(landed.current, { type: 'down' }).landed;
+            // React also hands up what is pressed in a dialog or menu drawn elsewhere, which is no press on this.
+            if (e.target instanceof Node && !e.currentTarget.contains(e.target)) {
+                return;
+            }
             if (!own && e.target instanceof Element && e.target.closest(`[${OWN_ATTRIBUTE}]`) !== null) {
                 return;
             }

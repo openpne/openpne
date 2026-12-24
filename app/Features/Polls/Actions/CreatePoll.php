@@ -16,7 +16,11 @@ final class CreatePoll
     {
         $at = ['pollable_type' => $host->getMorphClass(), 'pollable_id' => $host->getKey()];
 
-        if ($draft === null || (! $host->wasRecentlyCreated && Poll::query()->where($at)->exists())) {
+        if ($draft === null) {
+            return;
+        }
+        // The edited post may be gone by now, and its poll would be left without one.
+        if (! $host->wasRecentlyCreated && ($host->newQuery()->toBase()->where('id', $host->getKey())->lockForUpdate()->value('id') === null || Poll::query()->where($at)->exists())) {
             return;
         }
 

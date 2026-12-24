@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Polls;
 
+use App\Features\Polls\Actions\CreatePoll;
+use App\Features\Polls\PollDraft;
 use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupEvent;
@@ -11,6 +13,7 @@ use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\Poll;
 use App\Models\TimelinePost;
+use App\Support\BodyFormat;
 use App\Support\SnsSettingKey;
 use App\Support\Visibility;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -94,6 +97,24 @@ class MakePollTest extends PollTestCase
 
         $this->setSnsSetting(SnsSettingKey::FeaturePollsEnabled, false);
         $this->postJson($url, [...$fields, 'body' => 'x', 'poll' => $this->written()])->assertJsonValidationErrors('poll');
+
+        $this->assertDatabaseCount('polls', 0);
+    }
+
+    public function test_a_question_that_becomes_the_body_is_read_as_it_was_typed(): void
+    {
+        $fields = ['title' => 'D', 'format' => 'markdown', 'visibility' => (string) Visibility::Members->value];
+        $this->post('/diary/create', [...$fields, 'body' => '', 'poll' => $this->written(question: '5*3*2 = ?')])->assertSessionHasNoErrors();
+        $this->post('/diary/create', [...$fields, 'body' => '*x*', 'poll' => $this->written()])->assertSessionHasNoErrors();
+
+        $this->assertSame([[BodyFormat::Plain, '5*3*2 = ?'], [BodyFormat::Markdown, '*x*']], Diary::query()->orderBy('id')->get()->map(fn (Diary $diary): array => [$diary->format, $diary->body])->all());
+    }
+
+    public function test_a_post_deleted_while_it_was_edited_gets_no_poll(): void
+    {
+        $diary = Diary::query()->findOrFail(Diary::factory()->create()->getKey());
+        Diary::query()->toBase()->delete();
+        CreatePoll::in($diary, new PollDraft('Which day?', ['Sat', 'Sun']));
 
         $this->assertDatabaseCount('polls', 0);
     }

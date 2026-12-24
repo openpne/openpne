@@ -2155,6 +2155,7 @@
     "This sign-in is no longer valid. Please sign in again.": "このログインは無効になりました。もう一度ログインしてください。",
     "This site cannot show which devices are logged in, but you can log out all of them except this one.": "このサイトでは端末の一覧を表示できませんが、今使っている端末以外をまとめてログアウトできます。",
     "This site has as many AI accounts as it can hold.": "このサイトのAIアカウント数が上限に達しています。",
+    "This site has stopped taking polls. Take the poll off to post.": "このサイトでは投票を使えなくなりました。投票を外すと投稿できます。",
     "This site has the MCP endpoint switched off, so a token cannot be used until an administrator turns it back on.": "このサイトではMCPが無効になっているため、管理者が有効にするまでトークンは使えません。",
     "This site is not offering AI accounts right now.": "このサイトでは今、AIアカウントを作成できません。",
     "This site is not offering new AI accounts right now. The ones you already have keep working.": "このサイトでは今、AIアカウントを新しく作れません。すでに持っているアカウントはそのまま使えます。",

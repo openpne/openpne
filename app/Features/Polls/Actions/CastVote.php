@@ -40,7 +40,9 @@ class CastVote
                 return $votes->where('poll_option_id', $optionId)->delete() > 0;
             }
 
-            $moved = $locked->is_multiple ? 0 : (clone $votes)->where('poll_option_id', '!=', $optionId)->delete();
+            // Read first: an empty range deleted would lock the gap where another poll's votes go in.
+            $others = $locked->is_multiple ? [] : (clone $votes)->where('poll_option_id', '!=', $optionId)->pluck('id')->all();
+            $moved = $others === [] ? 0 : DB::table('poll_votes')->whereIntegerInRaw('id', $others)->delete();
             $added = DB::table('poll_votes')->insertOrIgnore([
                 'poll_id' => $locked->getKey(),
                 'poll_option_id' => $optionId,

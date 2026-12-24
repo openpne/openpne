@@ -16,7 +16,7 @@ the place deletes the post, and the poll goes with it: `pollable` has no foreign
 [`PollSweep`](../../app/Features/Polls/PollSweep.php) beside its sweep of the reactions.
 
 **A post written with no words has the question for its body**, set before validation
-([`PollRules`](../../app/Http/Requests/Concerns/PollRules.php)). Search, excerpts, notifications and mails
+([`PollRules`](../../app/Http/Requests/Concerns/PollRules.php)), as plain text. Search, excerpts, notifications and mails
 quote a body and so need no case for a poll. The poll does not repeat a question that is the body (`isAsked`).
 
 What was asked is fixed once posted: neither the question, the choices nor whether names are shown can be
@@ -24,7 +24,7 @@ edited, since votes were given on them. A diary, a topic or an event without a p
 
 ## Its link draws it
 
-`/polls/{id}` leads to the post. Pasted in another body, it is an internal card
+`/polls/{id}` leads to the post, a comment's to the page of the thread it is on. Pasted in another body, it is an internal card
 ([link-cards.md](link-cards.md#links-to-this-site-are-never-fetched)) that
 [`BodyAttachments`](../../app/LinkCard/BodyAttachments.php) draws as the poll itself, `linkedPoll`: the
 same votes, votable there too, with the author and the place it is from. **The audience stays the

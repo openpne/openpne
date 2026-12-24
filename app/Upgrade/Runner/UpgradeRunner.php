@@ -815,6 +815,8 @@ final class UpgradeRunner
         // The front page's past issues name their stories by id alone, and would hold back the upgraded site's stories that take those ids.
         DB::table('home_issue_items')->delete();
         DB::table('home_issues')->delete();
+        // No cascade runs while the foreign keys are off, and nothing else names these.
+        DB::table('poll_options')->delete();
 
         foreach (self::MEMBER_OWNED_TABLES as $table) {
             DB::table($table)->delete();

@@ -8,7 +8,7 @@ import { renderWithProviders } from '@/lib/test-render';
 
 const site = vi.hoisted(() => ({ polls: true }));
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
-vi.mock('@inertiajs/react', () => ({ usePage: () => ({ props: { enabledFeatures: site } }) }));
+vi.mock('@inertiajs/react', () => ({ usePage: () => ({ props: { enabledFeatures: site } }), router: { on: () => () => {} } }));
 
 afterEach(() => {
     cleanup();
@@ -60,6 +60,32 @@ test('a poll is written, corrected and taken off without sending the form around
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Take the poll off' }));
     expect(draft()).toBeNull();
+});
+
+test('Escape keeps what was written, and Cancel does not', () => {
+    renderWithProviders(<Host />);
+    fireEvent.click(screen.getByRole('button', { name: 'Attach a poll' }));
+    type('Choice 1', 'Sat');
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.getByLabelText<HTMLInputElement>('Choice 1').value).toBe('Sat');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('a poll written before polls were switched off can still be taken off', () => {
+    const { rerender } = renderWithProviders(<Host />);
+    fireEvent.click(screen.getByRole('button', { name: 'Attach a poll' }));
+    type('Question', 'Which day?');
+    type('Choice 1', 'Sat');
+    type('Choice 2', 'Sun');
+    fireEvent.submit(screen.getByRole('dialog').querySelector('form')!);
+
+    site.polls = false;
+    rerender(<Host errors={{ poll: 'Not here.' }} />);
+    expect(screen.getByRole('alert').textContent).toBe('Not here.');
+    fireEvent.click(screen.getByRole('button', { name: 'Take the poll off' }));
+    expect(screen.queryByRole('button')).toBeNull();
 });
 
 test('a site with polls switched off offers none', () => {

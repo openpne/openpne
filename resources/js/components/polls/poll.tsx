@@ -1,4 +1,3 @@
-import { Link } from '@inertiajs/react';
 import { Check, Copy, Ellipsis, Lock, LockOpen, Send, Trash2 } from 'lucide-react';
 import { type CSSProperties, useContext, useState } from 'react';
 import { Avatar } from '@/components/avatar';
@@ -49,9 +48,10 @@ function Poll({ rendered, className }: { rendered: PollData; className?: string 
             {source !== null && (
                 <p className="mb-1 text-xs break-words text-muted-foreground">
                     {source.author !== null && <>{t("From :name's poll", { name: source.author })} · </>}
-                    <Link href={source.url} className="text-link hover:underline">
+                    {/* No Link: the address answers with another one, and a visit in place loses its place on the page. */}
+                    <a href={source.url} className="text-link hover:underline">
                         {source.place}
-                    </Link>
+                    </a>
                 </p>
             )}
             <div className="flex items-start gap-2">
@@ -145,7 +145,8 @@ function Choice({ option, poll, leads, onVote }: { option: PollChoice; poll: Pol
         <button
             type="button"
             aria-pressed={option.mine}
-            onClick={() => onVote(option.id, !option.mine)}
+            // The second click of a double click would take the first one's vote back.
+            onClick={(event) => event.detail < 2 && onVote(option.id, !option.mine)}
             className={cn(frame, 'cursor-pointer border-field-border transition-colors hover:border-link focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none')}
         >
             {inside}

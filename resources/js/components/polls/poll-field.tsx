@@ -10,6 +10,7 @@ import { Tip } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
 import { POLL_LIMITS, type PollDraft } from '@/lib/polls/types';
 import { pollErrorIn, usableOptions } from '@/lib/polls/votes';
+import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PageProps } from '@/types';
 
 /** A poll for the post a form writes: a button, and the poll in its place once it is written. */
@@ -18,7 +19,8 @@ export function PollField({ draft, onChange, errors }: { draft: PollDraft | null
     const { enabledFeatures } = usePage<PageProps>().props;
     const [editing, setEditing] = useState(false);
 
-    if (!enabledFeatures.polls) {
+    // Switched off meanwhile, a poll already written still has to be seen, to be taken off.
+    if (!enabledFeatures.polls && draft === null) {
         return null;
     }
 
@@ -77,7 +79,8 @@ export function PollDialog({ draft, onDone, onClose }: { draft: PollDraft | null
     const [error, setError] = useState<string | null>(null);
     const list = useRef<HTMLDivElement>(null);
     const errorId = useId();
-    const written = question.trim() !== '' || options.some((option) => option.value.trim() !== '');
+    const written = question !== (draft?.question ?? '') || options.map((option) => option.value).join('\n') !== (draft?.options ?? ['', '', '']).join('\n');
+    useUnsavedGuard(written);
 
     const submit = (event: FormEvent) => {
         // The dialog stands in a form of its own over the one it writes for, and React hands its submit up to that.
@@ -104,8 +107,9 @@ export function PollDialog({ draft, onDone, onClose }: { draft: PollDraft | null
                 closeLabel={t('Close')}
                 aria-describedby={undefined}
                 className="top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto"
-                // A stray press beside the dialog must not cost what was written.
+                // A stray press must not cost what was written; Cancel and the close button say it on purpose.
                 onInteractOutside={(event) => written && event.preventDefault()}
+                onEscapeKeyDown={(event) => written && event.preventDefault()}
             >
                 <form onSubmit={submit} className="space-y-4">
                     <DialogTitle asChild>

@@ -55,7 +55,7 @@ the rest. Class names leave out the leading `App\`.
   or `null` as their last argument, which a class of the site's own that extends one needs too.
   `LinkCard\BodyAttachments::for()` answers `poll` and `linkedPoll` as well: a React page of the site's own
   that draws a body's attachments draws them with `components/polls/poll`, while `x-link-card` draws them
-  by itself on Classic. `onSend` of `components/chat-composer` has the poll as its fourth argument.
+  by itself on Classic. `onSend` of `components/compose/chat-composer` has the poll as its fourth argument.
 
 ## 4.0.0-alpha.4
 

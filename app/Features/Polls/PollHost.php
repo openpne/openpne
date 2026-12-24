@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Features\Polls;
 
+use App\Features\Diary\DiaryCommentThread;
 use App\Features\Diary\DiaryReactionSurface;
 use App\Features\Diary\DiaryTitle;
 use App\Features\Group\BoardReactionSurface;
 use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\GroupEvent\GroupEventCommentThread;
 use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTalk\TalkReactionSurface;
 use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\GroupTopic\GroupTopicCommentThread;
 use App\Features\Reactions\ReactionSurface;
 use App\Features\Timeline\TimelineReactionSurface;
 use App\LinkCard\CardContext;
@@ -115,17 +118,33 @@ final class PollHost
     public static function url(Poll $poll): string
     {
         $host = $poll->pollable;
-
-        return match ($host::class) {
+        $url = match ($host::class) {
             // The talk goes to the message by itself.
             GroupMessage::class => route('group.talk.show', ['group' => $host->group_id, 'm' => $host->getKey()]),
             GroupTopic::class => route('group.topics.show', $host->getKey()),
             GroupEvent::class => route('group.events.show', $host->getKey()),
-            GroupTopicComment::class => route('group.topics.show', $host->group_topic_id),
-            GroupEventComment::class => route('group.events.show', $host->group_event_id),
+            GroupTopicComment::class => route('group.topics.show', ['topic' => $host->group_topic_id, ...self::page($host, GroupTopicCommentThread::SIZE)]),
+            GroupEventComment::class => route('group.events.show', ['event' => $host->group_event_id, ...self::page($host, GroupEventCommentThread::SIZE)]),
             Diary::class => route('diary.show', $host->getKey()),
-            DiaryComment::class => route('diary.show', $host->diary_id),
+            DiaryComment::class => route('diary.show', ['diary' => $host->diary_id, ...self::page($host, DiaryCommentThread::SIZES[0], 'number')]),
             default => route('timeline.show', $host->in_reply_to_id ?? $host->getKey()),
-        }.($host instanceof GroupMessage ? '' : '#poll-'.$poll->getKey());
+        };
+
+        return $host instanceof GroupMessage ? $url : $url.'#poll-'.$poll->getKey();
+    }
+
+    /**
+     * The page of its thread, newest first, that a comment is on; none for the first.
+     *
+     * @return array{page?: int}
+     */
+    private static function page(Model $comment, int $size, string $order = 'id'): array
+    {
+        $thread = $comment instanceof DiaryComment ? $comment->diary : ($comment instanceof GroupTopicComment ? $comment->topic : $comment->event);
+        $newer = $thread->comments()->where(fn ($newer) => $newer
+            ->where($order, '>', $comment->getAttribute($order))
+            ->orWhere(fn ($tied) => $tied->where($order, $comment->getAttribute($order))->where('id', '>', $comment->getKey())))->count();
+
+        return $newer < $size ? [] : ['page' => intdiv($newer, $size) + 1];
     }
 }

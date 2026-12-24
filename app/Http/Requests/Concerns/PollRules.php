@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Requests\Concerns;
 
 use App\Features\Polls\PollDraft;
+use App\Support\BodyFormat;
 use App\Support\Feature;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 
 /** Shared by every form a poll can be made in. */
@@ -32,7 +34,8 @@ final class PollRules
 
         $body = $request->input('body');
         if (is_string($poll['question']) && ($body === null || (is_string($body) && mb_trim($body) === ''))) {
-            $request->merge(['body' => $poll['question']]);
+            // As it was typed: read as Markdown, a question may lose its asterisks.
+            $request->merge(['body' => $poll['question'], ...($request->has('format') ? ['format' => BodyFormat::Plain->value] : [])]);
         }
     }
 
@@ -40,7 +43,7 @@ final class PollRules
     public static function rules(): array
     {
         if (! Feature::Polls->enabled()) {
-            return ['poll' => ['prohibited']];
+            return ['poll' => ['nullable', static fn (string $attribute, mixed $value, Closure $fail) => $fail(__('This site has stopped taking polls. Take the poll off to post.'))]];
         }
 
         return [

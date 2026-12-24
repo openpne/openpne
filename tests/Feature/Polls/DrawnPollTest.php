@@ -9,8 +9,11 @@ use App\LinkCard\LinkUrl;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\Group;
+use App\Models\GroupEvent;
+use App\Models\GroupEventComment;
 use App\Models\GroupMessage;
 use App\Models\GroupTopic;
+use App\Models\GroupTopicComment;
 use App\Models\LinkCard;
 use App\Models\Member;
 use App\Models\Poll;
@@ -94,6 +97,30 @@ class DrawnPollTest extends PollTestCase
             ->assertJsonPath('messages.0.linkedPoll.options.0.count', 1)
             ->assertJsonPath('messages.0.linkedPoll.canVote', true)
             ->assertJsonPath('messages.0.linkedPoll.source.place', 'Picnic');
+    }
+
+    public function test_its_address_leads_to_the_page_its_comment_is_on(): void
+    {
+        $diary = Diary::factory()->create(['visibility' => Visibility::Members]);
+        $topic = GroupTopic::factory()->create(['group_id' => $this->group->getKey()]);
+        $event = GroupEvent::factory()->create(['group_id' => $this->group->getKey()]);
+        $member = $this->memberOf($this->group);
+        $comment = [
+            "/diary/{$diary->getKey()}" => fn (int $number) => DiaryComment::factory()->create(['diary_id' => $diary->getKey(), 'number' => $number]),
+            "/topics/{$topic->getKey()}" => fn (int $number) => GroupTopicComment::factory()->create(['group_topic_id' => $topic->getKey(), 'number' => $number]),
+            "/events/{$event->getKey()}" => fn (int $number) => GroupEventComment::factory()->create(['group_event_id' => $event->getKey(), 'number' => $number]),
+        ];
+
+        foreach ($comment as $page => $write) {
+            $poll = $this->pollIn($write(1));
+            $at = fn () => $this->actingAs($member)->get("/polls/{$poll->getKey()}")->headers->get('Location');
+            array_map($write, range(2, 20));
+            $this->assertStringEndsWith("{$page}#poll-{$poll->getKey()}", $at());
+
+            $write(21);
+            $this->assertStringEndsWith("{$page}?page=2#poll-{$poll->getKey()}", $at());
+            $this->get("{$page}?page=2")->assertOk()->assertSee('Which day?');
+        }
     }
 
     public function test_its_link_keeps_the_original_audience(): void
