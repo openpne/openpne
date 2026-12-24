@@ -32,8 +32,15 @@ class HandleInertiaRequests extends Middleware
 
     public function handle(Request $request, Closure $next): Response
     {
-        // Not through parent::handle(): its asset-version branch swaps in its own location response, which drops Vary.
-        return ClassicOnlyHandoff::for($request) ?? parent::handle($request, $next);
+        $response = ClassicOnlyHandoff::for($request) ?? parent::handle($request, $next);
+
+        // Again after the parent, which sets it before it swaps in the empty answer of a changed asset version or of a
+        // redirect with a fragment. Without it a browser going back shows that stored answer as the page.
+        if (! in_array(Header::INERTIA, $response->getVary(), true)) {
+            $response->setVary(Header::INERTIA, false);
+        }
+
+        return $response;
     }
 
     /**

@@ -19,7 +19,10 @@ final class LoadAdminRealmInFull
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->hasHeader('X-Inertia') && AdminRealm::matches($request)) {
-            return Inertia::location($request->fullUrl());
+            $response = Inertia::location($request->fullUrl());
+            $response->headers->set('Vary', 'X-Inertia');
+
+            return $response;
         }
 
         return $next($request);
