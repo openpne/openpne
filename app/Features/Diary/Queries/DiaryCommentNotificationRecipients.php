@@ -7,6 +7,7 @@ use App\Features\Diary\DiaryAccess;
 use App\Models\Diary;
 use App\Models\DiaryComment;
 use App\Models\Member;
+use App\Notifications\CoCommenters;
 use App\Notifications\CommentReason;
 
 /**
@@ -34,8 +35,8 @@ class DiaryCommentNotificationRecipients
             $recipients[] = [$owner, CommentReason::Reply];
         }
 
-        foreach (Member::query()->findMany($coCommenterIds) as $member) {
-            if ($this->canReceive($member, $diary, $commenter)) {
+        foreach (CoCommenters::reachedBy($coCommenterIds, $commenter) as $member) {
+            if (DiaryAccess::canView($member, $diary)) {
                 $recipients[] = [$member, CommentReason::Related];
             }
         }

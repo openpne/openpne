@@ -10,6 +10,7 @@ use App\Notifications\Settings\BroadcastChoices;
 use App\Notifications\Settings\NotificationKind;
 use App\Notifications\Timeline\TimelinePostedNotification;
 use App\Queue\Broadcast;
+use App\Queue\JobTable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -67,20 +68,22 @@ class BroadcastTimelinePosted implements Broadcast, ShouldQueue
             ->chunkById(self::CHUNK, function (EloquentCollection $members) use ($post, $author, $friendIds, $mailEnabled): void {
                 $choices = BroadcastChoices::among($members->pluck('id'), [NotificationKind::TimelineNewPost, NotificationKind::TimelineNewPostOnlyFriends]);
 
-                foreach ($members as $member) {
-                    $kinds = $friendIds->has($member->getKey())
-                        ? [NotificationKind::TimelineNewPost, NotificationKind::TimelineNewPostOnlyFriends]
-                        : [NotificationKind::TimelineNewPost];
-                    $channels = $choices->channelsFor((int) $member->getKey(), $kinds, canMail: $mailEnabled && $member->email !== null);
-                    if ($channels === []) {
-                        continue;
-                    }
+                JobTable::commitTogether(function () use ($members, $choices, $post, $author, $friendIds, $mailEnabled): void {
+                    foreach ($members as $member) {
+                        $kinds = $friendIds->has($member->getKey())
+                            ? [NotificationKind::TimelineNewPost, NotificationKind::TimelineNewPostOnlyFriends]
+                            : [NotificationKind::TimelineNewPost];
+                        $channels = $choices->channelsFor((int) $member->getKey(), $kinds, canMail: $mailEnabled && $member->email !== null);
+                        if ($channels === []) {
+                            continue;
+                        }
 
-                    $member->notify(
-                        (new TimelinePostedNotification($post, $author, $channels))
-                            ->locale($member->locale ?? (string) config('app.locale')),
-                    );
-                }
+                        $member->notify(
+                            (new TimelinePostedNotification($post, $author, $channels))
+                                ->locale($member->locale ?? (string) config('app.locale')),
+                        );
+                    }
+                });
             });
     }
 }

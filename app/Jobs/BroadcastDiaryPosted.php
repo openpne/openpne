@@ -8,6 +8,7 @@ use App\Notifications\Diary\DiaryPostedNotification;
 use App\Notifications\Settings\BroadcastChoices;
 use App\Notifications\Settings\NotificationKind;
 use App\Queue\Broadcast;
+use App\Queue\JobTable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -55,20 +56,22 @@ class BroadcastDiaryPosted implements Broadcast, ShouldQueue
             ->chunkById(self::CHUNK, function (EloquentCollection $members) use ($diary, $author, $friendIds): void {
                 $choices = BroadcastChoices::among($members->pluck('id'), [NotificationKind::DiaryNewPost, NotificationKind::DiaryNewPostOnlyFriends]);
 
-                foreach ($members as $member) {
-                    $kinds = $friendIds->has($member->getKey())
-                        ? [NotificationKind::DiaryNewPost, NotificationKind::DiaryNewPostOnlyFriends]
-                        : [NotificationKind::DiaryNewPost];
-                    $channels = $choices->channelsFor((int) $member->getKey(), $kinds, canMail: $member->email !== null);
-                    if ($channels === []) {
-                        continue;
-                    }
+                JobTable::commitTogether(function () use ($members, $choices, $diary, $author, $friendIds): void {
+                    foreach ($members as $member) {
+                        $kinds = $friendIds->has($member->getKey())
+                            ? [NotificationKind::DiaryNewPost, NotificationKind::DiaryNewPostOnlyFriends]
+                            : [NotificationKind::DiaryNewPost];
+                        $channels = $choices->channelsFor((int) $member->getKey(), $kinds, canMail: $member->email !== null);
+                        if ($channels === []) {
+                            continue;
+                        }
 
-                    $member->notify(
-                        (new DiaryPostedNotification($diary, $author, $channels))
-                            ->locale($member->locale ?? (string) config('app.locale')),
-                    );
-                }
+                        $member->notify(
+                            (new DiaryPostedNotification($diary, $author, $channels))
+                                ->locale($member->locale ?? (string) config('app.locale')),
+                        );
+                    }
+                });
             });
     }
 }

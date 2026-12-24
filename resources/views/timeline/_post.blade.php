@@ -17,7 +17,7 @@
         @include('timeline._delete-dialog', ['post' => $post, 'ajaxDelete' => ! $thread])
     @endif
     <div class="timeline-post-member-image">
-        <a href="{{ route('member.profile.show', $post->member) }}" title="{{ $post->member->name }}"><x-classic.image :file="$post->member->avatar?->file" :size="48" :alt="$post->member->name" /></a>
+        <a href="{{ route('member.profile.show', $post->member) }}" title="{{ $post->member->name }}"><x-classic.image :file="$post->member->avatarFile()" :size="48" :alt="$post->member->name" /></a>
     </div>
     <div class="timeline-post-content">
         <div class="timeline-member-name">
@@ -25,7 +25,7 @@
         </div>
         <div class="timeline-post-body" id="timeline-post-body-{{ $post->getKey() }}"><x-timeline-body :post="$post" /></div>
         <x-link-card :record="$post" />
-        @foreach (\App\Files\PostAttachments::partition($post->images)['images'] as $image)
+        @foreach (\App\Files\PostAttachments::of($post)['images'] as $image)
             @if ($image->file)
                 {{-- OpenPNE 3's lightbox link around the thumbnail; the href is the full-size file. --}}
                 <a href="{{ $image->file->url() }}" rel="lightbox"><div><img class="timeline-post-image" src="{{ $image->file->thumbnailUrl(600, 600) }}" alt=""></div></a>

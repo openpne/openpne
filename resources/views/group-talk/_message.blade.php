@@ -10,7 +10,7 @@
     @endif
     <div class="timeline-post-member-image">
         @if ($author)
-            <a href="{{ route('member.profile.show', $author) }}" title="{{ $author->name }}"><x-classic.image :file="$author->avatar?->file" :size="48" :alt="$author->name" /></a>
+            <a href="{{ route('member.profile.show', $author) }}" title="{{ $author->name }}"><x-classic.image :file="$author->avatarFile()" :size="48" :alt="$author->name" /></a>
         @else
             <x-classic.image :file="null" :size="48" :alt="__('%Withdrawn_member%')" />
         @endif

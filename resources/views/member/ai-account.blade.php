@@ -18,7 +18,7 @@
          member's own avatar editor. --}}
     <x-classic.parts id="member_ai_account" name="form" :title="$aiAccount->name">
         <div class="body">
-            <x-classic.image :file="$aiAccount->avatar?->file" :size="120" :alt="__('Profile image')" />
+            <x-classic.image :file="$aiAccount->avatarFile()" :size="120" :alt="__('Profile image')" />
             <p><a href="{{ route('member.profile.show', ['member' => $aiAccount->getKey()]) }}">{{ __('View profile') }}</a></p>
         </div>
         <form method="POST" action="{{ route('member.config.ai.update', ['member' => $aiAccount->getKey()]) }}">
@@ -69,7 +69,7 @@
                 </ul>
             </div>
         </form>
-        @if ($aiAccount->avatar?->file)
+        @if ($aiAccount->avatarFile())
             <form method="POST" action="{{ route('member.config.ai.avatar.delete', ['member' => $aiAccount->getKey()]) }}">
                 @csrf
                 <div class="operation">

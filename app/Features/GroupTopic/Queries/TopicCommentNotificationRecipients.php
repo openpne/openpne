@@ -7,6 +7,7 @@ use App\Features\GroupTopic\GroupTopicAccess;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
+use App\Notifications\CoCommenters;
 use App\Notifications\CommentReason;
 
 /**
@@ -34,8 +35,8 @@ class TopicCommentNotificationRecipients
             $recipients[] = [$author, CommentReason::Reply];
         }
 
-        foreach (Member::query()->findMany($coCommenterIds) as $member) {
-            if ($this->canReceive($member, $topic, $commenter)) {
+        foreach (CoCommenters::reachedBy($coCommenterIds, $commenter) as $member) {
+            if (GroupTopicAccess::canViewTopic($topic, $member)) {
                 $recipients[] = [$member, CommentReason::Related];
             }
         }

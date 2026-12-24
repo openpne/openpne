@@ -13,7 +13,7 @@
                 @if ($recipient)
                     <tr>
                         <th><label>{{ __('Photo') }}</label></th>
-                        <td><a href="{{ route('member.profile.show', $recipient) }}"><x-classic.image :file="$recipient->avatar?->file" :size="76" :alt="$recipient->name" /></a></td>
+                        <td><a href="{{ route('member.profile.show', $recipient) }}"><x-classic.image :file="$recipient->avatarFile()" :size="76" :alt="$recipient->name" /></a></td>
                     </tr>
                     <tr>
                         <th><label>{{ __('Recipient') }}</label></th>

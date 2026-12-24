@@ -5,8 +5,10 @@ namespace App\Features\DirectMessage\Queries;
 use App\Features\DirectMessage\ConversationSummary;
 use App\Models\DirectMessage;
 use App\Models\Member;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginatorContract;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -22,14 +24,19 @@ class ConversationList
 
     /**
      * @param  int|null  $page  null reads the page from the request
-     * @return LengthAwarePaginator<int, ConversationSummary>
+     * @return LengthAwarePaginatorContract<int, ConversationSummary>
      */
-    public function __invoke(Member $viewer, int $perPage = self::PER_PAGE, ?int $page = null): LengthAwarePaginator
+    public function __invoke(Member $viewer, int $perPage = self::PER_PAGE, ?int $page = null): LengthAwarePaginatorContract
     {
-        $page = DB::query()
+        $page ??= Paginator::resolveCurrentPage();
+        $conversations = DB::query()
             ->fromSub($this->heads((int) $viewer->getKey()), 'heads')
             ->select(['heads.counterpart_id', 'heads.latest_at', 'heads.latest_id', 'heads.unread_count'])
-            ->where('heads.recency_rank', 1)
+            ->where('heads.recency_rank', 1);
+
+        $rows = (clone $conversations)
+            // The total comes with the rows: asked on its own it reads and ranks every message again.
+            ->selectRaw('count(*) over () as conversation_count')
             // An upgraded multi-recipient send is the shared latest of every conversation it landed
             // in, so the counterpart is the final tie-break an offset page needs to not duplicate or
             // drop a row.
@@ -38,9 +45,13 @@ class ConversationList
             // A CASE because where an engine collates NULL in a descending sort is not portable.
             ->orderByRaw('case when heads.counterpart_id is null then 1 else 0 end')
             ->orderByDesc('heads.counterpart_id')
-            ->paginate($perPage, page: $page);
+            ->forPage($page, $perPage)
+            ->get();
 
-        return $page->setCollection($this->summaries($page->getCollection()));
+        // A page past the end has no row to carry it.
+        $total = $rows->isEmpty() && $page > 1 ? $conversations->count() : (int) ($rows->first()->conversation_count ?? 0);
+
+        return new LengthAwarePaginator($this->summaries($rows), $total, $perPage, $page, ['path' => Paginator::resolveCurrentPath()]);
     }
 
     /**

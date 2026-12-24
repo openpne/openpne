@@ -7,17 +7,21 @@ use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\GroupTalk\GroupTalkPermissions;
 use App\Features\GroupTalk\Queries\GroupTalkMessages;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
+use App\Features\Timeline\Actions\CreateTimelinePost;
+use App\Features\Timeline\Data\TimelinePostFormData;
 use App\Files\FileUploader;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Models\MemberImage;
+use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class VariantUrlSigningQueryBudgetTest extends TestCase
@@ -119,6 +123,28 @@ class VariantUrlSigningQueryBudgetTest extends TestCase
         }
 
         $this->assertSame($costs[0], $costs[1]);
+    }
+
+    /** Every row is another member's with an avatar and a picture, on both surfaces. */
+    #[DataProvider('surfaces')]
+    public function test_signing_the_timeline_costs_a_fixed_number_of_queries_whatever_its_length(string $surface): void
+    {
+        config(['openpne.surface_mode' => $surface]);
+        $costs = [];
+        foreach ([3, 6] as $count) {
+            foreach ($this->members($count) as $viewer) {
+                app(CreateTimelinePost::class)($viewer, new TimelinePostFormData(body: 'hello', visibility: Visibility::Members), UploadedFile::fake()->image('p.png', 240, 120));
+            }
+            $costs[] = $this->signingCost($viewer, '/timeline');
+        }
+
+        $this->assertSame($costs[0], $costs[1]);
+    }
+
+    /** @return list<array{string}> */
+    public static function surfaces(): array
+    {
+        return [['modern_only'], ['classic_only']];
     }
 
     /** A page's older half arrives without the messages it answers, so the answered one is known only as a parent. */

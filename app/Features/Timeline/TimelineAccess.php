@@ -33,7 +33,7 @@ final class TimelineAccess
             return false;
         }
 
-        return $post->visibility->value <= Visibility::clearanceFor($viewer, $owner)->value;
+        return $post->visibility->opensTo($viewer, $owner);
     }
 
     /** A thread is one audience, judged at its root: a reply's own author is not consulted. */

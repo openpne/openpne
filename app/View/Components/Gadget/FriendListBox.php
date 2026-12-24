@@ -44,7 +44,7 @@ class FriendListBox extends Component
 
         $this->items = $friends->map(fn (Member $member) => [
             'url' => route('member.profile.show', $member),
-            'imageUrl' => $member->avatar?->file?->thumbnailUrl(76, 76, square: true),
+            'imageUrl' => $member->avatarFile()?->thumbnailUrl(76, 76, square: true),
             'name' => $member->name,
             'count' => $member->friendships_count,
         ])->all();

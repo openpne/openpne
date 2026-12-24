@@ -82,7 +82,7 @@
              first terminator, so a block here would swallow the inline PHP in the form above. --}}
         @php($results = $members->map(fn ($member) => [
             'url' => route('member.profile.show', $member),
-            'file' => $member->avatar?->file,
+            'file' => $member->avatarFile(),
             'name' => $member->name,
             'isAi' => $member->isAiAccount(),
             'rows' => array_values(array_filter([
