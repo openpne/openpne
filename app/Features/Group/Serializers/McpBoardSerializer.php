@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Group\Serializers;
 
 use App\Features\Polls\Serializers\McpPollSerializer;
+use App\Features\Reactions\Serializers\McpReactionSerializer;
 use App\Models\GroupEvent;
 use App\Models\GroupEventComment;
 use App\Models\GroupTopic;
@@ -16,8 +17,11 @@ use Illuminate\JsonSchema\Types\Type;
 /** What the MCP tools say alike of the two kinds of post on a board, a topic and an event. */
 final class McpBoardSerializer
 {
-    /** @return array{id: int, number: int, body: string, poll: array<string, mixed>|null, imageCount: int, fileCount: int, authorId: int|null, authorName: string|null, authorIsAi: bool|null, createdAt: string} */
-    public static function comment(GroupTopicComment|GroupEventComment $comment, Member $viewer): array
+    /**
+     * @param  list<array{emoji: string, count: int, mine: bool}>  $reactions
+     * @return array{id: int, number: int, body: string, poll: array<string, mixed>|null, imageCount: int, fileCount: int, authorId: int|null, authorName: string|null, authorIsAi: bool|null, createdAt: string, reactions: list<array<string, mixed>>}
+     */
+    public static function comment(GroupTopicComment|GroupEventComment $comment, Member $viewer, array $reactions): array
     {
         return [
             'id' => (int) $comment->getKey(),
@@ -28,6 +32,7 @@ final class McpBoardSerializer
             'fileCount' => (int) $comment->non_pictures_count,
             ...self::author($comment->member),
             'createdAt' => $comment->created_at->toIso8601String(),
+            'reactions' => McpReactionSerializer::chips($reactions),
         ];
     }
 
@@ -74,6 +79,7 @@ final class McpBoardSerializer
             'fileCount' => $schema->integer()->required(),
             ...self::authorSchema($schema),
             'createdAt' => $schema->string()->required(),
+            'reactions' => McpReactionSerializer::schema($schema)->required(),
         ];
     }
 

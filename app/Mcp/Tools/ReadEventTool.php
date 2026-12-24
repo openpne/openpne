@@ -8,6 +8,8 @@ use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\GroupEventCommentThread;
 use App\Features\GroupEvent\Queries\ShowEvent;
 use App\Features\GroupEvent\Serializers\McpGroupEventSerializer;
+use App\Features\Reactions\Queries\ReactionAggregates;
+use App\Models\GroupEventComment;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -24,7 +26,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[IsReadOnly]
 class ReadEventTool extends GroupEventTool
 {
-    public function handle(Request $request, ShowEvent $show): Response|ResponseFactory
+    public function handle(Request $request, ShowEvent $show, ReactionAggregates $reactions): Response|ResponseFactory
     {
         $validated = $request->validate([
             'event_id' => ['required', 'integer', 'min:1'],
@@ -45,14 +47,17 @@ class ReadEventTool extends GroupEventTool
             ->orderBy('id')
             ->limit(GroupEventCommentThread::SIZE + 1)
             ->get();
+        $comments = $rows->take(GroupEventCommentThread::SIZE);
 
         return Response::structured(['event' => McpGroupEventSerializer::detail(
             $event,
             $event->participants()->orderBy('group_event_members.id')->limit(McpGroupEventSerializer::MAX_PARTICIPANTS)->get(),
-            $rows->take(GroupEventCommentThread::SIZE),
+            $comments,
             $rows->count() > GroupEventCommentThread::SIZE,
             $after,
             $member,
+            $reactions->of($member, $event),
+            $reactions($member, GroupEventComment::class, $comments->modelKeys()),
         )]);
     }
 

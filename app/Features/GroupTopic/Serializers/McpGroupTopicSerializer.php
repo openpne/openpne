@@ -6,6 +6,7 @@ namespace App\Features\GroupTopic\Serializers;
 
 use App\Features\Group\Serializers\McpBoardSerializer;
 use App\Features\Polls\Serializers\McpPollSerializer;
+use App\Features\Reactions\Serializers\McpReactionSerializer;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
@@ -72,9 +73,11 @@ class McpGroupTopicSerializer
 
     /**
      * @param  Collection<int, GroupTopicComment>  $comments  ascending by id, at most one page
+     * @param  list<array{emoji: string, count: int, mine: bool}>  $reactions  the topic's own
+     * @param  array<int, list<array{emoji: string, count: int, mine: bool}>>  $commentReactions  keyed by comment id
      * @return array<string, mixed>
      */
-    public static function detail(GroupTopic $topic, Collection $comments, bool $hasMoreComments, ?int $after, Member $viewer): array
+    public static function detail(GroupTopic $topic, Collection $comments, bool $hasMoreComments, ?int $after, Member $viewer, array $reactions, array $commentReactions): array
     {
         $topic->loadCount(['comments', 'pictures', 'nonPictures']);
 
@@ -89,7 +92,8 @@ class McpGroupTopicSerializer
             'fileCount' => (int) $topic->non_pictures_count,
             ...McpBoardSerializer::author($topic->member),
             ...McpBoardSerializer::times($topic),
-            'comments' => $comments->map(fn (GroupTopicComment $comment): array => McpBoardSerializer::comment($comment, $viewer))->values()->all(),
+            'reactions' => McpReactionSerializer::chips($reactions),
+            'comments' => $comments->map(fn (GroupTopicComment $comment): array => McpBoardSerializer::comment($comment, $viewer, $commentReactions[$comment->getKey()] ?? []))->values()->all(),
             'hasMoreComments' => $hasMoreComments,
             // Unchanged when nothing came back, so the caller can hand it straight back.
             'lastTopicCommentId' => $comments->isEmpty() ? $after : (int) $comments->last()->getKey(),
@@ -98,13 +102,14 @@ class McpGroupTopicSerializer
 
     /**
      * @param  array{rows: Collection<int, GroupTopicComment>, hasMore: bool}  $page  rows loaded with `topic.group`
+     * @param  array<int, list<array{emoji: string, count: int, mine: bool}>>  $reactions  keyed by comment id
      * @return array{comments: list<array<string, mixed>>, hasMore: bool, lastTopicCommentId: int|null}
      */
-    public static function commentFeed(array $page, ?int $after, Member $viewer): array
+    public static function commentFeed(array $page, ?int $after, Member $viewer, array $reactions): array
     {
         return [
             'comments' => $page['rows']->map(fn (GroupTopicComment $comment) => [
-                ...McpBoardSerializer::comment($comment, $viewer),
+                ...McpBoardSerializer::comment($comment, $viewer, $reactions[$comment->getKey()] ?? []),
                 'topicId' => (int) $comment->group_topic_id,
                 'topicTitle' => $comment->topic->name,
                 ...McpBoardSerializer::group($comment->topic),
@@ -148,6 +153,7 @@ class McpGroupTopicSerializer
             'fileCount' => $schema->integer()->required(),
             ...McpBoardSerializer::authorSchema($schema),
             ...McpBoardSerializer::timesSchema($schema),
+            'reactions' => McpReactionSerializer::schema($schema)->required(),
             'comments' => $schema->array()->items($schema->object(McpBoardSerializer::commentProperties($schema)))->required(),
             'hasMoreComments' => $schema->boolean()->required(),
             'lastTopicCommentId' => $schema->integer()->nullable()->required(),

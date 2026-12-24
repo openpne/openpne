@@ -1,5 +1,6 @@
 <?php
 
+use App\Admin\AdminApp;
 use App\Files\CanonicalUnavailableException;
 use App\Files\ImageProcessingException;
 use App\Files\ImageProcessorUnavailableException;
@@ -75,8 +76,9 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // this runs before the configuration that picks one (docs/internals/images.md, "The fast path").
         $middleware->encryptCookies(except: ['openpne-img', '__Host-openpne-img']);
 
-        // A gadget's body: spaces at its start or end can be Markdown's.
-        $middleware->trimStrings(except: ['config_value', 'config_value_markdown']);
+        // Markdown and a stylesheet are stored as written, their first and last spaces and lines included.
+        $middleware->trimStrings(except: ['config_value', 'config_value_markdown', AdminApp::savesSettings(...)]);
+        $middleware->convertEmptyStringsToNull(except: [AdminApp::savesSettings(...)]);
 
         $middleware->prepend(PrefixSessionCookie::class);
         $middleware->append(LoadAdminRealmInFull::class);

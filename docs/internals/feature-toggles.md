@@ -8,7 +8,7 @@ the same semantics in one registry, the cases of [`App\Support\Feature`](../../a
 
 Each unit's flag is an `sns_settings` row, declared as a
 [`SnsSettingKey`](../../app/Support/SnsSettingKey.php) in the `Features` group and toggled on
-[`FeatureSettings`](../../app/Filament/Pages/FeatureSettings.php).
+[`FeatureSettings`](../../app/Admin/Settings/Screens/FeatureSettings.php).
 
 **An absent row means enabled**, mirroring OpenPNE 3's lazy `plugin` rows. `uploadFile` is the
 exception: it is off until an administrator or the upgrade switches it on, and only a stored `'1'`
@@ -175,6 +175,6 @@ so each step declares the rows it owns
 ([`UpgradeStep::targetFilter()`](../../app/Upgrade/UpgradeStep.php)) and
 [verify](../../app/Upgrade/Verify/UpgradeVerifier.php) counts only those. A feature step owns its
 own keys at the value it writes (`'0'`, or `'1'` for `uploadFile`), which also keeps out of the
-count the rows `FeatureSettings` materializes for every unit on its first save — verify is the
+count a row `FeatureSettings` wrote for a unit switched there — verify is the
 pre-switchover gate, so an operator switching a unit either way between the run and the check is
 outside its window.

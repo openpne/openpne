@@ -26,9 +26,9 @@ final class RegistrationSettings extends SettingsScreen
         return __('Registration settings');
     }
 
-    public static function group(): SettingGroup
+    public static function groups(): array
     {
-        return SettingGroup::Auth;
+        return [SettingGroup::Auth];
     }
 
     public function sections(): array

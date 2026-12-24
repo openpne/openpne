@@ -19,6 +19,7 @@ use App\Models\Member;
 use App\Support\SnsSettingKey;
 use App\Support\Stream\SettledFeed;
 use App\Support\Visibility;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
@@ -56,6 +57,27 @@ class CommentFeedToolsTest extends McpTestCase
             'created_at' => $at ?? $this->settled(),
             ...$attributes,
         ]);
+    }
+
+    /** An id nobody can read, as one of a comment still being saved is. */
+    private function beingSaved(): int
+    {
+        $comment = $this->onDiary($this->diary());
+        DB::table('diary_comments')->where('id', $comment->getKey())->delete();
+
+        return (int) $comment->getKey();
+    }
+
+    /** Commits a comment under $id right after the first statement that reads comments, before the ones that follow it. */
+    private function savedDuringTheNextRead(Diary $diary, int $id): void
+    {
+        $saved = false;
+        DB::listen(function (QueryExecuted $query) use (&$saved, $diary, $id): void {
+            if (! $saved && str_contains($query->sql, 'diary_comments')) {
+                $saved = true;
+                $this->onDiary($diary, now(), ['id' => $id]);
+            }
+        });
     }
 
     private function onTopic(GroupTopic $topic, ?Carbon $at = null): GroupTopicComment
@@ -135,6 +157,7 @@ class CommentFeedToolsTest extends McpTestCase
     {
         $diary = $this->diary();
         $before = $this->onDiary($diary);
+        $this->beingSaved();
         // A lower id stamped later than the id above it, both committed: the page stops rather than filters.
         $young = $this->onDiary($diary, now()->subSeconds(SettledFeed::SETTLE_SECONDS - 5));
         $this->onDiary($diary, $this->settled());
@@ -147,6 +170,101 @@ class CommentFeedToolsTest extends McpTestCase
 
         $this->assertCount(2, $this->ids(ListDiaryCommentsTool::class, ['after_diary_comment_id' => $before->getKey()]));
         $this->assertSame($young->getKey(), $this->ids(ListDiaryCommentsTool::class, ['after_diary_comment_id' => $before->getKey()])[0]);
+    }
+
+    public function test_a_new_comment_comes_at_once_while_no_id_below_it_is_missing(): void
+    {
+        $diary = $this->diary();
+        $before = $this->onDiary($diary);
+        $this->onDiary($this->diary(Visibility::Private), now());
+        $first = $this->onDiary($diary, now());
+        $second = $this->onDiary($diary, now());
+
+        $this->assertSame([$first->getKey(), $second->getKey()], $this->ids(ListDiaryCommentsTool::class, ['after_diary_comment_id' => $before->getKey()]));
+        $this->assertSame([$before->getKey(), $first->getKey(), $second->getKey()], $this->ids(ListDiaryCommentsTool::class, ['after_diary_comment_id' => 0]));
+    }
+
+    public function test_a_page_ends_at_the_id_of_a_comment_still_being_saved_and_goes_on_once_it_is_there(): void
+    {
+        $diary = $this->diary();
+        $before = $this->onDiary($diary);
+        $first = $this->onDiary($diary, now());
+        $saving = $this->beingSaved();
+        $last = $this->onDiary($diary, now());
+
+        $this->assertSame([$first->getKey()], $this->ids(ListDiaryCommentsTool::class, ['after_diary_comment_id' => $before->getKey()], $content));
+        $this->assertFalse($content['hasMore']);
+        $this->assertSame([], $this->ids(ListDiaryCommentsTool::class, ['after_diary_comment_id' => $first->getKey()]));
+
+        $this->onDiary($diary, now(), ['id' => $saving]);
+
+        $this->assertSame([$saving, $last->getKey()], $this->ids(ListDiaryCommentsTool::class, ['after_diary_comment_id' => $first->getKey()]));
+    }
+
+    public function test_an_id_missing_below_a_settled_comment_holds_nothing_back(): void
+    {
+        $diary = $this->diary();
+        $before = $this->onDiary($diary);
+        $this->beingSaved();
+        $settled = $this->onDiary($diary);
+        $new = $this->onDiary($diary, now());
+
+        $this->assertSame([$settled->getKey(), $new->getKey()], $this->ids(ListDiaryCommentsTool::class, ['after_diary_comment_id' => $before->getKey()]));
+    }
+
+    /** The save is slower than the wait, and only what the viewer can read says when the gap below is given up. */
+    public function test_a_hidden_comment_does_not_let_a_newer_one_past_a_slow_save(): void
+    {
+        $diary = $this->diary();
+        $before = $this->onDiary($diary);
+        $slow = $this->beingSaved();
+        $this->onDiary($this->diary(Visibility::Private), $this->settled(SettledFeed::SETTLE_SECONDS + 1));
+        $new = $this->onDiary($diary, now());
+        $after = ['after_diary_comment_id' => $before->getKey()];
+
+        $this->assertSame([], $this->ids(ListDiaryCommentsTool::class, $after), "The page passed id {$slow}.");
+
+        $this->travel(10)->minutes();
+        $newest = $this->onDiary($diary, now());
+        $this->assertSame([$new->getKey(), $newest->getKey()], $this->ids(ListDiaryCommentsTool::class, $after));
+    }
+
+    public function test_an_id_long_missing_below_a_hidden_comment_holds_nothing_back(): void
+    {
+        $diary = $this->diary();
+        $before = $this->onDiary($diary);
+        $this->beingSaved();
+        $this->onDiary($this->diary(Visibility::Private), $this->settled(3600));
+        $new = $this->onDiary($diary, now());
+
+        $this->assertSame([$new->getKey()], $this->ids(ListDiaryCommentsTool::class, ['after_diary_comment_id' => $before->getKey()]));
+    }
+
+    public function test_a_comment_saved_while_the_page_is_read_is_on_it(): void
+    {
+        $diary = $this->diary();
+        $before = $this->onDiary($diary);
+        $saving = $this->beingSaved();
+        $last = $this->onDiary($diary, now());
+        $this->savedDuringTheNextRead($diary, $saving);
+
+        $this->assertSame([$saving, $last->getKey()], $this->ids(ListDiaryCommentsTool::class, ['after_diary_comment_id' => $before->getKey()]));
+    }
+
+    /** Two are missing, and the higher one is saved first, between the two reads of one call. */
+    public function test_a_comment_saved_while_the_page_is_read_does_not_carry_it_past_one_still_missing(): void
+    {
+        $diary = $this->diary();
+        $before = $this->onDiary($diary);
+        $lower = $this->beingSaved();
+        $higher = $this->beingSaved();
+        $this->onDiary($diary, now());
+        $this->savedDuringTheNextRead($diary, $higher);
+
+        $ids = $this->ids(ListDiaryCommentsTool::class, ['after_diary_comment_id' => $before->getKey()]);
+
+        $this->assertDatabaseHas('diary_comments', ['id' => $higher]);
+        $this->assertSame([], $ids, "The page passed id {$lower}.");
     }
 
     /** More hidden rows than one page reads, so filtering after the limit would lose the last readable one. */
@@ -172,6 +290,7 @@ class CommentFeedToolsTest extends McpTestCase
             $this->travelTo(Carbon::parse('2026-11-01 07:00:05', 'UTC'));
             $diary = $this->diary();
             $before = $this->onDiary($diary);
+            $this->beingSaved();
             $fresh = $this->onDiary($diary);
             // Now is 02:00:05 EST, just past the repeated hour; the comment was stamped ten seconds ago, in its second pass.
             DB::table('diary_comments')->where('id', $before->getKey())->update(['created_at' => '2026-11-01 00:30:00']);
@@ -193,6 +312,7 @@ class CommentFeedToolsTest extends McpTestCase
         $this->assertCount(SettledFeed::SIZE, $content['comments']);
         $this->assertFalse($content['hasMore']);
 
+        $this->beingSaved();
         $young = $this->onDiary($diary, now());
         $this->ids(ListDiaryCommentsTool::class, ['after_diary_comment_id' => 0], $content);
         $this->assertFalse($content['hasMore']);

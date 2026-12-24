@@ -26,7 +26,6 @@ class LinkTargetProducersTest extends TestCase
         'resources/js/admin/admin-layout.tsx',
         'resources/js/components/lightbox.tsx',
         'resources/views/components/classic/photo-rows.blade.php',
-        'resources/views/filament/components/image-lightbox.blade.php',
         'resources/views/group-event/_images.blade.php',
         'resources/views/group-topic/_images.blade.php',
         'resources/views/group/edit.blade.php',

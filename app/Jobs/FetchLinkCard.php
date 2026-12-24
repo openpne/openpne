@@ -15,7 +15,7 @@ use App\LinkCard\OembedClient;
 use App\Models\File;
 use App\Models\LinkCard;
 use App\Outbound\OutboundException;
-use App\Outbound\OutboundTimeout;
+use App\Outbound\OutboundLimit;
 use App\Outbound\SafeHttpFetcher;
 use App\Support\LinkCardStatus;
 use Carbon\CarbonImmutable;
@@ -40,7 +40,7 @@ class FetchLinkCard implements ShouldBeUnique, ShouldQueue
     /** A retry is a stored backoff on the row, not a queue retry. */
     public int $tries = 1;
 
-    /** Longer than the job's own budget, so the lease outlives the work it guards. */
+    /** Longer than the job's own budget as shipped, so the lease outlives the work it guards. */
     private const LEASE_SECONDS = 120;
 
     /** Only after a burst has settled is a second attempt at the same URL worth queueing. */
@@ -91,7 +91,7 @@ class FetchLinkCard implements ShouldBeUnique, ShouldQueue
             return; // Another worker holds it.
         }
 
-        $deadline = microtime(true) + OutboundTimeout::seconds('job_timeout', 20);
+        $deadline = microtime(true) + OutboundLimit::of('job_timeout', 20);
         $imported = null;
 
         try {
@@ -140,7 +140,7 @@ class FetchLinkCard implements ShouldBeUnique, ShouldQueue
         float $deadline,
         ?File &$imported,
     ): array {
-        $response = $fetcher->get($card->url, (int) config('openpne.outbound.max_html_bytes'), $deadline);
+        $response = $fetcher->get($card->url, OutboundLimit::of('max_html_bytes', 512 * 1024), $deadline);
 
         if ($response->status !== 200 || ! str_contains($response->mediaType(), 'html')) {
             return $this->failed($card);

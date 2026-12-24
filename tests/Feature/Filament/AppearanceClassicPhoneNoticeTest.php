@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature\Filament;
 
 use App\Admin\AdminApp;
+use App\Admin\Items\BannerImages;
 use App\Admin\Items\Gadgets;
-use App\Filament\Resources\BannerImages\BannerImageResource;
 use App\Http\Middleware\SetLocale;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationItem;
@@ -90,14 +90,10 @@ class AppearanceClassicPhoneNoticeTest extends TestCase
     {
         config(['openpne.surface_mode' => 'classic_default']);
 
-        $this->get(BannerImageResource::getUrl('index'))
-            ->assertOk()
-            ->assertSee('各画像をどこに表示するかは「バナー」ページで選びます。バナーはクラシック画面にだけ表示され', false);
+        $this->assertStringContainsString('各画像をどこに表示するかは「バナー」ページで選びます。バナーはクラシック画面にだけ表示され', $this->shown(BannerImages::getUrl()));
 
         config(['openpne.surface_mode' => 'classic_only']);
 
-        $this->get(BannerImageResource::getUrl('index'))
-            ->assertOk()
-            ->assertSee('各画像をどこに表示するかは「バナー」ページで選びます。', false);
+        $this->assertStringContainsString('各画像をどこに表示するかは「バナー」ページで選びます。', $this->shown(BannerImages::getUrl()));
     }
 }

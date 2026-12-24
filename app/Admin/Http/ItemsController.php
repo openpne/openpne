@@ -76,6 +76,7 @@ final class ItemsController extends Controller
     public function reorder(Request $request, string $items): RedirectResponse
     {
         $screen = $this->screen($items);
+        abort_unless($screen::ORDERED, 404);
         $ids = array_map(intval(...), $request->validate(['ids' => ['required', 'array', 'max:1000'], 'ids.*' => ['integer', 'distinct']])['ids']);
 
         $this->recorder->reordering($screen::model(), fn () => $screen->reorder(array_values($ids)));

@@ -19,6 +19,9 @@ use Illuminate\Support\Facades\DB;
  */
 abstract class ItemsScreen extends Screen
 {
+    /** Whether administrators put them in order (`sort_order`). */
+    public const bool ORDERED = true;
+
     /** Where the site lists one without a place: first, as the databases do, or last. */
     protected const bool UNPLACED_LAST = false;
 
@@ -184,6 +187,7 @@ abstract class ItemsScreen extends Screen
             'createLabel' => __('Add :name', ['name' => static::itemLabel()]),
             'createUrl' => self::getUrl().'/create'.($tab === '' ? '' : '?'.http_build_query(['tab' => $tab])),
             'deleteNote' => $this->deleteNote(),
+            'ordered' => static::ORDERED,
             'groups' => array_values(array_map(fn (ItemGroup $group): array => [
                 'key' => $group->key,
                 'title' => $group->title,
@@ -243,8 +247,11 @@ abstract class ItemsScreen extends Screen
     private function ordered(): Builder
     {
         $query = $this->query();
+        if (static::ORDERED) {
+            static::UNPLACED_LAST ? $query->orderByRaw('sort_order IS NULL, sort_order') : $query->orderBy('sort_order');
+        }
 
-        return (static::UNPLACED_LAST ? $query->orderByRaw('sort_order IS NULL, sort_order') : $query->orderBy('sort_order'))->orderBy('id');
+        return $query->orderBy('id');
     }
 
     /** The place after every other item. */

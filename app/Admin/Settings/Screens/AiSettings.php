@@ -22,9 +22,9 @@ final class AiSettings extends SettingsScreen
         return __('AI account settings');
     }
 
-    public static function group(): SettingGroup
+    public static function groups(): array
     {
-        return SettingGroup::Ai;
+        return [SettingGroup::Ai];
     }
 
     public function sections(): array

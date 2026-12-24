@@ -4,15 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Design;
 
-use App\Filament\Pages\DesignSettings;
 use App\Services\SnsSettingService;
 use App\Support\OperatorCss;
 use App\Support\SnsSettingKey;
-use Filament\Facades\Filament;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 /**
@@ -43,11 +41,10 @@ class CustomizingCssEndpointTest extends TestCase
 
         $this->assertSame('a{background:url(about:invalid)}', $this->get('/cache/css/customizing.css')->getContent());
 
-        Filament::setCurrentPanel('admin');
         $this->actingAsAdmin();
-        Livewire::test(DesignSettings::class)
-            ->assertSee(__('Not loaded now: :urls', ['urls' => 'https://other.example/a.png']))
-            ->assertSchemaStateSet(['customizing_css' => $css]);
+        $this->withoutVite()->get('/admin/design-settings')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('sections.0.fields.0.value', $css)
+            ->where('sections.0.fields.0.help', fn (string $help): bool => str_ends_with($help, __('Not loaded now: :urls', ['urls' => 'https://other.example/a.png']))));
     }
 
     public function test_is_reachable_by_a_guest(): void
@@ -81,12 +78,8 @@ class CustomizingCssEndpointTest extends TestCase
         $this->assertSame($raw, $this->linkedUrl(), 'the same bytes are served');
         $this->assertNotSame($filtered, $raw);
 
-        Filament::setCurrentPanel('admin');
         $this->actingAsAdmin();
-        Livewire::test(DesignSettings::class)
-            ->fillForm(['customizing_css' => 'a{color:red}'])
-            ->call('save')
-            ->assertHasNoErrors();
+        $this->put('/admin/design-settings', ['customizing_css' => 'a{color:red}'])->assertSessionHasNoErrors();
         $this->assertNotContains(classic_custom_css_url(), [$filtered, $raw]);
     }
 

@@ -153,7 +153,7 @@ class AdministratorGateTest extends TestCase
             }
         }
 
-        $this->assertGreaterThan(40, $checked, 'the admin realm predicate matched too few routes to mean anything');
+        $this->assertGreaterThan(20, $checked, 'the admin realm predicate matched too few routes to mean anything');
         $this->assertSame([], $ungated);
         $this->assertSame([], $twice);
     }

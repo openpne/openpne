@@ -10,6 +10,7 @@ use App\Files\SniffedType;
 use App\Files\UploadLimit;
 use App\Models\File;
 use App\Outbound\OutboundException;
+use App\Outbound\OutboundLimit;
 use App\Outbound\SafeHttpFetcher;
 use Illuminate\Http\UploadedFile;
 use Throwable;
@@ -156,7 +157,7 @@ final class LinkCardImage
     private function withinLimit(array $dimensions): bool
     {
         $side = UploadLimit::dimension();
-        $pixels = (int) config('openpne.outbound.max_image_pixels');
+        $pixels = OutboundLimit::of('max_image_pixels', 4_000_000);
 
         // Both, because either alone leaves a hole: a long, thin strip can stay under the pixel
         // limit, and a square within the side limit can go over it.
@@ -206,6 +207,6 @@ final class LinkCardImage
 
     private function maxBytes(): int
     {
-        return (int) config('openpne.outbound.max_image_bytes');
+        return OutboundLimit::of('max_image_bytes', 5 * 1024 * 1024);
     }
 }

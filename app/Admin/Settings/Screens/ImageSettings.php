@@ -23,9 +23,9 @@ final class ImageSettings extends SettingsScreen
         return __('Image upload settings');
     }
 
-    public static function group(): SettingGroup
+    public static function groups(): array
     {
-        return SettingGroup::Images;
+        return [SettingGroup::Images];
     }
 
     public function sections(): array

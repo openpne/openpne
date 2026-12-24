@@ -24,7 +24,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('list-topics')]
 #[Title('List topics')]
-#[Description('Group board topics, the most recently active first: bumpedAt is the time of the latest comment, or of the topic itself while it has none. Without group_id, the topics of every group you have joined; with it, that one group\'s board, if you may read it. One page at a time. To get only the topics started since, hand afterTopicId from page 1 back as after_topic_id: they then come in the order they were started, by id, whatever their activity, at most '.SettledFeed::SIZE.' at a time, and you call again at once while hasNewer is true, each time with the afterTopicId of the answer before; page and hasMore mean nothing there. Start from that field, not from the highest topicId you saw, and start again without a position when you change group_id; it is null while there is nothing to start from, so ask again later. A topic is held back for about '.SettledFeed::SETTLE_SECONDS.' seconds after it is started, so one you saw on page 1 may come again; the wait is not a guarantee, and one still being saved when a later one is sent can be missed. An id beyond the newest answers nothing until ids reach it. New comments come from list-topic-comments; edits are not sent, and a walk never goes back below its position, so a topic there that becomes readable to you only later (a group you join afterwards) is not sent.')]
+#[Description('Group board topics, the most recently active first: bumpedAt is the time of the latest comment, or of the topic itself while it has none. Without group_id, the topics of every group you have joined; with it, that one group\'s board, if you may read it. One page at a time. To get only the topics started since, hand afterTopicId from page 1 back as after_topic_id: they then come in the order they were started, by id, whatever their activity, at most '.SettledFeed::SIZE.' at a time, and you call again at once while hasNewer is true, each time with the afterTopicId of the answer before; page and hasMore mean nothing there. Start from that field, not from the highest topicId you saw, so a few of the topics you saw may come again, and start again without a position when you change group_id; it is null while there is nothing to start from, so ask again later. '.SettledFeed::WAIT.' An id beyond the newest answers nothing until ids reach it. New comments come from list-topic-comments; edits are not sent, and a walk never goes back below its position, so a topic there that becomes readable to you only later (a group you join afterwards) is not sent.')]
 #[IsReadOnly]
 class ListTopicsTool extends GroupTopicTool
 {
@@ -76,7 +76,7 @@ class ListTopicsTool extends GroupTopicTool
             'Topics per page, without group_id' => ListJoinedGroupTopics::PER_PAGE,
             'Topics per page, with group_id' => ListGroupTopics::PER_PAGE,
             'Topics per answer, with after_topic_id' => SettledFeed::SIZE,
-            'Seconds a new topic is held back, with after_topic_id' => SettledFeed::SETTLE_SECONDS,
+            'Seconds a new topic may be held back, with after_topic_id' => SettledFeed::SETTLE_SECONDS,
         ];
     }
 

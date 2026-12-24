@@ -147,6 +147,74 @@ class MemberSessionLifetimeTest extends TestCase
         $this->assertDatabaseMissing('sessions', ['id' => 'revoked']);
     }
 
+    /** An old request that changed nothing must not put its copy back over what a newer one stored. */
+    public function test_a_session_left_as_it_was_read_is_not_written_back(): void
+    {
+        $this->seedRow('sessions', 'open-page', 7, 0);
+        $row = fn (): object => DB::table('sessions')->where('id', 'open-page')->sole();
+        $handler = new RealmDatabaseSessionHandler(DB::connection(), 'sessions', self::GUEST_MINUTES, null, self::MEMBER_MINUTES);
+        $data = $handler->read('open-page');
+        DB::table('sessions')->update(['payload' => base64_encode('newer')]);
+
+        $handler->write('open-page', $data);
+        $this->assertSame('newer', base64_decode($row()->payload));
+
+        $data = $handler->read('open-page');
+        DB::table('sessions')->update(['payload' => base64_encode('newest')]);
+        $this->travel(1)->hours();
+        $handler->write('open-page', $data);
+        $this->assertSame('newest', base64_decode($row()->payload));
+        $this->assertSame(now()->getTimestamp(), (int) $row()->last_activity);
+
+        $handler->read('open-page');
+        $handler->write('open-page', 'changed');
+        $this->assertSame('changed', base64_decode($row()->payload));
+    }
+
+    public function test_a_session_in_use_is_touched_now_and_then(): void
+    {
+        $member = Member::factory()->create();
+        $this->login($member);
+        $id = DB::table('sessions')->where('user_id', $member->getKey())->value('id');
+        $this->withCookie(app('session.store')->getName(), $id);
+        $lastActivity = fn (): int => (int) DB::table('sessions')->where('id', $id)->value('last_activity');
+        $this->get(route('unread.counts'))->assertOk();
+        $before = $lastActivity();
+
+        $this->travel(119)->seconds();
+        $this->get(route('unread.counts'))->assertOk();
+        $this->assertSame($before, $lastActivity());
+
+        $this->travel(1)->seconds();
+        $this->get(route('unread.counts'))->assertOk();
+        $this->assertSame($before + 120, $lastActivity());
+    }
+
+    public function test_a_short_idle_limit_does_not_end_a_session_in_use(): void
+    {
+        $this->seedRow('sessions', 'open-page', null, 0);
+        $handler = new RealmDatabaseSessionHandler(DB::connection(), 'sessions', 1, null, self::MEMBER_MINUTES);
+
+        foreach (range(1, 20) as $_) {
+            $this->travel(7)->seconds();
+            $data = $handler->read('open-page');
+            $this->assertNotSame('', $data);
+            $handler->write('open-page', $data);
+        }
+    }
+
+    public function test_another_browser_is_recorded_at_once(): void
+    {
+        $member = Member::factory()->create();
+        $this->login($member);
+        $id = DB::table('sessions')->where('user_id', $member->getKey())->value('id');
+
+        $this->withCookie(app('session.store')->getName(), $id)
+            ->get(route('unread.counts'), ['User-Agent' => 'Another browser'])->assertOk();
+
+        $this->assertSame('Another browser', DB::table('sessions')->where('id', $id)->value('user_agent'));
+    }
+
     /** The garbage collection runs on every request here, before the page is answered. */
     public function test_a_two_factor_sign_in_with_an_expired_cookie_reaches_its_second_step(): void
     {

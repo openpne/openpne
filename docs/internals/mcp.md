@@ -2,7 +2,7 @@
 
 OpenPNE answers the [Model Context Protocol](https://modelcontextprotocol.io) over streamable HTTP at
 `/mcp`, so an AI client can take part in a group's talk, the site's diaries and a
-member's direct messages, and read board topics, events, polls and profiles, the way a member does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
+member's direct messages, and read the timeline, board topics, events, polls and profiles, the way a member does. The server is [`OpenPneServer`](../../app/Mcp/Servers/OpenPneServer.php), mounted in
 [`routes/ai.php`](../../routes/ai.php) on `laravel/mcp`.
 
 Every call acts as **one member** — the one the presented token belongs to — and reaches exactly what
@@ -256,9 +256,9 @@ conversation to the first page — and then reads that conversation `after` the 
 
 Text, plus picture bytes when a call asks for them. The MCP serializers
 ([`McpTalkSerializer`](../../app/Features/GroupTalk/Serializers/McpTalkSerializer.php) and its
-direct-message, diary and topic siblings) report attachments as counts, so a reader knows a message is not
+direct-message, diary, timeline, topic and event siblings) report attachments as counts, so a reader knows a message is not
 only what it says. No tool fetches a file's bytes; a picture's are fetched by naming the talk message
-or diary entry that holds it (a direct message's, a topic's, an event's or their comments' pictures are counted only), through
+or diary entry that holds it (the pictures of a direct message, a timeline post, a topic, an event or their comments are counted only), through
 [`ImageCache`](../../app/Files/ImageCache.php), the generator the web routes already use, at a
 geometry from `ImageTransform::fromGeometry()`, so the size
 whitelist that stops a URL driving arbitrary thumbnail generation
@@ -301,8 +301,7 @@ the screens draw from, so a page of posts still asks for its polls together: the
 their counts, and whether it has ended. A feed that gives an excerpt says `hasPoll`. The names are
 `read-poll`'s alone, which keeps a page of talk small, and only where the poll shows them
 ([polls.md](polls.md#names)). That tool asks `PollHost::canView`, so it also answers for a poll whose link was
-pasted elsewhere, and for one on the timeline, which no other tool reads; as with the link,
-the audience is the original post's.
+pasted elsewhere; as with the link, the audience is the original post's.
 
 **No tool votes, or makes or ends a poll.** A count is read as what the members want, and an AI account is
 a member to it, so its vote would weigh as a person's in a number that does not say so, above all where names
@@ -311,6 +310,32 @@ that has an opinion says it in a message.
 
 **A sticker is its body**, the words or the picture's name ([stickers.md](stickers.md)). `sticker` says only
 that it was one, since a picture's name was picked and not typed.
+
+## Reactions
+
+**A tool that gives a post's whole body gives its reactions too**, on the post and on each comment, the chips a member
+sees: each emoji with its count and whether the caller is among them, from
+[`ReactionAggregates`](../../app/Features/Reactions/Queries/ReactionAggregates.php) a page at a time. A site's own word or
+picture has its `name` ([`McpReactionSerializer`](../../app/Features/Reactions/Serializers/McpReactionSerializer.php)).
+The lists of diaries, topics and events, which give excerpts, leave them out, and who reacted is not told. Only talk has
+tools that react. A reaction moves no position, so a walk past a post never says that someone reacted to it later.
+
+## Timeline
+
+`list-timeline-posts` is the timeline a member opens ([`HomeFeed`](../../app/Features/Timeline/Queries/HomeFeed.php)), so
+unlike `list-diaries` it holds friends' posts for friends and the caller's own at every audience. `member_id` and `tag` are the
+member's page and the hashtag's, each with its own query and gate. `read-timeline-post` asks the
+permalink's [`ShowTimelinePost`](../../app/Features/Timeline/Queries/ShowTimelinePost.php): a reply's id gives the thread
+it is in, and a thread has one audience, its first post's, so a reply by someone who blocks the caller is read there as on
+the page ([timeline.md](timeline.md)).
+
+A post is short, so the list carries bodies whole, with the poll and the reactions, and only the replies are left to the
+other tool. `mentions` holds member ids, since that is what the caller asks of a post: whether it is named. The tools
+only read: posting here tells the whole membership, and nobody has asked for it.
+
+`after_timeline_post_id` walks the posts by id ([New comments](#new-comments)). Two replies to one post share its lock and can
+commit out of id order, so `lastReplyId` stays below a gap in the same way; the replies above it are still shown, and come
+again with the next page.
 
 ## Diaries
 
@@ -401,49 +426,59 @@ the tier of `list-diaries`, so the caller's own friends-only and private entries
 through [`BoardReadScope`](../../app/Features/Group/BoardReadScope.php), the query form of
 `canViewBoard`. Ids, not times: two comments can share a second.
 
-`list-diaries` and `list-topics` walk the same way when handed `after_diary_id` / `after_topic_id`,
-through [`DiaryFeedAfter`](../../app/Features/Diary/Queries/DiaryFeedAfter.php) and
-[`TopicFeedAfter`](../../app/Features/GroupTopic/Queries/TopicFeedAfter.php) over each tool's own
+`list-diaries`, `list-topics` and `list-timeline-posts` walk the same way when handed `after_diary_id`, `after_topic_id` or
+`after_timeline_post_id`, through [`DiaryFeedAfter`](../../app/Features/Diary/Queries/DiaryFeedAfter.php),
+[`TopicFeedAfter`](../../app/Features/GroupTopic/Queries/TopicFeedAfter.php) and
+[`TimelineFeedAfter`](../../app/Features/Timeline/Queries/TimelineFeedAfter.php) over each tool's own
 scope, so a topic is sent once, when it is started. A position on `bumped_at`, or on the unindexed
 `edited_at` / `updated_at` that edits move, would be a time, and a clock set back would leave the
 activity of the repeated hour behind it for good; so neither new comments nor edits lift a topic or a
 diary into these walks. Their first position comes in an answer without one, below the first
-unsettled visible id: for diaries the highest id on the newest-first page, which holds every
+unsettled visible id: for diaries and timeline posts the highest id on the newest-first page, which holds every
 unsettled visible row whenever it reaches a settled one; for topics, whose page 1 goes by activity,
 the most recently stamped row, found by one statement over the whole scope along the `created_at`
 indexes. Neither uses the lookback, and a viewer who sees no settled row gets no start.
 
-**The wait is a stop, not a filter.** A comment's `created_at` is stamped in PHP and its id assigned
-at insert, inside a transaction that may also process and store its pictures
-([`PostImages`](../../app/Files/PostImages.php)), so a lower id can commit after a higher one was
-read past. [`SettledFeed`](../../app/Support/Stream/SettledFeed.php) ends each page before the first
-visible comment younger than `SETTLE_SECONDS`, which also holds back every id above it, instead of
-leaving that comment out. The seconds are a margin over measured save times, not a bound: a commit
+**A page ends where an id is missing.** A comment's id is assigned at insert, inside a transaction that also
+stores its pictures, so a lower id can commit after a higher one was read past. But the higher one then
+shows a gap below it: an id nobody can read yet. So [`SettledFeed`](../../app/Support/Stream/SettledFeed.php) sends a new
+comment at once while every id is there, counted over the whole table from the caller's position or the newest visible comment older
+than `SETTLE_SECONDS`, and otherwise ends the page at the gap. The ids are read before the page: the other
+way round, a comment committed between the two reads would carry the page past one still missing.
+
+**A gap holds a page for `SETTLE_SECONDS` at most**, until the comment above it is that old, because most gaps are
+for good: a save that failed, a comment deleted. It is a stop, not a filter, so every id above waits too. A row the caller cannot read excuses a gap below it only
+after `FORGET_SECONDS`; at the shorter age it would let a younger comment out past a slow save. The seconds are a margin over
+measured save times, not a bound: a commit
 slower than the wait, or a stamp from a server whose clock lags, can still be stepped over, and a
 clock set back (the end of daylight saving in the site timezone, [runtime.md](runtime.md#site-timezone))
-stalls the feed instead, apart from the wait's own seconds right after the change, for the cut-off is
+lengthens the wait by the repeated hour, for the cut-off is
 compared with `created_at` as stored wall-clock text, read from PHP's clock rather than the database's.
-Without a position, the first unsettled comment is sought only above the newest visible comment stamped
+A database that hands ids out in steps, as a cluster with several writers does, has a gap below every
+row, so there each comment waits the full time.
+
+**Without a position the wait is the seconds alone**: the answer is only a place to start, and what it leaves out comes with
+the next call. The first unsettled comment is then sought only above the newest visible comment stamped
 `LOOKBACK_SECONDS` before the cut-off, as there is no `created_at` index to find it across the table.
 That comment is read in a statement of its own, since MariaDB does not start a range at a subquery's
 answer; the first unsettled id and the page share one, or a comment committed between them would be
 stepped past. The walk goes no deeper than the page's own unless the newest visible comments are all
 that young. A young comment committed below one that waited longer than that for its id can be passed
-over there too. A comment stamped in the future stops every walk below it until its time; a call without
+over there too. A comment stamped in the future stops a walk at a gap below it until its time; a call without
 a position steps past it.
 
 **Only visible comments decide a page.** Visibility is applied in SQL before the limit, and an id past
 the newest is an empty answer rather than a refusal, so no answer differs by a comment the caller
-cannot read. A comment that becomes readable after the walk passed it (a board joined, an entry
+cannot read; one being saved or deleted can only put off what the caller will get anyway. A comment that becomes readable after the walk passed it (a board joined, an entry
 opened up) is not sent, nor is one outside an earlier scope after `group_id` changes. `read-diary`
 orders comments by `number`, so its last id is no position here.
 
-`read-topic` needs no wait: a comment locks its topic's row before it is inserted, so within one
+`read-topic` and `read-event` need no wait: a comment locks its post's row before it is inserted, so within one
 thread ids commit in order.
 
 ## Prompt injection
 
-**Message, diary, topic and event bodies, poll questions and choices, titles, member names and room and group names are written by other members**, and
+**Message, diary, timeline, topic and event bodies, poll questions and choices, titles, member names and room and group names are written by other members**, and
 the server cannot tell text meant as conversation from text shaped like an instruction. The server's
 `#[Instructions]` say so, and that is the whole of what it can do: whether a body is followed as an
 instruction is decided in the client, after the answer leaves here. A deployment that puts an agent

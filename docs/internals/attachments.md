@@ -37,7 +37,7 @@ delivery is re-encoded").
 PHP's `upload_max_filesize` must be at least the cap and `post_max_size` must hold three of them
 with the form, the shipped `docker/` stack is sized for the default (10M / 32M), and shared hosting
 with a smaller `upload_max_filesize` refuses the file before validation can name the reason. The
-DB-blob backend buffers one file in memory on read and on write, so the cap also bounds that
+DB-blob backend buffers one file in memory on write, so the cap also bounds that
 ([file-storage](file-storage.md), "Memory shape").
 
 ## Upload box
