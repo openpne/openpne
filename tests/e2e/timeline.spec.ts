@@ -44,6 +44,11 @@ test('a long thread opens at its newest replies, and reading further back surviv
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
     await expect(row(50)).toHaveCount(0);
     await expect(row(51)).toBeInViewport();
+
+    // From an older part of the thread, a member who replies is brought to their own words.
+    await page.getByLabel('Reply').fill('My own words');
+    await page.getByRole('button', { name: 'Reply', exact: true }).click();
+    await expect(page.getByRole('listitem').filter({ hasText: 'My own words' })).toBeInViewport();
 });
 
 test('the same on Classic, where a draft also stays when the reader goes down to the form', async ({ newMember }) => {

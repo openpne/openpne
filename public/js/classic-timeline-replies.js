@@ -396,6 +396,9 @@
 
         var kept = window.history.state && window.history.state.timelinePlace;
         var asked = /[?&]reply=(\d+)/.exec(window.location.search);
+        // On Back and a reload the browser puts its own offset back, in Firefox after this has run and not if this has scrolled.
+        var arrival = window.performance.getEntriesByType('navigation')[0];
+        var returned = arrival && (arrival.type === 'back_forward' || arrival.type === 'reload');
         if (kept) {
             goToPlace(kept);
             window.addEventListener('load', function () {
@@ -403,7 +406,7 @@
                 // After the load is over, or the browser goes to its old offset now. From here on its own is good again.
                 setTimeout(setPlace, 0, window.location.href, null);
             });
-        } else if (asked && !window.location.hash && window.scrollY === 0) {
+        } else if (asked && !window.location.hash && window.scrollY === 0 && !returned) {
             // A login on the way keeps the address and drops its fragment.
             var landed = threadReply(asked[1]);
             if (landed) landed.scrollIntoView();

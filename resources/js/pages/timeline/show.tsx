@@ -24,6 +24,7 @@ import { LoadBothWays } from '@/components/load-older';
 import { List, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import { focusAfterSend } from '@/lib/keep-focus';
+import { useOwnComment } from '@/lib/use-own-comment';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { rowReactions } from '@/lib/reactions/row';
 import { useReactions } from '@/lib/reactions/use-reactions';
@@ -74,6 +75,7 @@ export default function TimelineShow() {
     const replies = thread.data;
     const rows = useRef<HTMLUListElement>(null);
     const landedRow = useBriefly(landedOn);
+    const toOwnReply = useOwnComment(rows);
     useReadingPlace(rows, post.id, replies, landedOn, renderGeneration);
     // A window whose replies are all gone still has a way on.
     const drawsReplies = replies.length > 0 || Boolean(scrollProps?.replies?.previousPage) || Boolean(scrollProps?.replies?.nextPage);
@@ -99,9 +101,11 @@ export default function TimelineShow() {
         form.post(`/timeline/${post.id}/reply`, {
             // The address may name the reply that was being read; it is the same page, and no step for Back.
             replace: true,
+            preserveScroll: true,
             onSuccess: () => {
                 form.reset('body', 'mentions', 'poll');
                 focusAfterSend(document.getElementById('reply_body'));
+                toOwnReply();
             },
         });
     };
