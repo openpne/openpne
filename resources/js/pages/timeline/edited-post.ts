@@ -6,12 +6,19 @@ interface PostProps {
     posts?: { data: TimelinePostEntry[] };
     entries?: { data: { id: number }[] };
     post?: TimelinePostEntry;
-    replies?: TimelinePostEntry[];
+    replies?: { data: TimelinePostEntry[] };
 }
 
 /** The card is read again after the answer, so the one already drawn stays where the first link is still its own. */
 function isStillFor(body: string, link: string | undefined): boolean {
     return link !== undefined && /https?:\/\/\S+/.exec(body)?.[0] === link;
+}
+
+/** A thread's props without one reply. */
+export function withoutReply<P extends object>(props: P, id: number): P {
+    const { replies } = props as PostProps;
+
+    return replies === undefined ? props : { ...props, replies: { ...replies, data: replies.data.filter((reply) => reply.id !== id) } };
 }
 
 /**
@@ -36,6 +43,6 @@ export function withEditedPost<P extends object>(props: P, edited: TimelinePostE
         ...(held.posts !== undefined && { posts: { ...held.posts, data: held.posts.data.map(put) } }),
         ...(held.entries !== undefined && { entries: { ...held.entries, data: held.entries.data.map(put) } }),
         ...(held.post !== undefined && { post: put(held.post) }),
-        ...(held.replies !== undefined && { replies: held.replies.map(put) }),
+        ...(held.replies !== undefined && { replies: { ...held.replies, data: held.replies.data.map(put) } }),
     };
 }

@@ -20,6 +20,7 @@ vi.mock('@inertiajs/react', () => ({
             {children}
         </a>
     ),
+    progress: { start: () => {}, reveal: () => {}, finish: () => {} },
     router: { post: inertiaPost },
 }));
 
@@ -144,5 +145,5 @@ test('deleting asks first, and says when the post is another member\'s', async (
     await act(async () => {
         fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
     });
-    expect(inertiaPost).toHaveBeenCalledWith('/timeline/delete/7', {}, { preserveScroll: false });
+    expect(inertiaPost).toHaveBeenCalledWith('/timeline/delete/7');
 });

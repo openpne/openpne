@@ -55,7 +55,7 @@ class TagRenderTest extends TestCase
         $this->actingAs($author)->get("/timeline/{$post->getKey()}")
             ->assertInertia(fn ($page) => $page
                 ->where('post.tags', [['tag' => 'op4', 'offset' => 8, 'length' => 4]])
-                ->where('replies.0.tags', [['tag' => 'op4', 'offset' => 5, 'length' => 4]])
+                ->where('replies.data.0.tags', [['tag' => 'op4', 'offset' => 5, 'length' => 4]])
                 ->etc()
             );
     }

@@ -1,5 +1,5 @@
 import { InfiniteScroll } from '@inertiajs/react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
 
@@ -33,6 +33,37 @@ export function LoadOlder({ data, generation, end, label, children }: LoadOlderP
     );
 }
 
+interface LoadBothWaysProps {
+    /** The scroll prop the page received, whose metadata carries the cursors of both ends. */
+    data: string;
+    /** As {@link LoadOlder}'s. */
+    generation: string;
+    /** The element whose children are the rows: earlier ones come in above the row being read, and it is held where it was. */
+    items: RefObject<HTMLElement | null>;
+    earlier: { label: string; end: string };
+    later: { label: string; end: string };
+    children: ReactNode;
+}
+
+/** For a list read in the order it was written, which a reader enters at its end or in the middle. */
+export function LoadBothWays({ data, generation, items, earlier, later, children }: LoadBothWaysProps) {
+    const t = useT();
+
+    return (
+        <InfiniteScroll
+            key={generation}
+            data={data}
+            manual
+            preserveUrl
+            itemsElement={items}
+            previous={({ fetch, loading, hasMore }) => <Control fetch={fetch} loading={loading} hasMore={hasMore} label={earlier.label} busy={t('Loading…')} end={earlier.end} above />}
+            next={({ fetch, loading, hasMore }) => <Control fetch={fetch} loading={loading} hasMore={hasMore} label={later.label} busy={t('Loading…')} end={later.end} />}
+        >
+            {children}
+        </InfiniteScroll>
+    );
+}
+
 interface ControlProps {
     fetch: () => void;
     loading: boolean;
@@ -40,9 +71,11 @@ interface ControlProps {
     label: string;
     busy: string;
     end: string;
+    /** Over the rows: the reader is further down, so the focus must not bring them here. */
+    above?: boolean;
 }
 
-function Control({ fetch, loading, hasMore, label, busy, end }: ControlProps) {
+function Control({ fetch, loading, hasMore, label, busy, end, above = false }: ControlProps) {
     const endRef = useRef<HTMLParagraphElement>(null);
     const hadMore = useRef(hasMore);
     // Only a load that reached the end has something to say; a list that fits its first page says nothing.
@@ -57,9 +90,9 @@ function Control({ fetch, loading, hasMore, label, busy, end }: ControlProps) {
     }, [hasMore]);
     useEffect(() => {
         if (ended) {
-            endRef.current?.focus();
+            endRef.current?.focus({ preventScroll: above });
         }
-    }, [ended]);
+    }, [ended, above]);
 
     if (!hasMore && !ended) {
         return null;

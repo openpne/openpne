@@ -27,12 +27,15 @@ export function TimelineReplyRow({
     onDelete,
     reactions,
     onOpenActions,
+    highlighted = false,
 }: {
     reply: TimelinePostEntry;
     onEdit?: () => void;
     onDelete: () => void;
     reactions: RowReactions;
     onOpenActions?: (row: HTMLElement) => void;
+    /** The reader was sent to this one; the emphasis fades when it goes. */
+    highlighted?: boolean;
 }) {
     const t = useT();
     const row = useRef<HTMLLIElement>(null);
@@ -43,7 +46,7 @@ export function TimelineReplyRow({
     });
 
     return (
-        <li ref={row} tabIndex={-1} {...press} className={cn(REVEAL_ROW, PRESS_ROW, 'space-y-1 px-4 py-3 outline-none sm:px-5')}>
+        <li ref={row} id={`timeline-${reply.id}`} tabIndex={-1} {...press} className={cn(REVEAL_ROW, PRESS_ROW, 'scroll-mt-below-place-2 space-y-1 px-4 py-3 outline-none transition-colors duration-1000 motion-reduce:transition-none sm:px-5', highlighted && 'bg-selected/8 duration-0')}>
             {((reactions.onToggle !== undefined && reactions.chips.length === 0) || reply.canDelete) && (
                 <RevealBar>
                     {/* With chips the add button stands at their end; two of the same name on one row would be one too many. */}

@@ -3,6 +3,7 @@
      looking and the reaction data, and pushes no @once asset of its own. --}}
 @php($canDelete = \App\Features\Timeline\TimelineAccess::offersDelete(auth()->user(), $reply))
 <div class="timeline-post-comment" data-timeline-id="{{ $reply->getKey() }}">
+    <a name="timeline-{{ $reply->getKey() }}"></a>
     @if ($canDelete)
         @include('timeline._delete-dialog', ['post' => $reply, 'ajaxDelete' => true])
     @endif

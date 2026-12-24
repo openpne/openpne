@@ -5,9 +5,10 @@
      member should see named. The delete control shows on the viewer's own posts, and on
      every row for an administrator.
 
-     $thread marks the one row that *is* the thread page: it carries every reply and no way to add
-     one, because the page's own reply form below it is that. Everywhere else the row carries the
-     tail of the thread, an inline form, and — past the tail — a link to fetch the rest. --}}
+     $thread marks the one row that *is* the thread page: it carries the replies of its $window and
+     no way to add one, because the page's own reply form below it is that. Everywhere else the row
+     carries the tail of the thread and an inline form. Both offer the earlier replies past what they
+     carry. --}}
 @php($thread ??= false)
 @php($canDelete = \App\Features\Timeline\TimelineAccess::offersDelete(auth()->user(), $post))
 @php($canEdit = \App\Features\Timeline\TimelineAccess::offersEdit(auth()->user(), $post))
@@ -40,10 +41,11 @@
         <div class="timeline-post-control">
             {{-- Every control below is a working link or a working form on its own; the script only
                  keeps the reader on the page. The anchor lands on the reply form: viewing a thread
-                 is what admits replying to it. --}}
+                 is what admits replying to it. On the thread it is a bare fragment, since the page's address
+                 may name a reply and a full one would load the page anew and drop a draft. --}}
             @php($canPost ??= \App\Features\Timeline\TimelinePosting::enabled())
             @if ($canPost)
-                <a class="timeline-comment-link" href="{{ route('timeline.show', $post) }}#timeline-reply-form">{{ __('Post comment') }}</a>
+                <a class="timeline-comment-link" href="{{ $thread ? '' : route('timeline.show', $post) }}#timeline-reply-form">{{ __('Post comment') }}</a>
             @endif
             @if ($canEdit)
                 @if ($canPost) | @endif<a href="{{ route('timeline.edit', $post) }}">{{ __('Edit') }}</a>
@@ -54,12 +56,13 @@
             @if ($canPost || $canDelete) | @endif<a href="{{ route('timeline.show', $post) }}"><x-timeline-timestamp :date="$post->created_at" /></a>@if ($post->edited_at) ({{ __('Edited') }})@endif
             <x-classic.reactions :item="$post" :chips="$timelineReactions[$post->getKey()] ?? []" :friends="$timelineFriendReactors[$post->getKey()] ?? []" :vocabulary="$reactionVocabulary" route="timeline.reactions" :params="$post" :can-react="true" :can-list="true" />
 
-            @if (! $thread && $post->replies_count > \App\Features\Timeline\Queries\RecentReplies::LIMIT)
-                <a id="timeline-comment-loadmore-{{ $post->getKey() }}" class="timeline-comment-loadmore" href="{{ route('timeline.show', $post) }}"
-                   data-timeline-id="{{ $post->getKey() }}" data-replies-url="{{ route('timeline.replies', $post) }}"><i class="icon-comment"></i>&nbsp;{{ __('See earlier comments') }}<span id="timeline-comment-loader-{{ $post->getKey() }}" class="timeline-comment-loader"><img src="{{ asset('images/ajax-loader.gif') }}" alt=""></span></a>
+            @php($earlier = $thread ? $window->earlier : ($post->replies_count > \App\Features\Timeline\Queries\RecentReplies::LIMIT && $post->recentReplies->isNotEmpty() ? 'before-'.$post->recentReplies->first()->getKey() : null))
+            @if ($earlier !== null)
+                <a id="timeline-comment-loadmore-{{ $post->getKey() }}" class="timeline-comment-loadmore"{!! $thread ? ' style="display: block"' : '' !!} href="{{ route('timeline.show', ['timelinePost' => $post, 'replies' => $earlier]) }}"
+                   data-timeline-id="{{ $post->getKey() }}" data-replies-url="{{ route('timeline.replies', ['timelinePost' => $post, 'replies' => $earlier]) }}"><i class="icon-comment"></i>&nbsp;{{ __('See earlier comments') }}<span id="timeline-comment-loader-{{ $post->getKey() }}" class="timeline-comment-loader"><img src="{{ asset('images/ajax-loader.gif') }}" alt=""></span></a>
             @endif
 
-            <div class="timeline-post-comments" id="commentlist-{{ $post->getKey() }}">
+            <div class="timeline-post-comments" id="commentlist-{{ $post->getKey() }}"{!! $thread ? ' data-timeline-thread' : '' !!}>
                 @foreach ($thread ? $post->replies : $post->recentReplies as $reply)
                     @include('timeline._reply', ['reply' => $reply])
                 @endforeach
@@ -74,6 +77,10 @@
                     <div id="timeline-post-comment-form-error-{{ $post->getKey() }}" class="timeline-post-comment-form-loader" role="alert"></div>
                 @endif
             </div>
+            @if ($thread && $window->later !== null)
+                <a class="timeline-comment-loadmore timeline-comment-loadlater" style="display: block" href="{{ route('timeline.show', ['timelinePost' => $post, 'replies' => $window->later]) }}"
+                   data-timeline-id="{{ $post->getKey() }}" data-replies-url="{{ route('timeline.replies', ['timelinePost' => $post, 'replies' => $window->later]) }}"><i class="icon-comment"></i>&nbsp;{{ __('See later comments') }}<span class="timeline-comment-loader"><img src="{{ asset('images/ajax-loader.gif') }}" alt=""></span></a>
+            @endif
         </div>
     </div>
 </div>

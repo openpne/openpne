@@ -6,6 +6,7 @@ declare(strict_types=1);
 //   seed.php member <name>             one member, who can sign in
 //   seed.php admin <name>              one who can also open the admin panel
 //   seed.php group <name> <id> [<id>…]  a group, run by the first member and joined by the others
+//   seed.php thread <id> <count>       a member's timeline post with so many replies: [the post, its replies]
 //   seed.php link-card <url> <title>  the preview of a page elsewhere, as if it had been fetched
 //   seed.php long-names                a member with long names on every screen, and those screens
 
@@ -80,6 +81,13 @@ if (($argv[1] ?? '') === 'group') {
         $run(JoinGroup::class, Member::findOrFail($joining), $made);
     }
     echo json_encode($made->id);
+    exit(0);
+}
+
+if (($argv[1] ?? '') === 'thread') {
+    $author = Member::findOrFail($argv[2]);
+    $post = $run(CreateTimelinePost::class, $author, new TimelinePostFormData('A long thread', Visibility::Members));
+    echo json_encode([$post->id, array_map(static fn (int $n): int => $run(CreateReply::class, $author, $post, "Reply no. $n")->id, range(1, (int) $argv[3]))]);
     exit(0);
 }
 

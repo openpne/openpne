@@ -19,7 +19,7 @@
                 <div class="operation">
                     <ul class="moreInfo button">
                         <li><input type="submit" class="input_submit" value="{{ __('Save') }}"></li>
-                        <li><a href="{{ route('timeline.show', $post->in_reply_to_id ?? $post->getKey()) }}">{{ __('Cancel') }}</a></li>
+                        <li><a href="{{ \App\Features\Timeline\ReplyWindow::address($post) }}">{{ __('Cancel') }}</a></li>
                     </ul>
                 </div>
             </form>
