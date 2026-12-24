@@ -135,7 +135,7 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
                     draws under, so page content does not run beneath the clock once the bar slides off. */}
                 <div
                     aria-hidden
-                    className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-background/90 backdrop-blur lg:hidden"
+                    className="pointer-events-none fixed inset-x-0 top-screen z-30 h-[env(safe-area-inset-top)] bg-background/90 backdrop-blur lg:hidden"
                 />
             </div>
         </ComposeSheetProvider>
