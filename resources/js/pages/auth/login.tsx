@@ -9,6 +9,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { AuthLayout } from '@/layouts/auth-layout';
 import { useT } from '@/lib/i18n';
+import { passkeyOptionsAnswered } from '@/lib/passkeys';
 import type { PageProps } from '@/types';
 
 type Props = {
@@ -43,8 +44,17 @@ export default function Login({ registrationOpen = false, captchaRequired = fals
         return () => el.removeEventListener('statechange', onState);
     }, [setData, captchaRequired, widgetKey]);
 
-    function submit(e: FormEvent<HTMLFormElement>) {
+    const [waiting, setWaiting] = useState(false);
+
+    async function submit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
+        if (waiting) {
+            return;
+        }
+        // A password manager can be faster than the page's own request.
+        setWaiting(true);
+        await passkeyOptionsAnswered();
+        setWaiting(false);
         post('/login', {
             // The solved payload is single-use and is spent before the credential check, so a failed
             // attempt must re-solve: drop the stale payload and remount the widget for a fresh challenge.
@@ -65,7 +75,7 @@ export default function Login({ registrationOpen = false, captchaRequired = fals
             {error && <FlashMessage variant="error">{error}</FlashMessage>}
             {status && <FlashMessage>{status}</FlashMessage>}
 
-            <form onSubmit={submit} className="space-y-4">
+            <form onSubmit={(e) => void submit(e)} className="space-y-4">
                 <Field label={t('Email')} htmlFor="email" error={errors.email}>
                     <Input
                         id="email"
@@ -96,7 +106,7 @@ export default function Login({ registrationOpen = false, captchaRequired = fals
                     </div>
                 )}
 
-                <Button type="submit" loading={processing} className="w-full">
+                <Button type="submit" loading={processing || waiting} className="w-full">
                     {signIn}
                 </Button>
 

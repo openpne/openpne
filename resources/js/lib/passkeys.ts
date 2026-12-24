@@ -1,5 +1,10 @@
 import { NotSupportedError, PasskeyError, PasskeyExistsError, Passkeys, UserCancelledError } from '@laravel/passkeys';
-import { startRegistration, type PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/browser';
+import {
+    startAuthentication,
+    startRegistration,
+    type PublicKeyCredentialCreationOptionsJSON,
+    type PublicKeyCredentialRequestOptionsJSON,
+} from '@simplewebauthn/browser';
 import { xsrfHeader } from './csrf.ts';
 
 // The client's defaults point at the package's own routes, which this app does not register.
@@ -77,6 +82,74 @@ function ceremonyError(error: unknown): Error {
         default:
             return new PasskeyError(error.message, { cause: error });
     }
+}
+
+async function answerOf(response: Response): Promise<Record<string, unknown>> {
+    const body = (await response.json()) as Record<string, unknown>;
+    if (!response.ok) {
+        throw new PasskeyError(typeof body.message === 'string' ? body.message : UNKNOWN);
+    }
+
+    return body;
+}
+
+/** A site that does not answer must not keep the password from being sent for longer. */
+const LONGEST_WAIT_MS = 10_000;
+
+let optionsAnswered: Promise<unknown> = Promise.resolve();
+
+/**
+ * Settles once the login page's own request for passkey options is over. A login sent before that can be undone
+ * by it: its late answer brings the guest's session cookie back, and a login waiting for its second factor is
+ * overwritten by the session as the request had read it (docs/internals/security.md, "Member passkeys").
+ */
+export function passkeyOptionsAnswered(): Promise<unknown> {
+    return Promise.race([optionsAnswered, new Promise((resolve) => setTimeout(resolve, LONGEST_WAIT_MS))]);
+}
+
+/**
+ * Offers the member's passkeys in the browser's own list on the email field. The package's `autofill()` does the
+ * same but does not say when its options have come. Resolves with nothing where no passkey was picked;
+ * `Passkeys.cancel()` ends it.
+ */
+export async function offerPasskeyLogin(signal: AbortSignal): Promise<{ redirect?: string } | undefined> {
+    if (!Passkeys.isSupported()) {
+        return undefined;
+    }
+    const asked = (async () => {
+        if (!(await Passkeys.isAutofillSupported()) || signal.aborted) {
+            return undefined;
+        }
+
+        return answerOf(await fetch(PASSKEY_ROUTES.login.options, { credentials: 'same-origin', headers: { Accept: 'application/json' } }));
+    })();
+    optionsAnswered = asked.catch(() => undefined);
+    const options = await asked;
+    if (options === undefined || signal.aborted) {
+        return undefined;
+    }
+    let credential: unknown;
+    try {
+        credential = await startAuthentication({
+            optionsJSON: options.options as PublicKeyCredentialRequestOptionsJSON,
+            useBrowserAutofill: true,
+        });
+    } catch (error) {
+        // The list was left alone, or another ceremony took its place.
+        if (error instanceof Error && ['AbortError', 'NotAllowedError'].includes(error.name)) {
+            return undefined;
+        }
+        throw ceremonyError(error);
+    }
+
+    return answerOf(
+        await fetch(PASSKEY_ROUTES.login.submit, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...xsrfHeader() },
+            body: JSON.stringify({ credential, remember: false }),
+        }),
+    );
 }
 
 /**
