@@ -9,8 +9,8 @@ use Tests\TestCase;
 
 /**
  * Pins the namespace-boundary helpers behind `i18n:check`: a flat JSON key may
- * not fall under a PHP group (laravel-react-i18n merges php_{locale}.json last,
- * so PHP silently wins), every PHP group must be classified, and app-ui groups
+ * not fall under a PHP group (Laravel reads the JSON first,
+ * so it silently wins), every PHP group must be classified, and app-ui groups
  * need symmetric ja/en coverage.
  */
 class I18nNamespaceBoundaryTest extends TestCase

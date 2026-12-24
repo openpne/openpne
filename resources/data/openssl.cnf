@@ -1,0 +1,2 @@
+# Handed to OpenSSL when a key is made, so that a host whose own openssl.cnf is missing or broken can make one.
+default_bits = 2048

@@ -82,6 +82,14 @@ route it gates, and each request it lets through starts the period again.
   makes the second check. A stale proof changes nothing and moves the window to the entry with
   `?again`, which shows the form over a live mark, and from there back to the page. The
   administrator chooses the action again; carrying it over would skip its confirmation.
+- **A second factor, where the host requires one.** With `OPENPNE_ADMIN_REQUIRE_TWO_FACTOR=true` no
+  mark opens anything for an administrator holding neither a confirmed authenticator app nor a
+  passkey (`Member::holdsSecondFactor()`); the check is in `AdminEntry::holds()`, so it is asked on every
+  request the gate sees, whatever draws the screen, and removing the last factor closes the panel
+  at once. The entry screen then shows, in place of the form, the way to set either up in the member settings.
+  Completing that set-up on the way to the panel stamps the mark: it has just taken the member's
+  re-authentication and the new factor, and an authenticator app's code is refused a second time. A login or proof
+  given before that stamps nothing. The member pages, and what the role allows there, stay open.
 - **A lapsed mark** sends a GET page visit or a Livewire update to the entry screen; Livewire
   follows the redirect with the whole window. The entry returns to the page visited, or else to the
   last page the session opened when that is on the admin realm, or else to the panel's front. Any
@@ -217,6 +225,7 @@ seven days later, whether or not housekeeping has run.
 
 A locked-out administrator recovers as a member does, with a password reset by mail, a recovery
 code, another administrator removing their second factors in the panel, or
-`openpne:member:disable-mfa`; one who lost the mailbox needs `openpne:member:change-email`. When no member who can open the panel is left,
+`openpne:member:disable-mfa` (where a second factor is required, they then sign in with the password
+and set up a new one; the requirement can stay on); one who lost the mailbox needs `openpne:member:change-email`. When no member who can open the panel is left,
 `openpne:admin:grant` gives the role to one, and `openpne:admin:invite` to an address that is not
 a member yet.

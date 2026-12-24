@@ -9,7 +9,7 @@ test('the first administrator registers from the printed link, writes the terms 
 
     await page.goto(php('artisan', 'openpne:admin:invite', email).trim());
     await page.getByLabel('Nickname').fill('Dana');
-    await page.getByLabel('Password', { exact: true }).fill(password);
+    await page.getByLabel('Password *', { exact: true }).fill(password);
     await page.getByLabel('Confirm password').fill(password);
     await page.getByRole('button', { name: 'Create an account' }).click();
     await expect(page).toHaveURL(/\/admin$/);

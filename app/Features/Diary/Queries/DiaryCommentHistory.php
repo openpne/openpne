@@ -77,7 +77,8 @@ class DiaryCommentHistory
                     ->whereNull('diary_comments.member_id')
                     ->orWhereColumn('diary_comments.member_id', '!=', 'diaries.member_id'))])
             ->where('diaries.member_id', '!=', $viewerId)
-            ->whereHas('comments', fn (Builder $q) => $q->where('member_id', $viewerId))
+            // Not whereHas(): SQLite walks every diary to answer that one.
+            ->whereIn('diaries.id', DiaryComment::query()->select('diary_id')->where('member_id', $viewerId))
             ->where(function (Builder $audience) use ($viewerId) {
                 $audience
                     ->where('diaries.visibility', '<=', Visibility::Members->value)

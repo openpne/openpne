@@ -11,7 +11,7 @@ for a file: whoever may read the post may download what hangs on it.
 Which kind a slot row is comes from the stored type alone: [`ImageSpec::rasterMimes()`](../../app/Files/ImageSpec.php)
 is a picture, anything else a file. A reader that means "photo" asks
 [`PostAttachments`](../../app/Files/PostAttachments.php): `pictures()` (and its complement
-`nonPictures()`) to count or test in SQL, `pictureFileIds()` for a slot query built outside the
+`nonPictures()`) to count or test in SQL, `onlyPictures()` for a slot query built outside the
 relation, `partition()` to split loaded rows for display. `FileResponse::isRaster()` answers for one
 row, for the Classic partials that walk a slot list. `images()` itself stays the whole set, read by
 the editors, the delete actions and the "has files" checks; the timeline's single `image` field is

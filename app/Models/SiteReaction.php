@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Features\Reactions\ReactionColor;
 use App\Features\Reactions\ReactionEffect;
 use App\Features\Reactions\ReactionKind;
+use App\Files\FileOwners;
 use Database\Factories\SiteReactionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -60,6 +61,9 @@ class SiteReaction extends Model
      */
     public function face(): ?array
     {
+        // The row in hand is the one FilePolicy would otherwise read again to sign the picture's URL.
+        app(FileOwners::class)->note($this);
+
         return $this->kind === ReactionKind::Emoji ? null : [
             'name' => $this->name,
             'color' => $this->color?->hex(),

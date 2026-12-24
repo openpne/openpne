@@ -33,8 +33,8 @@ class CheckTranslationsCommand extends Command
 
     private const COLLISION_ALLOWLIST_FILE = 'lang/.i18n-collision-allowlist.json';
 
-    /** laravel-lang's publisher writes these and the app must not reuse the names (docs/internals/i18n.md, "Ownership: publisher-managed vs app-authored"). */
-    private const PUBLISHER_GROUPS = ['validation', 'auth', 'passwords', 'pagination', 'http-statuses', 'actions'];
+    /** The framework reads these by name, so the app must not reuse the names (docs/internals/i18n.md, "Ownership"). */
+    private const FRAMEWORK_GROUPS = ['validation', 'auth', 'passwords', 'pagination'];
 
     /**
      * App-authored PHP groups whose keys must carry a real value in BOTH ja and
@@ -480,8 +480,7 @@ class CheckTranslationsCommand extends Command
     }
 
     /**
-     * The laravel-react-i18n Vite parser recurses subdirectories into `dir.file.key` keys while
-     * Laravel's loader reads only top-level `{group}.php`, so a subdirectory diverges between them.
+     * The groups are listed from the top level alone, so what is in a subdirectory would be checked by nothing.
      *
      * @return int number of offending subdirectories
      */
@@ -517,8 +516,7 @@ class CheckTranslationsCommand extends Command
     }
 
     /**
-     * laravel-react-i18n merges `php_{locale}.json` after `{locale}.json`, so a PHP-namespace key
-     * silently wins over a colliding JSON key.
+     * Laravel reads the JSON dictionary first, so a colliding JSON key silently wins over the PHP group's.
      *
      * @return int number of colliding JSON keys
      */
@@ -567,15 +565,15 @@ class CheckTranslationsCommand extends Command
     }
 
     /**
-     * A group outside the three lists fails, so one newly published by `lang:update` and a
-     * misplaced app file both get a deliberate classification rather than joining the catalog.
+     * A group outside the three lists fails, so a misplaced app file gets a deliberate
+     * classification rather than joining the catalog.
      *
      * @return int number of unrecognised groups
      */
     private function reportUnknownGroups(string $base): int
     {
         $unknown = self::unknownGroups($this->phpGroupNames($base), [
-            ...self::PUBLISHER_GROUPS,
+            ...self::FRAMEWORK_GROUPS,
             ...self::APP_UI_GROUPS,
             ...self::APP_REFERENCE_GROUPS,
         ]);
@@ -584,7 +582,7 @@ class CheckTranslationsCommand extends Command
         }
 
         $this->error(sprintf(
-            'Unrecognised PHP translation group(s): %s. Classify in CheckTranslationsCommand: APP_UI_GROUPS (en+ja required) or APP_REFERENCE_GROUPS (source fallback) if app-authored, or PUBLISHER_GROUPS if lang:update published it.',
+            'Unrecognised PHP translation group(s): %s. Classify in CheckTranslationsCommand: APP_UI_GROUPS (en+ja required) or APP_REFERENCE_GROUPS (source fallback) if app-authored, or FRAMEWORK_GROUPS if Laravel reads it.',
             implode(', ', $unknown),
         ));
 
@@ -624,8 +622,8 @@ class CheckTranslationsCommand extends Command
     }
 
     /**
-     * The React provider loads only `lang/*.json`, so a PHP dotted key renders raw there while the
-     * coverage gate counts it as defined. The Vite php-namespace plugin is deliberately not wired.
+     * The client has only `lang/*.json`, so a PHP dotted key renders raw there while the
+     * coverage gate counts it as defined.
      *
      * @return int number of unreachable React references
      */
@@ -642,7 +640,7 @@ class CheckTranslationsCommand extends Command
         }
 
         $this->error(sprintf(
-            'React t() references PHP-namespace keys (%d) — the React provider loads only lang/*.json, so PHP dotted keys render raw. Use a flat JSON key until the Vite PHP-namespace plugin is wired:',
+            'React t() references PHP-namespace keys (%d) — the client has only lang/*.json, so PHP dotted keys render raw. Use a flat JSON key:',
             count($bad),
         ));
         foreach ($bad as $key) {
@@ -1668,7 +1666,7 @@ class CheckTranslationsCommand extends Command
 
     /**
      * Laravel's translator resolves a dotted literal from the JSON dictionary too, so only a
-     * literal whose first segment names an existing PHP group is left to the publisher's side.
+     * literal whose first segment names an existing PHP group is left to that group.
      *
      * @param  array<string, list<string>>  $literals
      * @param  array<string, mixed>  $ja  lang/ja.json as key => value

@@ -93,6 +93,8 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
                     '[--modern-top-offset:calc(3rem+4px+env(safe-area-inset-top))] lg:[--modern-top-offset:4px]',
                     placeBarOffset,
                     bottomOffset,
+                    // What the floated action covers above that strip: its 56px and the 20px under it.
+                    member && chrome.action && '[--modern-over-foot:4.75rem] lg:[--modern-over-foot:0px]',
                     'lg:[--modern-bottom-offset:0px]',
                 )}
             >

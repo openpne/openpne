@@ -6,6 +6,8 @@ namespace App\Auth;
 
 use App\Auth\Reauth\ReauthLogin;
 use App\Models\Member;
+use App\Support\AdminRealm;
+use App\Support\SecurityLog;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\Auth;
 
@@ -25,6 +27,38 @@ final class AdminEntry
         $session->put(self::SESSION_KEY, self::mark($member) + ['login' => ReauthLogin::key($session)]);
     }
 
+    /** Whether the host requires a second factor of administrators and this one holds none, which opens nothing whatever was proven. */
+    public static function awaitsSecondFactor(Member $member): bool
+    {
+        return (bool) config('openpne.security.admin_two_factor_required') && ! $member->holdsSecondFactor();
+    }
+
+    /** For a login or a second factor's set-up that has just proven the member: stamps when it was on the way to the panel. */
+    public static function stampOnTheWay(Session $session, Member $member): bool
+    {
+        $intended = $session->get('url.intended');
+        if (! $member->isAdministrator() || ! is_string($intended) || ! AdminRealm::matchesUrl($intended) || self::awaitsSecondFactor($member)) {
+            return false;
+        }
+
+        self::stamp($session, $member);
+
+        return true;
+    }
+
+    /**
+     * A set-up is itself a fresh proof with the new factor, and an authenticator app's code cannot be
+     * given twice, so the entry must not ask for another right after it.
+     */
+    public static function completeSetup(Session $session, Member $member): void
+    {
+        if (config('openpne.security.admin_two_factor_required') && self::stampOnTheWay($session, $member)) {
+            // Spent, or the next factor added in this login would count as on the way too.
+            $session->forget('url.intended');
+            SecurityLog::event('admin.entered', ['member_id' => $member->getKey(), 'via' => 'second_factor_setup']);
+        }
+    }
+
     /** Only under the login it was stamped in, until that login ends, so a session saved back after a logout opens nothing. */
     public static function holds(Session $session, Member $member): bool
     {
@@ -42,7 +76,8 @@ final class AdminEntry
             && ($mark['generation'] ?? null) === $current['generation']
             && hash_equals($current['credential'], $mark['credential'])
             && $age >= -self::CLOCK_SKEW_SECONDS && $age <= (int) config('session.lifetime') * 60
-            && hash_equals($login, $mark['login']) && ! ReauthLogin::ended($login);
+            && hash_equals($login, $mark['login']) && ! ReauthLogin::ended($login)
+            && ! self::awaitsSecondFactor($member);
     }
 
     /** A mark stamped before `proven_at` existed has none, and is never fresh. */

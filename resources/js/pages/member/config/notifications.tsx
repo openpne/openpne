@@ -6,6 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Heading } from '@/components/ui/heading';
 import { InstantRadioGroup } from '@/components/ui/instant-radio-group';
 import { xsrfHeader } from '@/lib/csrf';
+import { raiseHttpFailure, raiseUnanswered } from '@/lib/http-exception';
 import { useT } from '@/lib/i18n';
 import { currentSubscription, isIosNotInstalled, permissionState, PUSH_REPLACED_EVENT, subscribeThisDevice, unsubscribeThisDevice } from '@/lib/push';
 import { requestUnreadRefresh } from '@/lib/unread-refresh';
@@ -183,7 +184,7 @@ function MutedRoomsSection() {
         return null;
     }
 
-    const unmute = async (groupId: number) => {
+    const unmute = async (groupId: number, from: HTMLElement) => {
         if (unmuting !== null) {
             return;
         }
@@ -199,7 +200,11 @@ function MutedRoomsSection() {
             if (response.ok) {
                 router.reload({ only: ['mutedRooms'] });
                 requestUnreadRefresh();
+            } else {
+                raiseHttpFailure(response.status, from);
             }
+        } catch {
+            raiseUnanswered(from);
         } finally {
             setUnmuting(null);
         }
@@ -214,7 +219,7 @@ function MutedRoomsSection() {
                         <Link href={`/groups/${room.id}/talk`} className="min-w-0 wrap-anywhere text-sm text-link hover:underline">
                             {room.name}
                         </Link>
-                        <Button variant="outline" size="sm" loading={unmuting === room.id} onClick={() => void unmute(room.id)}>
+                        <Button variant="outline" size="sm" loading={unmuting === room.id} onClick={(event) => void unmute(room.id, event.currentTarget)}>
                             {t('Unmute')}
                         </Button>
                     </li>
