@@ -2,13 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature\Filament;
+namespace Tests\Feature\Admin;
 
-use App\Filament\Pages\TermSettings;
-use Filament\Facades\Filament;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
-use Livewire\Livewire;
 use Tests\Concerns\MigratesUpgradeTargetsOnce;
 use Tests\Concerns\OpensSecondConnection;
 use Tests\TestCase;
@@ -26,7 +23,6 @@ class TermSettingsRaceTest extends TestCase
         }
 
         $this->openSecondConnection();
-        Filament::setCurrentPanel('admin');
         $this->actingAsAdmin();
     }
 
@@ -43,7 +39,6 @@ class TermSettingsRaceTest extends TestCase
     public function test_a_term_another_admin_reset_mid_save_keeps_the_value_this_save_wrote(): void
     {
         DB::table('term_overrides')->insert(['name' => 'nickname', 'locale' => 'ja', 'value' => 'なまえ']);
-        $page = Livewire::test(TermSettings::class)->fillForm(['ja__friend' => 'ともだち', 'ja__nickname' => 'ニック']);
         $reset = false;
         DB::listen(function (QueryExecuted $query) use (&$reset): void {
             if ($reset || $query->connectionName !== DB::getDefaultConnection() || ! str_contains($query->sql, 'term_overrides') || str_starts_with($query->sql, 'delete')) {
@@ -53,7 +48,7 @@ class TermSettingsRaceTest extends TestCase
             $this->onSecondConnection(fn () => DB::table('term_overrides')->where('name', 'nickname')->where('locale', 'ja')->delete());
         });
 
-        $page->call('save')->assertHasNoErrors();
+        $this->put('/admin/term-settings', ['ja__friend' => 'ともだち', 'ja__nickname' => 'ニック'])->assertSessionHasNoErrors();
 
         $this->assertTrue($reset);
         $this->assertDatabaseHas('term_overrides', ['name' => 'nickname', 'locale' => 'ja', 'value' => 'ニック']);

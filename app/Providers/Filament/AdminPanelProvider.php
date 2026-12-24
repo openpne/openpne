@@ -124,11 +124,6 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::USER_MENU_BEFORE,
                 fn (): View => view('filament.locale-switcher'),
             )
-            // Shared client-side image lightbox; thumbnails dispatch `open-image-lightbox` to it.
-            ->renderHook(
-                PanelsRenderHook::BODY_END,
-                fn (): View => view('filament.components.image-lightbox'),
-            )
             ->renderHook(
                 PanelsRenderHook::BODY_END,
                 fn (): View => view('filament.site-icon-raster'),

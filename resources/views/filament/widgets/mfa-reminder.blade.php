@@ -1,6 +1,6 @@
 {{-- Full-width alert, deliberately unlike the member-stat cards so an operator reads it as being about
      their own account. Filament panel vars (--gray-*) do not auto-flip, so dark mode is handled with
-     .dark overrides, as in components/image-lightbox.blade.php. --}}
+     .dark overrides. --}}
 <x-filament-widgets::widget>
     <div class="op-mfa-alert">
         <x-filament::icon icon="heroicon-o-shield-exclamation" class="op-mfa-alert__icon" />

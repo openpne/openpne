@@ -1,6 +1,7 @@
 <?php
 
 use App\Admin\AdminApp;
+use App\Admin\Http\CacheToolsController;
 use App\Admin\Http\FreshProof;
 use App\Admin\Http\ItemsController;
 use App\Admin\Http\MembersController;
@@ -183,6 +184,8 @@ Route::whereIn('settings', array_keys(AdminApp::settings()))->group(function () 
     Route::get('/admin/{settings}', [SettingsController::class, 'show'])->name('admin.settings');
     Route::put('/admin/{settings}', [SettingsController::class, 'update'])->name('admin.settings.update');
 });
+Route::get('/admin/cache-tools', [CacheToolsController::class, 'show'])->name('admin.cache_tools');
+Route::post('/admin/cache-tools/clear', [CacheToolsController::class, 'clear'])->name('admin.cache_tools.clear');
 Route::put('/admin/sns-base-settings/surface-mode', SurfaceModeController::class)->name('admin.surface_mode');
 
 // Under /admin so EnsureAdministrator gates it.

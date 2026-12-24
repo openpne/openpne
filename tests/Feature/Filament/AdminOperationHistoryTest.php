@@ -7,10 +7,8 @@ use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationText;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Member\Actions\WithdrawMember;
-use App\Filament\Pages\DesignSettings;
 use App\Filament\Pages\InviteMembers;
 use App\Filament\Pages\MailTemplateSettings;
-use App\Filament\Pages\TermSettings;
 use App\Filament\Resources\AdminOperations\Pages\ListAdminOperations;
 use App\Filament\Resources\Diaries\Pages\ListDiaries;
 use App\Filament\Resources\Files\Pages\ListFiles;
@@ -40,7 +38,6 @@ use App\Models\Profile;
 use App\Models\ProfileOption;
 use App\Models\TimelinePost;
 use App\Services\SnsSettingService;
-use App\Services\TermService;
 use App\Support\Housekeeping;
 use App\Support\SnsSettingKey;
 use Filament\Actions\CreateAction;
@@ -289,7 +286,7 @@ class AdminOperationHistoryTest extends TestCase
     {
         $this->captureSecurityLog();
 
-        Livewire::test(DesignSettings::class)->fillForm([SnsSettingKey::CustomCss->value => '.SECRET{}'])->call('save')->assertHasNoFormErrors();
+        $this->put('/admin/design-settings', ['customizing_css' => '.SECRET{}'])->assertSessionHasNoErrors();
 
         $operation = $this->only(AdminOperationType::SettingsChanged);
         $this->assertByAdmin($operation);
@@ -298,13 +295,6 @@ class AdminOperationHistoryTest extends TestCase
         $logged = $this->assertOneSecurityEvent('admin.operation');
         $this->assertSame('customizing_css', $logged['items']);
         $this->assertStringNotContainsString('SECRET', json_encode($logged));
-    }
-
-    public function test_a_save_that_changes_nothing_is_not_recorded(): void
-    {
-        Livewire::test(TermSettings::class)->call('save')->assertHasNoFormErrors();
-
-        $this->assertDatabaseCount('admin_operations', 0);
     }
 
     public function test_storing_the_defaults_a_gadget_was_drawn_with_is_not_recorded(): void
@@ -319,26 +309,8 @@ class AdminOperationHistoryTest extends TestCase
         $this->assertDatabaseCount('admin_operations', 1);
     }
 
-    /** The OpenPNE 3 upgrade stores every term, those left at their default included; the first save drops these rows. */
-    public function test_dropping_a_term_row_that_held_the_default_is_not_recorded(): void
+    public function test_a_mail_template(): void
     {
-        DB::table('term_overrides')->insert(['name' => 'friend', 'locale' => 'en', 'value' => TermService::defaults('en')['friend']]);
-
-        Livewire::test(TermSettings::class)->call('save')->assertHasNoFormErrors();
-
-        $this->assertDatabaseCount('term_overrides', 0);
-        $this->assertDatabaseCount('admin_operations', 0);
-    }
-
-    public function test_terms_and_mail_templates(): void
-    {
-        Livewire::test(TermSettings::class)->set('data', array_map(
-            fn (mixed $value): mixed => $value === 'friend' ? 'pal' : $value,
-            Livewire::test(TermSettings::class)->get('data'),
-        ))->call('save')->assertHasNoFormErrors();
-        $this->assertSame('TermSettings', $this->only(AdminOperationType::SettingsChanged)->details['screen']);
-        AdminOperation::query()->delete();
-
         $template = collect(MailTemplate::cases())->first(fn (MailTemplate $one): bool => $one->isSendable());
         Livewire::test(MailTemplateSettings::class)
             ->callAction(TestAction::make('edit')->table($template->value), ['ja__subject' => 'Changed'])

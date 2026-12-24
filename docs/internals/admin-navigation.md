@@ -21,10 +21,10 @@ sidebar, so a package's screens stand in either. A link from one kind to the oth
 full; `LoadAdminRealmInFull` sees to it for a redirect.
 
 Each is an [`App\Admin\Screen`](../../app/Admin/Screen.php) of one of three kinds: a
-[`SettingsScreen`](../../app/Admin/Settings/SettingsScreen.php) for the settings of a group, an
+[`SettingsScreen`](../../app/Admin/Settings/SettingsScreen.php) for the settings of a group (or a [`FormScreen`](../../app/Admin/Settings/FormScreen.php) with a page of its own), an
 [`AdminList`](../../app/Admin/Lists/AdminList.php) on a screen of its own for what grows with the site, and an
-[`ItemsScreen`](../../app/Admin/Items/ItemsScreen.php) for the few things an operator sets up one by one and puts in
-order (gadgets, navigation). Every settings screen shares one controller, as does every items screen, and so the operation history.
+[`ItemsScreen`](../../app/Admin/Items/ItemsScreen.php) for the few things an operator sets up one by one
+(gadgets, navigation, banner images). Every settings screen shares one controller, as does every items screen, and so the operation history.
 
 ## Naming
 

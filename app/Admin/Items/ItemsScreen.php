@@ -19,6 +19,9 @@ use Illuminate\Support\Facades\DB;
  */
 abstract class ItemsScreen extends Screen
 {
+    /** Whether administrators put them in order (`sort_order`). */
+    public const bool ORDERED = true;
+
     /** What one of them is called. */
     abstract public static function itemLabel(): string;
 
@@ -181,6 +184,7 @@ abstract class ItemsScreen extends Screen
             'createLabel' => __('Add :name', ['name' => static::itemLabel()]),
             'createUrl' => self::getUrl().'/create'.($tab === '' ? '' : '?'.http_build_query(['tab' => $tab])),
             'deleteNote' => $this->deleteNote(),
+            'ordered' => static::ORDERED,
             'groups' => array_values(array_map(fn (ItemGroup $group): array => [
                 'key' => $group->key,
                 'title' => $group->title,
@@ -239,7 +243,7 @@ abstract class ItemsScreen extends Screen
     /** @return Builder<TModel> as the site reads them: one without a place comes last */
     private function ordered(): Builder
     {
-        return $this->query()->orderByRaw('sort_order IS NULL, sort_order')->orderBy('id');
+        return $this->query()->when(static::ORDERED, fn (Builder $query) => $query->orderByRaw('sort_order IS NULL, sort_order'))->orderBy('id');
     }
 
     /** The place after every other item. */

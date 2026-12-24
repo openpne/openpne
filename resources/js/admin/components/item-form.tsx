@@ -28,13 +28,17 @@ export function useItemForm<V extends object>({ values, isNew, saveUrl }: ItemFo
     useUnsavedGuard(Object.keys(form.data).length > 0);
 
     const change = (changes: Partial<V>) => {
-        const next: Values = { ...form.data, ...(changes as Values) };
-        for (const name of Object.keys(changes)) {
-            if (next[name] === (values as Values)[name]) {
-                delete next[name];
+        // From the data as it stands then: a picture is handed over again once it has been made smaller.
+        form.setData((data) => {
+            const next: Values = { ...data, ...(changes as Values) };
+            for (const name of Object.keys(changes)) {
+                if (next[name] === (values as Values)[name]) {
+                    delete next[name];
+                }
             }
-        }
-        form.setData(next);
+
+            return next;
+        });
     };
 
     return {

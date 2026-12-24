@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
+use App\Admin\Settings\Screens\DesignSettings;
 use App\Admin\Settings\Screens\DiarySettings;
 use App\Admin\Settings\Screens\GroupSettings;
 use App\Admin\Settings\Screens\HtmlInsertionSettings;
 use App\Admin\Settings\Screens\RegistrationSettings;
+use App\Admin\Settings\Screens\ThemeSettings;
 use App\Features\Auth\RegistrationMode;
 use App\Filament\Pages\BrandingSettings;
-use App\Filament\Pages\DesignSettings;
 use App\Filament\Pages\InviteMembers;
-use App\Filament\Pages\ThemeSettings;
 use App\Filament\Resources\Diaries\Pages\ListDiaries;
 use App\Filament\Resources\GroupCategories\GroupCategoryResource;
 use App\Filament\Resources\Groups\Pages\ListGroups;
@@ -63,7 +63,6 @@ class AdminScreenLinksTest extends TestCase
             ListDiaries::class => [DiarySettings::getUrl()],
             ListGroups::class => [GroupSettings::getUrl(), GroupCategoryResource::getUrl('index')],
             BrandingSettings::class => [ThemeSettings::getUrl()],
-            DesignSettings::class => [HtmlInsertionSettings::getUrl()],
         ];
         $opens = [
             InviteMembers::getUrl() => InviteMembers::canAccess(),

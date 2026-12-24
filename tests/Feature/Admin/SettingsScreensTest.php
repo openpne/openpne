@@ -8,6 +8,7 @@ use App\Admin\AdminApp;
 use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Admin\Settings\SettingField;
 use App\Admin\Settings\SettingSection;
+use App\Admin\Settings\SettingsScreen;
 use App\Captcha\Captcha;
 use App\Features\AdminOperations\AdminOperationText;
 use App\Features\Auth\RegistrationMode;
@@ -44,7 +45,13 @@ class SettingsScreensTest extends TestCase
     /** @return array<string, array{string}> */
     public static function screens(): array
     {
-        return array_map(static fn (string $slug): array => [$slug], array_combine(array_keys(AdminApp::settings()), array_keys(AdminApp::settings())));
+        return array_map(static fn (string $screen): array => [$screen::slug()], self::settingsScreens());
+    }
+
+    /** @return array<string, class-string<SettingsScreen>> the screens of plain settings; a form of its own has a test of its own */
+    private static function settingsScreens(): array
+    {
+        return array_filter(AdminApp::settings(), static fn (string $screen): bool => is_subclass_of($screen, SettingsScreen::class));
     }
 
     /** A setting left out of the screen of its group could be changed nowhere. */
@@ -53,9 +60,12 @@ class SettingsScreensTest extends TestCase
     {
         $screen = AdminApp::settings()[$slug];
 
+        $held = array_keys((new $screen)->rules());
+        config(['openpne.security.operator_raw_html' => false]); // where one screen holds others in their place
+
         $this->assertEqualsCanonicalizing(
             array_column(array_merge(...array_map(SnsSettingKey::inGroup(...), $screen::groups())), 'value'),
-            array_keys((new $screen)->rules()),
+            array_values(array_unique([...$held, ...array_keys((new $screen)->rules())])),
         );
     }
 
@@ -207,7 +217,7 @@ class SettingsScreensTest extends TestCase
                     static fn (SettingField $field): ?string => $field->toProps(null)['help'],
                     array_merge(...array_map(static fn (SettingSection $section): array => $section->fields, (new $screen)->sections())),
                 ),
-                AdminApp::settings(),
+                self::settingsScreens(),
             );
 
             $this->assertSame(__('This site will request the pages members link to, including from private posts and posts limited to %friends%. Those sites can tell the link was shared here. Links to pages on this site are never requested.'), $help['link-card-settings'][0]);

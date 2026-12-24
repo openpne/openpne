@@ -1,13 +1,11 @@
-import { useForm } from '@inertiajs/react';
-import { useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ScreenHead, type ScreenProps } from '@/admin/components/screen-head';
-import { SettingControl, sameValue, type SettingField, type SettingValue } from '@/admin/components/setting-control';
-import { useSaveKey } from '@/admin/use-save-key';
+import { SettingControl, type SettingField, type SettingValue } from '@/admin/components/setting-control';
+import { useSettingsForm } from '@/admin/use-settings-form';
 import { Button } from '@/components/ui/button';
 import { Heading } from '@/components/ui/heading';
 import { Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
-import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 
 /** App\Admin\Settings\SettingsScreen::toProps(). */
 export interface SettingsProps extends ScreenProps {
@@ -25,47 +23,12 @@ export default function SettingsPage(props: SettingsProps & { children?: ReactNo
 
 function SettingsForm({ title, url, note, links, sections, children }: SettingsProps & { children?: ReactNode }) {
     const t = useT();
-    // Only what was changed here, so a save leaves the rest as another tab or administrator has set it since.
-    const form = useForm<Record<string, SettingValue>>({});
-    const formRef = useRef<HTMLFormElement>(null);
-    useUnsavedGuard(Object.keys(form.data).length > 0);
-
-    useSaveKey(formRef);
-
-    const change = (field: SettingField, value: SettingValue) => {
-        const changes = { ...form.data, [field.name]: value };
-        // While a save is on its way, the stored value may be about to change under this one.
-        if (!form.processing && sameValue(value, field.value)) {
-            delete changes[field.name];
-        }
-        form.setData(changes);
-    };
-
-    const stored = Object.fromEntries(sections.flatMap((section) => section.fields).map((field) => [field.name, field.value]));
-    const isOff = (name: string) => (form.data[name] ?? stored[name]) === false;
+    const form = useSettingsForm(url, Object.fromEntries(sections.flatMap((section) => section.fields).map((field) => [field.name, field.value])));
 
     return (
         <div className="max-w-3xl space-y-4">
             <ScreenHead title={title} note={note} links={links} />
-            <form
-                ref={formRef}
-                className="space-y-4"
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    if (!form.processing) {
-                        const sent = form.data;
-                        form.put(url, {
-                            // A saved page starts from its top again, where it says so.
-                            preserveScroll: 'errors',
-                            // What was changed after the save left is still to be saved.
-                            onSuccess: () =>
-                                form.setData((data) =>
-                                    Object.fromEntries(Object.entries(data).filter(([name, value]) => sent[name] === undefined || !sameValue(value, sent[name]))),
-                                ),
-                        });
-                    }
-                }}
-            >
+            <form className="space-y-4" {...form.props}>
                 {sections.map((section, index) => (
                     <Panel key={section.title ?? index}>
                         <div className="space-y-6">
@@ -83,16 +46,16 @@ function SettingsForm({ title, url, note, links, sections, children }: SettingsP
                                 <SettingControl
                                     key={field.name}
                                     field={field}
-                                    value={form.data[field.name] ?? field.value}
+                                    value={form.valueOf(field.name) as SettingValue}
                                     error={form.errors[field.name]}
-                                    disabled={field.partOf !== null && isOff(field.partOf)}
-                                    onChange={(value) => change(field, value)}
+                                    disabled={field.partOf !== null && form.valueOf(field.partOf) === false}
+                                    onChange={(value) => form.change(field.name, value)}
                                 />
                             ))}
                         </div>
                     </Panel>
                 ))}
-                <Button type="submit" loading={form.processing}>
+                <Button type="submit" loading={form.saving}>
                     {t('Save')}
                 </Button>
             </form>

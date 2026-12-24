@@ -5,12 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature\Filament;
 
 use App\Features\Auth\RegistrationMode;
-use App\Filament\Pages\BannerSettings;
 use App\Filament\Pages\BrandingSettings;
-use App\Filament\Pages\DesignSettings;
 use App\Filament\Pages\InviteMembers;
-use App\Filament\Pages\TermSettings;
-use App\Filament\Pages\ThemeSettings;
 use App\Support\SnsSettingKey;
 use App\Support\SurfaceMode;
 use Filament\Facades\Filament;
@@ -32,12 +28,8 @@ class AdminUnsavedChangesTest extends TestCase
      * @var array<class-string, array<string, mixed>>
      */
     private const EDITS = [
-        BannerSettings::class => ['top_before_mode' => 'html'],
         BrandingSettings::class => ['brand_color' => '#123456'],
-        DesignSettings::class => ['customizing_css' => 'body { color: red }'],
         InviteMembers::class => ['emails' => 'someone@example.com'],
-        TermSettings::class => ['ja__friend' => '友だち'],
-        ThemeSettings::class => ['classic_theme' => 'cerulean'],
     ];
 
     protected function setUp(): void

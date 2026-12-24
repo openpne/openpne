@@ -6,8 +6,9 @@ namespace App\Admin;
 
 use App\Admin\Items\ItemsScreen;
 use App\Admin\Members\MemberListScreen;
+use App\Admin\Settings\FormScreen;
 use App\Admin\Settings\Screens;
-use App\Admin\Settings\SettingsScreen;
+use App\Admin\System\CacheTools;
 use Filament\Events\ServingFilament;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
@@ -27,21 +28,27 @@ final class AdminApp
         MemberListScreen::class,
         ...self::ITEMS,
         ...self::SETTINGS,
+        CacheTools::class,
     ];
 
     /** @var list<class-string<ItemsScreen>> */
     public const ITEMS = [
         Items\Navigations::class,
         Items\Gadgets::class,
+        Items\BannerImages::class,
     ];
 
-    /** @var list<class-string<SettingsScreen>> */
+    /** @var list<class-string<FormScreen>> */
     public const SETTINGS = [
+        Screens\ThemeSettings::class,
         Screens\GadgetLayoutSettings::class,
+        Screens\BannerSettings::class,
+        Screens\DesignSettings::class,
         Screens\SnsBaseSettings::class,
         Screens\RegistrationSettings::class,
         Screens\MemberPrivacySettings::class,
         Screens\SitePolicySettings::class,
+        Screens\TermSettings::class,
         Screens\HtmlInsertionSettings::class,
         Screens\LoginScreenSettings::class,
         Screens\LandingPageSettings::class,
@@ -55,7 +62,7 @@ final class AdminApp
         Screens\AiSettings::class,
     ];
 
-    /** @return array<string, class-string<SettingsScreen>> by the last part of the address */
+    /** @return array<string, class-string<FormScreen>> by the last part of the address */
     public static function settings(): array
     {
         return self::bySlug(self::SETTINGS);

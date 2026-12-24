@@ -23,7 +23,7 @@ vi.mock('@inertiajs/react', () => ({
             };
         };
 
-        return { data, setData, processing, errors: {}, put };
+        return { data, setData, processing, errors: {}, put, transform: () => {} };
     },
 }));
 

@@ -26,11 +26,6 @@ export type SettingField =
     | (Common & { kind: 'text'; value: string; required: boolean; email: boolean; placeholder: string; maxLength: number })
     | (Common & { kind: 'textarea'; value: string; rows: number });
 
-/** A text's line ends do not count: the browser changes them as soon as the text is edited. */
-export function sameValue(a: SettingValue, b: SettingValue): boolean {
-    return String(a).replaceAll('\r\n', '\n') === String(b).replaceAll('\r\n', '\n');
-}
-
 interface Props {
     field: SettingField;
     value: SettingValue;

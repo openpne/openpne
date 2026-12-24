@@ -280,7 +280,7 @@ Modern — except on a single-surface install (`modern_only`, `classic_only`), w
 not mention surfaces at all (the *Appearance (Classic)* group name is the one fixed anchor, since the
 upgrade guide and the upgrade runner's messages point at it). There the other surface's screens are hidden
 (`canAccess()` of the screen; [`ClassicAppearance`](../../app/Admin/ClassicAppearance.php) has the
-Classic ones', or for a Filament page [`HiddenWhenModernOnly`](../../app/Filament/Concerns/HiddenWhenModernOnly.php)), each page hides
+Classic ones'), each page hides
 its own sections and switches for the other surface, and a hidden stored value is neither shown nor
 rewritten.
 
@@ -290,8 +290,7 @@ smartphone layout carried none of the PC skin's customization. A `classic_only` 
 exception: its phones get the PC layout, customization included. A migrated site's phone visitors
 therefore see its Modern-only settings, defaults included; the Modern settings' helper texts say so,
 and every screen the Appearance (Classic) menu opens says in its subheading that phones get Modern
-instead (the note of `ClassicAppearance`, or
-[`PhoneSurfaceSubheading`](../../app/Filament/Concerns/PhoneSurfaceSubheading.php)), so a
+instead (the note of `ClassicAppearance`), so a
 `classic_default` operator meets it in-product from either side.
 
 ## Compatibility levels

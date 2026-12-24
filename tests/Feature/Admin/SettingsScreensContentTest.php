@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace Tests\Feature\Admin;
 
 use App\Admin\AdminApp;
+use App\Admin\Settings\Screens\BannerSettings;
+use App\Admin\Settings\Screens\DesignSettings;
 use App\Admin\Settings\Screens\FeatureSettings;
 use App\Admin\Settings\Screens\GadgetLayoutSettings;
 use App\Admin\Settings\Screens\HtmlInsertionSettings;
 use App\Admin\Settings\Screens\LandingPageSettings;
 use App\Admin\Settings\Screens\LoginScreenSettings;
+use App\Admin\Settings\Screens\ThemeSettings;
 use App\Features\Stickers\StickerLook;
-use App\Filament\Pages\DesignSettings;
 use App\Filament\Resources\GroupCategories\GroupCategoryResource;
 use App\Http\Middleware\SetLocale;
 use App\Services\SnsSettingService;
@@ -101,6 +103,9 @@ class SettingsScreensContentTest extends TestCase
         $modern = $surface->modernAvailable();
         $closed = array_keys(array_filter([
             GadgetLayoutSettings::class => ! $surface->classicAvailable(),
+            ThemeSettings::class => ! $surface->classicAvailable(),
+            BannerSettings::class => ! $surface->classicAvailable(),
+            DesignSettings::class => ! $surface->classicAvailable(),
             LoginScreenSettings::class => ! $modern,
             LandingPageSettings::class => ! $modern,
             HtmlInsertionSettings::class => ! $modern || ! $raw,

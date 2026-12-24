@@ -2,12 +2,17 @@ import { createInertiaApp, router } from '@inertiajs/react';
 import { LaravelReactI18nProvider } from 'laravel-react-i18n';
 import { createRoot } from 'react-dom/client';
 import { AdminLayout } from '@/admin/admin-layout';
+import BannerImageFormPage from '@/admin/pages/banner-image-form';
+import BannerSettingsPage from '@/admin/pages/banner-settings';
 import BaseSettingsPage from '@/admin/pages/base-settings';
+import CacheToolsPage from '@/admin/pages/cache-tools';
+import DesignSettingsPage from '@/admin/pages/design-settings';
 import GadgetFormPage from '@/admin/pages/gadget-form';
 import ItemsPage from '@/admin/pages/items';
 import MembersPage from '@/admin/pages/members';
 import NavigationFormPage from '@/admin/pages/navigation-form';
 import SettingsPage from '@/admin/pages/settings';
+import ThemeSettingsPage from '@/admin/pages/theme-settings';
 import { HttpErrorDialog } from '@/components/http-error-dialog';
 import { SyncLocaleWithServer } from '@/components/sync-locale';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -20,11 +25,16 @@ import type { PageProps } from '@/types';
 
 const pages = {
     'base-settings': BaseSettingsPage,
+    'design-settings': DesignSettingsPage,
+    'theme-settings': ThemeSettingsPage,
+    'banner-settings': BannerSettingsPage,
+    'cache-tools': CacheToolsPage,
     members: MembersPage,
     settings: SettingsPage,
     items: ItemsPage,
     'navigation-form': NavigationFormPage,
     'gadget-form': GadgetFormPage,
+    'banner-image-form': BannerImageFormPage,
 };
 
 installUnsavedGuard(router);

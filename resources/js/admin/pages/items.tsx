@@ -21,6 +21,8 @@ export interface ItemRow {
     problem: string | null;
     enabled: boolean | null;
     deletable: boolean;
+    /** Where the items are pictures; null for one whose file is gone. */
+    image?: string | null;
 }
 
 interface Group {
@@ -36,10 +38,11 @@ interface Props extends ScreenProps {
     createLabel: string;
     createUrl: string;
     deleteNote: string | null;
+    ordered: boolean;
     groups: Group[];
 }
 
-export default function ItemsPage({ title, note, links, url, tabs, createLabel, createUrl, deleteNote, groups }: Props) {
+export default function ItemsPage({ title, note, links, url, tabs, createLabel, createUrl, deleteNote, ordered, groups }: Props) {
     return (
         <div className="max-w-4xl space-y-4">
             <ScreenHead title={title} note={note} links={links}>
@@ -66,13 +69,13 @@ export default function ItemsPage({ title, note, links, url, tabs, createLabel, 
                 </nav>
             )}
             {groups.map((group) => (
-                <ItemGroup key={`${createUrl} ${group.key}`} group={group} url={url} deleteNote={deleteNote} />
+                <ItemGroup key={`${createUrl} ${group.key}`} group={group} url={url} deleteNote={deleteNote} ordered={ordered} />
             ))}
         </div>
     );
 }
 
-function ItemGroup({ group, url, deleteNote }: { group: Group; url: string; deleteNote: string | null }) {
+function ItemGroup({ group, url, deleteNote, ordered }: { group: Group; url: string; deleteNote: string | null; ordered: boolean }) {
     const t = useT();
     const [items, move] = useOrder(group.items, url);
 
@@ -88,6 +91,14 @@ function ItemGroup({ group, url, deleteNote }: { group: Group; url: string; dele
             )}
             {items.length === 0 ? (
                 <p className="px-4 py-6 text-center text-sm text-muted-foreground">{t('Nothing here yet.')}</p>
+            ) : !ordered ? (
+                <ul className="divide-y divide-border">
+                    {items.map((item) => (
+                        <li key={item.id}>
+                            <Row item={item} handle={null} url={url} deleteNote={deleteNote} />
+                        </li>
+                    ))}
+                </ul>
             ) : (
                 <SortableList items={items} nameOf={(item) => item.name} onMove={move}>
                     {(item, handle) => <Row item={item} handle={handle} url={url} deleteNote={deleteNote} />}
@@ -103,6 +114,7 @@ function Row({ item, handle, url, deleteNote }: { item: ItemRow; handle: ReactNo
     return (
         <div className="flex min-h-14 items-center gap-2 py-2 pr-2 pl-1 text-sm">
             {handle || <span className="w-2" />}
+            {item.image && <img src={item.image} alt="" className="h-10 w-24 shrink-0 object-contain sm:w-48" />}
             <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <Link
