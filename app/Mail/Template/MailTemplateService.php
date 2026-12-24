@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mail\Template;
 
 use App\Services\TermService;
+use App\Support\StoredRows;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -143,7 +144,7 @@ class MailTemplateService
             return ['enabled' => [], 'tx' => []];
         }
 
-        return Cache::memo()->remember(self::CACHE_KEY, self::CACHE_TTL, function (): array {
+        return StoredRows::remember(self::CACHE_KEY, self::CACHE_TTL, function (): array {
             $byId = [];
             $enabled = [];
             foreach (DB::table('mail_templates')->get(['id', 'key', 'is_enabled']) as $row) {

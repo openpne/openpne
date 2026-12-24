@@ -585,6 +585,30 @@ the page is first opened after 06:00, not by the schedule. And link cards that n
 are never removed: their rows and images pile up
 ([runtime.md](internals/runtime.md#scheduled-tasks)).
 
+### Redis (optional)
+
+The cache and the queue are kept in the database, and need nothing else. A server that has Redis can
+keep them there, with PHP's `redis` extension. In `.env`:
+
+```ini
+CACHE_STORE=redis
+QUEUE_CONNECTION=redis
+REDIS_HOST=127.0.0.1
+REDIS_PASSWORD=null
+# A name of this site's own. Two sites with the same one mix up their settings and their mails.
+REDIS_PREFIX=sns-example-com-
+```
+
+- `QUEUE_CONNECTION=redis` needs a worker, as `database` does.
+- Leave `SESSION_DRIVER=database`. With the sessions in Redis, members are signed out after two hours without a
+  visit instead of 30 days, and cannot see the list of the devices they are signed in on.
+- Set Redis's `maxmemory-policy` to `noeviction`. Another policy lets it throw away waiting mails when it is full.
+- `php artisan cache:clear` empties the whole Redis database the cache is in, whatever the prefix. For several sites on one
+  Redis, give each a `REDIS_CACHE_DB` number of its own (1 as shipped).
+- The site cannot answer while the Redis it uses is down. A request gives up on one that does not answer after
+  about 15 seconds: `REDIS_TIMEOUT` (3 seconds) for a connection and `REDIS_READ_TIMEOUT` (5 seconds) for an
+  answer, each tried again.
+
 ## 7. Mail
 
 Until mail is set up, `MAIL_MAILER=log` sends nothing, and the site still says a message was sent

@@ -349,6 +349,13 @@ full size, and the contract test pins what both read and what both refuse. An ou
 path is shown to the member as a temporary failure; on a read it is a 503 with `Retry-After: 30`
 ([`bootstrap/app.php`](../../bootstrap/app.php)), and every canonical already made keeps being served.
 
+**A sidecar that does not answer** holds the PHP process that asked for `OPENPNE_IMGPROXY_TIMEOUT`
+(20 seconds), and a page asks for many pictures at once: with five processes, twelve pictures kept the
+login page waiting for 40 seconds. So once a request has run into the time limit, only two processes of this
+server ask at a time ([`SidecarPatience`](../../app/Files/Imgproxy/SidecarPatience.php)), until one is answered,
+whatever the answer, or ten minutes have passed. Another waits half a second for its turn and is then the
+outage above. A connection refused at once costs nothing and does not count.
+
 ## Drawing once
 
 A request that misses a canonical or a variant takes the cache key's lock before drawing it, or waits

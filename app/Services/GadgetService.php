@@ -8,6 +8,7 @@ use App\Gadgets\GadgetKind;
 use App\Gadgets\GadgetKindRegistry;
 use App\Gadgets\GadgetLayout;
 use App\Models\Member;
+use App\Support\StoredRows;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -112,7 +113,7 @@ class GadgetService
      */
     private function grouped(): array
     {
-        return Cache::memo()->remember(self::CACHE_KEY, self::CACHE_TTL, function (): array {
+        return StoredRows::remember(self::CACHE_KEY, self::CACHE_TTL, function (): array {
             if (! Schema::hasTable('gadgets')) {
                 return [];
             }

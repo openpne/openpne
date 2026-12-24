@@ -174,6 +174,11 @@ each fetch is a query.
 2. **What another process writes and clears is seen from the next request on.** A request that has
    read a key keeps that answer until it ends, which is the consistency a single page wants. A
    console command keeps it until it exits, however long it runs.
+3. **An entry is checked against the rows once it is written**
+   ([`StoredRows`](../../app/Support/StoredRows.php)). A save that commits and clears between a request's read and its
+   write would otherwise leave the old rows in the cache for an hour. A save always clears after its commit,
+   whatever it also cleared inside the transaction. Inside a MySQL transaction the second read sees what the first saw, so there the gap
+   stays.
 
 Counters that must be read fresh, the login throttle among them, stay on the plain store.
 

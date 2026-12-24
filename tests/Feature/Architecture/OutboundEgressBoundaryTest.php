@@ -61,6 +61,7 @@ class OutboundEgressBoundaryTest extends TestCase
         'Files/FileUploader.php',
         'Files/GdImageProcessor.php',
         'Files/ImageDrawLock.php',
+        'Files/Imgproxy/SidecarPatience.php',
         'Files/ImageFastPath.php',
         'Files/ImageSourceLimit.php',
         'Files/PreparedUpload.php',
