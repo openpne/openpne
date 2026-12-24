@@ -4,9 +4,13 @@ namespace Tests\Feature\Auth;
 
 use App\Actions\Fortify\AuthenticateMember;
 use App\Models\Member;
+use App\Services\SnsSettingService;
+use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -53,6 +57,71 @@ class AuthenticationTest extends TestCase
         $this->assertAuthenticatedAs($member);
         $this->assertSessionBindsPassword($member);
         $response->assertRedirect('/'); // surface-aware root landing
+    }
+
+    /** Spellings that the identifier collation of MySQL and MariaDB takes for hanako@example.com. */
+    public static function spellings(): array
+    {
+        return [
+            'capitals' => ['HANAKO@Example.com'],
+            'an invisible character at the end' => ["hanako@example.com\u{FE0F}"],
+            'many invisible characters' => ['hanako@example.com'.str_repeat("\u{FE0F}", 500)],
+            'an invisible character inside' => ["han\u{34F}ako@example.com"],
+            'a control character' => ["han\x01ako@example.com"],
+            'full-width letters' => ['hanako@ｅｘａｍｐｌｅ.com'],
+        ];
+    }
+
+    #[DataProvider('spellings')]
+    public function test_every_spelling_of_an_address_spends_the_same_login_limit(string $typed): void
+    {
+        app(SnsSettingService::class)->put(SnsSettingKey::CaptchaEnabled, false);
+        Member::factory()->create(['email' => 'hanako@example.com']);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/login', ['email' => 'hanako@example.com', 'password' => 'wrong'])->assertRedirect();
+        }
+
+        // SQLite finds no row for some of them, so there a fresh limit gives nothing away.
+        $response = $this->post('/login', ['email' => $typed, 'password' => 'password']);
+        if (DB::getDriverName() !== 'sqlite') {
+            $response->assertStatus(429);
+        }
+        $this->assertFalse(auth()->guard('member')->check());
+        $this->post('/login', ['email' => 'taro@example.com', 'password' => 'wrong'])->assertRedirect();
+    }
+
+    public function test_addresses_too_long_to_weigh_share_one_login_limit(): void
+    {
+        app(SnsSettingService::class)->put(SnsSettingKey::CaptchaEnabled, false);
+
+        for ($i = 0; $i < 6; $i++) {
+            $this->post('/login', ['email' => 'hanako@example.com'.str_repeat("\u{FE0F}", 1000 + $i), 'password' => 'wrong'])
+                ->assertStatus($i < 5 ? 302 : 429);
+        }
+    }
+
+    public function test_the_login_limit_does_not_tell_whether_an_address_has_an_account(): void
+    {
+        app(SnsSettingService::class)->put(SnsSettingKey::CaptchaEnabled, false);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/login', ['email' => 'nobody@example.com', 'password' => 'wrong'])->assertRedirect();
+        }
+
+        $this->post('/login', ['email' => "nobody@example.com\u{FE0F}", 'password' => 'wrong'])
+            ->assertStatus(DB::getDriverName() === 'sqlite' ? 302 : 429);
+    }
+
+    /** What a browser sends for a stored address in full-width letters. */
+    public function test_an_upgraded_address_in_full_width_letters_signs_in_as_a_browser_sends_it(): void
+    {
+        $member = Member::factory()->create();
+        DB::table('members')->where('id', $member->id)->update(['email' => 'hanako@ｅｘａｍｐｌｅ.com']);
+
+        $this->post('/login', ['email' => 'hanako@example.com', 'password' => 'password']);
+
+        $this->assertSame(DB::getDriverName() !== 'sqlite', auth()->guard('member')->check());
     }
 
     public function test_the_classic_login_form_offers_no_remember_me_checkbox(): void

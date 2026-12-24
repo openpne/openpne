@@ -32,6 +32,10 @@ the actions that write these columns on their own. A stored value with whitespac
 therefore matches nothing anyone can type. The OpenPNE 3 upgrade and `openpne:copy-database` carry
 values as they are; the upgrade warns about such a login.
 
+A limit that counts by such a value counts by `IdentifierCollation::key()`, which is one for all the
+spellings the column matches; the login limit does. Texts over 2 KB share a key of their own. A
+column in another collation, on a site that sets `DB_COLLATION`, may match more than the key does.
+
 A new email address, one a person registers, is invited under or changes to, must pass
 [`NewEmailAddress`](../../app/Rules/NewEmailAddress.php): the HTML Living Standard's "valid e-mail
 address" (printable ASCII, no quoted local part, no address literal) that also passes Laravel's

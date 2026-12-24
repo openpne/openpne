@@ -22,12 +22,14 @@ use App\Http\Requests\Auth\SendPasswordResetLinkRequest;
 use App\Models\Member;
 use App\Services\GadgetService;
 use App\Services\SnsSettingService;
+use App\Support\Database\IdentifierCollation;
 use App\Support\MarkdownText;
 use App\Support\SecurityLog;
 use App\Support\SnsSettingKey;
 use App\Support\ThrottleAddress;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -139,9 +141,15 @@ class FortifyServiceProvider extends ServiceProvider
                 return Limit::none();
             }
 
-            $throttleKey = Str::transliterate(Str::lower(self::emailOf($request)).'|'.ThrottleAddress::of($request));
+            $username = Str::lower(self::emailOf($request));
+            $address = ThrottleAddress::of($request);
 
-            return Limit::perMinute(5)->by($throttleKey);
+            // By what the column takes for one address, not by the member found, which would tell who has
+            // an account; and by the letters, since a column in another DB_COLLATION may fold accents too.
+            return [
+                Limit::perMinute(5)->by(IdentifierCollation::key(DB::connection(), $username).'|'.$address),
+                Limit::perMinute(5)->by(Str::transliterate($username.'|'.$address)),
+            ];
         });
 
         // Keyed by the challenged member alone, since the adversary already holds the password and an
