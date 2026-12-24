@@ -187,22 +187,32 @@ and fails the same way, out of the app's sight.
 
 ### Shrinking in the browser
 
-The Modern pickers (`images-field.tsx`) and Classic's file inputs (`image-shrink-classic.ts`) re-encode
-a picture on the member's device before it is sent, through a canvas, when it is over either of the thresholds
+The Modern pickers (`images-field.tsx`) and Classic's file inputs (`image-shrink-classic.ts`) re-encode a
+picture on the member's device before it is sent, through a canvas, when it is over either of the thresholds
 [`ImageUploadPolicy`](../../app/Files/ImageUploadPolicy.php) derives from
-`openpne.images.browser_shrink.max_edge` (a side) and `passthrough_kb`. An elongated picture, a flyer
-or a long screenshot, would come out of `max_edge` too narrow for its text to be read, so it is scaled
-to `elongated_short_edge` on its short side instead, as long as its long side stays within
-`elongated_long_edge`, which the policy brings down to what the processor decodes. A PNG that comes out
-over the upload cap, as one of dense text can, is written as a JPEG instead, and a JPEG over it is
-written smaller until it fits. What survives the canvas is pixels alone: the EXIF block, GPS included,
-does not, and a wide-gamut profile lands on sRGB. Sent as picked, with whatever metadata they carry, are
-a GIF, an animated WebP where the processor keeps frames (elsewhere it is shrunk to a still, the only
-form of it the server reads), and a PNG the canvas would not downscale, `max_edge` on both sides at
-most, up to the smaller of the upload cap and PHP's — its re-encode gains nothing, a canvas writing an
-unoptimised PNG. Such a PNG reaches the proxy and PHP at its own size, so their limits must admit the
-cap. The canonical strips metadata on the way out ([security](security.md), "Inline delivery is
-re-encoded"); the stored bytes keep it.
+`openpne.images.browser_shrink.as_picked_edge` (a side) and `passthrough_kb`.
+
+Losing pixels blurs text and line art more than the JPEG quality does, and a screenshot scaled by a few
+percent even comes out heavier than it was. Such pictures are light at their own size, so a picture the
+server can decode whole (`ImageUploadPolicy::whole()`) is first written at that size, and stays so up to
+`whole_jpeg_kb` or `whole_png_kb`. One over it, as most photos are, is scaled to `max_edge` on its long
+side, or, where PHP's memory does not hold a square of that edge, to `as_picked_edge`. A PNG over it with no
+transparency is written as a JPEG instead, by the same two steps; one with transparency is scaled to
+`as_picked_edge`, where a cut-out photo still fits the upload cap as a PNG. The check reads a small copy, so
+a clear spot of a few pixels in a large picture can be missed.
+
+An elongated picture, a flyer or a long screenshot, would come out of `max_edge` too narrow for its text to
+be read, so it is scaled to `elongated_short_edge` on its short side instead, as long as its long side stays
+within `elongated_long_edge`, which the policy brings down to what the processor decodes. A PNG that still
+comes out over the upload cap is written as a JPEG whatever it held, a transparent one on white, and a JPEG
+over it is written smaller until it fits. What survives the canvas is pixels alone: the EXIF block, GPS
+included, does not, and a wide-gamut profile lands on sRGB. Sent as picked, with whatever metadata they
+carry, are a GIF, an animated WebP where the processor keeps frames (elsewhere it is shrunk to a still, the
+only form of it the server reads), a picture of an accepted type within both thresholds, and a PNG within
+`as_picked_edge` on both sides up to the smaller of the upload cap and PHP's: its re-encode gains nothing, a
+canvas writing an unoptimised PNG. Such a PNG reaches the proxy and PHP at its own size, so their limits
+must admit the cap. The canonical strips metadata on the way out ([security](security.md), "Inline delivery
+is re-encoded"); the stored bytes keep it.
 
 `SnsSettingKey::ImageUploadBrowserShrink` off ships null for the thresholds: every picker then sends the original,
 save the area a member chooses below, and the upload rules answer it. The switch is for a site
