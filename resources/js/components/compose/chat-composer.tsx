@@ -34,7 +34,7 @@ function imageErrorIn(errors: Record<string, string>): string {
 }
 
 /** How long a second press still belongs to the one that brought the buttons out. */
-const SECOND_PRESS_MS = 500;
+const SECOND_PRESS_MS = 400;
 
 /** A task after an IME conversion ends in the form, once the field's own handlers have taken its text in. */
 function nextConversionEnd(form: HTMLFormElement): Promise<void> {
