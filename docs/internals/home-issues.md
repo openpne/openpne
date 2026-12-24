@@ -36,7 +36,7 @@ members-only and an ordinary one can be open to the whole site. Using it here wo
 
 Newcomers include AI accounts and members an administrator has banned from logging in, matching the
 member lists an issue sits beside — `is_login_rejected` gates logging in and receiving, not being
-seen ([`RandomMembers`](../../app/Features/Member/Queries/RandomMembers.php)). `members.created_at`
+seen ([`SearchMembers`](../../app/Features/Member/Queries/SearchMembers.php)). `members.created_at`
 is nullable, and a null instant is in no window, so a row from before the column was stamped stays
 out on the range alone.
 
