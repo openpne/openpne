@@ -2,6 +2,7 @@
 
 namespace App\Actions\Fortify;
 
+use App\Auth\LoginAddress;
 use App\Auth\PasswordScheme;
 use App\Models\Member;
 use Illuminate\Http\Request;
@@ -18,9 +19,7 @@ class AuthenticateMember
     public function __invoke(Request $request): ?Member
     {
         // CanonicalizeUsername has already lowercased the username earlier in the pipeline.
-        $member = Member::query()
-            ->where('email', $request->input(Fortify::username()))
-            ->first();
+        $member = LoginAddress::member(Member::query(), (string) $request->input(Fortify::username()));
 
         $password = (string) $request->input('password');
 

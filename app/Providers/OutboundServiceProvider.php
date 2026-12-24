@@ -7,7 +7,7 @@ namespace App\Providers;
 use App\Outbound\CurlClientFactory;
 use App\Outbound\DnsHostResolver;
 use App\Outbound\HostResolver;
-use App\Outbound\OutboundTimeout;
+use App\Outbound\OutboundLimit;
 use App\Outbound\PublicIpGuard;
 use App\Outbound\SafeHttpFetcher;
 use Illuminate\Support\ServiceProvider;
@@ -31,9 +31,9 @@ class OutboundServiceProvider extends ServiceProvider
                 resolver: $this->app->make(HostResolver::class),
                 guard: $this->app->make(PublicIpGuard::class),
                 userAgent: $this->userAgent(),
-                connectTimeout: OutboundTimeout::seconds('connect_timeout', 3),
-                requestTimeout: OutboundTimeout::seconds('request_timeout', 8),
-                fetchTimeout: OutboundTimeout::seconds('fetch_timeout', 10),
+                connectTimeout: OutboundLimit::of('connect_timeout', 3),
+                requestTimeout: OutboundLimit::of('request_timeout', 8),
+                fetchTimeout: OutboundLimit::of('fetch_timeout', 10),
                 maxRedirects: max(0, (int) config('openpne.outbound.max_redirects')),
             );
         });

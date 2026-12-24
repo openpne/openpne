@@ -43,7 +43,8 @@ write `registration_tokens` and `email_change_requests`, and a saving hook on `M
 a pending row that fails it reads as expired. Sign-in and the password reset do not, so the server
 still finds an address already stored, such as an upgraded member's (one with misplaced dots
 [gets its mail too](notifications.md#recipient-addresses)), though a browser's email field
-refuses a non-ASCII local part and may send a non-ASCII domain as punycode. On MySQL such an address
+refuses a non-ASCII local part. It may send a non-ASCII domain as punycode or as typed, so both look
+for either spelling ([`LoginAddress`](../../app/Auth/LoginAddress.php)). On MySQL such an address
 still compares equal to the ASCII address it folds into (`ｕｓｅｒ@example.com` is
 `user@example.com`), which then no one can register; the upgrade warns about it
 (`W-MEMBER-EMAIL-NON-ASCII`). A password reset token is keyed by the address, so an email change
