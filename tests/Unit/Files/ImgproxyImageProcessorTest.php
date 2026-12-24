@@ -9,14 +9,17 @@ use App\Files\ImageProcessorUnavailableException;
 use App\Files\ImageSpec;
 use App\Files\Imgproxy\ImgproxyImageProcessor;
 use App\Files\Imgproxy\ImgproxyUrl;
+use App\Files\Imgproxy\SidecarPatience;
 use App\Files\Imgproxy\Spool;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\NetworkTimeoutException;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Intervention\Gif\Builder;
@@ -38,11 +41,15 @@ class ImgproxyImageProcessorTest extends TestCase
 
     private int $spooledDuringRequest = 0;
 
+    private string $patience;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         Storage::fake('image_spool');
+        $this->patience = sys_get_temp_dir().'/openpne-sidecar-processor-'.getmypid();
+        File::deleteDirectory($this->patience);
         Log::spy();
         config(['openpne.images.imgproxy' => [
             'url' => 'http://imgproxy.test/',
@@ -52,6 +59,13 @@ class ImgproxyImageProcessorTest extends TestCase
             'timeout' => 1,
             'spool_disk' => 'image_spool',
         ]]);
+    }
+
+    protected function tearDown(): void
+    {
+        File::deleteDirectory($this->patience);
+
+        parent::tearDown();
     }
 
     public function test_the_signature_is_hmac_sha256_over_salt_and_path_in_base64url(): void
@@ -185,6 +199,18 @@ class ImgproxyImageProcessorTest extends TestCase
         Log::shouldHaveReceived('error')->times(2);
     }
 
+    public function test_a_request_past_the_time_limit_is_remembered_until_the_sidecar_answers_anything(): void
+    {
+        $processor = $this->processor(new NetworkTimeoutException('timed out', new Request('GET', 'http://imgproxy.test/')), new Response(503));
+        $draw = fn () => $processor->process($this->png(8, 8), 'image/png', ImageSpec::canonical('png'));
+
+        $this->assertThrows($draw, ImageProcessorUnavailableException::class);
+        $this->assertFileExists($this->patience.'/sidecar-silent');
+
+        $this->assertThrows($draw, ImageProcessorUnavailableException::class);
+        $this->assertFileDoesNotExist($this->patience.'/sidecar-silent');
+    }
+
     public function test_an_answer_over_the_source_limit_is_a_refusal_not_an_outage(): void
     {
         // A sound picture over the limit, so the cap alone is what refuses it; the limit would refuse
@@ -287,6 +313,7 @@ class ImgproxyImageProcessorTest extends TestCase
             new Client(['handler' => $stack]),
             ImgproxyUrl::fromConfig(config('openpne.images.imgproxy')),
             new Spool('image_spool'),
+            new SidecarPatience($this->patience),
         );
     }
 

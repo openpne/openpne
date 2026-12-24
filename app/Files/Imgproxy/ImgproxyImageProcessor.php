@@ -15,12 +15,16 @@ use App\Files\ProcessedImage;
 use App\Outbound\CappedStream;
 use GuzzleHttp\Client;
 use GuzzleHttp\ClientInterface;
+use GuzzleHttp\Exception\ConnectTimeoutException;
 use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\Exception\NetworkTimeoutException;
+use GuzzleHttp\Exception\ResponseTimeoutException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Utils;
 use GuzzleHttp\RequestOptions;
 use Illuminate\Support\Facades\Log;
 use Psr\Http\Message\ResponseInterface;
+use Throwable;
 
 /**
  * The bytes reach the sidecar through the spool directory it reads as `local://`, never over a route
@@ -41,6 +45,7 @@ final class ImgproxyImageProcessor implements ImageProcessor
         private readonly ClientInterface $client,
         private readonly ImgproxyUrl $url,
         private readonly Spool $spool,
+        private readonly SidecarPatience $patience,
     ) {}
 
     public static function fromConfig(): self
@@ -55,6 +60,7 @@ final class ImgproxyImageProcessor implements ImageProcessor
             ]),
             ImgproxyUrl::fromConfig($config),
             new Spool((string) $config['spool_disk']),
+            new SidecarPatience(storage_path('framework/image-locks')),
         );
     }
 
@@ -123,11 +129,11 @@ final class ImgproxyImageProcessor implements ImageProcessor
         $sink = new CappedStream(Utils::streamFor(fopen('php://temp', 'r+')), $cap);
 
         try {
-            $response = $this->client->send(new Request('GET', $url), [
+            $response = $this->patience->run(fn (): ResponseInterface => $this->client->send(new Request('GET', $url), [
                 RequestOptions::SINK => $sink,
                 RequestOptions::HTTP_ERRORS => false,
                 RequestOptions::ALLOW_REDIRECTS => false,
-            ]);
+            ]), static fn (Throwable $e): bool => $e instanceof ConnectTimeoutException || $e instanceof NetworkTimeoutException || $e instanceof ResponseTimeoutException);
         } catch (GuzzleException $e) {
             if ($sink->wasCapped()) {
                 return $this->overCap($cap, $canonical);
