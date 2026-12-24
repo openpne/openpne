@@ -151,7 +151,7 @@ test('the hint stands above the comments until a comment is held, and is written
     expect(screen.queryByText('Press and hold to react and more.')).toBeNull();
 });
 
-test('the owner edits and deletes the entry from the kebab in its header; a reader has no kebab', () => {
+test('the owner edits and deletes the entry from the kebab in its header; a reader can copy its link', () => {
     renderShow({ id: 3 });
     expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
     fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
@@ -160,7 +160,8 @@ test('the owner edits and deletes the entry from the kebab in its header; a read
 
     cleanup();
     renderShow({ id: 9 });
-    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Copy link']);
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
 });
 

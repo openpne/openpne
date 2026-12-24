@@ -98,7 +98,7 @@ export default function GroupEventShow() {
             <Heading variant="page">{event.name}</Heading>
 
             <Panel bodyClassName="space-y-3">
-                <PostByline author={event.author} at={event.createdAt} edited={Boolean(event.editedAt)} menu={<RowMenu items={[...(canEdit ? [{ label: t('Edit'), icon: Pencil, href: `/events/${event.id}/edit` }] : []), ...(canCopy ? [{ label: t('Create from this event'), icon: Copy, href: `/groups/${group.id}/events/new?copy_of=${event.id}` }] : []), ...(canDelete ? [{ label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deleteEvent() }] : [])]} />} />
+                <PostByline author={event.author} at={event.createdAt} edited={Boolean(event.editedAt)} menu={<RowMenu link={`/events/${event.id}`} items={[...(canEdit ? [{ label: t('Edit'), icon: Pencil, href: `/events/${event.id}/edit` }] : []), ...(canCopy ? [{ label: t('Create from this event'), icon: Copy, href: `/groups/${group.id}/events/new?copy_of=${event.id}` }] : []), ...(canDelete ? [{ label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deleteEvent() }] : [])]} />} />
 
                 <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
                     <dt className="text-muted-foreground">{t('Open date')}</dt>

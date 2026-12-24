@@ -158,14 +158,14 @@ test('a non-member\'s held comment raises a sheet without the reactor item', () 
     expect(screen.queryByRole('button', { name: 'See who reacted' })).toBeNull();
 });
 
-test('a sub-admin, who may delete the event but not edit it, gets Delete alone in the kebab', () => {
+test('a sub-admin, who may delete the event but not edit it, gets Delete and no Edit in the kebab', () => {
     renderShow(true, event.reactions, [], false, true);
     fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
     expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull();
 });
 
-test('an editor edits and deletes the event from the kebab in its header; a member who may not has no kebab', () => {
+test('an editor edits and deletes the event from the kebab in its header; a member who may not can copy its link', () => {
     renderShow(true, event.reactions, [], true);
     expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
     fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
@@ -174,7 +174,8 @@ test('an editor edits and deletes the event from the kebab in its header; a memb
 
     cleanup();
     renderShow(true);
-    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Copy link']);
 });
 
 test('a member joins in one press, with the comment box empty', () => {

@@ -120,7 +120,7 @@ test('a reaction on the post itself is not the hint followed; one on a reply is'
     expect(fetch).toHaveBeenCalledWith('/member/config/row-actions-hint', expect.objectContaining({ method: 'POST' }));
 });
 
-test('the author deletes the post from the kebab in its header, with nothing to edit; a reader has no kebab', () => {
+test('the author deletes the post from the kebab in its header, with nothing to edit; a reader can copy its link', () => {
     renderShow(true, { viewerId: post.author.id, post: { ...post, canDelete: true } });
     fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
     expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy();
@@ -128,7 +128,8 @@ test('the author deletes the post from the kebab in its header, with nothing to 
 
     cleanup();
     renderShow(true, { viewerId: post.author.id + 1 });
-    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Copy link']);
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
 });
 

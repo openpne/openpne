@@ -3,6 +3,8 @@ import { Ellipsis, type LucideIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { ICON_BUTTON } from '@/components/reactions/reaction-bar';
 import { ActionSheet, SHEET_GROUP, SHEET_ITEM } from '@/components/row/action-sheet';
+import { CopyLinkButton, CopyLinkMenuItem } from '@/components/row/copy-link-item';
+import { canCopyLink, rowLink } from '@/components/row/row-sheet';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Tip } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
@@ -23,8 +25,8 @@ export type RowMenuItem = {
     | { href: string; onSelect?: never }
 );
 
-/** A detail item's kebab. Nothing is drawn for an empty list, so an item with no actions for this viewer has no control that opens on nothing. */
-export function RowMenu({ items }: { items: (RowMenuItem | null)[] }) {
+/** A detail item's kebab. Nothing is drawn for an empty list, so an item with no actions for this viewer has no control that opens on nothing. `link` is the item's own path, offered to be copied: an installed app has no address bar to take it from. */
+export function RowMenu({ items, link }: { items: (RowMenuItem | null)[]; link?: string }) {
     const t = useT();
     const coarse = useCoarsePointer();
     const [open, setOpen] = useState(false);
@@ -52,7 +54,10 @@ export function RowMenu({ items }: { items: (RowMenuItem | null)[] }) {
     const plain = present.filter((item) => item.destructive !== true);
     const destructive = present.filter((item) => item.destructive === true);
 
-    if (present.length === 0) {
+    const linkable = link !== undefined && canCopyLink();
+    const copyLink = { link: () => rowLink(link ?? ''), label: t('Copy link'), onCopied: () => setOpen(false) };
+
+    if (present.length === 0 && !linkable) {
         return null;
     }
 
@@ -65,7 +70,12 @@ export function RowMenu({ items }: { items: (RowMenuItem | null)[] }) {
                     </button>
                 </Tip>
                 <ActionSheet open={open} onOpenChange={setOpen} title={t('More actions')} returnFocusTo={trigger} onClosed={runChosen}>
-                    {plain.length > 0 && <div className={SHEET_GROUP}>{plain.map((item) => sheetItem(item, choose, () => setOpen(false)))}</div>}
+                    {(plain.length > 0 || linkable) && (
+                        <div className={SHEET_GROUP}>
+                            {plain.map((item) => sheetItem(item, choose, () => setOpen(false)))}
+                            {linkable && <CopyLinkButton {...copyLink} className={SHEET_ITEM} />}
+                        </div>
+                    )}
                     {destructive.length > 0 && <div className={cn(SHEET_GROUP, 'mt-1')}>{destructive.map((item) => sheetItem(item, choose, () => setOpen(false)))}</div>}
                 </ActionSheet>
             </>
@@ -73,7 +83,7 @@ export function RowMenu({ items }: { items: (RowMenuItem | null)[] }) {
     }
 
     return (
-        <DropdownMenu>
+        <DropdownMenu open={open} onOpenChange={setOpen}>
             <Tip label={t('More actions')}>
                 <DropdownMenuTrigger asChild>
                     <button ref={trigger} type="button" className={KEBAB}>
@@ -83,6 +93,7 @@ export function RowMenu({ items }: { items: (RowMenuItem | null)[] }) {
             </Tip>
             <DropdownMenuContent align="end" onCloseAutoFocus={closed}>
                 {plain.map((item) => menuItem(item, choose))}
+                {linkable && <CopyLinkMenuItem {...copyLink} />}
                 {destructive.length > 0 && <DropdownMenuSeparator />}
                 {destructive.map((item) => menuItem(item, choose))}
             </DropdownMenuContent>

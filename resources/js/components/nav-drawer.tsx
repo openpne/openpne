@@ -4,8 +4,11 @@ import { LogOut, Menu, UserRound } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { Dialog, DialogTitle, DialogTrigger, SheetContent } from '@/components/ui/dialog';
 import { BrandLockup } from '@/components/brand-lockup';
+import { CopyLinkButton } from '@/components/row/copy-link-item';
+import { canCopyLink } from '@/components/row/row-sheet';
 import { NavItems } from '@/components/nav-items';
 import { pressPrefetch } from '@/lib/press-prefetch';
+import { isStandalone } from '@/lib/standalone';
 import type { PageProps } from '@/types';
 
 /**
@@ -88,6 +91,11 @@ function AccountRows({ onNavigate }: { onNavigate: () => void }) {
 
     return (
         <ul className="mt-2 flex flex-col gap-1 border-t border-border pt-2">
+            {isStandalone() && canCopyLink() && (
+                <li>
+                    <CopyLinkButton link={() => window.location.href} label={t("Copy this page's link")} onCopied={onNavigate} className={row} />
+                </li>
+            )}
             <li>
                 <Link href={`/member/${user.id}`} onClick={onNavigate} className={row}>
                     <UserRound className="size-5 shrink-0" strokeWidth={2} />

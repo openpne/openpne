@@ -17,7 +17,14 @@ vi.mock('@inertiajs/react', () => ({
     router: { post: () => {} },
 }));
 
-afterEach(cleanup);
+const installed = vi.hoisted(() => ({ value: false }));
+vi.mock('@/lib/standalone', () => ({ isStandalone: () => installed.value }));
+
+afterEach(() => {
+    cleanup();
+    installed.value = false;
+    delete (navigator as { clipboard?: unknown }).clipboard;
+});
 
 const user: AuthUser = { id: 1, name: 'Viewer', email: 'viewer@example.com', imageUrl: null, avatarColor: null, isAi: false };
 
@@ -31,4 +38,18 @@ test('the account menu leaves the admin panel to the sidebar row above it', () =
 
     expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Admin panel' })).toBeNull();
+});
+
+test("the page's address is copied from here in an installed app only", () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    open(user);
+    expect(screen.queryByRole('menuitem', { name: "Copy this page's link" })).toBeNull();
+    cleanup();
+
+    installed.value = true;
+    open(user);
+    fireEvent.click(screen.getByRole('menuitem', { name: "Copy this page's link" }));
+
+    expect(writeText).toHaveBeenCalledWith(window.location.href);
 });

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -22,6 +22,8 @@ vi.mock('@/lib/use-coarse-pointer', () => ({ useCoarsePointer: () => coarse.valu
 afterEach(() => {
     cleanup();
     coarse.value = false;
+    delete (navigator as { clipboard?: unknown }).clipboard;
+    vi.useRealTimers();
 });
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -86,4 +88,58 @@ test('a finger gets the same choices in a sheet; a chosen one closes it before i
     await tick();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'More actions' }));
+});
+
+function clipboard(writeText: ((text: string) => Promise<void>) | null) {
+    Object.defineProperty(navigator, 'clipboard', { value: writeText === null ? undefined : { writeText }, configurable: true });
+}
+
+test.each([
+    ['a cursor', false],
+    ['a finger', true],
+])('the link is copied in the press itself, answered in place, and the menu closes after the answer: %s', async (_name, finger) => {
+    vi.useFakeTimers();
+    coarse.value = finger;
+    const writeText = vi.fn(() => Promise.resolve());
+    clipboard(writeText);
+    renderWithProviders(<RowMenu link="/topics/7" items={[]} />);
+    const kebab = screen.getByRole('button', { name: 'More actions' });
+    if (finger) {
+        fireEvent.click(kebab);
+    } else {
+        open();
+    }
+
+    fireEvent.click(screen.getByRole(finger ? 'button' : 'menuitem', { name: 'Copy link' }));
+    // At once: Safari refuses a write that waits for the menu to close.
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/topics/7`);
+    await act(() => Promise.resolve());
+    expect(screen.getAllByText('Link copied.').length).toBeGreaterThan(0);
+
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(screen.queryByRole(finger ? 'dialog' : 'menu')).toBeNull();
+    // The overlay gives the focus back a task after it has gone.
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(document.activeElement).toBe(kebab);
+});
+
+test('a refused copy says so and leaves the menu open', async () => {
+    vi.useFakeTimers();
+    clipboard(() => Promise.reject(new Error('denied')));
+    renderWithProviders(<RowMenu link="/topics/7" items={[]} />);
+    open();
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy link' }));
+    await act(() => Promise.resolve());
+    expect(screen.getByText('The link could not be copied.')).toBeTruthy();
+
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(screen.getByRole('menuitem', { name: 'Copy link' })).toBeTruthy();
+});
+
+test('without a clipboard the link is not offered, nor a menu that would hold nothing else', () => {
+    clipboard(null);
+    renderWithProviders(<RowMenu link="/topics/7" items={[]} />);
+
+    expect(screen.queryByRole('button')).toBeNull();
 });

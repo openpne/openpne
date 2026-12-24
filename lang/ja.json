@@ -612,6 +612,7 @@
     "Copy all text": "すべてコピー",
     "Copy link": "リンクをコピー",
     "Copy text": "本文をコピー",
+    "Copy this page's link": "このページのリンクをコピー",
     "Copy URL": "URLをコピー",
     "Could not connect": "接続できませんでした",
     "Could not connect to the mail server. Check :settings in .env.": "メールサーバーにつながりませんでした。.envの:settingsを確かめてください。",

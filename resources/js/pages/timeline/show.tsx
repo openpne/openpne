@@ -103,7 +103,7 @@ export default function TimelineShow() {
             <Heading variant="page">{t('Post detail')}</Heading>
 
             <Panel bodyClassName="space-y-2">
-                <PostByline author={post.author} href={`/member/${post.author.id}/timeline`} at={post.createdAt} edited={post.editedAt !== null} menu={<RowMenu items={[post.canEdit ? { label: t('Edit'), icon: Pencil, onSelect: () => edit(post) } : null, post.canDelete ? { label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void remove(post) } : null]} />} />
+                <PostByline author={post.author} href={`/member/${post.author.id}/timeline`} at={post.createdAt} edited={post.editedAt !== null} menu={<RowMenu link={`/timeline/${post.id}`} items={[post.canEdit ? { label: t('Edit'), icon: Pencil, onSelect: () => edit(post) } : null, post.canDelete ? { label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void remove(post) } : null]} />} />
                 <p className="whitespace-pre-wrap break-words">
                     <EntityText text={post.body} mentions={post.mentions} tags={post.tags} />
                 </p>
