@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { fakeT } from '@/lib/test-i18n';
 import type { PersonTile } from '@/types';
-import { PeopleGrid, seatRows } from './people-grid';
+import { NamedPeopleGrid, PeopleGrid, seatRows } from './people-grid';
 
 // useT reads the Inertia page for its term map, which a component test has no page to give it.
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
@@ -100,4 +100,13 @@ test('an AI account is named as one, and wears the corner mark', () => {
     expect(screen.getByRole('link', { name: 'Shirabe (AI)' })).toBeTruthy();
     // aria-hidden, so the rendered text is what proves it is drawn.
     expect(container.textContent).toContain('AI');
+});
+
+test('a named grid draws each name under its face, an AI account still named as one', () => {
+    render(<NamedPeopleGrid people={[person(), person({ id: 2, name: 'Robo', isAi: true, href: '/member/2' })]} />);
+
+    expect(screen.getByRole('link', { name: 'Shirabe' }).textContent).toContain('Shirabe');
+    const ai = screen.getByRole('link', { name: 'Robo (AI)' });
+    expect(ai.getAttribute('href')).toBe('/member/2');
+    expect(ai.textContent).toContain('Robo');
 });

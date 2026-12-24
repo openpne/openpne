@@ -28,7 +28,10 @@ export function PushPrompt() {
     const [hidden, setHidden] = useState(isDismissed);
     const [failed, setFailed] = useState(false);
 
-    if (!push || hidden || permissionState() !== 'default') {
+    // Asked before the permission: an ordinary iOS tab has no Notification API, so there it reads 'unsupported'.
+    const iosGuidance = isIosNotInstalled();
+
+    if (!push || hidden || (!iosGuidance && permissionState() !== 'default')) {
         return null;
     }
 
@@ -57,8 +60,8 @@ export function PushPrompt() {
         <div className="flex items-start gap-3 rounded-md border border-primary/30 border-l-4 border-l-primary bg-primary/10 px-4 py-3 text-sm text-foreground">
             <div className="min-w-0 flex-1 space-y-2">
                 <p>{t('Turn on push notifications to know when something new arrives, even when this site is closed.')}</p>
-                {isIosNotInstalled() ? (
-                    <p className="text-muted-foreground">{t('To get push notifications on iPhone or iPad, add this site to your Home Screen first.')}</p>
+                {iosGuidance ? (
+                    <p className="text-muted-foreground">{t('To get push notifications on iPhone or iPad, add this site to your Home Screen first. Choose “Share” (it may be inside the “…” button), then “Add to Home Screen”, and open the site from the new icon.')}</p>
                 ) : (
                     <>
                         <Button size="sm" onClick={enable}>
