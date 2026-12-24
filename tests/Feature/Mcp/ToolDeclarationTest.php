@@ -24,6 +24,7 @@ use App\Mcp\Tools\PostDiaryTool;
 use App\Mcp\Tools\PostTalkMessageTool;
 use App\Mcp\Tools\ReadDiaryImagesTool;
 use App\Mcp\Tools\ReadDiaryTool;
+use App\Mcp\Tools\ReadDirectMessageImagesTool;
 use App\Mcp\Tools\ReadDirectMessagesTool;
 use App\Mcp\Tools\ReadEventImagesTool;
 use App\Mcp\Tools\ReadEventTool;
@@ -184,7 +185,7 @@ class ToolDeclarationTest extends McpTestCase
         Sanctum::actingAs($me, [McpAbilities::READ, McpAbilities::WRITE]);
 
         foreach ($this->cases() as $class => $arguments) {
-            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'event', 'timelinePost', 'other')))
+            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'event', 'timelinePost', 'other', 'dm')))
                 ->assertHasNoErrors();
         }
     }
@@ -203,6 +204,7 @@ class ToolDeclarationTest extends McpTestCase
             RemoveTalkReactionTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey(), 'message_id' => $f['message']->getKey(), 'emoji' => $emoji],
             ListConversationsTool::class => fn (array $f): array => [],
             ReadDirectMessagesTool::class => fn (array $f): array => ['member_id' => $f['other']->getKey()],
+            ReadDirectMessageImagesTool::class => fn (array $f): array => ['member_id' => $f['other']->getKey(), 'message_id' => $f['dm']->getKey()],
             SendDirectMessageTool::class => fn (array $f): array => ['member_id' => $f['other']->getKey(), 'body' => 'Reply'],
             ListDiariesTool::class => fn (array $f): array => [],
             ReadDiaryTool::class => fn (array $f): array => ['diary_id' => $f['diary']->getKey()],

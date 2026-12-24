@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Mcp\Tools\Concerns;
 
 use App\Files\CanonicalUnavailableException;
+use App\Files\FileStorage;
 use App\Files\ImageBytesOverLimitException;
 use App\Files\ImageCache;
 use App\Files\ImageProcessingException;
@@ -19,6 +20,7 @@ use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
+use RuntimeException;
 
 /**
  * Authorization is the calling tool's: it passes the gate of the post the pictures hang on, and looks
@@ -41,7 +43,7 @@ trait AnswersWithImages
     /** English like every other message on this wire; the translated userMessage() is for the web forms. */
     private const PROCESSOR_DOWN = 'Image processing is temporarily unavailable. Try again in a moment.';
 
-    private const ALL_REFUSED = 'The picture(s) asked for cannot be drawn: the site could not process the stored bytes.';
+    private const ALL_REFUSED = 'The picture(s) asked for cannot be drawn: the stored bytes are missing, or the site could not process them.';
 
     /** @return array<string, list<string>> the arguments every one of these tools takes, beside those naming the post */
     protected function pictureRules(): array
@@ -158,6 +160,17 @@ trait AnswersWithImages
                 continue;
             } catch (ImageProcessorUnavailableException) {
                 return Response::error(self::PROCESSOR_DOWN);
+            } catch (RuntimeException $e) {
+                // Lost bytes, or a picture taken off its post since the rows were read, spoil their own
+                // slot alone; any other failure is the site's and takes the call.
+                if (app(FileStorage::class)->exists($file)) {
+                    throw $e;
+                }
+
+                report($e);
+                $described[] = ['number' => $number, 'id' => $id, 'unavailable' => true];
+
+                continue;
             }
 
             $read += strlen($bytes);
