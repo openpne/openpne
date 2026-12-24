@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Translation;
 
+use App\Services\TermService;
 use App\Translation\TermTranslator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
 use Tests\TestCase;
 
@@ -68,6 +70,15 @@ class TermTranslatorTest extends TestCase
 
         $this->assertSame('「%friend%」の検索 (フレンド)', $this->line('「:keyword」の検索 (%friend%)', ['keyword' => '%friend%']));
         $this->assertSame('%friend%を1件', trans_choice($this->added(':namesを:count件'), 1, ['names' => '%friend%']));
+    }
+
+    public function test_a_term_that_reads_as_a_replacement_comes_out_as_written(): void
+    {
+        DB::table('term_overrides')->insert(['name' => 'diary', 'locale' => 'ja', 'value' => 'にっき:name']);
+        app(TermService::class)->clearCache();
+        $this->app->setLocale('ja');
+
+        $this->assertSame('Miaのにっき:name', $this->line(':nameの%diary%', ['name' => 'Mia']));
     }
 
     public function test_an_array_of_lines_still_takes_its_replacements(): void

@@ -28,7 +28,19 @@ class TermTranslator extends Translator
         $line = parent::get($key, [], $locale, $fallback);
 
         if (is_string($line)) {
-            return $this->makeReplacements($this->terms->replace($line, $locale ?? $this->locale), $replace);
+            $locale ??= $this->locale;
+            if ($replace === []) {
+                return $this->terms->replace($line, $locale);
+            }
+
+            // A term's own colon is held back, or an administrator's `Dear:name` would take the value.
+            $line = preg_replace_callback(
+                '/%[a-zA-Z_]+%/',
+                fn (array $term): string => str_replace(':', "\0", $this->terms->replace($term[0], $locale)),
+                $line,
+            ) ?? $line;
+
+            return str_replace("\0", ':', $this->makeReplacements($line, $replace));
         }
 
         return $replace === [] ? $line : parent::get($key, $replace, $locale, $fallback);

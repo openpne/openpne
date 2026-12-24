@@ -7,6 +7,7 @@ namespace App\Features\AdminOperations;
 use App\Mail\Template\MailTemplate;
 use App\Models\AdminOperation;
 use App\Models\Member;
+use App\Services\TermService;
 use App\Support\SnsSettingKey;
 use Illuminate\Support\Carbon;
 
@@ -26,6 +27,10 @@ final class AdminOperationText
         $member = $operation->member_id === null ? null : self::member($operation->member, $operation->member_id);
         $subject = $operation->subject?->label() ?? (string) ($details['label'] ?? '');
         $name = (string) ($details['name'] ?? '');
+        if ($operation->subject === AdminOperationSubject::Navigation) {
+            // A caption, recorded with its term placeholders.
+            $name = app(TermService::class)->replace($name, app()->getLocale());
+        }
         $count = (string) ($details['count'] ?? '');
 
         return match ($operation->operation) {

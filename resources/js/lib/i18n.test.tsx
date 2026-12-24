@@ -8,11 +8,9 @@ vi.mock('@inertiajs/react', () => ({ usePage: () => ({ props: { terms: { diary: 
 
 const files = {
     '/lang/en.json': {
-        default: {
-            '":keyword" in %diary%': '":keyword" in %diary%',
-            ':name and :names': ':name and :names',
-            ':count of :names': ':count of :names',
-        },
+        '":keyword" in %diary%': 'Searched %diary% for ":keyword"',
+        ':name and :names': ':name and :names',
+        ':count of :names': ':count of :names',
     },
 };
 
@@ -33,13 +31,13 @@ function translate(key: string, replacements?: Record<string, string | number>):
 }
 
 it('puts terms and replacements into a line', () => {
-    expect(translate('":keyword" in %diary%', { keyword: 'tea' })).toBe('"tea" in Journal');
+    expect(translate('":keyword" in %diary%', { keyword: 'tea' })).toBe('Searched Journal for "tea"');
     expect(translate(':count of %unknown%', { count: 3 })).toBe('3 of %unknown%');
 });
 
 it('leaves what a member wrote as written', () => {
     for (const keyword of ['$&', "$'", '$$', '%diary%', ':keyword', ':count']) {
-        expect(translate('":keyword" in %diary%', { keyword })).toBe(`"${keyword}" in Journal`);
+        expect(translate('":keyword" in %diary%', { keyword })).toBe(`Searched Journal for "${keyword}"`);
     }
     expect(translate(':name and :names', { name: ':names', names: ':name' })).toBe(':names and :name');
 });
