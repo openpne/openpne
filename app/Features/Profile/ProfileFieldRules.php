@@ -3,6 +3,7 @@
 namespace App\Features\Profile;
 
 use App\Models\Profile;
+use App\Rules\FourDigitYear;
 use App\Rules\MaxBytes;
 use App\Services\CountryListService;
 use App\Services\PresetProfileService;
@@ -81,6 +82,7 @@ class ProfileFieldRules
                 break;
             case 'date':
                 $rules[] = 'date';
+                $rules[] = new FourDigitYear;
                 if ($profile->value_min !== null && $profile->value_min !== '') {
                     $rules[] = 'after_or_equal:'.$profile->value_min;
                 }
