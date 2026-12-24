@@ -167,6 +167,9 @@ prints a new link.
 
 ## Updating
 
+To hand the update to an AI agent, give it the text at the top of
+[updating-with-an-agent.md](updating-with-an-agent.md).
+
 - **Read the notes of the release** you are moving to, and of each release in between: one may ask
   for a step of its own, done at the point it names. `cat ~/openpne/site/RELEASE` names the release the
   site runs. Several releases are crossed in one update, straight to the last.
@@ -240,7 +243,9 @@ chmod o-rwx openpne-4.0.0-alpha.N/bootstrap/cache
 
 Where a line prints an error, a full disk for one, stop: [If a step fails](#if-a-step-fails) says
 how to open the site again. A theme or any other file you or the host added to the release comes
-along as [updating.md](updating.md#from-a-release-archive) says.
+along as [updating.md](updating.md#from-a-release-archive) says. A change you made to the release's own
+code does not come along: [updating-with-an-agent.md](updating-with-an-agent.md) says how to build an
+archive that has it, before step 1.
 
 ### 4. Put it in place and open the site
 
