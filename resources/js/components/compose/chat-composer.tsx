@@ -33,6 +33,9 @@ function imageErrorIn(errors: Record<string, string>): string {
         .join(' ');
 }
 
+/** How long a second press still belongs to the one that brought the buttons out. */
+const SECOND_PRESS_MS = 500;
+
 /** A task after an IME conversion ends in the form, once the field's own handlers have taken its text in. */
 function nextConversionEnd(form: HTMLFormElement): Promise<void> {
     return new Promise((resolve) => {
@@ -99,6 +102,7 @@ export function ChatComposer({
     const panelId = useId();
     const panelButton = useRef<HTMLButtonElement>(null);
     const tools = useRef<HTMLDivElement>(null);
+    const unfoldedAt = useRef(-Infinity);
     const fileInput = useRef<HTMLInputElement>(null);
     const converting = useRef(false);
     useComposerHeight(form);
@@ -265,10 +269,12 @@ export function ChatComposer({
     };
 
     const unfold = () => {
+        unfoldedAt.current = performance.now();
         flushSync(() => setFolded(false));
         // The pressed button is gone. The field keeps the focus and the phone its keyboard; from elsewhere it goes on to what came out.
-        if (document.activeElement !== form.current?.querySelector('textarea')) {
-            tools.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+        const field = form.current?.querySelector('textarea');
+        if (document.activeElement !== field) {
+            (tools.current?.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? field)?.focus();
         }
     };
 
@@ -385,13 +391,25 @@ export function ChatComposer({
                         </Button>
                     </Tip>
                 )}
-                <div ref={tools} className={cn('flex shrink-0', folds && 'max-sm:hidden')}>
+                <div
+                    ref={tools}
+                    // A wide window hides none of them, and one narrowed later must not hide the one in use.
+                    onFocus={() => setFolded(false)}
+                    // An Enter held on the button that brought these out goes on into them.
+                    onKeyDown={(event) => event.repeat && event.key === 'Enter' && event.preventDefault()}
+                    className={cn('flex shrink-0', folds && 'max-sm:hidden')}
+                >
                     <Tip label={t('Attach a file')}>
                         <Button
                             variant="ghost"
                             size="icon"
                             tone="muted"
-                            onClick={() => fileInput.current?.click()}
+                            onClick={() => {
+                                // It comes out where the pressed one was, so a double press lands on it.
+                                if (performance.now() - unfoldedAt.current > SECOND_PRESS_MS) {
+                                    fileInput.current?.click();
+                                }
+                            }}
                             disabled={sending || images.length >= MAX_POST_IMAGES}
                             className="shrink-0"
                         >

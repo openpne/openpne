@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
 /**
  * Hold a textarea at the height of its own text, so a chat bar rests one line tall and grows with
@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 export function useAutoGrow(field: RefObject<HTMLTextAreaElement | null>, value: string, enabled = true): void {
     // Whether the previous render held text — the transition to empty is the moment below.
     const held = useRef(false);
+    const width = useRef(0);
 
     useLayoutEffect(() => {
         const element = field.current;
@@ -33,27 +34,33 @@ export function useAutoGrow(field: RefObject<HTMLTextAreaElement | null>, value:
         }
         held.current = true;
         fit(element);
+        width.current = element.offsetWidth;
     }, [enabled, field, value]);
 
-    // The same text wraps anew when its width changes: buttons beside it come or go, or the phone is turned.
-    useEffect(() => {
+    // The same text wraps anew in another width: buttons beside it come or go with a render, or the
+    // phone is turned. No ResizeObserver, which reports an error when its callback resizes what it observes.
+    const refit = useCallback(() => {
         const element = field.current;
-        if (!enabled || element === null || typeof ResizeObserver === 'undefined') {
-            return;
+        if (enabled && element !== null && element.value !== '' && element.offsetWidth !== width.current) {
+            fit(element);
+            width.current = element.offsetWidth;
+            showCaret(element);
         }
-        let width = element.offsetWidth;
-        const observer = new ResizeObserver(() => {
-            if (element.offsetWidth !== width) {
-                width = element.offsetWidth;
-                if (element.value !== '') {
-                    fit(element);
-                }
-            }
-        });
-        observer.observe(element);
-
-        return () => observer.disconnect();
     }, [enabled, field]);
+    useLayoutEffect(refit);
+    useEffect(() => {
+        window.addEventListener('resize', refit);
+
+        return () => window.removeEventListener('resize', refit);
+    }, [refit]);
+}
+
+/** Past the ceiling the text scrolls, and wrapped anew it may leave the caret out of sight. Its place is judged by its share of the text. */
+function showCaret(element: HTMLTextAreaElement): void {
+    const at = (element.selectionEnd / element.value.length) * element.scrollHeight;
+    if (at <= element.scrollTop || at >= element.scrollTop + element.clientHeight) {
+        element.scrollTop = at - element.clientHeight / 2;
+    }
 }
 
 function fit(element: HTMLTextAreaElement): void {

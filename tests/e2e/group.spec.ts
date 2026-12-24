@@ -55,6 +55,11 @@ test('on a phone the talk field takes the room of the buttons beside it while it
     await expect(field).toBeFocused();
     await expect.poll(async () => (await size()).height).toBeGreaterThan(writing.height);
 
+    // Past the field's ceiling, the end being written stays in sight.
+    await field.fill('Bring water and a hat. '.repeat(16));
+    await page.getByRole('button', { name: 'Show the buttons' }).click();
+    expect(await field.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
+
     await page.setViewportSize({ width: 1280, height: 800 });
     await field.press('End');
     await field.pressSequentially('!');

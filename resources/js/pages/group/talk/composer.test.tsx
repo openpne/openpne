@@ -415,6 +415,35 @@ test('the buttons fold while the field is written in, and one press brings them 
     expect(fold()).toBeNull();
 });
 
+test('a second press on the button that brings the others out does not open the file chooser', () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    mount({ takesPoll: true });
+    const choose = vi.spyOn(document.querySelector<HTMLInputElement>('input[type="file"]')!, 'click');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: 'Look' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show the buttons' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Attach a file' }));
+    expect(choose).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1000);
+    fireEvent.click(screen.getByRole('button', { name: 'Attach a file' }));
+    expect(choose).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+});
+
+test('brought out while a send has them all disabled, the buttons leave the focus to the field', () => {
+    mount({ takesPoll: true, onSend: () => new Promise<void>(() => {}) });
+    const field = screen.getByRole('textbox', { name: 'Message' });
+    fireEvent.change(field, { target: { value: 'One' } });
+    fireEvent.submit(field.closest('form')!);
+    fireEvent.change(field, { target: { value: 'Two' } });
+
+    const fold = screen.getByRole('button', { name: 'Show the buttons' });
+    fold.focus();
+    fireEvent.click(fold);
+    expect(document.activeElement).toBe(field);
+});
+
 test('the button that closes the sticker panel stays while words for one are typed', () => {
     mount({ stickers: offered });
     fireEvent.click(screen.getByRole('button', { name: 'Stickers' }));
