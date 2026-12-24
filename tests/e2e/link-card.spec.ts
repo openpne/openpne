@@ -31,3 +31,27 @@ test('the author takes a link card off an entry for every reader, and puts it ba
     await xenia.page.reload();
     await expect(card(xenia.page)).toBeVisible();
 });
+
+test('each line of an entry that is only an address has a card, and one is taken off alone', async ({ newMember }) => {
+    const yuna = await newMember('Yuna');
+
+    seed('link-card', 'https://harbour.example/pier', 'The long pier');
+    seed('link-card', 'https://harbour.example/market', 'The fish market');
+    await yuna.page.goto('/diary/new');
+    await yuna.page.getByLabel('Title').fill('Two places');
+    const body = yuna.page.getByRole('textbox', { name: 'Body' });
+    for (const line of ['First here:', 'https://harbour.example/pier', 'Then here:', 'https://harbour.example/market', 'And home.']) {
+        await body.pressSequentially(line);
+        await body.press('Enter');
+    }
+    await yuna.page.getByRole('button', { name: 'Post' }).click();
+    await expect(yuna.page.getByRole('heading', { name: 'Two places' })).toBeVisible();
+
+    const main = yuna.page.getByRole('main');
+    await expect(main).toContainText(/First here:.*The long pier.*Then here:.*The fish market.*And home\./s);
+    await yuna.page.getByRole('button', { name: 'Hide link preview' }).nth(1).click();
+    await expect(yuna.page.getByRole('button', { name: 'Show link preview' })).toBeFocused();
+    await yuna.page.reload();
+    await expect(main).toContainText(/The long pier.*Then here:.*https:\/\/harbour\.example\/market.*And home\./s);
+    await expect(main.getByText('The fish market')).toHaveCount(0);
+});

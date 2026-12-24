@@ -6,7 +6,6 @@ namespace App\LinkCard;
 
 use App\Jobs\FetchLinkCard;
 use App\Jobs\SyncLinkCard;
-use App\Models\LinkCard;
 use App\Support\LinkCardStatus;
 use Illuminate\Database\Eloquent\Model;
 
@@ -55,13 +54,14 @@ final class LinkCardSync
             return;
         }
 
-        $card = $record->getAttribute('link_card_id') === null
-            ? null
-            : ($record->relationLoaded('linkCard') ? $record->getRelation('linkCard') : LinkCard::find($record->getAttribute('link_card_id')));
-
-        if (! $card instanceof LinkCard) {
-            return;
+        foreach ($record->attachedCards() as $attached) {
+            $this->refresh($attached);
         }
+    }
+
+    private function refresh(AttachedCard $attached): void
+    {
+        $card = $attached->card;
 
         // A row of ours still carrying a fetch needs no fetch to be repaired, so neither the setting
         // nor due-ness holds it back (docs/internals/link-cards.md, "Rows written before this existed").
@@ -71,7 +71,7 @@ final class LinkCardSync
             return;
         }
 
-        if (! $this->settings->enabled() || $record->hidesLinkCard()) {
+        if (! $this->settings->enabled() || $attached->hidden) {
             return;
         }
 

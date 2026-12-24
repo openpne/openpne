@@ -6,9 +6,12 @@ namespace App\Http\Controllers;
 
 use App\Files\ImageCache;
 use App\Files\ImageTransform;
+use App\LinkCard\AttachedCard;
+use App\LinkCard\BodyParts;
 use App\LinkCard\CardContext;
 use App\LinkCard\LinkCardImage;
 use App\LinkCard\LinkCardSettings;
+use App\Models\Concerns\CarriesLinkCards;
 use App\Models\File;
 use App\Models\LinkCard;
 use Illuminate\Http\Response;
@@ -44,11 +47,13 @@ class LinkCardImageController extends Controller
         abort_if($found === null, 404);
         abort_unless($kind->canView($found, $this->viewerOrGuest()), 404);
 
-        $card = $found->getRelation('linkCard');
-        abort_unless($card instanceof LinkCard && $card->isRenderable() && ! $found->hidesLinkCard(), 404);
-
         $file = File::query()->where('name', $name)->first();
-        abort_unless($file !== null && $this->belongsToCard($file, $card), 404);
+        abort_if($file === null, 404);
+        $attached = array_find($found->attachedCards(), fn (AttachedCard $one): bool => $this->belongsToCard($file, $one->card));
+        abort_unless($attached !== null && $attached->card->isRenderable() && ! $attached->hidden, 404);
+        // Until the job has read an edited body, a card of a line that is gone is still attached.
+        abort_if($found instanceof CarriesLinkCards && ! $found->hasSyncedLinkCard() && $found->link_card_id !== $attached->card->id
+            && ! in_array($attached->card->url, BodyParts::urls((string) $found->body, $found->format), true), 404);
 
         $imageFormat = $file->imageFormat();
         abort_unless($imageFormat === $format, 404);

@@ -1,20 +1,18 @@
+import { BodyWithCards } from '@/components/body-with-cards';
 import { PostByline } from '@/components/post-byline';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
-import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { UserText } from '@/components/user-text';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { Copy, Pencil, Trash2 } from 'lucide-react';
 import { ImagesField } from '@/components/images-field';
 import { PollField } from '@/components/polls/poll-field';
-import { Polls } from '@/components/polls/poll';
 import { DetailReactionChips } from '@/components/reactions/reaction-bar';
 import { RowMenu } from '@/components/row/row-menu';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
 import { type FormEvent, useRef, useState } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
-import { RichBody } from '@/components/rich-body';
 import { CivilDate } from '@/components/timestamp';
 import { Heading } from '@/components/ui/heading';
 import { Button } from '@/components/ui/button';
@@ -140,10 +138,7 @@ export default function GroupEventShow() {
 
                 {roster !== 'closed' && <AddToCalendar eventId={event.id} unsaved={form.isDirty} />}
 
-                <RichBody body={event.body} bodyHtml={event.bodyHtml} />
-                <LinkCard card={event.linkCard} control={event.linkCardControl} />
-                <YoutubeVideos videos={event.videos} />
-                <Polls of={event} />
+                <BodyWithCards of={event} />
                 <ImageGrid images={event.images} variant="post" className="mt-2" />
                 <FileChips files={event.files} className="mt-2" />
                 <DetailReactionChips reactions={bodyReactions} />

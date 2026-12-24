@@ -3,7 +3,8 @@
 namespace App\Models;
 
 use App\Files\PostAttachments;
-use App\Models\Concerns\HasLinkCard;
+use App\Models\Concerns\CarriesLinkCards;
+use App\Models\Concerns\HasLinkCards;
 use App\Models\Concerns\HasPoll;
 use App\Models\Concerns\HasReactions;
 use App\Support\BodyFormat;
@@ -16,12 +17,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['member_id', 'title', 'body', 'visibility', 'format'])]
-class Diary extends Model
+class Diary extends Model implements CarriesLinkCards
 {
     /** @use HasFactory<DiaryFactory> */
     use HasFactory;
 
-    use HasLinkCard;
+    use HasLinkCards;
     use HasPoll;
     use HasReactions;
 

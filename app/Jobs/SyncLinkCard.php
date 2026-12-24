@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Features\GroupTalk\TalkCardDelivery;
+use App\LinkCard\BodyParts;
 use App\LinkCard\InternalCardRow;
 use App\LinkCard\InternalUrl;
 use App\LinkCard\LinkCardSettings;
 use App\LinkCard\LinkUrl;
+use App\Models\Concerns\CarriesLinkCards;
 use App\Models\GroupMessage;
 use App\Models\LinkCard;
 use App\Support\BodyFormat;
@@ -18,15 +20,18 @@ use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Keyed by the record where FetchLinkCard is keyed by the URL, and only a body's first URL becomes
- * a card (docs/internals/link-cards.md, "When a card is fetched").
+ * Keyed by the record where FetchLinkCard is keyed by the URL, and a body's first URL becomes
+ * a card, and in a long body each line that is only a URL (docs/internals/link-cards.md, "When a card is fetched"
+ * and "Several cards in a long body").
  */
 class SyncLinkCard implements ShouldBeUnique, ShouldQueue
 {
@@ -34,6 +39,9 @@ class SyncLinkCard implements ShouldBeUnique, ShouldQueue
     use InteractsWithQueue;
     use Queueable;
     use SerializesModels;
+
+    /** The rest of a longer body's URLs stay links, and nothing is asked of their sites. */
+    public const MOST_CARDS = 10;
 
     /** Long enough to swallow the duplicates an edit-in-quick-succession produces. */
     public int $uniqueFor = 300;
@@ -67,7 +75,15 @@ class SyncLinkCard implements ShouldBeUnique, ShouldQueue
 
         $body = (string) $record->getAttribute('body');
         $format = $record->getAttribute('format') ?? BodyFormat::Plain;
+
         $url = $this->firstFetchableUrl($body, $format);
+
+        if ($record instanceof CarriesLinkCards) {
+            $this->syncLong($record, $body, $format, $url, $settings);
+
+            return;
+        }
+
         $link = $url === null ? null : InternalUrl::of($url);
 
         if ($link !== null && $link->isSelfHosted) {
@@ -107,6 +123,39 @@ class SyncLinkCard implements ShouldBeUnique, ShouldQueue
         }
     }
 
+    private function syncLong(Model&CarriesLinkCards $record, string $body, BodyFormat $format, ?string $firstUrl, LinkCardSettings $settings): void
+    {
+        $first = $firstUrl === null ? null : $this->rowOf($firstUrl);
+        $cards = [];
+        foreach (BodyParts::urls($body, $format) as $url) {
+            $card = $url === $firstUrl ? $first : $this->rowOf($url);
+            if ($card !== null) {
+                $cards[$card->id] = $card;
+            }
+            if (count($cards) === self::MOST_CARDS) {
+                break;
+            }
+        }
+
+        if (! $this->attachLong($record, $body, $format, $first?->id, array_keys($cards)) || ! $settings->enabled()) {
+            return;
+        }
+
+        foreach ($record->fresh()?->attachedCards() ?? [] as $attached) {
+            if (! $attached->hidden && $attached->card->isDueForFetch()) {
+                FetchLinkCard::dispatch($attached->card->id);
+            }
+        }
+    }
+
+    /** The row for $url, whether or not it is an address of ours. */
+    private function rowOf(string $url): ?LinkCard
+    {
+        $link = InternalUrl::of($url);
+
+        return $link->isSelfHosted ? $this->internalCardFor($url, $link) : $this->cardFor($url);
+    }
+
     /** Talk alone keeps a list open that a card has to reach later. */
     private function deliver(Model $record): void
     {
@@ -122,17 +171,56 @@ class SyncLinkCard implements ShouldBeUnique, ShouldQueue
      */
     private function attach(Model $record, string $body, BodyFormat $format, ?int $cardId): bool
     {
-        $query = $record->newQuery()->whereKey($record->getKey())->where('body', $body);
-
-        // timeline_posts has no format column; there is nothing to pin for it.
-        if ($record->getAttribute('format') !== null) {
-            $query->where('format', $format->value);
-        }
-
-        return $query->toBase()->update([
+        return $this->asRead($record, $body, $format)->toBase()->update([
             'link_card_id' => $cardId,
             'link_card_synced_at' => CarbonImmutable::now(),
         ]) === 1;
+    }
+
+    /**
+     * As attach(), with the cards of the body's lines. What the author took off stays off while the link is anywhere in
+     * the body: such a card keeps its row though no line is its own.
+     *
+     * @param  list<int>  $cardIds
+     */
+    private function attachLong(Model&CarriesLinkCards $record, string $body, BodyFormat $format, ?int $firstId, array $cardIds): bool
+    {
+        return DB::transaction(function () use ($record, $body, $format, $firstId, $cardIds): bool {
+            $now = $this->asRead($record, $body, $format)->lockForUpdate()->first();
+            if ($now === null) {
+                return false;
+            }
+
+            $held = $record->linkCards()->get();
+            $hidden = $held->filter(static fn (LinkCard $card): bool => (bool) $card->pivot->is_hidden);
+            $hiddenFirst = LinkCard::find($now->getAttribute('hidden_link_card_id'));
+            if ($hiddenFirst !== null) {
+                $hidden->push($hiddenFirst);
+            }
+            $linked = array_flip(array_filter(array_map(static fn (string $url): ?string => BodyParts::normalized($url, $format), BodyRenderer::urls($body, $format))));
+            $hiddenIds = $hidden->filter(static fn (LinkCard $card): bool => isset($linked[$card->url]))->modelKeys();
+
+            $record->linkCards()->sync(array_map(
+                static fn (bool $isHidden): array => ['is_hidden' => $isHidden],
+                array_fill_keys($hiddenIds, true) + array_fill_keys($cardIds, false),
+            ));
+
+            // One taken off and no longer linked here is remembered in the column, as in a short body.
+            $hiddenId = in_array($firstId, $hiddenIds, true) ? $firstId : ($hiddenFirst !== null && ! in_array($hiddenFirst->id, $hiddenIds, true) ? $hiddenFirst->id : null);
+            $record->newQuery()->whereKey($record->getKey())->toBase()
+                ->update(['link_card_id' => $firstId, 'hidden_link_card_id' => $hiddenId, 'link_card_synced_at' => CarbonImmutable::now()]);
+
+            return true;
+        }, attempts: 3);
+    }
+
+    /** @return Builder<Model> the record while its body is still the one this job read */
+    private function asRead(Model $record, string $body, BodyFormat $format): Builder
+    {
+        $query = $record->newQuery()->whereKey($record->getKey())->where('body', $body);
+
+        // timeline_posts has no format column; there is nothing to pin for it.
+        return $record->getAttribute('format') === null ? $query : $query->where('format', $format->value);
     }
 
     /**
@@ -141,20 +229,11 @@ class SyncLinkCard implements ShouldBeUnique, ShouldQueue
      * Normalisation is the filter as well as the key: it rejects the schemes, ports and credential
      * forms the fetcher would refuse anyway, so a body whose only link is `mailto:` yields no card
      * rather than a card that can never be filled in.
-     *
-     * An OpenPNE 3 body may keep a query's ampersands as `&amp;`, which asks the site for another page
-     * (docs/internals/link-cards.md, "Which bodies carry one"). Such a body can be plain as well as op3.
-     * The URL match ends before a closing `;`, so the last entity arrives without its own.
-     * Markdown is left as its parser read it.
      */
     private function firstFetchableUrl(string $body, BodyFormat $format): ?string
     {
         foreach (BodyRenderer::urls($body, $format) as $url) {
-            if ($format !== BodyFormat::Markdown) {
-                $url = (string) preg_replace('/&amp(?:;|\z)/', '&', $url);
-            }
-
-            $normalized = LinkUrl::normalize($url);
+            $normalized = BodyParts::normalized($url, $format);
 
             if ($normalized !== null) {
                 return $normalized;

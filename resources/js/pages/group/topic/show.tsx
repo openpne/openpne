@@ -1,19 +1,16 @@
+import { BodyWithCards } from '@/components/body-with-cards';
 import { PostByline } from '@/components/post-byline';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
-import { LinkCard } from '@/components/link-card';
-import { YoutubeVideos } from '@/components/youtube-videos';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { type FormEvent, useRef, useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { ImagesField } from '@/components/images-field';
 import { PollField } from '@/components/polls/poll-field';
-import { Polls } from '@/components/polls/poll';
 import { DetailReactionChips } from '@/components/reactions/reaction-bar';
 import { RowMenu } from '@/components/row/row-menu';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
 import { useConfirm } from '@/components/confirm-dialog';
-import { RichBody } from '@/components/rich-body';
 import { Heading } from '@/components/ui/heading';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -89,10 +86,7 @@ export default function GroupTopicShow() {
             <Panel bodyClassName="space-y-3">
                 <PostByline author={topic.author} at={topic.createdAt} edited={Boolean(topic.editedAt)} menu={<RowMenu link={`/topics/${topic.id}`} items={[...(canEdit ? [{ label: t('Edit'), icon: Pencil, href: `/topics/${topic.id}/edit` }] : []), ...(canDelete ? [{ label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deleteTopic() }] : [])]} />} />
 
-                <RichBody body={topic.body} bodyHtml={topic.bodyHtml} />
-                <LinkCard card={topic.linkCard} control={topic.linkCardControl} />
-                <YoutubeVideos videos={topic.videos} />
-                <Polls of={topic} />
+                <BodyWithCards of={topic} />
                 <ImageGrid images={topic.images} variant="post" className="mt-2" />
                 <FileChips files={topic.files} className="mt-2" />
                 <DetailReactionChips reactions={bodyReactions} />

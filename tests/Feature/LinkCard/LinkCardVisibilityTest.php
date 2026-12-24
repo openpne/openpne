@@ -138,7 +138,7 @@ class LinkCardVisibilityTest extends TestCase
         $this->assertNull($this->attached($diary, $this->reader)['linkCard']);
         $this->assertTrue($this->attached($diary, $this->author)['linkCardControl']['hidden'] ?? null);
 
-        $this->edit($diary, $other->url);
+        $this->edit($diary, 'Now '.$other->url);
         $this->assertSame('Another article', $this->attached($diary, $this->reader)['linkCard']['title'] ?? null);
         $this->assertFalse($this->attached($diary, $this->author)['linkCardControl']['hidden'] ?? null);
     }

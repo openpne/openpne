@@ -1,3 +1,4 @@
+import type { CarriesCards } from '@/components/body-with-cards';
 import type { PollData } from '@/lib/polls/types';
 import type { AttachmentFile } from '@/types';
 import type { GridImage } from '@/components/image-grid';
@@ -37,15 +38,8 @@ export interface DiarySummary {
     createdAt: string;
 }
 
-export interface DiaryDetail extends DiarySummary {
-    body: string;
+export interface DiaryDetail extends DiarySummary, CarriesCards {
     format: string; // BodyFormat: 'plain' | 'op3' | 'markdown'
-    bodyHtml: string | null; // server-rendered decoration HTML; null when the body is plain
-    linkCard: LinkCardData | null; // first URL in the body, previewed; null when there is none
-    linkCardControl: LinkCardControl | null;
-    videos: VideoData[];
-    poll: PollData | null;
-    linkedPoll: PollData | null;
     images: GridImage[];
     files: AttachmentFile[];
     reactions: ReactionChip[];

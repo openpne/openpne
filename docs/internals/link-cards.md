@@ -23,13 +23,40 @@ message tells its destination that the link was shared, a different bargain from
 a room. That talk carries cards and direct messages do not is deliberate rather than pending.
 
 The card is the body's first URL, extracted per format by `BodyRenderer::urls` alongside rendering, so
-what gets a card is what the reader sees linked: a Markdown code span yields none.
+what gets a card is what the reader sees linked: a Markdown code span yields none. A diary, a topic and an event may
+have several ("Several cards in a long body").
 
 An OpenPNE 3 body may hold a query's ampersands as `&amp;`. The card is for the address with them
 decoded (`SyncLinkCard`), as the video in it is (`YoutubeVideo`): asked for as stored, `?a=1&amp;v=2`
 names a field `amp;v`, and the site answers with some other page. The body's own link keeps the stored
 text, as OpenPNE 3's did. A bare URL typed here with a literal `&amp;` is read the same way, the
 column not saying where a plain body came from.
+
+## Several cards in a long body
+
+In a diary, a topic and an event (`CarriesLinkCards`), **each line that is only a URL has a card, drawn in that
+line's place**. The author chooses by how the link is written: one within a sentence, on words, in a list or in a
+quotation stays a link. A body where no line has a card keeps the one of its first URL, under the body, so that a post written before
+this does not lose its card. Comments, timeline posts and talk are short and keep one.
+
+- **Ten at most** (`SyncLinkCard::MOST_CARDS`), counted from the top. The rest stay links and nothing is asked of their sites. Drawing a hundred is no strain
+  on the page. The limit is for its length, and for the fetches: a site that does not answer holds a worker for `job_timeout`, and
+  where there is no worker the cards of everyone's posts are fetched one at a time.
+  A card taken off whose line an edit pushed past the tenth is remembered, and can be put back once the line is within the ten.
+- **An address has its card once**, at its first line.
+- **The rows are in `body_link_cards`**, with whether the author took each off. `link_card_id` stays the first link's, wherever that
+  stands. It is drawn under the body when no line has a card, so a line whose site is dead does not cost a post the card it had.
+- **What stands where is worked out from the body at each view**, and a card is matched to its line by the address
+  (`BodyAttachments::parts()`). So an edit need not detach these cards: the lines it keeps keep their cards at once,
+  and a card whose line is gone is drawn nowhere until the job deletes its row. The picture's route asks the body for the same reason.
+
+**The HTML is cut, never parsed and written again** ([`BodyParts`](../../app/LinkCard/BodyParts.php)). Each part is a piece of the
+renderer's own output, so it is as safe as the whole, and the card stays outside it. The cuts are after a block at the top and at a line break directly in
+a paragraph, which is closed there and opened again; a line inside any other element is never cut out.
+
+The line is not drawn while its card is, since the card leads to the same address and names its host; it is back when the
+card is off, has nothing to show, or was never fetched. **A video and a linked poll stand under their line**, which stays: they do not
+lead where it does. A video linked twice plays at its first line, and its other lines have no card.
 
 ## When a card is fetched
 
@@ -305,7 +332,11 @@ The author of a body, and nobody else, can take its card off and put it back
 Modern, a small form that needs no script in Classic. `BodyAttachments::for()` hands the button out as
 `linkCardControl`, null for every other reader.
 
-The row keeps the card it took off in `hidden_link_card_id`, and the card is hidden while `link_card_id` is
+Of several cards each has its own button, and the choice is `body_link_cards.is_hidden`. Such a row stays while the link is
+anywhere in the body, so the choice outlives an edit that moves the link into a sentence and one that moves it back
+(`SyncLinkCard::attachLong()`).
+
+The body's own row keeps the first link's card, when that was taken off, in `hidden_link_card_id`, and the card is hidden while `link_card_id` is
 that same one (`HasLinkCard::hidesLinkCard()`). So the choice is about a link rather than about the post: **an
 edit that keeps the first link keeps the card off**, although every edit clears `link_card_id` and the job
 attaches it again, and a different first link brings its own card.
@@ -336,7 +367,7 @@ reads an 11-character ID and a start second out of the URL, and the iframe's `sr
 plus those two, so the parser's mistakes can name another video but cannot put anything else into the
 page. Both renderers check the ID against the same pattern again before building the iframe.
 
-**Videos come from the body, not from the card row.** A card is the first URL only and is not synced
+**Videos come from the body, not from the card row.** A card is not for every URL and is not synced
 from a feed, so a body that links three videos, or an imported row nobody has opened, would otherwise
 get none. Direct messages get them too: the server sends YouTube nothing, so what reaches
 YouTube is the reader's own requests for the picture and, on a press, the player.

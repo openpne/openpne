@@ -46,8 +46,7 @@
                 <td>
                     @include('group-event._images', ['images' => $event->images])
                     @include('group-topic._files', ['images' => $event->images])
-                    <x-user-text :value="$event->body" :format="$event->format" />
-                    <x-link-card :record="$event" />
+                    <x-classic.body-with-cards :record="$event" />
                     <x-classic.reactions :item="$event" :chips="$eventReactions" :friends="$eventFriendReactors" :vocabulary="$reactionVocabulary" route="group.events.reactions" :params="$event" :can-react="$canComment" :can-list="$canComment" />
                 </td>
             </tr>

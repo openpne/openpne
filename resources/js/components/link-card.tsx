@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { BodyLink } from '@/components/body-link';
 import { boxedPictureMaxWidth, HERO_SIZES } from '@/components/image-grid';
 import { ICON_BUTTON } from '@/components/reactions/reaction-bar';
@@ -48,7 +48,7 @@ interface Answer {
 }
 
 /** See docs/internals/link-cards.md, "Drawing it" and "Taking a card off". */
-export function LinkCard({ card, control, className }: { card: LinkCardData | null; control: LinkCardControl | null | undefined; className?: string }) {
+export function LinkCard({ card, control, line, className }: { card: LinkCardData | null; control: LinkCardControl | null | undefined; /** The line of the body the card stands in for, shown while the card is off. */ line?: ReactNode; className?: string }) {
     const t = useT();
     const [answer, setAnswer] = useState<Answer | null>(null);
     const [failed, setFailed] = useState(false);
@@ -109,6 +109,7 @@ export function LinkCard({ card, control, className }: { card: LinkCardData | nu
 
     return (
         <div className={className}>
+            {shown === null && line}
             {shown === null ? (
                 <button ref={button} type="button" {...press} className="min-h-6 rounded text-left text-xs text-muted-foreground select-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-11">
                     {t('Show link preview')}

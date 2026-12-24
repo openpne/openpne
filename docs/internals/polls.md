@@ -32,7 +32,8 @@ same votes, votable there too, with the author and the place it is from. **The a
 original post's.** Anyone else is shown the link's text and nothing that says a poll is there, and the
 address answers them as one that does not exist, or sends a guest to log in.
 
-As with every card, it is the body's first URL that is drawn, and a site on a port other than 80 and
+As with every card, it is the body's first URL that is drawn, or in a diary, topic or event each line that is only one
+([link-cards.md](link-cards.md#several-cards-in-a-long-body)), and a site on a port other than 80 and
 443 draws none. The setting for link previews does not matter, as nothing is fetched.
 
 "Post the result here" is the same link, sent as a comment or a message.
