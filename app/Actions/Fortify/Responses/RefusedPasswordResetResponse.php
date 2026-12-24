@@ -3,6 +3,7 @@
 namespace App\Actions\Fortify\Responses;
 
 use App\Features\Auth\ResetPasswordController;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\FailedPasswordResetResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -15,7 +16,10 @@ class RefusedPasswordResetResponse implements FailedPasswordResetResponse
     /** @throws ValidationException */
     public function toResponse($request): Response
     {
-        throw ValidationException::withMessages(['email' => __($this->status)])
+        // An address without an account reads as a spent link, so that the form does not tell who has one.
+        $status = $this->status === Password::INVALID_USER ? Password::INVALID_TOKEN : $this->status;
+
+        throw ValidationException::withMessages(['email' => __($status)])
             ->redirectTo(ResetPasswordController::form($request));
     }
 }

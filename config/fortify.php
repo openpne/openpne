@@ -161,6 +161,8 @@ return [
         Features::twoFactorAuthentication([
             'confirm' => true,
             'window' => 1,
+            // Base32 characters: 160 bits, the length RFC 4226 recommends.
+            'secret-length' => 32,
         ]),
         // Password update, profile update and email verification stay off: the app has its own
         // screens for them. Passkeys are on without the flag: it only gates Fortify's own route

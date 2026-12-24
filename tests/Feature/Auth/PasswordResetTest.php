@@ -392,4 +392,47 @@ class PasswordResetTest extends TestCase
 
         $this->assertFalse(EmailChangeRequest::where('member_id', $member->id)->firstOrFail()->isLiveFor($member->fresh()));
     }
+
+    public function test_a_refused_reset_does_not_tell_whether_the_address_has_an_account(): void
+    {
+        $member = Member::factory()->create();
+        $refusal = function (string $email): string {
+            $this->post('/reset-password', ['token' => 'made-up', 'email' => $email, 'password' => 'correct-horse-battery-1', 'password_confirmation' => 'correct-horse-battery-1'])
+                ->assertSessionHasErrors('email');
+
+            return session('errors')->first('email');
+        };
+
+        $this->assertSame($refusal($member->email), $refusal('nobody@example.com'));
+    }
+
+    public function test_a_token_that_is_not_text_is_refused_by_the_form_for_every_address(): void
+    {
+        Notification::fake();
+        $member = Member::factory()->create();
+        $this->post('/forgot-password', ['email' => $member->email]);
+
+        foreach ([$member->email, 'nobody@example.com'] as $email) {
+            $this->post('/reset-password', ['token' => ['a'], 'email' => $email, 'password' => 'correct-horse-battery-1', 'password_confirmation' => 'correct-horse-battery-1'])
+                ->assertRedirect(route('password.request'))->assertSessionHasErrors('token');
+        }
+    }
+
+    public function test_a_second_request_at_the_same_moment_is_answered_like_the_first(): void
+    {
+        Notification::fake();
+        $member = Member::factory()->create();
+        $raced = false;
+        DB::beforeExecuting(function (string $sql) use (&$raced, $member): void {
+            if (! $raced && preg_match('/^insert into .password_reset_tokens/', $sql) === 1) {
+                $raced = true;
+                DB::table('password_reset_tokens')->insert(['email' => $member->email, 'token' => 'of the other request', 'created_at' => now()]);
+            }
+        });
+
+        $this->post('/forgot-password', ['email' => $member->email])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertTrue($raced);
+        $this->assertNotSame('of the other request', DB::table('password_reset_tokens')->where('email', $member->email)->sole()->token);
+    }
 }

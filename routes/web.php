@@ -155,7 +155,7 @@ Route::get('/', [HomeController::class, 'index'])->middleware([RedirectOpenpne2U
 Route::get('/member', fn () => redirect('/'))->name('member.index_compat');
 
 Route::post('/locale', function (Request $request) {
-    $locale = (string) $request->input('locale');
+    $locale = $request->input('locale');
     if (in_array($locale, SetLocale::SUPPORTED_LOCALES, strict: true)) {
         $request->session()->put('locale', $locale);
         // Written to both the column and the session so the two never disagree for a member.
@@ -188,7 +188,7 @@ Route::post('/admin/logout', function (Request $request) {
 
 // Under /admin so EnsureAdministrator gates it; SetLocale reads it on the admin realm.
 Route::post('/admin/locale/session', function (Request $request) {
-    $locale = (string) $request->input('locale');
+    $locale = $request->input('locale');
     if (in_array($locale, SetLocale::SUPPORTED_LOCALES, strict: true)) {
         $request->session()->put(SetLocale::ADMIN_SESSION_KEY, $locale);
     }

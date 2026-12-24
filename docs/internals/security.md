@@ -651,7 +651,9 @@ wrap cost (`PasswordWrap`, lower than the default). Fortify pads every failed pa
 `auth.timebox_duration` (200 ms by default), which hides the difference wherever a default-cost
 bcrypt fits inside it; on a slower host a fast wrong-password answer still identifies a
 still-wrapped imported account, revealing that it exists and has not signed in since the upgrade.
-A slow answer stays ambiguous, and the signal disappears on the account's first sign-in.
+A slow answer stays ambiguous, and the signal disappears on the account's first sign-in. A request for
+a password reset hashes whether or not the address has an account
+([`EvenPasswordBroker`](../../app/Auth/EvenPasswordBroker.php)).
 
 ## Rate limits on member requests
 
