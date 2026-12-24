@@ -18,7 +18,7 @@ interface Props {
 
 // Native radio matching the Checkbox primitive's token styling (there is no separate Radio primitive).
 const radioClass =
-    'size-4 shrink-0 accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+    'size-4 shrink-0 accent-selected focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 /** What the browser may fill in, for the ready-made fields that ask for the member's own (WCAG 1.3.5). */
 const AUTOCOMPLETE: Record<string, string> = {

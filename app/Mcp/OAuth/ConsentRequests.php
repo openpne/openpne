@@ -86,6 +86,21 @@ final class ConsentRequests
             ? $row : null;
     }
 
+    /** Whether the request named was followed by one the session holds now, live and not yet answered. */
+    public static function replaced(Session $session, Member $member, mixed $id): bool
+    {
+        $token = $session->get('authToken');
+        if (! is_string($token) || ! is_string($id)) {
+            return false;
+        }
+
+        return OAuthConsentRequest::where('member_id', $member->getKey())
+            ->where('token_digest', ReauthGrants::digest('consent-token', $token))
+            ->whereNull('ended_at')->where('expires_at', '>', now()->getTimestamp())
+            ->whereKeyNot($id)
+            ->exists();
+    }
+
     public static function isOpen(OAuthConsentRequest $row): bool
     {
         return $row->ended_at === null && $row->expires_at > now()->getTimestamp();

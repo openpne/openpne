@@ -1,7 +1,6 @@
 @php
     $generated = app(\App\Files\GeneratedIcon::class);
     $wanted = \Filament\Facades\Filament::auth()->check()
-        && app(\App\Files\SiteIcon::class)->state() !== \App\Files\SiteIconState::Uploaded
         && ! $generated->hasRaster();
 @endphp
 @if ($wanted)
