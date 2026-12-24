@@ -46,6 +46,15 @@ class OperatorHtmlMarkdownTest extends TestCase
         $this->assertStringContainsString('上の行 続き<br', $html);
     }
 
+    public function test_a_run_of_breaks_inside_bold_text_shows_no_tag(): void
+    {
+        $html = $this->render('<b>会員の参加<br><br>本文</b>');
+
+        $this->assertStringNotContainsString('&lt;br', $html);
+        $this->assertStringContainsString('会員の参加', $html);
+        $this->assertStringContainsString('本文', $html);
+    }
+
     public function test_coloured_spans_keep_their_text_and_emphasis_and_report_the_style(): void
     {
         $converted = OperatorHtmlMarkdown::convert('<p><span style="color: #ff0000;"><strong>重要なお知らせ</strong></span><span style="color: #0000ff;">本文</span></p>');

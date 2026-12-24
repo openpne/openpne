@@ -49,6 +49,15 @@ class Op3PolicyMarkdownTest extends TestCase
         $this->assertStringContainsString('====', html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     }
 
+    public function test_a_run_of_breaks_inside_bold_text_shows_no_tag(): void
+    {
+        $html = $this->render('<b>会員の参加<br><br>本文</b>');
+
+        $this->assertStringNotContainsString('&lt;br', $html);
+        $this->assertStringContainsString('会員の参加', $html);
+        $this->assertStringContainsString('本文', $html);
+    }
+
     public function test_html_markup_survives_as_markdown(): void
     {
         $html = $this->render("<h2>第1条</h2>\n<p>本規約は…</p>\n<ul><li>ひとつめ</li><li>ふたつめ</li></ul>\n<a href=\"https://example.test\">サイト</a>");
