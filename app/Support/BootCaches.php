@@ -73,6 +73,8 @@ final class BootCaches
             ...glob($base.'/app/Providers/{,*/}*.php', GLOB_BRACE) ?: [],
             ...glob($base.'/app/Filament/{*,*/*,*/*/*}', GLOB_BRACE) ?: [],
             ...glob($base.'/app/Listeners/{,*/}*.php', GLOB_BRACE) ?: [],
+            // The sign-in of outside apps has its routes only where there are keys (PassportKeys).
+            ...glob($app->storagePath('oauth-*.key')) ?: [],
             $base.'/vendor/composer/installed.php',
             $base.'/'.ReleaseMarker::FILE,
         ];

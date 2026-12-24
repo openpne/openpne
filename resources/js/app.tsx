@@ -20,7 +20,8 @@ import { installKeepFocus } from '@/lib/keep-focus';
 import { installLinkPreview } from '@/lib/link-preview';
 import { installNotificationOpen } from '@/lib/notification-open';
 import { trackPageLanding } from '@/lib/page-landing';
-import { pageModules, pagePath } from '@/lib/page-modules';
+import { aFetchAheadFailed, pageModules, pagePath } from '@/lib/page-modules';
+import { preloadPlaces } from '@/lib/preload-places';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { withUnreadPrefix } from '@/lib/unread-title';
 import { installUnsavedGuard } from '@/lib/unsaved-guard';
@@ -57,7 +58,18 @@ void createInertiaApp({
         // being scrolled.
         visitOptions: (_href: string, options: { preserveScroll?: unknown }) => conversationVisitOptions(options),
     },
-    resolve: (name) => trackPageLanding(resolvePageComponent<ResolvedComponent>(pagePath(name), pageModules)),
+    resolve: (name, page) =>
+        trackPageLanding(
+            resolvePageComponent<ResolvedComponent>(pagePath(name), pageModules).catch((error: unknown) => {
+                if (page === undefined || !aFetchAheadFailed()) {
+                    throw error;
+                }
+                window.location.assign(page.url);
+
+                // Nothing to show before the document that replaces this one.
+                return new Promise<ResolvedComponent>(() => {});
+            }),
+        ),
     // A page overrides its frame by returning an object from `Page.layout` (Inertia merges it into
     // this layout's props); returning a component instead replaces the layout entirely.
     layout: (name: string) => (name.startsWith('auth/') ? undefined : MemberLayout),
@@ -84,6 +96,7 @@ void createInertiaApp({
             void import('@/lib/look-preview').then(({ installLookPreview }) => installLookPreview());
         }
         installDocumentLocale(router);
+        preloadPlaces(router);
         createRoot(el).render(
             // One provider for the whole app: `skipDelayDuration` is shared state, so
             // per-tooltip providers would each start their own delay again.

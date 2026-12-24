@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils';
 import { messageLink } from './message-sheet';
 import { canCopyLink, rowSheetOpens } from '@/components/row/row-sheet';
 import { ICON_BUTTON, quickReactions, ReactionAdd, ReactionChips, ReactionPickerGrid } from '@/components/reactions/reaction-bar';
-import { PRESS_ROW, REVEAL_BAR, REVEAL_ROW } from '@/components/row/reveal-bar';
+import { PRESS_ROW, REVEAL_ROW, RevealBar } from '@/components/row/reveal-bar';
 import type { TalkMessage, TalkReplyReference } from './types';
 import type { ReactionOption } from '@/lib/reactions/types';
 
@@ -96,7 +96,7 @@ const COPIED_MS = 1500;
 /**
  * A refusal is answered as well as a success: silence would leave the clipboard's previous contents
  * to read as a copy that worked. `data-ack` also holds the bar out while an answer is showing
- * ({@see REVEAL_BAR}), so a click that leaves the row does not fade the check it earned.
+ * ({@see RevealBar}), so a click that leaves the row does not fade the check it earned.
  */
 function CopyLinkButton({ messageId }: { messageId: number }) {
     const t = useT();
@@ -252,7 +252,7 @@ export function TalkMessageRow({
     // canCopyLink puts the bar on rows whose reader has no other power — an Everyone room's
     // non-member — deliberately: an address is takeable by anyone who may read the message.
     const actions = (canReact || canReply || message.canDelete || canCopyLink()) && (
-        <div className={REVEAL_BAR}>
+        <RevealBar>
             {canReact && (
                 <>
                     {/* Gone entirely on coarse pointers rather than invisible: a screen reader would
@@ -301,7 +301,7 @@ export function TalkMessageRow({
                     </button>
                 </Tip>
             )}
-        </div>
+        </RevealBar>
     );
 
     return (
