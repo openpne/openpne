@@ -7,6 +7,7 @@ import { NamedPeopleGrid } from '@/components/sections/people-grid';
 import { BirthdaysPanel } from './birthdays';
 import { Colophon } from './colophon';
 import { UpcomingEventRow } from './event-row';
+import { FirstStepsCard } from './first-steps';
 import { IssueNav } from './issue-nav';
 import { Masthead } from './masthead';
 import { JoinedEventsPanel } from './joined-events';
@@ -89,7 +90,7 @@ function RecentPosts({ recent }: { recent: NonNullable<IssuePageProps['recent']>
 export default function HomeIssue() {
     const t = useT();
     const { component, props } = usePage<IssuePageProps>();
-    const { issue, prev, next, auth, enabledFeatures, notice, monthDays, joinedEvents = [], birthdays = null, recent = {} } = props;
+    const { issue, prev, next, auth, enabledFeatures, notice, monthDays, firstSteps = [], joinedEvents = [], birthdays = null, recent = {} } = props;
 
     if (issue === null) {
         const posted = recent.stories !== undefined || recent.talkBursts !== undefined;
@@ -99,10 +100,11 @@ export default function HomeIssue() {
                 <Head title={t('What happened')} />
                 <SiteNotice notice={notice} />
                 <Masthead days={null} prev={null} next={null} />
+                <FirstStepsCard steps={firstSteps} />
                 <JoinedEventsPanel events={joinedEvents} />
                 <BirthdaysPanel birthdays={birthdays} />
                 <RecentPosts recent={recent} />
-                {auth.user && <WelcomePanel name={auth.user.name} enabledFeatures={enabledFeatures} />}
+                {auth.user && firstSteps.length === 0 && <WelcomePanel name={auth.user.name} enabledFeatures={enabledFeatures} />}
                 <p className="text-sm text-muted-foreground">
                     {posted
                         ? t('From the next morning, what happened is gathered here once a day.')
@@ -124,6 +126,7 @@ export default function HomeIssue() {
                 calendar={component === 'home/archive' ? { date: issue.date, monthHref: issue.monthHref, days: monthDays ?? [] } : undefined}
             />
 
+            <FirstStepsCard steps={firstSteps} />
             <JoinedEventsPanel events={joinedEvents} />
             <BirthdaysPanel birthdays={birthdays} />
 

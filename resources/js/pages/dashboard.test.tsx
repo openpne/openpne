@@ -55,6 +55,7 @@ const arrive = (props: Record<string, unknown>) => {
             diaries: [],
             commentedDiaries: [],
             myDiaries: [],
+            firstSteps: [],
             joinedEvents: [],
             groupActivity: [],
             timeline: [],

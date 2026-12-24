@@ -13,6 +13,7 @@ use App\Support\Autoplay;
 use App\Support\AvatarColor;
 use App\Support\ClassicAdminBar;
 use App\Support\ComposeEditor;
+use App\Support\FirstStepsCard;
 use App\Support\PreferenceKey;
 use App\Support\PushDelivery;
 use App\Support\RowActionsHint;
@@ -366,6 +367,19 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
         $this->writePreference(PreferenceKey::RowActionsHint, RowActionsHint::Dismissed);
     }
 
+    public function firstStepsCard(): FirstStepsCard
+    {
+        $value = PreferenceKey::FirstSteps->decode($this->storedPreference(PreferenceKey::FirstSteps));
+        assert($value instanceof FirstStepsCard);
+
+        return $value;
+    }
+
+    public function dismissFirstSteps(): void
+    {
+        $this->writePreference(PreferenceKey::FirstSteps, FirstStepsCard::Dismissed);
+    }
+
     public function classicAdminBar(): ClassicAdminBar
     {
         $value = PreferenceKey::ClassicAdminBar->decode($this->storedPreference(PreferenceKey::ClassicAdminBar));
@@ -384,7 +398,7 @@ class Member extends Authenticatable implements FilamentUser, PasskeyUser
         return $this->preferences->firstWhere('key', $key->value)?->value;
     }
 
-    private function writePreference(PreferenceKey $key, Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|ClassicAdminBar $value): void
+    private function writePreference(PreferenceKey $key, Visibility|Surface|ComposeEditor|PushDelivery|Autoplay|RowActionsHint|FirstStepsCard|ClassicAdminBar $value): void
     {
         $this->preferences()->updateOrCreate(
             ['key' => $key->value],

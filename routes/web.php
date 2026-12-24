@@ -33,6 +33,7 @@ use App\Features\GroupTopic\GroupBoardSearchController;
 use App\Features\GroupTopic\GroupTopicCommentController;
 use App\Features\GroupTopic\GroupTopicController;
 use App\Features\GroupTopic\GroupTopicReactionController;
+use App\Features\Home\FirstStepsController;
 use App\Features\Home\HomeController;
 use App\Features\Home\HomeIssueController;
 use App\Features\Home\UnreadCountsController;
@@ -705,6 +706,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('/member/config/admin-bar/show', [ClassicAdminBarController::class, 'show'])->name('member.config.admin_bar.show');
     // Unthrottled and bodyless, like /compose/editor: the first-use hint, dismissed once per member.
     Route::post('/member/config/row-actions-hint', [RowActionsHintController::class, 'dismiss'])->name('member.config.row_actions_hint');
+    Route::post('/member/config/first-steps', [FirstStepsController::class, 'dismiss'])->name('member.config.first_steps');
     // Ends an OAuth connection (docs/internals/mcp.md, "Signing in from a client"); no unit gate, so a
     // grant can be ended while the endpoint is switched off, as a token can.
     Route::post('/member/config/connections/{client}/{subject}/delete', [MemberConfigController::class, 'destroyConnection'])

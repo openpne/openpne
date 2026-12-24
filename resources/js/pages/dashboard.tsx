@@ -8,6 +8,7 @@ import type { PageProps } from '@/types';
 import { ActivityRow, type CommunityActivityEntry } from './community/activity-row';
 import { DiaryRow } from './diary/diary-row';
 import type { DiarySummary } from './diary/types';
+import { FirstStepsCard, type FirstStep } from './home/first-steps';
 import { JoinedEventsPanel } from './home/joined-events';
 import { SiteNotice, type SiteNoticeBody } from './home/site-notice';
 import type { UpcomingEvent } from './home/types';
@@ -31,6 +32,8 @@ interface DashboardProps extends PageProps {
     timeline: TimelinePostEntry[];
     groupActivity: CommunityActivityEntry[];
     myDiaries: DiarySummary[];
+    /** Empty where `/` serves the other home page. */
+    firstSteps: FirstStep[];
     /** Empty where `/` serves the other home page. */
     joinedEvents: UpcomingEvent[];
     notice: SiteNoticeBody | null;
@@ -130,7 +133,7 @@ function DigestSection({ title, viewAllHref, children }: { title: string; viewAl
 
 export default function Dashboard() {
     const t = useT();
-    const { auth, announcements, newcomer, friendDiaries, diaries, commentedDiaries, timeline, groupActivity, myDiaries, joinedEvents, enabledFeatures, notice, modernHome } =
+    const { auth, announcements, newcomer, friendDiaries, diaries, commentedDiaries, timeline, groupActivity, myDiaries, firstSteps, joinedEvents, enabledFeatures, notice, modernHome } =
         usePage<DashboardProps>().props;
     const user = auth.user;
 
@@ -150,9 +153,11 @@ export default function Dashboard() {
 
             <AnnouncementsPanel announcements={announcements} />
 
+            <FirstStepsCard steps={firstSteps} />
+
             <JoinedEventsPanel events={joinedEvents} />
 
-            {newcomer && <WelcomePanel name={user.name} enabledFeatures={enabledFeatures} />}
+            {newcomer && firstSteps.length === 0 && <WelcomePanel name={user.name} enabledFeatures={enabledFeatures} />}
 
             {!newcomer && nothingToShow && (
                 <Panel>
