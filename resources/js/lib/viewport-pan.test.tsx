@@ -1,0 +1,123 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { cn } from './utils';
+import { installViewportPan } from './viewport-pan';
+
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)';
+
+let viewport: EventTarget & { offsetTop: number; scale: number };
+let uninstall: () => void;
+
+const settle = () => vi.advanceTimersByTime(1_000);
+const shown = () => document.documentElement.style.getPropertyValue('--viewport-pan');
+
+function add(tag: 'button' | 'textarea'): HTMLElement {
+    const element = document.createElement(tag);
+    document.body.append(element);
+
+    return element;
+}
+
+function pan(offset: number): void {
+    viewport.offsetTop = offset;
+    viewport.dispatchEvent(new Event('scroll'));
+}
+
+beforeEach(() => {
+    vi.useFakeTimers();
+    viewport = Object.assign(new EventTarget(), { offsetTop: 0, scale: 1 });
+    vi.stubGlobal('visualViewport', viewport);
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPHONE);
+    uninstall = installViewportPan();
+});
+
+afterEach(() => {
+    uninstall();
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+});
+
+test('a pan counts only once the field it was made for is left', () => {
+    const field = add('textarea');
+    field.focus();
+    pan(240);
+    settle();
+    expect(shown()).toBe('');
+
+    field.blur();
+    settle();
+    expect(shown()).toBe('240px');
+
+    field.focus();
+    expect(shown()).toBe('');
+});
+
+test('a pan the browser takes back by itself never shows', () => {
+    const field = add('textarea');
+    field.focus();
+    pan(240);
+    field.blur();
+    vi.advanceTimersByTime(200);
+    expect(shown()).toBe('');
+    pan(0);
+    settle();
+    expect(shown()).toBe('');
+});
+
+test('one left over is followed as it changes, and comes back with the scroll at once', () => {
+    pan(240);
+    settle();
+    pan(100);
+    expect(shown()).toBe('100px');
+    pan(0);
+    expect(shown()).toBe('');
+    pan(90);
+    expect(shown()).toBe('90px');
+});
+
+test('what takes the focus without a keyboard leaves it standing', () => {
+    pan(240);
+    settle();
+    add('button').focus();
+    expect(shown()).toBe('240px');
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    document.body.append(slider);
+    slider.focus();
+    expect(shown()).toBe('240px');
+});
+
+test('a pinched page and the bounce at the top are no such pan', () => {
+    viewport.scale = 2;
+    pan(240);
+    settle();
+    viewport.scale = 1;
+    pan(-40);
+    settle();
+    expect(shown()).toBe('');
+});
+
+test('a pinch does not move what already stands by a pan', () => {
+    pan(240);
+    settle();
+    viewport.scale = 2;
+    pan(300);
+    settle();
+    expect(shown()).toBe('240px');
+});
+
+test('only iOS leaves a pan behind', () => {
+    uninstall();
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 16)');
+    uninstall = installViewportPan();
+    pan(240);
+    settle();
+    expect(shown()).toBe('');
+});
+
+test('the utilities that count it in give way to a later edge, and take the place of an earlier one', () => {
+    expect(cn('top-screen bottom-screen', 'top-auto bottom-0')).toBe('top-auto bottom-0');
+    expect(cn('top-0', 'top-screen')).toBe('top-screen');
+    expect(cn('inset-screen', 'inset-0')).toBe('inset-0');
+});

@@ -218,18 +218,29 @@
 @utility right-safe-* {
     right: calc(--spacing(--value(number)) + env(safe-area-inset-right));
 }
+/* The edges of the screen for what is fixed or sticky. They are the viewport's own, except where iOS has left the page
+   panned under it (lib/viewport-pan.ts); `top-0`, `bottom-0` and `inset-0` would then stand off the screen's edge. */
+@utility top-screen {
+    top: var(--viewport-pan, 0px);
+}
+@utility bottom-screen {
+    bottom: calc(-1 * var(--viewport-pan, 0px));
+}
+@utility inset-screen {
+    inset: var(--viewport-pan, 0px) 0 calc(-1 * var(--viewport-pan, 0px));
+}
 /* The strip a bar reserves on its edge (--modern-top-offset / --modern-bottom-offset) plus spacing. */
 @utility top-offset-* {
-    top: calc(--spacing(--value(number)) + var(--modern-top-offset));
+    top: calc(--spacing(--value(number)) + var(--modern-top-offset) + var(--viewport-pan, 0px));
 }
 @utility top-below-place-* {
-    top: calc(--spacing(--value(number)) + var(--modern-top-offset) + var(--modern-place-bar, 0px));
+    top: calc(--spacing(--value(number)) + var(--modern-top-offset) + var(--modern-place-bar, 0px) + var(--viewport-pan, 0px));
 }
 @utility scroll-mt-below-place-* {
     scroll-margin-top: calc(--spacing(--value(number)) + var(--modern-top-offset) + var(--modern-place-bar, 0px));
 }
 @utility bottom-offset-* {
-    bottom: calc(--spacing(--value(number)) + var(--modern-bottom-offset));
+    bottom: calc(--spacing(--value(number)) + var(--modern-bottom-offset) - var(--viewport-pan, 0px));
 }
 @utility mb-offset-* {
     margin-bottom: calc(--spacing(--value(number)) + var(--modern-bottom-offset));

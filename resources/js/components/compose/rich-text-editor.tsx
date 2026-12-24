@@ -328,7 +328,7 @@ function MoreMenu({ editor }: { editor: Editor }) {
                     <>
                         {/* Catches the dismissing tap, so it cannot also reach a link or the bottom bar underneath. */}
                         {/* Deliberately undimmed: scrimming the text being formatted reads as hiding it. */}
-                        <div aria-hidden className="fixed inset-0 z-50" />
+                        <div aria-hidden className="fixed inset-screen z-50" />
                         <div
                             ref={panelRef}
                             id={panelId}
@@ -339,7 +339,7 @@ function MoreMenu({ editor }: { editor: Editor }) {
                             tabIndex={-1}
                             data-testid="compose-more-panel"
                             // The grid flows left→right, so the order below pairs related commands by row.
-                            className="fixed inset-x-0 bottom-0 z-50 grid max-h-[70dvh] grid-cols-2 gap-x-1 overflow-y-auto rounded-t-xl border-t border-border bg-card p-1 pb-safe-1 shadow-lg outline-none"
+                            className="fixed inset-x-0 bottom-screen z-50 grid max-h-[70dvh] grid-cols-2 gap-x-1 overflow-y-auto rounded-t-xl border-t border-border bg-card p-1 pb-safe-1 shadow-lg outline-none"
                         >
                             <MoreItem label={t('Italic')} icon={Italic} pressed={actions.italic.active} onSelect={() => select(actions.italic.run)} />
                             <MoreItem

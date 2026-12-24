@@ -1,5 +1,6 @@
 // Sibling import (not the `@/` alias) so `push.test.ts` resolves it under `node --test`.
 import { xsrfHeader } from './csrf.ts';
+import { isIos } from './ios.ts';
 
 export function pushSupported(): boolean {
     return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -11,11 +12,10 @@ export function pushSupported(): boolean {
  * display-mode query and the legacy `navigator.standalone`.
  */
 export function isIosNotInstalled(): boolean {
-    const nav = navigator as Navigator & { standalone?: boolean };
-    const isIos = /iP(hone|ad|od)/.test(nav.userAgent) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
-    if (!isIos) {
+    if (!isIos()) {
         return false;
     }
+    const nav = navigator as Navigator & { standalone?: boolean };
     const standalone = window.matchMedia('(display-mode: standalone)').matches || nav.standalone === true;
     return !standalone;
 }
