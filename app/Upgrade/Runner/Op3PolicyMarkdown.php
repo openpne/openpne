@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Upgrade\Runner;
 
-use App\Support\EmphasisLineBreaks;
 use App\Support\MarkdownEscape;
+use App\Support\NewlineBreakConverter;
 use League\HTMLToMarkdown\HtmlConverter;
 
 /**
@@ -42,7 +42,7 @@ final class Op3PolicyMarkdown
             'header_style' => 'atx',
         ]);
 
-        $converter->getEnvironment()->addConverter(new EmphasisLineBreaks);
+        $converter->getEnvironment()->addConverter(new NewlineBreakConverter);
 
         $markdown = $converter->convert(nl2br($html, false));
 

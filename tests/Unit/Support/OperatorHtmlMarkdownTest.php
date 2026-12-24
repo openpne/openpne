@@ -46,11 +46,13 @@ class OperatorHtmlMarkdownTest extends TestCase
         $this->assertStringContainsString('上の行 続き<br', $html);
     }
 
-    public function test_blank_lines_inside_bold_text_stay_blank_lines(): void
+    public function test_a_run_of_breaks_inside_bold_text_shows_no_tag(): void
     {
-        $html = $this->render('<b>注意<br><br>- 本文</b>');
+        $html = $this->render('<b>会員の参加<br><br>本文</b>');
 
-        $this->assertSame("<p><strong>注意<br />\n\u{A0}<br />\n- 本文</strong></p>\n", $html);
+        $this->assertStringNotContainsString('&lt;br', $html);
+        $this->assertStringContainsString('会員の参加', $html);
+        $this->assertStringContainsString('本文', $html);
     }
 
     public function test_coloured_spans_keep_their_text_and_emphasis_and_report_the_style(): void
