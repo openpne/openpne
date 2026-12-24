@@ -148,7 +148,7 @@ class PostImageToolsTest extends McpTestCase
     }
 
     #[DataProvider('boards')]
-    public function test_a_board_closed_to_the_caller_and_a_comment_of_another_post_never_yield_their_pictures(string $tool, string $kind, string $model, string $comments): void
+    public function test_a_board_closed_to_the_caller_and_a_comment_of_another_post_never_yield_their_pictures(string $tool, string $kind, string $model, string $comments, Feature $feature, string $reader): void
     {
         $closed = $this->boardPost($model, $this->group(TopicReadAccess::MembersOnly));
         $secret = $this->attach($closed, 1);
@@ -175,7 +175,7 @@ class PostImageToolsTest extends McpTestCase
     }
 
     #[DataProvider('boards')]
-    public function test_switching_a_board_off_takes_its_picture_tool_away(string $tool, string $kind, string $model, string $comments, Feature $feature): void
+    public function test_switching_a_board_off_takes_its_picture_tool_away(string $tool, string $kind, string $model, string $comments, Feature $feature, string $reader): void
     {
         $post = $this->boardPost($model, $this->group());
         $this->attach($post, 1);

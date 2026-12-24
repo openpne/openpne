@@ -59,7 +59,7 @@ class ReadTopicImagesTool extends GroupTopicTool
                 ->description('A comment of that topic, as read-topic reports it in comments[].id: its pictures rather than the topic\'s own. Omit it for the topic\'s.'),
             'size' => $this->sizeArgument($schema),
             'number' => $schema->integer()->min(1)
-                ->description('The pictures in one slot, numbered from 1 in the order they were attached; nothing keeps a slot to one picture, and the answer tells two apart by id. Omit it for every picture, which is also the way to learn the numbers and ids.'),
+                ->description('The pictures in one slot, by the slot number the answer reports; an edit can leave a slot empty or fill it again, so it is not the order they were attached in, and nothing keeps a slot to one picture. Omit it for every picture, which is also the way to learn the numbers and ids.'),
             'image_id' => $schema->integer()->min(1)
                 ->description('One picture exactly, by the id the answer reports beside its number; pass the same comment_id as the call that reported it.'),
         ];

@@ -922,7 +922,7 @@ The pictures attached to an event, or to one of its comments, as image data. rea
 - `event_id` (integer, required, at least 1): The event to look at, as list-events reports it in eventId.
 - `comment_id` (integer, optional, at least 1): A comment of that event, as read-event reports it in comments[].id: its pictures rather than the event's own. Omit it for the event's.
 - `size` (string, optional, one of `thumbnail`, `original`, default `thumbnail`): thumbnail: fitted into a 640px box, which is enough to see what a picture is and a fraction of the context the original costs. original: the full-size re-encode the site keeps of the upload (never the uploaded bytes themselves) — ask for it only when the detail decides something.
-- `number` (integer, optional, at least 1): The pictures in one slot, numbered from 1 in the order they were attached; nothing keeps a slot to one picture, and the answer tells two apart by id. Omit it for every picture, which is also the way to learn the numbers and ids.
+- `number` (integer, optional, at least 1): The pictures in one slot, by the slot number the answer reports; an edit can leave a slot empty or fill it again, so it is not the order they were attached in, and nothing keeps a slot to one picture. Omit it for every picture, which is also the way to learn the numbers and ids.
 - `image_id` (integer, optional, at least 1): One picture exactly, by the id the answer reports beside its number; pass the same comment_id as the call that reported it.
 
 ### Answer
@@ -1350,7 +1350,7 @@ The pictures attached to a topic, or to one of its comments, as image data. read
 - `topic_id` (integer, required, at least 1): The topic to look at, as list-topics reports it in topicId.
 - `comment_id` (integer, optional, at least 1): A comment of that topic, as read-topic reports it in comments[].id: its pictures rather than the topic's own. Omit it for the topic's.
 - `size` (string, optional, one of `thumbnail`, `original`, default `thumbnail`): thumbnail: fitted into a 640px box, which is enough to see what a picture is and a fraction of the context the original costs. original: the full-size re-encode the site keeps of the upload (never the uploaded bytes themselves) — ask for it only when the detail decides something.
-- `number` (integer, optional, at least 1): The pictures in one slot, numbered from 1 in the order they were attached; nothing keeps a slot to one picture, and the answer tells two apart by id. Omit it for every picture, which is also the way to learn the numbers and ids.
+- `number` (integer, optional, at least 1): The pictures in one slot, by the slot number the answer reports; an edit can leave a slot empty or fill it again, so it is not the order they were attached in, and nothing keeps a slot to one picture. Omit it for every picture, which is also the way to learn the numbers and ids.
 - `image_id` (integer, optional, at least 1): One picture exactly, by the id the answer reports beside its number; pass the same comment_id as the call that reported it.
 
 ### Answer
