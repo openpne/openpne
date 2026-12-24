@@ -9,6 +9,7 @@ use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Auth\Actions\RevokeRegistrationLink;
 use App\Features\Auth\MemberCapacity;
 use App\Features\Auth\RegistrationTokenSource;
+use App\Models\AdminOperation;
 use App\Models\AdminRoleInvite;
 use App\Models\Member;
 use App\Models\RegistrationToken;
@@ -135,7 +136,7 @@ class InviteMembersRevokeTest extends TestCase
         $this->assertModelMissing($b);
         $this->assertModelExists($unticked);
         $this->assertCount(2, $this->revokedLog());
-        $this->assertDatabaseHas('admin_operations', ['operation' => AdminOperationType::InvitationsRevoked->value, 'details' => '{"count":2}']);
+        $this->assertSame(['count' => 2], AdminOperation::query()->where('operation', AdminOperationType::InvitationsRevoked->value)->sole()->details);
     }
 
     public function test_a_bulk_revoke_that_removes_nothing_does_not_say_revoked(): void
