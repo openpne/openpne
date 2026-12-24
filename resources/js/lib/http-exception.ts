@@ -39,7 +39,7 @@ function isAwaited(visit: PendingVisit): boolean {
     return pressed !== null && !pressed.defaultPrevented && address(pressed.detail.visit.url) === address(visit.url);
 }
 
-function focused(): HTMLElement | null {
+export function focused(): HTMLElement | null {
     const active = document.activeElement;
 
     return active instanceof HTMLElement && active !== document.body ? active : null;

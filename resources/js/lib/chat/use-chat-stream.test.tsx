@@ -2,6 +2,7 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { type ChatReactions, type ChatStreamEndpoints, SendFailed, useChatStream } from './use-chat-stream';
 import type { ChatPage, ChatStreamRow } from './types';
+import { dismissHttpFailure, useHttpFailure } from '@/lib/http-exception';
 import { answer, visibility, wire } from '@/lib/test-fetch';
 
 vi.mock('@/lib/csrf', () => ({ xsrfHeader: () => ({ 'X-XSRF-TOKEN': 'token' }) }));
@@ -40,7 +41,10 @@ afterEach(() => {
     vi.unstubAllGlobals();
     Reflect.deleteProperty(document, 'visibilityState');
     restore.consumed = false;
+    dismissHttpFailure();
 });
+
+const failure = () => renderHook(() => useHttpFailure()).result.current;
 
 test('the poll asks after the newest cursor and folds what arrives', async () => {
     vi.useFakeTimers();
@@ -197,6 +201,54 @@ test('load older asks before the oldest cursor, reports while it is out, and is 
     expect(bodies(result)).toEqual(['m1', 'm2', 'm3']);
     expect(result.current.hasOlder).toBe(false);
     expect(result.current.loadingOlder).toBe(false);
+});
+
+test('a read the reader pressed for says that it failed, and one of its own accord does not', async () => {
+    vi.useFakeTimers();
+    const net = wire();
+    const { result } = renderHook(() => useChatStream(endpoints, page([row(2, 1)], true)));
+
+    await tick();
+    await net.settle(0, answer(null, 500));
+    await tick();
+    await net.drop(1);
+    act(() => void vi.advanceTimersByTime(2_000));
+    expect(failure()).toBeNull();
+
+    act(() => void result.current.loadOlder());
+    await net.drop(2);
+    act(() => void vi.advanceTimersByTime(2_000));
+    expect(failure()?.status).toBe(0);
+    expect(result.current.loadingOlder).toBe(false);
+
+    act(() => void result.current.loadNewer());
+    await net.settle(3, answer(null, 503));
+    expect(failure()?.status).toBe(503);
+
+    act(() => void result.current.openContext('gone'));
+    await net.settle(4, answer(null, 404));
+    expect(failure()?.status).toBe(404);
+
+    act(() => void result.current.returnToLatest());
+    await net.settle(5, answer(null, 500));
+    expect(failure()?.status).toBe(500);
+});
+
+test('a read that fails after the page is left, or after another move, says nothing', async () => {
+    vi.useFakeTimers();
+    const net = wire();
+    const { result, unmount } = renderHook(() => useChatStream(endpoints, page([row(2, 1)], true)));
+
+    act(() => void result.current.openContext('one'));
+    act(() => void result.current.openContext('two'));
+    await net.drop(0);
+    act(() => void result.current.loadOlder());
+    unmount();
+    await net.drop(1);
+    await net.settle(2, answer(null, 500));
+    act(() => void vi.advanceTimersByTime(2_000));
+
+    expect(failure()).toBeNull();
 });
 
 test('load older with nothing on screen asks nothing', async () => {

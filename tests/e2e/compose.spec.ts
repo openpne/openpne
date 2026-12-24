@@ -103,3 +103,23 @@ test.describe('on a phone', () => {
         await expectThePhoto(page);
     });
 });
+
+test("the device's own way of closing closes an open photo, not the page", async ({ newMember }) => {
+    const { page } = await newMember('Pia');
+
+    await page.goto('/timeline/new');
+    await page.getByLabel('Body').fill('The harbour at noon.');
+    await page.getByLabel('Attachment', { exact: true }).setInputFiles(await heavyPhoto(page));
+    await page.getByRole('button', { name: 'Post', exact: true }).click();
+    const photo = page.getByRole('button', { name: 'Image 1' });
+    await photo.click();
+    await expect(page.getByRole('dialog', { name: 'Image' })).toBeVisible();
+    const address = page.url();
+
+    // Android's Back arrives this way. Here the key does, once no script of the page can hear it.
+    await page.evaluate(() => window.addEventListener('keydown', (event) => event.stopImmediatePropagation(), true));
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Image' })).toBeHidden();
+    await expect(photo).toBeFocused();
+    expect(page.url()).toBe(address);
+});

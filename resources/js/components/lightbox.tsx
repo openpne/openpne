@@ -5,6 +5,7 @@ import { type CSSProperties, type MouseEvent, useEffect, useRef, useState } from
 import { flushSync } from 'react-dom';
 import { Tip } from '@/components/ui/tooltip';
 import { useT } from '@/lib/i18n';
+import { useCloseWatcher } from '@/lib/use-close-watcher';
 import { isPinched, useSwipeDeck } from '@/lib/use-swipe-deck';
 import { cn } from '@/lib/utils';
 
@@ -59,6 +60,8 @@ export function Lightbox({
         setEnlarged(null);
     }
     const deck = useSwipeDeck({ open: index !== null, index: index ?? 0, count: images.length, onNavigate, onClose, originRect });
+
+    useCloseWatcher(index !== null, onClose);
 
     const hasPrev = index !== null && index > 0;
     const hasNext = index !== null && index < images.length - 1;

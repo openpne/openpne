@@ -200,6 +200,18 @@ class VoteTest extends PollTestCase
         $this->get("/polls/{$poll->getKey()}")->assertNotFound();
     }
 
+    /** Both come from one address, so a browser going back must not take the one for the other. */
+    public function test_the_names_say_that_their_answer_follows_accept(): void
+    {
+        $poll = $this->pollIn($this->post_('talk'));
+        config(['openpne.surface_mode' => 'classic_default']);
+
+        $this->actingAs($this->member);
+        foreach ([$this->get("/polls/{$poll->getKey()}/voters"), $this->getJson("/polls/{$poll->getKey()}/voters")] as $answer) {
+            $this->assertContains('Accept', $answer->assertOk()->baseResponse->getVary());
+        }
+    }
+
     public function test_a_members_only_board_keeps_its_polls_in(): void
     {
         $this->group->update(['topic_read_access' => TopicReadAccess::MembersOnly]);

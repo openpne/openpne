@@ -10,6 +10,7 @@ use App\Files\PostAttachments;
 use App\LinkCard\BodyAttachments;
 use App\Models\DirectMessage;
 use App\Models\Member;
+use App\Support\BodyText;
 use App\Support\SearchExcerpt;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -73,7 +74,7 @@ class ConversationMessageSerializer
         return [
             'id' => (int) $message->getKey(),
             // The term may stand in either, and the conversation shows both.
-            'excerpt' => SearchExcerpt::of($message->subject.' '.$message->body, $terms),
+            'excerpt' => SearchExcerpt::of($message->subject.' '.BodyText::stripDecoration($message->body), $terms),
             'createdAt' => self::instant($message->created_at),
             'isOwn' => $isOwn,
             'counterpart' => $counterpart === null ? null : DirectMessageSerializer::memberRef($counterpart),

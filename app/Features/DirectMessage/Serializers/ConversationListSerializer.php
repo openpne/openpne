@@ -4,6 +4,7 @@ namespace App\Features\DirectMessage\Serializers;
 
 use App\Features\DirectMessage\ConversationSummary;
 use App\Models\DirectMessage;
+use App\Support\BodyText;
 use App\Support\ChatPreview;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
@@ -51,12 +52,12 @@ class ConversationListSerializer
 
     /**
      * An upgraded row may hold no body and a message written as chat no subject, so both are offered
-     * before the stand-in. `ConversationList` supplies `pictures_exists` and `files_exists`.
+     * before the stand-in, the body without the decoration tags OpenPNE 3 wrote. `ConversationList` supplies `pictures_exists` and `files_exists`.
      */
     public static function preview(DirectMessage $latest): string
     {
         return ChatPreview::lineOrImages(
-            [(string) $latest->body, (string) $latest->subject],
+            [BodyText::stripDecoration($latest->body), (string) $latest->subject],
             (bool) $latest->pictures_exists,
             (bool) $latest->files_exists,
         );

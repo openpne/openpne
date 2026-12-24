@@ -36,6 +36,32 @@ test('closed until an index is given; then the dialog shows where it stands in t
     expect(activeSlide()?.querySelector('img')?.getAttribute('src')).toBe('/b.png');
 });
 
+test("the device's own way of closing closes the viewer, which stops listening for it once closed", () => {
+    const watchers: (EventTarget & { destroy: () => void })[] = [];
+    vi.stubGlobal(
+        'CloseWatcher',
+        class extends EventTarget {
+            destroy = vi.fn();
+            constructor() {
+                super();
+                watchers.push(this);
+            }
+        },
+    );
+    const { onClose, rerender } = open(null);
+    expect(watchers).toHaveLength(0);
+
+    rerender(0);
+    rerender(1);
+    expect(watchers).toHaveLength(1);
+    watchers[0]!.dispatchEvent(new Event('close'));
+    expect(onClose).toHaveBeenCalledOnce();
+
+    rerender(null);
+    expect(watchers[0]!.destroy).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+});
+
 test('the arrow keys step through the set and stop at its ends', () => {
     const { onNavigate, rerender } = open(1);
 

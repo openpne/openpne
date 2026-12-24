@@ -9,6 +9,7 @@ vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 interface Slot {
     fetch: () => void;
     loading: boolean;
+    failed?: boolean;
     hasMore: boolean;
 }
 
@@ -72,6 +73,18 @@ test('the button asks for the older page and stays focusable while it loads', ()
     expect(busy.getAttribute('aria-busy')).toBe('true');
     expect((busy as HTMLButtonElement).disabled).toBe(false);
     expect(fetch).toHaveBeenCalledOnce();
+});
+
+test('a page that did not come is told beside the button, which stays to be pressed again', () => {
+    scroll.slot = { fetch: () => {}, loading: false, failed: true, hasMore: true };
+    render(
+        <LoadOlder data="posts" generation="g1">
+            rows
+        </LoadOlder>,
+    );
+
+    expect(screen.getByRole('alert').textContent).toBe('Could not load. Try again.');
+    expect(screen.getByRole('button', { name: 'Load more' })).toBeTruthy();
 });
 
 test('a list that fits its first page shows neither a button nor an end line', () => {
