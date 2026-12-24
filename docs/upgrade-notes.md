@@ -13,9 +13,10 @@ the rest. Class names leave out the leading `App\`.
 
 - **`phpseclib/phpseclib`** is no longer installed: `replace` in `composer.json` leaves it out. OpenPNE used it only
   to make the keys of `passport:keys`, which OpenSSL now makes. A site whose own code or added package uses it
-  (`composer require` then reports no problem, and the class is missing when it runs) takes that line out, runs
-  `composer update phpseclib/phpseclib`, and deletes its test in
-  `tests/Feature/Architecture/LeftOutPackagesTest.php`.
+  takes that line out and runs `composer update phpseclib/phpseclib`. In `tests/Feature/Architecture/LeftOutPackagesTest.php`
+  it deletes the test of phpseclib and takes the name out of the list in the last test. Composer refuses a package that needs
+  phpseclib 3 (Laravel's SFTP disk does) until the line is out; of one that needs 4 it reports no problem,
+  and the class is missing when it runs.
 - **`laravel-lang/common`** and `composer lang-update` are gone. The messages of Laravel in `lang/{ja,en}` are
   edited by hand, and nothing overwrites them any more.
 - **`lang/{ja,en}/actions.php` and `http-statuses.php`** are gone; no screen used them. A site whose own

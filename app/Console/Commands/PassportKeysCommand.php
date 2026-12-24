@@ -42,22 +42,57 @@ class PassportKeysCommand extends KeysCommand
             return self::FAILURE;
         }
 
-        // Written in place, so that keys made again keep their owner, which the web server may be.
         $umask = umask(0077);
         try {
-            foreach ([[$private, $privatePem, 0600], [$public, openssl_pkey_get_details($key)['key'], 0660]] as [$path, $pem, $mode]) {
-                if (@file_put_contents($path, $pem) !== strlen($pem) || ! @chmod($path, $mode)) {
-                    $this->components->error("{$path} could not be written.");
-
-                    return self::FAILURE;
-                }
-            }
+            $unwritten = self::write([$private => $privatePem, $public => openssl_pkey_get_details($key)['key']]);
         } finally {
             umask($umask);
+        }
+        if ($unwritten !== null) {
+            $this->components->error("{$unwritten} could not be written.");
+
+            return self::FAILURE;
+        }
+
+        if (! @chmod($private, 0600) || ! @chmod($public, 0660)) {
+            $this->components->warn('The keys were made, but their permissions could not be set. Only their owner can do that: the private key should be 0600.');
         }
 
         $this->components->info('Encryption keys generated successfully.');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Written in place, so that keys made again keep their owner, which the web server may be; and both are opened
+     * before either is changed, because a new half beside an old one ends every connection.
+     *
+     * @param  array<string, string>  $files  path => contents
+     * @return string|null the path that could not be written
+     */
+    private static function write(array $files): ?string
+    {
+        $handles = $made = [];
+        foreach (array_keys($files) as $path) {
+            $isNew = ! file_exists($path);
+            $handle = @fopen($path, 'c');
+            if ($handle === false) {
+                array_map(unlink(...), $made);
+
+                return $path;
+            }
+            $handles[$path] = $handle;
+            if ($isNew) {
+                $made[] = $path;
+            }
+        }
+
+        foreach ($files as $path => $contents) {
+            if (! ftruncate($handles[$path], 0) || @fwrite($handles[$path], $contents) !== strlen($contents)) {
+                return $path;
+            }
+        }
+
+        return null;
     }
 }

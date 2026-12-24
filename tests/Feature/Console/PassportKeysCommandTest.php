@@ -6,6 +6,7 @@ namespace Tests\Feature\Console;
 
 use Illuminate\Support\Facades\File;
 use Laravel\Passport\Passport;
+use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
 class PassportKeysCommandTest extends TestCase
@@ -74,6 +75,36 @@ class PassportKeysCommandTest extends TestCase
         $this->artisan('passport:keys', ['--length' => 2048])
             ->expectsOutputToContain('could not be written')
             ->assertFailed();
+    }
+
+    public function test_a_public_key_that_cannot_be_written_leaves_the_private_one_as_it_was(): void
+    {
+        $private = $this->dir.'/oauth-private.key';
+        // A folder of that name is refused to root too.
+        mkdir($this->dir.'/oauth-public.key');
+
+        $this->artisan('passport:keys', ['--length' => 2048, '--force' => true])->assertFailed();
+        $this->assertFileDoesNotExist($private);
+
+        file_put_contents($private, 'the old key');
+        $this->artisan('passport:keys', ['--length' => 2048, '--force' => true])
+            ->expectsOutputToContain('oauth-public.key could not be written')
+            ->assertFailed();
+        $this->assertStringEqualsFile($private, 'the old key');
+    }
+
+    /** PHP reads OPENSSL_CONF as it starts, so this takes a process of its own. */
+    public function test_a_host_without_a_config_of_openssl_can_make_keys(): void
+    {
+        mkdir($this->dir.'/framework/views', recursive: true);
+        $process = new Process([PHP_BINARY, 'artisan', 'passport:keys', '--length=2048'], base_path(), [
+            'OPENSSL_CONF' => $this->dir.'/none.cnf',
+            'LARAVEL_STORAGE_PATH' => $this->dir,
+        ]);
+        $process->run();
+
+        $this->assertSame(0, $process->getExitCode(), $process->getOutput().$process->getErrorOutput());
+        $this->assertNotFalse(openssl_pkey_get_private($this->pair()[0]));
     }
 
     /** @return array{string, string} */

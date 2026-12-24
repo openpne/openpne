@@ -11,7 +11,7 @@ use Tests\TestCase;
 /**
  * `replace` in composer.json keeps out a package that a dependency requires and OpenPNE never reaches.
  * Composer then no longer says when something starts to need it, so this does. A site that wants the
- * package takes its line out of `replace`, and its test here goes with it.
+ * package takes its line out of `replace`, and here its test and its name in the last one.
  */
 class LeftOutPackagesTest extends TestCase
 {
