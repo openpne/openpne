@@ -43,6 +43,10 @@ final class GroupSettings extends SettingsScreen
         foreach (ModernGroupList::cases() as $page) {
             $opens[$page->value] = ['label' => __($page->label()), 'description' => __($page->description())];
         }
+        $opens = SettingField::choice(SnsSettingKey::ModernGroupList, $opens);
+        if (SurfaceResolver::coexists()) {
+            $opens = $opens->help(__('Modern only'));
+        }
         // Classic-only, and the copy says so only where Modern is served too (docs/internals/classic-compatibility.md).
         $reply = SurfaceResolver::coexists()
             ? __('Classic only: each comment gets a Reply link that quotes its number and author into the comment box.')
@@ -53,7 +57,7 @@ final class GroupSettings extends SettingsScreen
                 SettingField::choice(SnsSettingKey::GroupTalkNotifyDefault, $modes)
                     ->help(__('This is the default for members who have not decided for themselves.')),
             )->titled(__('Talk')),
-            ...(SurfaceResolver::modernAvailable() ? [SettingSection::of(SettingField::choice(SnsSettingKey::ModernGroupList, $opens))] : []),
+            ...(SurfaceResolver::modernAvailable() ? [SettingSection::of($opens)] : []),
             ...(SurfaceResolver::classicAvailable() ? [
                 SettingSection::of(
                     SettingField::toggle(SnsSettingKey::GroupTopicCommentReply)->help($reply),

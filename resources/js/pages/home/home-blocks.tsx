@@ -8,9 +8,12 @@ export interface HomeBlock {
 
 const previewing = (): boolean => document.documentElement.hasAttribute('data-look-preview');
 
-/** The blocks of a home page in the site's order. Only the look editor's preview gets a box around each, to be pointed at. */
-export function HomeBlocks({ order, blocks }: { order?: HomeBlock[]; blocks: Record<string, ReactNode> }) {
-    return (order ?? Object.keys(blocks).map((id) => ({ id, shown: true })))
+/**
+ * The blocks of a home page in the site's order. Only the look editor's preview gets a box around each, to be pointed at.
+ * `greeting` leads them, below the member's own events where those come first.
+ */
+export function HomeBlocks({ order, blocks, greeting }: { order?: HomeBlock[]; blocks: Record<string, ReactNode>; greeting?: ReactNode }) {
+    const drawn = (order ?? Object.keys(blocks).map((id) => ({ id, shown: true })))
         .filter((block) => block.shown)
         .map(({ id }) =>
             previewing() ? (
@@ -21,4 +24,13 @@ export function HomeBlocks({ order, blocks }: { order?: HomeBlock[]; blocks: Rec
                 <Fragment key={id}>{blocks[id]}</Fragment>
             ),
         );
+    const lead = order?.[0]?.id === 'joinedEvents' && order[0].shown ? 1 : 0;
+
+    return (
+        <>
+            {drawn.slice(0, lead)}
+            {greeting}
+            {drawn.slice(lead)}
+        </>
+    );
 }

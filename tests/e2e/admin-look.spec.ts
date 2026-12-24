@@ -2,8 +2,14 @@ import { expect, test } from './fixtures';
 
 test('the preview follows what is written, leads to its setting when pressed, and a save reaches a member', async ({ newAdministrator, newMember }) => {
     const { page } = await newAdministrator('Iris');
-    await page.goto('/admin/look');
+    // From another React screen, which takes the sidebar away with it.
+    await page.goto('/admin/members');
+    await page.getByRole('link', { name: 'Site look settings' }).click();
     const preview = page.frameLocator('iframe');
+    await expect(preview.locator('[data-look="logo"]').first()).toBeAttached();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/admin\/members$/);
+    await page.goForward();
     await expect(preview.locator('[data-look="logo"]').first()).toBeAttached();
 
     await page.getByRole('button', { name: '#16a34a' }).click();

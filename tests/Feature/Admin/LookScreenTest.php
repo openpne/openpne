@@ -106,6 +106,14 @@ class LookScreenTest extends TestCase
         }
     }
 
+    /** As a form with files sends it. */
+    public function test_the_line_ends_of_a_text_are_stored_as_they_were_written(): void
+    {
+        $this->save(['notice' => "a\r\nb"])->assertSessionHasNoErrors();
+
+        $this->assertSame("a\nb", $this->saved()['notice']);
+    }
+
     /** @return array<string, array{array<string, mixed>, string}> */
     public static function refused(): array
     {
@@ -282,6 +290,7 @@ class LookScreenTest extends TestCase
     {
         foreach (['branding-settings', 'login-screen-settings', 'landing-page-settings'] as $former) {
             $this->get("/admin/{$former}")->assertRedirect('/admin/look');
+            $this->put("/admin/{$former}", ['values' => []])->assertStatus(405);
         }
     }
 
@@ -348,7 +357,7 @@ class LookScreenTest extends TestCase
         auth('member')->logout();
         $requests = fn (): array => [$this->get('/admin/look'), $this->get('/admin/look/preview'), $this->postJson('/admin/look/render'), $this->post('/admin/look', ['color' => '#000000'])];
         foreach ($requests() as $response) {
-            $this->assertContains($response->status(), [302, 401]);
+            $this->assertContains($response->status(), [302, 401, 403]);
         }
 
         $this->actingAs(Member::factory()->create(), 'member');
@@ -356,6 +365,26 @@ class LookScreenTest extends TestCase
             $response->assertForbidden();
         }
         $this->assertDatabaseMissing('sns_settings', ['key' => 'brand_color']);
+    }
+
+    /** Coming back from the login to the preview would show a page on which nothing works. */
+    public function test_a_refused_preview_is_not_where_a_sign_in_leads(): void
+    {
+        $this->get('/admin/look');
+        $this->get('/admin/look/preview')->assertOk();
+        $this->assertSame(url('/admin/look'), session()->previousUrl());
+
+        $this->freshRequestState();
+        auth('member')->logout();
+        $this->get('/admin/look/preview?page=login')->assertForbidden()->assertSessionMissing('url.intended');
+
+        $this->actingAs(Member::factory()->administrator()->create(), 'member');
+        $this->get('/admin/look/preview?page=login')->assertForbidden()->assertSessionMissing('url.intended');
+    }
+
+    public function test_an_odd_page_to_preview_is_the_home(): void
+    {
+        $this->get('/admin/look/preview?page[]=x')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('home/issue'));
     }
 
     /** @param  array<string, mixed>  $values */

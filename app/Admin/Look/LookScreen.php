@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Admin\Look;
 
+use App\Admin\AdminApp;
+use App\Admin\Items\Gadgets;
 use App\Admin\Screen;
 use App\Features\Home\HomeBlocks;
 use App\Filament\Pages\ThemeSettings;
@@ -79,6 +81,9 @@ final class LookScreen extends Screen
             'modern' => SurfaceResolver::modernAvailable(),
             'defaultColor' => BrandColor::DEFAULT,
             'generatedIcon' => route('favicon.svg', ['v' => app(GeneratedIcon::class)->urlVersion()]),
+            'elsewhere' => SurfaceResolver::coexists()
+                ? ['note' => __('For the Modern screens. Classic has its own, set as gadgets.'), 'link' => AdminApp::link(Gadgets::class)]
+                : null,
             'saved' => [
                 'color' => (string) $settings->get(SnsSettingKey::BrandColor),
                 'logos' => [...array_map($url, self::LOGOS), 'icon' => $url(SnsSettingKey::BrandFaviconFile)],

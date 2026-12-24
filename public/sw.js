@@ -125,8 +125,11 @@ async function openInApp(url, timing = { offerMs: OFFER_MS, deadlineMs: OPEN_DEA
     }
 }
 
-function openWindows() {
-    return self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+// Without the frames: the look editor's preview is a member page that opens nothing.
+async function openWindows() {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+
+    return windows.filter((client) => client.frameType !== 'nested');
 }
 
 // The first window whose page answers the offer, as soon as it does; null once the timeout has

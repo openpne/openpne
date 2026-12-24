@@ -15,6 +15,7 @@ use App\Files\ImageProcessingException;
 use App\Files\ImageProcessorUnavailableException;
 use App\Files\UploadLimit;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\StartSession;
 use App\Http\Requests\Concerns\PostImageRules;
 use App\Models\Member;
 use App\Services\SnsSettingService;
@@ -47,10 +48,12 @@ final class LookController extends Controller
     {
         abort_unless(SurfaceResolver::modernAvailable(), 403);
         ShellInsertions::withhold();
+        StartSession::keepUrlOut($request);
         // A press on the preview does nothing, so neither does it offer to subscribe this browser.
         Inertia::share('push', null);
 
-        if ($request->query('page') === 'login') {
+        $page = $request->query('page');
+        if ($page === 'login') {
             Inertia::share('auth', ['user' => null]);
             Inertia::resolveUrlUsing(static fn (): string => '/login');
 
@@ -61,7 +64,7 @@ final class LookController extends Controller
             ]);
         }
 
-        $home = ModernHome::tryFrom($request->string('page')->value()) ?? ModernHome::Issue;
+        $home = ModernHome::tryFrom(is_string($page) ? $page : '') ?? ModernHome::Issue;
         app()->instance(SnsSettingService::class, new PreviewSettings($home));
         Inertia::share('modernHome', $home->value);
         // The menu marks the home by its address.
@@ -93,40 +96,43 @@ final class LookController extends Controller
             array_map(static fn (string $name): string => "logos.{$name}", array_keys($pictures)),
             array_map(static fn (SnsSettingKey $key): string => $key->label(), $pictures),
         ));
+        foreach (['notice', 'loginMessage'] as $name) {
+            if (isset($values[$name])) {
+                // A form with files goes out as multipart, which ends lines in CRLF.
+                $values[$name] = str_replace("\r\n", "\n", $values[$name]);
+            }
+        }
         $before = SettingsSnapshot::ofSettings([
             SnsSettingKey::BrandColor, ...array_values($pictures), SnsSettingKey::BrandFaviconFallback,
             SnsSettingKey::ModernHome, SnsSettingKey::HomeNotice, SnsSettingKey::HomeBlocks, SnsSettingKey::LoginMessage,
         ]);
 
-        // First, since a picture may be refused, and nothing of the save is kept then.
         $files = [];
         foreach ($values['logos'] ?? [] as $name => $file) {
             $files[$pictures[$name]->value] = $file ?: null;
         }
-        if ($files !== [] || array_intersect_key($values, ['color' => true, 'makeIcon' => true]) !== []) {
-            try {
-                $brand(
-                    isset($values['color']) ? $values['color'] : null,
-                    $files,
-                    isset($values['makeIcon']) ? ((bool) $values['makeIcon'] ? FaviconFallback::Generated : FaviconFallback::None) : null,
-                );
-            } catch (ImageProcessingException|ImageProcessorUnavailableException $e) {
-                throw ValidationException::withMessages(['logos' => $e::userMessage()]);
-            }
-        }
-
         $settings = app(SnsSettingService::class);
-        DB::transaction(static function () use ($values, $settings): void {
-            foreach (['home' => SnsSettingKey::ModernHome, 'notice' => SnsSettingKey::HomeNotice, 'loginMessage' => SnsSettingKey::LoginMessage] as $name => $key) {
-                if (isset($values[$name])) {
-                    $settings->put($key, $key->coerce($values[$name]));
-                }
-            }
-            if (isset($values['blocks'])) {
-                $stored = HomeBlocks::parse((string) $settings->stored(SnsSettingKey::HomeBlocks));
-                $settings->put(SnsSettingKey::HomeBlocks, HomeBlocks::encode([...$stored, ...HomeBlocks::completed($values['blocks'])]));
-            }
-        });
+        try {
+            $brand(
+                $values['color'] ?? null,
+                $files,
+                isset($values['makeIcon']) ? ((bool) $values['makeIcon'] ? FaviconFallback::Generated : FaviconFallback::None) : null,
+                static function () use ($values, $settings): void {
+                    foreach (['home' => SnsSettingKey::ModernHome, 'notice' => SnsSettingKey::HomeNotice, 'loginMessage' => SnsSettingKey::LoginMessage] as $name => $key) {
+                        if (isset($values[$name])) {
+                            $settings->put($key, $key->coerce($values[$name]));
+                        }
+                    }
+                    if (isset($values['blocks'])) {
+                        // Locked, since both homes are one row and the other one is written back as it is read here.
+                        $stored = HomeBlocks::parse((string) DB::table('sns_settings')->where('key', SnsSettingKey::HomeBlocks->value)->lockForUpdate()->value('value'));
+                        $settings->put(SnsSettingKey::HomeBlocks, HomeBlocks::encode([...$stored, ...HomeBlocks::completed($values['blocks'])]));
+                    }
+                },
+            );
+        } catch (ImageProcessingException|ImageProcessorUnavailableException $e) {
+            throw ValidationException::withMessages(['logos' => $e::userMessage()]);
+        }
         $before->record(LookScreen::class, $actor);
 
         return redirect(LookScreen::getUrl(), 303)->with('status', __('Saved'));

@@ -157,18 +157,19 @@ export default function Dashboard() {
 
             <FirstStepsCard steps={firstSteps} />
 
-            {newcomer && firstSteps.length === 0 && <WelcomePanel name={user.name} enabledFeatures={enabledFeatures} />}
-
-            {!newcomer && nothingToShow && (
-                <Panel>
-                    <p className="text-sm text-muted-foreground">{t('There are no new posts.')}</p>
-                </Panel>
-            )}
-
             {/* A section's rows arrive empty once its unit is switched off; the check keeps the
                 header and its deep links from outliving them. */}
             <HomeBlocks
                 order={blocks}
+                greeting={
+                    newcomer
+                        ? firstSteps.length === 0 && <WelcomePanel name={user.name} enabledFeatures={enabledFeatures} />
+                        : nothingToShow && (
+                              <Panel>
+                                  <p className="text-sm text-muted-foreground">{t('There are no new posts.')}</p>
+                              </Panel>
+                          )
+                }
                 blocks={{
                     joinedEvents: joinedEvents.length > 0 && <JoinedEventsPanel events={joinedEvents} />,
                     friendDiaries: enabledFeatures.diary && enabledFeatures.friend && friendDiaries.length > 0 && (

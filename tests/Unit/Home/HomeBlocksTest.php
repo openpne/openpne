@@ -59,8 +59,8 @@ class HomeBlocksTest extends TestCase
         foreach (['issue' => 'home/issue.tsx', 'whats_new' => 'dashboard.tsx'] as $page => $file) {
             $drawn = (string) file_get_contents("{$js}/pages/{$file}");
             foreach (HomeBlocks::SHIPPED[$page] as $id) {
-                $this->assertMatchesRegularExpression("/^ +{$id}: .*(&&|\\?\\.map)/m", $drawn, $id);
-                $this->assertMatchesRegularExpression("/^ +{$id}: '/m", $editor, $id);
+                $this->assertMatchesRegularExpression("~^ +{$id}: .*(&&|\\?\\.map)~m", $drawn, $id);
+                $this->assertMatchesRegularExpression("~^ +{$id}: '~m", $editor, $id);
             }
         }
     }

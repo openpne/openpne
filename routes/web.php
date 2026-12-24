@@ -112,6 +112,7 @@ use App\Support\GuestLoginRedirect;
 use App\Support\SameOriginReferer;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\Request;
+use Illuminate\Routing\RedirectController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
@@ -186,7 +187,8 @@ Route::post('/admin/look/render', [LookController::class, 'render'])->name('admi
 Route::post('/admin/look', [LookController::class, 'update'])->name('admin.look.update');
 // The screens it took the place of, for a bookmark or a link in a note.
 foreach (['branding-settings', 'login-screen-settings', 'landing-page-settings'] as $former) {
-    Route::redirect("/admin/{$former}", '/admin/look');
+    // GET alone, so that a save from a page opened before is refused and not dropped.
+    Route::get("/admin/{$former}", RedirectController::class)->defaults('destination', '/admin/look')->defaults('status', 302);
 }
 Route::whereIn('settings', array_keys(AdminApp::settings()))->group(function () {
     Route::get('/admin/{settings}', [SettingsController::class, 'show'])->name('admin.settings');

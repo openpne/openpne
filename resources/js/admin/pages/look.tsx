@@ -2,9 +2,10 @@ import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, Eye, EyeOff, ImagePlus, Monitor, Moon, Palette, Redo2, Smartphone, Sun, Undo2, X } from 'lucide-react';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import type { ScreenProps } from '@/admin/components/screen-head';
-import { ScreenLink } from '@/admin/components/screen-link';
+import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
 import { SortableList } from '@/admin/components/sortable-list';
 import { Toggle } from '@/admin/components/toggle';
+import { changesOf, type Draft, fromSaved, type Logo, type LogoName, type Saved, step } from '@/admin/look-history';
 import { useSaveKey } from '@/admin/use-save-key';
 import { ConfirmDialogHost } from '@/components/confirm-dialog';
 import { FlashMessage } from '@/components/flash-message';
@@ -21,26 +22,7 @@ import type { HomeBlock } from '@/pages/home/home-blocks';
 import type { SiteNoticeBody } from '@/pages/home/site-notice';
 import type { PageProps } from '@/types';
 
-type HomePage = 'issue' | 'whats_new';
-type LogoName = 'square' | 'squareDark' | 'wide' | 'wideDark' | 'icon';
 type Tab = 'brand' | 'home' | 'login';
-
-interface Logo {
-    url: string;
-    /** One chosen here and not saved yet. */
-    file?: File;
-}
-
-interface Draft {
-    color: string;
-    logos: Record<LogoName, Logo | null>;
-    /** Whether a browser tab gets a generated icon while none is chosen. */
-    makeIcon: boolean;
-    home: HomePage;
-    notice: string;
-    blocks: Record<HomePage, HomeBlock[]>;
-    loginMessage: string;
-}
 
 /** App\Admin\Look\LookScreen::toProps(). */
 interface Props extends ScreenProps {
@@ -48,7 +30,9 @@ interface Props extends ScreenProps {
     modern: boolean;
     defaultColor: string;
     generatedIcon: string;
-    saved: Omit<Draft, 'logos'> & { logos: Record<LogoName, string | null> };
+    /** What the home and login tabs say where Classic is shown too, which has its own. */
+    elsewhere: { note: string; link: ScreenRow } | null;
+    saved: Saved;
 }
 
 const SWATCHES = ['#dc2626', '#ea580c', '#ca8a04', '#16a34a', '#0d9488', '#7c3aed', '#db2777', '#475569'];
@@ -69,88 +53,17 @@ const BLOCK_NAMES: Record<string, string> = {
     timeline: '%Activity%',
 };
 
-const fromSaved = (saved: Props['saved']): Draft => ({
-    ...saved,
-    logos: Object.fromEntries(Object.entries(saved.logos).map(([name, url]) => [name, url === null ? null : { url }])) as Draft['logos'],
-});
-
-/** Only what was changed, so a save leaves the rest as another administrator has set it since. */
-function changesOf(draft: Draft, saved: Draft): Record<string, unknown> {
-    const changes: Record<string, unknown> = {};
-    for (const name of ['color', 'makeIcon', 'home', 'notice', 'loginMessage'] as const) {
-        if (draft[name] !== saved[name]) {
-            changes[name] = draft[name];
-        }
-    }
-    const pages = Object.entries(draft.blocks).filter(([page, blocks]) => JSON.stringify(blocks) !== JSON.stringify(saved.blocks[page as HomePage]));
-    if (pages.length > 0) {
-        changes.blocks = Object.fromEntries(pages);
-    }
-    const logos = Object.entries(draft.logos).filter(([name, logo]) => logo?.url !== saved.logos[name as LogoName]?.url);
-    if (logos.length > 0) {
-        changes.logos = Object.fromEntries(logos.map(([name, logo]) => [name, logo?.file ?? null]));
-    }
-
-    return changes;
-}
-
-interface History {
-    past: Draft[];
-    draft: Draft;
-    future: Draft[];
-    /** What the last step changed, so that a word typed or a color dragged is one step. */
-    last: string | null;
-}
-
-type Step = { type: 'change'; draft: Partial<Draft>; what: string | null } | { type: 'undo' } | { type: 'redo' } | { type: 'saved'; sent: Draft; saved: Draft };
-
-function step(history: History, action: Step): History {
-    const { past, draft, future } = history;
-    switch (action.type) {
-        case 'change':
-            return {
-                past: action.what !== null && action.what === history.last ? past : [...past, draft],
-                draft: { ...draft, ...action.draft },
-                future: [],
-                last: action.what,
-            };
-        case 'undo':
-            return past.length === 0
-                ? history
-                : {
-                      past: past.slice(0, -1),
-                      draft: past.at(-1)!,
-                      future: [draft, ...future],
-                      last: null,
-                  };
-        case 'redo':
-            return future.length === 0
-                ? history
-                : {
-                      past: [...past, draft],
-                      draft: future[0]!,
-                      future: future.slice(1),
-                      last: null,
-                  };
-        case 'saved': {
-            // What was changed while the save was under way stays, and is not saved yet.
-            const since = Object.entries(draft).filter(([name, value]) => value !== action.sent[name as keyof Draft]);
-
-            return { past: [], draft: { ...action.saved, ...Object.fromEntries(since) }, future: [], last: null };
-        }
-    }
-}
-
-export default function LookPage({ title, url, note, links, modern, defaultColor, generatedIcon, saved: savedProps }: Props) {
+export default function LookPage({ title, url, note, links, modern, defaultColor, generatedIcon, elsewhere, saved: savedProps }: Props) {
     const t = useT();
     const { flash } = usePage<PageProps>().props;
-    const saved = fromSaved(savedProps);
-    const [{ past, draft, future }, dispatch] = useReducer(step, {
-        past: [],
-        draft: saved,
-        future: [],
-        last: null,
+    const [{ saved, past, draft, future }, dispatch] = useReducer(step, savedProps, (props) => {
+        const start = fromSaved(props);
+
+        return { saved: start, past: [], draft: start, future: [], last: null };
     });
+    // A refused save and the browser's Back bring the settings as they are stored by then.
+    const stored = JSON.stringify(savedProps);
+    useEffect(() => dispatch({ type: 'fresh', saved: fromSaved(JSON.parse(stored) as Saved) }), [stored]);
     const [tab, setTab] = useState<Tab>('brand');
     const [active, setActive] = useState<string | null>(null);
     const [phone, setPhone] = useState(true);
@@ -245,7 +158,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                 </Button>
             </header>
 
-            <div className="flex min-h-0 flex-1">
+            <main className="flex min-h-0 flex-1">
                 <form
                     ref={formRef}
                     onSubmit={(event) => {
@@ -329,6 +242,15 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                             </>
                         )}
 
+                        {tab !== 'brand' && elsewhere && (
+                            <p className="text-xs text-muted-foreground">
+                                {elsewhere.note}
+                                <ScreenLink screen={elsewhere.link} className="ml-2 text-primary underline underline-offset-4">
+                                    {elsewhere.link.label}
+                                </ScreenLink>
+                            </p>
+                        )}
+
                         {tab === 'home' && (
                             <>
                                 <TextField
@@ -339,7 +261,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                                     onChange={(notice) => change({ notice }, 'notice')}
                                 />
                                 <fieldset className="space-y-2">
-                                    <legend className="mb-2 text-sm font-semibold">{t('Page shown as home')}</legend>
+                                    <legend className="mb-2 text-sm">{t('Page shown as home')}</legend>
                                     {(['issue', 'whats_new'] as const).map((home) => (
                                         <RadioCard
                                             key={home}
@@ -401,7 +323,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                         <p className="p-2 text-center text-xs text-muted-foreground">{t('Click a part of the preview to edit it.')}</p>
                     </section>
                 )}
-            </div>
+            </main>
 
             {modern && (
                 <div className="flex border-t border-border bg-card pb-safe lg:hidden">
@@ -411,7 +333,7 @@ export default function LookPage({ title, url, note, links, modern, defaultColor
                             type="button"
                             aria-pressed={editing === side}
                             onClick={() => setEditing(side)}
-                            className={cn('min-h-12 flex-1 text-sm', editing === side ? 'font-semibold text-foreground' : 'text-muted-foreground')}
+                            className={cn('min-h-12 flex-1 border-t-2 text-sm', editing === side ? 'border-selected text-foreground' : 'border-transparent text-muted-foreground')}
                         >
                             {side ? t('Edit') : t('Preview')}
                         </button>
@@ -559,7 +481,7 @@ function Tabs({ tabs, current, onPick }: { tabs: [Tab, string][]; current: Tab; 
                     onClick={() => onPick(id)}
                     className={cn(
                         'min-h-12 flex-1 border-b-2 text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                        current === id ? 'border-selected font-semibold text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
+                        current === id ? 'border-selected text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
                     )}
                 >
                     {label}
@@ -595,11 +517,11 @@ function Named({ label, help, htmlFor, children }: { label: string; help?: strin
     return (
         <div className="space-y-2">
             {htmlFor ? (
-                <label htmlFor={htmlFor} className="block text-sm font-semibold">
+                <label htmlFor={htmlFor} className="block text-sm">
                     {label}
                 </label>
             ) : (
-                <p className="text-sm font-semibold">{label}</p>
+                <p className="text-sm">{label}</p>
             )}
             {children}
             {help && <p className="text-xs text-muted-foreground">{help}</p>}
@@ -686,7 +608,7 @@ function LogoField({
                 <LogoPick
                     label={label}
                     logo={logos[light]}
-                    ground="bg-white"
+                    ground="#ffffff"
                     // A dark logo is never kept without its counterpart.
                     onChange={(logo) =>
                         onChange(
@@ -704,7 +626,7 @@ function LogoField({
                         label={t('For dark mode')}
                         caption
                         logo={logos[dark]}
-                        ground="bg-slate-900"
+                        ground="#0f172a"
                         onChange={(logo) => onChange({ ...logos, [dark]: logo }, true)}
                     />
                 )}
@@ -733,7 +655,7 @@ function IconField({
     return (
         <Named label={label} help={t('Shown in the browser tab and on the home screen of a phone. A square PNG, 512×512 or larger.')}>
             <div className="flex items-center gap-4">
-                <LogoPick label={label} logo={logo} ground="bg-white" accept="image/png" onChange={onLogo} />
+                <LogoPick label={label} logo={logo} ground="#ffffff" accept="image/png" onChange={onLogo} />
                 {!logo && makeIcon && <img src={generated} alt={t('Generated icon')} className="size-12 shrink-0" />}
             </div>
             {!logo && <Toggle label={t('Use a generated icon in the browser tab')} on={makeIcon} onChange={onMakeIcon} />}
@@ -753,13 +675,17 @@ function LogoPick({
     accept?: string;
     caption?: boolean;
     logo: Logo | null;
+    /** The color a page puts behind it, light or dark whatever the panel is. */
     ground: string;
     onChange: (logo: Logo | null) => void;
 }) {
     const t = useT();
     const [over, setOver] = useState(false);
+    const [refused, setRefused] = useState(false);
     const take = (file: File | undefined) => {
-        if (file && accept.split(',').includes(file.type)) {
+        const fits = file !== undefined && accept.split(',').includes(file.type);
+        setRefused(file !== undefined && !fits);
+        if (fits) {
             onChange({ url: URL.createObjectURL(file), file });
         }
     };
@@ -777,9 +703,10 @@ function LogoPick({
                     setOver(false);
                     take(event.dataTransfer.files[0]);
                 }}
+                style={{ '--ground': ground } as CSSProperties}
                 className={cn(
                     'flex h-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-field border border-field-border p-2 text-xs has-focus-visible:ring-2 has-focus-visible:ring-ring',
-                    logo ? ground : 'border-dashed text-muted-foreground hover:bg-muted',
+                    logo ? 'bg-(--ground)' : 'border-dashed text-muted-foreground hover:bg-muted',
                     over && 'ring-2 ring-ring',
                 )}
             >
@@ -812,6 +739,11 @@ function LogoPick({
                 >
                     <X className="size-4" aria-hidden />
                 </button>
+            )}
+            {refused && (
+                <p role="alert" className="mt-1 text-xs text-destructive">
+                    {accept === 'image/png' ? t('Choose a square PNG for the site icon.') : t('Choose a PNG, JPEG, GIF or WebP picture.')}
+                </p>
             )}
         </div>
     );
