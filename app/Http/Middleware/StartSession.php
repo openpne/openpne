@@ -11,7 +11,6 @@ use Illuminate\Routing\Route;
 use Illuminate\Session\Middleware\StartSession as FrameworkStartSession;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -31,12 +30,6 @@ class StartSession extends FrameworkStartSession
 
     /** What a request that stored nothing leaves: the token, and the address Filament gives a session's notifications. */
     private const IN_EVERY_SESSION = ['_token', '_flash.old', '_flash.new', 'filament.notifications.mailbox'];
-
-    /** How long an answer to the browser may be on its way after a sign-in. */
-    private const LEFT_SECONDS = 300;
-
-    /** How long a request sent before a sign-in may wait for a PHP process, which is when its own clock starts. */
-    private const QUEUED_SECONDS = 10;
 
     private ?Request $request = null;
 
@@ -100,12 +93,7 @@ class StartSession extends FrameworkStartSession
 
     protected function addCookieToResponse(Response $response, Session $session)
     {
-        if ($this->request !== null) {
-            $this->rememberLeftSession($this->request, $session);
-        }
-
-        if ($this->request !== null
-            && ($this->isStrangersNotFound($this->request, $response, $session) || $this->cameFromLeftSession($this->request, $session))) {
+        if ($this->request !== null && $this->isStrangersNotFound($this->request, $response, $session)) {
             $this->request->attributes->set(self::UNSAVED, true);
             $config = $this->manager->getSessionConfig();
             $response->headers->removeCookie(PreventRequestForgery::cookieName(), $config['path'] ?: '/', $config['domain']);
@@ -127,39 +115,6 @@ class StartSession extends FrameworkStartSession
         }
 
         parent::saveSession($request);
-    }
-
-    /** Notes when a member left a session, by signing in or confirming who they are, for the answers still on their way. */
-    private function rememberLeftSession(Request $request, Session $session): void
-    {
-        $sent = $request->cookies->get($session->getName());
-
-        if (is_string($sent) && $sent !== $session->getId() && Auth::guard('member')->check()) {
-            rescue(fn () => Cache::put(self::leftKey($sent), now()->getTimestamp(), self::LEFT_SECONDS));
-        }
-    }
-
-    /**
-     * A request that is no page and was sent before the sign-in, answered after it: its cookie would put the
-     * browser back in the session it left, and sign the member out (docs/internals/sessions.md, "An answer that
-     * comes after the sign-in").
-     */
-    private function cameFromLeftSession(Request $request, Session $session): bool
-    {
-        if ($request->cookies->get($session->getName()) !== $session->getId()
-            || (self::isPageNavigation($request) && ! $request->prefetch())
-            || Auth::guard('member')->check()) {
-            return false;
-        }
-
-        $left = rescue(fn (): mixed => Cache::get(self::leftKey($session->getId())));
-
-        return $left !== null && (int) $request->server('REQUEST_TIME') <= (int) $left + self::QUEUED_SECONDS;
-    }
-
-    private static function leftKey(string $id): string
-    {
-        return 'session-left:'.hash('sha256', $id);
     }
 
     /**

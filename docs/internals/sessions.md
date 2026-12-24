@@ -122,21 +122,6 @@ over plain HTTP. A `no-referrer` page (`/register` while registration is closed)
 a package's for example, has the session saved as usual. A script that posts the token of
 `<meta name="csrf-token">` from such a page is not seen by this check.
 
-## An answer that comes after the sign-in
-
-A sign-in gives the session a new id and deletes the old one. The login page has asked for the passkey options by
-then, with the old id, and on a slow server that answer can come last. Every answer carries the session cookie, so it
-would put the browser back in the old session: the member signs in and is a guest on the next page.
-`StartSession` therefore notes the id a member leaves, hashed, in the cache for five minutes with the time. A guest's
-request that came with it, is not a page (scripts, images, prefetches) and reached PHP before that time or within ten
-seconds after gets no cookie and stores nothing. The ten seconds are for a request that waited for a free PHP process.
-Later ones are of a browser that never got the answer to its sign-in, and are served as ever, so that a passkey can be
-tried again.
-
-Two cases stay. A browser that sends no Fetch Metadata does not tell a script's request from a page. A member's poll
-that overlaps the confirmation of who they are still carries the old cookie: looking in the cache on every poll was not
-worth it.
-
 ## Revocation
 
 Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
