@@ -264,8 +264,8 @@ notify them twice.
 
 An event whose date or place changed is announced to its participants
 ([`EventArrangementRecipients`](../../app/Features/GroupEvent/Queries/EventArrangementRecipients.php)),
-minus the member who made the change and anyone who can no longer open the event. The free text beside
-the date counts as part of it, since that is where OpenPNE 3's form takes the time; the title, body, deadline
+minus the member who made the change and anyone who can no longer open the event. The start time and the
+free text beside the date count as part of it, since OpenPNE 3's form takes the time in that text; the title, body, deadline
 and capacity announce nothing, nor does a change to an event that was over and still is.
 [`UpdateEvent`](../../app/Features/GroupEvent/Actions/UpdateEvent.php) compares with the row it locked,
 and the notification compares again at delivery, so one whose change has been put back by then is not

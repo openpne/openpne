@@ -93,7 +93,7 @@ class GroupEventRouteParity extends RouteParity
                 new ScreenElement('box heading "[community] Event"', L::Three, S::Ported, "showSuccess.php '['.\$group->getName().'] '.__('Event')", '[group name] Event'),
                 new ScreenElement('writer row', L::Two, S::Ported, "\$list['Writer'] op_community_topic_link_to_member"),
                 new ScreenElement('name row', L::Two, S::Ported, "\$list['Name'] = \$communityEvent->getName()", 'the Name row follows Writer'),
-                new ScreenElement('open date + supplement row', L::Two, S::Ported, "\$list['Open date'] op_format_date('D') . getOpenDateComment()"),
+                new ScreenElement('open date + supplement row', L::Two, S::Ported, "\$list['Open date'] op_format_date('D') . getOpenDateComment()", 'the start time, which OpenPNE 3 had no field for, stands between the two when there is one'),
                 new ScreenElement('area row (auto-link)', L::Two, S::Ported, "\$list['Area'] op_url_cmd(\$communityEvent->getArea())", 'x-user-text (BodyText), so a bare venue URL still autolinks'),
                 new ScreenElement('body row (images + line breaks + auto-link)', L::Two, S::Ported, "\$list['Body'] ul.photo + nl2br(\$communityEvent->getBody())", 'a Body row in the table: ul.photo + the text'),
                 new ScreenElement('application deadline row', L::Two, S::Ported, "\$list['Application deadline'] op_format_date('D')"),
@@ -118,7 +118,7 @@ class GroupEventRouteParity extends RouteParity
             'new' => [
                 new ScreenElement('title input', L::Two, S::Ported, 'PluginCommunityEventForm name sfWidgetFormInput', 'input#community_event_name; the fields keep their OpenPNE 3 ids (community_event_*), except the two dates, whose year / month / day parts are one native date input'),
                 new ScreenElement('body textarea', L::Two, S::Ported, 'BaseCommunityEventForm body', 'textarea#community_event_body; OpenPNE 4 adds the shared body-format toggle'),
-                new ScreenElement('open date', L::Two, S::Partial, 'open_date opWidgetFormDate (month_format number, can_be_empty)', 'a native date input is kept on purpose; OpenPNE 3 drew a year input with month / day selects'),
+                new ScreenElement('open date', L::Two, S::Partial, 'open_date opWidgetFormDate (month_format number, can_be_empty)', 'a native date input is kept on purpose; OpenPNE 3 drew a year input with month / day selects. The optional start time, new here, is a time input in the same cell'),
                 new ScreenElement('open-date supplement input', L::Two, S::Ported, 'open_date_comment sfWidgetFormInput', 'its own labelled row after the open date'),
                 new ScreenElement('area input', L::Two, S::Ported, 'area sfWidgetFormInput'),
                 new ScreenElement('application deadline', L::Two, S::Partial, 'application_deadline opWidgetFormDate', 'a native date input is kept on purpose; OpenPNE 3 drew a year input with month / day selects'),

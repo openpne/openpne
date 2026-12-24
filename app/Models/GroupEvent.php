@@ -8,13 +8,14 @@ use App\Models\Concerns\HasReactions;
 use App\Support\BodyFormat;
 use Database\Factories\GroupEventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['group_id', 'member_id', 'name', 'body', 'bumped_at', 'edited_at', 'open_date', 'open_date_comment', 'area', 'application_deadline', 'capacity', 'format'])]
+#[Fillable(['group_id', 'member_id', 'name', 'body', 'bumped_at', 'edited_at', 'open_date', 'open_time', 'open_date_comment', 'area', 'application_deadline', 'capacity', 'format'])]
 class GroupEvent extends Model
 {
     /** @use HasFactory<GroupEventFactory> */
@@ -34,6 +35,12 @@ class GroupEvent extends Model
             'capacity' => 'integer',
             'format' => BodyFormat::class,
         ];
+    }
+
+    /** @return Attribute<string|null, never> H:i, where MySQL answers a TIME with its seconds. */
+    protected function openTime(): Attribute
+    {
+        return Attribute::get(fn (?string $value): ?string => $value === null ? null : substr($value, 0, 5));
     }
 
     /** @return BelongsTo<Group, $this> */

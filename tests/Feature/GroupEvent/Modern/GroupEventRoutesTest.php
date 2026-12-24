@@ -114,6 +114,19 @@ class GroupEventRoutesTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('canComment', false)->where('joinPending', true));
     }
 
+    public function test_modern_screens_carry_the_start_time(): void
+    {
+        $group = Group::factory()->create();
+        $author = $this->joined($group);
+        $event = GroupEvent::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey(), 'open_time' => '09:05']);
+        $this->actingAs($author);
+
+        $this->get(route('group.events.show', $event))->assertInertia(fn ($page) => $page->where('event.openTime', '09:05'));
+        $this->get(route('group.events.edit', $event))->assertInertia(fn ($page) => $page->where('event.openTime', '09:05'));
+        $this->get(route('group.events.index', $group))->assertInertia(fn ($page) => $page->where('events.data.0.openTime', '09:05'));
+        $this->get(route('group.events.recent'))->assertInertia(fn ($page) => $page->where('events.data.0.openTime', '09:05'));
+    }
+
     /** @param array<string, string> $dates */
     #[DataProvider('shutRosters')]
     public function test_modern_show_says_why_the_roster_is_shut(array $dates, string $roster): void

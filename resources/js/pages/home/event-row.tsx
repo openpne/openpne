@@ -20,7 +20,12 @@ export function UpcomingEventRow({ event }: { event: UpcomingEvent }) {
             group={event.group}
             content={event.name}
             bylineNote={t('Event')}
-            date={<time dateTime={event.openDate}>{civilMonthDay(event.openDate, true)}</time>}
+            date={
+                <time dateTime={event.openTime ? `${event.openDate}T${event.openTime}` : event.openDate}>
+                    {civilMonthDay(event.openDate, true)}
+                    {event.openTime && ` ${event.openTime}`}
+                </time>
+            }
             participantCount={event.participantCount ?? 0}
         />
     );

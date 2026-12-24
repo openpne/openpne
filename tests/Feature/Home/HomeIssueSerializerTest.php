@@ -565,12 +565,13 @@ class HomeIssueSerializerTest extends TestCase
 
     public function test_a_calendar_row_carries_the_day_it_falls_on(): void
     {
-        $event = GroupEvent::factory()->create(['open_date' => $this->now()->addDays(3)]);
+        $event = GroupEvent::factory()->create(['open_date' => $this->now()->addDays(3), 'open_time' => '18:30']);
         $this->feature(HomeIssueSection::UpcomingEvents, $event);
 
         $row = $this->page()['issue']['upcomingEvents'][0];
 
         $this->assertSame($this->now()->addDays(3)->format('Y-m-d'), $row['openDate']);
+        $this->assertSame('18:30', $row['openTime']);
         $this->assertSame('event', $row['kind']);
     }
 

@@ -64,6 +64,7 @@ class StoreEventRequest extends FormRequest
             'body' => ['required', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
             'area' => ['required', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
             'open_date' => $this->openDateRules(),
+            'open_time' => ['nullable', 'date_format:H:i'],
             'open_date_comment' => ['string', new MaxBytes(self::BODY_MAX_BYTES)],
             // Date-only (no time): OpenPNE 3's form is a date widget, and isClosed/isExpired add a
             // whole day, so a time component would shift the join window.
@@ -106,6 +107,7 @@ class StoreEventRequest extends FormRequest
             application_deadline: $v['application_deadline'] ?? null,
             capacity: isset($v['capacity']) ? (int) $v['capacity'] : null,
             format: isset($v['format']) ? BodyFormat::from($v['format']) : null,
+            open_time: array_key_exists('open_time', $v) ? (string) $v['open_time'] : null,
         );
     }
 
@@ -116,6 +118,7 @@ class StoreEventRequest extends FormRequest
             'name' => __('Title'),
             'body' => __('Body'),
             'open_date' => __('Open date'),
+            'open_time' => __('Start time'),
             'open_date_comment' => __('Open date comment'),
             'area' => __('Area'),
             'application_deadline' => __('Application deadline'),

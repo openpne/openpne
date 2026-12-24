@@ -165,6 +165,20 @@ class GroupEventRequestTest extends TestCase
             ->assertOk();
     }
 
+    public function test_the_start_time_is_optional_and_an_omitted_one_is_told_from_an_empty_one(): void
+    {
+        $group = Group::factory()->create();
+        $this->actingAs($this->joined($group));
+        $url = "/_t/events/{$group->getKey()}";
+
+        $this->post($url, $this->validPayload())->assertOk()->assertJsonPath('open_time', null);
+        $this->post($url, $this->validPayload(['open_time' => '']))->assertOk()->assertJsonPath('open_time', '');
+        $this->post($url, $this->validPayload(['open_time' => '09:05']))->assertOk()->assertJsonPath('open_time', '09:05');
+        foreach (['25:00', '9 am', '09:05:30', ['09:05']] as $bad) {
+            $this->post($url, $this->validPayload(['open_time' => $bad]))->assertSessionHasErrors('open_time');
+        }
+    }
+
     public function test_creating_is_404_for_a_non_member(): void
     {
         $group = Group::factory()->create();
@@ -185,11 +199,12 @@ class GroupEventRequestTest extends TestCase
             'name' => $required('Title'),
             'body' => $required('Body'),
             'open_date' => $required('Open date'),
+            'open_time' => __('validation.date_format', ['attribute' => __('Start time'), 'format' => 'H:i']),
             'area' => $required('Area'),
             'capacity' => __('validation.integer', ['attribute' => __('Capacity')]),
             'application_deadline' => __('validation.date_format', ['attribute' => __('Application deadline'), 'format' => 'Y-m-d']),
         ];
-        $payload = ['capacity' => 'many', 'application_deadline' => 'soon'];
+        $payload = ['open_time' => 'noon', 'capacity' => 'many', 'application_deadline' => 'soon'];
 
         $this->actingAs($author)->withSession(['locale' => 'ja'])->post("/_t/events/{$group->getKey()}", $payload)->assertSessionHasErrors($expected);
         $this->actingAs($author)->withSession(['locale' => 'ja'])->post("/_t/events/{$event->getKey()}/update", $payload)->assertSessionHasErrors($expected);

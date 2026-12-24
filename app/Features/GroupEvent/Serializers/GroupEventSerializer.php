@@ -43,6 +43,7 @@ class GroupEventSerializer
             'author' => self::author($event->member),
             'bumpedAt' => $event->bumped_at->toIso8601String(),
             'openDate' => $event->open_date->format('Y-m-d'),
+            'openTime' => $event->open_time,
         ];
     }
 
@@ -70,6 +71,7 @@ class GroupEventSerializer
             'editedAt' => $event->edited_at?->toIso8601String(),
             'reactions' => $reactions,
             'openDate' => $event->open_date->format('Y-m-d'),
+            'openTime' => $event->open_time,
             'openDateComment' => $event->open_date_comment ?? '',
             'area' => $event->area ?? '',
             'areaVideos' => BodyAttachments::videos($event->area),

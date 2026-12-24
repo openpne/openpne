@@ -28,6 +28,9 @@
                 <th>{{ __('Open date') }}</th>
                 <td>
                     {{ \App\Support\LocalizedDate::date($event->open_date) }}
+                    @if ($event->open_time !== null)
+                        {{ $event->open_time }}
+                    @endif
                     @if ($event->open_date_comment !== '')
                         {{ $event->open_date_comment }}
                     @endif

@@ -38,7 +38,8 @@ Which shape a stamp takes follows from what its reader is doing:
 - **`clockTime`** — a message in a conversation, whose day is named by the heading above it.
 - **A civil date** is a calendar day with no instant behind it. On the issue pages, a heading line or
   an event row naming a day or a run of days takes the short month-day, its year dropped by rule 3: an
-  event row is a line in a week-ahead list rather than the event's own page.
+  event row is a line in a week-ahead list rather than the event's own page. An event's start time, when
+  it has one, follows its day as two-digit hours and minutes in every language.
 
 ### A conversation
 

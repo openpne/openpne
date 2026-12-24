@@ -101,7 +101,9 @@ class AnnounceOnTimeline
         }
 
         $comment = trim((string) $record->open_date_comment);
-        $open = LocalizedDate::dateIn($record->open_date, $this->locale()).($comment === '' ? '' : ' '.$comment);
+        $open = LocalizedDate::dateIn($record->open_date, $this->locale())
+            .($record->open_time === null ? '' : ' '.$record->open_time)
+            .($comment === '' ? '' : ' '.$comment);
 
         $this->post(
             $event->author,

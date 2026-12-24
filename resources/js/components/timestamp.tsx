@@ -53,14 +53,16 @@ export function Timestamp({ at, preset, className, outOfCopy = false }: { at: st
 
 /**
  * Separate from {@link Timestamp} so the two cannot be swapped: rendering a civil date as an instant
- * shifts it a day for viewers west of the site (docs/internals/datetime.md, "Shapes").
+ * shifts it a day for viewers west of the site (docs/internals/datetime.md, "Shapes"). `time` is the
+ * `H:i` of an event's start, on the site's clock.
  */
-export function CivilDate({ value, weekday = false, className }: { value: string; weekday?: boolean; className?: string }) {
+export function CivilDate({ value, time = null, weekday = false, className }: { value: string; time?: string | null; weekday?: boolean; className?: string }) {
     const date = useDateFormat();
 
     return (
-        <time dateTime={value} className={className}>
+        <time dateTime={time ? `${value}T${time}` : value} className={className}>
             {date.civilDate(value, weekday)}
+            {time && ` ${time}`}
         </time>
     );
 }

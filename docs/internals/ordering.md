@@ -105,7 +105,8 @@ Modern's [search screen](search.md) bounds by reading one window of the axis per
 The boards also carry a per-group posting-time axis, `(group_id, created_at, id)`, which no list pages
 along: a group's latest photos read it, and it keeps MySQL off the site-wide index for that LIMIT
 (measured: 2.6 ms → 45 ms without it at 50k topics). `group_events` carries `(open_date, id)` for the
-upcoming calendar, a window over the event date.
+upcoming calendar, a window over the event date; the start time that orders one day's events is sorted
+within that week and has no index.
 
 A window query that groups its rows joins any other count per room rather than correlating it per
 row: when MySQL sorts the range scan's rows for GROUP BY it evaluates a correlated projection once

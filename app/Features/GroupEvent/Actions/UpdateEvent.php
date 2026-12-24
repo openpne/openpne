@@ -47,6 +47,9 @@ class UpdateEvent
                 'application_deadline' => $data->application_deadline,
                 'capacity' => $data->capacity,
             ]);
+            if ($data->open_time !== null) {
+                $event->open_time = $data->open_time ?: null;
+            }
             // An op3 body keeps its format regardless of input: op3 is a migration-only format with no
             // author-facing editor, so an edit must never convert it (invariant, not just validation).
             if ($data->format !== null && $event->format !== BodyFormat::Op3) {

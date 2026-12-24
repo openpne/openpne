@@ -241,9 +241,9 @@ enum MailTemplate: string
                 variables: [
                     'community_name' => ['help' => 'The %community% name.', 'sample' => 'Example community'],
                     'event_name' => ['help' => 'The event title.', 'sample' => 'Example title'],
-                    'open_date' => ['help' => 'The date of the event and the note beside it.', 'sample' => '2026-01-01 19:00-'],
+                    'open_date' => ['help' => 'The date of the event, its start time and the note beside it.', 'sample' => '2026-01-01 19:00-'],
                     'area' => ['help' => 'The place of the event.', 'sample' => 'Example place'],
-                    'previous_open_date' => ['help' => 'The date and its note before the change.', 'sample' => '2025-12-31 19:00-'],
+                    'previous_open_date' => ['help' => 'The date, start time and note before the change.', 'sample' => '2025-12-31 19:00-'],
                     'previous_area' => ['help' => 'The place before the change.', 'sample' => 'Example place'],
                     'url' => ['help' => 'The event URL.', 'sample' => 'https://example.test'],
                     ...self::NOTIFICATION_SETTINGS_URL,
