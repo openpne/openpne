@@ -21,7 +21,6 @@ class FileUpgradeSqlTest extends UpgradeSqlTestCase
             'member',
             'file',
             'member_image',
-            'community',
             'diary_image',
             'diary_comment_image',
             'community_topic_image',
@@ -339,7 +338,8 @@ class FileUpgradeSqlTest extends UpgradeSqlTestCase
         $this->seedFile(64, ['name' => '/m7/1699000000diary.jpg']); // the inactive member's, but a diary owns it
         DB::table('diary_image')->insert(['id' => 1, 'diary_id' => 88, 'file_id' => 64, 'number' => 1]);
 
-        $report = (new UploadFileOwnerPreflight)->inspect('', null, $this->sourceTables());
+        $this->seedReferencedRows();
+        $report = (new UploadFileOwnerPreflight)->inspect('', null, (new FileUpgrade)->readSourceTables());
 
         $this->assertSame([], $report->errors);
         $this->assertEquals([new Warning(UploadFileOwnerPreflight::W_OWNERLESS, UploadFileOwnerPreflight::ownerlessUploadMessage(2, [61, 62]), 2)], $report->warnings);
@@ -350,13 +350,15 @@ class FileUpgradeSqlTest extends UpgradeSqlTestCase
         $this->seedSourceMember(5, isActive: 1);
         $this->seedFile(60, ['name' => '/m5/1699000000kept.pdf']);
 
-        $report = (new UploadFileOwnerPreflight)->inspect('', null, $this->sourceTables());
+        $this->seedReferencedRows();
+        $report = (new UploadFileOwnerPreflight)->inspect('', null, (new FileUpgrade)->readSourceTables());
 
         $this->assertSame([], $report->warnings);
     }
 
     private function runUpgrade(): void
     {
+        $this->seedReferencedRows();
         DB::statement((new InsertSelectCompiler)->compile(new FileUpgrade));
     }
 

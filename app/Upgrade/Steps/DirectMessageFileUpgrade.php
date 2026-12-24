@@ -27,16 +27,6 @@ class DirectMessageFileUpgrade extends UpgradeStep
         ];
     }
 
-    public function filter(): ?string
-    {
-        return DirectMessageUpgrade::parentExists('message_file', 'message_id');
-    }
-
-    public function filterColumns(): array
-    {
-        return ['message_id'];
-    }
-
     public function gaps(): array
     {
         return [

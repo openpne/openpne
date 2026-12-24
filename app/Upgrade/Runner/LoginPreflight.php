@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * A WARN, not an abort: a member with no address, a second address that is left behind, a padded login, an address no mail can be sent to or a member email the identifier collation may fold
+ * Two members who would carry one address are an ERROR. The rest is a WARN, not an abort: a member with no address, a second address that is left behind, a padded login, an address no mail can be sent to or a member email the identifier collation may fold
  * into another address migrates as it is, since the fix is the operator's to choose (docs/internals/text-comparison.md, "Identifiers").
  * The uncopied `admin_user` rows are a WARN too, and an absent table none (docs/internals/upgrade.md, "Source preflight").
  */
@@ -36,6 +36,7 @@ final class LoginPreflight
     /** @param  list<UpgradeStep>  $steps  the run's steps; a login column whose step is not among them is not read */
     public function inspect(array $steps, string $sourcePrefix, ?string $sourceDatabase): PreflightReport
     {
+        $errors = [];
         $warnings = [];
         $validator = new EmailValidator;
 
@@ -55,6 +56,11 @@ final class LoginPreflight
                 $sourcePrefix,
                 $sourceDatabase,
             );
+            $shared = $this->sharedAddresses($step, $sourcePrefix, $sourceDatabase);
+            if ($shared !== []) {
+                $errors[] = self::sharedAddressMessage(count($shared), array_slice($shared, 0, self::SAMPLE));
+            }
+
             $found = array_fill_keys([$code, self::W_MEMBER_EMAIL_NON_ASCII, self::W_MEMBER_EMAIL_UNDELIVERABLE, self::W_MEMBER_NO_EMAIL, self::W_MEMBER_MOBILE_ADDRESS], ['rows' => 0, 'ids' => []]);
             foreach (DB::cursor($sql) as $row) {
                 if ($row->login === null) {
@@ -90,7 +96,37 @@ final class LoginPreflight
             $warnings[] = new Warning(self::W_ADMIN_USER_NOT_COPIED, self::message(self::W_ADMIN_USER_NOT_COPIED, $admins, []), $admins);
         }
 
-        return new PreflightReport([], $warnings);
+        return new PreflightReport($errors, $warnings);
+    }
+
+    /**
+     * The members who would carry one address between them: OpenPNE 3 kept the two addresses apart and
+     * compared them by hash, while `members.email` is one unique column that ignores case.
+     *
+     * @return list<string> the member ids of each address, comma-separated
+     */
+    private function sharedAddresses(MemberUpgrade $step, string $sourcePrefix, ?string $sourceDatabase): array
+    {
+        $logins = (new InsertSelectCompiler)->compileQuery(
+            $step,
+            "`member`.`id` AS `id`, {$step->columns()['email']->selectSql()} AS `login`",
+            '',
+            $sourcePrefix,
+            $sourceDatabase,
+        );
+        $key = 'CONVERT(`s`.`login` USING utf8mb4) COLLATE '.IdentifierCollation::MYSQL;
+
+        return array_map(
+            static fn (object $row): string => (string) $row->ids,
+            DB::select("SELECT GROUP_CONCAT(`s`.`id` ORDER BY `s`.`id` SEPARATOR ', ') AS `ids`, MIN(`s`.`id`) AS `first` FROM ({$logins}) AS `s` WHERE `s`.`login` IS NOT NULL GROUP BY {$key} HAVING COUNT(*) > 1 ORDER BY `first`"),
+        );
+    }
+
+    /** @param  list<string>  $ids  the member ids of each address */
+    public static function sharedAddressMessage(int $addresses, array $ids): string
+    {
+        return "source has {$addresses} email address(es) that more than one member would carry (member ids ".implode('; ', $ids)
+            .') — each member arrives with the PC address, or the mobile one where there is none, and OpenPNE 4 takes an address once, upper and lower case alike. Give all but one of them another address in OpenPNE 3, or delete its `pc_address` / `mobile_address` row in `member_config` and set one after the upgrade with `php artisan openpne:member:change-email <id> <address>`, then re-run.';
     }
 
     /** @param  array{rows: int, ids: list<int>}  $hit */

@@ -34,7 +34,7 @@ class SourcePreflightTest extends TestCase
     use MigratesUpgradeTargetsOnce;
 
     private const SOURCE_TABLES = ['diary', 'diary_image', 'community_member', 'community_member_position', 'member_relationship',
-        'member_config', 'community', 'community_config', 'community_category', 'member', 'sns_config', 'plugin', 'gadget', 'navigation', 'notification_mail'];
+        'member_config', 'community', 'community_config', 'community_category', 'member', 'file', 'sns_config', 'plugin', 'gadget', 'navigation', 'notification_mail'];
 
     protected function setUp(): void
     {
@@ -386,8 +386,8 @@ class SourcePreflightTest extends TestCase
 
     public function test_unrecognised_community_config_names_are_reported(): void
     {
-        foreach (['community', 'community_config', 'community_category', 'community_member_position'] as $table) {
-            $this->createSource($table); // GroupUpgrade reads all four
+        foreach (['community', 'community_config', 'community_category', 'community_member_position', 'file'] as $table) {
+            $this->createSource($table); // GroupUpgrade reads all five
         }
         $this->createSource('member'); // community_member_position.member_id is preflight-checked against it
         DB::table('community_config')->insert([

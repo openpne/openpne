@@ -2,6 +2,7 @@
 
 namespace App\Upgrade\Steps;
 
+use App\Upgrade\ActiveMember;
 use App\Upgrade\Column;
 use App\Upgrade\UpgradeStep;
 
@@ -22,7 +23,7 @@ class GroupEventCommentUpgrade extends UpgradeStep
         return [
             'id' => Column::source('id'),
             'group_event_id' => Column::source('community_event_id'),
-            'member_id' => Column::source('member_id'),
+            'member_id' => Column::expr(ActiveMember::knownMember('community_event_comment', 'member_id'), uses: ['member_id']),
             'number' => Column::source('number'),
             'body' => Column::source('body'),
             'created_at' => Column::source('created_at'),

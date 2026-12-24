@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Upgrade\InsertSelectCompiler;
 use App\Upgrade\SourceNameRegistry;
+use App\Upgrade\SourceParents;
 use App\Upgrade\StepRegistry;
 use App\Upgrade\Steps\FileUpgrade;
 use Illuminate\Console\Command;
@@ -36,6 +37,11 @@ class UpgradeMatrixCommand extends Command
                 // splits one source table across several targets.
                 $this->line('');
                 $this->line('Filter: `'.$compiler->resolveSourceRefs($step->filter()).'`');
+            }
+
+            foreach (SourceParents::OF[$step->sourceTable()] ?? [] as $column => $parent) {
+                $this->line('');
+                $this->line("Left behind: a row whose `{$column}` names no `{$parent}` row.");
             }
 
             if ($step->pendingTargets() !== []) {

@@ -173,6 +173,7 @@ class DirectMessageRecipientUpgradeSqlTest extends UpgradeSqlTestCase
 
     private function runStep(UpgradeStep $step): void
     {
+        $this->seedReferencedRows();
         DB::statement((new InsertSelectCompiler)->compile($step));
     }
 

@@ -39,6 +39,11 @@ included for a pre-3.6 schema).
 A member invited by a skipped or missing member is carried with no inviter (`members.inviter_id`), as
 OpenPNE 3 named none for them.
 
+A post, comment or message whose member row is not in the source at all is carried with no author
+(`ActiveMember::knownMember()`, `W-AUTHOR-MISSING`). OpenPNE 3 sets the column NULL when its author
+withdraws, but OpenPNE 2 left the id in place and its converter copied it. The columns are the ones
+nullable on both sides; a missing member anywhere else is still an ERROR.
+
 A content table's reference to a skipped member is refused, not dropped: an inactive account cannot
 post in stock OpenPNE 3, and dropping a post would silently drop its comments and attachments. Where
 a step's subquery picks one row out of several, the `REFUSE` scope calls the step's own selector so
@@ -79,6 +84,17 @@ would be wrong once carried (a file two owning rows point at), and a refused mem
 behind or carried as it is but worth review** (a mail template that will not render), counted with
 the first ids so no disposition is silent.
 
+**A row whose parent is gone is left behind, not refused** ([`SourceParents`](../../app/Upgrade/SourceParents.php)).
+Its foreign keys are the guard every step's filter gets, and `OrphanRowPreflight` counts what they leave.
+A new step whose target has a NOT NULL key onto another step's table needs its source column there
+(`UpgradeMatrixAuditTest`).
+
+Two members who would carry one email are an ERROR. OpenPNE 3 looked an address up by a hash of
+its name and value, so `Taro@` and `taro@`, or one member's PC address and another's mobile one, were
+two accounts there; `members.email` is one unique column that ignores case.
+
+A zero date that only means "none" in OpenPNE 3 data converted from OpenPNE 2 (`Column::zeroDateAsNull()`)
+is carried as NULL: a member who never signed in, an event with no deadline, a category's timestamps.
 `ZeroDatePreflight` does not cover a date invalid another way (`2010-02-31`), which passes its
 zero-month-or-day test and still fails the INSERT.
 

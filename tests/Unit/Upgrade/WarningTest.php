@@ -18,6 +18,10 @@ class WarningTest extends TestCase
         return [
             ['W-ABSENT-PLUGIN', 'dropped'],
             ['W-UNKNOWN-NAME', 'unknown'],
+            ['W-AUTHOR-MISSING', 'review'],
+            ['W-ORPHAN-ROW', 'dropped'],
+            ['W-PLUGIN-NOT-COPIED', 'dropped'],
+            ['W-EMOJI-NO-ROOM', 'review'],
             ['W-SETTING-IN-ENV', 'env'],
             ['W-SETTING-UNREADABLE', 'env'],
             ['W-SETTING-NULL', 'review'],

@@ -21,6 +21,7 @@ class ServerErrorPagesTest extends TestCase
         $response->assertSee('Test SNS');
         $response->assertSee(__('Under maintenance'));
         $response->assertSee(__('Back to the top page'));
+        $response->assertSee('<a href="">'.__('Reload').'</a>', false);
     }
 
     public function test_maintenance_mode_renders_the_plain_page(): void
@@ -60,5 +61,12 @@ class ServerErrorPagesTest extends TestCase
         $response->assertStatus(500);
         $response->assertSee('Test SNS');
         $response->assertSee(__('Something went wrong'));
+    }
+
+    public function test_a_failed_post_offers_no_reload_of_an_address_that_takes_no_get(): void
+    {
+        Route::post('/_probe/500', fn () => abort(500));
+
+        $this->post('/_probe/500')->assertStatus(500)->assertDontSee('<a href="">', false);
     }
 }

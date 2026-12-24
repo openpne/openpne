@@ -79,9 +79,9 @@ class InsertSelectCompilerTest extends TestCase
         // so a bare step pins the guard-only composition on its own.
         $step = new class extends UpgradeStep
         {
-            protected string $source = 'member_profile';
+            protected string $source = 'member_config';
 
-            protected string $target = 'member_profiles';
+            protected string $target = 'member_preferences';
 
             public function columns(): array
             {
@@ -96,8 +96,8 @@ class InsertSelectCompilerTest extends TestCase
 
         $sql = (new InsertSelectCompiler)->compile($step);
 
-        $this->assertStringContainsString('WHERE (`member_profile`.`member_id` IS NULL OR EXISTS', $sql);
-        $this->assertStringNotContainsString('AND (`member_profile`', $sql);
+        $this->assertStringContainsString('WHERE (`member_config`.`member_id` IS NULL OR EXISTS', $sql);
+        $this->assertStringNotContainsString('AND (`member_config`', $sql);
     }
 
     public function test_step_with_pending_targets_is_not_compilable(): void
@@ -148,11 +148,11 @@ class InsertSelectCompilerTest extends TestCase
     public function test_file_upgrade_owner_subqueries_are_qualified(): void
     {
         // FileUpgrade's owner subqueries reference their table by name (column qualifiers), so each is
-        // aliased to its original name; the message-attachment extra adds message.
+        // aliased to its original name; the guard on a missing parent adds message.
         $sql = (new InsertSelectCompiler)->compile(new FileUpgrade, sourcePrefix: 'op_', sourceDatabase: 'op3db');
 
         $this->assertStringContainsString('FROM `op3db`.`op_member_image` AS `member_image`', $sql);
-        $this->assertStringContainsString('FROM `op3db`.`op_message` `p`', $sql);
+        $this->assertStringContainsString('FROM `op3db`.`op_message` AS `up_message`', $sql);
         $this->assertStringNotContainsString('{{src:', $sql);
     }
 

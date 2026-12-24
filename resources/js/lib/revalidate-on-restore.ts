@@ -51,7 +51,7 @@ export function createRestoreRevalidator(reload: () => void): RestoreRevalidator
     };
 }
 
-interface RevalidatedPage {
+export interface RevalidatedPage {
     props?: Record<string, unknown>;
     scrollProps?: Record<string, unknown>;
 }

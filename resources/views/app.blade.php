@@ -32,6 +32,17 @@
             } catch (e) {}
         })();
     </script>
+    {{-- Shown when a script of the app could not be fetched, which would leave an empty page: an installed app has no reload button. --}}
+    <style>#did-not-load { padding: 40vh 1.5rem 0; text-align: center; font-family: system-ui, sans-serif } #did-not-load[hidden], #app:not(:empty) ~ #did-not-load { display: none }</style>
+    <script>
+        window.addEventListener('error', function (event) {
+            var script = event.target;
+            if (script instanceof HTMLScriptElement && script.src.indexOf('/build/') !== -1) {
+                var show = function () { document.getElementById('did-not-load').hidden = false; };
+                document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', show) : show();
+            }
+        }, true);
+    </script>
     <title inertia>{{ sns_title() ?: sns_name() }}</title>
     @viteReactRefresh
     {{-- The page module is an entry of its own so its chunks load in parallel with the app's;
@@ -54,6 +65,10 @@
 {{-- dvh, not vh: 100vh would keep the document taller than the visible viewport on mobile. --}}
 <body class="min-h-dvh bg-background font-sans text-foreground antialiased">
     @inertia
+    <div id="did-not-load" role="alert" hidden>
+        <p>{{ __('Could not load. Try again.') }}</p>
+        <p><a href="" onclick="location.reload(); return false" style="text-decoration: underline">{{ __('Reload') }}</a></p>
+    </div>
     {!! \App\Support\OperatorContent::modernBodyEnd() !!}
     {!! layout_hook(\App\Support\LayoutHook::ModernBodyEnd) !!}
 </body>
