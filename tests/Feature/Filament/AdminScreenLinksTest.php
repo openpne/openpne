@@ -6,7 +6,6 @@ namespace Tests\Feature\Filament;
 
 use App\Admin\Items\GroupCategories;
 use App\Admin\Settings\Screens\DiarySettings;
-use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Admin\Settings\Screens\TimelineSettings;
 use App\Features\Auth\RegistrationMode;
 use App\Filament\Pages\BrandingSettings;
@@ -14,7 +13,6 @@ use App\Filament\Pages\DesignSettings;
 use App\Filament\Pages\FeatureSettings;
 use App\Filament\Pages\GroupSettings;
 use App\Filament\Pages\HtmlInsertionSettings;
-use App\Filament\Pages\InviteMembers;
 use App\Filament\Pages\LandingPageSettings;
 use App\Filament\Pages\LoginScreenSettings;
 use App\Filament\Pages\ThemeSettings;
@@ -63,7 +61,6 @@ class AdminScreenLinksTest extends TestCase
         $this->setSnsSetting(SnsSettingKey::RegistrationMode, $registration->value);
 
         $links = [
-            InviteMembers::class => [RegistrationSettings::getUrl()],
             ListDiaries::class => [DiarySettings::getUrl()],
             ListGroups::class => [GroupSettings::getUrl(), GroupCategories::getUrl()],
             GroupSettings::class => [GroupCategories::getUrl()],
@@ -75,7 +72,6 @@ class AdminScreenLinksTest extends TestCase
             HtmlInsertionSettings::class => [DesignSettings::getUrl()],
         ];
         $opens = [
-            InviteMembers::getUrl() => InviteMembers::canAccess(),
             LandingPageSettings::getUrl() => LandingPageSettings::canAccess(),
             LoginScreenSettings::getUrl() => LoginScreenSettings::canAccess(),
             ThemeSettings::getUrl() => ThemeSettings::canAccess(),

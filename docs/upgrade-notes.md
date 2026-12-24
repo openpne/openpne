@@ -30,6 +30,12 @@ the rest. Class names leave out the leading `App\`.
   `Admin\Items`, with their forms in `resources/js/admin/pages` (`profile-form.tsx`, `group-category-form.tsx`,
   `reaction-form.tsx`, `sticker-form.tsx`). A field the site added goes in the class's `values()`, `rules()` and `save()`, and in the
   form. The options of a profile item are saved with its form.
+- **The dashboard and the member invites are no longer Filament pages**: `Filament\Widgets` is gone, and
+  what its widgets showed comes from `Admin\Dashboard` (`FirstSteps`, `Statistics`, `Dashboard`) with
+  `resources/js/admin/pages/dashboard.tsx`. A Filament widget of the site's own or of a package has no dashboard to stand on
+  any more: show its figure as a line of `Statistics::toProps()`, or give it a Filament page of its own.
+  `Filament\Pages\InviteMembers` is `Admin\Members\InviteMembers` with `Admin\Http\InvitesController` and
+  `resources/js/admin/pages/invite-members.tsx`. The route `filament.admin.pages.dashboard` is `admin.dashboard`.
 - **A package or a page of the site's own that links to a moved screen by its old name** (that route, or
   `filament.admin.pages.diary-settings` and the like) stops every admin page with "Route not defined", since the sidebar
   is on all of them. Link to `/admin/members` or the class's `getUrl()`. Render hooks of the Filament panel are not drawn on

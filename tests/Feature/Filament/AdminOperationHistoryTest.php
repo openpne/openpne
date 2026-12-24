@@ -2,13 +2,13 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Admin\Members\InviteMembers;
 use App\Features\AdminOperations\AdminOperationCategory;
 use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationText;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Member\Actions\WithdrawMember;
 use App\Filament\Pages\DesignSettings;
-use App\Filament\Pages\InviteMembers;
 use App\Filament\Pages\MailTemplateSettings;
 use App\Filament\Pages\TermSettings;
 use App\Filament\Resources\AdminOperations\Pages\ListAdminOperations;
@@ -349,7 +349,7 @@ class AdminOperationHistoryTest extends TestCase
     {
         Mail::fake();
 
-        Livewire::test(InviteMembers::class)->fillForm(['emails' => "a@example.com\nb@example.com"])->call('send');
+        $this->post(InviteMembers::getUrl(), ['emails' => "a@example.com\nb@example.com"]);
 
         $operation = $this->only(AdminOperationType::InvitationsSent);
         $this->assertSame(['count' => 2], $operation->details);

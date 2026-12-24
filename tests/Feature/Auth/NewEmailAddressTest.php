@@ -5,17 +5,16 @@ declare(strict_types=1);
 namespace Tests\Feature\Auth;
 
 use App\Actions\Fortify\CreateNewMember;
+use App\Admin\Members\InviteMembers;
 use App\Auth\Reauth\ReauthPurpose;
 use App\Features\Auth\Actions\IssueRegistrationToken;
 use App\Features\Auth\RegistrationTokenSource;
 use App\Features\Member\Actions\RequestEmailChange;
-use App\Filament\Pages\InviteMembers;
 use App\Models\EmailChangeRequest;
 use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Notifications\Auth\ResetPasswordNotification;
 use App\Support\SnsSettingKey;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Support\Facades\Artisan;
@@ -26,7 +25,6 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
-use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -151,13 +149,9 @@ class NewEmailAddressTest extends TestCase
     public function test_the_admin_invitation_page_skips_a_non_ascii_line(): void
     {
         Notification::fake();
-        Filament::setCurrentPanel('admin');
         $this->actingAsAdmin();
 
-        Livewire::test(InviteMembers::class)
-            ->fillForm(['emails' => "user@れい.jp\nたろう@example.com\n".self::PUNYCODE])
-            ->call('send')
-            ->assertHasNoErrors();
+        $this->post(InviteMembers::getUrl(), ['emails' => "user@れい.jp\nたろう@example.com\n".self::PUNYCODE])->assertSessionHasNoErrors();
 
         $this->assertSame([self::PUNYCODE], RegistrationToken::pluck('email')->all());
     }

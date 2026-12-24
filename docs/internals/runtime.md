@@ -293,7 +293,7 @@ migration an earlier one shipped (`release-compat.sh migrations` holds it to tha
 means changing the check too.
 
 The admin dashboard lists what is not yet done of the settings an operator can put right
-([`FirstStepsWidget`](../../app/Filament/Widgets/FirstStepsWidget.php)), in the check's own lines:
+([`FirstSteps`](../../app/Admin/Dashboard/FirstSteps.php)), in the check's own lines:
 [`SettingsCheck`](../../app/SiteCheck/SettingsCheck.php) judges both. The dashboard leaves out what
 needs a program, a file or the web. While the administrator is the only member it adds the invitation
 of the first ones and, ahead of it, a group that everyone joins on registering

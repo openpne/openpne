@@ -20,6 +20,9 @@ abstract class AdminList
 {
     protected const int PER_PAGE = 25;
 
+    /** One of sorts(), with a `-` before it for the other way round; empty is the newest first. */
+    protected const string DEFAULT_SORT = '';
+
     private const int MAX_SEARCH_LENGTH = 1000;
 
     private const int MAX_SEARCH_WORDS = 50;
@@ -66,14 +69,15 @@ abstract class AdminList
         }
 
         $sort = $this->text($request, 'sort');
+        if (! isset($this->sorts()[ltrim($sort, '-')])) {
+            $sort = static::DEFAULT_SORT;
+        }
         $by = ltrim($sort, '-');
-        if (isset($this->sorts()[$by])) {
+        if ($by !== '') {
             $this->sorts()[$by]($query, str_starts_with($sort, '-') ? 'desc' : 'asc');
-        } else {
-            $sort = '';
         }
         // Rows equal by the chosen column still need one order, or a page could repeat or skip some.
-        if ($by !== 'id' || $sort === '') {
+        if ($by !== 'id') {
             $query->orderBy($table->getQualifiedKeyName(), 'desc');
         }
 

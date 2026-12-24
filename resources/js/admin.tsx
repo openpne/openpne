@@ -2,8 +2,10 @@ import { createInertiaApp, router } from '@inertiajs/react';
 import { LaravelReactI18nProvider } from 'laravel-react-i18n';
 import { createRoot } from 'react-dom/client';
 import { AdminLayout } from '@/admin/admin-layout';
+import DashboardPage from '@/admin/pages/dashboard';
 import GadgetFormPage from '@/admin/pages/gadget-form';
 import GroupCategoryFormPage from '@/admin/pages/group-category-form';
+import InviteMembersPage from '@/admin/pages/invite-members';
 import ItemsPage from '@/admin/pages/items';
 import MembersPage from '@/admin/pages/members';
 import NavigationFormPage from '@/admin/pages/navigation-form';
@@ -22,6 +24,8 @@ import { installUnsavedGuard } from '@/lib/unsaved-guard';
 import type { PageProps } from '@/types';
 
 const pages = {
+    dashboard: DashboardPage,
+    'invite-members': InviteMembersPage,
     members: MembersPage,
     settings: SettingsPage,
     items: ItemsPage,

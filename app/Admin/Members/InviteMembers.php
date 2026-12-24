@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Members;
+
+use App\Admin\Lists\PendingRegistrationLinks;
+use App\Admin\Screen;
+use App\Admin\Settings\Screens\RegistrationSettings;
+use App\Features\Auth\MemberCapacity;
+use App\Features\Auth\RegistrationMode;
+use App\Models\InviteLink;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Http\Request;
+
+/** OpenPNE 3 pc_backend member/invite. */
+final class InviteMembers extends Screen
+{
+    /** How many links are revoked at once. */
+    public const int MAX_SELECTED = 100;
+
+    protected static int $navigationSort = 2;
+
+    protected static Heroicon $navigationIcon = Heroicon::OutlinedEnvelope;
+
+    public static function getNavigationLabel(): string
+    {
+        return __('Member invites');
+    }
+
+    public static function getNavigationGroup(): string
+    {
+        return __('Members');
+    }
+
+    public static function canAccess(): bool
+    {
+        return RegistrationMode::current()->allowsAdminInvite();
+    }
+
+    public function links(): array
+    {
+        return [RegistrationSettings::class];
+    }
+
+    /** @return array<string, mixed> */
+    public function toProps(Request $request): array
+    {
+        return [
+            ...$this->head(),
+            'full' => app(MemberCapacity::class)->isFull(),
+            'list' => (new PendingRegistrationLinks)->toProps($request),
+            'maxSelected' => self::MAX_SELECTED,
+            'inviteLinks' => $this->inviteLinks(),
+        ];
+    }
+
+    /** @return list<array<string, mixed>> those members have made that still work */
+    private function inviteLinks(): array
+    {
+        if (! RegistrationMode::current()->allowsMemberInvite()) {
+            return [];
+        }
+
+        return InviteLink::open()->with('member:id,name')->latest('id')->get()
+            ->map(static fn (InviteLink $link): array => [
+                'id' => (int) $link->getKey(),
+                'member' => (string) $link->member?->name,
+                'uses' => $link->uses,
+                'maxUses' => $link->max_uses,
+                'createdAt' => $link->created_at?->format('Y-m-d H:i'),
+                'expiresAt' => $link->expires_at->format('Y-m-d H:i'),
+            ])->all();
+    }
+}

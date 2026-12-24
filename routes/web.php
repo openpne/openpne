@@ -1,7 +1,9 @@
 <?php
 
 use App\Admin\AdminApp;
+use App\Admin\Http\DashboardController;
 use App\Admin\Http\FreshProof;
+use App\Admin\Http\InvitesController;
 use App\Admin\Http\ItemsController;
 use App\Admin\Http\MembersController;
 use App\Admin\Http\SettingsController;
@@ -167,6 +169,15 @@ Route::prefix('/admin/members')->name('admin.members')->group(function () {
     Route::post('/proof', FreshProof::class)->name('.proof');
     Route::post('/{member}/{operation}', [MembersController::class, 'operate'])->whereNumber('member')->name('.operate')
         ->missing(fn (Request $request) => MembersController::gone($request));
+});
+Route::get('/admin', [DashboardController::class, 'show'])->name('admin.dashboard');
+Route::post('/admin/dashboard/default-group', [DashboardController::class, 'createDefaultGroup'])->name('admin.dashboard.default_group');
+Route::prefix('/admin/invite-members')->name('admin.invites')->group(function () {
+    Route::get('/', [InvitesController::class, 'index']);
+    Route::post('/', [InvitesController::class, 'send'])->name('.send');
+    Route::post('/revoke', [InvitesController::class, 'revoke'])->name('.revoke');
+    Route::post('/links/{link}/stop', [InvitesController::class, 'stopLink'])->whereNumber('link')->name('.stop_link')
+        ->missing(fn () => InvitesController::linkGone());
 });
 Route::prefix('/admin/{items}')->where(['items' => implode('|', array_keys(AdminApp::items())), 'id' => '[0-9]+'])->name('admin.items')->group(function () {
     Route::get('/', [ItemsController::class, 'index']);

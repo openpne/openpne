@@ -2,18 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature\Filament;
+namespace Tests\Feature\Admin;
 
+use App\Admin\Members\InviteMembers;
 use App\Features\Auth\RegistrationTokenSource;
-use App\Filament\Pages\InviteMembers;
 use App\Models\Member;
 use App\Notifications\Auth\RegistrationLinkNotification;
 use App\Support\SnsSettingKey;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class InviteMembersTest extends TestCase
@@ -24,7 +22,6 @@ class InviteMembersTest extends TestCase
     {
         parent::setUp();
 
-        Filament::setCurrentPanel('admin');
         $this->actingAsAdmin();
     }
 
@@ -33,10 +30,9 @@ class InviteMembersTest extends TestCase
         Notification::fake();
         Member::factory()->create(['email' => 'taken@example.com']);
 
-        Livewire::test(InviteMembers::class)
-            ->fillForm(['emails' => "alice@example.com\nBob@example.com\ntaken@example.com\nnot-an-email"])
-            ->call('send')
-            ->assertHasNoErrors();
+        $this->post(InviteMembers::getUrl(), ['emails' => "alice@example.com\nBob@example.com\ntaken@example.com\nnot-an-email"])->assertRedirect(InviteMembers::getUrl())->assertSessionHasNoErrors();
+
+        $this->assertSame(__(':sent sent, :skipped already registered, :invalid invalid.', ['sent' => 2, 'skipped' => 1, 'invalid' => 1]), session('status'));
 
         // alice + bob issued, taken skipped (already a member), the garbage line ignored.
         $this->assertDatabaseCount('registration_tokens', 2);
@@ -58,10 +54,7 @@ class InviteMembersTest extends TestCase
     {
         Notification::fake();
 
-        Livewire::test(InviteMembers::class)
-            ->fillForm(['emails' => "dup@example.com\nDUP@example.com"])
-            ->call('send')
-            ->assertHasNoErrors();
+        $this->post(InviteMembers::getUrl(), ['emails' => "dup@example.com\nDUP@example.com"])->assertRedirect(InviteMembers::getUrl())->assertSessionHasNoErrors();
 
         $this->assertDatabaseCount('registration_tokens', 1);
     }
@@ -70,10 +63,7 @@ class InviteMembersTest extends TestCase
     {
         Notification::fake();
 
-        Livewire::test(InviteMembers::class)
-            ->fillForm(['emails' => "pasted@example.com\u{3000}\n\u{00A0}nbsp@example.com"])
-            ->call('send')
-            ->assertHasNoErrors();
+        $this->post(InviteMembers::getUrl(), ['emails' => "pasted@example.com\u{3000}\n\u{00A0}nbsp@example.com"])->assertRedirect(InviteMembers::getUrl())->assertSessionHasNoErrors();
 
         $this->assertSame(['nbsp@example.com', 'pasted@example.com'], DB::table('registration_tokens')->orderBy('email')->pluck('email')->all());
     }
@@ -81,9 +71,16 @@ class InviteMembersTest extends TestCase
     public function test_the_page_is_available_in_admin_only_mode_but_not_when_closed(): void
     {
         $this->setSnsSetting(SnsSettingKey::RegistrationMode, 'admin_only');
-        $this->assertTrue(InviteMembers::canAccess());
+        $this->get(InviteMembers::getUrl())->assertOk();
 
         $this->setSnsSetting(SnsSettingKey::RegistrationMode, 'closed');
-        $this->assertFalse(InviteMembers::canAccess());
+        $this->get(InviteMembers::getUrl())->assertForbidden();
+        $this->post(InviteMembers::getUrl(), ['emails' => 'late@example.com'])->assertForbidden();
+        $this->assertDatabaseCount('registration_tokens', 0);
+    }
+
+    public function test_an_empty_form_is_refused(): void
+    {
+        $this->from(InviteMembers::getUrl())->post(InviteMembers::getUrl(), ['emails' => " \n"])->assertRedirect(InviteMembers::getUrl())->assertSessionHasErrors('emails');
     }
 }

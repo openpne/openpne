@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Dashboard\Dashboard;
 use App\Admin\Items\ItemsScreen;
+use App\Admin\Members\InviteMembers;
 use App\Admin\Members\MemberListScreen;
 use App\Admin\Settings\Screens;
 use App\Admin\Settings\SettingsScreen;
@@ -24,7 +26,9 @@ final class AdminApp
 {
     /** @var list<class-string<Screen>> */
     public const SCREENS = [
+        Dashboard::class,
         MemberListScreen::class,
+        InviteMembers::class,
         ...self::ITEMS,
         ...self::SETTINGS,
     ];
@@ -66,15 +70,19 @@ final class AdminApp
     /** Whether a URL opens a screen of this app, so that a visit can swap it in. */
     public static function serves(string $url): bool
     {
-        $path = Str::after((string) strtok($url, '?#'), url('/admin').'/');
+        $url = (string) strtok($url, '?#');
+        $panel = url('/admin');
 
-        return array_any(self::SCREENS, static fn (string $screen): bool => $screen::serves($path));
+        return ($url === $panel || str_starts_with($url, $panel.'/')) && self::servesPath(substr($url, strlen($panel)));
     }
 
-    /** Whether a request is this app's to answer: for one of its screens, or for an operation, whose address is under the screen's. */
+    /**
+     * Whether a request is this app's to answer: for one of its screens, or for an operation, whose address
+     * is under the screen's. By the path alone: behind a proxy the request can read http where links are https.
+     */
     public static function answers(Request $request): bool
     {
-        return self::serves($request->url())
+        return self::servesPath(Str::after('/'.$request->path(), '/admin'))
             || (! $request->isMethod('GET') && array_any(self::SCREENS, static fn (string $screen): bool => $request->is('admin/'.$screen::slug().'/*')));
     }
 
@@ -133,6 +141,12 @@ final class AdminApp
                 'badge' => $item->getBadge(),
                 'children' => self::rows($item->getChildItems()),
             ])->all());
+    }
+
+    /** @param  string  $path  what follows /admin */
+    private static function servesPath(string $path): bool
+    {
+        return array_any(self::SCREENS, static fn (string $screen): bool => $screen::serves(trim($path, '/')));
     }
 
     /**

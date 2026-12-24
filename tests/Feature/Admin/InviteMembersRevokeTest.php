@@ -2,21 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature\Filament;
+namespace Tests\Feature\Admin;
 
+use App\Admin\Members\InviteMembers;
+use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Auth\Actions\RevokeRegistrationLink;
 use App\Features\Auth\MemberCapacity;
 use App\Features\Auth\RegistrationTokenSource;
-use App\Filament\Pages\InviteMembers;
 use App\Models\AdminRoleInvite;
 use App\Models\Member;
 use App\Models\RegistrationToken;
 use App\Support\SnsSettingKey;
-use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
-use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\TestCase;
 
@@ -31,7 +30,6 @@ class InviteMembersRevokeTest extends TestCase
     {
         parent::setUp();
 
-        Filament::setCurrentPanel('admin');
         $this->admin = $this->createAdmin();
         $this->actingAsAdmin($this->admin);
         $this->captureSecurityLog();
@@ -49,12 +47,12 @@ class InviteMembersRevokeTest extends TestCase
         $marked = $this->link('marked@example.com', RegistrationTokenSource::AdminInvite);
         $this->roleInvite('marked@example.com');
 
-        Livewire::test(InviteMembers::class)
-            ->assertCanSeeTableRecords([$self, $member, $admin])
-            ->assertCanNotSeeTableRecords([$role, $expired, $marked])
-            ->assertSee('Inviting Member')
-            ->assertSee(__('Expires :time', ['time' => $admin->created_at->copy()->addMinutes($this->ttl())->format('Y-m-d H:i')]))
-            ->assertDontSee($member->token);
+        $response = $this->get(InviteMembers::getUrl())->assertOk()->assertDontSee($member->token)->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('invite-members', false)
+            ->where('list.rows', fn ($rows): bool => $rows->pluck('id')->sort()->values()->all() === [$self->getKey(), $member->getKey(), $admin->getKey()])
+            ->where('list.rows.0.expiresAt', $admin->created_at->copy()->addMinutes($this->ttl())->format('Y-m-d H:i')));
+        $this->assertSame('Inviting Member', $response->inertiaProps('list.rows.1.inviter'));
+        $this->assertTrue($response->inertiaProps('list.rows.1.byMember'));
     }
 
     public function test_revoking_a_row_removes_the_link_frees_its_seat_and_logs_it(): void
@@ -62,9 +60,7 @@ class InviteMembersRevokeTest extends TestCase
         $link = $this->link('a@example.com', RegistrationTokenSource::AdminInvite);
         $this->assertSame(1, app(MemberCapacity::class)->pending());
 
-        Livewire::test(InviteMembers::class)
-            ->callAction(TestAction::make('revoke')->table($link))
-            ->assertNotified(__('The link was revoked'));
+        $this->revoke($link)->assertRedirect(InviteMembers::getUrl())->assertSessionHas('status', __('The link was revoked'));
 
         $this->assertModelMissing($link);
         $this->assertSame(0, app(MemberCapacity::class)->pending());
@@ -74,49 +70,15 @@ class InviteMembersRevokeTest extends TestCase
         $this->assertStringNotContainsString('a@example.com', json_encode($records[0]['context'], JSON_THROW_ON_ERROR));
     }
 
-    /** A click on a row that left the list since it was drawn opens nothing; the redraw drops the row. */
-    public function test_a_row_gone_before_the_click_is_not_reported_as_revoked(): void
+    public function test_a_link_gone_meanwhile_is_not_reported_as_revoked(): void
     {
         $link = $this->link('a@example.com', RegistrationTokenSource::AdminInvite);
-        $page = Livewire::test(InviteMembers::class);
         $link->delete(); // registered meanwhile
 
-        $page->call('mountAction', 'revoke', [], ['table' => true, 'recordKey' => (string) $link->getKey()])
-            ->assertHasNoErrors()
-            ->assertCanNotSeeTableRecords([$link]);
-        $this->assertSame([], $page->instance()->mountedActions);
-    }
+        $this->revoke($link)->assertSessionHas('error', __('The link could not be revoked: it was used, expired or changed meanwhile.'));
 
-    public function test_a_row_gone_while_the_confirmation_is_open_is_not_reported_as_revoked(): void
-    {
-        $link = $this->link('a@example.com', RegistrationTokenSource::AdminInvite);
-        $page = Livewire::test(InviteMembers::class)
-            ->call('mountAction', 'revoke', [], ['table' => true, 'recordKey' => (string) $link->getKey()]);
-        $link->delete();
-
-        $page->call('callMountedAction')
-            ->assertNotNotified(__('The link was revoked'));
         $this->assertSame([], $this->revokedLog());
-    }
-
-    public function test_a_row_out_of_reach_by_the_time_the_revoke_runs_asks_for_a_refresh(): void
-    {
-        $link = $this->link('a@example.com', RegistrationTokenSource::AdminInvite);
-        $page = Livewire::test(InviteMembers::class);
-        // Filament still resolves the row the moment the action runs, the delete misses it a moment later.
-        $this->app->bind(RevokeRegistrationLink::class, fn () => new class extends RevokeRegistrationLink
-        {
-            public function __invoke(int $tokenId, Member $actor): bool
-            {
-                RegistrationToken::whereKey($tokenId)->delete();
-
-                return parent::__invoke($tokenId, $actor);
-            }
-        });
-
-        $page->callAction(TestAction::make('revoke')->table($link))
-            ->assertNotified(__('The link could not be revoked'));
-        $this->assertSame([], $this->revokedLog());
+        $this->assertDatabaseCount('admin_operations', 0);
     }
 
     public function test_the_revoke_refuses_used_expired_and_administrator_rows(): void
@@ -144,11 +106,10 @@ class InviteMembersRevokeTest extends TestCase
     public function test_a_link_mailed_again_to_the_same_row_is_revoked_but_a_reissued_row_is_not(): void
     {
         $link = $this->link('a@example.com', RegistrationTokenSource::AdminInvite);
-        $page = Livewire::test(InviteMembers::class);
         // Re-issuing upserts on the address, so the row (and its id) stays while the token changes.
         RegistrationToken::whereKey($link->getKey())->update(['token' => hash('sha256', 'newer'), 'created_at' => now()]);
 
-        $page->callAction(TestAction::make('revoke')->table($link));
+        $this->revoke($link);
         $this->assertModelMissing($link);
 
         $other = $this->link('b@example.com', RegistrationTokenSource::AdminInvite);
@@ -166,51 +127,34 @@ class InviteMembersRevokeTest extends TestCase
         $b = $this->link('b@example.com', RegistrationTokenSource::MemberInvite, Member::factory()->create());
         $c = $this->link('c@example.com', RegistrationTokenSource::Selfservice);
         $unticked = $this->link('d@example.com', RegistrationTokenSource::Selfservice);
-        $page = Livewire::test(InviteMembers::class)->selectTableRecords([$a->getKey(), $b->getKey(), $c->getKey()]);
         $c->delete(); // registered meanwhile
 
-        $page->callAction(TestAction::make('revokeSelected')->table()->bulk())
-            ->assertNotified(Notification::make()->warning()->title(__('Links revoked'))
-                ->body(__(':revoked revoked, :missed not revoked: used, expired or changed meanwhile.', ['revoked' => 2, 'missed' => 1])));
+        $this->revoke($a, $b, $c)->assertSessionHas('error', $this->tally(2, 1));
 
         $this->assertModelMissing($a);
         $this->assertModelMissing($b);
         $this->assertModelExists($unticked);
         $this->assertCount(2, $this->revokedLog());
+        $this->assertDatabaseHas('admin_operations', ['operation' => AdminOperationType::InvitationsRevoked->value, 'details' => '{"count":2}']);
     }
 
     public function test_a_bulk_revoke_that_removes_nothing_does_not_say_revoked(): void
     {
         $a = $this->link('a@example.com', RegistrationTokenSource::AdminInvite);
-        $page = Livewire::test(InviteMembers::class)->selectTableRecords([$a->getKey()]);
+        $b = $this->link('b@example.com', RegistrationTokenSource::AdminInvite);
         $a->delete();
+        $b->delete();
 
-        $page->callAction(TestAction::make('revokeSelected')->table()->bulk())
-            ->assertNotified(Notification::make()->warning()->title(__('The links could not be revoked'))
-                ->body(__(':revoked revoked, :missed not revoked: used, expired or changed meanwhile.', ['revoked' => 0, 'missed' => 1])));
-    }
-
-    public function test_select_all_ticks_only_the_rows_on_the_page(): void
-    {
-        foreach (range(1, 30) as $i) {
-            $this->link("u{$i}@example.com", RegistrationTokenSource::AdminInvite, createdAt: now()->subSeconds($i));
-        }
-
-        $page = Livewire::test(InviteMembers::class)->instance();
-
-        $this->assertCount($page->getTableRecordsPerPage(), $page->getAllSelectableTableRecordKeys());
+        $this->revoke($a, $b)->assertSessionHas('error', $this->tally(0, 2))->assertSessionMissing('status');
     }
 
     public function test_the_bulk_revoke_skips_an_address_marked_for_administrator_meanwhile(): void
     {
         $a = $this->link('a@example.com', RegistrationTokenSource::AdminInvite);
         $b = $this->link('b@example.com', RegistrationTokenSource::AdminInvite);
-        $page = Livewire::test(InviteMembers::class)->selectTableRecords([$a->getKey(), $b->getKey()]);
         $this->roleInvite('b@example.com');
 
-        $page->callAction(TestAction::make('revokeSelected')->table()->bulk())
-            ->assertNotified(Notification::make()->warning()->title(__('Links revoked'))
-                ->body(__(':revoked revoked, :missed not revoked: used, expired or changed meanwhile.', ['revoked' => 1, 'missed' => 1])));
+        $this->revoke($a, $b)->assertSessionHas('error', $this->tally(1, 1));
 
         $this->assertModelMissing($a);
         $this->assertModelExists($b);
@@ -222,37 +166,45 @@ class InviteMembersRevokeTest extends TestCase
         $this->setSnsSetting(SnsSettingKey::MemberCapacity, Member::query()->whereNull('owner_member_id')->count() + 1);
         $this->assertTrue(app(MemberCapacity::class)->isFull());
 
-        Livewire::test(InviteMembers::class)
-            ->assertSee(__('The site is at its member capacity, so no one can be invited.'))
-            ->assertCanSeeTableRecords([$link])
-            ->callAction(TestAction::make('revoke')->table($link))
-            // The same response, not the next one, gives the form back.
-            ->assertSee(__('Send invitations'))
-            ->assertDontSee(__('The site is at its member capacity, so no one can be invited.'));
+        $this->get(InviteMembers::getUrl())->assertInertia(fn (AssertableInertia $page) => $page->where('full', true)->where('list.rows.0.id', $link->getKey()));
+
+        $this->revoke($link);
+
+        $this->get(InviteMembers::getUrl())->assertInertia(fn (AssertableInertia $page) => $page->where('full', false)->has('list.rows', 0));
 
         $this->assertModelMissing($link);
         $this->assertFalse(app(MemberCapacity::class)->isFull());
     }
 
-    public function test_a_bulk_revoke_at_capacity_gives_the_form_back_at_once(): void
-    {
-        $link = $this->link('a@example.com', RegistrationTokenSource::AdminInvite);
-        $this->setSnsSetting(SnsSettingKey::MemberCapacity, Member::query()->whereNull('owner_member_id')->count() + 1);
-
-        Livewire::test(InviteMembers::class)
-            ->selectTableRecords([$link->getKey()])
-            ->callAction(TestAction::make('revokeSelected')->table()->bulk())
-            ->assertSee(__('Send invitations'));
-    }
-
     public function test_a_page_left_open_cannot_revoke_once_registration_is_closed(): void
     {
         $link = $this->link('a@example.com', RegistrationTokenSource::AdminInvite);
-        $page = Livewire::test(InviteMembers::class);
         $this->setSnsSetting(SnsSettingKey::RegistrationMode, 'closed');
 
-        $page->call('mountAction', 'revoke', [], ['table' => true, 'recordKey' => (string) $link->getKey()])->assertForbidden();
+        $this->revoke($link)->assertForbidden();
+
         $this->assertModelExists($link);
+    }
+
+    public function test_the_newest_is_first_and_an_address_can_be_searched(): void
+    {
+        $again = $this->link('again@example.com', RegistrationTokenSource::AdminInvite, createdAt: now()->subHour());
+        $this->link('older@example.com', RegistrationTokenSource::AdminInvite, createdAt: now()->subMinutes(30));
+        RegistrationToken::whereKey($again->getKey())->update(['created_at' => now()]); // invited again
+
+        $this->assertSame(['again@example.com', 'older@example.com'], array_column($this->get(InviteMembers::getUrl())->inertiaProps('list.rows'), 'email'));
+        $this->assertSame(['older@example.com'], array_column($this->get(InviteMembers::getUrl().'?q=older')->inertiaProps('list.rows'), 'email'));
+        $this->assertSame(['older@example.com', 'again@example.com'], array_column($this->get(InviteMembers::getUrl().'?sort=created_at')->inertiaProps('list.rows'), 'email'));
+    }
+
+    private function revoke(RegistrationToken ...$links): TestResponse
+    {
+        return $this->post(InviteMembers::getUrl().'/revoke', ['ids' => array_map(static fn (RegistrationToken $link): int => (int) $link->getKey(), $links)]);
+    }
+
+    private function tally(int $revoked, int $missed): string
+    {
+        return __(':revoked revoked, :missed not revoked: used, expired or changed meanwhile.', ['revoked' => $revoked, 'missed' => $missed]);
     }
 
     private function link(string $email, RegistrationTokenSource $source, ?Member $inviter = null, mixed $createdAt = null): RegistrationToken
