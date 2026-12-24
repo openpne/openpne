@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\GroupTalk;
 
+use App\Database\SingleStatement;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
@@ -72,7 +73,7 @@ class GroupTalkRoomNotificationRows
         // In one order, so that two messages of a room announced at once do not wait for each other's rows.
         sort($older);
         foreach (array_chunk($older, self::DELETE_CHUNK) as $ids) {
-            DB::transaction(fn (): int => DB::table('notifications')->whereIn('id', $ids)->delete(), attempts: 5);
+            SingleStatement::redo(DB::connection(), fn (): int => DB::table('notifications')->whereIn('id', $ids)->delete());
         }
     }
 

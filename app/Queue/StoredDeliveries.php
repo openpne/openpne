@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Queue;
 
+use App\Database\SingleStatement;
 use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Queue\DatabaseQueue;
 use Illuminate\Queue\WorkerOptions;
@@ -19,16 +20,21 @@ use NotificationChannels\WebPush\WebPushChannel;
  */
 final class StoredDeliveries
 {
-    /** Names of their own: a site that once ran on `database` may still hold old jobs in the default queue. */
-    private const PUSHES = 'deferred-push';
+    /**
+     * Names of their own: a site that once ran on `database` may still hold old jobs in the default queue.
+     * In the order of the alphabet, which `isWaiting()` reads them in, what is sent first comes first.
+     */
+    private const PUSHES = 'deferred-device';
 
     private const MAILS = 'deferred-mail';
 
     /** Six columns a row, and SQLite before 3.32 takes 999 bound parameters in one statement. */
     private const ROWS_PER_INSERT = 100;
 
-    /** Longer than one delivery is likely to take, as the lock is renewed between two. */
-    private const LOCK_SECONDS = 120;
+    /** Longer than a slow mail server takes for one mail, as the lock is renewed between two and a second process would send it again. */
+    private const LOCK_SECONDS = 300;
+
+    private const RENEW_AFTER_SECONDS = 15;
 
     /** Counted by the runs, as a worker does: a mail server that is down for a moment gets another try. */
     private const TRIES = 3;
@@ -39,11 +45,12 @@ final class StoredDeliveries
     public function store(array $jobs): void
     {
         foreach (array_chunk($jobs, self::ROWS_PER_INSERT) as $some) {
+            self::renewTimeLimit();
             [$pushes, $mails] = collect($some)->partition(fn (SendQueuedNotifications $job): bool => $job->channels === [WebPushChannel::class]);
 
             foreach ([self::PUSHES => $pushes, self::MAILS => $mails] as $queue => $of) {
                 if ($of->isNotEmpty()) {
-                    $this->queue()->bulk($of->values()->all(), '', $queue);
+                    SingleStatement::redo($this->queue()->getDatabase(), fn () => $this->queue()->bulk($of->values()->all(), '', $queue));
                 }
             }
         }
@@ -58,12 +65,13 @@ final class StoredDeliveries
         }
 
         $renewed = time();
+        $stored = null;
         $options = new WorkerOptions(backoff: self::BACKOFF_SECONDS, maxTries: self::TRIES);
 
         try {
             // An update of the site closes it first, and then changes the code and the tables under this process.
             while (! app()->isDownForMaintenance() && ! self::isShortOfMemory()) {
-                if (time() - $renewed >= self::LOCK_SECONDS / 4) {
+                if (time() - $renewed >= self::RENEW_AFTER_SECONDS) {
                     if (! $lock->refresh(self::LOCK_SECONDS)) {
                         return;
                     }
@@ -75,6 +83,12 @@ final class StoredDeliveries
                 if ($job === null) {
                     return;
                 }
+
+                // Most likely another post: what this process remembers of the settings may have been changed since.
+                if ($stored !== null && $stored !== $job->payload()['createdAt']) {
+                    app()->forgetScopedInstances();
+                }
+                $stored = $job->payload()['createdAt'];
 
                 self::renewTimeLimit();
                 // Reported here; the worker has put the job back for another try by the time it throws.
@@ -94,8 +108,8 @@ final class StoredDeliveries
     }
 
     /**
-     * Whether something is due and nobody is at it, told from one row: whoever sends takes the oldest first,
-     * so while somebody does, that one is taken.
+     * Whether something is due and nobody is at it, told from one row: whoever sends takes the first one,
+     * so while somebody does, that one is taken. Ordered as the index on `queue` is.
      */
     private function isWaiting(): bool
     {
@@ -103,6 +117,7 @@ final class StoredDeliveries
         $oldest = DB::connection($config['connection'])->table($config['table'])
             ->whereIn('queue', [self::PUSHES, self::MAILS])
             ->where('available_at', '<=', now()->getTimestamp())
+            ->orderBy('queue')
             ->orderBy('id')
             ->first(['reserved_at']);
 

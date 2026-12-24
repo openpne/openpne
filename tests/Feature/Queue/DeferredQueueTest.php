@@ -16,6 +16,7 @@ use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Notifications\Events\NotificationSent;
+use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Cache;
@@ -161,6 +162,30 @@ class DeferredQueueTest extends TestCase
 
         $this->assertSame(3, $tries);
         $this->assertSame([], $this->waiting());
+    }
+
+    public function test_a_process_that_goes_on_to_a_later_post_reads_the_settings_again(): void
+    {
+        config(['cache.default' => 'database']);
+        [$author] = Member::factory()->count(2)->create()->all();
+        $enabled = [];
+        Event::listen(function (NotificationSent $event) use (&$enabled): void {
+            if ($event->channel !== 'mail') {
+                return;
+            }
+            $enabled[] = app(MailTemplateService::class)->isEnabled(MailTemplate::DirectMessageReceived);
+            if (count($enabled) === 1) {
+                // What other requests do meanwhile: an administrator switches a mail off, and somebody posts.
+                DB::table('mail_templates')->insert(['key' => MailTemplate::DirectMessageReceived->value, 'is_enabled' => false]);
+                DB::table('cache')->delete();
+                $this->travel(1)->seconds();
+                app(StoredDeliveries::class)->store([new SendQueuedNotifications($event->notifiable, $event->notification, ['mail'])]);
+            }
+        });
+
+        $this->publish($author);
+
+        $this->assertSame([true, false], $enabled);
     }
 
     public function test_pushes_go_ahead_of_mails(): void

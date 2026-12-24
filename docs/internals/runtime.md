@@ -274,10 +274,11 @@ one after the other.
 - A delivery that fails is reported and tried again after a minute, three times in all.
 - `max_execution_time` is renewed for each. Where the host disables `set_time_limit()`, fixes the limit
   (`php_admin_value`), or stops a long process itself, the rest is taken up after a later request of any signed-in
-  member ([`TickHousekeeping`](../../app/Http/Middleware/TickHousekeeping.php)), two minutes later at the soonest.
-- The queues have names of their own, `deferred-push` and `deferred-mail`: what an earlier `database` setting left in
+  member ([`TickHousekeeping`](../../app/Http/Middleware/TickHousekeeping.php)), within five minutes. The delivery it was at
+  goes out again, so that one may arrive twice.
+- The queues have names of their own, `deferred-device` and `deferred-mail`: what an earlier `database` setting left in
   `default` is not sent months later. A site that moves to a worker with deliveries still waiting has it take
-  them with `queue:work --queue=default,deferred-push,deferred-mail`.
+  them with `queue:work --queue=default,deferred-device,deferred-mail`.
 
 Any other notification queued by a deferred job is sent there and then
 ([`DeferredQueue`](../../app/Queue/DeferredQueue.php)); the framework would hold it in memory until that job ends.

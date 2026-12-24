@@ -54,7 +54,7 @@ class JobTableTest extends TestCase
 
         // A mail for each of the three others; their rows are written already.
         $this->assertSame(array_fill(0, 3, $outside + 1), $levels);
-        $this->assertSame(2, $begun, 'one for the rows and one for the jobs');
+        $this->assertSame(1, $begun);
         $this->assertSame(3, DB::table('jobs')->count());
         $this->assertSame(3, DB::table('notifications')->count());
     }

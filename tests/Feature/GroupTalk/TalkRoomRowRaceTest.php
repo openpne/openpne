@@ -95,8 +95,8 @@ class TalkRoomRowRaceTest extends TestCase
         $message = GroupMessage::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey()]);
 
         $inserted = 0;
-        DB::listen(function (QueryExecuted $query) use (&$inserted): void {
-            if (str_starts_with($query->sql, 'insert into `notifications`') && ++$inserted === 1) {
+        DB::beforeExecuting(function (string $sql) use (&$inserted): void {
+            if (str_starts_with($sql, 'insert into `notifications`') && ++$inserted === 1) {
                 throw new RuntimeException('Deadlock found when trying to get lock; try restarting transaction');
             }
         });

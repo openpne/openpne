@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use App\Database\SingleStatement;
 use App\Listeners\Notifications\SendWebPushNudge;
 use App\Models\Member;
 use App\Notifications\Push\WebPushConfig;
@@ -110,7 +111,7 @@ final class BroadcastFanout
                 }
             }
             // Two broadcasts of one room delete and insert rows of the same members, and MySQL may refuse one as a deadlock.
-            DB::transaction(fn (): bool => DB::table('notifications')->insert($rows), attempts: 5);
+            SingleStatement::redo(DB::connection(), fn (): bool => DB::table('notifications')->insert($rows));
         }
 
         return $nudges;
