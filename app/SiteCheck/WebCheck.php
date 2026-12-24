@@ -220,9 +220,11 @@ final class WebCheck
                 ($data['gd_bundled'] ?? true) !== false,
             ),
             $this->upload((string) ($ini['upload_max_filesize'] ?? ''), (string) ($ini['post_max_size'] ?? '')),
-            str_starts_with($sapi, 'cgi') && ($ini['opcache.file_cache'] ?? '') === ''
-                ? Finding::warn('web.opcache', 'web_cgi_opcache', ['sapi' => $sapi])
-                : null,
+            match (true) {
+                str_starts_with($sapi, 'cgi') && ($ini['opcache.file_cache'] ?? '') === '' => Finding::warn('web.opcache', 'web_cgi_opcache', ['sapi' => $sapi]),
+                ! filter_var($ini['opcache.enable'] ?? true, FILTER_VALIDATE_BOOLEAN) => Finding::warn('web.opcache', 'web_opcache_off'),
+                default => null,
+            },
             $this->runner((bool) ($data['wrote'] ?? false), $owner, $this->layout->public.'/'.$name.'.php'),
             $this->proxy(
                 array_map('strval', is_array($data['proxy_headers'] ?? null) ? $data['proxy_headers'] : []),

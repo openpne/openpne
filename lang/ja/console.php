@@ -124,6 +124,7 @@ return [
         'web_upload' => 'Web のアップロードの上限: upload_max_filesize :upload、post_max_size :post',
         'web_upload_low' => 'Web のアップロードの上限が足りません(upload_max_filesize :upload、post_max_size :post)。Web の PHP の設定(docs/installing.md の手順 4 の php_admin_value の行、共用サーバーではサーバーの管理画面の PHP の設定)で、それぞれ :need_upload 以上と :need_post 以上にしてください。',
         'web_cgi_opcache' => 'Web の PHP が CGI 版(:sapi)で、opcache.file_cache がありません。ページごとにコードを読み直して、1 秒ほどかかることがあります。選べるならモジュール版に、無理ならサーバーの管理画面の PHP の設定で opcache.file_cache を自分のフォルダにしてください。',
+        'web_opcache_off' => 'Web の PHP で OPcache が切れています。ページごとにコードを読み直すので、どのページも零点何秒か遅くなります。Web の php.ini で opcache.enable を 1 にしてください。共用サーバーでは、管理画面の PHP の設定で変えます。',
         'web_runner_unwritable' => 'Web の PHP が :path に書き込めません。別のユーザーで動いているか、権限がありません。このサイトは、Web の PHP がこのアカウントで動く必要があります。',
         'web_runner_unknown' => 'Web の PHP がこのアカウントで動いているかは、分かりませんでした。',
         'web_runner' => 'Web の PHP は、このアカウントで動いています。',
