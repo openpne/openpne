@@ -21,8 +21,8 @@ class ReactionAggregates
      *                                          never written as a literal
      * @param  list<int>  $ids
      * @return array<int, list<array{emoji: string, count: int, mine: bool, face?: array{name: string, color: string|null, textColor: string|null, imageUrl: string|null}}>> keyed by content id;
-     *                                                                                                                                               content nobody reacted to has no key at all,
-     *                                                                                                                                               and none has one while the reactions unit is off
+     *                                                                                                                                                                       content nobody reacted to has no key at all,
+     *                                                                                                                                                                       and none has one while the reactions unit is off
      */
     public function __invoke(?Member $viewer, string $reactable, array $ids): array
     {
