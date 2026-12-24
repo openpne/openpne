@@ -6,8 +6,9 @@ test('an administrator changes a setting, is asked before leaving it unsaved, an
     await page.goto('/admin');
     await page.getByRole('link', { name: 'Link preview settings' }).click();
     await expect(page.getByRole('heading', { name: 'Link preview settings', level: 1 })).toBeVisible();
-    const preview = page.getByRole('switch', { name: 'Fetch link previews' });
-    const label = page.getByText('Fetch link previews');
+    // Not the previews themselves, which link-card.spec.ts needs on at any moment.
+    const preview = page.getByRole('switch', { name: 'Play YouTube videos on the page' });
+    const label = page.getByText('Play YouTube videos on the page');
     const before = await preview.isChecked();
     await label.click();
 
