@@ -39,17 +39,20 @@ vi.mock('@inertiajs/react', () => ({
 
 vi.mock('@/lib/chat/use-chat-stream', () => ({ useChatStream: () => world.stream }));
 vi.mock('@/lib/chat/use-mark-read', () => ({ useMarkRead: () => {} }));
-vi.mock('./composer', () => ({ TalkComposer: () => null }));
+vi.mock('./composer', () => ({ TalkComposer: ({ replyTo }: { replyTo: TalkMessage | null }) => <p>answering {replyTo?.body ?? 'nobody'}</p> }));
 vi.mock('./mute-toggle', () => ({ TalkMuteToggle: () => null }));
 
 vi.mock('./message-row', () => ({
-    TalkMessageRow: ({ message: row, reactions }: { message: TalkMessage; reactions: TalkRowReactions }) => {
+    TalkMessageRow: ({ message: row, reactions, onReply }: { message: TalkMessage; reactions: TalkRowReactions; onReply: () => void }) => {
         world.drawn.set(row.id, (world.drawn.get(row.id) ?? 0) + 1);
 
         return (
             <li data-talk-message-id={row.id}>
                 <button type="button" onClick={() => reactions.onToggle('👍', false)}>
                     react to {row.id}
+                </button>
+                <button type="button" onClick={onReply}>
+                    reply to {row.id}
                 </button>
             </li>
         );
@@ -161,4 +164,18 @@ test('a poll that lands while older messages are loading does not spend the plac
     world.stream = { ...world.stream, messages: [message(0), message(1), message(2), message(3), message(4)] };
     rerender(<GroupTalkIndex />);
     expect(window.scrollBy).toHaveBeenCalledTimes(1);
+});
+
+test('a staged reply shows its message as edited since, and as last seen once it is no longer on the page', () => {
+    const { rerender } = renderWithProviders(<GroupTalkIndex />);
+    fireEvent.click(screen.getByRole('button', { name: 'reply to 2' }));
+    expect(screen.getByText('answering message 2')).toBeTruthy();
+
+    world.stream = { ...world.stream, messages: [message(1), { ...message(2), body: 'reworded' }, message(3)] };
+    rerender(<GroupTalkIndex />);
+    expect(screen.getByText('answering reworded')).toBeTruthy();
+
+    world.stream = { ...world.stream, messages: [message(8)] };
+    rerender(<GroupTalkIndex />);
+    expect(screen.getByText('answering reworded')).toBeTruthy();
 });

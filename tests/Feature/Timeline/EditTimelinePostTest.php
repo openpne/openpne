@@ -179,6 +179,7 @@ class EditTimelinePostTest extends TestCase
 
         $this->post(route('timeline.update', $post), ['body' => ''])->assertRedirect($edit)->assertSessionHasErrors('body');
         $this->post(route('timeline.update', $reply), ['body' => 'mine as well'])->assertRedirect(route('timeline.show', $post));
+        $this->assertSame(1, substr_count((string) $this->get(route('timeline.show', $post))->getContent(), __('Saved.')));
 
         $this->actingAs(Member::factory()->create())->get(route('timeline.show', $post))->assertOk()
             ->assertSee('mine as well')->assertSee('('.__('Edited').')')->assertDontSee($edit);

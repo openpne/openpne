@@ -12,10 +12,6 @@
          alias to the box treatment, so there is no kind to reproduce; the frame keeps the heading
          inside the box and the OpenPNE 4 id stands. --}}
     <x-classic.parts id="timeline_show" :hand-written="true" :title="$title">
-        @if (session('status'))
-            <p role="status">{{ session('status') }}</p>
-        @endif
-
         {{-- OpenPNE 3 showSuccess.php's div.timeline-large > div#timeline-list shell around the
              thread root, which renders as the shared row; its comment link is a same-page jump
              to the reply form below. The row carries the whole thread here, oldest first

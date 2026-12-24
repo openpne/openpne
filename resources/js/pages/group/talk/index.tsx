@@ -218,7 +218,14 @@ export default function GroupTalkIndex() {
     const landing = useRef(anchor?.messageId ?? null);
     const [highlightId, setHighlightId] = useState(landing.current);
 
-    const [replyTo, setReplyTo] = useState<TalkMessage | null>(null);
+    // `press` tells one press on Reply from the next, on the same message too.
+    const [replyTo, setReplyTo] = useState<{ message: TalkMessage; press: number } | null>(null);
+    const stageReply = (message: TalkMessage) => setReplyTo((current) => ({ message, press: (current?.press ?? 0) + 1 }));
+    // Its author may edit the message while the answer to it is being written. Kept as last seen once it leaves the page.
+    const replyToNow = replyTo === null ? undefined : messages.find((message) => message.id === replyTo.message.id);
+    if (replyTo !== null && replyToNow !== undefined && replyToNow !== replyTo.message) {
+        setReplyTo({ ...replyTo, message: replyToNow });
+    }
 
     // Whether the reader is at the newest message: a conversation that scrolls itself while someone
     // is reading back through it has taken the page away from them.
@@ -389,12 +396,12 @@ export default function GroupTalkIndex() {
             appendMentions(mentions)(form);
             // Only when answering something — a present-but-empty reply_to_message_id 422s by design.
             if (parent !== null) {
-                form.append('reply_to_message_id', String(parent.id));
+                form.append('reply_to_message_id', String(parent.message.id));
             }
         });
         // Reached only when the write lands, and cleared only if it is still the reply just sent: a
         // refusal leaves the staged reply standing, and one staged mid-flight survives.
-        setReplyTo((current) => (current === parent ? null : current));
+        setReplyTo((current) => (current?.message.id === parent?.message.id && current?.press === parent?.press ? null : current));
         setAtBottom(true);
     };
 
@@ -468,7 +475,7 @@ export default function GroupTalkIndex() {
             hint.dismiss();
             sheet.open(id, row);
         },
-        reply: setReplyTo,
+        reply: stageReply,
         jumpToReply,
         toggleReaction,
         showReactors: (id, emoji) => setReactorsFor({ id, emoji }),
@@ -650,7 +657,7 @@ export default function GroupTalkIndex() {
                     canReply={canPost}
                     onToggle={(emoji, mine) => toggleReaction(sheetMessage.id, emoji, mine)}
                     onShowReactors={(opener) => setReactorsFor({ id: sheetMessage.id, opener })}
-                    onReply={() => setReplyTo(sheetMessage)}
+                    onReply={() => stageReply(sheetMessage)}
                     onEdit={(opener) => startEdit(sheetMessage, opener)}
                     onDelete={(opener) => void remove(sheetMessage.id, opener)}
                     returnFocusTo={sheet.press?.row ?? null}
@@ -682,7 +689,7 @@ export default function GroupTalkIndex() {
             )}
 
             {canPost ? (
-                <TalkComposer groupId={group.id} groupName={group.name} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} onSend={send} />
+                <TalkComposer groupId={group.id} groupName={group.name} replyTo={replyTo?.message ?? null} replyPress={replyTo?.press} onCancelReply={() => setReplyTo(null)} onSend={send} />
             ) : (
                 // With no composer standing on the screen's foot, this line takes back both the
                 // padding the frame gives it and the home-indicator strip.

@@ -236,6 +236,12 @@ export default function NotificationSettings() {
         web: t('In-app notifications'),
         mail: t('Email notifications'),
     };
+    // What a group's everyone / friends-only choice is about: its two kinds' captions each name one of the answers.
+    const newPostsLabel: Record<string, string> = {
+        timeline: t('New %activity% posts'),
+        diary: t('New %diaries%'),
+        direct_message: t('New messages'),
+    };
 
     const save = (settings: Record<string, Partial<Record<Channel, boolean>>>) => {
         setSaving(true);
@@ -262,6 +268,7 @@ export default function NotificationSettings() {
                     // per channel; everything else is a plain per-channel checkbox row.
                     const narrow = group.kinds.find((kind) => kind.dependOnNot !== null);
                     const broad = narrow ? group.kinds.find((kind) => kind.kind === narrow.dependOnNot) : undefined;
+                    const newPosts = newPostsLabel[group.key] ?? group.caption;
                     const singles = group.kinds.filter((kind) => kind !== narrow && kind !== broad);
 
                     return (
@@ -295,6 +302,7 @@ export default function NotificationSettings() {
                             ))}
                             {broad && narrow && (
                                 <div className="space-y-4">
+                                    <p aria-hidden className="text-sm text-foreground">{newPosts}</p>
                                     {CHANNELS.map((channel) => {
                                         const state: TriState = broad[channel] ? 'all' : narrow[channel] ? 'friends' : 'off';
                                         const options: { value: TriState; label: string }[] = [
@@ -305,7 +313,7 @@ export default function NotificationSettings() {
                                         const inherited = broad.siteDefault[channel] && narrow.siteDefault[channel];
                                         const legend = inherited ? `${channelLabel[channel]} ${t('(default)')}` : channelLabel[channel];
                                         return (
-                                            <RadioCardGroup key={channel} legend={`${group.caption} — ${legend}`}>
+                                            <RadioCardGroup key={channel} legend={`${newPosts} — ${legend}`}>
                                                 <p aria-hidden className="pb-1.5 text-sm text-foreground">
                                                     {channelLabel[channel]}
                                                     {inherited && <span className="text-muted-foreground"> {t('(default)')}</span>}

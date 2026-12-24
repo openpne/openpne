@@ -14,15 +14,15 @@ function replyPreview(message: TalkMessage, imageLabel: string, fileLabel: strin
     return body !== '' ? body : message.images.length > 0 ? imageLabel : message.files.length > 0 ? fileLabel : '';
 }
 
-function ReplyStrip({ replyTo, onCancel }: { replyTo: TalkMessage; onCancel: () => void }) {
+function ReplyStrip({ replyTo, press, onCancel }: { replyTo: TalkMessage; press?: number; onCancel: () => void }) {
     const t = useT();
     const strip = useRef<HTMLDivElement>(null);
 
     // MentionTextarea keeps its textarea ref private, so the composer's form is the handle that
-    // reaches the caret.
+    // reaches the caret. An edit or a reaction arriving for the message is no press on Reply, and must not take the focus.
     useEffect(() => {
         strip.current?.closest('form')?.querySelector('textarea')?.focus();
-    }, [replyTo]);
+    }, [replyTo.id, press]);
 
     const replyName = replyTo.author?.name ?? t('%Withdrawn_member%');
     const replyLine = replyPreview(replyTo, t('Image'), t('File'));
@@ -55,12 +55,15 @@ export function TalkComposer({
     groupId,
     groupName,
     replyTo,
+    replyPress,
     onCancelReply,
     onSend,
 }: {
     groupId: number;
     groupName: string;
     replyTo: TalkMessage | null;
+    /** Changes with every press on Reply, which brings the caret to the field. */
+    replyPress?: number;
     onCancelReply: () => void;
     onSend: (body: string, mentions: MentionPayloadRow[], images: File[]) => Promise<void>;
 }) {
@@ -83,7 +86,7 @@ export function TalkComposer({
         <ChatComposer
             onSend={send}
             onPutBack={putBack}
-            above={replyTo !== null && <ReplyStrip replyTo={replyTo} onCancel={onCancelReply} />}
+            above={replyTo !== null && <ReplyStrip replyTo={replyTo} press={replyPress} onCancel={onCancelReply} />}
             field={(body, setBody) => (
                 <MentionTextarea
                     aria-label={t('Message')}
