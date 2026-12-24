@@ -38,17 +38,20 @@ final class TalkReadCursorCheck
             return;
         }
 
-        $migrated = '`m`.`group_id` = `group_members`.`group_id` AND EXISTS (SELECT 1 FROM '.SourceRef::table('activity_data')
-            .' AS `a` WHERE `a`.`id` = `m`.`id` AND '.ActivityThread::landsInGroup('a').')';
-        $latest = static fn (string $column): string => "(SELECT `m`.`{$column}` FROM `group_messages` AS `m` WHERE {$migrated}"
-            .' ORDER BY `m`.`created_at` DESC, `m`.`id` DESC LIMIT 1)';
-        $atOrPastLatest = '(`talk_read_at` > '.$latest('created_at').' OR (`talk_read_at` = '.$latest('created_at').' AND `talk_read_message_id` >= '.$latest('id').'))';
-        $where = " WHERE EXISTS (SELECT 1 FROM `group_messages` AS `m` WHERE {$migrated}) AND NOT (`talk_read_message_id` <> 0 AND {$atOrPastLatest})";
+        // The newest message once a group, as the backfill reads it.
+        $behindLatest = ' FROM `group_members` JOIN (SELECT `g`.`id` AS `group_id`, (SELECT `m`.`id` FROM `group_messages` AS `m`'
+            .' WHERE `m`.`group_id` = `g`.`id` AND EXISTS (SELECT 1 FROM '.SourceRef::table('activity_data')
+            .' AS `a` WHERE `a`.`id` = `m`.`id` AND '.ActivityThread::landsInGroup('a').')'
+            .' ORDER BY `m`.`group_id` DESC, `m`.`created_at` DESC, `m`.`id` DESC LIMIT 1) AS `message_id`'
+            .' FROM `groups` AS `g`) AS `newest` ON `newest`.`group_id` = `group_members`.`group_id`'
+            .' JOIN `group_messages` AS `latest` ON `latest`.`id` = `newest`.`message_id`'
+            .' WHERE NOT (`talk_read_message_id` <> 0 AND (`talk_read_at` > `latest`.`created_at`'
+            .' OR (`talk_read_at` = `latest`.`created_at` AND `talk_read_message_id` >= `latest`.`id`)))';
         $compiler = new InsertSelectCompiler;
         $resolve = static fn (string $sql): string => $compiler->resolveSourceRefs($sql, $options->sourcePrefix, $options->sourceDatabase);
 
-        $behind = (int) DB::scalar($resolve('SELECT COUNT(*) FROM `group_members`'.$where));
-        $sample = $behind === 0 ? [] : DB::select($resolve('SELECT `group_id`, `member_id` FROM `group_members`'.$where.' ORDER BY `group_id`, `member_id` LIMIT '.self::SAMPLE));
+        $behind = (int) DB::scalar($resolve('SELECT COUNT(*)'.$behindLatest));
+        $sample = $behind === 0 ? [] : DB::select($resolve('SELECT `group_members`.`group_id`, `group_members`.`member_id`'.$behindLatest.' ORDER BY `group_members`.`group_id`, `group_members`.`member_id` LIMIT '.self::SAMPLE));
 
         $record('talk_read_cursor', $behind === 0, $behind === 0
             ? 'every membership is read up to its group\'s migrated talk'
