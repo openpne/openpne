@@ -21,6 +21,7 @@ use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\TickHousekeeping;
 use App\Models\Member;
+use App\Support\BootCaches;
 use App\Support\ClassicErrorPage;
 use App\Support\GuestLoginRedirect;
 use App\Support\SecurityLog;
@@ -187,5 +188,7 @@ if ($path = getenv('OPENPNE_ENV_PATH')) {
 if ($path = getenv('LARAVEL_STORAGE_PATH')) {
     $app->useStoragePath($path);
 }
+
+BootCaches::dropStale($app);
 
 return $app;

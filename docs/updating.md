@@ -248,10 +248,12 @@ on to the [steps](#steps).
 
 8. **Load the new code.** Reload PHP-FPM (or whatever serves PHP) so OPcache drops the old files, with
    `mod_php` by `sudo systemctl reload apache2`, and start the worker again, or put its line back into
-   cron. If your deployment runs `php artisan optimize`, or caches the configuration or the routes some
-   other way, do that again first.
+   cron. `php artisan optimize`, before the reload, makes every page cheaper
+   ([installing.md](installing.md#when-many-people-use-the-site-at-once)); a site that ran it before the update
+   needs it again.
 
    ```bash
+   php artisan optimize
    sudo systemctl reload php8.5-fpm
    sudo systemctl start openpne-worker
    ```
@@ -310,7 +312,7 @@ came from. What members write after step 9 is not in the copy of step 2, so goin
 4. **Put back `.env`** from its copy, only if it is kept outside the site's directory and you changed it.
 5. **Open the site again**: `view:clear`, since a `storage/` outside the site's directory holds the new
    release's compiled views, then the reload and the worker of step 8 (and `php artisan optimize`, if
-   your deployment runs it), then `up`.
+   you ran it), then `up`.
 
    ```bash
    cd /srv/openpne/site

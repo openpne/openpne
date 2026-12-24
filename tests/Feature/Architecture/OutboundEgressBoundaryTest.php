@@ -68,6 +68,7 @@ class OutboundEgressBoundaryTest extends TestCase
         'Mail/Template/MailTemplateDefaults.php',
         'Setup/PrivateFile.php',
         'Setup/SetupLock.php',
+        'Support/BootCaches.php',
         'Support/ClassicThemes.php',
         'Support/CommonPasswordList.php',
         'Support/ReleaseMarker.php',

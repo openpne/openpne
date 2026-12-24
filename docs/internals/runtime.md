@@ -177,6 +177,24 @@ each fetch is a query.
 
 Counters that must be read fresh, the login throttle among them, stay on the plain store.
 
+## Cached settings and routes
+
+`php artisan optimize` writes the settings, the routes and the event listeners each into one file under
+`bootstrap/cache`, which saves about 10 ms of CPU a request, a quarter of the smallest. The framework then reads neither
+`.env` nor the source of the three, so an edit would have no effect until someone thought of the cache.
+[`BootCaches`](../../app/Support/BootCaches.php) removes the files instead, at the first request or command that finds
+the content of `.env`, the time or size of a file in `config/`, `routes/`, `bootstrap/`, `app/Listeners/` or
+`app/Filament/`, the packages, the release or the site's path changed since. The site then runs without them, a little
+slower, until `optimize` is run again.
+
+- Filament's list of the admin panel's screens goes with them: with a screen on it that is gone, every page fails.
+- What to compare with is in `bootstrap/cache/openpne-stamp`, written when `optimize`, `config:cache`, `route:cache` or
+  `event:cache` ends. Caches without one are left alone.
+- A setting that comes from the environment of the web server and not from `.env` is not noticed, and a command line with
+  another environment caches its own.
+- Where PHP runs as an account that cannot write to `bootstrap/cache`, or OPcache never looks at the files again
+  (`opcache.validate_timestamps=0`), `optimize` and a reload of PHP-FPM are still for whoever changes the site.
+
 ## Scheduled tasks
 
 A deployment should run Laravel's scheduler — `php artisan schedule:run` from cron (or a systemd

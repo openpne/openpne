@@ -63,6 +63,8 @@ return [
         'site_administrator_missing' => 'Nobody can open the admin panel, as no member who can sign in is an administrator: :php artisan openpne:admin:invite <email> for someone not yet registered, :php artisan openpne:admin:grant <email> for a member.',
         'db_unreadable' => 'The tables could not be read: :reason',
         'site_maintenance' => 'The site is closed for maintenance. :php artisan up opens it.',
+        'site_optimized' => 'The settings and the routes are kept ready to use.',
+        'site_not_optimized' => 'The settings and the routes are read anew for every page. :php artisan optimize makes every page cheaper. Run it again after a change to .env and after an update.',
         'tree_htaccess' => 'The site\'s top directory has its .htaccess.',
         'tree_htaccess_missing' => ':path/.htaccess is missing: copy it back from the release archive. Without it, a host serving this directory hands out .env and the database.',
         'data_htaccess' => 'openpne-data/ has its .htaccess.',
@@ -221,7 +223,7 @@ return [
         'cron' => 'Optional: where the host has cron, this line runs the scheduler every five minutes. Where the host\'s control panel asks for the time and the command apart, the first five fields are the time (minute, hour, day of the month, month, day of the week) and the command is everything from cd.',
         'input_shown' => 'On this host, a password shows on the screen as it is typed (shell_exec is disabled). Make sure no one sees it.',
         'input_shown_go_on' => 'Go on, with the password showing as you type?',
-        'done' => 'Done. :php artisan openpne:check says what the site still lacks, if anything.',
+        'done' => 'Done. As the last step, :php artisan optimize makes every page cheaper (again after a change to .env). :php artisan openpne:check says what the site still lacks, if anything.',
 
         'url' => 'The site\'s address',
         'url_hint' => 'https:// and the domain (a subdomain too), with nothing after it',
