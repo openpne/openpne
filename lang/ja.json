@@ -282,6 +282,7 @@
     "Add an option": "選択肢を追加",
     "Add and edit banner images here. Choose where each one appears on the Banner page.": "ここでバナー画像を追加・編集します。各画像をどこに表示するかは「バナー」ページで選びます。",
     "Add and edit banner images here. Choose where each one appears on the Banner page. Banners appear only on the Classic screens and do not reach phones: every phone visitor gets the Modern screens.": "ここでバナー画像を追加・編集します。各画像をどこに表示するかは「バナー」ページで選びます。バナーはクラシック画面にだけ表示され、スマートフォンには届きません（スマートフォンからの閲覧は常にモダン）。",
+    "Add at least one option, or turn \"Required\" off.": "選択肢を1つ以上追加するか、「必須」をオフにしてください。",
     "Add attachments": "添付ファイルを追加",
     "Add column": "列を追加",
     "Add every member who is not already in this %community%. This may take a while on large sites.": "この%community%にまだ参加していない全メンバーを追加します。大規模サイトでは時間がかかる場合があります。",

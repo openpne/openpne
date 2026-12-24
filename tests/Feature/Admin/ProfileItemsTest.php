@@ -267,6 +267,19 @@ class ProfileItemsTest extends TestCase
         $this->post("/admin/profiles/{$profile->id}", ['options' => $sent, 'options_were' => $were])->assertSessionHasErrors('options.0.caption_ja');
     }
 
+    public function test_a_required_choice_field_needs_an_option(): void
+    {
+        $profile = Profile::factory()->create(['form_type' => 'radio', 'is_required' => false]);
+        $option = $this->option($profile, '赤', 1);
+        $url = "/admin/profiles/{$profile->id}";
+
+        $this->post($url, ['is_required' => true, 'options' => [], 'removed_options' => [$option->id]])->assertSessionHasErrors('options');
+        $this->assertSame(1, $profile->options()->count());
+        $this->post($url, ['options' => [], 'removed_options' => [$option->id]])->assertSessionHasNoErrors();
+        $this->post($url, ['is_required' => true])->assertSessionHasErrors('options');
+        $this->post($url, ['is_required' => true, 'form_type' => 'input'])->assertSessionHasNoErrors();
+    }
+
     public function test_a_field_without_a_place_is_listed_first_as_members_see_it(): void
     {
         $unplaced = Profile::factory()->create(['sort_order' => null]);
