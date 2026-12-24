@@ -99,7 +99,7 @@ member, never because a body was scanned for text that looks like one.
 
 ## Notifications
 
-Five catalog kinds, all decided from the two posting events
+Five catalog kinds, under their OpenPNE 3 names here, all decided from the two posting events
 ([`TimelinePostPosted`](../../app/Features/Timeline/Events/TimelinePostPosted.php) /
 [`TimelineReplyPosted`](../../app/Features/Timeline/Events/TimelineReplyPosted.php)):
 
@@ -108,7 +108,7 @@ Five catalog kinds, all decided from the two posting events
 | a top-level post | everyone who can see it | `timelineNewPost`, or `timelineNewPostOnlyFriends` for the author's friends |
 | a reply | the thread root's author | `timelineReplyPost` |
 | a reply | the root's other repliers | `timelineRelatedPost` |
-| either, naming a member | that member | `timelineMention` (OpenPNE-4-only) |
+| either, naming a member | that member | `timeline_mention` (OpenPNE 4 only, so it has no OpenPNE 3 name) |
 
 The new-post audience follows the post's visibility, exactly as OpenPNE 3's `notifyNewActivity` did:
 Open/Members → every active member, Friends → the author's friends, Private → nobody. The two
@@ -384,8 +384,9 @@ new one read alike; a row whose template, parameters or `uri` cannot be read kee
 
 ## The community timeline was replaced by group talk
 
-**The table holds one audience again**, which is why
-no feed here carries an exclusion any more.
+OpenPNE 4 first kept a community's posts in this table, apart from the site-wide ones by an exclusion
+in every feed. They are talk messages now ([group-talk.md](group-talk.md)), so **the table holds one
+audience again** and no feed carries an exclusion.
 
 What survives is the URL lineage, because members and OpenPNE 3 mail hold these links:
 `/community/{id}/timeline` (the OpenPNE 3 `community_timeline` route), its global-fallback spelling

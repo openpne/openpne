@@ -215,9 +215,10 @@ forever.
 
 ### Reacting
 
-A reaction is the lightest answer a room has — an acknowledgement that adds no message and notifies
-nobody — which is what an agent reporting to its owner, and the owner answering it from a phone, most
-often need. The tools are the web surface's write path ([group-talk.md](group-talk.md#reactions)), not
+A reaction is the lightest answer a room has: an acknowledgement that adds no message and gives its
+author one row in the feed, with no mail or push
+([notifications.md](notifications.md#reaction-rows)). That is what an agent reporting to its owner,
+and the owner answering it from a phone, most often need. The tools are the web surface's write path ([group-talk.md](group-talk.md#reactions)), not
 a second one ([`TalkReactionTool`](../../app/Mcp/Tools/TalkReactionTool.php)). They are two tools for
 the reason the web has two URLs: a retried call settles where the caller pointed instead of flipping
 back.

@@ -20,8 +20,9 @@ first. The entry screens check before rendering so a visitor sees a notice rathe
 will refuse.
 
 A live link's own seat is not counted against a re-mail to the same address, so the gate never
-refuses one; on a full site, the screens that issue links pause for every visitor instead. `openpne:member:invite` and `openpne:admin:invite` have no such screen, so on a full site
-they still print a new link for an address that holds one. The link still completes while the
+refuses one; on a full site, the screens that issue links pause for every visitor instead.
+`openpne:member:invite` and `openpne:admin:invite` have no such screen, so on a full site they still
+print a new link for an address that holds one. The link still completes while the
 members alone are below the cap.
 
 A link is a seat whoever asked for it: on an open site, addresses that never complete hold seats

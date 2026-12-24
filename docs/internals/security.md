@@ -13,8 +13,7 @@ in as any member does, so everything below about members holds for them.
   a member's two-factor authentication also need the proof to be under 15 minutes old, since each
   leaves a way in that outlives the session.
 - **Two-factor is not required.** The dashboard reminds an administrator holding no second factor
-  to set up a second factor, and one holding a factor but no usable recovery code to
-  make some. Without a factor, or with one registered in the last seven days
+  to set one up, and one holding a factor but no usable recovery code to make some. Without a factor, or with one registered in the last seven days
   ([Taking back a registration](#taking-back-a-registration)), whoever reads the administrator's mailbox can reset the
   password and open the panel. This deviates from NIST SP 800-63B-4's AAL2-for-administrators SHOULD: a
   blanket requirement is impractical for the operator population.
