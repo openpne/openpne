@@ -106,7 +106,7 @@ final class MailTemplateDefaults
         ],
         'member-capacity-request' => [
             'en' => 'Request for more member capacity',
-            'ja' => 'メンバー収容数追加リクエスト',
+            'ja' => 'メンバー枠追加リクエスト',
         ],
         'password-changed' => [
             'en' => 'Your password was changed',
