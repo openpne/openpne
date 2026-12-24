@@ -4,10 +4,14 @@ import { installViewportPan } from './viewport-pan';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)';
 
-let viewport: EventTarget & { offsetTop: number; scale: number };
+const SCREEN = 852;
+const KEYBOARD = 390;
+
+let viewport: EventTarget & { offsetTop: number; height: number; scale: number };
 let uninstall: () => void;
 
 const settle = () => vi.advanceTimersByTime(1_000);
+const covered = () => document.documentElement.style.getPropertyValue('--viewport-keyboard');
 const shown = () => document.documentElement.style.getPropertyValue('--viewport-pan');
 
 function add(tag: 'button' | 'textarea'): HTMLElement {
@@ -22,9 +26,32 @@ function pan(offset: number): void {
     viewport.dispatchEvent(new Event('scroll'));
 }
 
+/** A conversation with its composer, `fromFoot` above its last message. */
+function conversation(fromFoot = 0): { field: HTMLElement; scrollTo: ReturnType<typeof vi.fn> } {
+    const form = document.createElement('form');
+    form.dataset.composer = '';
+    document.body.append(form);
+    const field = document.createElement('textarea');
+    form.append(field);
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockReturnValue(5_000);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(SCREEN);
+    vi.spyOn(window, 'scrollY', 'get').mockReturnValue(5_000 - SCREEN - fromFoot);
+
+    return { field, scrollTo };
+}
+
+function keyboard(height: number, panned = 0): void {
+    viewport.height = SCREEN - height;
+    viewport.offsetTop = panned;
+    viewport.dispatchEvent(new Event('resize'));
+}
+
 beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(SCREEN);
     vi.useFakeTimers();
-    viewport = Object.assign(new EventTarget(), { offsetTop: 0, scale: 1 });
+    viewport = Object.assign(new EventTarget(), { offsetTop: 0, height: SCREEN, scale: 1 });
     vi.stubGlobal('visualViewport', viewport);
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPHONE);
     uninstall = installViewportPan();
@@ -114,6 +141,59 @@ test('only iOS leaves a pan behind', () => {
     pan(240);
     settle();
     expect(shown()).toBe('');
+});
+
+test('a composer the keyboard came up over stands above it, with what was said last', () => {
+    const { field, scrollTo } = conversation();
+    field.focus();
+    expect(covered()).toBe('');
+    keyboard(KEYBOARD);
+    expect(covered()).toBe('390px');
+    settle();
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 5_000 });
+
+    pan(150);
+    expect(covered()).toBe('240px');
+    settle();
+    expect(scrollTo).toHaveBeenCalledOnce();
+
+    field.blur();
+    expect(covered()).toBe('');
+});
+
+test('where the browser has panned to the composer itself, nothing is added', () => {
+    const { field, scrollTo } = conversation();
+    field.focus();
+    keyboard(KEYBOARD, KEYBOARD);
+    settle();
+    expect(covered()).toBe('');
+    expect(shown()).toBe('');
+    expect(scrollTo).not.toHaveBeenCalled();
+});
+
+test('a reader further up, or one who takes the page while the keyboard comes, keeps their place', () => {
+    const up = conversation(400);
+    up.field.focus();
+    keyboard(KEYBOARD);
+    settle();
+    expect(covered()).toBe('390px');
+    expect(up.scrollTo).not.toHaveBeenCalled();
+    up.field.blur();
+    keyboard(0);
+
+    const { field, scrollTo } = conversation();
+    field.focus();
+    keyboard(KEYBOARD);
+    document.dispatchEvent(new Event('touchstart'));
+    settle();
+    expect(scrollTo).not.toHaveBeenCalled();
+});
+
+test('a field elsewhere on the page is left to the browser', () => {
+    add('textarea').focus();
+    keyboard(KEYBOARD);
+    settle();
+    expect(covered()).toBe('');
 });
 
 test('the utilities that count it in give way to a later edge, and take the place of an earlier one', () => {

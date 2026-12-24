@@ -234,6 +234,11 @@
 @utility inset-screen {
     inset: var(--viewport-pan, 0px) 0 calc(-1 * var(--viewport-pan, 0px));
 }
+/* The upper edge of the phone's keyboard while a conversation's composer is written in, and the screen's edge otherwise.
+   The home indicator's strip, which a bar at the foot pads for, goes behind the keyboard. */
+@utility bottom-keyboard {
+    bottom: calc(max(0px, var(--viewport-keyboard, 0px) - env(safe-area-inset-bottom)) - var(--viewport-pan, 0px));
+}
 /* The strip a bar reserves on its edge (--modern-top-offset / --modern-bottom-offset) plus spacing. */
 @utility top-offset-* {
     top: calc(--spacing(--value(number)) + var(--modern-top-offset) + var(--viewport-pan, 0px));
@@ -245,7 +250,10 @@
     scroll-margin-top: calc(--spacing(--value(number)) + var(--modern-top-offset) + var(--modern-place-bar, 0px));
 }
 @utility bottom-offset-* {
-    bottom: calc(--spacing(--value(number)) + var(--modern-bottom-offset) - var(--viewport-pan, 0px));
+    bottom: calc(
+        --spacing(--value(number)) + var(--modern-bottom-offset) + max(0px, var(--viewport-keyboard, 0px) - env(safe-area-inset-bottom)) -
+            var(--viewport-pan, 0px)
+    );
 }
 @utility mb-offset-* {
     margin-bottom: calc(--spacing(--value(number)) + var(--modern-bottom-offset));
