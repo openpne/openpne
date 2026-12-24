@@ -10,7 +10,9 @@ use App\Upgrade\UpgradeStep;
 /**
  * OpenPNE 3 `community_member` (is_pre=0, confirmed) → OpenPNE 4 `group_members`; the pending
  * applicants (is_pre=1) go to GroupJoinRequestUpgrade, so a group_members read needs no extra
- * filter. OpenPNE 3 modelled roles as community_member_position rows, recovered by roleExpr().
+ * filter. OpenPNE 3 modelled roles as community_member_position rows, recovered by roleExpr(). Its table
+ * has no unique key on the pair, so a join sent twice at once left two rows for one membership: the first
+ * is copied, with the strongest role any of them holds.
  */
 class GroupMemberUpgrade extends UpgradeStep
 {
@@ -24,7 +26,7 @@ class GroupMemberUpgrade extends UpgradeStep
             'id' => Column::source('id'),
             'group_id' => Column::source('community_id'),
             'member_id' => Column::source('member_id'),
-            'role' => Column::expr($this->roleExpr(), uses: ['id']),
+            'role' => Column::expr($this->roleExpr(), uses: ['community_id', 'member_id']),
             'created_at' => Column::source('created_at'),
             'updated_at' => Column::source('updated_at'),
         ];
@@ -32,12 +34,13 @@ class GroupMemberUpgrade extends UpgradeStep
 
     public function filter(): ?string
     {
-        return 'is_pre = 0';
+        // Not a look at each row's twins: OpenPNE 3 has no index on the pair, and a large site would wait for minutes.
+        return 'is_pre = 0 AND id IN (SELECT MIN(id) FROM '.SourceRef::table('community_member').' WHERE is_pre = 0 GROUP BY community_id, member_id)';
     }
 
     public function filterColumns(): array
     {
-        return ['is_pre'];
+        return ['id', 'community_id', 'member_id', 'is_pre'];
     }
 
     /** The registration form joins the default groups one request before it activates. */
@@ -78,8 +81,10 @@ class GroupMemberUpgrade extends UpgradeStep
 
         $whens = array_map(
             static fn (GroupRole $role): string => sprintf(
-                'WHEN EXISTS (SELECT 1 FROM '.SourceRef::table('community_member_position').' `p` '
-                ."WHERE `p`.`community_member_id` = `community_member`.`id` AND `p`.`name` = '%s') THEN %d",
+                'WHEN (community_id, member_id) IN (SELECT `held`.`community_id`, `held`.`member_id` FROM %s `p`'
+                    .' JOIN %s `held` ON `held`.`id` = `p`.`community_member_id` WHERE `held`.`is_pre` = 0 AND `p`.`name` = \'%s\') THEN %d',
+                SourceRef::table('community_member_position'),
+                SourceRef::table('community_member'),
                 $role->op3PositionName(),
                 $role->value,
             ),

@@ -32,7 +32,7 @@ class ReauthConfirmRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'current_password' => ['required', 'string', 'current_password:member'],
+            'current_password' => ['bail', 'required', 'string', 'current_password:member'],
             'code' => [
                 Rule::requiredIf(fn (): bool => $this->holdsLiveTotp() && ! $this->filled('recovery_code')),
                 'nullable',

@@ -35,8 +35,8 @@ class UpgradeMatrixCommandTest extends TestCase
         $this->artisan('openpne:upgrade-matrix')
             ->assertSuccessful()
             ->expectsOutputToContain('`community_config` name coverage')
-            ->expectsOutputToContain('Filter: `is_pre = 0`')
-            ->expectsOutputToContain('Filter: `is_pre = 1`')
+            ->expectsOutputToContain('Filter: `is_pre = 0 AND id IN')
+            ->expectsOutputToContain('Filter: `is_pre = 1 AND id IN')
             ->expectsOutputToContain('`register_policy`')
             // Stock topic-plugin config names stay accounted-for, not flagged as custom configs.
             ->expectsOutputToContain('`public_flag`')

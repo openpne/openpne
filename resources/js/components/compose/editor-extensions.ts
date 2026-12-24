@@ -5,7 +5,16 @@
  * directly.
  */
 import { Extension, Mark, Node } from '@tiptap/core';
-import type { Editor, EditorOptions, Extensions, MarkdownRendererHelpers, MarkdownToken } from '@tiptap/core';
+import type {
+    Editor,
+    EditorOptions,
+    Extensions,
+    JSONContent,
+    MarkdownParseHelpers,
+    MarkdownRendererHelpers,
+    MarkdownToken,
+    RenderContext,
+} from '@tiptap/core';
 import { Markdown } from '@tiptap/markdown';
 import type { MarkdownExtensionOptions } from '@tiptap/markdown';
 import { Link } from '@tiptap/extension-link';
@@ -23,6 +32,8 @@ import type { EmphasisPair } from './emphasis-delimiters.ts';
 const originalListTokenizer = Tokenizer.prototype.list;
 
 const originalInlineTextTokenizer = Tokenizer.prototype.inlineText;
+
+const originalFencesTokenizer = Tokenizer.prototype.fences;
 
 /**
  * Textarea chrome (mirrors components/ui/textarea.tsx) applied to the ProseMirror editable —
@@ -211,6 +222,14 @@ function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
                 }
                 return token;
             },
+            fences(src) {
+                const token = originalFencesTokenizer.call(this, src);
+                // marked keeps the last line break of a block that ends in an empty line, which would add a line at every save.
+                if (token?.text.endsWith('\n')) {
+                    token.text = token.text.slice(0, -1);
+                }
+                return token;
+            },
             html() {
                 return undefined;
             },
@@ -275,12 +294,34 @@ function markdownParser(): NonNullable<MarkdownExtensionOptions['marked']> {
     return parser as unknown as NonNullable<MarkdownExtensionOptions['marked']>;
 }
 
+/** The label of the image `raw` starts with, as written: marked gives it half unescaped, so escaping it again would add to it at every save. */
+function imageLabel(raw: string): string {
+    let depth = 0;
+    for (let at = 1; at < raw.length; at++) {
+        if (raw[at] === '\\') {
+            at++;
+        } else if (raw[at] === '`') {
+            // A bracket in a code span is text; a run of backticks with no other of its length opens none.
+            const run = /^`+/.exec(raw.slice(at))![0].length;
+            const after = raw.slice(at + run);
+            const close = Array.from(after.matchAll(/`+/g)).find(([marks]) => marks.length === run);
+            at += run - 1 + (close ? close.index + run : 0);
+        } else if (raw[at] === '[') {
+            depth++;
+        } else if (raw[at] === ']' && --depth === 0) {
+            return raw.slice(2, at);
+        }
+    }
+
+    return '';
+}
+
 /**
  * `<`/`>` become entities rather than backslash escapes: serialized output may carry no `<`
  * followed by a letter, escaped or not.
  */
-function escapeImageAlt(alt: string): string {
-    return alt.replace(/[\\`[\]]/g, '\\$&').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function encodeAngleBrackets(label: string): string {
+    return label.replace(/\\?([<>])|\\./g, (written, bracket?: string) => (bracket ? { '<': '&lt;', '>': '&gt;' }[bracket]! : written));
 }
 
 /**
@@ -339,6 +380,7 @@ const MarkdownImage = Node.create({
         return {
             src: { default: '' },
             alt: { default: '' },
+            label: { default: '' },
             title: { default: null },
         };
     },
@@ -353,15 +395,15 @@ const MarkdownImage = Node.create({
     parseMarkdown(token: MarkdownToken) {
         return {
             type: 'markdownImage',
-            attrs: { src: token.href ?? '', alt: token.text ?? '', title: token.title ?? null },
+            attrs: { src: token.href ?? '', alt: token.text ?? '', label: imageLabel(token.raw ?? ''), title: token.title ?? null },
         };
     },
 
     renderMarkdown(node) {
-        const alt = escapeImageAlt((node.attrs?.alt as string) ?? '');
+        const label = encodeAngleBrackets((node.attrs?.label as string) ?? '');
         const src = serializeImageDestination((node.attrs?.src as string) ?? '');
         const title = node.attrs?.title ? serializeImageTitle(node.attrs.title as string) : '';
-        return `![${alt}](${src}${title})`;
+        return `![${label}](${src}${title})`;
     },
 });
 
@@ -370,12 +412,20 @@ const MarkdownImage = Node.create({
  * `\|`) would be read as a column separator and collapse the table into a paragraph.
  */
 const ComposeTable = Table.extend({
+    markdownTokenizer: {
+        ...Table.config.markdownTokenizer!,
+        // marked ends a paragraph before a table by itself; the vendor's own search cuts the first
+        // characters off a line that only looks like a table's head.
+        start: () => -1,
+    },
     renderMarkdown(node, helpers) {
         const escapingHelpers: MarkdownRendererHelpers = {
             ...helpers,
-            renderChildren: (nodes, ctx) => escapeTableCellText(settleMarks(helpers.renderChildren(nodes, ctx))),
+            // A line break becomes a space: a cell is one line, and the server shows the vendor's `<br>` as text.
+            renderChildren: (nodes, ctx) => escapeTableCellText(settleMarks(helpers.renderChildren(nodes, ctx))).replace(/[ \t]*\n[ \t]*/g, ' '),
         };
-        return renderTableToMarkdown(node, escapingHelpers);
+        // The vendor's line breaks around the table would add empty lines beside another table at every save.
+        return renderTableToMarkdown(node, escapingHelpers).trim();
     },
 });
 
@@ -452,6 +502,145 @@ const PENDING_MARKS: Record<string, { mark: string; again?: string }> = {
     strike: { mark: '~~' },
 };
 
+/** A line that opens a list, a heading, a rule or a heading's underline, or the row under a table's head. */
+const BLOCK_START = /^(?:[-+](?=[ \t]|$)|#{1,6}(?=[ \t]|$)|\d{1,9}(?=[.)](?:[ \t]|$))|-+[ \t]*$|=+[ \t]*$|(?=.*-)[|:-][-|: \t]*$)/;
+
+/**
+ * Writes a paragraph so that the server reads no list, heading, code or table where the member typed
+ * text. Spaces at the start of a line and breaks at either end draw nothing on the page, and would
+ * make a code block or an empty list item.
+ */
+function escapeBlockStarts(markdown: string): string {
+    const lines = markdown.split('\n').map((line) => line.replace(/^[ \t]+/, ''));
+    while (lines.length > 1 && lines[0] === '') {
+        lines.shift();
+    }
+    while (lines.length > 1 && lines.at(-1) === '') {
+        lines.pop();
+    }
+
+    return lines.map((line) => line.replace(BLOCK_START, (start) => (/^\d/.test(start) ? `${start}\\` : `\\${start}`))).join('\n');
+}
+
+/** Writes a heading on its one line, where a line break would end it and a last run of `#` would be dropped. */
+function headingLine(text: string): string {
+    return text.replace(/[ \t]*\n/g, ' ').replace(/(^|[ \t])(#+[ \t]*)$/, '$1\\$2');
+}
+
+/** Fences `code` with a longer run than it holds, so that none of its lines closes the block. */
+function fenced(code: string, language: string): string {
+    // A backtick after a fence of backticks makes the line text.
+    const mark = language.includes('`') ? '~' : '`';
+    const longest = Math.max(2, ...Array.from(code.matchAll(/`+|~+/g), ([run]) => (run[0] === mark ? run.length : 0)));
+    const fence = mark.repeat(longest + 1);
+
+    return `${fence}${language}\n${code}\n${fence}`;
+}
+
+/** An empty paragraph where Markdown would otherwise read none; opening the body gives an empty paragraph back. */
+const EMPTY_LINE = '&nbsp;';
+
+/** The blocks of a list item as the schema takes them: its text always as a paragraph, and a paragraph first. */
+function parseListItem(item: MarkdownToken, helpers: MarkdownParseHelpers): JSONContent {
+    const tokens = (item.tokens ?? []).map((token) => (token.type === 'text' ? { ...token, type: 'paragraph' } : token));
+    const content = (helpers.parseBlockChildren ?? helpers.parseChildren)(tokens);
+
+    return { type: 'listItem', content: content[0]?.type === 'paragraph' ? content : [{ type: 'paragraph' }, ...content] };
+}
+
+/** A list item after its marker, every line after the first indented to the marker's width. */
+function renderListItem(marker: string, blocks: string[], types: string[]): string {
+    const [first = '', next] = blocks;
+    let text = first;
+    if (first === '' && next !== undefined) {
+        // A block other than text may stand right after the marker, unless the two would read as a rule.
+        const startsWithBlock = types[1] !== 'paragraph' && !/^[-*_ \t]*(?:\n|$)/.test(next);
+        text = startsWithBlock ? '' : EMPTY_LINE;
+    }
+    blocks.slice(1).forEach((block, index) => {
+        // Only a bullet list or one numbered from 1, whose first item is not empty, may follow text with no blank line.
+        const tight = /List$/.test(types[index + 1]!) && /^(?:[-*]|1[.)]) +\S/.test(block);
+        text += (text === '' ? '' : tight ? '\n' : '\n\n') + block;
+    });
+
+    return marker + text.replace(/\n(?!\n|$)/g, `\n${' '.repeat(marker.length)}`);
+}
+
+/** The lists written with the other marker, `*` or `1)`. */
+const otherMarker = new WeakSet<JSONContent>();
+
+/** The empty paragraph right after a list, which writes nothing that would end the list. */
+const listBefore = new WeakMap<JSONContent, JSONContent>();
+
+/** A list right after another of its kind takes the other marker, as the two would read as one list. */
+function renderList(node: JSONContent, helpers: MarkdownRendererHelpers, context: RenderContext): string {
+    const previous = listBefore.get(context.previousNode ?? {}) ?? context.previousNode;
+    const other = previous?.type === node.type && !otherMarker.has(previous!);
+    if (other) {
+        otherMarker.add(node);
+    }
+
+    return (node.content ?? [])
+        .map((item, index) => helpers.renderChild?.(item, index) ?? helpers.renderChildren([item]))
+        .map((item) => (other ? item.replace(/^-/, '*').replace(/^(\d+)\./, '$1)') : item))
+        .join('\n');
+}
+
+/** `extension` reading and writing Markdown as the server does, where the vendor's own way changes a body. */
+function withServerBlocks(extension: Node): Node {
+    switch (extension.name) {
+        case 'paragraph':
+            return extension.extend({
+                renderMarkdown(node, helpers, context) {
+                    if (!node.content?.length && /List$/.test(context.previousNode?.type ?? '')) {
+                        listBefore.set(node, context.previousNode!);
+                    }
+
+                    return escapeBlockStarts(this.parent?.(node, helpers, context) ?? '');
+                },
+            });
+        case 'heading':
+            return extension.extend({
+                renderMarkdown: (node, helpers) => `${'#'.repeat(node.attrs?.level as number)} ${headingLine(helpers.renderChildren(node.content ?? []))}`,
+            });
+        case 'codeBlock':
+            return extension.extend({
+                // The vendor drops a block whose fence is indented.
+                parseMarkdown: (token, helpers) =>
+                    helpers.createNode('codeBlock', { language: token.lang || null }, token.text ? [helpers.createTextNode(token.text)] : []),
+                renderMarkdown: (node, helpers) => fenced(helpers.renderChildren(node.content ?? []), (node.attrs?.language as string | null) ?? ''),
+            });
+        case 'listItem':
+            return extension.extend({
+                parseMarkdown: parseListItem,
+                renderMarkdown(node, helpers, context) {
+                    const start = (context.meta?.parentAttrs as { start?: number } | undefined)?.start ?? 1;
+                    const blocks = node.content ?? [];
+
+                    return renderListItem(
+                        context.parentType === 'orderedList' ? `${start + context.index}. ` : '- ',
+                        blocks.map((block, index) => helpers.renderChild?.(block, index) ?? helpers.renderChildren([block])),
+                        blocks.map((block) => block.type ?? ''),
+                    );
+                },
+            });
+        case 'bulletList':
+            return extension.extend({ renderMarkdown: renderList });
+        case 'orderedList':
+            return extension.extend({
+                renderMarkdown: renderList,
+                // The vendor's own tokenizer also reads letters and Roman numerals as numbers, and loses text; marked's stands without it.
+                markdownTokenizer: null as unknown as undefined,
+                parseMarkdown: (token, helpers) =>
+                    token.ordered
+                        ? helpers.createNode('orderedList', { start: token.start ?? 1 }, helpers.parseChildren(token.items ?? []))
+                        : [],
+            });
+        default:
+            return extension;
+    }
+}
+
 /** StarterKit with its emphasis marks written so that serializeMarkdown() can settle them. */
 const ComposeStarterKit = StarterKit.extend({
     addExtensions() {
@@ -459,6 +648,9 @@ const ComposeStarterKit = StarterKit.extend({
             // The lowest-priority mark is written innermost: inside a code span another mark's characters are text.
             if (extension.name === 'code') {
                 return extension.extend({ priority: 1 });
+            }
+            if (extension instanceof Node) {
+                return withServerBlocks(extension);
             }
             const pending = PENDING_MARKS[extension.name];
             if (!pending || !(extension instanceof Mark)) {

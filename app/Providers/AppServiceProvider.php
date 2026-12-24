@@ -228,7 +228,8 @@ class AppServiceProvider extends ServiceProvider
         // The one password policy; the guessability rules are gated so a dev environment can opt out
         // (docs/internals/security.md).
         Password::defaults(function (): Password {
-            $rules = [new MaxBytes(72)];
+            // bcrypt takes no NUL byte.
+            $rules = [new MaxBytes(72), 'not_regex:/\0/'];
             if (config('openpne.password.blocklist')) {
                 $rules[] = new NotCommonPassword;
                 $rules[] = new NotContextWord;
