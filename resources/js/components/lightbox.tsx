@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { type CSSProperties, type MouseEvent, useEffect, useRef, useState } from 'react';
@@ -9,7 +10,12 @@ import { cn } from '@/lib/utils';
 
 interface LightboxImage {
     url: string;
+    /** The post the picture came with, where the set gathers more than one. */
+    post?: { href: string; label: string };
 }
+
+/** Past this the dots no longer count anything, and the number is shown instead. */
+const MAX_DOTS = 6;
 
 /** Shown smaller than its own pixels, so there is something to enlarge. */
 const isReduced = (img: HTMLImageElement) => img.naturalWidth > img.clientWidth + 1;
@@ -172,6 +178,14 @@ export function Lightbox({
                                 <X className="size-5" aria-hidden />
                             </DialogPrimitive.Close>
                         </Tip>
+                        {index !== null && images[index]?.post && (
+                            <Link
+                                href={images[index].post.href}
+                                className="pointer-events-auto rounded-full bg-black/40 px-4 py-2 text-sm hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                                {images[index].post.label}
+                            </Link>
+                        )}
                         {index !== null && (
                             <a
                                 href={images[index]?.url}
@@ -220,14 +234,12 @@ export function Lightbox({
                                             )}
                                         >
                                             <img
-                                                src={image.url}
+                                                // The neighbours alone, ready for a swipe: a set can be a group's whole album.
+                                                src={index !== null && Math.abs(i - index) <= 1 ? image.url : undefined}
                                                 alt=""
                                                 draggable={false}
                                                 onClick={toggleSize}
                                                 onMouseMove={(e) => enlarged === null && setEnlargeable(isReduced(e.currentTarget) ? i : null)}
-                                                // Every image is in the DOM, so the browser fetches the
-                                                // whole set on open; past PostImages::MAX_IMAGES this has
-                                                // to become a window around `index` instead.
                                                 fetchPriority={i === index ? 'high' : 'auto'}
                                                 className={cn(
                                                     // Auto margins centre it without cutting off its start, as centring a scrolled flex item would.
@@ -242,21 +254,26 @@ export function Lightbox({
                         </div>
                     </div>
 
-                    {/* Dots stop scaling past a handful of images — swap them back for the number;
-                        the screen-reader readout is the sr-only text beside them. */}
+                    {/* The screen-reader readout is the sr-only text beside what is drawn. */}
                     {many && index !== null && (
                         <div className="lightbox-chrome pointer-events-none absolute inset-x-0 bottom-0 z-10 flex h-(--lb-chrome-bottom) items-center justify-center pb-safe">
                             <span aria-live="polite" aria-atomic="true" className="sr-only">
                                 {index + 1} / {images.length}
                             </span>
-                            <span aria-hidden className="flex gap-1.5">
-                                {images.map((_, i) => (
-                                    <span
-                                        key={i}
-                                        className={cn('size-1.5 rounded-full', i === index ? 'bg-scrim-foreground' : 'bg-scrim-foreground/40')}
-                                    />
-                                ))}
-                            </span>
+                            {images.length > MAX_DOTS ? (
+                                <span aria-hidden className="text-sm tabular-nums">
+                                    {index + 1} / {images.length}
+                                </span>
+                            ) : (
+                                <span aria-hidden className="flex gap-1.5">
+                                    {images.map((_, i) => (
+                                        <span
+                                            key={i}
+                                            className={cn('size-1.5 rounded-full', i === index ? 'bg-scrim-foreground' : 'bg-scrim-foreground/40')}
+                                        />
+                                    ))}
+                                </span>
+                            )}
                         </div>
                     )}
 

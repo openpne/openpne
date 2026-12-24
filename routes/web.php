@@ -21,6 +21,7 @@ use App\Features\Friend\FriendController;
 use App\Features\Group\GroupController;
 use App\Features\Group\GroupCoverController;
 use App\Features\Group\GroupMemberManageController;
+use App\Features\Group\GroupPhotoController;
 use App\Features\GroupEvent\GroupEventCommentController;
 use App\Features\GroupEvent\GroupEventController;
 use App\Features\GroupEvent\GroupEventParticipationController;
@@ -927,6 +928,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             Route::post('/{group}/members/transfer/reject', 'rejectTransfer')->whereNumber('group')->name('group.members.transfer.reject');
         });
 
+        Route::get('/{group}/photos', GroupPhotoController::class)->whereNumber('group')->name('group.photos');
         Route::get('/{group}', 'show')->whereNumber('group')->name('group.show');
     });
 

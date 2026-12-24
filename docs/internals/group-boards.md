@@ -176,6 +176,39 @@ Without a comment the event does not rise on the board, which follows comments, 
 notified ([notifications.md](notifications.md#event-participation-rows)). A reader outside the group is told that only members can join or comment, with a
 link to the group's page.
 
+## Photos
+
+`/groups/{group}/photos` lists the pictures of a group's talk, its topics and events and the comments
+on them, newest post first ([`GroupPhotos`](../../app/Features/Group/Queries/GroupPhotos.php)). The
+strip on the group's page has a read of its own, without the comments' pictures, as every visit pays
+for it. Modern only: OpenPNE 3 had no such page, and Classic is sent to the group's page.
+
+- A source is read only when its section is open to the viewer, and every file is asked again through
+  the policy that guards its bytes. A deleted post takes its pictures along. Blocks hide nothing here,
+  as they hide nothing in the talk and on the boards.
+- The order is by when the post was made, not `bumped_at`: a comment on an old topic does not make the
+  topic's pictures new. The cursor carries the source beside the time and the id, as posts of two
+  tables can share both.
+- Pages count posts, not pictures. A page whose files are all refused can therefore be short or empty
+  with older ones behind it.
+- Talk, topics and events walk the group's own time axis ([ordering.md](ordering.md)) and stop at the
+  page. The picture is asked for as a value, not an `EXISTS`: MySQL turns the latter into a join and
+  sorts every picture of the group. No index orders a group's comments by time, so theirs are found
+  from the pictures: at worst all comment pictures of the site, about 300 ms for 100,000 of them on
+  MySQL, also in a group without one. Ids come first and the full rows after the cut.
+
+A page, measured on a site of a million messages, 20,000 topics and half a million comments
+(MySQL 8.4 / MariaDB 10.11 / SQLite):
+
+| Group | MySQL | MariaDB | SQLite |
+| --- | --- | --- | --- |
+| Ordinary, 3,000 messages | 25–30 ms | 22–25 ms | 55–60 ms |
+| 200,000 messages, 8 pictures | 390 ms | 270 ms | 150 ms |
+| 400,000 messages, 160,000 topic comments | 225–440 ms | 320–450 ms | 75–95 ms |
+
+A comment's link names the page of its thread, for which the newer comments are counted: 30 pictures
+in one topic of 100,000 comments add about 300 ms on MySQL.
+
 ## Reactions
 
 A topic, an event and each of their comments take the emoji reactions of [reactions.md](reactions.md)

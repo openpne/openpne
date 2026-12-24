@@ -6,10 +6,20 @@ import { cn } from '@/lib/utils';
 
 export interface HomePhoto {
     /** Which kind of content the picture is attached to — what the tile's link announces. */
-    source: 'diary' | 'timeline' | 'talk' | 'topic' | 'event';
+    source: 'diary' | 'timeline' | 'talk' | 'topic' | 'topicComment' | 'event' | 'eventComment';
     href: string;
     image: GridImage;
 }
+
+export const photoLinkNames = (t: ReturnType<typeof useT>): Record<HomePhoto['source'], string> => ({
+    diary: t('View this %diary%'),
+    timeline: t('View this %activity% post'),
+    talk: t('View this message'),
+    topic: t('View this %topic%'),
+    topicComment: t('View this comment'),
+    event: t('View this event'),
+    eventComment: t('View this comment'),
+});
 
 const LEAD = 2;
 
@@ -17,21 +27,15 @@ const LEAD_SIZES = '(min-width: 40rem) 20rem, 46vw';
 const TILE_SIZES = '(min-width: 40rem) 13.25rem, 31vw';
 
 /**
- * A tile opens the content the picture was posted with rather than the picture alone: there is no
- * gallery here. One list at six columns rather than two: the pictures are one sequence, and a span
+ * A tile opens the content the picture was posted with rather than the picture alone: the gallery is
+ * the group's own page (group/photos.tsx). One list at six columns rather than two: the pictures are one sequence, and a span
  * is all that separates the two shapes.
  */
 export function PhotoGrid({ photos }: { photos: HomePhoto[] }) {
     const t = useT();
 
     // The picture is decorative, so the link needs a name of its own: what it opens.
-    const linkName: Record<HomePhoto['source'], string> = {
-        diary: t('View this %diary%'),
-        timeline: t('View this %activity% post'),
-        talk: t('View this message'),
-        topic: t('View this %topic%'),
-        event: t('View this event'),
-    };
+    const linkName = photoLinkNames(t);
 
     return (
         <ul className="grid grid-cols-6 gap-1.5">

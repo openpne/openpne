@@ -10,7 +10,7 @@ const t = (key: string): ChromeLabel => ({ key });
 type Icon = ComponentType<{ className?: string; strokeWidth?: number; 'aria-hidden'?: boolean }>;
 
 /** A place's top stands in no section: it names the place in its own hero, not in the header. */
-export type GroupSection = 'talk' | 'topic' | 'event' | 'members';
+export type GroupSection = 'talk' | 'topic' | 'event' | 'photo' | 'members';
 
 /** A conversation with a member stands in none of their sections, so its scope carries null. */
 export type MemberSection = 'diary' | 'timeline' | 'groups' | 'friends';
@@ -40,6 +40,7 @@ const GROUP_SECTIONS: PlaceSectionEntry<GroupSection>[] = [
     { key: 'talk', icon: CONTENT_KINDS.talk.icon, label: t('Talk'), href: (id) => `/groups/${id}/talk`, index: 'group/talk/index' },
     { key: 'topic', icon: CONTENT_KINDS.topic.icon, label: t('%Topics%'), href: (id) => `/groups/${id}/topics`, index: 'group/topic/index' },
     { key: 'event', icon: CONTENT_KINDS.event.icon, label: t('Events'), href: (id) => `/groups/${id}/events`, index: 'group/event/index' },
+    { key: 'photo', icon: CONTENT_KINDS.photo.icon, label: t('Photos'), href: (id) => `/groups/${id}/photos`, index: 'group/photos' },
     { key: 'members', icon: CONTENT_KINDS.member.icon, label: t('Members'), href: (id) => `/groups/${id}/members`, index: 'community/members' },
 ];
 
@@ -64,7 +65,7 @@ export interface PlaceSectionItem {
 export function placeSections(scope: ChromeScope, component: string, enabled: Record<FeatureKey, boolean>): PlaceSectionItem[] {
     const entries: PlaceSectionEntry<string>[] =
         scope.kind === 'group'
-            ? GROUP_SECTIONS.filter(({ key }) => key === 'top' || key === 'members' || scope.open[key])
+            ? GROUP_SECTIONS.filter(({ key }) => key === 'top' || key === 'members' || (key === 'photo' ? Object.values(scope.open).includes(true) : scope.open[key]))
             : MEMBER_SECTIONS.filter(({ feature }) => feature === undefined || enabled[feature]);
 
     return entries.map(({ key, icon, label, href, index }) => ({

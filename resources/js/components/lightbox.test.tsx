@@ -1,9 +1,11 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { Lightbox } from './lightbox';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 
+vi.mock('@inertiajs/react', () => ({ Link: ({ children, ...props }: { children: ReactNode; href: string }) => <a {...props}>{children}</a> }));
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
 afterEach(cleanup);
@@ -154,4 +156,15 @@ test('the second click of a double click and a drag over the enlarged image leav
     click(slide, { clientX: 100, clientY: 300, detail: 2 });
     expect(img.className).not.toContain('max-w-none');
     expect(onClose).not.toHaveBeenCalled();
+});
+
+test('of a large set only the picture shown and its neighbours are fetched, and a number stands for the dots', () => {
+    const { rerender } = open(4, Array.from({ length: 9 }, (_, i) => ({ url: `/${i}.png` })));
+    const fetched = () => [...dialog()!.querySelectorAll('img')].flatMap((img) => img.getAttribute('src') ?? []);
+
+    expect(fetched()).toEqual(['/3.png', '/4.png', '/5.png']);
+    expect(screen.getAllByText('5 / 9')).toHaveLength(2);
+
+    rerender(0);
+    expect(fetched()).toEqual(['/0.png', '/1.png']);
 });

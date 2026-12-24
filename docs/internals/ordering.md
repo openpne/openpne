@@ -103,7 +103,7 @@ search 0.23 s → 0.35 s). The feed is every member's page; the sparse search is
 Modern's [search screen](search.md) bounds by reading one window of the axis per request.
 
 The boards also carry a per-group posting-time axis, `(group_id, created_at, id)`, which no list pages
-along: a group's latest photos read it, and it keeps MySQL off the site-wide index for that LIMIT
+along: a group's [photos](group-boards.md#photos) walk it, and it keeps MySQL off the site-wide index for that LIMIT
 (measured: 2.6 ms → 45 ms without it at 50k topics). `group_events` carries `(open_date, id)` for the
 upcoming calendar, a window over the event date; the start time that orders one day's events is sorted
 within that week and has no index.
