@@ -81,8 +81,8 @@ export function ChatComposer({
     const [capNote, setCapNote] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
     const [panelOpen, setPanelOpen] = useState(false);
-    // Stands until the field changes: whichever was touched last, a word or the field, is what the looks show.
-    const [picked, setPicked] = useState<{ word: string; over: string } | null>(null);
+    // Stands until the field is written in: whichever was touched last, a word or the field, is what the looks show.
+    const [picked, setPicked] = useState<string | null>(null);
     const panelId = useId();
     const panelButton = useRef<HTMLButtonElement>(null);
     const fileInput = useRef<HTMLInputElement>(null);
@@ -187,25 +187,29 @@ export function ChatComposer({
 
     const typed = body.trim();
     const typedFits = stickers !== null && fitsSticker(typed, stickers.maxLength);
-    const chosen = picked !== null && picked.over === body ? picked.word : null;
-    const stickerWords = chosen ?? (typedFits ? typed : (stickers?.words[0] ?? ''));
+    const stickerWords = picked ?? (typedFits ? typed : (stickers?.words[0] ?? ''));
 
     const sendSticker = async (look: string) => {
         if (sending) {
             return;
         }
-        if (chosen === null && typedFits) {
+        const fromField = picked === null && typedFits;
+        if (fromField) {
             setBody('');
             // Keeps the looks showing what is on its way, over the field it has just left empty.
-            setPicked({ word: typed, over: '' });
-            await deliver(() => onSend(body, [], look), body);
-        } else {
-            await deliver(() => onSendOffered?.(stickerWords, look) ?? Promise.resolve(), null);
+            setPicked(typed);
+        }
+        const sent = await deliver(async () => {
+            await (fromField ? onSend(body, [], look) : onSendOffered?.(stickerWords, look));
+        }, fromField ? body : null);
+        if (sent) {
+            setPanelOpen(false);
+            setPicked(null);
         }
     };
 
-    /** `taken` is what left the field for this send, and comes back if it is refused; null for nothing. */
-    const deliver = async (write: () => Promise<void>, taken: string | null) => {
+    /** `taken` is what left the field for this send, and comes back if it is refused; null for nothing. Answers whether it was sent. */
+    const deliver = async (write: () => Promise<void>, taken: string | null): Promise<boolean> => {
         setSending(true);
         setError(null);
         setCapNote(null);
@@ -213,8 +217,8 @@ export function ChatComposer({
         try {
             await write();
             focusAfterSend(form.current?.querySelector('textarea'));
-            setPanelOpen(false);
-            setPicked(null);
+
+            return true;
         } catch (failure) {
             // Rewriting the field during a conversion breaks it. Asked again after each, since one key
             // can end a conversion and start the next.
@@ -222,6 +226,7 @@ export function ChatComposer({
                 await nextConversionEnd(form.current);
             }
             if (taken !== null) {
+                setPicked(null);
                 putBack(taken);
             }
             const errors = failure instanceof SendFailed ? failure.errors : {};
@@ -230,6 +235,8 @@ export function ChatComposer({
             // The attachments render their own message; anything else — a refused reply id included —
             // surfaces here, and the staging stays for the member to resend or take back.
             setError(errors.body ?? errors.reply_to_message_id ?? (imageErrorIn(errors) === '' ? t(tooLarge ? 'Too large to send. Shorten the text or reduce the attachments.' : 'Could not send. Try again.') : null));
+
+            return false;
         } finally {
             setSending(false);
         }
@@ -315,9 +322,9 @@ export function ChatComposer({
                     id={panelId}
                     offered={stickers}
                     words={stickerWords}
-                    typedTooLong={chosen === null && typed !== '' && !typedFits}
+                    typedTooLong={picked === null && typed !== '' && !typedFits}
                     sending={sending}
-                    onWords={(word) => setPicked({ word, over: body })}
+                    onWords={setPicked}
                     onSend={(look) => void sendSticker(look)}
                 />
             )}
@@ -353,7 +360,10 @@ export function ChatComposer({
                     </Tip>
                 )}
                 <div className="min-w-0 flex-1">
-                    {field(body, setBody)}
+                    {field(body, (next) => {
+                        setBody(next);
+                        setPicked(null);
+                    })}
                 </div>
                 <Tip label={t('Send')}>
                     <Button type="submit" size="icon" disabled={sending || nothingToSend} aria-busy={sending} className="shrink-0">

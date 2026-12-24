@@ -31,7 +31,7 @@ class StickerSettingsTest extends TestCase
     public function test_the_words_and_looks_are_tidied_and_round_trip(): void
     {
         Livewire::test(StickerSettings::class)
-            ->set(self::WORDS, " 承知しました \r\n\r\nおつかれさまです\r\n承知しました\r\n")
+            ->set(self::WORDS, " 承知しました　\r\n　\r\nおつかれさまです\r\n承知しました\r\n")
             ->set(self::LOOKS, ['neon', 'pop'])
             ->call('save')
             ->assertHasNoErrors();
@@ -55,7 +55,7 @@ class StickerSettingsTest extends TestCase
     public function test_emptied_words_go_back_to_the_standard_ones(): void
     {
         $this->setSnsSetting(SnsSettingKey::StickerWords, 'Only this');
-        Livewire::test(StickerSettings::class)->set(self::WORDS, "\n ")->call('save')->assertHasNoErrors();
+        Livewire::test(StickerSettings::class)->set(self::WORDS, "\n　")->call('save')->assertHasNoErrors();
         app()->setLocale('en');
 
         $this->assertStringStartsWith("Got it\n", app(SnsSettingService::class)->get(SnsSettingKey::StickerWords));

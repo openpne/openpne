@@ -21,6 +21,22 @@ test('an emoji of several code points is one character wide', () => {
     assert.equal(emWidth('👨‍👩‍👧'), 1);
 });
 
+test('wide Latin letters are counted wide, or they are cut at the edge of the picture', () => {
+    assert.ok(emWidth('wwww') > 4);
+    assert.ok(emWidth('MMMM') > 4);
+    assert.ok(emWidth('oooo') < 3);
+});
+
+test('without a segmenter the words stand on one line', () => {
+    const { Segmenter } = Intl;
+    Reflect.deleteProperty(Intl, 'Segmenter');
+    try {
+        assert.deepEqual(stickerLines('おつかれさま！'), ['おつかれさま！']);
+    } finally {
+        Object.defineProperty(Intl, 'Segmenter', { value: Segmenter, configurable: true, writable: true });
+    }
+});
+
 test('the cap counts code points, as the server does', () => {
     assert.ok(fitsSticker('😀'.repeat(12), 12));
     assert.ok(!fitsSticker('😀'.repeat(13), 12));

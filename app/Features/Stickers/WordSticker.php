@@ -32,7 +32,7 @@ final class WordSticker
 
     public static function fits(string $words): bool
     {
-        return trim($words) !== '' && mb_strlen($words) <= self::MAX_LENGTH && ! str_contains($words, "\n");
+        return mb_trim($words) !== '' && mb_strlen($words) <= self::MAX_LENGTH && ! str_contains($words, "\n");
     }
 
     /**
@@ -61,7 +61,8 @@ final class WordSticker
      */
     public static function lines(string $words): array
     {
-        $lines = array_map(trim(...), preg_split('/\R/u', $words) ?: []);
+        // Not trim(), which leaves the full-width space a Japanese input method types.
+        $lines = array_map(mb_trim(...), preg_split('/\R/u', $words) ?: []);
 
         return array_values(array_unique(array_filter($lines, static fn (string $line): bool => $line !== '')));
     }

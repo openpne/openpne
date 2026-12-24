@@ -13,12 +13,26 @@ export function fitsSticker(words: string, maxLength: number): boolean {
     return words !== '' && codePointLength(words) <= maxLength && !words.includes('\n');
 }
 
+/** A browser without a segmenter draws the words on one line. */
 const pieces = (text: string, granularity: 'grapheme' | 'word'): string[] =>
-    [...new Intl.Segmenter('ja', { granularity }).segment(text)].map(({ segment }) => segment);
+    'Segmenter' in Intl
+        ? [...new Intl.Segmenter('ja', { granularity }).segment(text)].map(({ segment }) => segment)
+        : granularity === 'word'
+          ? [text]
+          : Array.from(text);
+
+/** Of the heaviest weight, a little generous: a letter wider than this is cut at the edge of the picture. */
+function charWidth(char: string): number {
+    if (!/^[\x20-\x7e]$/.test(char)) {
+        return 1;
+    }
+
+    return /[mwMW@%]/.test(char) ? 1.05 : /[A-Z&]/.test(char) ? 0.8 : 0.65;
+}
 
 /** In widths of one Japanese character. */
 export function emWidth(text: string): number {
-    return pieces(text, 'grapheme').reduce((sum, char) => sum + (/^[\x20-\x7e]$/.test(char) ? 0.62 : 1), 0);
+    return pieces(text, 'grapheme').reduce((sum, char) => sum + charWidth(char), 0);
 }
 
 /** The widest a line may be before it is split. */

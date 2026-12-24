@@ -293,9 +293,27 @@ test('whichever was touched last, a word or the field, is what the looks show', 
     fireEvent.change(field(), { target: { value: 'Hello!' } });
     expect(look('Send "Hello!" as a sticker: Pop')).toBeTruthy();
 
+    // Undoing the change does not bring the word back.
+    fireEvent.click(screen.getByRole('button', { name: 'Thank you!' }));
+    fireEvent.change(field(), { target: { value: 'Hello!!' } });
+    fireEvent.change(field(), { target: { value: 'Hello!' } });
+    expect(look('Send "Hello!" as a sticker: Pop')).toBeTruthy();
+
     fireEvent.change(field(), { target: { value: 'far too long for one' } });
     expect(look('Send "Got it" as a sticker: Pop')).toBeTruthy();
     expect(screen.getByText('Words of up to 12 characters can be a sticker.')).toBeTruthy();
+});
+
+test('a panel opened while ordinary words are on their way stays open', async () => {
+    let finish!: () => void;
+    mount({ stickers: offered, onSend: () => new Promise<void>((resolve) => { finish = resolve; }) });
+    fireEvent.change(field(), { target: { value: 'on my way' } });
+    fireEvent.submit(field().closest('form') as HTMLFormElement);
+    openStickers();
+    fireEvent.click(screen.getByRole('button', { name: 'Thank you!' }));
+
+    await act(async () => finish());
+    expect(look('Send "Thank you!" as a sticker: Pop')).toBeTruthy();
 });
 
 test('a picked file stays when a sticker is sent', async () => {
