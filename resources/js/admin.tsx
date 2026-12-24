@@ -1,7 +1,7 @@
 import { createInertiaApp, router } from '@inertiajs/react';
 import { LaravelReactI18nProvider } from 'laravel-react-i18n';
 import { createRoot } from 'react-dom/client';
-import { AdminLayout } from '@/admin/admin-layout';
+import { AdminLayout, type AdminPageProps } from '@/admin/admin-layout';
 import DashboardPage from '@/admin/pages/dashboard';
 import GadgetFormPage from '@/admin/pages/gadget-form';
 import GroupCategoryFormPage from '@/admin/pages/group-category-form';
@@ -42,7 +42,7 @@ const pages = {
 installUnsavedGuard(router);
 
 void createInertiaApp({
-    title: (title, page) => [title, (page.props as PageProps).name].filter(Boolean).join(' - '),
+    title: (title, page) => [title, (page.props as unknown as AdminPageProps).panelName].filter(Boolean).join(' - '),
     http: { xsrfCookieName: currentXsrfCookieName() },
     defaults: {
         // What tells these visits from the member app's (App\Http\Middleware\LoadAdminRealmInFull).

@@ -164,43 +164,46 @@ Route::post('/admin/locale/session', function (Request $request) {
 // Under /admin so EnsureAdministrator gates it.
 Route::post('/admin/members/export', MemberExportController::class)->name('admin.members.export');
 
-// Under /admin so EnsureAdministrator gates them.
-Route::prefix('/admin/members')->name('admin.members')->group(function () {
-    Route::get('/', [MembersController::class, 'index']);
-    Route::post('/proof', FreshProof::class)->name('.proof');
-    Route::post('/{member}/{operation}', [MembersController::class, 'operate'])->whereNumber('member')->name('.operate')
-        ->missing(fn (Request $request) => MembersController::gone($request));
-});
-Route::prefix('/admin/posts')->name('admin.posts')->group(function () {
-    Route::get('/', [ContentController::class, 'index']);
-    Route::delete('/{kind}/{id}', [ContentController::class, 'destroy'])->where('id', '[0-9]{1,18}')->name('.destroy');
-});
-// The addresses of the lists that the posts screen took the place of.
-foreach (['diaries' => 'diaries', 'diary-comments' => 'diary-comments', 'group-topics' => 'topics', 'group-events' => 'events'] as $old => $kind) {
-    Route::redirect("/admin/{$old}/{any?}", "/admin/posts?kind={$kind}")->where('any', '.*');
-}
-Route::get('/admin', [DashboardController::class, 'show'])->name('admin.dashboard');
-Route::post('/admin/dashboard/default-group', [DashboardController::class, 'createDefaultGroup'])->name('admin.dashboard.default_group');
-Route::prefix('/admin/invite-members')->name('admin.invites')->group(function () {
-    Route::get('/', [InvitesController::class, 'index']);
-    Route::post('/', [InvitesController::class, 'send'])->name('.send');
-    Route::post('/revoke', [InvitesController::class, 'revoke'])->name('.revoke');
-    Route::post('/links/{link}/stop', [InvitesController::class, 'stopLink'])->whereNumber('link')->name('.stop_link')
-        ->missing(fn () => InvitesController::linkGone());
-});
-Route::prefix('/admin/{items}')->where(['items' => implode('|', array_keys(AdminApp::items())), 'id' => '[0-9]{1,18}'])->name('admin.items')->group(function () {
-    Route::get('/', [ItemsController::class, 'index']);
-    Route::post('/', [ItemsController::class, 'store'])->name('.store');
-    Route::get('/create', [ItemsController::class, 'create'])->name('.create');
-    Route::put('/order', [ItemsController::class, 'reorder'])->name('.reorder');
-    Route::get('/{id}/edit', [ItemsController::class, 'edit'])->name('.edit');
-    Route::post('/{id}', [ItemsController::class, 'update'])->name('.update');
-    Route::put('/{id}/enabled', [ItemsController::class, 'enable'])->name('.enable');
-    Route::delete('/{id}', [ItemsController::class, 'destroy'])->name('.destroy');
-});
-Route::whereIn('settings', array_keys(AdminApp::settings()))->group(function () {
-    Route::get('/admin/{settings}', [SettingsController::class, 'show'])->name('admin.settings');
-    Route::put('/admin/{settings}', [SettingsController::class, 'update'])->name('admin.settings.update');
+// The screens of the admin app (App\Admin\AdminApp). Under /admin so EnsureAdministrator gates them, and kept by no browser:
+// after a sign-out, Back with the network cut off would show the members and their addresses.
+Route::middleware(NoStore::class.':recorded')->group(function () {
+    Route::prefix('/admin/members')->name('admin.members')->group(function () {
+        Route::get('/', [MembersController::class, 'index']);
+        Route::post('/proof', FreshProof::class)->name('.proof');
+        Route::post('/{member}/{operation}', [MembersController::class, 'operate'])->whereNumber('member')->name('.operate')
+            ->missing(fn (Request $request) => MembersController::gone($request));
+    });
+    Route::prefix('/admin/posts')->name('admin.posts')->group(function () {
+        Route::get('/', [ContentController::class, 'index']);
+        Route::delete('/{kind}/{id}', [ContentController::class, 'destroy'])->where('id', '[0-9]{1,18}')->name('.destroy');
+    });
+    // The addresses of the lists that the posts screen took the place of.
+    foreach (['diaries' => 'diaries', 'diary-comments' => 'diary-comments', 'group-topics' => 'topics', 'group-events' => 'events'] as $old => $kind) {
+        Route::redirect("/admin/{$old}/{any?}", "/admin/posts?kind={$kind}")->where('any', '.*');
+    }
+    Route::get('/admin', [DashboardController::class, 'show'])->name('admin.dashboard');
+    Route::post('/admin/dashboard/default-group', [DashboardController::class, 'createDefaultGroup'])->name('admin.dashboard.default_group');
+    Route::prefix('/admin/invite-members')->name('admin.invites')->group(function () {
+        Route::get('/', [InvitesController::class, 'index']);
+        Route::post('/', [InvitesController::class, 'send'])->name('.send');
+        Route::post('/revoke', [InvitesController::class, 'revoke'])->name('.revoke');
+        Route::post('/links/{link}/stop', [InvitesController::class, 'stopLink'])->whereNumber('link')->name('.stop_link')
+            ->missing(fn () => InvitesController::linkGone());
+    });
+    Route::prefix('/admin/{items}')->where(['items' => implode('|', array_keys(AdminApp::items())), 'id' => '[0-9]{1,18}'])->name('admin.items')->group(function () {
+        Route::get('/', [ItemsController::class, 'index']);
+        Route::post('/', [ItemsController::class, 'store'])->name('.store');
+        Route::get('/create', [ItemsController::class, 'create'])->name('.create');
+        Route::put('/order', [ItemsController::class, 'reorder'])->name('.reorder');
+        Route::get('/{id}/edit', [ItemsController::class, 'edit'])->name('.edit');
+        Route::post('/{id}', [ItemsController::class, 'update'])->name('.update');
+        Route::put('/{id}/enabled', [ItemsController::class, 'enable'])->name('.enable');
+        Route::delete('/{id}', [ItemsController::class, 'destroy'])->name('.destroy');
+    });
+    Route::whereIn('settings', array_keys(AdminApp::settings()))->group(function () {
+        Route::get('/admin/{settings}', [SettingsController::class, 'show'])->name('admin.settings');
+        Route::put('/admin/{settings}', [SettingsController::class, 'update'])->name('admin.settings.update');
+    });
 });
 
 // Under /admin so EnsureAdministrator gates it.

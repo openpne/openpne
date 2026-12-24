@@ -2,6 +2,7 @@
 
 namespace App\Features\Member;
 
+use App\Auth\AdminEntry;
 use App\Auth\Reauth\ReauthGrantRefused;
 use App\Features\Member\Actions\ConfirmMemberMfa;
 use App\Features\Member\Actions\DisableMemberMfa;
@@ -63,6 +64,7 @@ class MemberMfaController extends Controller
 
         // Logged before the enqueue, whose failure is reported: the app is set up by now.
         SecurityLog::event('mfa.enabled', ['guard' => 'member', 'member_id' => $viewer->getKey()]);
+        AdminEntry::completeSetup($request->session(), $viewer);
         rescue(fn () => Notification::route('mail', $undo->email)->notify(new MfaEnabledNotification($undo->rawToken, $viewer->locale ?? app()->getLocale())));
 
         $status = __('The authenticator app has been set up.');

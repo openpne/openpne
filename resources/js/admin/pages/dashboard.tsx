@@ -230,6 +230,7 @@ function RecentMembers({ members }: { members: RecentMember[] }) {
                             className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring"
                         >
                             <span className="min-w-0 flex-[1_1_12rem] wrap-anywhere">{member.name}</span>
+                            <span className="text-muted-foreground">ID {member.id}</span>
                             {member.isLoginRejected && (
                                 <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-xs">{t('Login rejected')}</span>
                             )}

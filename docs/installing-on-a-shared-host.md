@@ -156,6 +156,8 @@ site's first member and its administrator, and land on the admin panel.
 - **Mail**, answered "later", is set in `.env` as [installing.md](installing.md#7-mail) says, with
   the control panel's file manager or an editor over SSH. Until then the site sends none, and what
   needs it, a forgotten password and an invitation by mail among them, does not work.
+- **Requiring two-factor authentication of administrators** is a line in `.env`:
+  [installing.md](installing.md#after-the-install).
 - **`php artisan openpne:check`**, in `~/openpne/site`, says what the site lacks and how to put it
   right. Where `~/openpne` lies inside a folder the host serves at another address, give the address
   that shows `~/openpne`, so that it checks nothing can be read through it:

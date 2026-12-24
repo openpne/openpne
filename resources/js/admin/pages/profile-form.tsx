@@ -37,6 +37,8 @@ type Values = {
     value_max?: string;
     is_unique?: boolean;
     options?: Option[];
+    /** Sent with changed ones, so that what another administrator has set since is told from what was changed here. */
+    options_were?: Option[];
     removed_options?: number[];
     is_required: boolean;
     is_disp_regist: boolean;
@@ -67,6 +69,16 @@ export default function ProfileFormPage(props: Props) {
     const { values, errors } = form;
     const isPreset = props.isNew && values.creation_mode === 'preset';
     const formType = values.form_type ?? '';
+    const changeType = (type: string) => {
+        const isText = (one: string) => props.textTypes.includes(one);
+        form.change({
+            form_type: type,
+            // A pattern is for either kind of text; what a value is does not carry over to anything else.
+            ...(!(isText(type) && isText(formType)) && {
+                value_type: type === props.values.form_type ? props.values.value_type : 'string',
+            }),
+        });
+    };
     const isRegion = formType === 'region_select';
     const isDate = formType === 'date';
     const toggle = (name: 'is_required' | 'is_unique' | 'is_disp_regist' | 'is_disp_config' | 'is_disp_search' | 'is_public_web' | 'is_edit_public_flag') => ({
@@ -160,7 +172,7 @@ export default function ProfileFormPage(props: Props) {
                         </Field>
                         <Field label={t('Form Type')} error={errors.form_type} required>
                             {/* A country code is no value type of a text field, nor the other way about. */}
-                            <Select value={formType} onChange={(event) => form.change({ form_type: event.target.value, value_type: 'string' })}>
+                            <Select value={formType} onChange={(event) => changeType(event.target.value)}>
                                 {!props.formTypes.some((type) => type.value === formType) && <option value={formType}>{formType}</option>}
                                 <Choices of={props.formTypes} />
                             </Select>
@@ -203,7 +215,7 @@ export default function ProfileFormPage(props: Props) {
                     options={values.options}
                     errors={errors}
                     onChange={(options, removed) =>
-                        form.change({ options, ...(removed && { removed_options: [...(values.removed_options ?? []), removed] }) })
+                        form.change({ options, options_were: props.values.options, ...(removed && { removed_options: [...(values.removed_options ?? []), removed] }) })
                     }
                 />
             )}
