@@ -2,13 +2,16 @@
 
 namespace App\Features\Profile\Actions;
 
+use App\Features\Profile\Queries\FieldRows;
 use App\Models\ProfileOption;
+use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * No authorization: the admin panel's delete. A member's last row on the option stays as the field's
- * row with no value when it carries a visibility the member could choose (docs/internals/member-profile.md, "Storage model").
+ * No authorization: the admin panel's delete. A member's row on the option stays, with no value, where
+ * the field's audience would go with it: as the last row, when it carries a visibility the member could
+ * choose, or as the first of several that differ (docs/internals/member-profile.md, "Storage model").
  */
 class DeleteProfileOption
 {
@@ -42,20 +45,18 @@ class DeleteProfileOption
         $table = in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true) ? DB::raw('`member_profiles` force index (primary)') : 'member_profiles';
         $after = 0;
         do {
-            $ids = DB::table('member_profiles as last')
-                ->where('last.profile_option_id', $optionId)
-                ->where('last.profile_id', $profileId)
-                ->whereNotNull('last.visibility')
-                ->where('last.id', '>', $after)
-                ->whereNotExists(fn (Builder $other) => $other->from('member_profiles as other')
-                    ->whereColumn('other.member_id', 'last.member_id')
-                    ->whereColumn('other.profile_id', 'last.profile_id')
-                    ->where(fn (Builder $kept) => $kept->whereNull('other.profile_option_id')
-                        ->orWhere('other.profile_option_id', '<>', $optionId)
-                        ->orWhereColumn('other.id', '<', 'last.id')))
-                ->orderBy('last.id')
+            $ids = DB::table('member_profiles')
+                ->where('profile_option_id', $optionId)
+                ->where('profile_id', $profileId)
+                ->where('id', '>', $after)
+                ->tap(FieldRows::firstOnly(...))
+                ->where(fn (Builder $row) => $row
+                    ->where(fn (Builder $last) => $last->whereNotNull('visibility')->whereNotExists($this->staying($optionId)))
+                    ->orWhereExists(fn (Builder $other) => $this->staying($optionId)($other
+                        ->whereRaw('COALESCE(other.visibility, -1) <> COALESCE(member_profiles.visibility, -1)'))))
+                ->orderBy('id')
                 ->limit(self::CHUNK)
-                ->pluck('last.id')
+                ->pluck('id')
                 ->map(fn ($id): int => (int) $id)
                 ->all();
             if ($ids === []) {
@@ -65,5 +66,14 @@ class DeleteProfileOption
             DB::table($table)->whereIntegerInRaw('id', $ids)->update(['profile_option_id' => null, 'value' => null, 'value_datetime' => null, 'updated_at' => now()]);
             $after = end($ids);
         } while (count($ids) === self::CHUNK);
+    }
+
+    /** The rows of the same member and field that the option does not take with it. */
+    private function staying(int $optionId): Closure
+    {
+        return fn (Builder $other) => $other->from('member_profiles as other')
+            // The `+ 0` for the reason in FieldRows.
+            ->whereRaw('other.member_id = member_profiles.member_id AND other.profile_id + 0 = member_profiles.profile_id')
+            ->where(fn (Builder $kept) => $kept->whereNull('other.profile_option_id')->orWhere('other.profile_option_id', '<>', $optionId));
     }
 }

@@ -4,6 +4,7 @@ namespace Tests\Feature\Profile;
 
 use App\Features\Member\Queries\SearchMembers;
 use App\Features\Profile\Actions\DeleteProfileOption;
+use App\Features\Profile\Queries\EditProfileFields;
 use App\Features\Profile\Queries\ShowProfile;
 use App\Models\Member;
 use App\Models\MemberProfile;
@@ -82,17 +83,62 @@ class DeleteProfileOptionTest extends TestCase
         $this->assertSame([[$kept->getKey(), null, null, Visibility::Private]], $this->rows($profile));
     }
 
-    public function test_a_choice_beside_a_row_without_one_leaves_only_that_row(): void
+    public function test_a_choice_beside_a_row_without_one_of_the_same_audience_leaves_only_that_row(): void
     {
         $member = Member::factory()->create();
         $profile = Profile::factory()->create(['form_type' => 'checkbox']);
         $chosen = ProfileOption::factory()->create(['profile_id' => $profile->getKey()]);
         $this->row($member, $chosen, Visibility::Private);
-        MemberProfile::query()->create(['member_id' => $member->getKey(), 'profile_id' => $profile->getKey(), 'visibility' => Visibility::Friends]);
+        MemberProfile::query()->create(['member_id' => $member->getKey(), 'profile_id' => $profile->getKey(), 'visibility' => Visibility::Private]);
 
         app(DeleteProfileOption::class)($chosen);
 
-        $this->assertSame([[null, null, null, Visibility::Friends]], $this->rows($profile));
+        $this->assertSame([[null, null, null, Visibility::Private]], $this->rows($profile));
+    }
+
+    /** @return array<string, array{?Visibility, ?Visibility, bool}> */
+    public static function severalRows(): array
+    {
+        return [
+            'the first narrower' => [Visibility::Private, Visibility::Members, true],
+            'the first wider' => [Visibility::Members, Visibility::Private, true],
+            'the first by the field default' => [null, Visibility::Open, true],
+            'the second by the field default' => [Visibility::Private, null, true],
+            'the same' => [Visibility::Private, Visibility::Private, false],
+        ];
+    }
+
+    /** Rows brought from OpenPNE 3, whose first speaks for the field. */
+    #[DataProvider('severalRows')]
+    public function test_the_first_of_several_rows_keeps_the_audience_after_its_choice_is_deleted(?Visibility $first, ?Visibility $second, bool $kept): void
+    {
+        $member = Member::factory()->create();
+        $profile = Profile::factory()->create(['form_type' => 'select']);
+        [$deleted, $other] = ProfileOption::factory()->count(2)->create(['profile_id' => $profile->getKey()]);
+        $this->row($member, $deleted, $first);
+        $this->row($member, $deleted, Visibility::Open);
+        $this->row($member, $other, $second);
+
+        app(DeleteProfileOption::class)($deleted);
+
+        $left = [$other->getKey(), null, null, $second];
+        $this->assertSame($kept ? [[null, null, null, $first], $left] : [$left], $this->rows($profile));
+
+        $field = app(EditProfileFields::class)($member)->sole();
+        $this->assertSame([(string) $other->getKey(), $first ?? $profile->default_visibility], [$field->value, $field->visibility]);
+    }
+
+    public function test_a_later_row_goes_with_its_choice(): void
+    {
+        $member = Member::factory()->create();
+        $profile = Profile::factory()->create(['form_type' => 'select']);
+        [$other, $deleted] = ProfileOption::factory()->count(2)->create(['profile_id' => $profile->getKey()]);
+        $this->row($member, $other, Visibility::Private);
+        $this->row($member, $deleted, Visibility::Open);
+
+        app(DeleteProfileOption::class)($deleted);
+
+        $this->assertSame([[$other->getKey(), null, null, Visibility::Private]], $this->rows($profile));
     }
 
     /** @return array<string, array{bool, ?Visibility}> */

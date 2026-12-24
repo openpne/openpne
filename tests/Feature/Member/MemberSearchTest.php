@@ -4,6 +4,7 @@ namespace Tests\Feature\Member;
 
 use App\Features\Member\Queries\SearchMembers;
 use App\Features\Member\Queries\VisibleSelfIntroductions;
+use App\Features\Profile\Queries\FieldRows;
 use App\Models\Member;
 use App\Models\MemberProfile;
 use App\Models\Profile;
@@ -332,6 +333,78 @@ class MemberSearchTest extends TestCase
         $birthday = Profile::factory()->preset('birthday')->create(['form_type' => 'date', 'is_disp_search' => false]);
         $this->memberWithBirthday($birthday, self::AGED_30, Visibility::Members);
         $this->assertSame([], $this->ids($this->search($viewer, age: self::THIRTIES)));
+    }
+
+    /** Rows brought from OpenPNE 3; the profile page shows a field to the audience of its first row. */
+    public function test_the_first_of_several_rows_decides_who_finds_a_field(): void
+    {
+        $viewer = Member::factory()->create();
+        $town = Profile::factory()->create(['form_type' => 'input', 'is_edit_public_flag' => true, 'default_visibility' => Visibility::Members, 'is_disp_search' => true]);
+        $rows = function (?Visibility $first, ?Visibility $second) use ($town): Member {
+            $member = $this->memberWithValue($town, 'Kyoto', ['visibility' => $first]);
+            MemberProfile::factory()->create(['member_id' => $member->getKey(), 'profile_id' => $town->getKey(), 'value' => 'Nara', 'visibility' => $second]);
+
+            return $member;
+        };
+        $hidden = $rows(Visibility::Private, Visibility::Members);
+        $shown = $rows(Visibility::Members, Visibility::Private);
+        $default = $rows(null, Visibility::Private);
+
+        foreach (['Kyoto', 'Nara'] as $text) {
+            $found = $this->ids($this->search($viewer, profile: [$town->getKey() => $text]));
+            $this->assertEqualsCanonicalizing([$shown->getKey(), $default->getKey()], $found);
+            $this->assertSame([$hidden->getKey()], array_values(array_diff($this->ids($this->search($hidden, profile: [$town->getKey() => $text])), $found)));
+        }
+    }
+
+    public function test_the_first_of_several_rows_decides_the_birthday_found(): void
+    {
+        $this->travelTo(Carbon::parse('2026-06-25'));
+        $viewer = Member::factory()->create();
+        $birthday = $this->birthdayProfile();
+        $birthday->update(['is_edit_public_flag' => true]);
+        $owner = $this->memberWithBirthday($birthday, self::AGED_30, Visibility::Members);
+        MemberProfile::query()->where('member_id', $owner->getKey())->update(['visibility' => Visibility::Private]);
+        MemberProfile::factory()->create([
+            'member_id' => $owner->getKey(), 'profile_id' => $birthday->getKey(),
+            'value_datetime' => '1950-01-02 00:00:00', 'visibility' => Visibility::Members,
+        ]);
+
+        $january = [$birthday->getKey() => ['from_month' => '1', 'from_day' => '1', 'to_month' => '1', 'to_day' => '31']];
+        $this->assertSame([], $this->ids($this->search($viewer, monthday: $january)));
+        $this->assertSame([], $this->ids($this->search($viewer, age: ['min' => '70', 'max' => '80'])));
+        $this->assertSame([$owner->getKey()], $this->ids($this->search($viewer, age: ['min' => '25', 'max' => '35'])));
+    }
+
+    public function test_the_first_of_several_rows_decides_who_reads_a_self_introduction(): void
+    {
+        $viewer = Member::factory()->create();
+        $profile = $this->selfIntroProfile();
+        $hidden = $this->memberWithIntro($profile, 'Kept private.', Visibility::Private);
+        $shown = $this->memberWithIntro($profile, 'The first.');
+        foreach ([$hidden, $shown] as $member) {
+            MemberProfile::factory()->create(['member_id' => $member->getKey(), 'profile_id' => $profile->getKey(), 'value' => 'The second.', 'visibility' => Visibility::Members]);
+        }
+
+        $this->assertSame([$shown->getKey() => 'The first.'], $this->visibleIntros($viewer, $hidden, $shown));
+    }
+
+    /** Without statistics, which no site has, SQLite is easily led to walk every member's rows for each row found. */
+    public function test_the_first_row_is_looked_up_among_the_members_own_rows(): void
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('The plan read here is SQLite\'s.');
+        }
+
+        $field = $this->selfIntroProfile();
+        $audience = MemberProfile::query()->whereRaw(FieldRows::audience($field).' <= 1');
+        $first = MemberProfile::query();
+        FieldRows::firstOnly($first);
+
+        foreach ([$audience, $first] as $query) {
+            $plan = implode("\n", array_column(DB::select('EXPLAIN QUERY PLAN '.$query->toRawSql()), 'detail'));
+            $this->assertMatchesRegularExpression('/SEARCH opening USING .*\(member_id=\?\)/', $plan);
+        }
     }
 
     private function selfIntroProfile(): Profile
