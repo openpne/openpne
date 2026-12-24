@@ -188,6 +188,21 @@ class PollToolsTest extends TalkToolsTestCase
             ->assertStructuredContent(fn ($json) => $json->where('messages.0.poll', null)->etc());
     }
 
+    public function test_a_thread_longer_than_the_reader_holds_still_asks_for_its_polls_together(): void
+    {
+        $diary = Diary::factory()->create(['visibility' => Visibility::Members]);
+        $rows = array_map(fn (int $number): array => [
+            'diary_id' => $diary->getKey(), 'member_id' => $this->reader->getKey(), 'number' => $number, 'body' => 'comment', 'created_at' => now(), 'updated_at' => now(),
+        ], range(1, 1002));
+        array_map(DB::table('diary_comments')->insert(...), array_chunk($rows, 100));
+        $first = $this->pollIn(DiaryComment::query()->orderBy('number')->firstOrFail());
+
+        DB::enableQueryLog();
+        $this->read(ReadDiaryTool::class, ['diary_id' => $diary->getKey()])
+            ->assertStructuredContent(fn ($json) => $json->where('diary.comments.0.poll.pollId', $first->getKey())->count('diary.comments', 1002)->etc());
+        $this->assertLessThan(60, count(DB::getQueryLog()));
+    }
+
     public function test_a_page_costs_the_same_however_many_polls_it_carries(): void
     {
         $add = function (int $count): void {

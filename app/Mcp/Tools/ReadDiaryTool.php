@@ -6,6 +6,7 @@ namespace App\Mcp\Tools;
 
 use App\Features\Diary\Queries\ShowDiary;
 use App\Features\Diary\Serializers\McpDiarySerializer;
+use App\Features\Polls\Queries\PollReader;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -22,7 +23,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[IsReadOnly]
 class ReadDiaryTool extends DiaryTool
 {
-    public function handle(Request $request, ShowDiary $show): Response|ResponseFactory
+    public function handle(Request $request, ShowDiary $show, PollReader $polls): Response|ResponseFactory
     {
         $validated = $request->validate(['diary_id' => ['required', 'integer', 'min:1']]);
 
@@ -34,6 +35,7 @@ class ReadDiaryTool extends DiaryTool
 
         // Deliberately unpaged: a page of a diary's comments would leave a reader asking for the rest.
         $comments = $diary->comments()->with('member')->withCount(['pictures', 'nonPictures'])->orderBy('number')->orderBy('id')->get();
+        $polls->readAll($comments, $member);
 
         return Response::structured(['diary' => McpDiarySerializer::detail($diary, $comments, $member)]);
     }
