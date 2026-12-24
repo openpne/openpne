@@ -13,7 +13,7 @@ export function ReactionFace({ emoji, face, size = 'chip' }: { emoji: string; fa
     }
 
     return face.imageUrl === null ? (
-        <span data-reaction-face className={cn('rounded-md bg-(--reaction-color) font-bold leading-tight whitespace-nowrap text-reaction-foreground', WORD[size])} style={{ '--reaction-color': face.color } as CSSProperties}>
+        <span data-reaction-face className={cn('rounded-md bg-(--reaction-color) font-bold leading-tight whitespace-nowrap text-(--reaction-text-color)', WORD[size])} style={{ '--reaction-color': face.color, '--reaction-text-color': face.textColor } as CSSProperties}>
             {face.name}
         </span>
     ) : (

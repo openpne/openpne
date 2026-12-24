@@ -106,7 +106,7 @@ class SiteReactionForm
                     ->viewData([
                         'colors' => array_combine(
                             array_column(ReactionColor::cases(), 'value'),
-                            array_map(static fn (ReactionColor $color): string => $color->hex(), ReactionColor::cases()),
+                            array_map(static fn (ReactionColor $color): array => ['backgroundColor' => $color->hex(), 'color' => $color->textHex()], ReactionColor::cases()),
                         ),
                     ]),
             ]);

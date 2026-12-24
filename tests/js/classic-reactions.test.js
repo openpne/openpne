@@ -647,7 +647,7 @@ test('a word is drawn by its face, asks for its effect once it is given, and is 
     window.fetch = () => Promise.resolve({
         ok: true,
         json: () => Promise.resolve({ reactions: [
-            { emoji: 'site:9', count: 1, mine: true, face: { name: '<b>', color: '#c62828', imageUrl: null } },
+            { emoji: 'site:9', count: 1, mine: true, face: { name: '<b>', color: '#f97316', textColor: '#000000', imageUrl: null } },
             { emoji: 'site:4', count: 2, mine: false, face: { name: 'Onigiri', color: null, imageUrl: '/a.png' } },
         ] }),
     });
@@ -659,6 +659,7 @@ test('a word is drawn by its face, asks for its effect once it is given, and is 
 
     const [given, retired] = other.querySelectorAll('.reactionChip');
     assert.equal(given.querySelector('.reactionWord').textContent, '<b>');
+    assert.equal(given.querySelector('.reactionWord').style.color, '#000000');
     assert.deepEqual(asked, [['site:9', 'rise']]);
     assert.equal(retired.tagName, 'SPAN');
     assert.equal(retired.querySelector('img').alt, 'Onigiri');

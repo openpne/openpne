@@ -54,7 +54,7 @@
                         @else
                             <template x-if="isPicture && picture"><img class="reactionPicture" data-reaction-face alt="" x-bind:src="picture"></template>
                             <template x-if="isPicture && ! picture"><span data-reaction-face style="opacity: .6">{{ __('Image') }}</span></template>
-                            <template x-if="! isPicture"><span class="reactionWord" data-reaction-face x-bind:style="{ backgroundColor: colors[$wire.data.color] }" x-text="($wire.data.name ?? '').trim() || @js(__('Word'))"></span></template>
+                            <template x-if="! isPicture"><span class="reactionWord" data-reaction-face x-bind:style="colors[$wire.data.color]" x-text="($wire.data.name ?? '').trim() || @js(__('Word'))"></span></template>
                         @endif
                         @if ($loop->last)
                             <span>3</span>

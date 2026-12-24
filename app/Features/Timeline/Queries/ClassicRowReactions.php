@@ -16,7 +16,7 @@ class ClassicRowReactions
      * Reads the replies each row already has loaded, so the caller loads them first.
      *
      * @param  iterable<TimelinePost>  $posts
-     * @return array{timelineReactions: array<int, list<array{emoji: string, count: int, mine: bool}>>, timelineFriendReactors: array<int, list<array{id: int, name: string}>>, reactionVocabulary: list<array{emoji: string, effect: string, face?: array{name: string, color: string|null, imageUrl: string|null}}>}
+     * @return array{timelineReactions: array<int, list<array{emoji: string, count: int, mine: bool}>>, timelineFriendReactors: array<int, list<array{id: int, name: string}>>, reactionVocabulary: list<array{emoji: string, effect: string, face?: array{name: string, color: string|null, textColor: string|null, imageUrl: string|null}}>}
      */
     public function __invoke(?Member $viewer, iterable $posts): array
     {
