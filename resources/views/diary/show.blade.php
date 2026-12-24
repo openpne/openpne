@@ -39,8 +39,7 @@
                 <div class="body">
                     @include('group-topic._images', ['images' => $diary->images])
                     @include('group-topic._files', ['images' => $diary->images])
-                    <x-user-text :value="$diary->body" :format="$diary->format" />
-                    <x-link-card :record="$diary" />
+                    <x-classic.body-with-cards :record="$diary" />
                 </div>
                 <x-classic.reactions :item="$diary" :chips="$diaryReactions" :friends="$diaryFriendReactors" :vocabulary="$reactionVocabulary" route="diary.reactions" :params="$diary" :can-react="true" :can-list="true" />
             </dd>

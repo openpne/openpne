@@ -31,15 +31,23 @@ final class LinkCardSerializer
      * No convenience fallback, so a call site that forgets it fails loudly instead of serving the
      * card to a guest.
      *
-     * @param  bool  $evenHidden  as it would be drawn had its author not taken it off
      * @return array{url: string, title: string, description: string|null, siteName: string|null, domain: string, layout: string, imageUrl: string|null, imageWidth: int|null, imageHeight: int|null, fitSources: list<array{url: string, box: int}>}|null
      */
-    public static function card(Model $record, ?Member $viewer, bool $evenHidden = false): ?array
+    public static function card(Model $record, ?Member $viewer): ?array
     {
-        $kind = CardContext::forRecord($record);
         $card = $record->getAttribute('link_card_id') === null ? null : $record->getRelationValue('linkCard');
 
-        if ($kind === null || ! $card instanceof LinkCard || (! $evenHidden && $record->hidesLinkCard())) {
+        return ! $card instanceof LinkCard || $record->hidesLinkCard() ? null : self::shape($record, $card, $viewer);
+    }
+
+    /**
+     * $card as $record shows it, whether or not its author took it off.
+     *
+     * @return array{url: string, title: string, description: string|null, siteName: string|null, domain: string, layout: string, imageUrl: string|null, imageWidth: int|null, imageHeight: int|null, fitSources: list<array{url: string, box: int}>}|null
+     */
+    public static function shape(Model $record, LinkCard $card, ?Member $viewer): ?array
+    {
+        if (CardContext::forRecord($record) === null) {
             return null;
         }
 
@@ -66,14 +74,14 @@ final class LinkCardSerializer
             'layout' => ($wide ? CardLayout::Wide : CardLayout::Compact)->value,
             // Never the file's own URL: a card is shared by every body mentioning the link, so the
             // address has to name this record for the request to be authorised against it.
-            'imageUrl' => CardContext::imageUrl($record, self::THUMBNAIL, self::THUMBNAIL, square: true),
+            'imageUrl' => CardContext::imageUrl($record, self::THUMBNAIL, self::THUMBNAIL, square: true, card: $card),
             // The size the bytes render at, from the File: the card row's own columns are what the
             // container declared before decoding, and a sideways-shot JPEG declares its sides the
             // other way round.
             'imageWidth' => $card->image?->width,
             'imageHeight' => $card->image?->height,
             // Only the full-width shape asks for these; the thumbnail above is a fixed square.
-            'fitSources' => $wide ? self::fitSources($record) : [],
+            'fitSources' => $wide ? self::fitSources($record, $card) : [],
         ];
     }
 
@@ -160,12 +168,12 @@ final class LinkCardSerializer
      *
      * @return list<array{url: string, box: int}>
      */
-    private static function fitSources(Model $record): array
+    private static function fitSources(Model $record, LinkCard $card): array
     {
         $sources = [];
 
         foreach (self::FIT_BOXES as $box) {
-            $url = CardContext::imageUrl($record, $box, $box);
+            $url = CardContext::imageUrl($record, $box, $box, card: $card);
 
             if ($url !== null) {
                 $sources[] = ['url' => $url, 'box' => $box];

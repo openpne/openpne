@@ -1,7 +1,6 @@
+import { BodyWithCards } from '@/components/body-with-cards';
 import { PostByline } from '@/components/post-byline';
 import { CommentPager } from '@/components/comment-pager';
-import { LinkCard } from '@/components/link-card';
-import { YoutubeVideos } from '@/components/youtube-videos';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, Pencil, Trash2 } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
@@ -10,7 +9,6 @@ import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
 import { ImagesField } from '@/components/images-field';
 import { PollField } from '@/components/polls/poll-field';
-import { Polls } from '@/components/polls/poll';
 import { DetailReactionChips } from '@/components/reactions/reaction-bar';
 import { FirstUseHint } from '@/components/row/first-use-hint';
 import { RowMenu } from '@/components/row/row-menu';
@@ -18,7 +16,6 @@ import { RowSheetHost } from '@/components/row/row-sheet-host';
 import { useRowSheet } from '@/components/row/use-row-sheet';
 import { useRowActionsHint } from '@/lib/use-row-actions-hint';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
-import { RichBody } from '@/components/rich-body';
 import { Heading } from '@/components/ui/heading';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
@@ -107,12 +104,7 @@ export default function DiaryShow() {
                 {/* A guest's way to the author is the author's entries, open to them whenever this one is (docs/internals/modern-frame.md, "Signed-out visitors"). */}
                 <PostByline author={diary.author} href={auth.user ? undefined : `/diary/listMember/${diary.author.id}`} at={diary.createdAt} menu={<RowMenu link={`/diary/${diary.id}`} items={isOwner ? [{ label: t('Edit'), icon: Pencil, href: `/diary/edit/${diary.id}` }, { label: t('Delete'), icon: Trash2, destructive: true, onSelect: () => void deleteDiary() }] : []} />} />
 
-                <RichBody body={diary.body} bodyHtml={diary.bodyHtml} />
-
-                <LinkCard card={diary.linkCard} control={diary.linkCardControl} />
-
-                <YoutubeVideos videos={diary.videos} />
-                <Polls of={diary} />
+                <BodyWithCards of={diary} />
 
                 <ImageGrid images={diary.images} variant="post" className="mt-1" />
                 <FileChips files={diary.files} className="mt-2" />

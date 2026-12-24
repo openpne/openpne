@@ -36,7 +36,7 @@ const topic: TopicDetail = {
     name: 'A topic',
     body: 'words',
     format: 'plain',
-    bodyHtml: null,
+    bodyHtml: null, bodyParts: null,
     images: [],
     files: [],
     linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,

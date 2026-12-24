@@ -26,12 +26,7 @@
                 <div class="body">
                     @include('group-topic._images', ['images' => $topic->images])
                     @include('group-topic._files', ['images' => $topic->images])
-                    @if ($topic->format === \App\Support\BodyFormat::Markdown)
-                        <x-user-text :value="$topic->body" :format="$topic->format" />
-                    @else
-                        <p class="text"><x-user-text :value="$topic->body" :format="$topic->format" /></p>
-                    @endif
-                    <x-link-card :record="$topic" />
+                    <x-classic.body-with-cards :record="$topic" :paragraph="true" />
                 </div>
                 <x-classic.reactions :item="$topic" :chips="$topicReactions" :friends="$topicFriendReactors" :vocabulary="$reactionVocabulary" route="group.topics.reactions" :params="$topic" :can-react="$canComment" :can-list="$canComment" />
             </dd>

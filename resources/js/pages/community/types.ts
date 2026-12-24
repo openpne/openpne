@@ -1,3 +1,4 @@
+import type { CarriesCards } from '@/components/body-with-cards';
 import type { PollData } from '@/lib/polls/types';
 import type { AttachmentFile } from '@/types';
 import type { GridImage } from '@/components/image-grid';
@@ -101,19 +102,12 @@ export interface TopicSummary {
     bumpedAt: string; // ISO 8601: the last comment's instant, or the post's when there is none
 }
 
-export interface TopicDetail {
+export interface TopicDetail extends CarriesCards {
     id: number;
     name: string;
-    body: string;
     format: string; // BodyFormat: 'plain' | 'op3' | 'markdown'
-    bodyHtml: string | null; // server-rendered decoration HTML; null when the body is plain
     images: GridImage[];
     files: AttachmentFile[];
-    linkCard: LinkCardData | null; // first URL in the body, previewed; null when there is none
-    linkCardControl: LinkCardControl | null;
-    videos: VideoData[];
-    poll: PollData | null;
-    linkedPoll: PollData | null;
     author: TopicAuthor | null;
     createdAt: string;
     editedAt: string | null; // set by a name or body edit
@@ -171,19 +165,12 @@ export interface EventSummary {
     openTime: string | null; // H:i on the site's clock
 }
 
-export interface EventDetail {
+export interface EventDetail extends CarriesCards {
     id: number;
     name: string;
-    body: string;
     format: string; // BodyFormat: 'plain' | 'op3' | 'markdown'
-    bodyHtml: string | null; // server-rendered decoration HTML; null when the body is plain
     images: GridImage[];
     files: AttachmentFile[];
-    linkCard: LinkCardData | null; // first URL in the body, previewed; null when there is none
-    linkCardControl: LinkCardControl | null;
-    videos: VideoData[];
-    poll: PollData | null;
-    linkedPoll: PollData | null;
     author: TopicAuthor | null;
     createdAt: string; // ISO 8601 datetime
     editedAt: string | null; // set by a name or body edit

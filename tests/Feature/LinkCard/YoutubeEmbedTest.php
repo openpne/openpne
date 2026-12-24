@@ -171,7 +171,7 @@ class YoutubeEmbedTest extends TestCase
 
         config(['openpne.surface_mode' => 'modern_default']);
         $this->actingAs($this->author)->get("/events/{$event->id}")
-            ->assertInertia(fn ($page) => $page->where('event.videos.0.id', 'aaaaaaaaaaa')->where('event.areaVideos.0.id', 'ddddddddddd')->etc());
+            ->assertInertia(fn ($page) => $page->where('event.bodyParts.1.videos.0.id', 'aaaaaaaaaaa')->where('event.areaVideos.0.id', 'ddddddddddd')->etc());
         $this->actingAs($this->author)->get("/groups/{$group->id}")
             ->assertInertia(fn ($page) => $page->where('group.bioVideos.0.id', 'ccccccccccc')->etc());
     }

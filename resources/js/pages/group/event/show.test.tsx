@@ -47,7 +47,7 @@ const event: EventDetail = {
     name: 'An event',
     body: 'words',
     format: 'plain',
-    bodyHtml: null,
+    bodyHtml: null, bodyParts: null,
     images: [],
     files: [],
     linkCard: null, linkCardControl: null, videos: [], poll: null, linkedPoll: null,

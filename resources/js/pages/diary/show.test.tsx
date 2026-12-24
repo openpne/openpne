@@ -37,7 +37,7 @@ const diary: DiaryDetail = {
     excerpt: 'words',
     body: 'words',
     format: 'plain',
-    bodyHtml: null,
+    bodyHtml: null, bodyParts: null,
     visibility: 'open',
     commentCount: 1,
     hasImages: false,

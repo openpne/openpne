@@ -119,6 +119,11 @@ the rest. Class names leave out the leading `App\`.
 - **An author can take a link card off a post**: `LinkCard\BodyAttachments::for()` also returns `linkCardControl`, and the `LinkCard`
   component in `resources/js/components/link-card.tsx` takes it as the prop `control` (null for no button). Code that draws
   `linkCard` relations by itself has to ask `hidesLinkCard()` first.
+- **A diary, a topic and an event can have several link cards**, one at each line that is only a URL. They are in the table
+  `body_link_cards` (`linkCards()`), and `link_card_id` stays the first link's. `attachedCards()` gives them all.
+  The Modern pages draw a body with `resources/js/components/body-with-cards.tsx` and the Classic ones with
+  `<x-classic.body-with-cards>`, in place of `RichBody` or `<x-user-text>` followed by the card, the videos and the polls. A site that changed those lines of
+  the three pages makes its change there. `LinkCardSerializer::card()` no longer takes `evenHidden`: `shape()` gives a card whether or not it is hidden.
 - **On SQLite, a `Schema::table()` that rebuilds a table** (`change()`, a foreign key, an old SQLite's `dropColumn()`) keeps the
   table's triggers. It throws inside a transaction with foreign keys on where rows refer to that table, which used to delete those rows,
   and where it also renames the table or a column of a table with triggers

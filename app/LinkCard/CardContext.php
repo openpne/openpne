@@ -69,7 +69,7 @@ enum CardContext: string
     }
 
     /**
-     * The one place that knows every table with a `link_card_id` column, so the prune sweep cannot
+     * The one place that knows every table of bodies with a `link_card_id` column, so the prune sweep cannot
      * be left behind when a kind is added. A table name and nothing more: a filter carried over from
      * {@see find()} would make the sweep delete a card a row it refuses still uses, and that loss is
      * permanent because `link_card_synced_at` stays set.
@@ -114,11 +114,13 @@ enum CardContext: string
      * The URL of $record's card image at the given size, or null when there is no image to show.
      * Built here so the same File never gets a context-free URL: `File::url()` would produce a link
      * the generic file route refuses, or one that authorises the wrong thing.
+     *
+     * @param  LinkCard|null  $card  one of several, in place of the record's one
      */
-    public static function imageUrl(Model $record, int $width, int $height, bool $square = false): ?string
+    public static function imageUrl(Model $record, int $width, int $height, bool $square = false, ?LinkCard $card = null): ?string
     {
         $kind = self::forRecord($record);
-        $card = $record->getAttribute('link_card_id') === null ? null : $record->linkCard;
+        $card ??= $record->getAttribute('link_card_id') === null ? null : $record->linkCard;
 
         if ($kind === null || ! $card instanceof LinkCard || ! $card->isRenderable()) {
             return null;
@@ -150,9 +152,9 @@ enum CardContext: string
     public function find(int $id): ?Model
     {
         return match ($this) {
-            self::Diary => Diary::with(['member', 'linkCard'])->find($id),
-            self::Topic => GroupTopic::with(['group', 'linkCard'])->find($id),
-            self::Event => GroupEvent::with(['group', 'linkCard'])->find($id),
+            self::Diary => Diary::with(['member', 'linkCard', 'linkCards'])->find($id),
+            self::Topic => GroupTopic::with(['group', 'linkCard', 'linkCards'])->find($id),
+            self::Event => GroupEvent::with(['group', 'linkCard', 'linkCards'])->find($id),
             // A reply resolves and is authorised by its thread, so its root comes with it (see canView).
             self::TimelinePost => TimelinePost::with(['member', 'parent.member', 'linkCard'])->find($id),
             // Not scoped to a group: which group a message belongs to is the message's own fact, and
