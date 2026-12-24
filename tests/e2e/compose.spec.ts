@@ -86,7 +86,8 @@ test.describe('on a phone', () => {
         await toolbar.getByRole('button', { name: 'Bold' }).tap();
         await body.pressSequentially('mind the rocks');
 
-        // Below the fold until a file is picked.
+        // Below the fold until a file is picked. The tap on the body may have scrolled the page to reach it.
+        await page.evaluate(() => window.scrollTo(0, 0));
         await expect(page.getByLabel('Attachments')).not.toBeInViewport();
         const picking = page.waitForEvent('filechooser');
         await toolbar.getByRole('button', { name: 'Attach a file' }).tap();
@@ -98,8 +99,28 @@ test.describe('on a phone', () => {
 
         await page.getByRole('button', { name: 'Post' }).tap();
         await expect(page).toHaveURL(/\/diary\/\d+$/);
-        await expect(page.getByRole('paragraph').filter({ hasText: 'Low tide, mind the rocks' })).toBeVisible();
+        await expect(page.getByRole('main').getByRole('paragraph').filter({ hasText: 'Low tide, mind the rocks' })).toBeVisible();
         await expect(page.locator('strong').filter({ hasText: 'mind the rocks' })).toHaveText('mind the rocks');
         await expectThePhoto(page);
     });
+});
+
+test("the device's own way of closing closes an open photo, not the page", async ({ newMember }) => {
+    const { page } = await newMember('Pia');
+
+    await page.goto('/timeline/new');
+    await page.getByLabel('Body').fill('The harbour at noon.');
+    await page.getByLabel('Attachment', { exact: true }).setInputFiles(await heavyPhoto(page));
+    await page.getByRole('button', { name: 'Post', exact: true }).click();
+    const photo = page.getByRole('button', { name: 'Image 1' });
+    await photo.click();
+    await expect(page.getByRole('dialog', { name: 'Image' })).toBeVisible();
+    const address = page.url();
+
+    // Android's Back arrives this way. Here the key does, once no script of the page can hear it.
+    await page.evaluate(() => window.addEventListener('keydown', (event) => event.stopImmediatePropagation(), true));
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Image' })).toBeHidden();
+    await expect(photo).toBeFocused();
+    expect(page.url()).toBe(address);
 });

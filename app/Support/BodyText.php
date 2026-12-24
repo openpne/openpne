@@ -30,8 +30,8 @@ final class BodyText
     /** OpenPNE 3 op_truncate(body, 36, '', 3): three rows of display width 36. */
     public const EXCERPT_WIDTH = 108;
 
-    /** OpenPNE 3 op_decoration is_strip: removes <op:*> rich-text tags in both raw and entity-encoded form. */
-    private const DECORATION_TAG = '/(?:&lt;|<)(\/?)(op:\w+)(?:\s+((?:(?!&lt;|<).)*))?(?:&gt;|>)/i';
+    /** OpenPNE 3 op_decoration is_strip: removes <op:*> rich-text tags in both raw and entity-encoded form. Unlike there, a tag ends at its first `>`, so text after it stays. */
+    private const DECORATION_TAG = '/(?:&lt;|<)(\/?)(op:\w+)(?:\s+((?:(?!&lt;|<).)*?))?(?:&gt;|>)/i';
 
     /**
      * Matched exactly as render() links them, so a card is never fetched for text the

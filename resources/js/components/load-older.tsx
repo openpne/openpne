@@ -26,7 +26,7 @@ export function LoadOlder({ data, generation, end, label, children }: LoadOlderP
             manual
             onlyNext
             preserveUrl
-            next={({ fetch, loading, hasMore }) => <Control fetch={fetch} loading={loading} hasMore={hasMore} label={label ?? t('Load more')} busy={t('Loading…')} end={end ?? t('No older posts.')} />}
+            next={({ fetch, loading, failed, hasMore }) => <Control fetch={fetch} loading={loading} failed={failed} hasMore={hasMore} label={label ?? t('Load more')} busy={t('Loading…')} end={end ?? t('No older posts.')} />}
         >
             {children}
         </InfiniteScroll>
@@ -56,8 +56,8 @@ export function LoadBothWays({ data, generation, items, earlier, later, children
             manual
             preserveUrl
             itemsElement={items}
-            previous={({ fetch, loading, hasMore }) => <Control fetch={fetch} loading={loading} hasMore={hasMore} label={earlier.label} busy={t('Loading…')} end={earlier.end} above />}
-            next={({ fetch, loading, hasMore }) => <Control fetch={fetch} loading={loading} hasMore={hasMore} label={later.label} busy={t('Loading…')} end={later.end} />}
+            previous={({ fetch, loading, failed, hasMore }) => <Control fetch={fetch} loading={loading} failed={failed} hasMore={hasMore} label={earlier.label} busy={t('Loading…')} end={earlier.end} above />}
+            next={({ fetch, loading, failed, hasMore }) => <Control fetch={fetch} loading={loading} failed={failed} hasMore={hasMore} label={later.label} busy={t('Loading…')} end={later.end} />}
         >
             {children}
         </InfiniteScroll>
@@ -67,6 +67,7 @@ export function LoadBothWays({ data, generation, items, earlier, later, children
 interface ControlProps {
     fetch: () => void;
     loading: boolean;
+    failed: boolean;
     hasMore: boolean;
     label: string;
     busy: string;
@@ -75,7 +76,8 @@ interface ControlProps {
     above?: boolean;
 }
 
-function Control({ fetch, loading, hasMore, label, busy, end, above = false }: ControlProps) {
+function Control({ fetch, loading, failed, hasMore, label, busy, end, above = false }: ControlProps) {
+    const t = useT();
     const endRef = useRef<HTMLParagraphElement>(null);
     const hadMore = useRef(hasMore);
     // Only a load that reached the end has something to say; a list that fits its first page says nothing.
@@ -99,7 +101,7 @@ function Control({ fetch, loading, hasMore, label, busy, end, above = false }: C
     }
 
     return (
-        <div className="flex justify-center py-3">
+        <div className="flex flex-col items-center gap-2 py-3">
             {hasMore ? (
                 // Not disabled while loading: a disabled button drops keyboard focus, so a second press is ignored instead.
                 <Button type="button" variant="outline" aria-busy={loading} onClick={loading ? undefined : fetch}>
@@ -108,6 +110,11 @@ function Control({ fetch, loading, hasMore, label, busy, end, above = false }: C
             ) : (
                 <p ref={endRef} tabIndex={-1} role="status" className="text-sm text-muted-foreground">
                     {end}
+                </p>
+            )}
+            {failed && (
+                <p role="alert" className="text-sm text-destructive">
+                    {t('Could not load. Try again.')}
                 </p>
             )}
         </div>

@@ -240,6 +240,14 @@ class SearchScreenTest extends TestCase
         $this->assertSame([$kept->getKey(), $sent->getKey(), $received->getKey()], $this->found('message', 'tea'));
     }
 
+    public function test_a_found_message_is_quoted_without_openpne_3_decoration_tags(): void
+    {
+        $this->message(Member::factory()->create(), $this->viewer, '<op:b>green</op:b> tea');
+
+        $this->actingAs($this->viewer)->get('/search/message?keyword=tea')
+            ->assertInertia(fn ($page) => $page->where('entries.data.0.excerpt', 'green tea'));
+    }
+
     public function test_a_message_names_the_conversation_it_opens_in(): void
     {
         [$friend, $second, $withdrawn] = Member::factory()->count(3)->create()->all();

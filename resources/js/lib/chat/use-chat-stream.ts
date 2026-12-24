@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { xsrfHeader } from '@/lib/csrf';
 import { consumeHistoryRestore } from '@/lib/history-restore';
+import { focused, raiseHttpFailure, raiseUnanswered } from '@/lib/http-exception';
 import {
     applied,
     applyReaction,
@@ -96,17 +97,62 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         setState((current) => applied(current, at, update));
     }, []);
 
-    const fetchPage = useCallback(
-        async (query: string, signal?: AbortSignal): Promise<ChatPage<M> | null> => {
-            const response = await fetch(endpoints.messages(query), {
+    const request = useCallback(
+        (query: string, signal?: AbortSignal): Promise<Response> =>
+            fetch(endpoints.messages(query), {
                 headers: { Accept: 'application/json' },
                 credentials: 'same-origin',
                 signal,
-            });
+            }),
+        [endpoints],
+    );
+
+    const fetchPage = useCallback(
+        async (query: string, signal?: AbortSignal): Promise<ChatPage<M> | null> => {
+            const response = await request(query, signal);
 
             return response.ok ? ((await response.json()) as ChatPage<M>) : null;
         },
-        [endpoints],
+        [request],
+    );
+
+    const left = useRef(false);
+    // Takes back a failure not yet said, which another press or leaving the page makes old news.
+    const unsay = useRef<() => void>(() => {});
+    useEffect(() => {
+        left.current = false;
+
+        return () => {
+            left.current = true;
+            unsay.current();
+        };
+    }, []);
+
+    /** For a read the reader pressed for, whose failure they are told of; null when it brought nothing. */
+    const fetchPressed = useCallback(
+        async (query: string, signal?: AbortSignal): Promise<ChatPage<M> | null> => {
+            // Read before the control is disabled for the wait, which drops its focus.
+            const from = focused();
+            const at = stateRef.current.generation;
+            const unwanted = () => left.current || signal?.aborted === true || stateRef.current.generation !== at;
+            unsay.current();
+            try {
+                const response = await request(query, signal);
+                if (response.ok) {
+                    return (await response.json()) as ChatPage<M>;
+                }
+                if (!unwanted()) {
+                    raiseHttpFailure(response.status, from);
+                }
+            } catch {
+                if (!unwanted()) {
+                    unsay.current = raiseUnanswered(from);
+                }
+            }
+
+            return null;
+        },
+        [request],
     );
 
     useEffect(() => {
@@ -187,14 +233,14 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         const at = stateRef.current.generation;
         setLoadingOlder(true);
         try {
-            const older = await fetchPage(`?before=${encodeURIComponent(boundary)}`).catch(() => null);
+            const older = await fetchPressed(`?before=${encodeURIComponent(boundary)}`);
             if (older !== null) {
                 fold(at, (current) => mergeBefore(current, older));
             }
         } finally {
             setLoadingOlder(false);
         }
-    }, [fetchPage, fold, loadingOlder]);
+    }, [fetchPressed, fold, loadingOlder]);
 
     /**
      * The cursor is one the server handed over, echoed back as `before` and `after` are. What comes
@@ -209,7 +255,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
             const at = stateRef.current.generation;
             // A refusal, a dropped connection and an abort all mean the same thing to the caller: the
             // move did not happen, so it can put back whatever it was holding for it.
-            const around = await fetchPage(`?context=${encodeURIComponent(cursor)}`, controller.signal).catch(() => null);
+            const around = await fetchPressed(`?context=${encodeURIComponent(cursor)}`, controller.signal);
             if (around === null || !isCurrentIntent(intents.current, epoch)) {
                 return false;
             }
@@ -217,7 +263,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
 
             return true;
         },
-        [claimMove, fetchPage, fold],
+        [claimMove, fetchPressed, fold],
     );
 
     const loadNewer = useCallback(async () => {
@@ -229,29 +275,31 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         const at = stateRef.current.generation;
         setLoadingNewer(true);
         try {
-            const newer = await fetchPage(`?after=${encodeURIComponent(boundary)}`).catch(() => null);
+            const newer = await fetchPressed(`?after=${encodeURIComponent(boundary)}`);
             if (newer !== null) {
                 fold(at, (current) => mergeNewer(current, newer));
             }
         } finally {
             setLoadingNewer(false);
         }
-    }, [fetchPage, fold, loadingNewer]);
+    }, [fetchPressed, fold, loadingNewer]);
 
-    const returnToLatest = useCallback(async (): Promise<boolean> => {
+    const readLatest = useCallback(async (read: typeof fetchPage): Promise<boolean> => {
         const epoch = claimMove();
         const controller = new AbortController();
         navigating.current = controller;
 
         const at = stateRef.current.generation;
-        const latest = await fetchPage('', controller.signal).catch(() => null);
+        const latest = await read('', controller.signal).catch(() => null);
         if (latest === null || !isCurrentIntent(intents.current, epoch)) {
             return false;
         }
         fold(at, (current) => enterLatest(current, latest));
 
         return true;
-    }, [claimMove, fetchPage, fold]);
+    }, [claimMove, fold]);
+
+    const returnToLatest = useCallback(() => readLatest(fetchPressed), [readLatest, fetchPressed]);
 
     const send = useCallback(
         async (body: string, images: File[] = [], appendFields?: (form: FormData) => void): Promise<number> => {
@@ -288,7 +336,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
 
             // When the re-read of the newest page fails, the list is emptied down to your own
             // message with everything else behind "load older".
-            if (stateRef.current.window.kind === 'history' && !(await returnToLatest())) {
+            if (stateRef.current.window.kind === 'history' && !(await readLatest(fetchPage))) {
                 const at = stateRef.current.generation;
                 fold(at, (current) => enterLatest(current, { messages: [], hasOlder: true, hasNewer: false }));
             }
@@ -300,7 +348,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
 
             return message.id;
         },
-        [endpoints, fold, returnToLatest],
+        [endpoints, fold, fetchPage, readLatest],
     );
 
     const remove = useCallback(
