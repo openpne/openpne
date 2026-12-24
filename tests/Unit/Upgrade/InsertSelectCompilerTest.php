@@ -148,11 +148,11 @@ class InsertSelectCompilerTest extends TestCase
     public function test_file_upgrade_owner_subqueries_are_qualified(): void
     {
         // FileUpgrade's owner subqueries reference their table by name (column qualifiers), so each is
-        // aliased to its original name; the message-attachment extra adds message.
+        // aliased to its original name; the guard on a missing parent adds message.
         $sql = (new InsertSelectCompiler)->compile(new FileUpgrade, sourcePrefix: 'op_', sourceDatabase: 'op3db');
 
         $this->assertStringContainsString('FROM `op3db`.`op_member_image` AS `member_image`', $sql);
-        $this->assertStringContainsString('FROM `op3db`.`op_message` `p`', $sql);
+        $this->assertStringContainsString('FROM `op3db`.`op_message` AS `up_message`', $sql);
         $this->assertStringNotContainsString('{{src:', $sql);
     }
 
