@@ -57,6 +57,9 @@ the rest. Class names leave out the leading `App\`.
 - **Classic views**: the notices of new messages and requests are drawn in the first information box
   of the home (`home/partials/caution-lines`), and pictures whole instead of cut to a square. A form
   that is posted twice within 3 seconds is sent once.
+- **The shrink of pictures in the browser** keeps a picture that is light at its own size as large as it is. In
+  `config/openpne.php`, `images.browser_shrink.max_edge` is now only the long side of one that is too heavy for that (a
+  photo); `as_picked_edge` is the side up to which a file goes up as picked.
 - **`react-easy-crop`** is version 6.
 - **Laravel's defaults for packages OpenPNE does not use** are gone: `composer.json` no longer publishes
   `laravel-assets` after an update or allows Pest's plugin, and `phpunit.xml` no longer switches Pulse, Telescope and
