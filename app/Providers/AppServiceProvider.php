@@ -55,6 +55,7 @@ use App\Session\MemberSessionLifetime;
 use App\Session\RealmDatabaseSessionHandler;
 use App\Support\ClassicOnlyResponseFactory;
 use App\Support\SiteTimezone;
+use App\Support\ThrottleAddress;
 use App\Support\ViewerRelations;
 use App\Translation\TermTranslator;
 use Closure;
@@ -354,7 +355,7 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute($perMinute)->by('mcp|'.match (true) {
                 $token instanceof PersonalAccessToken => $token->getKey(),
                 $token instanceof AccessToken => 'oauth:'.$token->oauth_access_token_id,
-                default => $request->ip(),
+                default => ThrottleAddress::of($request),
             });
         };
     }
@@ -372,10 +373,10 @@ class AppServiceProvider extends ServiceProvider
 
             $limits = [];
             if ($perMember > 0) {
-                $limits[] = Limit::perMinute($perMember)->by($prefix.'|'.($request->user()?->getKey() ?? $request->ip()));
+                $limits[] = Limit::perMinute($perMember)->by($prefix.'|'.($request->user()?->getKey() ?? ThrottleAddress::of($request)));
             }
             if ($perIp > 0) {
-                $limits[] = Limit::perMinute($perIp)->by($prefix.'-ip|'.$request->ip());
+                $limits[] = Limit::perMinute($perIp)->by($prefix.'-ip|'.ThrottleAddress::of($request));
             }
 
             return $limits === [] ? Limit::none() : $limits;

@@ -3,6 +3,7 @@
 namespace App\Features\Auth;
 
 use App\Captcha\Captcha;
+use App\Support\ThrottleAddress;
 use Illuminate\Http\Request;
 
 /**
@@ -22,7 +23,7 @@ class LoginFormData
             'registrationOpen' => RegistrationMode::current()->allowsOpenRegistration(),
             // Surface the challenge once this IP has tripped the failure threshold, so the widget is
             // on the form before the gated submit needs it.
-            'captchaRequired' => $captcha->enabled() && app(LoginThrottle::class)->challengeRequired((string) $request->ip()),
+            'captchaRequired' => $captcha->enabled() && app(LoginThrottle::class)->challengeRequired(ThrottleAddress::of($request)),
             'challengeUrl' => route('altcha.challenge'),
         ];
     }

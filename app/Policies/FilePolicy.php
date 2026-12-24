@@ -76,7 +76,11 @@ class FilePolicy extends BasePolicy
             $owner instanceof GroupEvent => $viewer !== null && GroupEventAccess::canViewEvent($owner, $viewer),
             $owner instanceof GroupEventComment => $viewer !== null && $owner->event !== null && GroupEventAccess::canViewEvent($owner->event, $viewer),
             $owner instanceof DirectMessage => $viewer !== null && DirectMessageAccess::canViewMessage($owner, $viewer),
-            $owner instanceof TimelinePost => TimelineAccess::canView($viewer, $owner),
+            // A thread is one audience, judged at its root; a reply's image is also refused to a
+            // viewer the replier blocks.
+            $owner instanceof TimelinePost => ($root = $this->threadRootOf($owner)) !== null
+                && TimelineAccess::canView($viewer, $root)
+                && ($viewer === null || $root->is($owner) || ! $this->ownerBlocksViewer($owner->member, $viewer)),
             // No per-message gate: talk shows every surviving message to whoever may read the group,
             // and its attachments follow.
             $owner instanceof GroupMessage => $viewer !== null && GroupTalkAccess::canView($this->groupOf($owner), $viewer),
@@ -117,6 +121,22 @@ class FilePolicy extends BasePolicy
         $group = app(FileOwners::class)->find(Group::class, (int) $owned->group_id);
 
         return $group instanceof Group ? $group : $owned->group;
+    }
+
+    /** Through the owner memo, so a thread of pictures reads its root once rather than once a reply. */
+    private function threadRootOf(TimelinePost $post): ?TimelinePost
+    {
+        if ($post->in_reply_to_id === null) {
+            return $post;
+        }
+
+        if ($post->relationLoaded('parent')) {
+            return $post->parent;
+        }
+
+        $root = app(FileOwners::class)->find(TimelinePost::class, (int) $post->in_reply_to_id);
+
+        return $root instanceof TimelinePost ? $root : null;
     }
 
     /** Null (unlinked, unknown morph alias, or deleted) denies unless explicit_visibility is 'public'. */

@@ -2,7 +2,7 @@
 
 namespace App\Features\GroupTopic\Queries;
 
-use App\Features\Block\BlockLookup;
+use App\Features\Group\GroupBoardNotificationEligibility;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
@@ -31,7 +31,7 @@ class TopicCommentNotificationRecipients
         $recipients = [];
 
         $author = $topic->member;
-        if ($author !== null && ! $author->is($commenter) && $this->canReceive($author, $topic, $commenter)) {
+        if ($author !== null && ! $author->is($commenter) && GroupBoardNotificationEligibility::canReceive($author, $topic, $commenter)) {
             $recipients[] = [$author, CommentReason::Reply];
         }
 
@@ -42,12 +42,5 @@ class TopicCommentNotificationRecipients
         }
 
         return $recipients;
-    }
-
-    private function canReceive(Member $recipient, GroupTopic $topic, Member $commenter): bool
-    {
-        return ! $recipient->is_login_rejected
-            && GroupTopicAccess::canViewTopic($topic, $recipient)
-            && ! BlockLookup::hasAnyBlockBetween($recipient, $commenter);
     }
 }

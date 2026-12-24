@@ -192,9 +192,9 @@ enum InternalCardTarget: string
             self::TimelinePost => [
                 'title' => __('%Activity% post by :name', ['name' => $record->member->name]),
                 'description' => BodyRenderer::excerpt($record->body, BodyFormat::Plain),
-                // A reply's picture belongs to the reply, and `FilePolicy` asks the replier's rule
-                // rather than the thread's that admitted this card, so a reader the replier has
-                // blocked gets a picture that 404s, as the thread page does.
+                // `FilePolicy` asks about the replier's block besides the thread's rule that admitted
+                // this card, so a reader the replier has blocked gets a picture that 404s, as the
+                // thread page does.
                 'image' => $this->firstImage($record),
             ],
             self::Group => [

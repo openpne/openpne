@@ -2,6 +2,7 @@
 
 namespace App\Notifications\GroupEvent;
 
+use App\Features\Group\GroupBoardNotificationEligibility;
 use App\Features\Member\MemberDisplayName;
 use App\Mail\Template\MailTemplate;
 use App\Models\GroupEvent;
@@ -21,7 +22,9 @@ use Illuminate\Notifications\Notification;
 /** Shares the group-posting template with topics, so the event title binds its topic_name variable. */
 class EventCommentedNotification extends Notification implements FeatureNotification, ShouldQueue
 {
-    use GatedByFeature;
+    use GatedByFeature {
+        shouldSend as private featureShouldSend;
+    }
     use Queueable;
     use RendersMailTemplate;
 
@@ -35,6 +38,13 @@ class EventCommentedNotification extends Notification implements FeatureNotifica
     public static function feature(): Feature
     {
         return Feature::GroupEvent;
+    }
+
+    /** SerializesModels hands this fresh rows, so the eligibility answer is delivery-time current. */
+    public function shouldSend(Member $notifiable, string $channel): bool
+    {
+        return $this->featureShouldSend($notifiable, $channel)
+            && GroupBoardNotificationEligibility::canReceive($notifiable, $this->event, $this->commenter);
     }
 
     /** @return list<string> */

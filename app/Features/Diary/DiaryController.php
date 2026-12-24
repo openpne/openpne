@@ -49,14 +49,18 @@ class DiaryController extends Controller
 {
     use RespondsWithSurface;
 
-    public function listMember(Request $request, ListDiaries $query, HasWebPublicDiary $publishes, ?Member $member = null): View|InertiaResponse|RedirectResponse
+    public function listMember(Request $request, ListDiaries $query, HasWebPublicDiary $publishes, ?string $member = null): View|InertiaResponse|RedirectResponse
     {
         $viewer = $this->viewerOrGuest();
+        $ownArchive = $member === null;
+        // Read here, not by route binding, as on the profile page (ProfileController::show()).
+        $member = $member === null ? null : Member::find($member);
         if ($viewer === null && ($member === null || ! $publishes($member))) {
             // OpenPNE 3 executeListMember: a guest reaches an author's archive only when that
             // author has a web-public entry, and the id-less "my archive" needs a viewer at all.
             return GuestLoginRedirect::response();
         }
+        abort_if($member === null && ! $ownArchive, 404);
 
         $owner = $this->memberSubject($member);
         // Modern narrows the archive by keyword; Classic ignores it (OpenPNE 3 has no such filter),
@@ -88,12 +92,14 @@ class DiaryController extends Controller
         ]);
     }
 
-    public function listMemberArchive(Request $request, ListDiaries $query, HasWebPublicDiary $publishes, Member $member): View|InertiaResponse|RedirectResponse
+    public function listMemberArchive(Request $request, ListDiaries $query, HasWebPublicDiary $publishes, string $member): View|InertiaResponse|RedirectResponse
     {
         $viewer = $this->viewerOrGuest();
-        if ($viewer === null && ! $publishes($member)) {
+        $member = Member::find($member);
+        if ($viewer === null && ($member === null || ! $publishes($member))) {
             return GuestLoginRedirect::response();
         }
+        abort_if($member === null, 404);
 
         $day = $request->route('day');
         $period = ArchivePeriod::fromYearMonthDay(
