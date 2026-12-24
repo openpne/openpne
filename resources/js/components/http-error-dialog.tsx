@@ -17,6 +17,8 @@ interface Copy {
 
 export function copyFor(status: number): Copy {
     switch (status) {
+        case 0:
+            return { title: 'Could not connect', body: 'Check your connection and try again.', action: 'close' };
         case 401:
         case 419:
             return { title: 'Your session has expired', body: 'Sign in again to continue.', action: 'sign-in' };

@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dismissHttpFailure, installHttpExceptionHandling, raiseHttpFailure, useHttpFailure } from '@/lib/http-exception';
 
 function fire(status: number, headers: Record<string, string> = {}): CustomEvent {
@@ -9,6 +9,32 @@ function fire(status: number, headers: Record<string, string> = {}): CustomEvent
     return event;
 }
 
+interface Visit {
+    url: URL;
+    method: string;
+    async: boolean;
+    prefetch: boolean;
+    onNetworkError?: (error: Error) => boolean | void;
+}
+
+function visit(url: string, options: Partial<Visit> = {}): Visit {
+    return { url: new URL(url, 'https://sns.example.com'), method: 'get', async: false, prefetch: false, ...options };
+}
+
+const prefetchOf = (url: string) => visit(url, { async: true, prefetch: true });
+
+function tell(type: 'before' | 'start' | 'finish', of: Visit): CustomEvent {
+    const event = new CustomEvent(`inertia:${type}`, { cancelable: true, detail: { visit: of } });
+    document.dispatchEvent(event);
+
+    return event;
+}
+
+/** What the router does when the request of this visit gets no answer. */
+function lose(sent: Visit): boolean | void {
+    return sent.onNetworkError?.(new Error('Network error'));
+}
+
 describe('installHttpExceptionHandling', () => {
     let off: (() => void) | null = null;
 
@@ -16,6 +42,7 @@ describe('installHttpExceptionHandling', () => {
         off?.();
         off = null;
         dismissHttpFailure();
+        vi.useRealTimers();
     });
 
     it('cancels the raw overlay and records the status', () => {
@@ -67,6 +94,105 @@ describe('installHttpExceptionHandling', () => {
 
         button.remove();
         other.remove();
+    });
+
+    describe('a request without an answer', () => {
+        const failure = () => {
+            const { result } = renderHook(() => useHttpFailure());
+            act(() => void vi.runAllTimers());
+
+            return result.current?.status;
+        };
+        const send = (sent: Visit) => {
+            tell('before', sent);
+            tell('start', sent);
+
+            return sent;
+        };
+
+        beforeEach(() => {
+            vi.useFakeTimers();
+            off = installHttpExceptionHandling();
+        });
+
+        it.each([
+            ['a visit', visit('/diary/1')],
+            ['a deletion sent beside another request', visit('/diary/comment/delete/1', { method: 'post', async: true })],
+        ])('is told of for %s', (_, sent) => {
+            send(sent);
+            lose(sent);
+
+            expect(failure()).toBe(0);
+        });
+
+        it.each([
+            ['a refresh or a poll', visit('/timeline', { async: true })],
+            ['a prefetch nobody pressed', prefetchOf('/timeline')],
+        ])('is not told of for %s', (_, sent) => {
+            send(sent);
+            lose(sent);
+
+            expect(failure()).toBeUndefined();
+        });
+
+        it('is not laid to a save under way at the same address', () => {
+            const refresh = send(visit('/member/config/notifications', { async: true }));
+            send(visit('/member/config/notifications', { method: 'post' }));
+            lose(refresh);
+
+            expect(failure()).toBeUndefined();
+        });
+
+        it('is told of for the second of two presses, whose first is interrupted', () => {
+            const first = send(visit('/diary/1'));
+            const second = visit('/diary/1');
+            tell('before', second);
+            tell('finish', first);
+            tell('start', second);
+            lose(second);
+
+            expect(failure()).toBe(0);
+        });
+
+        it('is told of when the press took up its own prefetch', () => {
+            const prefetch = send(prefetchOf('/diary/1'));
+            tell('before', visit('/diary/1#c2'));
+            lose(prefetch);
+
+            expect(failure()).toBe(0);
+        });
+
+        it('is not told of when the press was held back, by the question about unsaved text', () => {
+            const prefetch = send(prefetchOf('/timeline'));
+            const held = visit('/timeline');
+            document.addEventListener('inertia:before', (event) => event.preventDefault(), { once: true });
+            expect(tell('before', held).defaultPrevented).toBe(true);
+            lose(prefetch);
+
+            expect(failure()).toBeUndefined();
+        });
+
+        it('is not told of for a prefetch after an earlier press on the same link', () => {
+            send(prefetchOf('/timeline'));
+            tell('before', visit('/timeline'));
+            lose(send(prefetchOf('/timeline')));
+
+            expect(failure()).toBeUndefined();
+        });
+
+        it('is left to a visit that handles it', () => {
+            const handled = send(visit('/reauth', { method: 'post', onNetworkError: () => false }));
+
+            expect(lose(handled)).toBe(false);
+            expect(failure()).toBeUndefined();
+        });
+
+        it('is not told of when the page is being left', () => {
+            lose(send(visit('/diary/1')));
+            window.dispatchEvent(new Event('pagehide'));
+
+            expect(failure()).toBeUndefined();
+        });
     });
 
     it('clears on dismiss', () => {
