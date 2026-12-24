@@ -51,6 +51,11 @@ class TimeAxisIndexesTest extends TestCase
         $this->assertContains(['recipient_id', 'recipient_deleted_at'], $this->indexColumns('direct_message_recipients'));
     }
 
+    public function test_unread_messages_are_counted_without_reading_the_whole_mailbox(): void
+    {
+        $this->assertContains(['recipient_id', 'read_at', 'recipient_deleted_at', 'recipient_purged_at'], $this->indexColumns('direct_message_recipients'));
+    }
+
     /** @return list<list<string>> */
     private function indexColumns(string $table): array
     {

@@ -140,6 +140,9 @@ the inbox's own message count: it links into the mailbox, where the number it an
 waiting there. Same receipts, different question — which is why the two are separate queries reaching
 the screen as separate props rather than one number two screens disagree about.
 
+Both ask for the unread rows of one member, on every page, so `direct_message_recipients` has an index
+of exactly that question. Without it the header reads every message the member ever received.
+
 ## Deleting a conversation
 
 [`DeleteConversation`](../../app/Features/DirectMessage/Actions/DeleteConversation.php) sets
