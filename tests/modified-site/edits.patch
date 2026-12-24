@@ -1,0 +1,40 @@
+diff --git a/resources/js/components/nav-drawer.tsx b/resources/js/components/nav-drawer.tsx
+index 135f2462..717df39f 100644
+--- a/resources/js/components/nav-drawer.tsx
++++ b/resources/js/components/nav-drawer.tsx
+@@ -68,6 +68,9 @@ export function NavDrawer() {
+                 </DialogTitle>
+                 <nav className="flex-1 overflow-y-auto">
+                     <NavItems onNavigate={() => setOpen(false)} withAdminPanel />
++                    <a href="/our-links" className="flex min-h-11 items-center px-3 text-muted-foreground">
++                        {t('Our links')}
++                    </a>
+                 </nav>
+                 <AccountRows onNavigate={() => setOpen(false)} />
+             </SheetContent>
+diff --git a/resources/views/layouts/classic.blade.php b/resources/views/layouts/classic.blade.php
+index 5b5ba30c..f8f092c4 100644
+--- a/resources/views/layouts/classic.blade.php
++++ b/resources/views/layouts/classic.blade.php
+@@ -136,6 +136,7 @@
+                             @yield('bottom')
+                         </div><!-- Bottom -->
+                     @endif
++                    <p id="siteLinks"><a href="{{ route('site.links') }}">Our links</a></p>
+                     {!! layout_hook(LayoutHook::ClassicLayoutEnd) !!}
+                 </div><!-- Layout -->
+ 
+diff --git a/routes/web.php b/routes/web.php
+index f07713c0..d3e34ade 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -1122,6 +1122,9 @@
+     });
+ });
+ 
++// The site's own page of links (SITE-CHANGES.md).
++Route::get('/our-links', App\Site\LinksController::class)->middleware(['auth.session', 'auth:member'])->name('site.links');
++
+ // Retired /m/ GET shapes that do not map onto their canonical URL by dropping the prefix, ahead of
+ // the catch-all; a retired POST shape was never persisted anywhere and 404s.
+ $mCompat = fn (string $target) => redirect()->to(

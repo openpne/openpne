@@ -197,6 +197,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.validate.outputs.sha }}
+          fetch-depth: 0
+          fetch-tags: true
       # PHP 8.5's latest patch; the lock's platform-overrides (composer.json's platform pin) make the install check it against 8.5.0, the oldest a site may run.
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
@@ -216,30 +218,15 @@ jobs:
       - name: Install each archive without Composer or Node
         run: checks/.github/scripts/release-archive.sh verify "$RUNNER_TEMP/archive" "$VERSION" "$SHA"
       # A site updates from the files it downloaded, so the rehearsal starts from those, checked as
-      # release-verify.yml checked them when the last release was published.
-      - name: Download the last release's archives
-        id: last
+      # release-verify.yml checked them when each release was published.
+      - name: Download the earlier releases' archives
         if: env.BASELINE != ''
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          BODY=$(gh release view "$BASELINE" --json body --jq .body)
-          export BODY
-          checks/.github/scripts/release-validate.sh attached "$BASELINE" "$RUNNER_TEMP/last"
-          have=$(checks/.github/scripts/release-validate.sh archives "$BASELINE" "$RUNNER_TEMP/last")
-          if [ "$have" != attached ]; then
-            echo "::notice::$BASELINE was released without archives: the update from its archive is not rehearsed"
-          fi
-          echo "have=$have" >> "$GITHUB_OUTPUT"
-      - name: Update from the last release's archive (SQLite)
-        if: steps.last.outputs.have == 'attached'
-        run: >-
-          checks/.github/scripts/release-archive.sh update
-          "$RUNNER_TEMP/last" "${BASELINE#v}" "$RUNNER_TEMP/archive" "$VERSION"
+        run: checks/.github/scripts/release-older.sh download "$RUNNER_TEMP/older"
       - name: Start MySQL
-        if: steps.last.outputs.have == 'attached'
+        if: env.BASELINE != ''
         run: |
           set -euo pipefail
           for attempt in 1 2 3 4 5; do
@@ -254,7 +241,7 @@ jobs:
             sleep $((attempt * 15))
           done
           docker run -d --name mysql -p 3306:3306 --tmpfs /var/lib/mysql:rw \
-            -e MYSQL_ROOT_PASSWORD=secret -e MYSQL_DATABASE=openpne_archive \
+            -e MYSQL_ROOT_PASSWORD=secret \
             --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -psecret" \
             --health-interval=5s --health-timeout=5s --health-retries=20 \
             "$MYSQL_IMAGE"
@@ -273,19 +260,14 @@ jobs:
           echo "::error::MySQL did not become healthy within 200s (last status: $status)"
           docker logs mysql
           exit 1
-      - name: Update from the last release's archive (MySQL)
-        if: steps.last.outputs.have == 'attached'
+      - name: Update from each of them (SQLite and MySQL)
+        if: env.BASELINE != ''
         env:
-          ARCHIVE_DB: mysql
-          DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
           DB_PORT: 3306
-          DB_DATABASE: openpne_archive
           DB_USERNAME: root
           DB_PASSWORD: secret
-        run: >-
-          checks/.github/scripts/release-archive.sh update
-          "$RUNNER_TEMP/last" "${BASELINE#v}" "$RUNNER_TEMP/archive" "$VERSION"
+        run: checks/.github/scripts/release-older.sh update "$RUNNER_TEMP/older" "$RUNNER_TEMP/archive" "$VERSION"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-archives
