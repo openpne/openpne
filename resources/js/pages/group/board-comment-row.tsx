@@ -77,7 +77,7 @@ export function BoardCommentRow({
             <p className="mt-1 whitespace-pre-wrap break-words">
                 <UserText text={comment.body} />
             </p>
-            <LinkCard card={comment.linkCard} className="mt-2" />
+            <LinkCard card={comment.linkCard} control={comment.linkCardControl} className="mt-2" />
             <YoutubeVideos videos={comment.videos} className="mt-2" />
             <Polls of={comment} className="mt-2" />
             <ImageGrid images={comment.images} variant="boxed" className="mt-2" />

@@ -682,6 +682,9 @@ Go through [Keep the site safe](#keep-the-site-safe) before the first members co
   gives them an address they read, and they set a new password from the login page. If they lost their
   second factor as well, an administrator removes it in the admin panel's member list. The admin panel
   cannot change an address, so that an administrator cannot take over a member's account.
+- **When inserted HTML or CSS breaks every page**, the login screen included, `php artisan openpne:clear-html` lists the
+  texts that administrators insert, and `php artisan openpne:clear-html <name>` empties one. It prints what the text held, to be
+  corrected and saved again.
 - **Back up** the database, `.env` (it holds `APP_KEY`), `storage/oauth-private.key` and
   `storage/oauth-public.key` if step 3 made them. The stored files are in the database. For SQLite,
   `php artisan openpne:backup-sqlite /path/to/copy.sqlite` in the app root writes a consistent copy

@@ -88,6 +88,9 @@ the rest. Class names leave out the leading `App\`.
   `import * as Tabs from '@radix-ui/react-tabs'`.
 - **`concurrently`** is gone: `composer dev` runs Laravel's `php artisan dev`, which starts the same four processes
   and leaves the others running when one stops. It asks npm for its runner at each start, so it needs the network.
+- **An author can take a link card off a post**: `LinkCard\BodyAttachments::for()` also returns `linkCardControl`, and the `LinkCard`
+  component in `resources/js/components/link-card.tsx` takes it as the prop `control` (null for no button). Code that draws
+  `linkCard` relations by itself has to ask `hidesLinkCard()` first.
 
 ## 4.0.0-alpha.5
 

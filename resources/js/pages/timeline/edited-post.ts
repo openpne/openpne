@@ -1,4 +1,4 @@
-import type { LinkCardData } from '@/components/link-card';
+import type { LinkCardControl, LinkCardData } from '@/components/link-card';
 import type { TimelinePostEntry } from './types';
 
 /** What the pages that draw posts keep them under: a feed, a search, and a thread. */
@@ -10,8 +10,8 @@ interface PostProps {
 }
 
 /** The card is read again after the answer, so the one already drawn stays where the first link is still its own. */
-function cardStillFor(body: string, card: LinkCardData | null | undefined): LinkCardData | null {
-    return card != null && /https?:\/\/\S+/.exec(body)?.[0] === card.url ? card : null;
+function isStillFor(body: string, link: string | undefined): boolean {
+    return link !== undefined && /https?:\/\/\S+/.exec(body)?.[0] === link;
 }
 
 /**
@@ -20,8 +20,15 @@ function cardStillFor(body: string, card: LinkCardData | null | undefined): Link
  */
 export function withEditedPost<P extends object>(props: P, edited: TimelinePostEntry): P {
     const { body, mentions, tags, videos, editedAt } = edited;
-    const put = <R extends { id: number; linkCard?: LinkCardData | null }>(row: R): R =>
-        row.id === edited.id ? { ...row, body, mentions, tags, videos, editedAt, linkCard: edited.linkCard ?? cardStillFor(body, row.linkCard) } : row;
+    const put = <R extends { id: number; linkCard?: LinkCardData | null; linkCardControl?: LinkCardControl | null }>(row: R): R => {
+        if (row.id !== edited.id) {
+            return row;
+        }
+        // A card its author took off has only the control left, which says what link it is about.
+        const from = edited.linkCard == null && edited.linkCardControl == null && isStillFor(body, row.linkCard?.url ?? row.linkCardControl?.link) ? row : edited;
+
+        return { ...row, body, mentions, tags, videos, editedAt, linkCard: from.linkCard ?? null, linkCardControl: from.linkCardControl ?? null };
+    };
     const held = props as PostProps;
 
     return {

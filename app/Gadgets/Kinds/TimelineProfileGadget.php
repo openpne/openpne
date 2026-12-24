@@ -20,12 +20,12 @@ class TimelineProfileGadget extends GadgetKind
 
     public function label(): string
     {
-        return __('%Activity% Profile');
+        return __('%Activity%, one member');
     }
 
     public function description(): string
     {
-        return __("The member's recent %activity% posts.");
+        return __("The member's %activity%, where others reply and read on to older posts.");
     }
 
     public function component(): string
