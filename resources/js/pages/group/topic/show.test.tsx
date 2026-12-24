@@ -10,7 +10,7 @@ import { offering } from '@/lib/test-reactions';
 
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
-const inertia = vi.hoisted(() => ({ page: {} as { component: string; url: string; props: Record<string, unknown> } }));
+const inertia = vi.hoisted(() => ({ page: {} as { component: string; url: string; props: Record<string, unknown> }, sending: false }));
 
 vi.mock('@inertiajs/react', () => ({
     usePage: () => inertia.page,
@@ -21,11 +21,12 @@ vi.mock('@inertiajs/react', () => ({
     ),
     Head: () => null,
     router: { visit: () => {}, post: () => {} },
-    useForm: () => ({ data: { body: '', images: [], poll: null, files: [] }, errors: {}, processing: false, setData: () => {}, transform: () => {}, post: () => {}, reset: () => {} }),
+    useForm: () => ({ data: { body: '', images: [], poll: null, files: [] }, errors: {}, processing: inertia.sending, setData: () => {}, transform: () => {}, post: () => {}, reset: () => {} }),
 }));
 
 afterEach(() => {
     cleanup();
+    inertia.sending = false;
     vi.useRealTimers();
     vi.unstubAllGlobals();
 });
@@ -180,4 +181,14 @@ test('a reader outside the group is led to its page where the comment form would
 test('a reader whose join request is waiting is told so', () => {
     renderShow(false, topic.reactions, [], 'dismissed', false, false, true);
     expect(screen.getByText('Your join request is awaiting approval.')).toBeTruthy();
+});
+
+test.each([false, true])('the result of a poll cannot be posted while a comment is on its way, whose answer it would drop (%s)', async (sending) => {
+    inertia.sending = sending;
+    const poll = { id: 7, question: 'Which day?', isAsked: false, options: [{ id: 1, label: 'Sunday', count: 0, mine: false, faces: [] }], multiple: false, showsNames: true, closesAt: null, ended: true, voters: 0, canVote: true, needs: null, canManage: true, url: 'https://sns.example.com/polls/7', source: null };
+    renderShow(true, topic.reactions, [{ ...comment, poll }]);
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Poll actions' }), { key: 'Enter' });
+    await screen.findByRole('menuitem', { name: 'Reopen the poll' });
+    expect(screen.queryByRole('menuitem', { name: 'Post the result here' }) === null).toBe(sending);
 });

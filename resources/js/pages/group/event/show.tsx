@@ -84,7 +84,7 @@ export default function GroupEventShow() {
     };
 
     return (
-        <PostHere value={canComment ? postComment(`/events/${event.id}/comments`, form.processing || rsvpSending, { comment: '1' }) : null}>
+        <PostHere value={canComment && !form.processing && !rsvpSending ? postComment(`/events/${event.id}/comments`, { comment: '1' }) : null}>
             <Head title={event.name} />
 
             <Heading variant="page">{event.name}</Heading>

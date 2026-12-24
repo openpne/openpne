@@ -28,7 +28,7 @@ the rest. Class names leave out the leading `App\`.
 - **A site's reactions are rows of `site_reactions`**, set in the admin panel, where the list used to
   be written in `Features\Reactions\ReactionVocabulary`. A site that changed that list switches
   off there what it had taken out. The panel adds words and pictures but no emoji: for one of its own the site inserts a row,
-  with `kind` `emoji` and the emoji itself as `name`, and what was given with it stays. `ReactionVocabulary::offered()` and the
+  with `kind` `emoji`, the emoji itself as `name` and a `sort_order` (the first three are the quick ones), and what was given with it stays. `ReactionVocabulary::offered()` and the
   `reactionVocabulary` prop hold `{emoji, effect, face?}` instead of the emoji alone, a chip may carry a
   `face`, and `components/reactions/reaction-face` (React) or `x-reaction-face` (Blade) draws either.
   In `components/reactions/reaction-bar`, `ReactionChips` takes `vocabulary` and `onAdd` instead of

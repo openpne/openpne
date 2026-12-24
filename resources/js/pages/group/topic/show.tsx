@@ -74,7 +74,7 @@ export default function GroupTopicShow() {
     };
 
     return (
-        <PostHere value={canComment ? postComment(`/topics/${topic.id}/comments`, form.processing) : null}>
+        <PostHere value={canComment && !form.processing ? postComment(`/topics/${topic.id}/comments`) : null}>
             <Head title={topic.name} />
 
             <Heading variant="page">{topic.name}</Heading>

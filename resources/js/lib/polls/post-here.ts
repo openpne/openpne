@@ -5,22 +5,20 @@ import { createContext } from 'react';
 export const PostHere = createContext<((body: string) => Promise<void>) | null>(null);
 
 /**
- * For a page whose comments go by a form.
- *
- * @param sending whether that form is on its way: a visit of its own would drop the answer, and leave the text to be sent twice
+ * For a page whose comments go by a form. Hand it out only while no comment is on its way: this would drop its
+ * answer, and leave the text to be sent twice.
  */
-export function postComment(url: string, sending: boolean, fields: Record<string, string> = {}): (body: string) => Promise<void> {
+export function postComment(url: string, fields: Record<string, string> = {}): (body: string) => Promise<void> {
     return (body) =>
         new Promise((resolve, reject) => {
             let written = false;
             router.post(url, { ...fields, body }, {
                 preserveScroll: true,
-                async: sending,
-                showProgress: true,
                 onSuccess: () => {
                     written = true;
                 },
-                onFinish: () => (written ? resolve() : reject(new Error('the comment was refused'))),
+                // Another visit took its place: what became of it is not known, so nothing is said to have failed.
+                onFinish: (visit) => (written || visit.interrupted ? resolve() : reject(new Error('the comment was refused'))),
             });
         });
 }

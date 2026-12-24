@@ -79,7 +79,7 @@ export default function TimelineShow() {
     };
 
     return (
-        <PostHere value={canPost ? postComment(`/timeline/${post.id}/reply`, form.processing) : null}>
+        <PostHere value={canPost && !form.processing ? postComment(`/timeline/${post.id}/reply`) : null}>
             <Head title={headTitle} />
             <Heading variant="page">{t('Post detail')}</Heading>
 
