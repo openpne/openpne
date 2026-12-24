@@ -111,7 +111,7 @@ test('the bar stands from the first paint where it sticks, so scrolling never mo
 
     const bar = placeBar()?.className.split(' ') ?? [];
     const stuck = bar.find((c) => c.startsWith('top-'));
-    expect(stuck).toBe('top-(--modern-top-offset)');
+    expect(stuck).toBe('top-offset-0');
     expect(deskTopPadding()).toEqual([`lg:pt-${stuck?.slice('top-'.length)}`]);
     // One height wherever it stands, the one what sticks below it reads.
     expect(bar).toContain('h-(--modern-place-bar)');

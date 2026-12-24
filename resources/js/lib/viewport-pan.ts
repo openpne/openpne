@@ -1,3 +1,4 @@
+import { isIos } from './ios.ts';
 import { isPinched } from './use-swipe-deck.ts';
 
 /** How long a pan has to outlast the field it was made for: iOS slides its keyboard away over about 250ms. */
@@ -6,8 +7,13 @@ const SETTLE_MS = 300;
 /** Offsets are reported in fractions; less than this is not a displacement anyone sees. */
 const ROUNDING_PX = 1;
 
-/** What brings the keyboard or a picker up. A frame may hold a field of its own. */
-const FIELD = 'input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select, iframe, [contenteditable]:not([contenteditable="false"])';
+/** What brings the keyboard or a picker up. */
+const FIELD = [
+    'input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="button"], [type="submit"], [type="reset"])',
+    'textarea',
+    'select',
+    '[contenteditable]:not([contenteditable="false"])',
+].join();
 
 /**
  * iOS pans the visual viewport over the page to keep a focused field above its keyboard, and since
@@ -16,20 +22,27 @@ const FIELD = 'input:not([type="checkbox"], [type="radio"], [type="file"]), text
  * showing below it.
  *
  * `--viewport-pan` says how far, and what is pinned to an edge of the screen counts it in (`top-screen`
- * and its kin in app.css). The page itself is not scrolled: WebKit counts the pan in `scrollY` and
- * Chromium does not, and iOS may well pan again on the next scroll.
+ * and its kin in app.css). The page itself is not scrolled: WebKit counts the pan in `scrollY`, and iOS
+ * may well pan again on the next scroll.
+ *
+ * iOS only, because the whole screen is taken to be in use again: the height iOS reports beside such a
+ * pan may still be the one it had above the keyboard, so it cannot say where the lower edge is, and
+ * elsewhere a pan with no field in use is a page smaller than the screen it is on.
  */
 export function installViewportPan(): () => void {
     const viewport = window.visualViewport;
-    if (!viewport) {
+    if (!viewport || !isIos()) {
         return () => {};
     }
 
     const root = document.documentElement;
     let shown = 0;
+    /** Whether a pan was left over since a field was last used: it goes at the top of a page and comes back with the scroll. */
+    let known = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const show = (pan: number) => {
+        known ||= pan !== 0;
         if (pan === shown) {
             return;
         }
@@ -40,22 +53,20 @@ export function installViewportPan(): () => void {
             root.style.setProperty('--viewport-pan', `${pan}px`);
         }
     };
-    const leftOver = (): number => {
-        // A field in use is what the pan is for, and a pinched page is panned by the reader.
-        if (isPinched() || document.activeElement?.matches(FIELD)) {
-            return 0;
-        }
-
-        return viewport.offsetTop > ROUNDING_PX ? viewport.offsetTop : 0;
-    };
+    const settled = () => show(viewport.offsetTop > ROUNDING_PX ? viewport.offsetTop : 0);
     const update = () => {
         clearTimeout(timer);
-        const pan = leftOver();
-        // Followed at once where the bars already stand by it; a new one may be the keyboard still leaving.
-        if (pan === 0 || shown !== 0) {
-            show(pan);
+        if (document.activeElement?.matches(FIELD)) {
+            // What the pan is for.
+            known = false;
+            show(0);
+        } else if (isPinched()) {
+            // Panned by the reader, over bars that stay where they stood.
+        } else if (known || viewport.offsetTop <= ROUNDING_PX) {
+            settled();
         } else {
-            timer = setTimeout(() => show(leftOver()), SETTLE_MS);
+            // It may be the keyboard still leaving.
+            timer = setTimeout(settled, SETTLE_MS);
         }
     };
 

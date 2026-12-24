@@ -10,6 +10,7 @@ const twMerge = extendTailwindMerge({
     extend: {
         theme: { radius: ['field', 'card', 'tile'] },
         classGroups: {
+            inset: [{ inset: [isInsetUtility] }],
             pt: [{ pt: [isInsetUtility] }],
             pb: [{ pb: [isInsetUtility] }],
             pl: [{ pl: [isInsetUtility] }],
