@@ -358,6 +358,7 @@ export default function MessageConversation() {
                 is wider than the column at lg. */}
             {!atBottom && (
                 <div
+                    data-over-foot
                     className={cn(
                         // `mb-0` because zero height still takes the margin the page puts under every
                         // child but the last.

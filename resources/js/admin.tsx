@@ -1,5 +1,4 @@
 import { createInertiaApp, router } from '@inertiajs/react';
-import { LaravelReactI18nProvider } from 'laravel-react-i18n';
 import { createRoot } from 'react-dom/client';
 import { AdminLayout, type AdminPageProps } from '@/admin/admin-layout';
 import DashboardPage from '@/admin/pages/dashboard';
@@ -15,14 +14,13 @@ import ReactionFormPage from '@/admin/pages/reaction-form';
 import SettingsPage from '@/admin/pages/settings';
 import StickerFormPage from '@/admin/pages/sticker-form';
 import { HttpErrorDialog } from '@/components/http-error-dialog';
-import { SyncLocaleWithServer } from '@/components/sync-locale';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import '@/lib/color-mode';
 import { currentXsrfCookieName } from '@/lib/csrf';
+import { installDocumentLocale } from '@/lib/document-locale';
 import { installHttpExceptionHandling } from '@/lib/http-exception';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { installUnsavedGuard } from '@/lib/unsaved-guard';
-import type { PageProps } from '@/types';
 
 const pages = {
     dashboard: DashboardPage,
@@ -53,18 +51,12 @@ void createInertiaApp({
     setup({ el, App, props }) {
         installHttpExceptionHandling();
         installRevalidateOnRestore(router);
+        installDocumentLocale(router);
         createRoot(el).render(
-            <LaravelReactI18nProvider
-                locale={(props.initialPage.props as PageProps).locale}
-                fallbackLocale="en"
-                files={import.meta.glob('/lang/*.json', { eager: true })}
-            >
-                <SyncLocaleWithServer />
-                <TooltipProvider delayDuration={500} skipDelayDuration={300} disableHoverableContent>
-                    <App {...props} />
-                    <HttpErrorDialog />
-                </TooltipProvider>
-            </LaravelReactI18nProvider>,
+            <TooltipProvider delayDuration={500} skipDelayDuration={300} disableHoverableContent>
+                <App {...props} />
+                <HttpErrorDialog />
+            </TooltipProvider>,
         );
     },
     progress: { color: '#b45309' },

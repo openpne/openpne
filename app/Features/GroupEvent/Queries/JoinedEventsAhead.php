@@ -7,6 +7,7 @@ namespace App\Features\GroupEvent\Queries;
 use App\Features\Group\BoardReadScope;
 use App\Models\GroupEvent;
 use App\Models\Member;
+use App\Support\Database\CountAfterCut;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,7 @@ final class JoinedEventsAhead
     /** @return Collection<int, GroupEvent> */
     public function __invoke(Member $member, CarbonImmutable $day, int $limit = self::LIMIT): Collection
     {
-        return GroupEvent::query()
+        return CountAfterCut::load(GroupEvent::query()
             ->whereIn('id', DB::table('group_event_members')->where('member_id', $member->getKey())->select('group_event_id'))
             // The date, not startOfDay(): where a clock change skips midnight, that is 01:00, past an
             // imported event of the day.
@@ -34,8 +35,6 @@ final class JoinedEventsAhead
             ->orderBy('id')
             ->limit($limit)
             ->with('group.image')
-            ->get()
-            // After the cut (docs/internals/ordering.md, "Counts after the cut").
-            ->loadCount(['comments', 'participants']);
+            ->get(), 'comments', 'participants');
     }
 }
