@@ -62,12 +62,8 @@ final class TalkBurstCandidates
             ->selectRaw('max(group_messages.created_at) as last_said')
             ->selectRaw("{$reactionCount} as reaction_count")
             ->groupBy('groups.id')
-            // MariaDB refuses a select alias of an aggregate inside an ORDER BY expression (error 1247).
-            ->when(
-                DB::connection()->getDriverName() === 'mariadb',
-                fn ($query) => $query->orderByRaw("{$messageCount} + {$authorCount} + {$reactionCount} desc"),
-                fn ($query) => $query->orderByRaw('message_count + author_count + reaction_count desc'),
-            )
+            // Not by the aliases, which MariaDB refuses inside an ORDER BY expression (error 1247) and MySQL 8.0.17 misorders by.
+            ->orderByRaw("{$messageCount} + {$authorCount} + {$reactionCount} desc")
             ->orderByDesc('last_said')
             ->orderByDesc('groups.id')
             ->limit($limit);
