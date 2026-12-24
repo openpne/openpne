@@ -206,6 +206,7 @@ export function ImagesField({ id, label, files, onChange, errors, name = 'images
                 className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-2 file:text-sm file:text-secondary-foreground hover:file:bg-secondary/80 disabled:opacity-50"
             />
             {busy && <p className="text-xs text-muted-foreground">{t('Processing attachments…')}</p>}
+            {!busy && !error && files.length >= max && <p className="text-xs text-muted-foreground">{t('You can attach up to :max files.', { max })}</p>}
             {error && (
                 <p id={errorId} role="alert" className="text-xs text-destructive">
                     {error}

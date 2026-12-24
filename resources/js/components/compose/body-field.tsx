@@ -48,6 +48,8 @@ interface BodyFieldProps {
     editorPreference: ComposeEditorPreference;
     /** Read once, to pick the initial state: a later change has no effect. */
     recordFormat?: RecordFormat;
+    /** The id of the form's ImagesField, for the formatted editor's own button to it. */
+    attachmentsId?: string;
 }
 
 /**
@@ -66,6 +68,7 @@ export function BodyField({
     onFormatChange,
     editorPreference,
     recordFormat,
+    attachmentsId,
 }: BodyFieldProps) {
     const t = useT();
     const confirm = useConfirm();
@@ -160,6 +163,7 @@ export function BodyField({
                         label={label}
                         id={id}
                         rows={rows}
+                        attachmentsId={attachmentsId}
                         aria-required={required ? 'true' : undefined}
                         aria-invalid={error ? 'true' : undefined}
                         aria-describedby={errorId}

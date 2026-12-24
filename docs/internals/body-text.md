@@ -190,6 +190,9 @@ render. Resolution and the transitions are
 [`editor-mode.ts`](../../resources/js/components/compose/editor-mode.ts); the shared block is
 [`BodyField`](../../resources/js/components/compose/body-field.tsx).
 
+The toolbar's paperclip opens the file input of the same form (`attachmentsId`). A picture goes with
+the entry as an attachment and never into the text, whatever button it was picked with.
+
 An untouched body submits its form value unchanged — mounting the rich editor parses the stored
 body but fires no change signal, and switching input methods never rewrites the value either —
 and after an edit the serializer's canonical Markdown normalization is accepted. A fileless save
