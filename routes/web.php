@@ -81,6 +81,8 @@ use App\Features\Timeline\TimelineController;
 use App\Features\Timeline\TimelineReactionController;
 use App\Features\UploadFile\UploadFileController;
 use App\Files\AppIcon;
+use App\Files\SiteIcon;
+use App\Files\SiteIconState;
 use App\Http\Controllers\Admin\AdminFileController;
 use App\Http\Controllers\Admin\MemberExportController;
 use App\Http\Controllers\Admin\SiteIconRasterController;
@@ -402,6 +404,11 @@ Route::get('/manifest.webmanifest', fn () => response()->json([
     'icons' => [
         ['src' => app_icon_url(192), 'sizes' => '192x192', 'type' => 'image/png'],
         ['src' => app_icon_url(512), 'sizes' => '512x512', 'type' => 'image/png'],
+        // The generated icon fills its square and keeps the letter in the middle, so Android may cut it to its own shape.
+        ...(app(SiteIcon::class)->state() === SiteIconState::Uploaded ? [] : [
+            ['src' => app_icon_url(192), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'maskable'],
+            ['src' => app_icon_url(512), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+        ]),
     ],
 ], options: JSON_UNESCAPED_SLASHES)->header('Content-Type', 'application/manifest+json'))->name('webmanifest');
 

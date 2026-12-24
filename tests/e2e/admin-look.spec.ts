@@ -81,3 +81,51 @@ test('the blocks of the home are moved with the keyboard and left out', async ({
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
 });
+
+test('a picture of any shape becomes the site icon, and a heavy logo is made lighter', async ({ newAdministrator }) => {
+    const { page } = await newAdministrator('Ada');
+    await page.goto('/admin/look');
+    /** A PNG drawn in the page: a plain one, or noise that does not compress. */
+    const picture = async (width: number, height: number, noise: boolean) => ({
+        name: 'picture.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from(
+            await page.evaluate(
+                async ([w, h, noisy]) => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const context = canvas.getContext('2d')!;
+                    const image = context.createImageData(w, h);
+                    image.data.forEach((_, i) => (image.data[i] = i % 4 === 3 ? 255 : noisy ? Math.random() * 256 : 120));
+                    context.putImageData(image, 0, 0);
+
+                    return canvas.toDataURL('image/png').split(',')[1]!;
+                },
+                [width, height, noise] as const,
+            ),
+            'base64',
+        ),
+    });
+
+    await page.getByRole('button', { name: 'Site icon', exact: true }).setInputFiles(await picture(900, 300, false));
+    await page.getByRole('button', { name: 'Square logo', exact: true }).setInputFiles(await picture(1500, 1500, true));
+
+    // Not saved: another test's page may be loading the logo as this one takes it away again.
+    const chosen = (name: string) =>
+        page
+            .locator('label', { has: page.getByRole('button', { name, exact: true }) })
+            .locator('img')
+            .evaluate(async (image: HTMLImageElement) => {
+                await image.decode();
+
+                return { width: image.naturalWidth, height: image.naturalHeight, bytes: (await (await fetch(image.src)).blob()).size };
+            });
+    expect(await chosen('Site icon')).toMatchObject({ width: 512, height: 512 });
+    await expect(page.getByText('This picture is small')).toBeHidden();
+    expect((await chosen('Square logo')).bytes).toBeLessThan(1.5 * 1024 * 1024);
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(page.getByRole('button', { name: 'Remove: Site icon' })).toBeHidden();
+});

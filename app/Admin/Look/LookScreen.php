@@ -9,7 +9,6 @@ use App\Admin\Items\Gadgets;
 use App\Admin\Screen;
 use App\Admin\Settings\Screens\ThemeSettings;
 use App\Features\Home\HomeBlocks;
-use App\Files\GeneratedIcon;
 use App\Services\SnsSettingService;
 use App\Support\BrandColor;
 use App\Support\FaviconFallback;
@@ -80,7 +79,6 @@ final class LookScreen extends Screen
             ...$this->head(),
             'modern' => SurfaceResolver::modernAvailable(),
             'defaultColor' => BrandColor::DEFAULT,
-            'generatedIcon' => route('favicon.svg', ['v' => app(GeneratedIcon::class)->urlVersion()]),
             'elsewhere' => SurfaceResolver::coexists()
                 ? ['note' => __('For the Modern screens. Classic has its own, set as gadgets.'), 'link' => AdminApp::link(Gadgets::class)]
                 : null,
