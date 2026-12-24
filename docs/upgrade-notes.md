@@ -30,6 +30,9 @@ the rest. Class names leave out the leading `App\`.
   of the home (`home/partials/caution-lines`), and pictures whole instead of cut to a square. A form
   that is posted twice within 3 seconds is sent once.
 - **`react-easy-crop`** is version 6.
+- **Laravel's defaults for packages OpenPNE does not use** are gone: `composer.json` no longer publishes
+  `laravel-assets` after an update or allows Pest's plugin, and `phpunit.xml` no longer switches Pulse, Telescope and
+  Nightwatch off. A site that added such a package keeps those lines.
 
 ## 4.0.0-alpha.4
 
