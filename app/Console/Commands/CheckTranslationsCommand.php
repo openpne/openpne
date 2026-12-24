@@ -622,8 +622,8 @@ class CheckTranslationsCommand extends Command
     }
 
     /**
-     * The React provider loads only `lang/*.json`, so a PHP dotted key renders raw there while the
-     * coverage gate counts it as defined. The Vite php-namespace plugin is deliberately not wired.
+     * The client has only `lang/*.json`, so a PHP dotted key renders raw there while the
+     * coverage gate counts it as defined.
      *
      * @return int number of unreachable React references
      */
@@ -640,7 +640,7 @@ class CheckTranslationsCommand extends Command
         }
 
         $this->error(sprintf(
-            'React t() references PHP-namespace keys (%d) — the React provider loads only lang/*.json, so PHP dotted keys render raw. Use a flat JSON key until the Vite PHP-namespace plugin is wired:',
+            'React t() references PHP-namespace keys (%d) — the client has only lang/*.json, so PHP dotted keys render raw. Use a flat JSON key:',
             count($bad),
         ));
         foreach ($bad as $key) {

@@ -26,6 +26,16 @@ describe('copyFor', () => {
     });
 });
 
+it("speaks the document's language", () => {
+    document.documentElement.lang = 'ja';
+    renderWithProviders(<HttpErrorDialog />);
+    act(() => raiseHttpFailure(413));
+    expect(screen.getByRole('alertdialog').textContent).toContain('大きすぎて送信できません');
+    act(dismissHttpFailure);
+    cleanup();
+    document.documentElement.lang = '';
+});
+
 describe('focus on closing', () => {
     let off = () => {};
 
