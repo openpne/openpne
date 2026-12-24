@@ -5,7 +5,8 @@ namespace App\Filament\Support;
 use App\Support\Database\SearchCollation;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Str;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 /**
  * Filament still splits the words and ORs the columns; only the comparison of one word with one
@@ -27,7 +28,7 @@ final class CollatedSearch
 
     /**
      * @param  Builder<*>  $query
-     * @param  string  $attribute  a column, or relationship.column to search through the relationship
+     * @param  string  $attribute  a column, or belongsTo.column to search through the parent, at any depth
      * @return Builder<*>
      */
     public static function apply(Builder $query, string $attribute, string $search, string $boolean = 'and'): Builder
@@ -36,12 +37,16 @@ final class CollatedSearch
             return SearchCollation::whereContains($query, $query->qualifyColumn($attribute), $search, $boolean);
         }
 
-        return $query->has(
-            Str::beforeLast($attribute, '.'),
-            '>=',
-            1,
-            $boolean,
-            fn (Builder $related): Builder => SearchCollation::whereContains($related, $related->qualifyColumn(Str::afterLast($attribute, '.')), $search),
-        );
+        // The matching parents once, not each row's own parent: a comment list would otherwise read a diary's
+        // body again for every comment on it. MySQL goes back to that for a page of the list unless told not to;
+        // the other engines read the hint as a comment.
+        [$relationship, $of] = explode('.', $attribute, 2);
+        /** @var BelongsTo<*, *> $parent */
+        $parent = Relation::noConstraints(fn (): BelongsTo => $query->getModel()->{$relationship}());
+
+        $matching = self::apply($parent->getRelated()->newQuery(), $of, $search);
+        $key = $matching->getQuery()->getGrammar()->wrap($parent->getQualifiedOwnerKeyName());
+
+        return $query->whereIn($parent->getQualifiedForeignKeyName(), $matching->selectRaw("/*+ SUBQUERY(MATERIALIZATION) */ {$key}"), $boolean);
     }
 }

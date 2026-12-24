@@ -15,6 +15,4 @@ class AddOnPage extends Page
     protected static ?string $navigationLabel = 'Add-on page';
 
     protected static ?int $navigationSort = 1;
-
-    protected string $view = 'filament.pages.add-on';
 }

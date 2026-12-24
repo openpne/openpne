@@ -3,6 +3,7 @@
 namespace Tests\Concerns;
 
 use App\Features\Group\GroupRole;
+use App\Features\GroupTalk\TalkNotifyLevel;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\Member;
@@ -16,14 +17,14 @@ trait ShapesAudience
         return Member::factory()->create(['is_login_rejected' => true]);
     }
 
-    protected function joined(Group $group, ?Member $member = null, GroupRole $role = GroupRole::Member, bool $muted = false): Member
+    protected function joined(Group $group, ?Member $member = null, GroupRole $role = GroupRole::Member, ?TalkNotifyLevel $level = null): Member
     {
         $member ??= Member::factory()->create();
         GroupMember::factory()->create([
             'group_id' => $group->getKey(),
             'member_id' => $member->getKey(),
             'role' => $role,
-            'is_talk_muted' => $muted,
+            'talk_notify_level' => $level?->value,
         ]);
 
         return $member;
@@ -76,5 +77,22 @@ trait ShapesAudience
         usort($pairs, fn (array $a, array $b): int => $a[0] <=> $b[0]);
 
         return $pairs;
+    }
+
+    /**
+     * What a comment notification's feed rows say was told to whom, once the queue has run. Empties the feed.
+     *
+     * @param  class-string  $class
+     * @return list<array{0: Member, 1: CommentReason}>
+     */
+    protected function toldInFeed(string $class): array
+    {
+        $rows = DB::table('notifications')->where('type', $class)->get();
+        DB::table('notifications')->delete();
+
+        return $rows->map(fn (object $row): array => [
+            Member::query()->findOrFail($row->notifiable_id),
+            CommentReason::from(json_decode($row->data, true)['reason']),
+        ])->all();
     }
 }

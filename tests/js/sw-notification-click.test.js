@@ -125,6 +125,13 @@ test('a receiver-less window in front does not swallow the tap: all are offered,
     assert.deepEqual(calls.navigated, []);
 });
 
+test('a member page framed by the look editor is not a window to open in', async () => {
+    const { handlers, calls } = boot((c) => [{ ...aWindow(c, 'preview'), frameType: 'nested' }, aWindow(c, 'member')]);
+    await tap(handlers, { url: '/notifications' });
+    assert.deepEqual(sent(calls, 'open-offer').map(([name]) => name), ['member']);
+    assert.deepEqual(sent(calls, 'open'), [['member', '/notifications']]);
+});
+
 test('a page still loading is offered again until it answers', async () => {
     const { calls, openInApp } = boot(() => [], (c) => aWindow(c, 'opened', { answerFrom: 3 }));
     await openInApp('/notifications', QUICK);

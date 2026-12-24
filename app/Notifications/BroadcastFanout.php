@@ -111,7 +111,8 @@ final class BroadcastFanout
                 }
             }
             // Two broadcasts of one room delete and insert rows of the same members, and MySQL may refuse one as a deadlock.
-            SingleStatement::redo(DB::connection(), fn (): bool => DB::table('notifications')->insert($rows));
+            // Rows already there stay: the framework sends a statement again when its connection was lost before the answer.
+            SingleStatement::redo(DB::connection(), fn (): int => DB::table('notifications')->upsert($rows, ['id'], ['id']));
         }
 
         return $nudges;

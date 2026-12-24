@@ -76,6 +76,13 @@ void createInertiaApp({
         installHistoryRestore();
         installRevalidateOnRestore(router);
         installLinkPreview(router);
+        if (document.documentElement.hasAttribute('data-look-preview')) {
+            // The login form takes the focus as it opens, which here would take it from the field being written in.
+            HTMLElement.prototype.focus = () => {};
+            // Before the router starts, which would add the page's own address as a step for the editor's Back.
+            window.history.replaceState(window.history.state, '', props.initialPage.url);
+            void import('@/lib/look-preview').then(({ installLookPreview }) => installLookPreview());
+        }
         installDocumentLocale(router);
         createRoot(el).render(
             // One provider for the whole app: `skipDelayDuration` is shared state, so

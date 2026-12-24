@@ -4,7 +4,6 @@ namespace App\Providers\Filament;
 
 use App\Admin\AdminApp;
 use App\Filament\Auth\LogoutResponse;
-use App\Filament\Pages\BrandingSettings;
 use App\Filament\Support\InitialsAvatarProvider;
 use App\Filament\Support\PanelOperationRecorder;
 use App\Files\SiteIcon;
@@ -120,11 +119,6 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(
                 PanelsRenderHook::BODY_END,
                 fn (): View => view('partials.site-icon-raster'),
-            )
-            ->renderHook(
-                PanelsRenderHook::STYLES_AFTER,
-                fn (): View => view('filament.pages.branding-settings-style'),
-                scopes: BrandingSettings::class,
             )
             ->authMiddleware([
                 Authenticate::class,

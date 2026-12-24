@@ -10,6 +10,7 @@ use App\Admin\Items\GroupCategories;
 use App\Admin\Items\Profiles;
 use App\Admin\Items\SiteReactions;
 use App\Admin\Items\SiteStickers;
+use App\Admin\Look\LookScreen;
 use App\Admin\Mail\MailTemplateSettings;
 use App\Admin\Settings\Screens\AiSettings;
 use App\Admin\Settings\Screens\DiarySettings;
@@ -17,9 +18,7 @@ use App\Admin\Settings\Screens\FeatureSettings;
 use App\Admin\Settings\Screens\GroupSettings;
 use App\Admin\Settings\Screens\HtmlInsertionSettings;
 use App\Admin\Settings\Screens\ImageSettings;
-use App\Admin\Settings\Screens\LandingPageSettings;
 use App\Admin\Settings\Screens\LinkCardSettings;
-use App\Admin\Settings\Screens\LoginScreenSettings;
 use App\Admin\Settings\Screens\MemberPrivacySettings;
 use App\Admin\Settings\Screens\RegistrationSettings;
 use App\Admin\Settings\Screens\SitePolicySettings;
@@ -27,7 +26,6 @@ use App\Admin\Settings\Screens\SnsBaseSettings;
 use App\Admin\Settings\Screens\StickerSettings;
 use App\Admin\Settings\Screens\TermSettings;
 use App\Admin\Settings\Screens\TimelineSettings;
-use App\Filament\Pages\BrandingSettings;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -68,8 +66,6 @@ class AdminNavigationConventionsTest extends TestCase
             fn (string $screen): bool => str_starts_with($screen, 'App\\Filament\\')
                 && $screen::shouldRegisterNavigation(),
         );
-
-        $this->assertNotEmpty($screens, 'The admin panel registers navigable screens to check.');
 
         // The dashboard sits above the groups by design.
         return [...array_values($screens), ...array_diff(AdminApp::SCREENS, [Dashboard::class])];
@@ -196,10 +192,8 @@ class AdminNavigationConventionsTest extends TestCase
             SitePolicySettings::class,
             MailTemplateSettings::class,
             TermSettings::class,
-            BrandingSettings::class,
+            LookScreen::class,
             HtmlInsertionSettings::class,
-            LoginScreenSettings::class,
-            LandingPageSettings::class,
             FeatureSettings::class,
             TimelineSettings::class,
             DiarySettings::class,

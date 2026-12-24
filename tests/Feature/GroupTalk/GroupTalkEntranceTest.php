@@ -154,7 +154,7 @@ class GroupTalkEntranceTest extends TalkTestCase
         GroupMessage::factory()->count(2)->create([
             'group_id' => $group->getKey(), 'member_id' => $this->memberOf($group)->getKey(),
         ]);
-        $this->actingAs($viewer)->postJson("/groups/{$group->getKey()}/talk/mute", ['muted' => true])->assertNoContent();
+        $this->actingAs($viewer)->postJson("/groups/{$group->getKey()}/talk/notify", ['level' => 'mentions'])->assertNoContent();
 
         $this->actingAs($viewer)->get("/groups/{$group->getKey()}")
             ->assertInertia(fn ($page) => $page->where('talkUnread', 2));

@@ -4,8 +4,10 @@ namespace App\Listeners\GroupTopic;
 
 use App\Features\GroupTopic\Events\TopicCommentPosted;
 use App\Features\GroupTopic\Queries\TopicCommentNotificationRecipients;
+use App\Jobs\BroadcastCommentToCoCommenters;
 use App\Jobs\BroadcastTopicCommentPosted;
 use App\Models\GroupTopic;
+use App\Notifications\CommentReason;
 use App\Notifications\GroupTopic\TopicCommentedNotification;
 
 class NotifyTopicCommentPosted
@@ -14,11 +16,15 @@ class NotifyTopicCommentPosted
 
     public function handle(TopicCommentPosted $event): void
     {
-        foreach (($this->recipients)($event->topic, $event->commenter) as [$member, $reason]) {
-            $member->notify(
-                (new TopicCommentedNotification($event->commenter, $event->topic, $event->comment, $reason))
-                    ->locale($member->locale ?? app()->getLocale()),
-            );
+        $author = $this->recipients->author($event->topic, $event->commenter);
+        $author?->notify(
+            (new TopicCommentedNotification($event->commenter, $event->topic, $event->comment, CommentReason::Reply))
+                ->locale($author->locale ?? app()->getLocale()),
+        );
+
+        $others = $this->recipients->coCommenterIds($event->topic, $event->commenter);
+        if ($others !== []) {
+            BroadcastCommentToCoCommenters::dispatch(new TopicCommentedNotification($event->commenter, $event->topic, $event->comment, CommentReason::Related), $others);
         }
 
         // The excluded ids are snapshotted now, never re-derived when the job runs

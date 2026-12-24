@@ -45,11 +45,11 @@ export function AuthLayout({ title, intro, width = 'standard', children }: AuthL
     return (
         <div className="flex min-h-dvh flex-col items-center justify-center bg-muted pt-safe-6 pr-safe-4 pb-safe-6 pl-safe-4 sm:pt-safe-12 sm:pb-safe-12">
             <LayoutHook name="modern.auth_start" landmark />
-            <header className={cn('mb-6 flex w-full flex-col items-center gap-3', column)}>
+            <header data-look="logo" className={cn('mb-6 flex w-full flex-col items-center gap-3', column)}>
                 <BrandLockup size="lg" nameClassName="max-w-full text-center break-words" />
             </header>
             {/* An aside, not a div: every node needs a landmark (axe region), and site copy is complementary to the sign-in task. */}
-            {intro && <aside className={cn('mb-6 w-full', column)}>{intro}</aside>}
+            {intro && <aside data-look="loginMessage" className={cn('mb-6 w-full', column)}>{intro}</aside>}
             <main className={cn('w-full space-y-6 rounded-lg border border-border bg-card p-6 shadow-sm', column)}>
                 <Heading variant="page" className="text-center">
                     {title}

@@ -20,7 +20,7 @@ class CountGroupsWithUnreadTalk
 
         return DB::table('group_members')
             ->where('member_id', $viewerId)
-            ->where('is_talk_muted', false)
+            ->where(fn (Builder $level) => TalkNotifyLevelScope::notQuiet($level))
             // The newest by anyone settles a caught-up group from the index alone, which the second
             // cannot: it reads the row for its author. A group without such a message compares
             // against NULL and is left out.

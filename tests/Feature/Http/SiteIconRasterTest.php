@@ -157,6 +157,16 @@ class SiteIconRasterTest extends TestCase
         Storage::disk('image_cache')->assertMissing('_site-icon/'.app(GeneratedIcon::class)->version().'/complete');
     }
 
+    public function test_an_uploaded_icon_has_the_generated_one_drawn_again(): void
+    {
+        $this->send()->assertNoContent();
+
+        app(SaveBrandingSettings::class)(null, [SnsSettingKey::BrandFaviconFile->value => UploadedFile::fake()->image('icon.png', 512, 512)]);
+
+        $this->freshRequestState();
+        $this->assertFalse(app(GeneratedIcon::class)->hasRaster());
+    }
+
     public function test_a_save_that_leaves_the_brand_color_alone_keeps_the_raster(): void
     {
         $this->send()->assertNoContent();
@@ -171,7 +181,7 @@ class SiteIconRasterTest extends TestCase
     {
         $this->send()->assertNoContent();
 
-        app(SaveBrandingSettings::class)((string) brand_color(), [SnsSettingKey::BrandFaviconFile->value => null]);
+        app(SaveBrandingSettings::class)(null, [SnsSettingKey::BrandFaviconFile->value => null]);
 
         $this->freshRequestState();
         $this->assertTrue(app(GeneratedIcon::class)->hasRaster());

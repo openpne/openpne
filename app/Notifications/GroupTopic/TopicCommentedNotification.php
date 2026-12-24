@@ -2,15 +2,17 @@
 
 namespace App\Notifications\GroupTopic;
 
+use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\Member\MemberDisplayName;
 use App\Mail\Template\MailTemplate;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
+use App\Notifications\CommentNotification;
 use App\Notifications\CommentReason;
 use App\Notifications\Concerns\GatedByFeature;
+use App\Notifications\Concerns\HoldsChannels;
 use App\Notifications\Concerns\RendersMailTemplate;
-use App\Notifications\FeatureNotification;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\Feature;
 use Illuminate\Bus\Queueable;
@@ -18,9 +20,10 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class TopicCommentedNotification extends Notification implements FeatureNotification, ShouldQueue
+class TopicCommentedNotification extends Notification implements CommentNotification, ShouldQueue
 {
     use GatedByFeature;
+    use HoldsChannels;
     use Queueable;
     use RendersMailTemplate;
 
@@ -36,19 +39,43 @@ class TopicCommentedNotification extends Notification implements FeatureNotifica
         return Feature::GroupTopic;
     }
 
+    public static function relatedKind(): NotificationKind
+    {
+        return NotificationKind::GroupTopicRelatedNewPost;
+    }
+
+    public static function mailTemplate(): MailTemplate
+    {
+        return MailTemplate::GroupPostingNotified;
+    }
+
+    public function author(): Member
+    {
+        return $this->commenter;
+    }
+
+    public function opensFor(Member $member): bool
+    {
+        return GroupTopicAccess::canViewTopic($this->topic, $member);
+    }
+
     /** @return list<string> */
     public function via(Member $notifiable): array
     {
+        if ($this->heldChannels !== null) {
+            return $this->heldChannels;
+        }
+
         $kind = $this->reason === CommentReason::Reply
             ? NotificationKind::GroupTopicReplyNewPost
-            : NotificationKind::GroupTopicRelatedNewPost;
+            : self::relatedKind();
 
-        return $this->templateChannelsFor(MailTemplate::GroupPostingNotified, $kind, $notifiable, ['database']);
+        return $this->templateChannelsFor(self::mailTemplate(), $kind, $notifiable, ['database']);
     }
 
     public function toMail(Member $notifiable): MailMessage
     {
-        return $this->mailFromTemplate(MailTemplate::GroupPostingNotified, [
+        return $this->mailFromTemplate(self::mailTemplate(), [
             'community_name' => $this->topic->group->name,
             'topic_name' => $this->topic->name,
             'nickname' => MemberDisplayName::of($this->commenter),

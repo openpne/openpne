@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Admin\Look\LookScreen;
 use App\Auth\AdminEntry;
 use App\Models\Member;
 use App\Support\AdminRealm;
@@ -32,6 +33,21 @@ final class EnsureAdministrator
             return $next($request);
         }
 
+        if ($request->is(LookScreen::PREVIEW_PATH)) {
+            // A frame is not sent to the login: signing in would come back to the preview as a page of its own, where nothing works.
+            try {
+                return $this->admit($request, $next);
+            } catch (AuthenticationException) {
+                abort(403);
+            }
+        }
+
+        return $this->admit($request, $next);
+    }
+
+    /** @throws AuthenticationException for a guest and a stale session */
+    private function admit(Request $request, Closure $next): Response
+    {
         $member = Auth::guard('member')->user();
         if ($member === null) {
             throw new AuthenticationException('Unauthenticated.', ['member']);
@@ -57,6 +73,7 @@ final class EnsureAdministrator
     private function toEntry(Request $request): Response
     {
         $visit = $request->isMethod('GET') && StartSession::isPageNavigation($request);
+        abort_if($request->is(LookScreen::PREVIEW_PATH), 403);
         abort_unless($visit || $request->hasHeader('X-Livewire') || $request->hasHeader('X-Inertia'), 403);
 
         self::returnTo($visit ? $request->fullUrl() : $request->session()->previousUrl());

@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Timeline\Queries;
 
-use App\Features\Timeline\Queries\TimelineReplyNotificationRecipients;
+use App\Features\Timeline\Events\TimelineReplyPosted;
+use App\Listeners\Timeline\NotifyTimelineReplyPosted;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Notifications\CommentReason;
+use App\Notifications\Timeline\TimelineRepliedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\ShapesAudience;
 use Tests\TestCase;
@@ -20,6 +22,17 @@ class TimelineReplyNotificationRecipientsTest extends TestCase
         return TimelinePost::factory()->replyTo($root)->create(['member_id' => $by->getKey()]);
     }
 
+    /**
+     * @param  list<int>  $mentioned
+     * @return list<array{0: Member, 1: CommentReason}>
+     */
+    private function told(TimelinePost $reply, Member $replier, array $mentioned = []): array
+    {
+        app(NotifyTimelineReplyPosted::class)->handle(new TimelineReplyPosted($reply, $replier, $mentioned));
+
+        return $this->toldInFeed(TimelineRepliedNotification::class);
+    }
+
     public function test_the_root_author_is_told_of_a_reply_and_the_other_repliers_of_a_related_one_once_each(): void
     {
         $owner = Member::factory()->create();
@@ -32,7 +45,7 @@ class TimelineReplyNotificationRecipientsTest extends TestCase
         $this->reply($root, $replier);
         $reply = $this->reply($root, $replier);
 
-        $recipients = app(TimelineReplyNotificationRecipients::class)($reply, $replier);
+        $recipients = $this->told($reply, $replier);
 
         $this->assertSame(
             [[$owner->getKey(), CommentReason::Reply], [$other->getKey(), CommentReason::Related]],
@@ -57,10 +70,10 @@ class TimelineReplyNotificationRecipientsTest extends TestCase
         $this->block($replier, $shunned);
         $reply = $this->reply($root, $replier);
 
-        $recipients = app(TimelineReplyNotificationRecipients::class)($reply, $replier, [$mentioned->getKey()]);
+        $recipients = $this->told($reply, $replier, [$mentioned->getKey()]);
         $this->assertSame($this->keys($owner), $this->idsOf($recipients));
 
-        $recipients = app(TimelineReplyNotificationRecipients::class)($reply, $replier, [$mentioned->getKey(), $owner->getKey()]);
+        $recipients = $this->told($reply, $replier, [$mentioned->getKey(), $owner->getKey()]);
         $this->assertSame([], $recipients);
     }
 
@@ -77,7 +90,7 @@ class TimelineReplyNotificationRecipientsTest extends TestCase
         $this->reply($root, $unfriended);
         $reply = $this->reply($root, $replier);
 
-        $recipients = app(TimelineReplyNotificationRecipients::class)($reply, $replier);
+        $recipients = $this->told($reply, $replier);
 
         $this->assertSame(
             [[$owner->getKey(), CommentReason::Reply], [$friend->getKey(), CommentReason::Related]],
@@ -89,6 +102,6 @@ class TimelineReplyNotificationRecipientsTest extends TestCase
     {
         $post = TimelinePost::factory()->create();
 
-        $this->assertSame([], app(TimelineReplyNotificationRecipients::class)($post, $post->member));
+        $this->assertSame([], $this->told($post, $post->member));
     }
 }

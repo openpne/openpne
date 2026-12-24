@@ -3,6 +3,8 @@
 namespace App\Notifications\GroupTalk;
 
 use App\Features\GroupTalk\GroupTalkNotificationEligibility;
+use App\Features\GroupTalk\GroupTalkPermissions;
+use App\Features\GroupTalk\TalkNotifyLevel;
 use App\Features\GroupTalk\TalkReadCursor;
 use App\Features\Member\MemberDisplayName;
 use App\Mail\Template\MailTemplate;
@@ -21,7 +23,7 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
- * Sent by every site, and it pierces the mute that stops the per-message broadcast beside it
+ * Sent by every site, also to a member who wants only mentions from the room
  * (docs/internals/group-talk.md, "What talk notifies").
  */
 class GroupTalkMentionedNotification extends Notification implements FeatureNotification, ShouldQueue
@@ -56,7 +58,7 @@ class GroupTalkMentionedNotification extends Notification implements FeatureNoti
     public function shouldSend(Member $notifiable, string $channel): bool
     {
         return $this->featureShouldSend($notifiable, $channel)
-            && GroupTalkNotificationEligibility::canReceive($notifiable, $this->group(), $this->author)
+            && GroupTalkNotificationEligibility::canReceiveMention($notifiable, $this->group(), $this->author)
             // The author may have edited the mention out while this waited.
             && $this->message->mentions()->where('member_id', $notifiable->getKey())->exists()
             && ($channel !== 'database' || $this->stillUnread($notifiable));
@@ -75,7 +77,12 @@ class GroupTalkMentionedNotification extends Notification implements FeatureNoti
     /** @return list<string> */
     public function via(Member $notifiable): array
     {
-        return $this->templateChannelsFor(MailTemplate::GroupTalkMentionNotified, NotificationKind::GroupTalkMention, $notifiable, ['database']);
+        $channels = $this->templateChannelsFor(MailTemplate::GroupTalkMentionNotified, NotificationKind::GroupTalkMention, $notifiable, ['database']);
+
+        // The broadcast leaves out whom the message names, so "every message" of the room is kept here for them.
+        return ! in_array('database', $channels, true) && GroupTalkPermissions::notifyLevel($this->group(), $notifiable) === TalkNotifyLevel::All
+            ? [...$channels, 'database']
+            : $channels;
     }
 
     public function toMail(Member $notifiable): MailMessage

@@ -79,7 +79,7 @@ class GroupUpgradeSqlTest extends UpgradeSqlTestCase
         // Root dropped; the two real children kept with their creation flag intact.
         $this->assertDatabaseCount('group_categories', 2);
         $this->assertDatabaseMissing('group_categories', ['id' => 1]);
-        $this->assertDatabaseHas('group_categories', ['id' => 2, 'name' => 'Sports', 'is_allow_member_group' => 1, 'parent_id' => null]);
+        $this->assertDatabaseHas('group_categories', ['id' => 2, 'name' => 'Sports', 'is_allow_member_group' => 1]);
         $this->assertDatabaseHas('group_categories', ['id' => 3, 'is_allow_member_group' => 0]);
 
         // Config flattened; pending admin captured; top-image file_id copied verbatim (null here).

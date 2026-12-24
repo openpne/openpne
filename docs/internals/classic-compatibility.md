@@ -271,8 +271,8 @@ two are edited. In raw mode it also takes its own `<head>` and body-end HTML
 ([security.md](security.md), "Administrator content"), apart from Classic's because Modern runs it
 once per full page load, not on every page. The login message is Markdown through the member-body sanitizer
 ([`MarkdownText`](../../app/Support/MarkdownText.php)), not an operator-HTML seam. Some settings
-reach both surfaces — the SNS name, terms, navigation labels and policy URLs, and on the
-[`BrandingSettings`](../../app/Filament/Pages/BrandingSettings.php) page the site icon and the brand
+reach both surfaces — the SNS name, terms, navigation labels and policy URLs, and in the
+look editor ([look-editor.md](look-editor.md)) the site icon and the brand
 color, which the generated icon and the web manifest read ([site-icon.md](site-icon.md)). The admin
 UI MUST label which
 surface a setting affects, so an operator is never misled that a Classic-only custom CSS applies to

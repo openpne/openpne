@@ -183,7 +183,7 @@ enum NotificationKind: string
             // OpenPNE 3 had no group chat, so there is no stored preference to import.
             self::GroupTalkMention => new NotificationKindDefinition(
                 category: NotificationCategory::GroupTalk,
-                caption: 'When you are mentioned in a %community% talk message (delivered even while the %community% is muted)',
+                caption: 'When you are mentioned in a %community% talk message (except in a %community% whose talk notifications you set to none)',
                 isWired: true,
             ),
             self::GroupTalkNewMessage => new NotificationKindDefinition(

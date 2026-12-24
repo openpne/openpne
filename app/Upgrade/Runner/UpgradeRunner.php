@@ -454,7 +454,7 @@ final class UpgradeRunner
         app(SnsSettingService::class)->clearCache();
 
         if ($inserted > 0) {
-            $report->nextStep('No browser-tab icon, as in OpenPNE 3; choose the generated icon or upload one on the Logo & color settings page.');
+            $report->nextStep('No browser-tab icon, as in OpenPNE 3; choose the generated icon or upload one on the Site look settings page.');
         }
     }
 
@@ -472,7 +472,7 @@ final class UpgradeRunner
         app(SnsSettingService::class)->clearCache();
 
         if ($inserted > 0) {
-            $report->nextStep('The Modern home shows the What\'s new lists, the page nearest the OpenPNE 3 home; "Page shown as home" on the Home & notice settings page offers the other.');
+            $report->nextStep('The Modern home shows the What\'s new lists, the page nearest the OpenPNE 3 home; "Page shown as home" on the Site look settings page offers the other.');
         }
     }
 
@@ -490,7 +490,7 @@ final class UpgradeRunner
         app(SnsSettingService::class)->clearCache();
 
         if ($inserted > 0) {
-            $report->nextStep('Under Modern a joined group opens its top, as an OpenPNE 3 community did, rather than its talk; the Home & notice settings page offers the talk.');
+            $report->nextStep('Under Modern a joined group opens its top, as an OpenPNE 3 community did, rather than its talk; "Page a joined group opens" in the group settings offers the talk.');
         }
     }
 

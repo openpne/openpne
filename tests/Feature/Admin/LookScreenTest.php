@@ -1,0 +1,440 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Admin;
+
+use App\Admin\Look\LookScreen;
+use App\Admin\Settings\Screens\ThemeSettings;
+use App\Features\AdminOperations\AdminOperationText;
+use App\Features\Home\HomeBlocks;
+use App\Files\FileUploader;
+use App\Files\GeneratedIcon;
+use App\Files\ImageProcessingException;
+use App\Files\ImageProcessor;
+use App\Files\ImageProcessorUnavailableException;
+use App\Files\ImageTooLargeException;
+use App\Http\Middleware\SetLocale;
+use App\Models\AdminOperation;
+use App\Models\File;
+use App\Models\Member;
+use App\Services\SnsSettingService;
+use App\Support\FaviconFallback;
+use App\Support\SnsSettingKey;
+use App\Support\SurfaceMode;
+use Closure;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class LookScreenTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+        // The refusals asserted here are GD's: the sidecar takes an animated WebP.
+        config()->set('openpne.images.processor', 'gd');
+        $this->app->forgetInstance(ImageProcessor::class);
+        $this->actingAsAdmin();
+    }
+
+    public function test_a_save_stores_what_was_sent_and_shows_it_again(): void
+    {
+        $blocks = HomeBlocks::parse('issue:talk,-stories')['issue'];
+
+        $this->save([
+            'color' => '#0088AA',
+            'makeIcon' => false,
+            'home' => 'whats_new',
+            'notice' => "  Hello\n\n**all**\n",
+            'loginMessage' => 'Welcome',
+            'blocks' => ['issue' => $blocks],
+        ])->assertSessionHasNoErrors()->assertRedirect('/admin/look')->assertSessionHas('status');
+
+        $saved = $this->saved();
+        $this->assertSame('#0088AA', $saved['color']);
+        $this->assertFalse($saved['makeIcon']);
+        $this->assertSame('whats_new', $saved['home']);
+        $this->assertSame("  Hello\n\n**all**\n", $saved['notice']);
+        $this->assertSame('Welcome', $saved['loginMessage']);
+        $this->assertSame($blocks, $saved['blocks']['issue']);
+
+        $operation = AdminOperation::query()->sole();
+        $this->assertSame(
+            ['brand_color', 'brand_favicon_fallback', 'modern_home', 'home_notice', 'home_blocks', 'login_message'],
+            $operation->details['items'],
+        );
+        $this->assertStringContainsString(LookScreen::getNavigationLabel(), AdminOperationText::headline($operation));
+    }
+
+    public function test_what_was_not_sent_is_left_as_another_administrator_has_set_it(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::HomeNotice, 'Theirs');
+        $this->setSnsSetting(SnsSettingKey::HomeBlocks, 'whats_new:-timeline');
+        $theirs = $this->saved()['blocks']['whats_new'];
+
+        $this->save(['loginMessage' => 'Mine', 'blocks' => ['issue' => HomeBlocks::parse('issue:-talk')['issue']]])->assertSessionHasNoErrors();
+
+        $this->assertSame('Theirs', $this->saved()['notice']);
+        $this->assertSame($theirs, $this->saved()['blocks']['whats_new']);
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'brand_color']);
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'modern_home']);
+        $this->assertSame(['home_blocks', 'login_message'], AdminOperation::query()->sole()->details['items']);
+    }
+
+    public function test_a_text_is_emptied_a_color_taken_back_and_the_shipped_order_stored_as_nothing(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::HomeNotice, 'Old');
+        $this->setSnsSetting(SnsSettingKey::BrandColor, '#112233');
+        $this->setSnsSetting(SnsSettingKey::HomeBlocks, 'issue:-talk');
+
+        $this->save(['notice' => '', 'color' => '', 'blocks' => HomeBlocks::parse('')])->assertSessionHasNoErrors();
+
+        $this->assertNull(brand_color());
+        foreach (['home_notice', 'brand_color', 'home_blocks'] as $key) {
+            $this->assertDatabaseHas('sns_settings', ['key' => $key, 'value' => '']);
+        }
+    }
+
+    /** As a form with files sends it. */
+    public function test_the_line_ends_of_a_text_are_stored_as_they_were_written(): void
+    {
+        $this->save(['notice' => "a\r\nb"])->assertSessionHasNoErrors();
+
+        $this->assertSame("a\nb", $this->saved()['notice']);
+    }
+
+    /** @return array<string, array{array<string, mixed>, string}> */
+    public static function refused(): array
+    {
+        return [
+            'no color' => [['color' => 'cornflower'], 'color'],
+            'a color with more behind it' => [['color' => "#112233\n"], 'color'],
+            'an unknown home' => [['home' => 'nowhere'], 'home'],
+            // One byte over the TEXT column, which a count of characters would let through.
+            'a notice over the column' => [['notice' => str_repeat('あ', 21845).'a'], 'notice'],
+            'a message over the column' => [['loginMessage' => str_repeat('あ', 21845).'a'], 'loginMessage'],
+            'a list for a text' => [['notice' => ['a']], 'notice'],
+            'the blocks of no page' => [['blocks' => ['nowhere' => []]], 'blocks'],
+            'a block that is none' => [['blocks' => ['issue' => ['talk']]], 'blocks.issue.0'],
+            'a block without its state' => [['blocks' => ['issue' => [['id' => 'talk']]]], 'blocks.issue.0.shown'],
+            'a picture of no place' => [['logos' => ['footer' => '']], 'logos'],
+            'a text for a picture' => [['logos' => ['square' => 'x']], 'logos.square'],
+        ];
+    }
+
+    /** @param  array<string, mixed>  $values */
+    #[DataProvider('refused')]
+    public function test_what_the_screen_does_not_offer_is_refused(array $values, string $error): void
+    {
+        $before = DB::table('sns_settings')->orderBy('key')->pluck('value', 'key')->all();
+
+        $this->save($values)->assertSessionHasErrors($error);
+
+        $this->assertSame($before, DB::table('sns_settings')->orderBy('key')->pluck('value', 'key')->all());
+    }
+
+    public function test_a_wide_logo_and_its_dark_version_are_stored_and_go_together(): void
+    {
+        $this->save(['logos' => ['wide' => UploadedFile::fake()->image('wide.png', 400, 80), 'wideDark' => UploadedFile::fake()->image('dark.png', 400, 80)]])->assertSessionHasNoErrors();
+
+        $logo = brand_logo(SnsSettingKey::BrandLogoWideFile, SnsSettingKey::BrandLogoWideDarkFile);
+        $this->assertNotSame($logo['url'], $logo['darkUrl']);
+        $this->assertSame($logo['darkUrl'], $this->saved()['logos']['wideDark']);
+
+        [$square, $icon] = $this->storePictures();
+        $this->save(['logos' => ['wide' => '', 'wideDark' => '']])->assertSessionHasNoErrors();
+        $this->assertNull($this->saved()['logos']['wide']);
+        $this->assertEqualsCanonicalizing([$square->name, $icon->name], File::pluck('name')->all());
+    }
+
+    /** The Classic logo is in the same group and belongs to the Theme page. */
+    public function test_a_save_keeps_every_picture_it_does_not_name(): void
+    {
+        [$square, $icon] = $this->storePictures();
+        $this->setSnsSetting(SnsSettingKey::ClassicLogoFile, 'classic-token');
+
+        $this->save(['color' => '#2563eb'])->assertSessionHasNoErrors();
+
+        foreach (['brand_logo_file' => $square->name, 'brand_favicon_file' => $icon->name, 'classic_logo_file' => 'classic-token'] as $key => $token) {
+            $this->assertSame($token, DB::table('sns_settings')->where('key', $key)->value('value'), $key);
+        }
+        $this->assertSame(2, File::count());
+    }
+
+    /** @return array<string, array{Closure(): UploadedFile, bool}> */
+    public static function icons(): array
+    {
+        return [
+            'a square PNG' => [fn (): UploadedFile => UploadedFile::fake()->image('i.png', 64, 64), true],
+            'not square' => [fn (): UploadedFile => UploadedFile::fake()->image('i.png', 64, 32), false],
+            'a JPEG' => [fn (): UploadedFile => UploadedFile::fake()->image('i.jpg', 64, 64), false],
+            'over its own ceiling' => [fn (): UploadedFile => UploadedFile::fake()->image('i.png', 64, 64)->size(1025), false],
+        ];
+    }
+
+    /** @param  Closure(): UploadedFile  $icon */
+    #[DataProvider('icons')]
+    public function test_the_site_icon_is_a_small_square_png(Closure $icon, bool $taken): void
+    {
+        config()->set('openpne.images.max_upload_kilobytes', 20480);
+
+        $response = $this->save(['logos' => ['icon' => $icon()]]);
+
+        $taken ? $response->assertSessionHasNoErrors() : $response->assertSessionHasErrors('logos.icon');
+        $this->assertSame($taken, brand_favicon_url() !== null);
+    }
+
+    public function test_a_logo_follows_the_configured_cap(): void
+    {
+        config()->set('openpne.images.max_upload_kilobytes', 123);
+
+        $this->save(['logos' => ['square' => UploadedFile::fake()->image('a.png', 32, 32)->size(124)]])->assertSessionHasErrors('logos.square');
+        $this->save(['logos' => ['square' => UploadedFile::fake()->image('a.png', 32, 32)->size(123)]])->assertSessionHasNoErrors();
+    }
+
+    /** @return array<string, array{class-string, Closure(): UploadedFile, array<string, mixed>}> */
+    public static function unprocessable(): array
+    {
+        $icon = fn (): UploadedFile => UploadedFile::fake()->image('icon.png', 64, 64);
+
+        return [
+            'cut off in its data' => [ImageProcessingException::class, fn (): UploadedFile => UploadedFile::fake()->createWithContent('i.png', substr(self::noisyPng(), 0, 600)), []],
+            // Under GD a picture costs 1024 pixels per row up to 1024 wide: the logo is 8 rows, the icon 64.
+            'too many pixels' => [ImageTooLargeException::class, $icon, ['openpne.images.max_source_pixels' => 10_000]],
+            'no processor' => [ImageProcessorUnavailableException::class, $icon, [
+                'openpne.images.processor' => 'imgproxy',
+                'openpne.images.imgproxy.url' => 'http://127.0.0.1:1',
+                'openpne.images.imgproxy.key' => str_repeat('ab', 32),
+                'openpne.images.imgproxy.salt' => str_repeat('cd', 32),
+            ]],
+        ];
+    }
+
+    /**
+     * @param  class-string  $says
+     * @param  Closure(): UploadedFile  $icon
+     * @param  array<string, mixed>  $config
+     */
+    #[DataProvider('unprocessable')]
+    public function test_nothing_of_a_save_is_kept_when_a_picture_is_refused(string $says, Closure $icon, array $config): void
+    {
+        [$square, $stored] = $this->storePictures();
+        Storage::fake('image_spool');
+        config()->set($config);
+        $this->app->forgetInstance(ImageProcessor::class);
+
+        $this->save(['color' => '#2563eb', 'notice' => 'New', 'logos' => ['square' => UploadedFile::fake()->image('logo.png', 32, 8), 'icon' => $icon()]])
+            ->assertSessionHasErrors(['logos' => $says::userMessage()]);
+
+        $this->assertEqualsCanonicalizing([$square->name, $stored->name], File::pluck('name')->all());
+        $this->assertSame($square->name, app(SnsSettingService::class)->get(SnsSettingKey::BrandLogoFile));
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'brand_color']);
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'home_notice']);
+    }
+
+    public function test_the_admin_panel_shows_the_site_icon(): void
+    {
+        Filament::setCurrentPanel('admin');
+        $this->assertSame(route('favicon.svg', ['v' => app(GeneratedIcon::class)->version()]), Filament::getCurrentPanel()->getFavicon());
+
+        $this->setSnsSetting(SnsSettingKey::BrandFaviconFallback, FaviconFallback::None);
+        $this->assertNull(Filament::getCurrentPanel()->getFavicon());
+
+        [, $icon] = $this->storePictures();
+        $this->assertSame(route('file.public', ['file' => $icon->name]), Filament::getCurrentPanel()->getFavicon());
+    }
+
+    public function test_a_classic_only_site_sets_the_color_and_the_icon_alone(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ClassicOnly->value);
+        $this->setSnsSetting(SnsSettingKey::BrandLogoFile, 'kept');
+
+        $props = $this->props();
+        $this->assertFalse($props['modern']);
+        $this->assertSame([ThemeSettings::getUrl()], array_column($props['links'], 'url'));
+        $this->get('/admin/look/preview')->assertForbidden();
+
+        // As sent by a page left open since before the change.
+        $this->save(['color' => '#2563eb', 'makeIcon' => false, 'notice' => 'x', 'home' => 'whats_new'])->assertSessionHasNoErrors();
+        $this->save(['logos' => ['square' => '']])->assertSessionHasErrors('logos');
+
+        $this->assertDatabaseHas('sns_settings', ['key' => 'brand_color', 'value' => '#2563eb']);
+        $this->assertDatabaseHas('sns_settings', ['key' => 'brand_logo_file', 'value' => 'kept']);
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'home_notice']);
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'modern_home']);
+    }
+
+    /** The words Classic and Modern mean nothing where members only ever see one of the two. */
+    public function test_the_screen_names_the_looks_only_where_both_are_shown(): void
+    {
+        $this->withSession([SetLocale::ADMIN_SESSION_KEY => 'ja']);
+
+        foreach (SurfaceMode::cases() as $mode) {
+            $this->setSnsSetting(SnsSettingKey::SurfaceMode, $mode->value);
+            $this->assertSame($mode->coexists(), preg_match('/モダン|クラシック/u', (string) $this->props()['note']) === 1, $mode->value);
+        }
+    }
+
+    public function test_the_addresses_of_the_screens_it_took_the_place_of_lead_here(): void
+    {
+        foreach (['branding-settings', 'login-screen-settings', 'landing-page-settings'] as $former) {
+            $this->get("/admin/{$former}")->assertRedirect('/admin/look');
+            $this->put("/admin/{$former}", ['values' => []])->assertStatus(405);
+        }
+    }
+
+    public function test_the_history_still_names_a_change_made_on_one_of_them(): void
+    {
+        $operation = new AdminOperation(['operation' => 'settings.changed', 'details' => ['screen' => 'LandingPageSettings', 'items' => []]]);
+
+        $this->assertStringContainsString(LookScreen::getNavigationLabel(), AdminOperationText::headline($operation));
+    }
+
+    /** Either home can be previewed, whichever `/` serves, with what stands on `/` alone. */
+    public function test_the_preview_is_the_page_as_it_would_be_the_home(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::HomeNotice, 'Hello **all**');
+
+        foreach (['issue' => 'home/issue', 'whats_new' => 'dashboard'] as $home => $component) {
+            $this->get("/admin/look/preview?page={$home}")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+                ->component($component)
+                ->where('modernHome', $home)
+                ->where('notice.body', 'Hello **all**')
+                ->has('blocks')
+                ->url('/'));
+        }
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'modern_home']);
+    }
+
+    public function test_the_login_preview_is_a_guest_s(): void
+    {
+        $this->setSnsSetting(SnsSettingKey::LoginMessage, 'Welcome');
+
+        $this->get('/admin/look/preview?page=login')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('auth/login')
+            ->where('auth.user', null)
+            ->where('loginMessage.body', 'Welcome'));
+    }
+
+    /** A page of the site may be framed by the editor alone, and nothing an operator or a package adds runs beside the panel. */
+    public function test_only_the_preview_may_be_framed_and_it_draws_no_insertion(): void
+    {
+        config(['openpne.security.operator_raw_html' => true]);
+        $this->setSnsSetting(SnsSettingKey::ModernHtmlHead, '<script>inserted()</script>');
+        $this->setSnsSetting(SnsSettingKey::ModernHtmlBodyEnd, '<script>inserted()</script>');
+
+        $preview = $this->get('/admin/look/preview')->assertHeader('X-Frame-Options', 'SAMEORIGIN')->assertDontSee('inserted()', false);
+        $this->assertStringContainsString("frame-ancestors 'self'", (string) $preview->headers->get('Content-Security-Policy'));
+
+        foreach (['/admin/look', '/admin/look/', '/admin/diary-settings'] as $url) {
+            $page = $this->get($url)->assertHeader('X-Frame-Options', 'DENY');
+            $this->assertStringContainsString("frame-ancestors 'none'", (string) $page->headers->get('Content-Security-Policy'));
+        }
+    }
+
+    public function test_the_texts_are_printed_as_the_pages_print_them(): void
+    {
+        $this->postJson('/admin/look/render', ['notice' => "**a**\n<script>x()</script>", 'loginMessage' => ' '])
+            ->assertOk()
+            ->assertJsonPath('loginMessage', null)
+            ->assertJsonPath('notice.bodyHtml', fn (string $html): bool => str_contains($html, '<strong>a</strong>') && ! str_contains($html, '<script'));
+    }
+
+    public function test_none_of_it_answers_a_member_or_a_guest(): void
+    {
+        $this->freshRequestState();
+        auth('member')->logout();
+        $requests = fn (): array => [$this->get('/admin/look'), $this->get('/admin/look/preview'), $this->postJson('/admin/look/render'), $this->post('/admin/look', ['color' => '#000000'])];
+        foreach ($requests() as $response) {
+            $this->assertContains($response->status(), [302, 401, 403]);
+        }
+
+        $this->actingAs(Member::factory()->create(), 'member');
+        foreach ($requests() as $response) {
+            $response->assertForbidden();
+        }
+        $this->assertDatabaseMissing('sns_settings', ['key' => 'brand_color']);
+    }
+
+    /** Coming back from the login to the preview would show a page on which nothing works. */
+    public function test_a_refused_preview_is_not_where_a_sign_in_leads(): void
+    {
+        $this->get('/admin/look');
+        $this->get('/admin/look/preview')->assertOk();
+        $this->assertSame(url('/admin/look'), session()->previousUrl());
+
+        $this->freshRequestState();
+        auth('member')->logout();
+        $this->get('/admin/look/preview?page=login')->assertForbidden()->assertSessionMissing('url.intended');
+
+        $this->actingAs(Member::factory()->administrator()->create(), 'member');
+        $this->get('/admin/look/preview?page=login')->assertForbidden()->assertSessionMissing('url.intended');
+    }
+
+    public function test_an_odd_page_to_preview_is_the_home(): void
+    {
+        $this->get('/admin/look/preview?page[]=x')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('home/issue'));
+    }
+
+    /** @param  array<string, mixed>  $values */
+    private function save(array $values): TestResponse
+    {
+        return $this->from('/admin/look')->post('/admin/look', $values);
+    }
+
+    /** @return array<string, mixed> */
+    private function props(): array
+    {
+        $props = [];
+        $this->get('/admin/look')->assertOk()->assertInertia(function (AssertableInertia $page) use (&$props): void {
+            $props = $page->component('look', false)->toArray()['props'];
+        });
+
+        return $props;
+    }
+
+    /** @return array<string, mixed> */
+    private function saved(): array
+    {
+        return $this->props()['saved'];
+    }
+
+    /** @return array{File, File} the square logo and the icon */
+    private function storePictures(): array
+    {
+        $files = [];
+        foreach ([SnsSettingKey::BrandLogoFile, SnsSettingKey::BrandFaviconFile] as $key) {
+            $files[] = $file = app(FileUploader::class)->store(UploadedFile::fake()->image('a.png', 32, 32), explicitVisibility: File::VISIBILITY_PUBLIC);
+            $this->setSnsSetting($key, $file->name);
+        }
+
+        return $files;
+    }
+
+    /** Noise, so the compressed data runs long enough to cut inside it. */
+    private static function noisyPng(): string
+    {
+        $image = imagecreatetruecolor(64, 64);
+        mt_srand(786);
+        for ($x = 0; $x < 64; $x++) {
+            for ($y = 0; $y < 64; $y++) {
+                imagesetpixel($image, $x, $y, mt_rand(0, 0xFFFFFF));
+            }
+        }
+        ob_start();
+        imagepng($image);
+
+        return (string) ob_get_clean();
+    }
+}

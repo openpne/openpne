@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Queue;
 
 use App\Database\SingleStatement;
+use App\Jobs\FetchLinkCard;
+use Illuminate\Contracts\Queue\Job;
 use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Queue\DatabaseQueue;
 use Illuminate\Queue\WorkerOptions;
@@ -14,8 +16,9 @@ use Illuminate\Support\Facades\Queue;
 use NotificationChannels\WebPush\WebPushChannel;
 
 /**
- * The mails and pushes of the broadcasts of a host without a worker: kept in the job table and sent by one
- * PHP process at a time, so that however many members post, the others are left to answer pages
+ * What a host without a worker sends to other servers, kept in the job table and done by one PHP process at
+ * a time for the mails and pushes and one for the link cards. However many members post, and however long a
+ * mail server or a linked site takes to answer, the other processes are left to answer pages
  * (docs/internals/runtime.md, "Queue").
  */
 final class StoredDeliveries
@@ -24,9 +27,21 @@ final class StoredDeliveries
      * Names of their own: a site that once ran on `database` may still hold old jobs in the default queue.
      * In the order of the alphabet, which `isWaiting()` reads them in, what is sent first comes first.
      */
-    private const PUSHES = 'deferred-device';
+    private const SINGLES = 'deferred-1-single';
 
-    private const MAILS = 'deferred-mail';
+    private const PUSHES = 'deferred-2-push';
+
+    private const MAILS = 'deferred-3-mail';
+
+    private const LINK_CARDS = 'deferred-link-card';
+
+    /** Each has a process of its own. The link cards first, as whoever takes the mails about a post may be at it for minutes. */
+    private const DELIVERIES = 'deferred-deliveries';
+
+    private const LANES = [
+        'deferred-link-cards' => [self::LINK_CARDS],
+        self::DELIVERIES => [self::SINGLES, self::PUSHES, self::MAILS],
+    ];
 
     /** Six columns a row, and SQLite before 3.32 takes 999 bound parameters in one statement. */
     private const ROWS_PER_INSERT = 100;
@@ -41,27 +56,58 @@ final class StoredDeliveries
 
     private const BACKOFF_SECONDS = 60;
 
+    /** Whether the job asks another server for something, and so may take as long as that one likes. */
+    public static function takes(mixed $job): bool
+    {
+        return $job instanceof FetchLinkCard
+            || ($job instanceof SendQueuedNotifications && array_intersect($job->channels, ['mail', WebPushChannel::class]) !== []);
+    }
+
+    /** Ahead of what a broadcast stored: a password reset does not wait for a thousand mails about a post. */
+    public function storeSingle(FetchLinkCard|SendQueuedNotifications $job): void
+    {
+        $this->insert([$job], $job instanceof FetchLinkCard ? self::LINK_CARDS : self::SINGLES);
+    }
+
     /** @param  list<SendQueuedNotifications>  $jobs */
-    public function store(array $jobs): void
+    public function storeBroadcast(array $jobs): void
     {
         foreach (array_chunk($jobs, self::ROWS_PER_INSERT) as $some) {
             self::renewTimeLimit();
             [$pushes, $mails] = collect($some)->partition(fn (SendQueuedNotifications $job): bool => $job->channels === [WebPushChannel::class]);
-
-            foreach ([self::PUSHES => $pushes, self::MAILS => $mails] as $queue => $of) {
-                if ($of->isNotEmpty()) {
-                    SingleStatement::redo($this->queue()->getDatabase(), fn () => $this->queue()->bulk($of->values()->all(), '', $queue));
-                }
-            }
+            $this->insert($pushes->values()->all(), self::PUSHES);
+            $this->insert($mails->values()->all(), self::MAILS);
         }
     }
 
-    /** Sends what is stored until nothing is left, unless another process is at it. */
+    /** @param  list<FetchLinkCard|SendQueuedNotifications>  $jobs */
+    private function insert(array $jobs, string $queue): void
+    {
+        if ($jobs !== []) {
+            SingleStatement::redo($this->queue()->getDatabase(), fn () => $this->queue()->bulk($jobs, '', $queue));
+        }
+    }
+
+    /** Sends what is stored until nothing is left, leaving out what another process is at. */
     public function send(): void
     {
-        $lock = Cache::lock('deferred-deliveries', self::LOCK_SECONDS);
+        foreach (array_keys(self::LANES) as $lane) {
+            $this->empty($lane);
+        }
+    }
+
+    private function empty(string $lane): void
+    {
+        // Again when something came between the last look and the lock's release: its own process found the lock taken.
+        while ($this->isWaiting($lane) && $this->work($lane));
+    }
+
+    /** False when another process is at it, or this one had to stop. */
+    private function work(string $lane): bool
+    {
+        $lock = Cache::lock($lane, self::LOCK_SECONDS);
         if (! $lock->get()) {
-            return;
+            return false;
         }
 
         $renewed = time();
@@ -73,15 +119,14 @@ final class StoredDeliveries
             while (! app()->isDownForMaintenance() && ! self::isShortOfMemory()) {
                 if (time() - $renewed >= self::RENEW_AFTER_SECONDS) {
                     if (! $lock->refresh(self::LOCK_SECONDS)) {
-                        return;
+                        return false;
                     }
                     $renewed = time();
                 }
 
-                // Asked for each time: the push of a later post goes ahead of the mails of an earlier one.
-                $job = $this->queue()->pop(self::PUSHES) ?? $this->queue()->pop(self::MAILS);
+                $job = $this->next($lane);
                 if ($job === null) {
-                    return;
+                    return true;
                 }
 
                 // Most likely another post: what this process remembers of the settings may have been changed since.
@@ -91,31 +136,47 @@ final class StoredDeliveries
                 $stored = $job->payload()['createdAt'];
 
                 self::renewTimeLimit();
-                // Reported here; the worker has put the job back for another try by the time it throws.
-                rescue(fn () => app('queue.worker')->process('database', $job, $options));
+                // Reported here; the worker has put the job back for another try by the time it throws. Not as `database`: after
+                // a job of any other connection the framework runs what is deferred, and this runs among that itself.
+                rescue(fn () => app('queue.worker')->process('deferred', $job, $options));
             }
+
+            return false;
         } finally {
             $lock->release();
         }
     }
 
-    /** Sends what a process that was stopped, or a mail server that was down, left behind. */
+    /** Asked for each time: the push of a later post goes ahead of the mails of an earlier one. */
+    private function next(string $lane): ?Job
+    {
+        foreach (self::LANES[$lane] as $queue) {
+            if (($job = $this->queue()->pop($queue)) !== null) {
+                return $job;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Sends what a process that was stopped, or a mail server that was down, left behind. Asked after every
+     * request, so not of the link cards: those go with the next one, and a page that shows the link asks again.
+     */
     public function resume(): void
     {
-        if ($this->isWaiting()) {
-            $this->send();
-        }
+        $this->empty(self::DELIVERIES);
     }
 
     /**
      * Whether something is due and nobody is at it, told from one row: whoever sends takes the first one,
      * so while somebody does, that one is taken. Ordered as the index on `queue` is.
      */
-    private function isWaiting(): bool
+    private function isWaiting(string $lane): bool
     {
         $config = config('queue.connections.database');
         $oldest = DB::connection($config['connection'])->table($config['table'])
-            ->whereIn('queue', [self::PUSHES, self::MAILS])
+            ->whereIn('queue', self::LANES[$lane])
             ->where('available_at', '<=', now()->getTimestamp())
             ->orderBy('queue')
             ->orderBy('id')

@@ -145,6 +145,7 @@ export default function GroupEventEdit() {
                         format={form.data.format}
                         onFormatChange={(format) => form.setData('format', format)}
                         editorPreference={composeEditor}
+                        attachmentsId="images"
                         recordFormat={recordFormat}
                     />
 

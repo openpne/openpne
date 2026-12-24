@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowUp } from 'lucide-react';
 import { Fragment, memo, useCallback, useMemo, useRef, useState } from 'react';
 import { ChatArrivals } from '@/components/chat-arrivals';
@@ -7,6 +7,7 @@ import { ChatSeparators } from '@/components/chat-separators';
 import { ChatScrollDay } from '@/components/chat-scroll-day';
 import { EditBodyDialog } from '@/components/compose/edit-body-dialog';
 import { useConfirm } from '@/components/confirm-dialog';
+import { TalkNotifyMenu, type TalkNotifyLevel } from '@/components/talk-notify-menu';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/surface';
 import { chipsWithPending, isPending, noPending, withoutPending, withPending, type PendingReactions, type ReactionOp } from '@/lib/reactions/overlay';
@@ -34,7 +35,6 @@ import { MembersOnlyNotice } from '@/pages/group/members-only-notice';
 import { TalkComposer } from './composer';
 import { TalkMessageRow } from './message-row';
 import { TalkMessageSheet } from './message-sheet';
-import { TalkMuteToggle } from './mute-toggle';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
 import { FirstUseHint } from '@/components/row/first-use-hint';
 import { SelectTextSheet } from '@/components/row/select-text-sheet';
@@ -53,7 +53,8 @@ interface TalkProps extends PageProps {
     canPost: boolean;
     isMember: boolean;
     joinPending: boolean;
-    isMuted: boolean;
+    notifyLevel: TalkNotifyLevel | null;
+    newMessagesNotified: boolean;
     talkUnreadSnapshot: TalkUnreadSnapshot | null;
     /** Absent — not null — unless the backlog is large enough to be worth a catch-up card. */
     unreadDigest?: TalkUnreadDigest;
@@ -140,7 +141,7 @@ export default function GroupTalkIndex() {
     const t = useT();
     const date = useDateFormat();
     const confirm = useConfirm();
-    const { group, page, anchor, canPost, isMember, joinPending, isMuted, talkUnreadSnapshot, unreadDigest, reactionsVersion, reactionVocabulary, stickers, enabledFeatures } =
+    const { group, page, anchor, canPost, isMember, joinPending, notifyLevel, newMessagesNotified, talkUnreadSnapshot, unreadDigest, reactionsVersion, reactionVocabulary, stickers, enabledFeatures } =
         usePage<TalkProps>().props;
     // Memoized because the stream's poll and reads hang off their identity: a fresh object each render
     // would tear the interval down and start it again.
@@ -325,7 +326,14 @@ export default function GroupTalkIndex() {
         <>
             <Head title={`${t('Talk')} - ${group.name}`} />
 
-            {isMember && <TalkMuteToggle groupId={group.id} muted={isMuted} />}
+            {isMember && (
+                <TalkNotifyMenu
+                    groupId={group.id}
+                    level={notifyLevel}
+                    newMessagesNotified={newMessagesNotified}
+                    onSaved={() => router.reload({ only: ['notifyLevel', 'newMessagesNotified'] })}
+                />
+            )}
 
             <ChatArrivals messages={messages} live={atLatest && stream.caughtUp} generation={generation} />
 

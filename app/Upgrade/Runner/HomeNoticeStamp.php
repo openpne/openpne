@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Writes only over an absent or blank row: the Home & notice settings page writes '' for an
+ * Writes only over an absent or blank row: the Site look settings page writes '' for an
  * emptied notice, and a completed site never reaches this. The smartphone home's boxes, where
  * chosen() takes them, win over the PC home's top ones: phones are served Modern, and those are
  * what a phone member read.
@@ -141,8 +141,8 @@ final class HomeNoticeStamp
         }
 
         $report->nextStep($phone !== []
-            ? 'The smartphone home\'s boxes were copied to the Modern home notice, which is edited on the Home & notice settings page.'
-            : 'The home\'s top information boxes were copied to the Modern home notice; from now on the two are separate, and the Modern one is edited on the Home & notice settings page.');
+            ? 'The smartphone home\'s boxes were copied to the Modern home notice, which is edited on the Site look settings page.'
+            : 'The home\'s top information boxes were copied to the Modern home notice; from now on the two are separate, and the Modern one is edited on the Site look settings page.');
     }
 
     /** @return list<object{id: int, zone: string, value: string|null}> by `sort_order` as Classic draws them, with `id` settling ties Classic leaves to the database */

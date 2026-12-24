@@ -482,7 +482,7 @@ test('a picture dropped on the field\'s form, or pasted into it, is added like a
     expect(container.textContent).toContain('Drop a file here');
 });
 
-test('at the cap a drop is swallowed without a note, as the disabled input takes no pick', () => {
+test('at the cap the field says how many it takes, and a drop is swallowed as the disabled input takes no pick', () => {
     const onChange = vi.fn();
     const full = [small('image/png', 'a.png'), small('image/png', 'b.png'), small('image/png', 'c.png')];
     const { container } = renderWithProviders(
@@ -494,7 +494,7 @@ test('at the cap a drop is swallowed without a note, as the disabled input takes
     fireEvent.drop(container.querySelector('form')!, { dataTransfer: { types: ['Files'], files: [small('image/png', 'd.png')], getData: () => '' } });
 
     expect(onChange).not.toHaveBeenCalled();
-    expect(container.textContent).not.toContain('You can attach up to');
+    expect(container.textContent).toContain('You can attach up to 3 files.');
 });
 
 /** A decode that waits for `finish`, of a picture large enough to be written again. */
@@ -592,6 +592,8 @@ test('files removed while the shrink runs stay removed, and the others are match
     finish();
     await settled();
     fireEvent.click(post);
+    // The hold ends in an effect after the hint is gone; a press between the two goes up from there.
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     expect(onSubmit.mock.lastCall![0].images.map((file) => file.name)).toEqual(['kept.pdf', 'image.jpg']);
 });
 
@@ -605,6 +607,7 @@ test('a reset while the shrink runs leaves the emptied field alone', async () =>
     finish();
     await settled();
     fireEvent.click(post);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     expect(onSubmit.mock.lastCall![0]).toMatchObject({ images: [], image: null });
 });
 

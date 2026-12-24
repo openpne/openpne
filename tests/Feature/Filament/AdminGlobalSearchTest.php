@@ -6,10 +6,12 @@ namespace Tests\Feature\Filament;
 
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\InstallsPanelExtension;
 use Tests\TestCase;
 
 class AdminGlobalSearchTest extends TestCase
 {
+    use InstallsPanelExtension;
     use RefreshDatabase;
 
     /** Without a rendered snapshot the browser holds nothing to send a search to; the locale switch, once beside the box, must stay. */
@@ -17,7 +19,7 @@ class AdminGlobalSearchTest extends TestCase
     {
         $this->actingAsAdmin();
 
-        $this->get('/admin/branding-settings')
+        $this->get('/admin/add-on-page')
             ->assertOk()
             ->assertDontSee('fi-global-search', false)
             ->assertDontSee('Livewire\\\\GlobalSearch', false)

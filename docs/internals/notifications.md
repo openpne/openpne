@@ -139,9 +139,9 @@ flip would silently pass them by. What happens to a row that is there differs:
 A Classic page opened before a flip and saved after it still posts the old default, which is then
 stored as the member's choice. Both surfaces label such a value **"(default)"** while no row backs
 it, so an unticked box reads as the site's answer rather than one the member gave, and the talk
-category lists the rooms the member muted one at a time
-([`MutedTalkRooms`](../../app/Features/GroupTalk/Queries/MutedTalkRooms.php)): a mute is an
-exception to what these toggles say ([group-talk.md](group-talk.md#mute)).
+category lists the rooms the member chose for one at a time
+([`TalkNotifyExceptions`](../../app/Features/GroupTalk/Queries/TalkNotifyExceptions.php)): such a choice is an
+exception to what these toggles say ([group-talk.md](group-talk.md#one-rooms-notifications)).
 
 ## Mail headers
 
@@ -258,8 +258,12 @@ and never reaches its last (measured when the rows were queued as well). A chunk
 nothing of it was stored. `sync` sends inside the loop, so there no transaction is open; `deferred` stores the
 deliveries by the hundred and sends them afterwards ([runtime.md](runtime.md#queue)).
 
-The members already in a comment thread are read at once too
-([`CoCommenters`](../../app/Notifications/CoCommenters.php)), not in a job: the commenter waits for that.
+The members already in a comment thread are told by a broadcast as well
+([`BroadcastCommentToCoCommenters`](../../app/Jobs/BroadcastCommentToCoCommenters.php), for diaries, topics, events
+and the timeline). Told one by one while the comment was posted, 10,000 of them kept the commenter waiting for
+23 s on MySQL. Only the one whose content it is, told of a reply, is notified in the request. Who has commented is
+read then too and passed to the job; bans, blocks and access are judged when it runs
+([`CoCommenters`](../../app/Notifications/CoCommenters.php)).
 
 New community topic/event postings broadcast the same way ([`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php)),
 but to the community's confirmed members (minus the author / banned / blocked) and gated by a single
@@ -267,9 +271,9 @@ new-post kind — no friends-only variant. Their mail leg also needs the shared 
 `group-posting` template to be enabled, resolved once per broadcast rather than per recipient.
 
 A community comment fans out the same way, but its audience additionally **excludes the author and
-every co-commenter** — they get the inline Reply / Related notification instead. That makes the
+every co-commenter** — they get the Reply / Related notification instead. That makes the
 per-comment precedence Reply > Related > Group, with one notification per member; the broadcast and
-the inline notifications share the `group_*_commented` feed kind, distinguished by the reason. The
+those notifications share the `group_*_commented` feed kind, distinguished by the reason. The
 excluded ids are snapshotted when the comment is posted and passed to the async job, not re-derived
 when it runs: a comment deleted in between would otherwise drop its author from the exclusion and
 notify them twice.
@@ -292,11 +296,11 @@ kind and a mail template of its own.
 A talk message broadcasts to its room where the site asked for it. The audience
 ([`GroupTalkBroadcastRecipients`](../../app/Features/GroupTalk/Queries/GroupTalkBroadcastRecipients.php))
 is the group's members minus the author / banned / blocked / already mentioned, and minus anyone who
-muted the room. Because the kind's default can be false, the queued
+quieted the room. Because the kind's default can be false, the queued
 [`BroadcastGroupMessagePosted`](../../app/Jobs/BroadcastGroupMessagePosted.php) reads each chunk's
 rows in both polarities (`explicit ?? default`) rather than an opted-out set; with both defaults off
-and nobody opted in it exits on two indexed probes without walking the membership, and with someone
-opted in the audience is narrowed to the opt-ins. That bound depends on
+and nobody opted in, nor chose every message for the room, it exits on three indexed probes without
+walking the membership, and with someone opted in the audience is narrowed to them. That bound depends on
 `Member::setNotificationSetting` deleting a talk row equal to the site-set default rather than storing it,
 so the rows are genuine opt-ins and not every member who ever saved the settings form. The
 broadcast's feed row is the room's — one per (member, group), read or unread
@@ -327,7 +331,7 @@ writes it in one transaction whose first statement locks the recipient's `member
 to one recipient run one at a time and a late one for an older reaction does nothing. The current row
 is read with a locking read: mark-read paths take no member lock, and under REPEATABLE READ a plain
 read would miss a mark-read committed after the snapshot. Every condition (units, opt-in, login
-rejection, the reaction still held, not the author's own, block, access, talk mute) is checked before
+rejection, the reaction still held, not the author's own, block, access, a quieted talk room) is checked before
 queueing and decided again inside that transaction, so a reaction withdrawn before it runs sends
 nothing. Read-all can deadlock with the replacement's insert; whichever side InnoDB rolls back
 retries. The channel is not `database`, so a reaction is never pushed ([Web push](#web-push)) and
@@ -366,7 +370,7 @@ kinds that gap is harmless: the recipient already holds the thing being announce
 where the mail carries content the recipient's access to can lapse — a ban, a new block, a revoked
 friendship on a Friends thread, a member who has left the group, a message the recipient has purged —
 so every timeline notification, the event date-or-place notice, the event participation notice, both group talk notifications (the mention and the per-message
-broadcast, which additionally re-checks mute and whether the message has since been read), the
+broadcast, which additionally re-checks whether the room was quieted and whether the message has since been read), the
 direct message and the new-diary broadcast (whose mail quotes a diary the author may since have
 narrowed) re-run their eligibility in `shouldSend()`, the one hook `NotificationSender` consults
 immediately before each channel send

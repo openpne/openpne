@@ -154,9 +154,10 @@ sends no `Accept` header has always had JSON, so the missing header cannot be wh
 - The options to add are drawn once a request and filled in for each box
   ([`ClassicPicker`](../../app/Features/Reactions/ClassicPicker.php)): a page has a box for every post
   and reply, and each offers the whole vocabulary.
-- Every button in the box carries its own `formaction` (add for an emoji the viewer does not hold,
-  remove for one it does). The script posts to the pressed button's `formAction`, and a button
-  without the attribute reports the page's own URL.
+- The form adds, and a button for an emoji the viewer holds carries a `formaction` that removes. An option
+  of the picker says nothing it need not (no `formaction` that adds, no `type`, no effect of `none`): with 20
+  reactions of the site's own, the pickers are half of a timeline page's HTML. A button without the attribute reports the
+  page's own URL as its `formAction`, so the script asks for the attribute first.
 
 ## Reclaiming the rows
 

@@ -9,6 +9,7 @@ use App\Admin\Http\FreshProof;
 use App\Admin\Http\GroupsController;
 use App\Admin\Http\InvitesController;
 use App\Admin\Http\ItemsController;
+use App\Admin\Http\LookController;
 use App\Admin\Http\MailTemplatesController;
 use App\Admin\Http\MembersController;
 use App\Admin\Http\OperationHistoryController;
@@ -80,6 +81,8 @@ use App\Features\Timeline\TimelineController;
 use App\Features\Timeline\TimelineReactionController;
 use App\Features\UploadFile\UploadFileController;
 use App\Files\AppIcon;
+use App\Files\SiteIcon;
+use App\Files\SiteIconState;
 use App\Http\Controllers\Admin\AdminFileController;
 use App\Http\Controllers\Admin\MemberExportController;
 use App\Http\Controllers\Admin\SiteIconRasterController;
@@ -123,6 +126,7 @@ use App\Support\GuestLoginRedirect;
 use App\Support\SameOriginReferer;
 use App\Support\SurfaceResolver;
 use Illuminate\Http\Request;
+use Illuminate\Routing\RedirectController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
@@ -223,6 +227,15 @@ Route::middleware(NoStore::class.':recorded')->group(function () {
         Route::put('/{id}/enabled', [ItemsController::class, 'enable'])->name('.enable');
         Route::delete('/{id}', [ItemsController::class, 'destroy'])->name('.destroy');
     });
+    Route::get('/admin/look', [LookController::class, 'show'])->name('admin.look');
+    Route::get('/admin/look/preview', [LookController::class, 'preview'])->name('admin.look.preview');
+    Route::post('/admin/look/render', [LookController::class, 'render'])->name('admin.look.render');
+    Route::post('/admin/look', [LookController::class, 'update'])->name('admin.look.update');
+    // The screens it took the place of, for a bookmark or a link in a note.
+    foreach (['branding-settings', 'login-screen-settings', 'landing-page-settings'] as $former) {
+        // GET alone, so that a save from a page opened before is refused and not dropped.
+        Route::get("/admin/{$former}", RedirectController::class)->defaults('destination', '/admin/look')->defaults('status', 302);
+    }
     Route::whereIn('settings', array_keys(AdminApp::settings()))->group(function () {
         Route::get('/admin/{settings}', [SettingsController::class, 'show'])->name('admin.settings');
         Route::put('/admin/{settings}', [SettingsController::class, 'update'])->name('admin.settings.update');
@@ -391,6 +404,11 @@ Route::get('/manifest.webmanifest', fn () => response()->json([
     'icons' => [
         ['src' => app_icon_url(192), 'sizes' => '192x192', 'type' => 'image/png'],
         ['src' => app_icon_url(512), 'sizes' => '512x512', 'type' => 'image/png'],
+        // The generated icon fills its square and keeps the letter in the middle, so Android may cut it to its own shape.
+        ...(app(SiteIcon::class)->state() === SiteIconState::Uploaded ? [] : [
+            ['src' => app_icon_url(192), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'maskable'],
+            ['src' => app_icon_url(512), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+        ]),
     ],
 ], options: JSON_UNESCAPED_SLASHES)->header('Content-Type', 'application/manifest+json'))->name('webmanifest');
 
@@ -1146,7 +1164,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             ->middleware('throttle:posting')->name('group.talk.store');
         // Neither is throttled as posting: one is a reading side effect and the other a preference.
         Route::post('/groups/{group}/talk/read', 'read')->whereNumber('group')->name('group.talk.read');
-        Route::post('/groups/{group}/talk/mute', 'mute')->whereNumber('group')->name('group.talk.mute');
+        Route::post('/groups/{group}/talk/notify', 'setNotifyLevel')->whereNumber('group')->name('group.talk.notify');
         Route::get('/groups/{group}/talk/messages/{message}/edit', 'edit')
             ->whereNumber(['group', 'message'])->name('group.talk.edit');
         Route::post('/groups/{group}/talk/messages/{message}/edit', 'update')

@@ -1,6 +1,6 @@
 import { expect, test } from './fixtures';
 
-test('an administrator changes a setting, is asked before leaving it unsaved, and goes on to a Filament screen', async ({ newAdministrator }) => {
+test('an administrator changes a setting, is asked before leaving it unsaved, and comes back from the look editor', async ({ newAdministrator }) => {
     const { page } = await newAdministrator('Rosa');
 
     await page.goto('/admin');
@@ -19,8 +19,8 @@ test('an administrator changes a setting, is asked before leaving it unsaved, an
 
     await menu.getByRole('link', { name: 'AI account settings' }).click();
     await expect(page.getByRole('heading', { name: 'AI account settings', level: 1 })).toBeVisible();
-    await menu.getByRole('link', { name: 'Logo & color settings' }).click();
-    await expect(page).toHaveURL(/\/admin\/branding-settings$/);
+    await menu.getByRole('link', { name: 'Site look settings' }).click();
+    await expect(page).toHaveURL(/\/admin\/look$/);
     await page.goBack();
     await menu.getByRole('link', { name: 'Link preview settings' }).click();
     await expect(preview).toBeChecked({ checked: !before });
@@ -48,6 +48,8 @@ test('a settings screen reached with Back shows what is stored, and a save there
     await label.click();
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    // Until the visit has finished the form still counts as unsaved, and Back would be asked about.
+    await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
 
     await page.goBack();
     await expect(page.getByRole('heading', { name: 'AI account settings', level: 1 })).toBeVisible();
@@ -68,8 +70,8 @@ test('a settings screen reached with Back shows what is stored, and a save there
 test('a text setting is stored as it was typed', async ({ newAdministrator }) => {
     const { page } = await newAdministrator('Mona');
 
-    await page.goto('/admin/login-screen-settings');
-    const message = page.getByLabel('Login screen message');
+    await page.goto('/admin/site-policy-settings');
+    const message = page.getByLabel('Terms of service');
     await message.fill('  # Hello\n\n');
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();

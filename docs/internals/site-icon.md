@@ -7,7 +7,7 @@ shipped in `public/`: every icon is either an upload or made from the brand colo
 
 [`SiteIcon`](../../app/Files/SiteIcon.php) resolves them from `brand_favicon_file` (a
 `files.name` token) and `brand_favicon_fallback`, both set on the
-[`BrandingSettings`](../../app/Filament/Pages/BrandingSettings.php) page. Both shells render the same
+look editor ([look-editor.md](look-editor.md)). Both shells render the same
 partial (`resources/views/partials/site-icons.blade.php`), and the admin panel follows.
 
 | State | When | Tab (`rel="icon"`) | `/favicon.ico` | Home screen, manifest, push |
@@ -20,6 +20,20 @@ partial (`resources/views/partials/site-icons.blade.php`), and the admin panel f
 icon to keep. A `public/favicon.ico` left over from an earlier release shadows the route under
 `try_files`, so a deploy that overlays a release must remove it, and a web-server rule that answers
 `/favicon.ico` or image extensions itself hides the routes the same way.
+
+## One picture for all of them
+
+The look editor takes a picture of any shape and makes the square PNG that is stored, in the administrator's browser
+([`look-pictures.ts`](../../resources/js/admin/look-pictures.ts)): 512×512, continued with the plain color or the
+transparency of its edges, or cropped to the middle where they have neither, as in a photo. A square PNG of 512 to 1024
+within the cap goes up as picked. A picture under 192 is not enlarged: it stays the tab icon, and the sizes it cannot fill
+fall back to the generated icon, which the editor says.
+
+[`IconLooks`](../../resources/js/admin/components/icon-looks.tsx) draws the result beside the field, where members meet it.
+It repeats the rules of this page in CSS, so a change to one of them has to be made there too.
+
+The manifest lists the generated icon as `maskable` as well: it fills its square and keeps the letter in the middle, so
+Android cuts it to its own shape. An upload carries no such promise, and Android sets it on white, smaller.
 
 ## The generated icon
 

@@ -77,12 +77,12 @@ final class ReactedContent
         };
     }
 
-    /** A muted room stops this as it stops the talk broadcast; a mention alone passes a mute. */
-    public function isMutedFor(Member $recipient): bool
+    /** A quieted room stops this as it stops the talk broadcast. */
+    public function isQuietedFor(Member $recipient): bool
     {
         return $this->model instanceof GroupMessage
             && $this->model->group !== null
-            && GroupTalkPermissions::isMuted($this->model->group, $recipient);
+            && GroupTalkPermissions::notifyLevel($this->model->group, $recipient)?->isQuiet() === true;
     }
 
     private static function timelinePost(?TimelinePost $post): ?self

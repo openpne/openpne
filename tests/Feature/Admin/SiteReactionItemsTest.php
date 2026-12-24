@@ -69,6 +69,16 @@ class SiteReactionItemsTest extends TestCase
         $this->assertModelMissing($first);
     }
 
+    public function test_a_picture_may_weigh_what_the_site_takes(): void
+    {
+        // What the browser makes of a detailed photo weighs up to the site's limit, not less.
+        $heavy = UploadedFile::fake()->createWithContent('a.png', ImageBytes::png(32, 32).str_repeat("\0", 1500 * 1024));
+
+        $this->post('/admin/site-reactions', [...self::WORD, 'kind' => 'picture', 'name' => 'おにぎり', 'image' => $heavy])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('site_reactions', ['name' => 'おにぎり']);
+    }
+
     public function test_an_emoji_offers_its_effect_and_switch_only(): void
     {
         $emoji = SiteReaction::query()->where('kind', ReactionKind::Emoji)->firstOrFail();

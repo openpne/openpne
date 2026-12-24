@@ -51,8 +51,8 @@
                 canvas.height = size;
                 var ctx = canvas.getContext('2d');
                 ctx.drawImage(img, 0, 0, size, size);
-                // The 32px icon is rounded: (3, 16) is inside its left edge; the square sizes check a corner.
-                if (!(size === 32 ? isBrand(ctx, 3, 16) : isBrand(ctx, 2, 2))) return reject(new Error('canvas-noise'));
+                // The 32px icon is rounded: (16, 3) is inside its top edge, and above the letters, which can reach the sides; the square sizes check a corner.
+                if (!(size === 32 ? isBrand(ctx, 16, 3) : isBrand(ctx, 2, 2))) return reject(new Error('canvas-noise'));
                 canvas.toBlob(function (blob) { blob ? resolve(blob) : reject(new Error('png')); }, 'image/png');
             });
         }

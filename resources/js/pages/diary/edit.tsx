@@ -85,6 +85,7 @@ export default function DiaryEdit() {
                         format={data.format}
                         onFormatChange={(format) => setData('format', format)}
                         editorPreference={composeEditor}
+                        attachmentsId="diary_images"
                         recordFormat={recordFormat}
                     />
 
