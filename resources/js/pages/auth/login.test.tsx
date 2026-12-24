@@ -8,7 +8,7 @@ import { renderWithProviders } from '@/lib/test-render';
 vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 vi.mock('@/altcha', () => ({}));
 vi.mock('@laravel/passkeys/react', () => ({
-    usePasskeyVerify: () => ({ verify: vi.fn(), isLoading: false, error: null, errorInstance: null, isSupported: false }),
+    usePasskeyVerify: () => ({ verify: vi.fn(), isLoading: false, error: null, errorInstance: null, isSupported: true }),
 }));
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
@@ -74,6 +74,7 @@ test('the password goes once, after the answer about passkeys', async () => {
     await act(() => new Promise((resolve) => setTimeout(resolve)));
     expect(page.post).not.toHaveBeenCalled();
     expect(button).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Sign in with a passkey' })).toHaveProperty('disabled', true);
 
     // A refusal ends the wait too.
     answer(new Response('{}', { status: 500 }));
@@ -89,6 +90,41 @@ test('the password goes though nothing is ever answered about passkeys', async (
 
     fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }).closest('form')!);
     await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(page.post).toHaveBeenCalledTimes(1);
 
+    // The next press, after a wrong password, does not wait again.
+    fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }).closest('form')!);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(page.post).toHaveBeenCalledTimes(2);
+});
+
+test('a login that was still waiting is not sent once the page was left', async () => {
+    const answer = slowOptions();
+    const { unmount } = renderWithProviders(<Login loginMessage={null} />);
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+    fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }).closest('form')!);
+    unmount();
+
+    answer(new Response('{}', { status: 500 }));
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+
+    expect(page.post).not.toHaveBeenCalled();
+});
+
+test('a login on a second visit also waits for the request of the first', async () => {
+    const first = slowOptions();
+    const { unmount } = renderWithProviders(<Login loginMessage={null} />);
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+    unmount();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })));
+    renderWithProviders(<Login loginMessage={null} />);
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+
+    fireEvent.submit(screen.getByRole('button', { name: 'Sign in' }).closest('form')!);
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+    expect(page.post).not.toHaveBeenCalled();
+
+    first(new Response('{}', { status: 500 }));
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
     expect(page.post).toHaveBeenCalledTimes(1);
 });

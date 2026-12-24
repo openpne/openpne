@@ -1,4 +1,4 @@
-import { NotSupportedError, PasskeyError, PasskeyExistsError, Passkeys, UserCancelledError } from '@laravel/passkeys';
+import { InvalidDomainError, NotSupportedError, PasskeyError, PasskeyExistsError, Passkeys, UserCancelledError } from '@laravel/passkeys';
 import {
     startAuthentication,
     startRegistration,
@@ -72,6 +72,9 @@ function ceremonyError(error: unknown): Error {
     if (!(error instanceof Error)) {
         return new PasskeyError(UNKNOWN, { cause: error });
     }
+    if ('code' in error && error.code === 'ERROR_INVALID_DOMAIN') {
+        return new InvalidDomainError(window.location.hostname, { cause: error });
+    }
     switch (error.name) {
         case 'NotAllowedError':
             return new UserCancelledError({ cause: error });
@@ -85,9 +88,10 @@ function ceremonyError(error: unknown): Error {
 }
 
 async function answerOf(response: Response): Promise<Record<string, unknown>> {
-    const body = (await response.json()) as Record<string, unknown>;
-    if (!response.ok) {
-        throw new PasskeyError(typeof body.message === 'string' ? body.message : UNKNOWN);
+    // Not every browser says in the same words that an answer was not JSON.
+    const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!response.ok || body === null) {
+        throw new PasskeyError(typeof body?.message === 'string' ? body.message : UNKNOWN);
     }
 
     return body;
@@ -103,8 +107,13 @@ let optionsAnswered: Promise<unknown> = Promise.resolve();
  * by it: its late answer brings the guest's session cookie back, and a login waiting for its second factor is
  * overwritten by the session as the request had read it (docs/internals/security.md, "Member passkeys").
  */
-export function passkeyOptionsAnswered(): Promise<unknown> {
-    return Promise.race([optionsAnswered, new Promise((resolve) => setTimeout(resolve, LONGEST_WAIT_MS))]);
+export async function passkeyOptionsAnswered(): Promise<void> {
+    const awaited = optionsAnswered;
+    await Promise.race([awaited, new Promise((resolve) => setTimeout(resolve, LONGEST_WAIT_MS))]);
+    // Waited for once: what has not come by now is not waited for at the next press either.
+    if (optionsAnswered === awaited) {
+        optionsAnswered = Promise.resolve();
+    }
 }
 
 /**
@@ -123,7 +132,8 @@ export async function offerPasskeyLogin(signal: AbortSignal): Promise<{ redirect
 
         return answerOf(await fetch(PASSKEY_ROUTES.login.options, { credentials: 'same-origin', headers: { Accept: 'application/json' } }));
     })();
-    optionsAnswered = asked.catch(() => undefined);
+    // With the ones of a visit to the page before this one, which may still be on their way.
+    optionsAnswered = Promise.allSettled([optionsAnswered, asked]);
     const options = await asked;
     if (options === undefined || signal.aborted) {
         return undefined;

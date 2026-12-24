@@ -8,9 +8,10 @@ import { offerPasskeyLogin, PASSKEY_ROUTES, passkeyErrorKey } from '@/lib/passke
 
 /**
  * Arms the browser's passkey picker on the page's `autocomplete="email webauthn"` field and offers
- * the explicit button; renders nothing where WebAuthn is unsupported.
+ * the explicit button; renders nothing where WebAuthn is unsupported. `disabled` while the password is
+ * on its way, which the button's own request would undo.
  */
-export function PasskeySignIn() {
+export function PasskeySignIn({ disabled = false }: { disabled?: boolean }) {
     const t = useT();
     const [failure, setFailure] = useState<string | null>(null);
     // Arming the picker reports its own failure through the callback a refused ceremony uses.
@@ -69,6 +70,7 @@ export function PasskeySignIn() {
                 type="button"
                 variant="outline"
                 loading={busy}
+                disabled={disabled}
                 className="w-full"
                 onClick={() => {
                     // Set here too: a click can arrive from a voice command with no pointer or key.

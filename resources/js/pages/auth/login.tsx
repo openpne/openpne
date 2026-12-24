@@ -45,6 +45,14 @@ export default function Login({ registrationOpen = false, captchaRequired = fals
     }, [setData, captchaRequired, widgetKey]);
 
     const [waiting, setWaiting] = useState(false);
+    const left = useRef(false);
+    useEffect(() => {
+        left.current = false;
+
+        return () => {
+            left.current = true;
+        };
+    }, []);
 
     async function submit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -54,6 +62,9 @@ export default function Login({ registrationOpen = false, captchaRequired = fals
         // A password manager can be faster than the page's own request.
         setWaiting(true);
         await passkeyOptionsAnswered();
+        if (left.current) {
+            return;
+        }
         setWaiting(false);
         post('/login', {
             // The solved payload is single-use and is spent before the credential check, so a failed
@@ -110,7 +121,7 @@ export default function Login({ registrationOpen = false, captchaRequired = fals
                     {signIn}
                 </Button>
 
-                <PasskeySignIn />
+                <PasskeySignIn disabled={processing || waiting} />
 
                 {registrationOpen && (
                     <p className="text-center text-sm text-muted-foreground">
