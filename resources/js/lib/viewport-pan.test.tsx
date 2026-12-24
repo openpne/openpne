@@ -42,10 +42,11 @@ function conversation(end: number) {
     form.append(field, send);
     document.body.append(list, pill, form);
     let scrolled = 0;
+    let raised = 0;
     const rect = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
     list.getBoundingClientRect = () => rect(0, end - scrolled);
     form.getBoundingClientRect = () => {
-        const lowest = SCREEN - (Number.parseInt(covered()) || 0) - COMPOSER;
+        const lowest = SCREEN - (Number.parseInt(covered()) || 0) - COMPOSER - raised;
 
         return rect(Math.min(end - scrolled, lowest), 0);
     };
@@ -54,7 +55,12 @@ function conversation(end: number) {
     });
     vi.stubGlobal('scrollBy', scrollBy);
 
-    return { field, send, scrollBy };
+    /** The browser moves the composer up over the list. */
+    const panFirst = (by: number) => {
+        raised = by;
+    };
+
+    return { field, send, scrollBy, panFirst };
 }
 
 function keyboard(height: number, panned = 0): void {
@@ -189,6 +195,15 @@ test('a conversation that ends above the keyboard is not scrolled', () => {
     keyboard(KEYBOARD);
     settle();
     expect(scrollBy).not.toHaveBeenCalled();
+});
+
+test('a page panned before the keyboard is told of still counts as at its foot', () => {
+    const { field, scrollBy, panFirst } = conversation(FOOT);
+    field.focus();
+    panFirst(200);
+    keyboard(KEYBOARD, KEYBOARD);
+    settle();
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith({ top: 200 });
 });
 
 test('only what a partial pan leaves is added, and it is followed', () => {

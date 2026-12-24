@@ -54,6 +54,8 @@ export function installViewportPan(): () => void {
     let known = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let covered = 0;
+    /** Whether the reader stood at the foot of the conversation, as of the last time the page came to rest. */
+    let nearFoot = false;
     /** Whether the reader is to be brought to the foot of the conversation once the keyboard stands still. */
     let atFoot = false;
     let footTimer: ReturnType<typeof setTimeout> | undefined;
@@ -102,18 +104,31 @@ export function installViewportPan(): () => void {
 
         return active?.matches(FIELD) ? active.closest(COMPOSER) : null;
     };
-    const settleFoot = () => {
-        if (!atFoot) {
-            return;
+    const standing = () => {
+        const composer = composerInUse();
+        nearFoot = composer !== null && behind(composer) <= NEAR_FOOT_PX;
+    };
+    // A scroll is the browser panning to the keyboard, or the reader's own.
+    const onScroll = () => {
+        if (atFoot) {
+            settleFoot();
+        } else {
+            standing();
         }
+    };
+    const settleFoot = () => {
         clearTimeout(footTimer);
         footTimer = setTimeout(() => {
+            if (!atFoot) {
+                return;
+            }
             atFoot = false;
             const composer = composerInUse();
             const hidden = composer === null || isPinched() ? 0 : behind(composer);
             if (hidden > ROUNDING_PX) {
                 window.scrollBy({ top: hidden });
             }
+            standing();
         }, SETTLE_MS);
     };
     const show = (pan: number) => {
@@ -167,6 +182,7 @@ export function installViewportPan(): () => void {
         if (composerInUse() !== null) {
             clearTimeout(leaveTimer);
             leaving = null;
+            standing();
         }
     };
     const onFocusOut = ({ target }: FocusEvent) => {
@@ -185,16 +201,16 @@ export function installViewportPan(): () => void {
         pressed = false;
         left();
     };
-    // Ahead of `update`, which moves the composer: the keyboard comes, or grows, over a reader at the foot.
+    // The keyboard comes, or grows. The page may have been panned by now, so where the reader stood is asked of the time before.
     const onKeyboard = () => {
-        const composer = composerInUse();
-        atFoot ||= composer !== null && behind(composer) <= NEAR_FOOT_PX;
-        settleFoot();
+        if (composerInUse() !== null && (atFoot || nearFoot)) {
+            atFoot = true;
+            settleFoot();
+        }
     };
 
     const targets = [
         [viewport, 'resize', onKeyboard],
-        [viewport, 'scroll', settleFoot],
         [document, 'focusin', onFocusIn],
         [document, 'focusout', onFocusOut],
         [window, 'pointerdown', onPress],
@@ -203,6 +219,8 @@ export function installViewportPan(): () => void {
         [viewport, 'resize', update],
         [viewport, 'scroll', update],
         [window, 'scroll', update],
+        [viewport, 'scroll', onScroll],
+        [window, 'scroll', onScroll],
         [window, 'pageshow', update],
         [document, 'visibilitychange', update],
         [document, 'focusin', update],
