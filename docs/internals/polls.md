@@ -8,7 +8,8 @@ timeline post, and the comments and replies of these, not in a direct message.
 
 **A poll belongs to the one post it was made in, and has no rule of its own.** Who sees it is who may
 read that post, and who votes is who may comment there, both asked of the post's own access class on
-every request ([`PollHost`](../../app/Features/Polls/PollHost.php)). One post has at most one poll, and a
+every request ([`PollHost`](../../app/Features/Polls/PollHost.php)). While timeline posting is switched off
+replies stop, but its posts still take votes, as they take reactions. One post has at most one poll, and a
 poll is never moved to another.
 
 Its author, as long as they may still vote there, ends it, opens it again and deletes it. Whoever moderates

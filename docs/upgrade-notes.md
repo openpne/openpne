@@ -19,13 +19,16 @@ the rest. Class names leave out the leading `App\`.
   page now has `settingGroup()` and `formComponents()` instead. A field the site added to one of them goes
   in `formComponents()`. A page of the site's own, copied from one, keeps working as it is.
 - **`Features\Group\GroupNewPostFanout::run()`** takes the post's author as its second argument.
+- **`Features\Friend\Actions\SendFriendRequest`** returns a boolean: `true` when the other
+  had already asked and the two are now friends.
 - **`Features\Member\Actions\ConfirmMemberMfa`** returns an array instead of the recovery codes or
   `null`.
 - **`applyUnreadPayload`** in `resources/js/lib/unread-payload` is `withUnreadPayload`, which returns the
   props instead of writing them.
 - **A site's reactions are rows of `site_reactions`**, set in the admin panel, where the list used to
-  be written in `Features\Reactions\ReactionVocabulary`. A site that changed that list adds or switches
-  off the same reactions there after the update. `ReactionVocabulary::offered()` and the
+  be written in `Features\Reactions\ReactionVocabulary`. A site that changed that list switches
+  off there what it had taken out. The panel adds words and pictures but no emoji: for one of its own the site inserts a row,
+  with `kind` `emoji` and the emoji itself as `name`, and what was given with it stays. `ReactionVocabulary::offered()` and the
   `reactionVocabulary` prop hold `{emoji, effect, face?}` instead of the emoji alone, a chip may carry a
   `face`, and `components/reactions/reaction-face` (React) or `x-reaction-face` (Blade) draws either.
   In `components/reactions/reaction-bar`, `ReactionChips` takes `vocabulary` and `onAdd` instead of
@@ -47,7 +50,7 @@ the rest. Class names leave out the leading `App\`.
 - **The Instrument Sans font** is no longer built. No page loaded it; a layout of the site's own that calls
   `@fonts` needs the `fonts` option in `vite.config.ts` and the name at the front of `--font-sans` in
   `resources/css/app.css`.
-- **`Features\GroupTalk\Actions\CreateGroupMessage`** takes a `$sticker` as its last argument and
+- **`Features\GroupTalk\Actions\CreateGroupMessage`** takes a `$sticker` before the poll (below) and
   `DirectMessageComposeData` as its last property: a `StickerLook`, a `Models\Sticker` or `null`. A class
   of the site's own that extends the action needs the same parameter.
 - **A post may carry a poll.** The actions that write a diary, a topic, an event, a timeline post, a talk

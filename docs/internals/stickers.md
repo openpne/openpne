@@ -49,8 +49,8 @@ group's, registered by whoever may edit the group on `/groups/{id}/stickers`, up
 - **The name is the body**, written by the server from the row, and `sticker_id` on the message points at
   the row. So everything that reads words needs nothing of its own here either. The sender cannot edit it.
 - **A picture that cannot be used is refused**, unlike a look: the sender never typed the name, so sending
-  it as words would say something they did not. `PictureSticker::picked()` is asked after the gate on
-  writing, so a refusal tells an outsider nothing. The insert asks again with `PictureSticker::hold()`, for
+  it as words would say something they did not. In talk `PictureSticker::picked()` is asked after the gate
+  on writing, so a refusal tells an outsider nothing of a group's pictures. The insert asks again with `PictureSticker::hold()`, for
   one deleted in between.
 - **Switched off is a state.** It is offered no more, and what was sent keeps its picture.
 - **Deleted, by its row or by its file, what was sent stays as its name.** The foreign key lets go of
