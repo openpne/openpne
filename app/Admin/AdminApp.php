@@ -6,9 +6,12 @@ namespace App\Admin;
 
 use App\Admin\Content\ContentScreen;
 use App\Admin\Dashboard\Dashboard;
+use App\Admin\Files\FileListScreen;
+use App\Admin\Groups\GroupListScreen;
 use App\Admin\Items\ItemsScreen;
 use App\Admin\Members\InviteMembers;
 use App\Admin\Members\MemberListScreen;
+use App\Admin\Operations\OperationHistoryScreen;
 use App\Admin\Settings\Screens;
 use App\Admin\Settings\SettingsScreen;
 use Filament\Events\ServingFilament;
@@ -31,6 +34,9 @@ final class AdminApp
         MemberListScreen::class,
         InviteMembers::class,
         ContentScreen::class,
+        FileListScreen::class,
+        GroupListScreen::class,
+        OperationHistoryScreen::class,
         ...self::ITEMS,
         ...self::SETTINGS,
     ];
