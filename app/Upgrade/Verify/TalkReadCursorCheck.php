@@ -38,9 +38,10 @@ final class TalkReadCursorCheck
             return;
         }
 
-        // The newest message once a group, as the backfill reads it.
+        // The newest message once a group, as the backfill reads it. Where all the talk is in a group or two, MySQL
+        // would rather start each group from the whole of activity_data: the hint keeps it to a lookup a message.
         $behindLatest = ' FROM `group_members` JOIN (SELECT `g`.`id` AS `group_id`, (SELECT `m`.`id` FROM `group_messages` AS `m`'
-            .' WHERE `m`.`group_id` = `g`.`id` AND EXISTS (SELECT 1 FROM '.SourceRef::table('activity_data')
+            .' WHERE `m`.`group_id` = `g`.`id` AND EXISTS (SELECT /*+ NO_SEMIJOIN() */ 1 FROM '.SourceRef::table('activity_data')
             .' AS `a` WHERE `a`.`id` = `m`.`id` AND '.ActivityThread::landsInGroup('a').')'
             .' ORDER BY `m`.`group_id` DESC, `m`.`created_at` DESC, `m`.`id` DESC LIMIT 1) AS `message_id`'
             .' FROM `groups` AS `g`) AS `newest` ON `newest`.`group_id` = `group_members`.`group_id`'
