@@ -80,6 +80,9 @@ the rest. Class names leave out the leading `App\`.
   `McpGroupEventSerializer`, `McpBoardSerializer`) take the reactions of the post and of its comments as their last arguments.
   `McpTalkSerializer::reactions()` and `reactionsSchema()` are `chips()` and `schema()` of
   `Features\Reactions\Serializers\McpReactionSerializer`.
+- **An author can take a link card off a post**: `LinkCard\BodyAttachments::for()` also returns `linkCardControl`, and the `LinkCard`
+  component in `resources/js/components/link-card.tsx` takes it as the prop `control` (null for no button). Code that draws
+  `linkCard` relations by itself has to ask `hidesLinkCard()` first.
 
 ## 4.0.0-alpha.5
 

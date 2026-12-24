@@ -96,7 +96,8 @@ class SyncLinkCard implements ShouldBeUnique, ShouldQueue
 
         // Read last: the switch governs fetching alone, so the body is examined and holds its pending
         // card either way, and the read trigger fetches it once the switch returns.
-        if ($card->isDueForFetch() && $settings->enabled()) {
+        // A card its author took off is not fetched on this body's behalf.
+        if ($card->isDueForFetch() && $settings->enabled() && (int) $record->getAttribute('hidden_link_card_id') !== $card->id) {
             FetchLinkCard::dispatch($card->id);
         }
 

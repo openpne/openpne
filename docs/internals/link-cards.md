@@ -298,6 +298,25 @@ two must agree):
   That stays a shrink rather than a blurry enlargement because the text block (host, a two-line title,
   one line of description) cannot outgrow the stored 120px square.
 
+### Taking a card off
+
+The author of a body, and nobody else, can take its card off and put it back
+([`LinkCardVisibilityController`](../../app/Http/Controllers/LinkCardVisibilityController.php)): an × in
+Modern, a small form that needs no script in Classic. `BodyAttachments::for()` hands the button out as
+`linkCardControl`, null for every other reader.
+
+The row keeps the card it took off in `hidden_link_card_id`, and the card is hidden while `link_card_id` is
+that same one (`HasLinkCard::hidesLinkCard()`). So the choice is about a link rather than about the post: **an
+edit that keeps the first link keeps the card off**, although every edit clears `link_card_id` and the job
+attaches it again, and a different first link brings its own card.
+
+The press names the link it is about. One from a page drawn before the link changed is refused, and one made before the
+job has read an edited body has the body read there and then, since the page still draws the card.
+
+A hidden card has no title, no description and no picture in any payload, its picture's address answers 404, and
+neither reading nor editing the post fetches it again. A video's frame and a linked poll have no such button: they are drawn
+in place of the card.
+
 ## YouTube videos
 
 A YouTube URL in a body also gets a player, opened in place when the reader, signed in or not, presses

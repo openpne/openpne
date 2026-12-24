@@ -1,6 +1,6 @@
 import type { PollData } from '@/lib/polls/types';
 import type { GridImage } from '@/components/image-grid';
-import type { LinkCardData } from '@/components/link-card';
+import type { LinkCardControl, LinkCardData } from '@/components/link-card';
 import type { VideoData } from '@/components/youtube-videos';
 import type { MentionEntity, TagEntity } from '@/lib/entity-split';
 import type { ReactionChip } from '@/lib/reactions/types';
@@ -27,6 +27,7 @@ export interface TimelinePostEntry {
     mentions: MentionEntity[]; // @mention ranges over the body, in body order
     tags: TagEntity[]; // #hashtag ranges over the body, in body order
     linkCard: LinkCardData | null; // first URL in the body, previewed; null when there is none
+    linkCardControl: LinkCardControl | null;
     videos: VideoData[];
     poll: PollData | null;
     linkedPoll: PollData | null;

@@ -21,12 +21,12 @@ class AllMemberActivityBoxGadget extends GadgetKind
 
     public function label(): string
     {
-        return __('All Member Activity Box');
+        return __('Latest %activity% list, whole SNS');
     }
 
     public function description(): string
     {
-        return __('Recent %activity% posts from every member across the SNS.');
+        return __('The newest %activity% posts of every member. A short list, without replies.');
     }
 
     public function component(): string
