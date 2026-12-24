@@ -118,13 +118,20 @@ class ImageDeliveryTest extends TestCase
         $this->actingAs($owner)->get($this->url($file, 'w999_h999'))->assertNotFound();
     }
 
-    public function test_a_format_that_is_not_the_files_own_is_rejected(): void
+    /** OpenPNE 3 made any format out of any picture, so its links ask for a JPEG of a PNG. */
+    public function test_a_format_that_is_not_the_files_own_is_sent_to_the_own_one(): void
     {
         $owner = Member::factory()->create();
         $file = $this->avatar($owner); // png
 
         $url = route('image.show', ['format' => 'jpg', 'geometry' => 'w120_h120', 'name' => $file->name, 'ext' => 'jpg']);
-        $this->actingAs($owner)->get($url)->assertNotFound();
+        $this->actingAs($owner)->get($url)->assertRedirect($this->url($file, 'w120_h120'));
+        $this->actingAs($owner)->get(str_replace('w120_h120', 'w999_h999', $url))->assertNotFound();
+        $this->actingAs($owner)->get(str_replace('w120_h120', 'w_h', $url))->assertRedirect($this->url($file, 'w_h'));
+
+        // A picture the viewer may not see is not named by a redirect either.
+        $file->forceFill(['related_entity_type' => 'nothing', 'related_entity_id' => null])->save();
+        $this->actingAs(Member::factory()->create())->get($url)->assertNotFound();
     }
 
     public function test_a_variant_may_be_asked_for_as_webp_under_its_own_key_and_validator(): void
