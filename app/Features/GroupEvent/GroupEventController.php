@@ -38,6 +38,7 @@ use App\Support\SurfaceResolver;
 use App\Support\ViewerRelations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Inertia\Inertia;
@@ -285,6 +286,17 @@ class GroupEventController extends Controller
                     'openSections' => GroupPlace::openSections($event->group, $viewer),
                 ]);
             },
+        ]);
+    }
+
+    /** One answer for both surfaces, though only Modern has a button for it. */
+    public function calendar(GroupEvent $event): Response
+    {
+        abort_unless(GroupEventAccess::canViewEvent($event, $this->viewer()), 404);
+
+        return response(EventCalendarFile::contents($event, route('group.events.show', $event)), 200, [
+            'Content-Type' => 'text/calendar; charset=utf-8',
+            'Content-Disposition' => EventCalendarFile::disposition($event),
         ]);
     }
 

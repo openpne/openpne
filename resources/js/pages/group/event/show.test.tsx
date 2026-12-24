@@ -239,3 +239,12 @@ test('a participant who has left the group is told to join it again to cancel', 
     renderParticipation(false, { isParticipant: true });
     expect(screen.getByText('To cancel, join this %community% again first.')).toBeTruthy();
 });
+
+test('an event that is over cannot be added to a calendar, to one whose sign-up is over it can', () => {
+    renderParticipation(true, { roster: 'expired' });
+    expect(screen.getByRole('link', { name: 'Add to calendar' })).toBeTruthy();
+
+    cleanup();
+    renderParticipation(true, { roster: 'closed' });
+    expect(screen.queryByRole('link', { name: 'Add to calendar' })).toBeNull();
+});

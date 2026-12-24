@@ -127,6 +127,22 @@ OpenPNE 3 had no field for the time, so its members wrote it in the free text be
 time out of the text. A form that sends no `open_time` leaves the stored one alone, an empty one clears
 it.
 
+## Adding an event to a calendar
+
+`/events/{event}/calendar` answers with the event as an iCalendar file
+([`EventCalendarFile`](../../app/Features/GroupEvent/EventCalendarFile.php)) to whoever may read the
+event. Modern has a button for it until the event is over; it is a file and not a link to one
+company's calendar, so it serves whichever calendar the member uses. Classic, which had none, has no
+button.
+
+- An event without a start time is a whole-day entry. One with a start time runs an hour, as events
+  hold no end.
+- The file is a copy. The button says that a later change does not reach the calendar, and adding the
+  changed event makes a second entry: some calendars drop an update of an entry they hold in silence,
+  which would leave the member with the old time.
+- The file is sent `inline`, so that Safari on an iPhone can show the entry with its button to add it.
+  A browser that cannot show it saves it.
+
 ## Taking part in an event
 
 OpenPNE 3 took an RSVP only through the comment form, with a comment required, and Classic keeps
