@@ -2,7 +2,6 @@ import { createInertiaApp, router } from '@inertiajs/react';
 import { LaravelReactI18nProvider } from 'laravel-react-i18n';
 import { createRoot } from 'react-dom/client';
 import { AdminLayout } from '@/admin/admin-layout';
-import MembersPage from '@/admin/pages/members';
 import SettingsPage from '@/admin/pages/settings';
 import { HttpErrorDialog } from '@/components/http-error-dialog';
 import { SyncLocaleWithServer } from '@/components/sync-locale';
@@ -13,7 +12,7 @@ import { installHttpExceptionHandling } from '@/lib/http-exception';
 import { installUnsavedGuard } from '@/lib/unsaved-guard';
 import type { PageProps } from '@/types';
 
-const pages = { members: MembersPage, settings: SettingsPage };
+const pages = { settings: SettingsPage };
 
 installUnsavedGuard(router);
 

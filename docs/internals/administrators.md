@@ -198,7 +198,8 @@ rest of the [scheduled cleanup](runtime.md#scheduled-tasks).
   `AdminOperationSubject` for its name and `EditPage` as the base of its edit page, which tells an edit
   from a save that changes nothing. A settings page takes a `SettingsSnapshot` before its save and
   records the difference after it; one whose form is a single setting group extends
-  [`SettingGroupPage`](../../app/Filament/Support/SettingGroupPage.php), which does so for it. Any other operation calls `RecordAdminOperation` where it is done:
+  [`SettingsScreen`](../../app/Admin/Settings/SettingsScreen.php), or `SettingGroupPage` while it is a Filament
+  page, which does so for it. The row holds the class's short name, by which the history finds the screen's label. Any other operation calls `RecordAdminOperation` where it is done:
   the member actions, the panel's own actions, the timeline's delete on the member pages and the
   `openpne:*` commands that act on a member or a setting, which have no administrator to name.
 - **After the operation, never instead of it.** The row is written once the operation is durable, and

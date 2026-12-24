@@ -51,7 +51,8 @@ a region" — and the rank is the size.
   notice and policy pages: the writer's emphasis, not the interface's.
 - **Identity marks** — the files in `FontWeightGuardTest`'s `OUT_OF_SCOPE`. Site identity rather than
   text hierarchy.
-- **The Classic surface and the admin panel.** Separate stacks.
+- **The Classic surface and the Filament screens of the admin panel.** Separate stacks. The admin screens in
+  `resources/js/admin` are held to these rules.
 
 ## The guard
 

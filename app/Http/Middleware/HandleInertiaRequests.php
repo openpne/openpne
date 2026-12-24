@@ -2,7 +2,7 @@
 
 namespace App\Http\Middleware;
 
-use App\Admin\AdminShell;
+use App\Admin\AdminApp;
 use App\Auth\MemberSessions;
 use App\Features\GroupTalk\Queries\NavTalkRooms;
 use App\Features\Home\UnreadCounts;
@@ -81,7 +81,7 @@ class HandleInertiaRequests extends Middleware
             return [
                 ...parent::share($request),
                 'name' => sns_name(),
-                'navigation' => fn () => AdminShell::navigation(),
+                'navigation' => fn () => AdminApp::navigation(),
                 'flash' => [
                     'status' => fn () => $request->session()->get('status'),
                     'error' => fn () => $request->session()->get('error'),

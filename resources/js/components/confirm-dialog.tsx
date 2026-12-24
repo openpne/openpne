@@ -3,7 +3,6 @@ import { AlertDialog } from 'radix-ui';
 import { Heading } from '@/components/ui/heading';
 import { setConfirmedFrom } from '@/lib/http-exception';
 import { useT } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
 
 export type ConfirmOptions = {
     title: string;
@@ -11,8 +10,6 @@ export type ConfirmOptions = {
     confirmLabel?: string;
     cancelLabel?: string;
     danger?: boolean;
-    /** Shows a long description to its end, for one that has to be read before the answer. */
-    whole?: boolean;
     /** Where focus returns when what asked is gone by then, as a sheet's item is. */
     opener?: HTMLElement | null;
     /** Aborted, it takes the question down unanswered, which resolves false. */
@@ -98,7 +95,7 @@ export function ConfirmDialogHost() {
                                 </AlertDialog.Title>
                                 {opts.description && (
                                     <AlertDialog.Description asChild>
-                                        <div className={cn('break-words text-sm leading-relaxed text-muted-foreground', opts.whole ? 'whitespace-pre-line' : 'line-clamp-3')}>
+                                        <div className="line-clamp-3 break-words text-sm leading-relaxed text-muted-foreground">
                                             {opts.description}
                                         </div>
                                     </AlertDialog.Description>

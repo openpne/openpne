@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\Feature\AdminNext;
+namespace Tests\Feature\Admin;
 
 use App\Auth\AdminEntry;
 use App\Http\Middleware\LoadAdminRealmInFull;
@@ -28,7 +28,7 @@ class AdminAppTest extends TestCase
 
     public function test_a_guest_and_a_member_without_the_role_are_refused(): void
     {
-        foreach (['/admin/next/members', '/admin/next/settings/diary'] as $uri) {
+        foreach (['/admin/timeline-settings', '/admin/diary-settings'] as $uri) {
             $this->get($uri)->assertRedirect(route('login'));
             $this->actingAs(Member::factory()->create(), 'member')->get($uri)->assertForbidden();
             $this->app['auth']->guard('member')->logout();
@@ -39,17 +39,17 @@ class AdminAppTest extends TestCase
     {
         $this->actingAs($this->createAdmin(), 'member');
 
-        $this->get('/admin/next/members?q=a')->assertRedirect(route('member.admin_entry'));
-        $this->assertSame(url('/admin/next/members?q=a'), session('url.intended'));
+        $this->get('/admin/timeline-settings?q=a')->assertRedirect(route('member.admin_entry'));
+        $this->assertSame(url('/admin/timeline-settings?q=a'), session('url.intended'));
     }
 
     public function test_a_lapsed_proof_moves_the_window_on_a_visit_and_on_a_save_and_changes_nothing(): void
     {
-        $this->actingAsAdmin()->get('/admin/next/settings/diary')->assertOk();
+        $this->actingAsAdmin()->get('/admin/diary-settings')->assertOk();
         session()->forget(AdminEntry::SESSION_KEY);
 
-        $this->get('/admin/next/members', self::VISIT)->assertStatus(409)->assertHeader('X-Inertia-Location', route('member.admin_entry'));
-        $this->put('/admin/next/settings/diary', ['diary_search_enabled' => false], self::VISIT)
+        $this->get('/admin/timeline-settings', self::VISIT)->assertStatus(409)->assertHeader('X-Inertia-Location', route('member.admin_entry'));
+        $this->put('/admin/diary-settings', ['diary_search_enabled' => false], self::VISIT)
             ->assertStatus(409)
             ->assertHeader('X-Inertia-Location', route('member.admin_entry'));
         $this->assertDatabaseMissing('sns_settings', ['key' => 'diary_search_enabled']);
@@ -57,9 +57,9 @@ class AdminAppTest extends TestCase
 
     public function test_a_visit_from_the_member_app_loads_the_page_in_full(): void
     {
-        $this->actingAsAdmin()->get('/admin/next/members', ['X-Inertia' => 'true'])
+        $this->actingAsAdmin()->get('/admin/timeline-settings', ['X-Inertia' => 'true'])
             ->assertStatus(409)
-            ->assertHeader('X-Inertia-Location', url('/admin/next/members'));
+            ->assertHeader('X-Inertia-Location', url('/admin/timeline-settings'));
     }
 
     public function test_it_follows_the_panel_language_and_carries_nothing_of_the_member_pages(): void
@@ -67,7 +67,7 @@ class AdminAppTest extends TestCase
         $admin = Member::factory()->administrator()->create(['locale' => 'ja']);
 
         $this->actingAsAdmin($admin)->withSession([SetLocale::ADMIN_SESSION_KEY => 'en'])
-            ->get('/admin/next/settings/diary')
+            ->get('/admin/diary-settings')
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->where('locale', 'en')
                 ->where('title', 'Diary settings')

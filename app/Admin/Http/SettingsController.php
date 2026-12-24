@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin\Http;
 
-use App\Admin\Settings\Screens\DiaryScreen;
-use App\Admin\Settings\Screens\RegistrationScreen;
+use App\Admin\AdminApp;
 use App\Admin\Settings\SettingsScreen;
 use App\Http\Controllers\Controller;
 use App\Models\Member;
@@ -16,32 +15,24 @@ use Inertia\Response;
 
 final class SettingsController extends Controller
 {
-    /** @var array<string, class-string<SettingsScreen>> by the last part of the address */
-    public const SCREENS = [
-        'diary' => DiaryScreen::class,
-        'registration' => RegistrationScreen::class,
-    ];
-
-    public function show(string $screen): Response
+    public function show(string $settings): Response
     {
-        $settings = $this->screen($screen);
-
-        return Inertia::render('settings', ['title' => $settings->title(), 'screen' => $screen, 'fields' => $settings->toProps()]);
+        return Inertia::render('settings', $this->screen($settings)->toProps());
     }
 
-    public function update(Request $request, string $screen): RedirectResponse
+    public function update(Request $request, string $settings): RedirectResponse
     {
-        $settings = $this->screen($screen);
+        $screen = $this->screen($settings);
         $actor = $request->user('member');
         assert($actor instanceof Member);
 
-        $settings->save($request->validate($settings->rules(), attributes: $settings->attributes()), $actor);
+        $screen->save($request->validate($screen->rules(), attributes: $screen->attributes()), $actor);
 
-        return redirect()->route('admin.next.settings', $screen, 303)->with('status', __('Saved'));
+        return redirect($screen::getUrl(), 303)->with('status', __('Saved'));
     }
 
-    private function screen(string $screen): SettingsScreen
+    private function screen(string $slug): SettingsScreen
     {
-        return app(self::SCREENS[$screen] ?? abort(404));
+        return app(AdminApp::settings()[$slug]);
     }
 }

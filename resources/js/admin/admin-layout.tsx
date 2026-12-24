@@ -1,6 +1,7 @@
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { Globe, LogOut, Menu } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
 import { ConfirmDialogHost } from '@/components/confirm-dialog';
 import { FlashMessage } from '@/components/flash-message';
 import { SkipLink } from '@/components/skip-link';
@@ -14,8 +15,7 @@ import type { PageProps } from '@/types';
 
 interface NavigationGroup {
     label: string | null;
-    /** `moved` is a screen of this app; any other is a Filament page, which only a full load can open. */
-    items: { label: string; url: string; moved: boolean }[];
+    items: ScreenRow[];
 }
 
 type AdminPageProps = PageProps & { navigation: NavigationGroup[] };
@@ -74,9 +74,13 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
     const t = useT();
     const { props, url } = usePage<AdminPageProps>();
     const here = url.split('?')[0];
+    const list = useRef<HTMLElement>(null);
+
+    // The list is longer than most windows, and a page loaded in full starts it from its top.
+    useEffect(() => list.current?.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' }), []);
 
     return (
-        <nav aria-label={t('Menu')} className="space-y-4 text-sm">
+        <nav ref={list} aria-label={t('Menu')} className="space-y-4 text-sm">
             {props.navigation.map((group, index) => (
                 <div key={group.label ?? index}>
                     {group.label && <p className="px-3 pb-1 text-xs text-muted-foreground">{group.label}</p>}
@@ -90,15 +94,9 @@ function Navigation({ onNavigate }: { onNavigate?: () => void }) {
 
                             return (
                                 <li key={item.url}>
-                                    {item.moved ? (
-                                        <Link href={item.url} className={className} aria-current={current ? 'page' : undefined} onClick={onNavigate}>
-                                            {item.label}
-                                        </Link>
-                                    ) : (
-                                        <a href={item.url} className={className}>
-                                            {item.label}
-                                        </a>
-                                    )}
+                                    <ScreenLink screen={item} className={className} aria-current={current ? 'page' : undefined} onClick={onNavigate}>
+                                        {item.label}
+                                    </ScreenLink>
                                 </li>
                             );
                         })}
@@ -134,6 +132,6 @@ function LanguageSwitch() {
 }
 
 /** For a form the browser itself sends; the visits carry the cookie's. */
-export function csrfToken(): string {
+function csrfToken(): string {
     return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? '';
 }

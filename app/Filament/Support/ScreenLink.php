@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Support;
 
+use App\Admin\Settings\SettingsScreen;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
 use Filament\Resources\Resource;
@@ -11,7 +12,7 @@ use Filament\Resources\Resource;
 final class ScreenLink
 {
     /**
-     * @param  class-string<Page>|class-string<\Filament\Resources\Resource>  $screen
+     * @param  class-string<Page>|class-string<\Filament\Resources\Resource>|class-string<SettingsScreen>  $screen
      */
     public static function to(string $screen): Action
     {

@@ -9,6 +9,14 @@ The newest is first. Read every section between the release the site runs and th
 These are the parts a site's own code is likely to use, not a full list: step 4 of the update finds
 the rest. Class names leave out the leading `App\`.
 
+## 4.0.0-alpha.6
+
+- **Seven admin settings pages are no longer Filament pages**: `Filament\Pages\` `RegistrationSettings`,
+  `MemberPrivacySettings`, `TimelineSettings`, `DiarySettings`, `ImageSettings`, `LinkCardSettings` and `AiSettings`
+  are now classes of the same names in `Admin\Settings\Screens`, at the same addresses. A field the site added
+  to one goes in its `sections()` as a `SettingField`. Pages and resources of the site's own in `app/Filament` work as
+  before and stand in the sidebar of these screens too.
+
 ## 4.0.0-alpha.5
 
 - **`Features\GroupEvent\Actions\ToggleParticipation`** is `SetParticipation`, which takes a third

@@ -10,7 +10,6 @@ use App\Features\Member\Actions\WithdrawMember;
 use App\Filament\Pages\DesignSettings;
 use App\Filament\Pages\InviteMembers;
 use App\Filament\Pages\MailTemplateSettings;
-use App\Filament\Pages\RegistrationSettings;
 use App\Filament\Pages\TermSettings;
 use App\Filament\Resources\AdminOperations\Pages\ListAdminOperations;
 use App\Filament\Resources\Diaries\Pages\ListDiaries;
@@ -307,7 +306,6 @@ class AdminOperationHistoryTest extends TestCase
 
     public function test_a_save_that_changes_nothing_is_not_recorded(): void
     {
-        Livewire::test(RegistrationSettings::class)->call('save')->assertHasNoFormErrors();
         Livewire::test(TermSettings::class)->call('save')->assertHasNoFormErrors();
 
         $this->assertDatabaseCount('admin_operations', 0);

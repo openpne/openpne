@@ -16,13 +16,15 @@ use Tests\TestCase;
 class MemberFrameGuardTest extends TestCase
 {
     /** The only files that may render a <main> landmark. */
-    private const MAIN_OWNERS = ['admin/admin-layout.tsx',
+    private const MAIN_OWNERS = [
+        'admin/admin-layout.tsx',
         'components/member-frame.tsx',
         'layouts/auth-layout.tsx',
     ];
 
     /** The only non-auth files that may use FlashMessage (auth pages render their own inside AuthLayout). */
-    private const FLASH_OWNERS = ['admin/admin-layout.tsx',
+    private const FLASH_OWNERS = [
+        'admin/admin-layout.tsx',
         'components/member-frame.tsx',
     ];
 

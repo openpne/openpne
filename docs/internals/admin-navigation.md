@@ -13,6 +13,13 @@ The admin sidebar is the way back to the site, the Dashboard and five groups, re
 | Appearance (Classic) | Classic-surface look and layout |
 | System | Running the install itself |
 
+Most screens are Filament pages and resources in `app/Filament`. The screens listed in
+[`AdminApp`](../../app/Admin/AdminApp.php) are drawn by an Inertia app of their own
+([`admin.tsx`](../../resources/js/admin.tsx)), at the addresses their Filament pages had. The panel's
+sidebar is the one list of both: `AdminApp` adds its rows there and reads the whole back for its own
+sidebar, so a package's screens stand in either. A link from one kind to the other loads the page in
+full; `LoadAdminRealmInFull` sees to it for a redirect.
+
 ## Naming
 
 - **Members / Content** entries are plain entity nouns — what the screen lists (`Diaries`,
@@ -27,12 +34,12 @@ The admin sidebar is the way back to the site, the Dashboard and five groups, re
 
 ## Placement
 
-Every `App\Filament` entry declares its group and an explicit `$navigationSort`, unique within its
+Every entry of `App\Filament` and `App\Admin` declares its group and an explicit `$navigationSort`, unique within its
 group, and each of the five groups holds at least one entry. An omitted sort falls back to discovery
 order, which tracks the filesystem rather than any intent.
 
 [`AdminNavigationConventionsTest`](../../tests/Feature/Filament/AdminNavigationConventionsTest.php)
-enforces the group, sort and label rules over the `App\Filament` screens. It builds its set from
+enforces the group, sort and label rules over those screens. It builds its set from `AdminApp` and
 the pages and resources the panel registers — deliberately not from `getNavigation()`, which returns
 only what the current request may see: `InviteMembers` hides itself on a closed registration mode
 and the Appearance screens hide themselves on `modern_only` (the Modern-only screens on
@@ -46,7 +53,9 @@ Those are the package's to place and label; the five groups keep their relative 
 - **Prefer an existing screen.** A new operator-facing option is first a key in
   [`SnsSettingKey`](../../app/Support/SnsSettingKey.php) under an existing
   [`SettingGroup`](../../app/Support/SettingGroup.php), rendered by the page that already owns that
-  group. A new sidebar entry is the second choice — a sidebar that grows a row per feature stops
+  group. On a [`SettingsScreen`](../../app/Admin/Settings/SettingsScreen.php) that is one
+  `SettingField` in its `sections()`; the save, the check of the value and the operation history
+  follow from it. A new sidebar entry is the second choice — a sidebar that grows a row per feature stops
   being scannable, and the cost lands on every operator, not just the one using the new feature.
 - **One home per screen.** A screen appears in the sidebar exactly once. Other ways to reach it are
   links inside the pages that need them, never a second entry. A new header or hint link of this
@@ -78,7 +87,8 @@ pins the order, so a new settings screen fails it until it is given a place.
   panel. Each list keeps its own table search.
 - **A page asks before unsaved changes are lost**, through Filament's `unsavedChangesAlerts()`. A
   page with a form of its own uses `HasUnsavedDataChangesAlert` and calls `rememberData()` once it
-  has saved; left out, the saved page would go on asking.
+  has saved; left out, the saved page would go on asking. The Inertia screens use `useUnsavedGuard`, as
+  the member pages do.
 
 [`AdminPageChromeTest`](../../tests/Feature/Filament/AdminPageChromeTest.php) enforces the first two,
 [`AdminGlobalSearchTest`](../../tests/Feature/Filament/AdminGlobalSearchTest.php) the third,

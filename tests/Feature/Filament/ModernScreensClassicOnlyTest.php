@@ -6,7 +6,6 @@ namespace Tests\Feature\Filament;
 
 use App\Filament\Pages\BannerSettings;
 use App\Filament\Pages\DesignSettings;
-use App\Filament\Pages\ImageSettings;
 use App\Filament\Pages\LandingPageSettings;
 use App\Filament\Pages\LoginScreenSettings;
 use App\Filament\Pages\ThemeSettings;
@@ -20,8 +19,7 @@ class ModernScreensClassicOnlyTest extends TestCase
 
     private const MODERN_PAGES = [LandingPageSettings::class, LoginScreenSettings::class];
 
-    // ImageSettings' switch drives both surfaces' upload forms.
-    private const CLASSIC_PAGES = [DesignSettings::class, BannerSettings::class, ThemeSettings::class, ImageSettings::class];
+    private const CLASSIC_PAGES = [DesignSettings::class, BannerSettings::class, ThemeSettings::class];
 
     protected function setUp(): void
     {

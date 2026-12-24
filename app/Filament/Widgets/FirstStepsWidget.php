@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\Filament\Widgets;
 
+use App\Admin\Settings\Screens\RegistrationSettings;
+use App\Admin\Settings\SettingsScreen;
 use App\Console\Commands\CheckCommand;
 use App\Features\AdminOperations\Actions\RecordAdminOperation;
 use App\Features\AdminOperations\AdminOperationSubject;
 use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Group\Actions\CreateDefaultGroup;
 use App\Filament\Pages\InviteMembers;
-use App\Filament\Pages\RegistrationSettings;
 use App\Filament\Pages\SnsBaseSettings;
 use App\Filament\Resources\Groups\GroupResource;
 use App\Filament\Support\PanelActor;
@@ -59,7 +60,7 @@ class FirstStepsWidget extends Widget implements HasActions, HasSchemas
      */
     public function bootCanAuthorizeAccess(): void {}
 
-    /** @return list<array{text: string, screen: class-string<Page>|class-string<PanelResource>|null, action?: string}> */
+    /** @return list<array{text: string, screen: class-string<Page>|class-string<PanelResource>|class-string<SettingsScreen>|null, action?: string}> */
     public static function steps(): array
     {
         $check = app(SettingsCheck::class);

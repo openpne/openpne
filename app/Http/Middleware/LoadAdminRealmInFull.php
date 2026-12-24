@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Admin\AdminApp;
 use App\Support\AdminRealm;
 use Closure;
 use Illuminate\Http\Request;
@@ -20,8 +21,6 @@ final class LoadAdminRealmInFull
     /** Sent with every visit of resources/js/admin.tsx. */
     public const ADMIN_APP = 'X-Admin-App';
 
-    private const PATH = 'admin/next';
-
     public function handle(Request $request, Closure $next): Response
     {
         if (! $request->hasHeader('X-Inertia') || ! AdminRealm::matches($request)) {
@@ -29,7 +28,7 @@ final class LoadAdminRealmInFull
         }
 
         // The admin app says so itself: the member app runs under the same header and has none of these pages.
-        if (! $request->hasHeader(self::ADMIN_APP) || ! $request->is(self::PATH, self::PATH.'/*')) {
+        if (! $request->hasHeader(self::ADMIN_APP) || ! AdminApp::serves(url($request->path()))) {
             return self::inFull($request->fullUrl());
         }
 
@@ -37,7 +36,7 @@ final class LoadAdminRealmInFull
         $response = $next($request);
 
         $target = (string) $response->headers->get('Location');
-        if (! $response->isRedirect() || self::isAdminApp($target)) {
+        if (! $response->isRedirect() || AdminApp::serves($target)) {
             return $response;
         }
 
@@ -47,13 +46,6 @@ final class LoadAdminRealmInFull
         }
 
         return $full;
-    }
-
-    private static function isAdminApp(string $url): bool
-    {
-        $root = url(self::PATH);
-
-        return $url === $root || str_starts_with($url, $root.'/');
     }
 
     private static function inFull(string $url): Response

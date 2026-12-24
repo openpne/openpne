@@ -1,7 +1,6 @@
 <?php
 
-use App\Admin\Http\FreshProof;
-use App\Admin\Http\MembersController;
+use App\Admin\AdminApp;
 use App\Admin\Http\SettingsController;
 use App\Auth\PassportKeys;
 use App\Auth\Reauth\ReauthPurpose;
@@ -160,12 +159,9 @@ Route::post('/admin/locale/session', function (Request $request) {
 Route::post('/admin/members/export', MemberExportController::class)->name('admin.members.export');
 
 // Under /admin so EnsureAdministrator gates them.
-Route::prefix('/admin/next')->name('admin.next.')->group(function () {
-    Route::post('/proof', FreshProof::class)->name('proof');
-    Route::get('/members', [MembersController::class, 'index'])->name('members');
-    Route::post('/members/{member}/{operation}', [MembersController::class, 'operate'])->whereNumber('member')->name('members.operate');
-    Route::get('/settings/{screen}', [SettingsController::class, 'show'])->name('settings');
-    Route::put('/settings/{screen}', [SettingsController::class, 'update'])->name('settings.update');
+Route::whereIn('settings', array_keys(AdminApp::settings()))->group(function () {
+    Route::get('/admin/{settings}', [SettingsController::class, 'show'])->name('admin.settings');
+    Route::put('/admin/{settings}', [SettingsController::class, 'update'])->name('admin.settings.update');
 });
 
 // Under /admin so EnsureAdministrator gates it.
