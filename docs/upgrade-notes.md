@@ -20,6 +20,10 @@ the rest. Class names leave out the leading `App\`.
   (the query, search, order, filters and row), `Admin\Members\MemberOperation` with `Admin\Http\MembersController` (what is done
   to a member) and `resources/js/admin/pages/members.tsx` (the columns). `MemberResource::urlFor()` is
   `Admin\Members\MemberListScreen::urlFor()`, and the route `filament.admin.resources.members.index` is `admin.members`.
+- **The admin lists of diaries, diary comments, topics and events are one screen**, `Admin\Content\ContentScreen` at `/admin/posts`,
+  with a tab for each kind, topic and event comments included. `Filament\Resources\` `Diaries`, `DiaryComments`, `GroupTopics`
+  and `GroupEvents` are gone: the query, search, order and row are in `Admin\Content\ContentList`, the columns in
+  `resources/js/admin/pages/posts.tsx`. The old addresses lead to the tab.
 - **A package or a page of the site's own that links to a moved screen by its old name** (that route, or
   `filament.admin.pages.diary-settings` and the like) stops every admin page with "Route not defined", since the sidebar
   is on all of them. Link to `/admin/members` or the class's `getUrl()`. Render hooks of the Filament panel are not drawn on

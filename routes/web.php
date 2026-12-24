@@ -1,6 +1,7 @@
 <?php
 
 use App\Admin\AdminApp;
+use App\Admin\Http\ContentController;
 use App\Admin\Http\FreshProof;
 use App\Admin\Http\MembersController;
 use App\Admin\Http\SettingsController;
@@ -167,6 +168,14 @@ Route::prefix('/admin/members')->name('admin.members')->group(function () {
     Route::post('/{member}/{operation}', [MembersController::class, 'operate'])->whereNumber('member')->name('.operate')
         ->missing(fn (Request $request) => MembersController::gone($request));
 });
+Route::prefix('/admin/posts')->name('admin.posts')->group(function () {
+    Route::get('/', [ContentController::class, 'index']);
+    Route::delete('/{kind}/{id}', [ContentController::class, 'destroy'])->where('id', '[0-9]{1,18}')->name('.destroy');
+});
+// The addresses of the lists that the posts screen took the place of.
+foreach (['diaries' => 'diaries', 'diary-comments' => 'diary-comments', 'group-topics' => 'topics', 'group-events' => 'events'] as $old => $kind) {
+    Route::redirect("/admin/{$old}/{any?}", "/admin/posts?kind={$kind}")->where('any', '.*');
+}
 Route::whereIn('settings', array_keys(AdminApp::settings()))->group(function () {
     Route::get('/admin/{settings}', [SettingsController::class, 'show'])->name('admin.settings');
     Route::put('/admin/{settings}', [SettingsController::class, 'update'])->name('admin.settings.update');

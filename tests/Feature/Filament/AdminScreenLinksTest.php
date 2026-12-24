@@ -17,7 +17,6 @@ use App\Filament\Pages\InviteMembers;
 use App\Filament\Pages\LandingPageSettings;
 use App\Filament\Pages\LoginScreenSettings;
 use App\Filament\Pages\ThemeSettings;
-use App\Filament\Resources\Diaries\Pages\ListDiaries;
 use App\Filament\Resources\GroupCategories\GroupCategoryResource;
 use App\Filament\Resources\Groups\Pages\ListGroups;
 use App\Support\SnsSettingKey;
@@ -64,7 +63,6 @@ class AdminScreenLinksTest extends TestCase
 
         $links = [
             InviteMembers::class => [RegistrationSettings::getUrl()],
-            ListDiaries::class => [DiarySettings::getUrl()],
             ListGroups::class => [GroupSettings::getUrl(), GroupCategoryResource::getUrl('index')],
             GroupSettings::class => [GroupCategoryResource::getUrl('index')],
             LoginScreenSettings::class => [LandingPageSettings::getUrl()],

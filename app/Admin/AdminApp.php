@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Content\ContentScreen;
 use App\Admin\Members\MemberListScreen;
 use App\Admin\Settings\Screens;
 use App\Admin\Settings\SettingsScreen;
@@ -24,6 +25,7 @@ final class AdminApp
     /** @var list<class-string<Screen>> */
     public const SCREENS = [
         MemberListScreen::class,
+        ContentScreen::class,
         ...self::SETTINGS,
     ];
 

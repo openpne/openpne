@@ -2,11 +2,12 @@
 
 namespace App\Filament\Widgets;
 
+use App\Admin\Content\ContentKind;
+use App\Admin\Content\ContentScreen;
 use App\Admin\Members\MemberListScreen;
 use App\Features\AiAccount\AiAccountSettings;
 use App\Features\Auth\CapacityState;
 use App\Features\Auth\MemberCapacity;
-use App\Filament\Resources\Diaries\DiaryResource;
 use App\Filament\Resources\Groups\GroupResource;
 use App\Models\Diary;
 use App\Models\Group;
@@ -55,7 +56,7 @@ class OverviewStatsWidget extends StatsOverviewWidget
             Stat::make(__('%Diaries% this month'), number_format($diaries))
                 ->description($this->delta($diariesDelta))
                 ->descriptionColor($diariesDelta >= 0 ? 'success' : 'gray')
-                ->url(DiaryResource::getUrl('index')),
+                ->url(ContentScreen::urlFor(ContentKind::Diaries)),
 
             Stat::make(__('%Communities%'), number_format(Group::query()->count()))
                 ->url(GroupResource::getUrl('index')),
