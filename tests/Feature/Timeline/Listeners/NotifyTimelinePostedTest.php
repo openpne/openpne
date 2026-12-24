@@ -14,9 +14,11 @@ use App\Listeners\Timeline\NotifyTimelinePosted;
 use App\Mail\Template\MailTemplateService;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Notifications\BroadcastFanout;
 use App\Notifications\Timeline\TimelinePostedNotification;
 use App\Support\Visibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -141,9 +143,7 @@ class NotifyTimelinePostedTest extends TestCase
         $this->assertGreaterThan(0, $this->queuedNotificationJobs());
 
         DB::table('member_blocks')->insert(['blocker_id' => $reader->getKey(), 'blocked_id' => $author->getKey(), 'created_at' => now()]);
-        $this->artisan('queue:work', ['--stop-when-empty' => true, '--sleep' => 0, '--memory' => 1024]);
-
-        $this->assertDatabaseMissing('notifications', ['notifiable_id' => $reader->getKey()]);
+        $this->assertSame([], $this->mailedByTheWorker());
     }
 
     public function test_a_queued_delivery_sends_when_still_eligible(): void
@@ -155,15 +155,27 @@ class NotifyTimelinePostedTest extends TestCase
         $this->fanOut($post);
         $this->assertGreaterThan(0, $this->queuedNotificationJobs());
 
+        $this->assertSame([$reader->getKey()], $this->mailedByTheWorker());
+    }
+
+    /** @return list<int> */
+    private function mailedByTheWorker(): array
+    {
+        $mailed = [];
+        Event::listen(NotificationSent::class, function (NotificationSent $event) use (&$mailed): void {
+            if ($event->channel === 'mail') {
+                $mailed[] = $event->notifiable->getKey();
+            }
+        });
         $this->artisan('queue:work', ['--stop-when-empty' => true, '--sleep' => 0, '--memory' => 1024]);
 
-        $this->assertDatabaseHas('notifications', ['notifiable_id' => $reader->getKey()]);
+        return $mailed;
     }
 
     private function fanOut(TimelinePost $post): void
     {
         (new BroadcastTimelinePosted((int) $post->getKey()))
-            ->handle(app(TimelinePostedRecipients::class), app(MailTemplateService::class));
+            ->handle(app(BroadcastFanout::class), app(TimelinePostedRecipients::class), app(MailTemplateService::class));
     }
 
     private function queuedNotificationJobs(): int

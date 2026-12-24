@@ -16,6 +16,14 @@ the rest. Class names leave out the leading `App\`.
   are now classes of the same names in `Admin\Settings\Screens`, at the same addresses. A field the site added
   to one goes in its `sections()` as a `SettingField`. Pages and resources of the site's own in `app/Filament` work as
   before and stand in the sidebar of these screens too.
+- **A broadcast** (a new post, diary, topic, event, comment on a board or talk message, and an event's changed
+  date or place) writes its notification rows itself, through `Notifications\BroadcastFanout`. For these rows
+  the framework's `NotificationSending` and `NotificationSent` events no longer fire, and `shouldSend()` and
+  `toDatabase()` are not asked; `toArray()` still makes the row. A listener of the site's own that waited for those rows, or a
+  condition it added to `shouldSend()`, belongs in the audience query of the broadcast or in its job.
+  `Features\Group\GroupNewPostFanout::run()` takes a closure that makes the audience instead of the audience.
+- **`Listeners\GroupTalk\KeepOneGroupTalkRoomRow`** is gone, and
+  `Features\GroupTalk\GroupTalkRoomNotificationRows::keepNewest()` takes a list of members.
 - **The admin member list is no longer a Filament resource**: `Filament\Resources\Members` is `Admin\Lists\MemberList`
   (the query, search, order, filters and row), `Admin\Members\MemberOperation` with `Admin\Http\MembersController` (what is done
   to a member) and `resources/js/admin/pages/members.tsx` (the columns). `MemberResource::urlFor()` is

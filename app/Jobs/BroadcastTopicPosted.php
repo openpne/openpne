@@ -43,7 +43,7 @@ class BroadcastTopicPosted implements Broadcast, ShouldQueue
         $mailEnabled = $templates->isEnabled(MailTemplate::GroupPostingNotified);
 
         $fanout->run(
-            $recipients->viewers($group, $author),
+            fn () => $recipients->viewers($group, $author),
             $author,
             NotificationKind::GroupTopicNewPost,
             $mailEnabled,
