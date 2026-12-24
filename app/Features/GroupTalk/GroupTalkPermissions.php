@@ -24,12 +24,14 @@ final readonly class GroupTalkPermissions
     }
 
     /** Kept out of `for()` so the write paths do not read a column only the talk page asks for. */
-    public static function isMuted(Group $group, Member $member): bool
+    public static function notifyLevel(Group $group, Member $member): ?TalkNotifyLevel
     {
-        return (bool) DB::table('group_members')
+        $level = DB::table('group_members')
             ->where('group_id', $group->getKey())
             ->where('member_id', $member->getKey())
-            ->value('is_talk_muted');
+            ->value('talk_notify_level');
+
+        return TalkNotifyLevel::tryFrom((string) $level);
     }
 
     /** Written by this member — a withdrawn author (null) is nobody's. */

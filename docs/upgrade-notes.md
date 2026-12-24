@@ -78,6 +78,12 @@ the rest. Class names leave out the leading `App\`.
   and the class is missing when it runs.
 - **`laravel-lang/common`** and `composer lang-update` are gone. The messages of Laravel in `lang/{ja,en}` are
   edited by hand, and nothing overwrites them any more.
+- **Talk's mute is a choice of three**: the column `group_members.is_talk_muted` is
+  `talk_notify_level` (null, `all`, `mentions` or `none`; a muted room became `mentions`). In `Features\GroupTalk\`,
+  `Actions\SetTalkMute` is `Actions\SetTalkNotifyLevel`, `Queries\MutedTalkRooms` is `Queries\TalkNotifyExceptions`,
+  `GroupTalkPermissions::isMuted()` is `notifyLevel()`, and `GroupTalkNotificationEligibility::canReceive()` is
+  `canReceiveMention()`. The route `group.talk.mute` is `group.talk.notify` and takes `level`, and the talk page has
+  the prop `notifyLevel` where it had `isMuted`.
 - **`lang/{ja,en}/actions.php` and `http-statuses.php`** are gone; no screen used them. A site whose own
   code calls `__('actions.…')` or `__('http-statuses.…')` keeps the files, and adds their names to `APP_REFERENCE_GROUPS` in
   `Console\Commands\CheckTranslationsCommand`.

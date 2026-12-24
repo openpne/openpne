@@ -27,7 +27,7 @@ enum GroupTalkNotifyMode: string
     {
         return match ($this) {
             self::Mentions => 'Members are notified only when a message names them.',
-            self::All => 'Members are notified of every message, which suits a small site. A member can still silence a room or turn the notification off.',
+            self::All => 'Members are notified of every message, which suits a small site. A member can still choose for each room or turn the notification off.',
         };
     }
 }

@@ -3,6 +3,7 @@
 namespace Tests\Concerns;
 
 use App\Features\Group\GroupRole;
+use App\Features\GroupTalk\TalkNotifyLevel;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\Member;
@@ -16,14 +17,14 @@ trait ShapesAudience
         return Member::factory()->create(['is_login_rejected' => true]);
     }
 
-    protected function joined(Group $group, ?Member $member = null, GroupRole $role = GroupRole::Member, bool $muted = false): Member
+    protected function joined(Group $group, ?Member $member = null, GroupRole $role = GroupRole::Member, ?TalkNotifyLevel $level = null): Member
     {
         $member ??= Member::factory()->create();
         GroupMember::factory()->create([
             'group_id' => $group->getKey(),
             'member_id' => $member->getKey(),
             'role' => $role,
-            'is_talk_muted' => $muted,
+            'talk_notify_level' => $level?->value,
         ]);
 
         return $member;

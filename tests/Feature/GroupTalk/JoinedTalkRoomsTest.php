@@ -245,7 +245,7 @@ class JoinedTalkRoomsTest extends TalkTestCase
         ]);
         DB::table('group_members')
             ->where('group_id', $group->getKey())->where('member_id', $viewer->getKey())
-            ->update(['is_talk_muted' => true]);
+            ->update(['talk_notify_level' => 'mentions']);
 
         $rooms = app(JoinedTalkRooms::class)($viewer)->items();
 

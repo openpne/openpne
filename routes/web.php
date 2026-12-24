@@ -1146,7 +1146,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             ->middleware('throttle:posting')->name('group.talk.store');
         // Neither is throttled as posting: one is a reading side effect and the other a preference.
         Route::post('/groups/{group}/talk/read', 'read')->whereNumber('group')->name('group.talk.read');
-        Route::post('/groups/{group}/talk/mute', 'mute')->whereNumber('group')->name('group.talk.mute');
+        Route::post('/groups/{group}/talk/notify', 'setNotifyLevel')->whereNumber('group')->name('group.talk.notify');
         Route::get('/groups/{group}/talk/messages/{message}/edit', 'edit')
             ->whereNumber(['group', 'message'])->name('group.talk.edit');
         Route::post('/groups/{group}/talk/messages/{message}/edit', 'update')

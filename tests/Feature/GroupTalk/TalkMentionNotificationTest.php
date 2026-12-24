@@ -14,6 +14,7 @@ use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\SnsSettingKey;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -62,17 +63,53 @@ class TalkMentionNotificationTest extends TalkTestCase
         Notification::assertNothingSent();
     }
 
-    public function test_a_muted_recipient_is_still_notified(): void
+    public function test_a_recipient_who_wants_only_mentions_is_notified(): void
     {
         Notification::fake();
         $group = $this->group();
         $author = $this->memberOf($group);
         $target = $this->joined($group, 'Bob');
-        $this->actingAs($target)->postJson("/groups/{$group->getKey()}/talk/mute", ['muted' => true])->assertNoContent();
+        $this->actingAs($target)->postJson("/groups/{$group->getKey()}/talk/notify", ['level' => 'mentions'])->assertNoContent();
 
         $this->mention($author, $group, $target);
 
         Notification::assertSentTo($target, GroupTalkMentionedNotification::class);
+    }
+
+    public function test_every_message_of_a_room_includes_the_one_that_names_a_member_who_turned_mentions_off(): void
+    {
+        $group = $this->group();
+        $author = $this->memberOf($group);
+        $target = $this->joined($group, 'Bob');
+        foreach (NotificationChannel::cases() as $channel) {
+            $target->setNotificationSetting(NotificationKind::GroupTalkMention, $channel, false);
+        }
+        $this->mention($author, $group, $target);
+        $this->assertSame(0, $target->notifications()->count());
+
+        $this->actingAs($target)->postJson("/groups/{$group->getKey()}/talk/notify", ['level' => 'all'])->assertNoContent();
+        $this->mention($author, $group, $target);
+
+        $this->assertSame([GroupTalkMentionedNotification::class], $target->notifications()->pluck('type')->all());
+        $this->assertSame(0, Mail::mailer()->getSymfonyTransport()->messages()->count());
+    }
+
+    public function test_a_recipient_who_wants_nothing_is_not_notified_even_when_chosen_after_the_mention(): void
+    {
+        $group = $this->group();
+        $author = $this->memberOf($group);
+        $target = $this->joined($group, 'Bob');
+        $message = GroupMessage::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey()]);
+        $message->mentions()->create(['member_id' => $target->getKey(), 'offset' => 0, 'length' => 4]);
+        $queued = new GroupTalkMentionedNotification($author, $message);
+        $this->assertTrue($queued->shouldSend($target, 'mail'));
+
+        $this->actingAs($target)->postJson("/groups/{$group->getKey()}/talk/notify", ['level' => 'none'])->assertNoContent();
+
+        $this->assertFalse($queued->shouldSend($target, 'mail'));
+        Notification::fake();
+        $this->mention($author, $group, $target);
+        Notification::assertNothingSent();
     }
 
     /** @return array<string, array{0: string}> */
@@ -105,7 +142,7 @@ class TalkMentionNotificationTest extends TalkTestCase
             })(),
         };
 
-        $this->assertFalse(GroupTalkNotificationEligibility::canReceive($target->fresh(), $group->fresh(), $author));
+        $this->assertFalse(GroupTalkNotificationEligibility::canReceiveMention($target->fresh(), $group->fresh(), $author));
     }
 
     public function test_the_author_is_never_their_own_recipient(): void
@@ -113,7 +150,7 @@ class TalkMentionNotificationTest extends TalkTestCase
         $group = $this->group();
         $author = $this->memberOf($group);
 
-        $this->assertFalse(GroupTalkNotificationEligibility::canReceive($author, $group, $author));
+        $this->assertFalse(GroupTalkNotificationEligibility::canReceiveMention($author, $group, $author));
     }
 
     /** The notification is built while the recipient is eligible, and the facts change before a channel runs. */

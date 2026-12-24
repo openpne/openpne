@@ -25,7 +25,7 @@ class GroupTalkMentionRecipients
         $recipients = [];
 
         foreach (Member::query()->findMany($mentionedMemberIds) as $member) {
-            if (GroupTalkNotificationEligibility::canReceive($member, $group, $author)) {
+            if (GroupTalkNotificationEligibility::canReceiveMention($member, $group, $author)) {
                 $recipients[] = $member;
             }
         }

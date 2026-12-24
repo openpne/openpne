@@ -9,7 +9,7 @@ use App\Auth\Reauth\ReauthPurpose;
 use App\Features\AiAccount\AiAccountSettings;
 use App\Features\AiAccount\Serializers\AiAccountSerializer;
 use App\Features\Diary\DiaryVisibility;
-use App\Features\GroupTalk\Queries\MutedTalkRooms;
+use App\Features\GroupTalk\Queries\TalkNotifyExceptions;
 use App\Features\Member\Actions\AdministratorRoleHeld;
 use App\Features\Member\Actions\ChangeMemberPassword;
 use App\Features\Member\Actions\RequestEmailChange;
@@ -68,7 +68,7 @@ class MemberConfigController extends Controller
 
     public function __construct(private readonly AiAccountSettings $aiSettings) {}
 
-    public function show(Request $request, BirthdayFieldExists $birthdayExists, MutedTalkRooms $mutedTalkRooms, ConsumeNotificationRows $feedRows): View|InertiaResponse|RedirectResponse|Response
+    public function show(Request $request, BirthdayFieldExists $birthdayExists, TalkNotifyExceptions $talkNotifyExceptions, ConsumeNotificationRows $feedRows): View|InertiaResponse|RedirectResponse|Response
     {
         // OpenPNE 3's access-block URL (docs/internals/classic-compatibility.md, "URLs are canonical,
         // not Classic-only").
@@ -112,7 +112,7 @@ class MemberConfigController extends Controller
 
         $response = $this->respondWith($request, 'member', [
             // An absent or unrecognized `?category=` is the landing, never a 404.
-            SurfaceResolver::CLASSIC => function () use ($viewer, $currentSurface, $request, $birthdayExists, $mutedTalkRooms, $feedRows) {
+            SurfaceResolver::CLASSIC => function () use ($viewer, $currentSurface, $request, $birthdayExists, $talkNotifyExceptions, $feedRows) {
                 $raw = $request->query('category');
                 $category = is_string($raw) ? MemberConfigCategory::tryFrom($raw) : null;
 
@@ -198,8 +198,8 @@ class MemberConfigController extends Controller
                     'notificationGroups' => $category === MemberConfigCategory::Notification
                         ? NotificationSettingsSerializer::form($viewer)['groups']
                         : null,
-                    'mutedTalkRooms' => $category === MemberConfigCategory::Notification
-                        ? $mutedTalkRooms($viewer)
+                    'talkNotifyExceptions' => $category === MemberConfigCategory::Notification
+                        ? $talkNotifyExceptions($viewer)
                         : null,
                     // The subscribe UI is Modern-only, but push rides on the in-app row these boxes gate.
                     'pushReachesDevices' => $category === MemberConfigCategory::Notification

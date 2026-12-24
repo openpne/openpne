@@ -32,7 +32,7 @@ test.each([
 ])('an everyone / friends-only choice says what it is about and whether the site made it (%s)', (inherited, name) => {
     page.props = {
         form: { groups: [{ key: 'diary', caption: 'Diary', kinds: [kind('all', null, inherited), kind('friends', 'all', inherited)] }] },
-        mutedRooms: [],
+        talkRooms: [],
         pushSettings: { enabled: false },
         push: null,
     };

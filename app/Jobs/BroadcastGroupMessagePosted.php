@@ -68,7 +68,7 @@ class BroadcastGroupMessagePosted implements Broadcast, ShouldQueue
         $mailEnabled = $templates->isEnabled(MailTemplate::GroupTalkMessageNotified);
 
         $optInsOnly = ! $webDefault && ! $mailDefault;
-        if ($optInsOnly && ! $this->anyoneOptedIn($kind)) {
+        if ($optInsOnly && ! $this->anyoneOptedIn($kind) && ! $recipients->wantingAll($message->group)->exists()) {
             return;
         }
 
@@ -80,10 +80,14 @@ class BroadcastGroupMessagePosted implements Broadcast, ShouldQueue
                 $audience = $recipients->viewers($group, $author, $this->mentionedMemberIds);
                 $recipients->restrictToUnread($audience, $message);
 
-                return $optInsOnly ? $recipients->restrictToOptedIn($audience, $kind) : $audience;
+                return $optInsOnly ? $recipients->restrictToOptedIn($audience, $group, $kind) : $audience;
             },
-            function (EloquentCollection $members) use ($kind, $webDefault, $mailDefault, $mailEnabled): Closure {
+            function (EloquentCollection $members) use ($recipients, $group, $kind, $webDefault, $mailDefault, $mailEnabled): Closure {
                 $explicit = $this->explicitChoices($kind, $members->pluck('id'));
+                // The room's own choice is about the in-app notification: mail stays as the settings have it.
+                foreach ($recipients->wantingAll($group)->whereIntegerInRaw('member_id', $members->pluck('id'))->pluck('member_id') as $id) {
+                    $explicit[NotificationChannel::Web->value][(int) $id] = true;
+                }
 
                 return function (Member $member) use ($explicit, $webDefault, $mailDefault, $mailEnabled): array {
                     $wants = fn (NotificationChannel $channel, bool $default): bool => $explicit[$channel->value][(int) $member->getKey()] ?? $default;
@@ -104,7 +108,7 @@ class BroadcastGroupMessagePosted implements Broadcast, ShouldQueue
         );
     }
 
-    /** Whether anyone at all has opted in, on either channel — one indexed probe per channel. */
+    /** Whether anyone at all has opted in for every room, on either channel — one indexed probe per channel. */
     private function anyoneOptedIn(NotificationKind $kind): bool
     {
         foreach (NotificationChannel::cases() as $channel) {

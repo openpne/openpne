@@ -456,12 +456,12 @@ class UnreadDigestTest extends TalkTestCase
         $this->say($group, $this->memberOf($group), 14);
         $this->rewindCursors($group);
         $this->actingAs($viewer)
-            ->postJson("/groups/{$group->getKey()}/talk/mute", ['muted' => true])
+            ->postJson("/groups/{$group->getKey()}/talk/notify", ['level' => 'mentions'])
             ->assertNoContent();
 
         $props = $this->actingAs($viewer)->get("/groups/{$group->getKey()}/talk")->viewData('page')['props'];
 
-        $this->assertTrue($props['isMuted']);
+        $this->assertSame('mentions', $props['notifyLevel']);
         $this->assertSame(14, $props['unreadDigest']['count']);
     }
 

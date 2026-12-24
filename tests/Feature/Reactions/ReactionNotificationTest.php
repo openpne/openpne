@@ -296,7 +296,7 @@ class ReactionNotificationTest extends TestCase
     {
         $author = Member::factory()->create();
         [$message, $group] = $this->content('groupMessage', $author);
-        GroupMember::query()->where('member_id', $author->getKey())->update(['is_talk_muted' => true]);
+        GroupMember::query()->where('member_id', $author->getKey())->update(['talk_notify_level' => 'mentions']);
 
         $this->react($this->reactorFor($group), $message);
 
@@ -307,12 +307,12 @@ class ReactionNotificationTest extends TestCase
     {
         $author = Member::factory()->create();
         [$message, $group] = $this->content('groupMessage', $author);
-        GroupMember::query()->where('member_id', $author->getKey())->update(['is_talk_muted' => true]);
+        GroupMember::query()->where('member_id', $author->getKey())->update(['talk_notify_level' => 'mentions']);
         $reactor = $this->reactorFor($group);
 
         Queue::fake();
         $this->react($reactor, $message);
-        GroupMember::query()->where('member_id', $author->getKey())->update(['is_talk_muted' => false]);
+        GroupMember::query()->where('member_id', $author->getKey())->update(['talk_notify_level' => null]);
 
         Queue::assertNothingPushed();
     }

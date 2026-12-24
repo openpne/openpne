@@ -38,7 +38,7 @@ export function RoomRow({ room, opens }: { room: TalkRoomRow; opens: ModernGroup
                                 {room.unread > 0 && <span className="sr-only"> {unreadMessagesPhrase(t, room.unread)}</span>}
                             </Link>
                         </span>
-                        {room.muted && <BellOff className="size-3.5 shrink-0 text-muted-foreground" aria-label={t('Muted')} />}
+                        {room.muted && <BellOff className="size-3.5 shrink-0 text-muted-foreground" aria-label={t('Notifications limited')} />}
                     </div>
                     {hasLine && (
                         <p className="mt-0.5 truncate text-sm text-muted-foreground">
