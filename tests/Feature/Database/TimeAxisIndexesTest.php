@@ -64,6 +64,12 @@ class TimeAxisIndexesTest extends TestCase
         $this->assertContains(['profile_id', 'value_datetime', 'visibility', 'member_id'], $this->indexColumns('member_profiles'));
     }
 
+    public function test_what_every_list_counts_is_in_an_index(): void
+    {
+        $this->assertContains(['reactable_type', 'reactable_id', 'emoji', 'created_at', 'member_id'], $this->indexColumns('reactions'));
+        $this->assertContains(['diary_id', 'created_at', 'member_id'], $this->indexColumns('diary_comments'));
+    }
+
     public function test_a_search_by_birthday_asks_sqlite_for_one_member_at_a_time(): void
     {
         if (DB::connection()->getDriverName() !== 'sqlite') {

@@ -19,12 +19,10 @@ use App\Features\Home\Queries\ShowHomeIssue;
 use App\Features\Home\Serializers\HomeIssueSerializer;
 use App\Features\Home\Serializers\HomeSerializer;
 use App\Features\Profile\Queries\BirthdaysOn;
-use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Timeline\Queries\HomeFeed;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\Member;
-use App\Models\TimelinePost;
 use App\Services\GadgetService;
 use App\Services\SnsSettingService;
 use App\Support\Feature;
@@ -143,7 +141,6 @@ class HomeController extends Controller
         DiaryCommentHistory $commented,
         UnreadCounts $unread,
         PendingJoinRequestCounts $pendingApprovals,
-        ReactionAggregates $reactions,
     ): Response {
         /** @var Member $viewer */
         $viewer = $request->user();
@@ -171,7 +168,6 @@ class HomeController extends Controller
             ($friendOn || $groupOn)
                 && ! ($friendOn && $viewer->friendships()->exists())
                 && ! ($groupOn && $viewer->groupMemberships()->exists()),
-            $reactions($viewer, TimelinePost::class, $timeline->map(fn (TimelinePost $post): int => (int) $post->getKey())->all()),
         ), 'firstSteps' => $this->firstSteps($viewer, CarbonImmutable::now(), ModernHome::WhatsNew), 'joinedEvents' => $this->joinedEvents($viewer, CarbonImmutable::now(), ModernHome::WhatsNew), 'notice' => $this->notice(ModernHome::WhatsNew), 'blocks' => HomeBlocks::of(ModernHome::WhatsNew)]);
     }
 
