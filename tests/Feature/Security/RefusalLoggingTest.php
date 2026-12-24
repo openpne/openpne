@@ -10,6 +10,8 @@ use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\RateLimiter;
+use RuntimeException;
 use Tests\Concerns\CapturesSecurityLog;
 use Tests\TestCase;
 
@@ -90,11 +92,25 @@ class RefusalLoggingTest extends TestCase
         $this->assertCount(30, $records);
         $this->assertSame([29 => 'true'], array_filter(array_map(fn (array $r) => $r['context']['more_left_out'] ?? null, $records)));
 
+        $this->actingAs(Member::factory()->create())->get('/admin/members')->assertForbidden();
+        $this->assertCount(1, $this->securityRecords('admin.refused'), 'One kind does not use up the lines of another.');
+
         request()->server->set('REMOTE_ADDR', '192.0.2.9');
         app(Captcha::class)->verify(null);
         $this->travel(61)->seconds();
         app(Captcha::class)->verify(null);
         $this->assertCount(32, $this->securityRecords('captcha.failed'));
+    }
+
+    public function test_a_count_that_cannot_be_kept_loses_no_line(): void
+    {
+        $this->captureSecurityLog();
+        app(SnsSettingService::class)->put(SnsSettingKey::CaptchaEnabled, true);
+        RateLimiter::partialMock()->shouldReceive('hit')->andThrow(new RuntimeException('cache down'));
+
+        app(Captcha::class)->verify(null);
+
+        $this->assertCount(1, $this->securityRecords('captcha.failed'));
     }
 
     public function test_no_captcha_line_while_the_captcha_is_off(): void

@@ -41,6 +41,15 @@ the rest. Class names leave out the leading `App\`.
     - Such a panel does not ask for the password again, as `/admin` does.
     - `php artisan filament:assets` writes its scripts to `public/`, after each `composer install`.
     - It asks ui-avatars.com for a picture of the member's initials, unless it is given an avatar provider of the site's own.
+- **The admin screens and the Modern pages run only the scripts they print themselves** (a `Content-Security-Policy` with a nonce;
+  [security.md](internals/security.md#scripts-of-a-page)). With `OPENPNE_OPERATOR_RAW_HTML=true` the Modern pages have no such policy.
+  Classic pages have none either way.
+  - A `<script>` that the site added to `app.blade.php` or `admin.blade.php`, or that a package prints at `ModernHead` or
+    `ModernBodyEnd`, needs `{!! \App\Support\ScriptPolicy::attribute() !!}` in its tag. What that script loads needs nothing.
+  - `onclick="…"` in the HTML of a layout hook, `javascript:` links, `eval` and `document.write` of a script no longer
+    work on these pages.
+  - A server or proxy that puts scripts into the pages, for statistics for example, stops working there. Leave the
+    site out of it and add the script to `app.blade.php`.
 - **Thirteen admin settings pages are no longer Filament pages**: `Filament\Pages\` `SnsBaseSettings`, `RegistrationSettings`,
   `MemberPrivacySettings`, `SitePolicySettings`, `HtmlInsertionSettings`,
   `FeatureSettings`, `TimelineSettings`, `DiarySettings`, `GroupSettings`, `StickerSettings`, `ImageSettings`,
