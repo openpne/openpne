@@ -157,6 +157,10 @@ trait would infer `member_id`, so `Member::passkeys()` pins `user_id`.
   POST is throttled per IP (`passkey-login`) as abuse hygiene, and the options GET is not, since
   the login page's autofill fetches it on every view. The challenge is one session slot pulled on
   submit, so a second options fetch (another tab) invalidates the first ceremony.
+- **The login form waits for the page's own options request** (`passkeyOptionsAnswered()`, 10 seconds at
+  most). Both requests write the whole session, and a password manager can send the form first. The late
+  answer would then put the guest's session cookie back after the login, or drop the member who still owes
+  a second factor from the session, and the next page would be the login again.
 - **A posted credential is capped before it is read.** The package decodes the credential, CBOR
   included, while validating the request, before any challenge is checked; on sign-in, before the
   visitor is anyone. `App\Http\Requests\Concerns\LimitsCredentialLength` refuses each decoded field
