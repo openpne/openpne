@@ -7,17 +7,13 @@ namespace Tests\Feature\Admin;
 use App\Features\Reactions\ReactionColor;
 use App\Features\Reactions\ReactionEffect;
 use App\Features\Reactions\ReactionKind;
-use App\Filament\Resources\Files\Pages\ListFiles;
 use App\Models\Member;
 use App\Models\SiteReaction;
 use App\Models\TimelinePost;
-use Filament\Actions\DeleteAction;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
-use Livewire\Livewire;
 use Tests\Support\ImageBytes;
 use Tests\TestCase;
 
@@ -114,15 +110,15 @@ class SiteReactionItemsTest extends TestCase
 
     public function test_deleting_the_picture_on_the_files_page_takes_away_what_was_given(): void
     {
-        Filament::setCurrentPanel('admin');
         $picture = SiteReaction::factory()->picture()->create();
+        $file = $picture->file;
         $post = TimelinePost::factory()->create();
         DB::table('reactions')->insert(['reactable_type' => $post->getMorphClass(), 'reactable_id' => $post->id, 'member_id' => Member::factory()->create()->id, 'emoji' => $picture->token()]);
 
-        Livewire::test(ListFiles::class)->callTableAction(DeleteAction::class, $picture->file);
+        $this->post('/admin/files/delete', ['ids' => [$file->id]])->assertSessionHas('status');
 
         $this->assertModelMissing($picture);
-        $this->assertModelMissing($picture->file);
+        $this->assertModelMissing($file);
         $this->assertDatabaseCount('reactions', 0);
     }
 

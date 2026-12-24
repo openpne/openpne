@@ -107,7 +107,7 @@ class MemberOperationsTest extends TestCase
         $member = Member::factory()->create();
 
         foreach (['email', 'password', 'login', 'impersonate'] as $operation) {
-            $this->operate($member, $operation)->assertNotFound();
+            $this->operate($member, $operation)->assertMethodNotAllowed();
         }
         $this->get("/admin/members/{$member->id}")->assertNotFound();
         $this->put('/admin/members', ['email' => 'mine@example.test'])->assertMethodNotAllowed();

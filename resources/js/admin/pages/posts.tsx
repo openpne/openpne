@@ -71,6 +71,7 @@ export default function PostsPage({ title, note, links, url, kind, tabs, columns
             <DataList
                 key={kind}
                 name={`posts-${kind}`}
+                title={title}
                 list={list}
                 columns={columns.map((key) => ({ key, sortable: sortable.includes(key), ...all[key] }))}
                 searchLabel={t('Words, ID or name')}

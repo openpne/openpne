@@ -9,7 +9,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Tests\Feature\Filament\SearchAndNameOrderTest;
 use Tests\TestCase;
 
 /** How the search and the order by name read letters, which each database does its own way (App\Support\Database\SearchCollation). */
@@ -46,10 +45,23 @@ class MemberListCollationTest extends TestCase
         $this->assertSame([$this->named($name)->id], $this->ids(['q' => $name]));
     }
 
-    /** @return array<string, array{string}> */
+    /**
+     * PHP's and MySQL's lower case differ for these, so lowering the term in PHP and the column in
+     * SQL misses the very name that was typed.
+     *
+     * @return array<string, array{string}>
+     */
     public static function names(): array
     {
-        return SearchAndNameOrderTest::names();
+        return [
+            'dotted capital I' => ['İstanbul'],
+            'final sigma' => ['ΟΣ'],
+            'Deseret' => ['𐐀'],
+            'Georgian' => ['Ⴀ'],
+            'umlaut' => ['ÄRZTE'],
+            'full-width' => ['ＡＢＣ部'],
+            'acute' => ['Émile'],
+        ];
     }
 
     /** Created in neither the expected order nor its reverse, nor in the order of a plain comparison. */

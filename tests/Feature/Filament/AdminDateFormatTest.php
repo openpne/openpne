@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Filament;
 
-use App\Filament\Resources\Groups\Pages\ListGroups;
-use App\Models\Group;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
@@ -26,22 +23,6 @@ class AdminDateFormatTest extends TestCase
 
         Filament::setCurrentPanel('admin');
         $this->actingAsAdmin();
-    }
-
-    /**
-     * Rendered, not asserted against the configuration: this is what proves the default actually
-     * reaches a column, which reading the setter back would not.
-     */
-    public function test_an_instant_renders_as_sortable_digits_without_seconds(): void
-    {
-        Group::factory()->create(['created_at' => '2026-08-10 09:05:16']);
-
-        $rendered = Livewire::test(ListGroups::class)->assertSuccessful()->html();
-
-        $this->assertStringContainsString('2026-08-10 09:05', $rendered);
-        $this->assertStringNotContainsString('2026-08-10 09:05:16', $rendered, 'seconds reached a display');
-        // Filament's own default, which the panel replaces.
-        $this->assertStringNotContainsString('Aug 10, 2026', $rendered);
     }
 
     /**
