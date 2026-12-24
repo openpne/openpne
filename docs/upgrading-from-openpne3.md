@@ -23,8 +23,8 @@ can run at all, and one decides how to take the dump.
 
 - **MySQL 8.0.17 or later**, for both the source and the target. The upgrade is a set-based `INSERT...SELECT` over
   the OpenPNE 3 DDL; it does not run on SQLite. (An upgraded site is not obliged to stay on MySQL,
-  but [changing engine](changing-database-engine.md) is a separate operation and no part of this
-  one.)
+  but [changing engine](changing-database-engine.md), to MariaDB for one, is a separate operation, done once
+  the upgrade is [verified](#5-verify-before-switching-over): verifying reads the OpenPNE 3 tables, which are not copied.)
 - **OpenPNE 3 core 3.6.x or newer.** An older source is missing tables and columns the upgrade
   reads. It refuses to start and names each one rather than failing partway through.
 - **Database file storage** (OpenPNE 3's default), where every uploaded file has its bytes in a
@@ -156,7 +156,8 @@ Writes nothing. It prints the SQL each step would run, and — the part worth re
 The lines to act on start with one of these words, apart from the unprefixed instructions a
 first completion ends with (warming the pictures: §5; the surface switch, the tab icon, the Modern
 home, what a joined community opens and the home notice: "What the upgrade changed"); the rest is the
-`Site timezone` line to check, the dry run's `PLAN` lines and their SQL, progress, `Reset:` under
+`Site timezone` line to check, a line saying that the checks have begun (nothing follows it until they are
+done, minutes later on a large site), the dry run's `PLAN` lines and their SQL, progress, `Reset:` under
 `--force-restart`, and the closing `Finished in …`:
 
 | Line | Meaning |
@@ -302,19 +303,8 @@ Each step is committed as it finishes, so an interrupted run picks up from the f
 not complete; re-running is safe. A step that fails says so on one line (`FAIL <step>: …`) and
 the command exits 1; run it again with `-v` to see the whole exception.
 
-On a site with many members, most of the time goes to `password_wrap_members`, which hashes each
-member's password: allow 0.05 to 0.1 seconds a member, so 10,000 members take ten minutes or more. In
-a test with 10,000 members, 100,000 diaries, 300,000 diary comments, 200,000 messages and 20,000
-images, everything else took about two minutes. Note how long the rehearsal takes; the final run
-(stage 6) keeps the site closed for about as long.
-
-If `MemberProfileUpgrade` runs for minutes where the other steps take seconds, MySQL may be reading
-far more of the source's `member_profile` than it needs for each row. This has been seen when the
-step ran right after that table was filled, before InnoDB had recalculated its statistics. Stop the
-command; if `SHOW PROCESSLIST` still shows its query, `KILL` it and wait until the row is gone.
-Then run `ANALYZE TABLE member_profile;` on the source (with the prefix, or in the source
-database), and run the upgrade again: the step starts over, and the rows it copies are the same
-either way.
+Passwords take most of the time on a site with many members, and can be shared out among CPU cores:
+see [How long it takes](#how-long-it-takes).
 
 The run also records the set of steps it was started under. If you update OpenPNE 4 partway
 through a migration and the update changed that set — a step added, removed or reordered, the
@@ -336,6 +326,46 @@ run — unless an older version completed `MemberNotificationSettingUpgrade` in 
 the direct-message mail settings this version copies in steps of its own: that one is refused.
 That makes `--force-restart` a rehearsal tool. Once OpenPNE 4 is taking traffic, those
 tables are the live site.
+
+### How long it takes
+
+Measured on made-up sites, on a server with four CPU cores running PHP and MySQL 8.4 with its default
+settings. For every 10,000 members there were 100,000 diaries, 300,000 diary comments, 300,000
+timeline posts and talk messages, 200,000 messages and 1,000 communities:
+
+| Members | Pictures | Dry run | Run, without the passwords | Passwords, one process | Passwords, `--processes=4` | Verify |
+|---|---|---|---|---|---|---|
+| 10,000 | 30,000 | 40 seconds | 2 minutes | 9 minutes | 2.5 minutes | 30 seconds |
+| 30,000 | 90,000 | 2 minutes | 6.5 minutes | 26 minutes* | 9.5 minutes | 2 minutes |
+| 100,000 | 120,000 | 7 minutes | 22 minutes | 90 minutes* | 30 minutes* | 5 minutes |
+
+\* Worked out from the time a member took, not run.
+
+The time grows with the number of rows. Pictures cost the run almost nothing, since their table is moved and not copied, but
+verifying reads every one. PHP takes about 120 MB whatever the size of the site. A run stopped partway takes the time
+of the dry run, for its checks, and then of what was left. A real server is often slower than this one:
+note how long the rehearsal takes, as the final run (stage 6) keeps the site closed for about as long.
+
+On a site with many members, most of the time goes to `password_wrap_members`, which hashes each
+member's password, one after another: 0.05 to 0.1 seconds a member. Where the server has several CPU
+cores, let it hash as many at once:
+
+```console
+$ nproc
+$ php artisan openpne:upgrade-from-3 --processes=4
+```
+
+Each process takes about 100 MB of memory while it works. The option changes nothing else, so a run
+stopped partway can go on with another number, or without it. If one of the processes fails, for want of
+memory say, the run stops, and goes on when you run it again without the option.
+
+If `MemberProfileUpgrade` runs for minutes where the other steps take seconds, MySQL may be reading
+far more of the source's `member_profile` than it needs for each row. This has been seen when the
+step ran right after that table was filled, before InnoDB had recalculated its statistics. Stop the
+command; if `SHOW PROCESSLIST` still shows its query, `KILL` it and wait until the row is gone.
+Then run `ANALYZE TABLE member_profile;` on the source (with the prefix, or in the source
+database), and run the upgrade again: the step starts over, and the rows it copies are the same
+either way.
 
 ### Running it again loses what was set in OpenPNE 4
 
@@ -442,7 +472,9 @@ Then index the hashtags of the migrated timeline posts, which the copy carries a
 $ php artisan openpne:timeline-backfill-hashtags
 ```
 
-It is safe to run again, and only the timeline is indexed — a group's talk never parses hashtags.
+It is safe to run again, and only the timeline is indexed — a group's talk never parses hashtags. It takes
+a few minutes for every 50,000 posts with a `#` in them, and may run while the site is in use, so at the cutover it can
+wait until the site is open again.
 
 Pictures need nothing before the cutover: each migrated one is made on its first view, and its size
 and whether it animates (for a GIF or WebP, only under the `imgproxy` processor) are recorded then.
@@ -768,7 +800,8 @@ Then migrate the data people will actually keep using:
    that means a fresh database for the source too — the rehearsal moved the last one's `file_bin`
    away.
 5. Repeat stages 3 through 5 against it, giving `openpne:upgrade-from-3` and
-   `openpne:verify-upgrade` the same option you rehearsed with.
+   `openpne:verify-upgrade` the same option you rehearsed with. To keep the site closed for less time, leave out the
+   dry run: the run itself makes the same checks first, and stops before writing anything if one fails.
 6. Give the administrators their role ([stage 4](#4-run-the-upgrade)), and set again everything you had
    set or fixed inside OpenPNE 4 during the rehearsal
    ([the list](#running-it-again-loses-what-was-set-in-openpne-4)). This site is built from

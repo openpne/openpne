@@ -79,7 +79,7 @@ class UpgradeRunnerTest extends TestCase
 
     public function test_the_guards_still_print_the_json_report(): void
     {
-        $cases = [['--source-prefix' => 'bad-prefix!'], ['--source-database' => 'bad db']];
+        $cases = [['--source-prefix' => 'bad-prefix!'], ['--source-database' => 'bad db'], ['--processes' => '0'], ['--processes' => 'all']];
         if (DB::connection()->getDriverName() !== 'mysql') {
             $cases[] = [];
         }
