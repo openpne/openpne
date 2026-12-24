@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import { afterEach, expect, test, vi } from 'vitest';
 import { ConversationComposer } from './composer';
 import { SendFailed } from '@/lib/chat/use-chat-stream';
+import { shrink } from '@/lib/image-shrink';
 import { fakeT } from '@/lib/test-i18n';
 import { renderWithProviders } from '@/lib/test-render';
 
@@ -10,6 +11,8 @@ vi.mock('@/lib/i18n', () => ({ useT: () => fakeT }));
 
 // The composer reads the upload policy from the page's shared props.
 vi.mock('@inertiajs/react', () => ({ usePage: () => ({ props: { imageUpload: { accept: 'image/jpeg,image/png,image/gif,image/webp', shrink: null, attachmentMaxBytes: 1024 } } }) }));
+
+vi.mock('@/lib/image-shrink', () => ({ shrink: vi.fn(async (file: File) => file) }));
 
 afterEach(() => {
     cleanup();
@@ -172,4 +175,25 @@ test('a refused picture with no text puts nothing before what was typed since', 
     fireEvent.change(field, { target: { value: 'later' } });
     await act(async () => refuse(new Error()));
     expect(field.value).toBe('later');
+});
+
+test('a send while the pictures are shrunk takes the text at once and goes with the shrunk ones', async () => {
+    let finish!: (shrunk: File) => void;
+    vi.mocked(shrink).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const onSend = vi.fn(async () => {});
+    const form = mount(onSend);
+    const field = screen.getByLabelText<HTMLTextAreaElement>('Message');
+
+    fireEvent.change(form.querySelector('input[type=file]')!, { target: { files: [new File(['raw'], 'a.heic', { type: 'image/heic' })] } });
+    fireEvent.change(field, { target: { value: 'hello' } });
+    fireEvent.submit(form);
+    expect(field.value).toBe('');
+    fireEvent.change(field, { target: { value: 'next' } });
+    expect(onSend).not.toHaveBeenCalled();
+
+    await act(async () => finish(new File(['s'], 'a.jpg', { type: 'image/jpeg' })));
+    await waitFor(() => expect(onSend).toHaveBeenCalledOnce());
+    expect(onSend).toHaveBeenCalledWith('hello', [expect.objectContaining({ name: 'a.jpg' })]);
+    await waitFor(() => expect(form.querySelector('img')).toBeNull());
+    expect(field.value).toBe('next');
 });

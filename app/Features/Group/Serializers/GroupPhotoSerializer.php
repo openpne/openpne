@@ -30,7 +30,7 @@ final class GroupPhotoSerializer
      * open, and by when it was posted: a comment on an old topic does not make its pictures new.
      *
      * @param  array{talk: bool, topic: bool, event: bool}  $open  GroupPlace::openSections()
-     * @return list<array{source: string, href: string, image: array}>
+     * @return list<array{source: string, href: string, at: string, image: array}>
      */
     public static function strip(Member $viewer, Group $group, array $open): array
     {

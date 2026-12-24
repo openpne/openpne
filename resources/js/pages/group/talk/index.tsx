@@ -650,7 +650,7 @@ export default function GroupTalkIndex() {
             {!atBottom && (
                 // `mb-0` because zero height still takes the margin the page puts under every child
                 // but the last, which would cost the pill 16px of page each time it appears.
-                <div className="pointer-events-none sticky bottom-offset-17 z-20 mb-0 flex h-0 items-end justify-center">
+                <div data-over-foot className="pointer-events-none sticky bottom-offset-17 z-20 mb-0 flex h-0 items-end justify-center">
                     <Button
                         size="sm"
                         variant="secondary"

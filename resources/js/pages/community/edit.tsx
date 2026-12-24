@@ -104,7 +104,7 @@ export default function CommunityEdit() {
                         />
                     </Field>
 
-                    <Field label={t('Description')} htmlFor="description">
+                    <Field label={t('Description (optional)')} htmlFor="description" error={form.errors.description}>
                         <Textarea
                             id="description"
                             rows={5}
@@ -181,7 +181,7 @@ export default function CommunityEdit() {
                     {/* Field wraps only the file input (single control) so its id/aria wiring reaches it;
                         the existing-image + remove control is a sibling below, not a second child. */}
                     <div className="space-y-2">
-                        <Field label={t('Image')} htmlFor="image" error={form.errors.image}>
+                        <Field label={t('Image (optional)')} htmlFor="image" error={form.errors.image}>
                             <SingleImageInput id="image" picked={image} />
                         </Field>
                         {group?.imageUrl && (

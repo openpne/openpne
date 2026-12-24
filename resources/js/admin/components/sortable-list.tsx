@@ -1,5 +1,6 @@
-import { GripVertical } from 'lucide-react';
+import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -22,22 +23,23 @@ interface Drag {
 /** How near an edge of the window a dragged row starts to scroll it. */
 const EDGE = 72;
 
-/** A list put in order by dragging a row's handle, or with the arrow keys on it. */
+/** A list put in order by dragging a row's handle, with the arrow keys on it, or with the two buttons a press on it shows. */
 export function SortableList<Item extends { id: number }>({ items, nameOf, onMove, children }: Props<Item>) {
     const t = useT();
     const list = useRef<HTMLUListElement>(null);
     const [drag, setDrag] = useState<Drag | null>(null);
     const [said, setSaid] = useState('');
     const stop = useRef<(() => void) | null>(null);
+    /** The item whose buttons are shown, for whoever cannot drag (WCAG 2.5.7). */
+    const [pressed, setPressed] = useState<number | null>(null);
+    const carried = useRef(false);
     // A row moved in the document loses focus, and the next key would go nowhere.
-    const refocus = useRef<number | null>(null);
+    const refocus = useRef<HTMLElement | null>(null);
 
     useEffect(() => () => stop.current?.(), []);
     useEffect(() => {
-        if (refocus.current !== null) {
-            list.current?.querySelector<HTMLElement>(`[data-handle="${refocus.current}"]`)?.focus();
-            refocus.current = null;
-        }
+        refocus.current?.focus();
+        refocus.current = null;
     });
 
     const start = (from: number) => (event: PointerEvent<HTMLElement>) => {
@@ -55,10 +57,12 @@ export function SortableList<Item extends { id: number }>({ items, nameOf, onMov
         }
         const startedAt = event.clientY + window.scrollY;
         let y = event.clientY;
+        carried.current = false;
         let now: Drag = { from, to: from, by: 0, height: own.height };
         // The rows stay where they are in the document until the drop, or a touch on one of them would end.
         const follow = () => {
             const by = y + window.scrollY - startedAt;
+            carried.current ||= Math.abs(by) > 4;
             const middle = own.top + own.height / 2 + by;
             const above = rows.filter((row, index) => index !== from && row.top + row.height / 2 < middle).length;
             now = { ...now, by, to: above };
@@ -96,17 +100,21 @@ export function SortableList<Item extends { id: number }>({ items, nameOf, onMov
         setDrag(now);
     };
 
+    const moveTo = (from: number, to: number, item: Item) => {
+        if (to >= 0 && to < items.length && !drag) {
+            refocus.current = document.activeElement as HTMLElement | null;
+            setSaid(t(':name, :position of :total', { name: nameOf(item), position: to + 1, total: items.length }));
+            onMove(from, to);
+        }
+    };
+
     const step = (from: number, item: Item) => (event: KeyboardEvent) => {
         const to = event.key === 'ArrowUp' ? from - 1 : event.key === 'ArrowDown' ? from + 1 : null;
         if (to === null) {
             return;
         }
         event.preventDefault();
-        if (to >= 0 && to < items.length && !drag) {
-            refocus.current = item.id;
-            setSaid(t(':name, :position of :total', { name: nameOf(item), position: to + 1, total: items.length }));
-            onMove(from, to);
-        }
+        moveTo(from, to, item);
     };
 
     return (
@@ -129,17 +137,49 @@ export function SortableList<Item extends { id: number }>({ items, nameOf, onMov
                             {children(
                                 item,
                                 items.length > 1 && (
-                                    <button
-                                        type="button"
-                                        data-handle={item.id}
-                                        aria-label={t('Move :name', { name: nameOf(item) })}
-                                        title={t('Drag, or press the up and down arrow keys')}
-                                        className="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-field text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
-                                        onPointerDown={start(index)}
-                                        onKeyDown={step(index, item)}
-                                    >
-                                        <GripVertical className="size-5" aria-hidden />
-                                    </button>
+                                    <>
+                                        <button
+                                            type="button"
+                                            aria-label={t('Move :name', { name: nameOf(item) })}
+                                            aria-expanded={pressed === item.id}
+                                            title={t('Drag, press, or use the up and down arrow keys')}
+                                            className="flex size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-field text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring active:cursor-grabbing"
+                                            onPointerDown={start(index)}
+                                            onKeyDown={step(index, item)}
+                                            onClick={() => {
+                                                if (!carried.current) {
+                                                    setPressed(pressed === item.id ? null : item.id);
+                                                }
+                                                carried.current = false;
+                                            }}
+                                        >
+                                            <GripVertical className="size-5" aria-hidden />
+                                        </button>
+                                        {pressed === item.id && (
+                                            <>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="icon"
+                                                    aria-label={t('Move up')}
+                                                    aria-disabled={index === 0}
+                                                    onClick={() => moveTo(index, index - 1, item)}
+                                                >
+                                                    <ArrowUp className={cn('size-4', index === 0 && 'opacity-40')} aria-hidden />
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="icon"
+                                                    aria-label={t('Move down')}
+                                                    aria-disabled={index === items.length - 1}
+                                                    onClick={() => moveTo(index, index + 1, item)}
+                                                >
+                                                    <ArrowDown className={cn('size-4', index === items.length - 1 && 'opacity-40')} aria-hidden />
+                                                </Button>
+                                            </>
+                                        )}
+                                    </>
                                 ),
                                 index,
                             )}

@@ -27,7 +27,7 @@
         <x-link-card :record="$message" />
         @foreach (\App\Files\PostAttachments::partition($message->images)['images'] as $image)
             @if ($image->file)
-                <a href="{{ $image->file->url() }}" rel="lightbox" aria-label="{{ __('Image') }}"><div><img class="timeline-post-image" src="{{ $image->file->thumbnailUrl(600, 600) }}" alt=""></div></a>
+                <a href="{{ $image->file->url() }}" rel="lightbox" aria-label="{{ __('Image') }} {{ $image->number }}"><div><img class="timeline-post-image" src="{{ $image->file->thumbnailUrl(600, 600) }}" alt=""></div></a>
             @endif
         @endforeach
         @include('group-topic._files', ['images' => $message->images])

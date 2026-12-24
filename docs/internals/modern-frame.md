@@ -108,7 +108,12 @@ The bar is one height on every screen that has one, and the shell publishes it t
 `--modern-place-bar`. Whatever sticks below the bar adds it to its own offset (`top-below-place-*`),
 an anchor adds it to its scroll margin (`scroll-mt-below-place-*`), and a focused control in
 `<main>` outside a sticky element takes it, with the phone's header and bottom tabs, as its scroll
-margin. A screen with no place bar leaves the variable unset.
+margin. A screen with no place bar leaves the variable unset. What floats above the bottom tabs or the composer
+counts as well, as `--modern-over-foot`: the shell sets it where it draws the action button on a phone, and a
+floating control of a page's own is marked `data-over-foot`.
+
+A form the server refused is brought to its first refused field
+([`focus-first-error.ts`](../../resources/js/lib/focus-first-error.ts)), which the field's own `aria-invalid` finds.
 
 ## Content kinds
 

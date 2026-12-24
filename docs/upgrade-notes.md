@@ -28,7 +28,7 @@ the rest. Class names leave out the leading `App\`.
   `Filament\Resources\Navigations` are `Admin\Items\Gadgets` and `Admin\Items\Navigations`, with their forms in
   `resources/js/admin/pages/gadget-form.tsx` and `navigation-form.tsx`, and `Filament\Pages\GadgetLayoutSettings` is the class of
   the same name in `Admin\Settings\Screens`. A gadget kind the site added needs no change: the form is drawn from its `configFields()`.
-  Their order is set by dragging, or with the arrow keys, and no longer by a number.
+  Their order is set by dragging, with the arrow keys or with two buttons, and no longer by a number.
 - **So are terms, theme, custom CSS and HTML, banners and cache tools**: `Filament\Pages\` `TermSettings`, `ThemeSettings`,
   `DesignSettings` and `BannerSettings` are the classes of the same names in `Admin\Settings\Screens`, `Filament\Pages\CacheTools` is
   `Admin\System\CacheTools`, and `Filament\Resources\BannerImages` is `Admin\Items\BannerImages`. Gone with them:
@@ -56,6 +56,24 @@ the rest. Class names leave out the leading `App\`.
   `filament.admin.pages.diary-settings` and the like) stops every admin page with "Route not defined", since the sidebar
   is on all of them. Link to `/admin/members` or the class's `getUrl()`. Render hooks of the Filament panel are not drawn on
   the moved screens.
+- **`phpseclib/phpseclib`** is no longer installed: `replace` in `composer.json` leaves it out. OpenPNE used it only
+  to make the keys of `passport:keys`, which OpenSSL now makes. A site whose own code or added package uses it
+  takes that line out and runs `composer update phpseclib/phpseclib`. In `tests/Feature/Architecture/LeftOutPackagesTest.php`
+  it deletes the test of phpseclib and takes the name out of the list in the last test. Composer refuses a package that needs
+  phpseclib 3 (Laravel's SFTP disk does) until the line is out; of one that needs 4 it reports no problem,
+  and the class is missing when it runs.
+- **`laravel-lang/common`** and `composer lang-update` are gone. The messages of Laravel in `lang/{ja,en}` are
+  edited by hand, and nothing overwrites them any more.
+- **`lang/{ja,en}/actions.php` and `http-statuses.php`** are gone; no screen used them. A site whose own
+  code calls `__('actions.…')` or `__('http-statuses.…')` keeps the files, and adds their names to `APP_REFERENCE_GROUPS` in
+  `Console\Commands\CheckTranslationsCommand`.
+- **`laravel-react-i18n`** is gone. `useT()` works as before; code that called `useLaravelReactI18n()` outside a page
+  uses `lookUp()` of `resources/js/lib/dictionary`, under the name `t` so that `i18n:check` still finds its texts, and `components/sync-locale` is `lib/document-locale`.
+- **`radix-ui`**, which brings every Radix component, is replaced by the packages of the six in use
+  (`@radix-ui/react-dialog` and so on). A site that uses another one adds its package, and imports it as
+  `import * as Tabs from '@radix-ui/react-tabs'`.
+- **`concurrently`** is gone: `composer dev` runs Laravel's `php artisan dev`, which starts the same four processes
+  and leaves the others running when one stops. It asks npm for its runner at each start, so it needs the network.
 
 ## 4.0.0-alpha.5
 

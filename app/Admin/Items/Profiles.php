@@ -327,8 +327,15 @@ final class Profiles extends ItemsScreen
             return $untouched ? ['nullable', 'string'] : [$presence, 'string', 'max:255'];
         });
 
+        // Members could save nothing any more: a field they have to answer, with no answer to choose.
+        $answerable = static function (string $attribute, mixed $value, Closure $fail) use ($values): void {
+            if ($value === [] && filter_var($values['is_required'], FILTER_VALIDATE_BOOLEAN)) {
+                $fail(__('Add at least one option, or turn "Required" off.'));
+            }
+        };
+
         return [
-            'options' => ['present', 'array', 'list', 'max:1000'],
+            'options' => ['present', 'array', 'list', 'max:1000', $answerable],
             'options.*' => ['array'],
             'options.*.id' => ['required', 'integer'],
             'options.*.caption_ja' => $rules('caption_ja', 'required'),

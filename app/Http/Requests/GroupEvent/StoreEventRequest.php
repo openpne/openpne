@@ -184,6 +184,19 @@ class StoreEventRequest extends FormRequest
         return $this->copySource()?->images->load('file')->whereIn('id', $ids)->values() ?? new Collection;
     }
 
+    /**
+     * The stock message would put the rule's own word "today" before the reader.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'open_date.after_or_equal' => __('Choose today or a later date.'),
+            'application_deadline.after_or_equal' => __('Choose today or a later date.'),
+        ];
+    }
+
     /** @return array<string, string> */
     public function attributes(): array
     {

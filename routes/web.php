@@ -141,8 +141,7 @@ Route::post('/locale', function (Request $request) {
         }
     }
 
-    // A full page load: the React i18n provider reads `locale` only at app boot, so an XHR-followed
-    // 302 would leave it on the old locale.
+    // A full page load leaves nothing that was drawn, or fetched ahead, in the old locale.
     $target = SameOriginReferer::namedOr($request, route('home'));
     if ($request->header('X-Inertia')) {
         return Inertia::location($target);

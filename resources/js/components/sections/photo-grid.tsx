@@ -2,12 +2,15 @@ import { Link } from '@inertiajs/react';
 import type { GridImage } from '@/components/image-grid';
 import { useT } from '@/lib/i18n';
 import { fitFallbackUrl, fitSrcSet } from '@/lib/image-sources';
+import { useDateFormat } from '@/lib/use-date-format';
 import { cn } from '@/lib/utils';
 
 export interface HomePhoto {
     /** Which kind of content the picture is attached to — what the tile's link announces. */
     source: 'diary' | 'timeline' | 'talk' | 'topic' | 'topicComment' | 'event' | 'eventComment';
     href: string;
+    /** When it was posted, which tells one link of the grid from the next. */
+    at: string;
     image: GridImage;
 }
 
@@ -33,20 +36,21 @@ const TILE_SIZES = '(min-width: 40rem) 13.25rem, 31vw';
  */
 export function PhotoGrid({ photos }: { photos: HomePhoto[] }) {
     const t = useT();
+    const date = useDateFormat();
 
     // The picture is decorative, so the link needs a name of its own: what it opens.
     const linkName = photoLinkNames(t);
 
     return (
         <ul className="grid grid-cols-6 gap-1.5">
-            {photos.map(({ source, href, image }, index) => {
+            {photos.map(({ source, href, at, image }, index) => {
                 const lead = index < LEAD;
 
                 return (
                     <li key={`${source}-${image.id}`} className={lead ? 'col-span-3' : 'col-span-2'}>
                         <Link
                             href={href}
-                            aria-label={linkName[source]}
+                            aria-label={`${linkName[source]}, ${date.absolute(at)}`}
                             className={cn(
                                 'block overflow-hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                                 lead ? 'aspect-[4/3]' : 'aspect-square',
