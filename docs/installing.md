@@ -614,6 +614,9 @@ line of `.env` starts with `OPENPNE_VAPID_PUBLIC_KEY=`, generate the site's keys
 php artisan webpush:vapid --show
 ```
 
+Where it answers `Unable to create the key`, PHP cannot read the host's `openssl.cnf`. The keys do
+not need it: run `OPENSSL_CONF=/dev/null php artisan webpush:vapid --show` instead.
+
 Copy the two values it prints into `.env`, under these names:
 
 ```ini
