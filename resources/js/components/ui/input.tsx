@@ -26,15 +26,17 @@ const inputVariants = cva(
 
 type Props = ComponentProps<'input'> & VariantProps<typeof inputVariants>;
 
+const PICKER_TYPES = new Set(['date', 'time', 'datetime-local', 'month', 'week']);
+
 export function Input({ className, variant, ...props }: Props) {
     return (
         <input
             className={cn(
                 inputVariants({ variant }),
-                // iOS Safari sizes a date or time field by its own UA rules and ignores the author width, so
-                // appearance-none puts the box back under this stylesheet and the value part is
-                // left-aligned to sit like every other input's text.
-                (props.type === 'date' || props.type === 'time') && 'appearance-none [&::-webkit-date-and-time-value]:text-left',
+                // iOS Safari gives a date or time field its own minimum width and lays the padding outside the
+                // width, so the field runs past its column. appearance-none puts the box back under this
+                // stylesheet, and the value part is left-aligned to sit like every other input's text.
+                props.type !== undefined && PICKER_TYPES.has(props.type) && 'appearance-none [&::-webkit-date-and-time-value]:text-left',
                 className,
             )}
             {...props}
