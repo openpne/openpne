@@ -95,6 +95,10 @@ const APPEARANCE = ['color', 'typography', 'spacing', 'shape', 'effects', 'motio
 // contract that writes its own allow inherits nothing, so each one spreads this too.
 const LAYOUT = ['layout', 'mb-offset-*', 'top-offset-*', 'bottom-offset-*', 'top-safe', 'top-safe-*', 'right-safe', 'right-safe-*', 'bottom-safe', 'bottom-safe-*', 'left-safe', 'left-safe-*'];
 
+// The rules that read types run on these; the scripts under public/ have none.
+const SHIPPED_TS = ['resources/js/**/*.{ts,tsx}'];
+const TEST_TS = ['resources/js/**/*.test.{ts,tsx}', 'resources/js/**/test-*.{ts,tsx}', 'tests/e2e/**/*.ts'];
+
 export default tseslint.config(
     { ignores: ['public/build', 'public/js/filament'] },
     js.configs.recommended,
@@ -107,6 +111,31 @@ export default tseslint.config(
         rules: {
             'react-hooks/rules-of-hooks': 'error',
             'react-hooks/exhaustive-deps': 'error',
+        },
+    },
+    ...tseslint.configs.recommendedTypeCheckedOnly.map((config) => ({ ...config, files: SHIPPED_TS, ignores: TEST_TS })),
+    {
+        files: [...SHIPPED_TS, ...TEST_TS],
+        languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    },
+    {
+        files: SHIPPED_TS,
+        ignores: TEST_TS,
+        rules: {
+            // An async function handed to onClick or addEventListener is how a handler is written here. It answers
+            // for its own failure inside, since nobody is left to catch it.
+            '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: false }],
+        },
+    },
+    {
+        // An assertion nobody awaits passes whatever it finds.
+        files: TEST_TS,
+        plugins: { '@typescript-eslint': tseslint.plugin },
+        rules: {
+            '@typescript-eslint/no-floating-promises': [
+                'error',
+                { allowForKnownSafeCalls: [{ from: 'package', name: ['test', 'describe', 'it'], package: 'node:test' }] },
+            ],
         },
     },
     {

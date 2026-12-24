@@ -509,7 +509,7 @@ test('a press held in a dialog of the row is no press on the row', async () => {
     const name = await screen.findByText('Aoi');
     vi.useFakeTimers();
     fireEvent.pointerDown(name, { pointerType: 'touch', isPrimary: true, clientX: 10, clientY: 10 });
-    act(() => vi.advanceTimersByTime(600));
+    act(() => void vi.advanceTimersByTime(600));
     vi.unstubAllGlobals();
 
     expect(onOpenActions).not.toHaveBeenCalled();

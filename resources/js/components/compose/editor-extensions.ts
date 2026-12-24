@@ -20,8 +20,10 @@ import { emphasisPairs, MARK_SEPARATOR, pendingMark, pendingTags, settleMarks } 
 import type { EmphasisPair } from './emphasis-delimiters.ts';
 
 /** marked's built-in list tokenizer, wrapped below to neutralise GFM task-item detection. */
+// eslint-disable-next-line @typescript-eslint/unbound-method -- called below with the tokenizer as `this`
 const originalListTokenizer = Tokenizer.prototype.list;
 
+// eslint-disable-next-line @typescript-eslint/unbound-method -- called below with the tokenizer as `this`
 const originalInlineTextTokenizer = Tokenizer.prototype.inlineText;
 
 /**
@@ -353,7 +355,7 @@ const MarkdownImage = Node.create({
     parseMarkdown(token: MarkdownToken) {
         return {
             type: 'markdownImage',
-            attrs: { src: token.href ?? '', alt: token.text ?? '', title: token.title ?? null },
+            attrs: { src: (token.href as string | undefined) ?? '', alt: token.text ?? '', title: (token.title as string | null | undefined) ?? null },
         };
     },
 

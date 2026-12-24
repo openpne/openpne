@@ -319,7 +319,7 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
 
             return;
         }
-        send(grant);
+        void send(grant);
     };
 
     const revoke = async (id: number) => {
@@ -438,7 +438,7 @@ function TokenPanel({ account, tokens, reauth }: { account: MemberRef; tokens: T
                     setDialog({ open: false, notice: null });
                     if (resend.current) {
                         resend.current = false;
-                        send(confirmed);
+                        void send(confirmed);
                     }
                 }}
             />

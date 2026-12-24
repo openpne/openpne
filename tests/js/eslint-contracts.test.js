@@ -2,17 +2,31 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
+import tseslint from 'typescript-eslint';
 
 // `no-restricted-syntax` options are replaced wholesale by a later config block for the same files,
 // so a green lint says nothing about whether these still apply.
 
-const eslint = new ESLint({ cwd: fileURLToPath(new URL('../../', import.meta.url)) });
+const cwd = fileURLToPath(new URL('../../', import.meta.url));
+// Most paths below name no file on disk, and the rules that read types refuse such a path outright.
+const eslint = new ESLint({ cwd, overrideConfig: tseslint.configs.disableTypeChecked });
 
 async function messages(code, filePath) {
     const [result] = await eslint.lintText(code, { filePath });
 
     return result.messages.map((m) => m.message);
 }
+
+test('a promise nobody awaits is refused in a module, a component test and a browser test, and a registered test is not one', async () => {
+    const typed = new ESLint({ cwd });
+    const floating = async (code, filePath) =>
+        (await typed.lintText(code, { filePath }))[0].messages.filter((m) => m.ruleId === '@typescript-eslint/no-floating-promises').length;
+
+    for (const file of ['resources/js/app.tsx', 'resources/js/components/chat-separators.test.tsx', 'tests/e2e/diary.spec.ts']) {
+        assert.equal(await floating('Promise.resolve(1);\n', file), 1, file);
+    }
+    assert.equal(await floating("import { test } from 'node:test';\ntest('x', () => {});\n", 'resources/js/lib/back-nav.test.ts'), 0);
+});
 
 const REFUSED = 'A glob over modules here can ship test modules.';
 
@@ -177,7 +191,8 @@ test('a Modern module is refused an appearance class on a styled ui component, a
 // as many findings as it had, and one more reports them all.
 test('a suppressed file keeps its count of restyles and is reported whole when it grows', async () => {
     const suppressing = new ESLint({
-        cwd: fileURLToPath(new URL('../../', import.meta.url)),
+        cwd,
+        overrideConfig: tseslint.configs.disableTypeChecked,
         applySuppressions: true,
         suppressionsLocation: 'tests/js/fixtures/eslint-suppressions.json',
     });

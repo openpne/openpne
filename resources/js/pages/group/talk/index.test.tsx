@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import GroupTalkIndex from './index';
@@ -121,7 +121,7 @@ test('a tap on a row that was not drawn again still reaches the page as it now s
 
     // Row 1 still holds the handlers it was first drawn with; the page behind them now knows row
     // 2's tap is out, and a second one on it is refused rather than sent.
-    act(() => fireEvent.click(screen.getByRole('button', { name: 'react to 1' })));
+    fireEvent.click(screen.getByRole('button', { name: 'react to 1' }));
     fireEvent.click(screen.getByRole('button', { name: 'react to 2' }));
     expect(react.mock.calls).toEqual([
         [2, '👍', 'add'],

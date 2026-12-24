@@ -27,7 +27,7 @@ test('a page arrived at is named, without the unread count, and a page shown aga
         window.history.replaceState(null, '', path);
         act(() => navigate({ detail: { page: { props: { unread: { notifications: 3 } } } } }));
         document.title = title;
-        act(() => vi.advanceTimersByTime(100));
+        act(() => void vi.advanceTimersByTime(100));
     };
 
     arrive('/diary/list', '(3) Diaries - SNS');
@@ -36,6 +36,6 @@ test('a page arrived at is named, without the unread count, and a page shown aga
     arrive('/diary/4', '(3) A walk - SNS');
     expect(container.textContent).toBe('A walk - SNS');
 
-    act(() => vi.advanceTimersByTime(5_000));
+    act(() => void vi.advanceTimersByTime(5_000));
     expect(container.textContent).toBe('');
 });
