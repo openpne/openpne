@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests\Concerns;
 
 use App\Features\Polls\PollDraft;
+use App\Rules\FourDigitYear;
 use App\Support\BodyFormat;
 use App\Support\Feature;
 use Carbon\CarbonImmutable;
@@ -53,7 +54,8 @@ final class PollRules
             'poll.options.*' => ['string', 'max:'.PollDraft::MAX_LABEL, 'distinct:strict'],
             'poll.multiple' => ['boolean'],
             'poll.names' => ['boolean'],
-            'poll.closes_at' => ['nullable', 'date', 'after:now'],
+            // The last day is left out, being the year 10000 in a timezone further east.
+            'poll.closes_at' => ['nullable', 'date', new FourDigitYear, 'after:now', 'before:9999-12-31'],
         ];
     }
 
