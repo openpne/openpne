@@ -86,6 +86,7 @@ class BootCachesTest extends TestCase
             'a route' => [fn (string $base) => file_put_contents("{$base}/routes/web.php", '<?php // more')],
             'a setting file' => [fn (string $base) => touch("{$base}/config/app.php", 1)],
             'a screen of the admin panel gone' => [fn (string $base) => touch("{$base}/app/Filament/Pages", 1)],
+            'the keys of OAuth' => [fn (string $base) => mkdir("{$base}/storage") && touch("{$base}/storage/oauth-private.key")],
             'a new listener' => [fn (string $base) => file_put_contents("{$base}/app/Listeners/Friend/Another.php", '<?php')],
         ];
     }
