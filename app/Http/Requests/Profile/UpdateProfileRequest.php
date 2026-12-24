@@ -7,7 +7,6 @@ use App\Features\Profile\AgeVisibility;
 use App\Features\Profile\Data\ProfileFormData;
 use App\Features\Profile\ProfileFieldRules;
 use App\Models\Member;
-use App\Models\MemberProfile;
 use App\Models\Profile;
 use App\Support\Visibility;
 use Illuminate\Database\Eloquent\Collection;
@@ -100,13 +99,11 @@ class UpdateProfileRequest extends FormRequest
      */
     private function storedVisibilities(): array
     {
-        return $this->storedVisibilities ??= $this->user()->memberProfiles()->get()
-            ->reduce(function (array $carry, MemberProfile $row): array {
-                // A checkbox stores one row per choice, all written with the same audience.
-                $carry[$row->profile_id] ??= $row->visibility;
-
-                return $carry;
-            }, []);
+        return $this->storedVisibilities ??= $this->user()->memberProfiles()->orderBy('id')->get()
+            ->groupBy('profile_id')
+            // The first row, as EditProfileFields reads it: a checkbox stores one row per choice, all written with the same audience.
+            ->map(fn (Collection $rows): ?Visibility => $rows->first()->visibility)
+            ->all();
     }
 
     /** @return array<string, string> */

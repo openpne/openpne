@@ -83,8 +83,10 @@ class SaveBrandingSettings
         // be handed a file that is already gone.
         $this->settings->clearCache();
 
-        // A Branding save is the operator's one way to have the generated icon drawn again.
-        if ($brandColor !== null) {
+        // A Branding save is the operator's one way to have the generated icon drawn again. One that takes the
+        // uploaded favicon away needs the drawing at once.
+        $favicon = SnsSettingKey::BrandFaviconFile->value;
+        if ($brandColor !== null && ! (array_key_exists($favicon, $files) && $files[$favicon] === null)) {
             try {
                 $this->raster->prune('');
             } catch (Throwable $e) {

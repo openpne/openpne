@@ -40,7 +40,7 @@ export function BottomNav({ hidden }: { hidden?: boolean }) {
             // Side insets for landscape: the bar spans inset-x-0, so the outer tabs would otherwise
             // fall under the display cutout / corner radius.
             className={cn(
-                'fixed inset-x-0 bottom-screen z-20 border-t border-border bg-background/90 pr-safe pb-safe pl-safe backdrop-blur transition-transform duration-200 motion-reduce:transition-none lg:hidden',
+                'fixed inset-x-0 bottom-screen z-20 border-t border-border bg-background pr-safe pb-safe pl-safe transition-transform duration-200 motion-reduce:transition-none lg:hidden',
                 hidden && 'translate-y-full',
             )}
         >

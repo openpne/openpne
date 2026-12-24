@@ -167,6 +167,16 @@ class SiteIconRasterTest extends TestCase
         $this->assertTrue(app(GeneratedIcon::class)->hasRaster());
     }
 
+    public function test_a_save_that_takes_the_uploaded_favicon_away_keeps_the_raster_that_replaces_it(): void
+    {
+        $this->send()->assertNoContent();
+
+        app(SaveBrandingSettings::class)((string) brand_color(), [SnsSettingKey::BrandFaviconFile->value => null]);
+
+        $this->freshRequestState();
+        $this->assertTrue(app(GeneratedIcon::class)->hasRaster());
+    }
+
     public function test_a_raster_that_cannot_be_discarded_does_not_fail_the_save(): void
     {
         Exceptions::fake();
@@ -199,7 +209,8 @@ class SiteIconRasterTest extends TestCase
         $file = app(FileUploader::class)->store(UploadedFile::fake()->image('icon.png', 32, 32), explicitVisibility: File::VISIBILITY_PUBLIC);
         $this->setSnsSetting(SnsSettingKey::BrandFaviconFile, $file->name);
         $this->setSnsSetting(SnsSettingKey::SnsName, 'Renamed');
-        $this->actingAsAdmin($admin)->get('/admin')->assertOk()->assertDontSee('data-site-icon-raster', false);
+        // The generated icon still answers the sizes an upload cannot fill.
+        $this->actingAsAdmin($admin)->get('/admin')->assertOk()->assertSee('data-site-icon-raster', false);
     }
 
     public function test_a_session_whose_password_changed_is_sent_to_log_in_again(): void

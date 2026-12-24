@@ -88,8 +88,8 @@ class Op3RetiredScreenRedirectTest extends TestCase
         $this->actingAs($viewer)->get("/message/smtChain?id={$other->id}")
             ->assertRedirect(route('message.compose', ['id' => $other->id]));
 
-        // A number no id can hold names no member; compose answers it, not a type error here.
-        $this->actingAs($viewer)->get('/message/chain/99999999999999999999')->assertRedirect();
+        // A number no id can hold names no member.
+        $this->actingAs($viewer)->get('/message/chain/99999999999999999999')->assertNotFound();
 
         config(['openpne.surface_mode' => 'modern_default']);
         $this->actingAs($viewer)->get(route('message.compose', ['id' => $other->id]))
