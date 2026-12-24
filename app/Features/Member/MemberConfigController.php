@@ -311,12 +311,12 @@ class MemberConfigController extends Controller
                 ->with('status', __('Your password was already changed with this identity check.'));
         }
 
-        // Logged before the fallible enqueue, which must not suppress the audit record.
+        // Logged before the enqueue, whose failure is reported: the password is changed by now.
         SecurityLog::event('password.changed', ['guard' => 'member', 'member_id' => $viewer->getKey()]);
 
-        $viewer->notify((new PasswordChangedNotification(
+        rescue(fn () => $viewer->notify((new PasswordChangedNotification(
             $viewer->locale ?? SiteLocale::default(), now()->getTimestamp(), UserAgentLabel::for(request()->userAgent()),
-        ))->sentTo($viewer->email));
+        ))->sentTo($viewer->email)));
 
         return $this->savedRedirect($request, MemberConfigCategory::Password);
     }

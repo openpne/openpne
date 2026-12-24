@@ -60,9 +60,9 @@ class MemberPasskeyController extends Controller
             RecoveryCodesPage::moveAfterRegistration($request->session());
         }
 
-        // Logged before the fallible enqueue, which must not suppress the audit record.
+        // Logged before the enqueue, whose failure is reported: the passkey is stored by now.
         SecurityLog::event('passkey.registered', ['guard' => 'member', 'member_id' => $viewer->getKey(), 'passkey_id' => $passkey->getKey()]);
-        Notification::route('mail', $undo->email)->notify(new PasskeyRegisteredNotification($undo->rawToken, $viewer->locale ?? app()->getLocale()));
+        rescue(fn () => Notification::route('mail', $undo->email)->notify(new PasskeyRegisteredNotification($undo->rawToken, $viewer->locale ?? app()->getLocale())));
 
         return response()->json(['id' => $passkey->getKey(), 'name' => $passkey->name]);
     }
@@ -77,7 +77,7 @@ class MemberPasskeyController extends Controller
         }
 
         SecurityLog::event('passkey.removed', ['guard' => 'member', 'member_id' => $viewer->getKey(), 'passkey_id' => $passkey->getKey()]);
-        $viewer->notify(new PasskeyRemovedNotification($viewer->locale ?? app()->getLocale()));
+        rescue(fn () => $viewer->notify(new PasskeyRemovedNotification($viewer->locale ?? app()->getLocale())));
 
         // Codes outlive a removed passkey while another factor remains, and whoever removed it may have read them.
         if ($viewer->holdsSecondFactor() && $viewer->recoveryCodes() !== []) {

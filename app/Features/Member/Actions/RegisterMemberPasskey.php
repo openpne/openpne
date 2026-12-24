@@ -70,7 +70,7 @@ class RegisterMemberPasskey
             }
 
             return [$passkey, $fresh, $fingerprint, UndoableRegistrations::record($fresh, $passkey)];
-        });
+        }, attempts: 3);
 
         $this->syncCaller($viewer, $fresh);
 
