@@ -39,25 +39,31 @@ function contrast(one: Rgb, other: Rgb): number {
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
-for (const [mode, selector] of [['light', ':root'], ['dark', '.dark']] as const) {
-    const start = css.indexOf(`\n${selector} {`);
-    const block = css.slice(start, css.indexOf('\n}', start));
-    const token = (name: string) => {
-        const found = new RegExp(`--${name}: ([^;]+);`).exec(block);
-        assert.ok(start >= 0 && found, `--${name} in ${selector}`);
+for (const [mode, selector, page] of [['light', ':root', 'html.member-ground:not(.dark)'], ['dark', '.dark', '.dark']] as const) {
+    const token = (name: string, within: string = selector) => {
+        const start = css.indexOf(`\n${within} {`);
+        const found = new RegExp(`--${name}: ([^;]+);`).exec(css.slice(start, css.indexOf('\n}', start)));
+        assert.ok(start >= 0 && found, `--${name} in ${within}`);
 
         return oklch(found[1]!);
     };
+    // The page a member reads has a ground of its own in light, over the one of the signed-out pages.
+    const surfaces = { background: token('background'), page: token('background', page), card: token('card'), field: token('field') };
 
     test(`a control's boundary keeps 3:1 against what it stands on, in ${mode}`, () => {
-        // A border is painted over its own control's fill.
-        for (const [border, fills] of [['field-border', ['field', 'background']], ['input', ['background', 'card']]] as const) {
-            for (const fill of fills) {
-                const drawn = over(token(border), token(fill).rgb);
-                for (const around of ['background', 'card', fill]) {
-                    const ratio = contrast(drawn, token(around).rgb);
-                    assert.ok(ratio >= 3, `--${border} on --${fill} against --${around}: ${ratio.toFixed(2)}`);
-                }
+        const pages = ['background', 'page', 'card'] as const;
+        for (const [border, fill] of [
+            ['field-border', 'field'],
+            ['field-border', 'background'],
+            ['input', 'card'],
+            ['input', 'background'],
+            ['input', 'page'],
+        ] as const) {
+            // A border is painted over its own control's fill.
+            const drawn = over(token(border), surfaces[fill].rgb);
+            for (const around of [...pages, fill]) {
+                const ratio = contrast(drawn, surfaces[around].rgb);
+                assert.ok(ratio >= 3, `--${border} on ${fill} against ${around}: ${ratio.toFixed(2)}`);
             }
         }
     });
