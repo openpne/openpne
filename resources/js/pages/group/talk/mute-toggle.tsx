@@ -75,7 +75,7 @@ export function TalkMuteToggle({ groupId, muted }: { groupId: number; muted: boo
                     disabled={saving}
                     aria-pressed={muted}
                     aria-describedby={muted ? explainerId : undefined}
-                    className="inline-flex items-center gap-1 rounded-md text-sm text-link outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                    className="inline-flex min-h-6 items-center gap-1 rounded-md text-sm text-link outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                 >
                     <Icon className="size-4" aria-hidden />
                     {muted ? t('Unmute') : t('Mute')}

@@ -23,7 +23,7 @@ const user: AuthUser = { id: 1, name: 'Viewer', email: 'viewer@example.com', ima
 
 function open(account: AuthUser) {
     renderWithProviders(<AvatarMenu user={account} />);
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Account menu' }), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Viewer Account menu' }), { key: 'Enter' });
 }
 
 test('the account menu leaves the admin panel to the sidebar row above it', () => {

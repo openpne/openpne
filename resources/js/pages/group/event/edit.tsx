@@ -113,12 +113,12 @@ export default function GroupEventEdit() {
                             <Input id="open_date" type="date" required value={form.data.open_date} onChange={(e) => form.setData('open_date', e.target.value)} />
                         </Field>
 
-                        <Field label={t('Start time')} htmlFor="open_time" error={form.errors.open_time} className="min-w-0 flex-1 basis-33">
+                        <Field label={t('Start time (optional)')} htmlFor="open_time" error={form.errors.open_time} className="min-w-0 flex-1 basis-33">
                             <Input id="open_time" type="time" value={form.data.open_time} onChange={(e) => form.setData('open_time', e.target.value)} />
                         </Field>
                     </div>
 
-                    <Field label={t('Note')} htmlFor="open_date_comment">
+                    <Field label={t('Note (optional)')} htmlFor="open_date_comment">
                         <Input id="open_date_comment" type="text" value={form.data.open_date_comment} onChange={(e) => form.setData('open_date_comment', e.target.value)} />
                     </Field>
 
@@ -126,11 +126,11 @@ export default function GroupEventEdit() {
                         <Input id="area" type="text" required value={form.data.area} onChange={(e) => form.setData('area', e.target.value)} />
                     </Field>
 
-                    <Field label={t('Application deadline')} htmlFor="application_deadline" error={form.errors.application_deadline}>
+                    <Field label={t('Application deadline (optional)')} htmlFor="application_deadline" error={form.errors.application_deadline}>
                         <Input id="application_deadline" type="date" value={form.data.application_deadline} onChange={(e) => form.setData('application_deadline', e.target.value)} />
                     </Field>
 
-                    <Field label={t('Capacity')} htmlFor="capacity" error={form.errors.capacity}>
+                    <Field label={t('Capacity (optional)')} htmlFor="capacity" error={form.errors.capacity}>
                         <Input id="capacity" type="number" min={0} className="w-32" value={form.data.capacity} onChange={(e) => form.setData('capacity', e.target.value)} />
                     </Field>
 

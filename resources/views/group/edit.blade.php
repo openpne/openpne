@@ -93,7 +93,7 @@
                     <td>
                         {{-- sfWidgetFormInputFileEditable with_delete: the current photo, the file input, then the delete checkbox. --}}
                         @if ($group?->image)
-                            <a href="{{ $group->image->url() }}" target="_blank" rel="noopener"><img src="{{ $group->image->thumbnailUrl(120, 120) }}" alt=""></a><br>
+                            <a href="{{ $group->image->url() }}" target="_blank" rel="noopener"><img src="{{ $group->image->thumbnailUrl(120, 120) }}" alt="{{ __('Image') }}"></a><br>
                         @endif
                         <input type="file" class="input_file" id="community_file_file" name="image" accept="{{ image_upload_accept() }}">
                         @include('partials.classic-image-shrink')

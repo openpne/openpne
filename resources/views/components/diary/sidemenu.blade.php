@@ -12,9 +12,9 @@
 <x-classic.parts name="calendar" :single="true" :hand-written="true">
     <x-slot:heading>
         <h3>
-            <a href="{{ route('diary.list_member.archive', ['member' => $member, ...$calendar->previousMonth()]) }}">&lt;&lt;</a>
+            <a href="{{ route('diary.list_member.archive', ['member' => $member, ...$calendar->previousMonth()]) }}" aria-label="{{ __('Previous month') }}">&lt;&lt;</a>
             {{ \App\Support\LocalizedDate::month($calendar->firstDay()) }}
-            <a href="{{ route('diary.list_member.archive', ['member' => $member, ...$calendar->nextMonth()]) }}">&gt;&gt;</a>
+            <a href="{{ route('diary.list_member.archive', ['member' => $member, ...$calendar->nextMonth()]) }}" aria-label="{{ __('Next month') }}">&gt;&gt;</a>
         </h3>
     </x-slot:heading>
     <table class="calendar"><tbody>

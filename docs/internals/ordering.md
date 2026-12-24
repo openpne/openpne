@@ -169,6 +169,10 @@ materialised a join before it sorted — the joined groups' recent topics and ev
 read along its axis index stops at the LIMIT, and a single-table filesort evaluated its counts after
 the cut as well (the friend diary feed, `loops=5` under `EXPLAIN ANALYZE` with a 40k-row sort), so
 those keep the count in the one query. The id-first read is for the joined shape, not for every sort.
+SQLite evaluates them for every row it sorts, so a list with no index for its order, such as a member's
+friends, counts after the cut on its account (`ListFriends`: 56 ms → 13 ms for 3,000 friends).
+[`CountAfterCut`](../../app/Support/Database/CountAfterCut.php) is that second read: unlike `loadCount()`, it
+survives a row deleted between the two.
 
 ## Correlated reads
 

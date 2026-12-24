@@ -134,3 +134,13 @@ league/commonmark adapted the pattern from UrlValidator of the Symfony
 Validator component, Copyright (c) 2004-present Fabien Potencier,
 licensed under the MIT License (the text under "Classic theme packages"
 above).
+
+-------------------------------------------------------------------------
+Laravel-Lang
+-------------------------------------------------------------------------
+
+The messages in lang/ja and lang/en (auth.php, pagination.php,
+passwords.php and validation.php) derive from the Laravel-Lang project
+(https://github.com/Laravel-Lang/lang), Copyright (c) Laravel-Lang Team,
+Andrey Helldar, licensed under the MIT License. Its text is the one given
+above for Bootswatch and Font Awesome.
