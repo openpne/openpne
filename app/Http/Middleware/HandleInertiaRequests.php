@@ -28,6 +28,7 @@ use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Inertia\Inertia;
 use Inertia\Middleware;
 use Inertia\Support\Header;
 use Inertia\Support\RequestAttribute;
@@ -42,6 +43,11 @@ class HandleInertiaRequests extends Middleware
 
     public function handle(Request $request, Closure $next): Response
     {
+        // The browser keeps each page's props in its history; the login screen drops the key they are encrypted with.
+        // Over plain HTTP the browser has no encryption, and Inertia would fail at every visit. A browser sends
+        // Sec-Fetch-* only where it has, which tells it behind a proxy the site does not name too.
+        Inertia::encryptHistory($request->isSecure() || $request->hasHeader('Sec-Fetch-Site'));
+
         $response = ClassicOnlyHandoff::for($request) ?? parent::handle($request, $next);
 
         // Again after the parent, which sets it before it swaps in the empty answer of a changed asset version or of a

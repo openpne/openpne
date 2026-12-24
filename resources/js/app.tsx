@@ -84,6 +84,8 @@ void createInertiaApp({
     // this layout's props); returning a component instead replaces the layout entirely.
     layout: (name: string) => (name.startsWith('auth/') ? undefined : MemberLayout),
     setup({ el, App, props }) {
+        // Read by now. Left in, it would outlast a logout, which does not load a new document.
+        document.querySelector('script[data-page]')?.remove();
         appName = (props.initialPage.props as PageProps).name || appName;
         // Before the app mounts, so the first `navigate` (the initial load) is counted as the
         // session's floor rather than as a step the detail bar could offer to go back from.

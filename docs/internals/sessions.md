@@ -179,6 +179,18 @@ Start at [`App\Auth\SessionGuard`](../../app/Auth/SessionGuard.php) and
 - **Accepted:** a request from the kept device already in flight when the value is raised writes its
   session back with the old value as it ends, and that device signs out too.
 
+## What the browser keeps
+
+Inertia keeps the props of each page in the browser's history, and Back draws them before the server is
+asked. Over HTTPS they are encrypted with a key the tab holds, and the login screen of either surface drops
+the key. A page that was loaded as a document comes back from the browser's cache in the same way, so the
+answer to any request that signs the member out has the browser clear that cache (`Clear-Site-Data`, HTTPS
+only too). A login ended from another device leaves no session to sign out of: the first page such a browser
+asks for is told by the image cookie it still holds (`StartSession`, which renews it with each page of a
+member), and answered the same way. One that ran
+out by lying idle has no such cookie left either, so its cached pages stay until the browser drops them. After either, Back asks the server and draws nothing of the member's. The page data in the first document is taken out
+once it is read, as a logout loads no new one. A site served over plain HTTP has neither.
+
 ## The device list
 
 `/member/config/devices` (Classic: `?category=devices`) shows a member their own sign-ins and ends one

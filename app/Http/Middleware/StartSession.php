@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Files\VariantUrlSigner;
+use App\Listeners\Auth\MarkSignOut;
 use App\Session\GuestFlashLimit;
 use App\Session\MemberSessionLifetime;
 use App\Session\RealmDatabaseSessionHandler;
@@ -50,11 +52,30 @@ class StartSession extends FrameworkStartSession
                 $request->attributes->set(self::STARTED_WITH, $session->all());
                 $response = $next($request);
                 $request->attributes->set(self::RESPONSE, $response);
+                $this->keepOrFinishLogin($request);
 
                 return $response;
             });
         } finally {
             $this->request = null;
+        }
+    }
+
+    /**
+     * A login whose session is gone (ended from another device, or run out) fires no logout. The image
+     * cookie it left tells that this browser was signed in (docs/internals/sessions.md, "What the browser keeps").
+     */
+    private function keepOrFinishLogin(Request $request): void
+    {
+        if (! self::isPageNavigation($request)) {
+            return;
+        }
+
+        if (Auth::guard('member')->check()) {
+            app(VariantUrlSigner::class)->renew();
+        } elseif (VariantUrlSigner::isHeldBy($request)) {
+            app(VariantUrlSigner::class)->forget();
+            $request->attributes->set(MarkSignOut::ATTRIBUTE, true);
         }
     }
 

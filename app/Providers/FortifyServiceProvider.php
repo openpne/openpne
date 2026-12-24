@@ -113,7 +113,12 @@ class FortifyServiceProvider extends ServiceProvider
             return AuthScreen::render($request, 'login', 'auth.login',
                 // The message is a Modern-only slot; Classic carries the same kind of copy in its
                 // login gadgets, so the settings tier is never read on the Classic path.
-                fn () => Inertia::render('auth/login', $props + ['loginMessage' => $this->loginMessage()]),
+                function () use ($props) {
+                    // Whoever signed in here before, however that ended, leaves the browser's history unreadable.
+                    Inertia::clearHistory();
+
+                    return Inertia::render('auth/login', $props + ['loginMessage' => $this->loginMessage()]);
+                },
                 $props + [
                     'zones' => $gadgets->zones('login', viewer: $request->user()),
                     'layout' => $gadgets->layoutLetter('login'),

@@ -364,4 +364,49 @@ class SessionGenerationDriverTest extends TestCase
 
         $this->signIn($member);
     }
+
+    /** The database driver deletes the session, so nobody is signed in there for the guard to sign out. */
+    #[DataProvider('drivers')]
+    public function test_a_device_ended_from_elsewhere_is_told_once_to_clear_its_cache(string $driver): void
+    {
+        $this->useDriver($driver);
+        $member = Member::factory()->create();
+        $jar = $this->signIn($member);
+        $this->send($jar, 'GET', '/_probe/me')->assertHeaderMissing('Clear-Site-Data');
+
+        $this->revokeAll($member);
+        $this->send($jar, 'GET', '/member/config')->assertRedirect('/login')->assertHeader('Clear-Site-Data', '"cache"');
+        $this->send($jar, 'GET', '/login')->assertOk()->assertHeaderMissing('Clear-Site-Data');
+    }
+
+    public function test_a_file_that_a_shared_cache_may_keep_never_tells_a_browser_to_clear_its_own(): void
+    {
+        $this->useDriver('database');
+        $jar = ['openpne-img' => 'made-up', '__Host-openpne-img' => 'made-up'];
+
+        $this->send($jar, 'GET', '/favicon.svg')->assertOk()->assertHeaderContains('Cache-Control', 'public')->assertHeaderMissing('Clear-Site-Data');
+        $this->send($jar, 'GET', '/login')->assertHeader('Clear-Site-Data', '"cache"');
+    }
+
+    public function test_each_page_of_a_member_renews_what_tells_a_lost_login(): void
+    {
+        config(['openpne.images.fast_path' => false]);
+        $this->useDriver('database');
+        $jar = $this->signIn(Member::factory()->create());
+        $this->travelTo(now()->addDays(20)->startOfSecond());
+
+        $page = $this->send($jar, 'GET', '/member/config')->assertOk();
+
+        $renewed = collect($page->headers->getCookies())->first(fn ($cookie) => $cookie->getName() === ImageFastPath::cookieName());
+        $this->assertSame(now()->addMinutes((int) config('session.member_lifetime'))->getTimestamp(), $renewed?->getExpiresTime());
+    }
+
+    public function test_a_cookie_that_another_host_of_the_site_can_plant_tells_nothing(): void
+    {
+        config(['session.secure' => true]);
+        $this->useDriver('database');
+        $jar = [ImageFastPath::COOKIE => 'planted'];
+
+        $this->send($jar, 'GET', '/login')->assertOk()->assertHeaderMissing('Clear-Site-Data');
+    }
 }
