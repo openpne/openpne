@@ -267,13 +267,13 @@ a queued job can outlive the facts it was enqueued under
   notification puts two people in front of each other.
 - **An already-read message is not broadcast.** The broadcast is dispatched after
   `BroadcastGroupMessagePosted::GRACE_SECONDS`; its audience leaves out a member whose cursor has passed
-  the message (`TalkReadCursor::behind`), and `shouldSend()` asks again before each mail (`isBehind`). It is a race, not a guarantee, and
+  the message (`TalkReadCursor::behind`), and `shouldSend()` asks again before each mail (`isBehind`). Whoever reads the room while the rows are being written has the row marked read right after. It is a race, not a guarantee, and
   only a worker waits the delay ([runtime.md](runtime.md#queue)).
 
 **One feed row per room.** After the broadcast rows of a chunk of members are written,
 [`GroupTalkRoomNotificationRows::keepNewest()`](../../app/Features/GroupTalk/GroupTalkRoomNotificationRows.php) keeps the row of
 the room's newest message and deletes those members' other rows of the kind, read ones included; push is
-still sent per message. A failed cleanup leaves an extra row for the next delivery to settle. The rank
+sent per message, except for one whose row a newer message has replaced by then. A failed cleanup leaves an extra row for the next delivery to settle. The rank
 is read off the rows alone (the message id, then the row id), so two workers delivering to one member at
 once spare the same row; the message id stands in for posting time because only messages posted on this
 install are broadcast. Posting into the room marks that row read, and `MarkTalkRead` does once the

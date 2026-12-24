@@ -97,7 +97,10 @@ class BroadcastGroupMessagePosted implements Broadcast, ShouldQueue
             },
             fn (array $channels) => new GroupTalkMessagePostedNotification($author, $message, $channels),
             // After the new rows are written, and reported rather than thrown: a failure here must not cost the pushes and the mails.
-            fn (array $memberIds) => rescue(fn () => $rows->keepNewest($memberIds, (int) $group->getKey())),
+            fn (array $memberIds) => rescue(function () use ($rows, $memberIds, $message, $group): void {
+                $rows->markReadIfSeen($memberIds, $message);
+                $rows->keepNewest($memberIds, (int) $group->getKey());
+            }),
         );
     }
 

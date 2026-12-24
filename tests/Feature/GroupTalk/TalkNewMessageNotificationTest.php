@@ -627,6 +627,26 @@ class TalkNewMessageNotificationTest extends TalkTestCase
         $this->assertCount(1, $rows->rowsFor((int) $reader->getKey(), (int) $group->getKey()));
     }
 
+    public function test_a_room_read_while_its_rows_are_written_leaves_no_unread_row(): void
+    {
+        $this->notifyEveryMessage();
+        $group = $this->group();
+        $author = $this->memberOf($group);
+        $reader = $this->joined($group);
+        $other = $this->joined($group, 'Carol');
+        $message = $this->message($group, $author);
+        DB::listen(function (QueryExecuted $query) use ($reader, $message): void {
+            if (str_starts_with($query->sql, 'insert into') && str_contains($query->sql, 'notifications')) {
+                $this->readUpTo($reader, $message);
+            }
+        });
+
+        $this->broadcast($message);
+
+        $this->assertNotNull($this->roomRows($reader, $group)->sole()->read_at);
+        $this->assertNull($this->roomRows($other, $group)->sole()->read_at);
+    }
+
     public function test_an_explicit_choice_holds_in_a_full_chunk(): void
     {
         Notification::fake();

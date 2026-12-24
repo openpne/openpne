@@ -14,6 +14,7 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\Concerns\MigratesUpgradeTargetsOnce;
 use Tests\Concerns\OpensSecondConnection;
 use Tests\TestCase;
@@ -84,6 +85,26 @@ class TalkRoomRowRaceTest extends TestCase
                 ->map(fn (DatabaseNotification $row): int => (int) $row->data['message_id'])
                 ->all(),
         );
+    }
+
+    public function test_a_broadcast_that_loses_a_deadlock_writes_its_rows_again(): void
+    {
+        $group = Group::factory()->create();
+        $author = $this->memberOf($group);
+        $reader = $this->memberOf($group);
+        $message = GroupMessage::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey()]);
+
+        $inserted = 0;
+        DB::listen(function (QueryExecuted $query) use (&$inserted): void {
+            if (str_starts_with($query->sql, 'insert into `notifications`') && ++$inserted === 1) {
+                throw new RuntimeException('Deadlock found when trying to get lock; try restarting transaction');
+            }
+        });
+
+        $this->broadcast($message);
+
+        $this->assertSame(2, $inserted);
+        $this->assertCount(1, app(GroupTalkRoomNotificationRows::class)->rowsFor((int) $reader->getKey(), (int) $group->getKey()));
     }
 
     private function memberOf(Group $group): Member

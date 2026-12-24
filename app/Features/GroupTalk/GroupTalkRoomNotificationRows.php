@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Features\GroupTalk;
 
+use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Notifications\GroupTalk\GroupTalkMessagePostedNotification;
+use Carbon\CarbonImmutable;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -70,7 +72,33 @@ class GroupTalkRoomNotificationRows
         // In one order, so that two messages of a room announced at once do not wait for each other's rows.
         sort($older);
         foreach (array_chunk($older, self::DELETE_CHUNK) as $ids) {
-            DB::transaction(fn (): int => DB::table('notifications')->whereIn('id', $ids)->delete(), attempts: 3);
+            DB::transaction(fn (): int => DB::table('notifications')->whereIn('id', $ids)->delete(), attempts: 5);
+        }
+    }
+
+    /**
+     * Marks the rows of a message just announced for whoever read the room, or left it, while they were being
+     * written: `markRead()` ran for them when there was no row to mark yet.
+     *
+     * @param  list<int>  $memberIds
+     */
+    public function markReadIfSeen(array $memberIds, GroupMessage $message): void
+    {
+        $behind = TalkReadCursor::behind((int) $message->group_id, CarbonImmutable::instance($message->created_at), (int) $message->getKey())
+            ->whereIntegerInRaw('member_id', $memberIds)
+            ->pluck('member_id')
+            ->map(intval(...))
+            ->all();
+
+        foreach (array_diff($memberIds, $behind) as $memberId) {
+            $ids = $this->rowsFor($memberId, (int) $message->group_id, unreadOnly: true)
+                ->filter(static fn (DatabaseNotification $row): bool => (int) ($row->data['message_id'] ?? 0) === (int) $message->getKey())
+                ->pluck('id')
+                ->all();
+
+            if ($ids !== []) {
+                DatabaseNotification::query()->whereKey($ids)->update(['read_at' => now()]);
+            }
         }
     }
 

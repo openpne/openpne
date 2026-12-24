@@ -242,7 +242,9 @@ already read is left alone; then, only where somebody wants a mail, walks the au
 by then, and notifies each on the `mail` channel alone. Written one by one through the `database` channel, the rows of 2,000 members held a PHP
 process for 20 seconds or more, and a shared host has a handful of them: a few posts at the same time and no page opened. Now it is under a
 second. What this gives up: a broadcast's row fires neither `NotificationSending` nor `NotificationSent`, and
-`shouldSend()` is not asked about it, so whatever keeps a member out has to be in the audience query.
+`shouldSend()` is not asked about it, so whatever keeps a member out has to be in the audience query. That
+query is asked once for a thousand members, so a block or a withdrawal within the second it takes to write
+their rows comes too late for the row, as one made just after the row was written always did.
 
 `BroadcastDiaryPosted`, [`BroadcastTimelinePosted`](../../app/Jobs/BroadcastTimelinePosted.php) and
 [`GroupNewPostFanout`](../../app/Features/Group/GroupNewPostFanout.php) load only the choices that differ from the defaults

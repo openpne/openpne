@@ -109,7 +109,8 @@ final class BroadcastFanout
                     $nudges[$id] = (int) $member->getKey();
                 }
             }
-            DB::table('notifications')->insert($rows);
+            // Two broadcasts of one room delete and insert rows of the same members, and MySQL may refuse one as a deadlock.
+            DB::transaction(fn (): bool => DB::table('notifications')->insert($rows), attempts: 5);
         }
 
         return $nudges;
