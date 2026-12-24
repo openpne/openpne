@@ -8,6 +8,7 @@ use App\Features\DirectMessage\ConversationCursor;
 use App\Features\DirectMessage\ConversationPage;
 use App\Features\DirectMessage\ConversationSummary;
 use App\Features\GroupTalk\Serializers\McpTalkSerializer;
+use App\Features\Stickers\StickerKind;
 use App\Files\PostAttachments;
 use App\Models\DirectMessage;
 use App\Models\Member;
@@ -57,7 +58,7 @@ class McpConversationSerializer
     }
 
     /**
-     * @return array{id: int, body: string, subject: string|null, authorId: int|null, authorName: string|null, authorIsAi: bool, isOwn: bool, createdAt: string, cursor: string, hasImages: bool, imageCount: int, fileCount: int}
+     * @return array{id: int, body: string, sticker: string|null, subject: string|null, authorId: int|null, authorName: string|null, authorIsAi: bool, isOwn: bool, createdAt: string, cursor: string, hasImages: bool, imageCount: int, fileCount: int}
      */
     public static function message(DirectMessage $message, Member $viewer): array
     {
@@ -68,6 +69,7 @@ class McpConversationSerializer
             'id' => (int) $message->getKey(),
             // A legacy row may hold a null body (subject only), which is a message all the same.
             'body' => (string) $message->body,
+            'sticker' => StickerKind::of($message)?->value,
             'subject' => $message->subject === null || $message->subject === '' ? null : (string) $message->subject,
             'authorId' => $message->sender?->getKey(),
             'authorName' => $message->sender?->name,
@@ -135,6 +137,7 @@ class McpConversationSerializer
         return $schema->object([
             'id' => $schema->integer()->required(),
             'body' => $schema->string()->required(),
+            'sticker' => StickerKind::schema($schema)->required(),
             'subject' => $schema->string()->nullable()->required(),
             'authorId' => $schema->integer()->nullable()->required(),
             'authorName' => $schema->string()->nullable()->required(),

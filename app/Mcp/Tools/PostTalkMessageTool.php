@@ -94,7 +94,7 @@ class PostTalkMessageTool extends TalkTool
         // The answered row is already in hand, and it is the one the reference names.
         $parents = $replyTo === null ? [] : [(int) $replyTo->getKey() => $replyTo];
 
-        return Response::structured(['message' => McpTalkSerializer::message($message, $parents)]);
+        return Response::structured(['message' => McpTalkSerializer::message($message, $parents, $member)]);
     }
 
     /**

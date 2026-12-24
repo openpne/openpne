@@ -22,7 +22,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[Name('read-talk-messages')]
 #[Title('Read talk messages')]
-#[Description('One page of a group talk room, oldest message first. Read the newest page, then walk back with mode=before or forward with mode=after, handing back a cursor the previous page returned. Each message carries its reactions: every emoji on it, how many members hold it, and whether you are one of them (always none while the site has reactions switched off). An author may rewrite a message later, and editedAt says when it was last changed (null when never). Neither a reaction nor an edit moves a cursor, so read the page again to see new ones.')]
+#[Description('One page of a group talk room, oldest message first. Read the newest page, then walk back with mode=before or forward with mode=after, handing back a cursor the previous page returned. Each message carries its reactions: every emoji on it, how many members hold it, and whether you are one of them (always none while the site has reactions switched off). An author may rewrite a message later, and editedAt says when it was last changed (null when never). A poll in a message comes with its results so far. Neither a reaction, a vote nor an edit moves a cursor, so read the page again to see new ones.')]
 #[IsReadOnly]
 class ReadTalkMessagesTool extends TalkTool
 {
@@ -60,7 +60,7 @@ class ReadTalkMessagesTool extends TalkTool
 
         // No relations asked for: this wire reports the answered author as an id, which is a column of
         // the parent row.
-        return Response::structured(McpTalkSerializer::page($page, $replies($group, $page->messages, with: []), $chips));
+        return Response::structured(McpTalkSerializer::page($page, $replies($group, $page->messages, with: []), $member, $chips));
     }
 
     /** @return array<string, int> */

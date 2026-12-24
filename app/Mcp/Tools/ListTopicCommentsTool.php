@@ -42,7 +42,7 @@ class ListTopicCommentsTool extends GroupTopicTool
         }
         $after = isset($validated['after_topic_comment_id']) ? (int) $validated['after_topic_comment_id'] : null;
 
-        return Response::structured(McpGroupTopicSerializer::commentFeed($feed($member, $group, $after), $after));
+        return Response::structured(McpGroupTopicSerializer::commentFeed($feed($member, $group, $after), $after, $member));
     }
 
     /** @return array<string, int> */

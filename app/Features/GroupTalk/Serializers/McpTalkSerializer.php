@@ -7,9 +7,12 @@ namespace App\Features\GroupTalk\Serializers;
 use App\Features\GroupTalk\GroupTalkCursor;
 use App\Features\GroupTalk\GroupTalkPage;
 use App\Features\GroupTalk\TalkRoom;
+use App\Features\Polls\Serializers\McpPollSerializer;
+use App\Features\Stickers\StickerKind;
 use App\Files\PostAttachments;
 use App\Models\GroupMessage;
 use App\Models\GroupMessageMention;
+use App\Models\Member;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -27,9 +30,9 @@ class McpTalkSerializer
     /**
      * @param  array<int, GroupMessage>  $parents
      * @param  list<array{emoji: string, count: int, mine: bool}>  $reactions
-     * @return array{id: int, body: string, authorId: int|null, authorName: string|null, authorIsAi: bool, createdAt: string, editedAt: string|null, cursor: string, hasImages: bool, imageCount: int, fileCount: int, mentions: list<int>, inReplyTo: array{id: int, authorId: int|null}|null, reactions: list<array{emoji: string, count: int, mine: bool, name?: string}>}
+     * @return array{id: int, body: string, sticker: string|null, poll: array<string, mixed>|null, authorId: int|null, authorName: string|null, authorIsAi: bool, createdAt: string, editedAt: string|null, cursor: string, hasImages: bool, imageCount: int, fileCount: int, mentions: list<int>, inReplyTo: array{id: int, authorId: int|null}|null, reactions: list<array{emoji: string, count: int, mine: bool, name?: string}>}
      */
-    public static function message(GroupMessage $message, array $parents, array $reactions = []): array
+    public static function message(GroupMessage $message, array $parents, Member $viewer, array $reactions = []): array
     {
         $attachments = PostAttachments::partition($message->images);
         $images = $attachments['images']->count();
@@ -37,6 +40,8 @@ class McpTalkSerializer
         return [
             'id' => (int) $message->getKey(),
             'body' => $message->body,
+            'sticker' => StickerKind::of($message)?->value,
+            'poll' => McpPollSerializer::of($message, $viewer),
             'authorId' => $message->author?->getKey(),
             'authorName' => $message->author?->name,
             'authorIsAi' => (bool) $message->author?->isAiAccount(),
@@ -96,10 +101,10 @@ class McpTalkSerializer
      * @param  array<int, list<array{emoji: string, count: int, mine: bool}>>  $reactions  keyed by message id
      * @return array{messages: list<array<string, mixed>>, hasOlder: bool, hasNewer: bool, previousCursor: string|null, nextCursor: string|null}
      */
-    public static function page(GroupTalkPage $page, array $parents, array $reactions): array
+    public static function page(GroupTalkPage $page, array $parents, Member $viewer, array $reactions): array
     {
         $messages = $page->messages
-            ->map(fn (GroupMessage $message): array => self::message($message, $parents, $reactions[(int) $message->getKey()] ?? []))
+            ->map(fn (GroupMessage $message): array => self::message($message, $parents, $viewer, $reactions[(int) $message->getKey()] ?? []))
             ->values()
             ->all();
 
@@ -181,6 +186,8 @@ class McpTalkSerializer
         return $schema->object([
             'id' => $schema->integer()->required(),
             'body' => $schema->string()->required(),
+            'sticker' => StickerKind::schema($schema)->required(),
+            'poll' => McpPollSerializer::schema($schema)->nullable()->required(),
             'authorId' => $schema->integer()->nullable()->required(),
             'authorName' => $schema->string()->nullable()->required(),
             'authorIsAi' => $schema->boolean()->required(),

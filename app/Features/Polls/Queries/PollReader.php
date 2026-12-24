@@ -57,6 +57,24 @@ final class PollReader
         }
     }
 
+    /**
+     * Asks for the polls of a list about to be drawn that may be longer than MAX_PENDING, where the posts
+     * would otherwise be asked about one by one.
+     *
+     * @param  iterable<Model>  $posts
+     */
+    public function readAll(iterable $posts, ?Member $viewer): void
+    {
+        foreach ($posts as $post) {
+            if (! array_key_exists($post->getMorphClass().':'.$post->getKey(), $this->ofPost)) {
+                $this->pending[$post->getMorphClass()][(int) $post->getKey()] = true;
+            }
+        }
+        if ($this->pending !== [] && Feature::Polls->enabled()) {
+            $this->read($viewer);
+        }
+    }
+
     public function of(Model $post, ?Member $viewer): ?Poll
     {
         if (! isset(PollHost::RELATIONS[$post::class]) || ! Feature::Polls->enabled()) {
